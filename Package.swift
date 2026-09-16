@@ -10,6 +10,7 @@ let package = Package(
     products: [
         .library(name: "LeafCore", targets: ["LeafCore"]),
         .library(name: "MarkdownEngine", targets: ["MarkdownEngine"]),
+        .library(name: "Editor", targets: ["Editor"]),
     ],
     targets: [
         .target(name: "LeafCore"),
@@ -18,5 +19,10 @@ let package = Package(
         .testTarget(name: "LeafCoreTests", dependencies: ["LeafCore", "LeafCrashWriter"]),
         .target(name: "MarkdownEngine"),
         .testTarget(name: "MarkdownEngineTests", dependencies: ["MarkdownEngine"]),
+        .target(
+            name: "Editor", dependencies: ["MarkdownEngine"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .testTarget(
+            name: "EditorTests", dependencies: ["Editor", "MarkdownEngine"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
 )

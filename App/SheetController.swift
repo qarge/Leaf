@@ -2,6 +2,7 @@
 // Copyright (c) 2026 <OWNER>
 
 import AppKit
+import Editor
 import LeafCore
 import os
 
@@ -15,10 +16,10 @@ final class SheetPanel: NSPanel {
     }
 }
 
-/// Shows one note in the sheet and keeps it saved. Stage 1 edits plain text; the live Markdown editor comes in Stage 2.
-final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
+/// Shows one note in the live Markdown editor and keeps it saved.
+final class SheetController: NSObject, NSWindowDelegate {
     private let panel: SheetPanel
-    private let textView: NSTextView
+    private let editor = MarkdownEditor()
     private var store: NoteStore?
     private var note: Note?
     private var watcher: FolderWatcher?
@@ -46,20 +47,13 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
         panel.center()
         panel.setFrameAutosaveName("Sheet")
 
-        let scrollView = NSTextView.scrollableTextView()
-        textView = scrollView.documentView as! NSTextView
-        textView.isRichText = false
-        textView.allowsUndo = true
-        textView.isEditable = false  // until a note is loaded
-        textView.font = .systemFont(ofSize: 15)
-        textView.textContainerInset = NSSize(width: 16, height: 28)
-        textView.isAutomaticQuoteSubstitutionEnabled = false  // Markdown needs straight quotes and dashes
-        textView.isAutomaticDashSubstitutionEnabled = false
-        textView.setAccessibilityIdentifier("noteEditor")
-        textView.setAccessibilityLabel(String(localized: "Note"))
-        panel.contentView = scrollView
+        editor.textView.isEditable = false  // until a note is loaded
+        editor.textView.setAccessibilityIdentifier("noteEditor")
+        editor.textView.setAccessibilityLabel(String(localized: "Note"))
+        panel.contentView = editor.scrollView
         super.init()
-        textView.delegate = self
+        editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
+        editor.onCancel = { [weak self] in self?.hide() }  // Esc
         panel.delegate = self
     }
 
@@ -73,7 +67,7 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
         let interval = signposter.beginInterval("ShowSheet")
         panel.orderFrontRegardless()
         panel.makeKey()
-        panel.makeFirstResponder(textView)
+        panel.makeFirstResponder(editor.textView)
         signposter.endInterval("ShowSheet", interval)
     }
 
@@ -89,7 +83,7 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Switches to a notes folder: finishes saving the current note, replays interrupted saves, opens the last note.
     func start(store: NoteStore) async {
         await flush()
-        textView.isEditable = false
+        editor.textView.isEditable = false
         self.store = store
         do {
             let outcomes = try await store.recoverPendingSaves()
@@ -118,7 +112,7 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
             return  // reported through onError; the recovery journal still holds the text
         }
         guard renaming, let store, var note, FileManager.default.fileExists(atPath: note.url.path) else { return }
-        note.body = textView.string
+        note.body = editor.text
         do {
             self.note = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
             rememberCurrentNote()
@@ -150,9 +144,8 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func display(_ note: Note) {
         self.note = note
-        textView.string = note.body
-        textView.undoManager?.removeAllActions()
-        textView.isEditable = true
+        editor.load(note.body)
+        editor.textView.isEditable = true
         rememberCurrentNote()
     }
 
@@ -164,7 +157,7 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func saveCurrentText() async throws {
         guard let store, var note else { return }
-        note.body = textView.string
+        note.body = editor.text
         let saved = try await store.save(note)
         if self.note?.id == saved.id { self.note = saved }
         rememberCurrentNote()
@@ -185,10 +178,9 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
             await flush()
             return
         }
-        let caret = textView.selectedRange().location
+        let caret = editor.textView.selectedRange().location
         self.note = reloaded
-        textView.string = reloaded.body
-        textView.setSelectedRange(NSRange(location: min(caret, (reloaded.body as NSString).length), length: 0))
+        editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
     }
 
     // MARK: Alerts
@@ -223,17 +215,7 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
         alert.runModal()
     }
 
-    // MARK: NSTextViewDelegate, NSWindowDelegate
-
-    func textDidChange(_ notification: Notification) {
-        autosaver.noteChanged()
-    }
-
-    func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        guard commandSelector == #selector(NSResponder.cancelOperation(_:)) else { return false }
-        hide()  // Esc
-        return true
-    }
+    // MARK: NSWindowDelegate
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         hide()

@@ -17,9 +17,11 @@ Sources/
   LeafCore/            notes on disk: NoteText (frontmatter), NoteNaming, NoteStore, Autosaver, FolderWatcher
   LeafCrashWriter/     helper executable for crash tests (not shipped)
   MarkdownEngine/      incremental Markdown parser: MarkdownDocument, BlockParser, InlineParser
+  Editor/              live-preview editor: MarkdownEditor, ParagraphStyler, DecoratedLayoutFragment
 Tests/
   LeafCoreTests/       Swift Testing suites
   MarkdownEngineTests/ block, inline, incremental-equivalence and performance tests
+  EditorTests/         styling, reveal, parser mirroring under random edits with undo, performance
 project.yml            XcodeGen spec for the app and UI tests (Leaf.xcodeproj is generated, not committed)
 App/                   macOS app target: AppKit shell, sheet panel, hotkeys, menu bar, settings, localization
 UITests/               XCUITest end-to-end tests
@@ -32,7 +34,7 @@ Stage 2 adds these package targets:
 | Target | Purpose | Depends on |
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
-| `Editor` | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
+| `Editor` (rendering done, input behaviours next) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
 | `Search` | SQLite FTS5 (trigram) index and fuzzy matching for ⌘P | LeafCore, MarkdownEngine |
 
 The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore, MarkdownEngine`. Package targets never import the app.
@@ -67,6 +69,24 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
 **Guarantee:** randomized tests apply thousands of edits and check after each one that the incremental parse equals a fresh parse of the text.
 
 **Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms.
+
+## Live-preview editor (Editor)
+
+- **Plain storage.** `MarkdownEditor` wraps a TextKit 2 `MarkdownTextView`, and `NSTextStorage` only ever holds the plain Markdown.
+- **Mirroring.** Every character edit (typing, paste, undo, checkbox clicks, programmatic changes) reaches `NSTextStorageDelegate.didProcessEditing`, which mirrors it into `MarkdownDocument`. A randomized test with undo and redo checks that the mirror always equals a fresh parse. Lines whose block structure changed are refreshed after the edit completes, via `edited(.editedAttributes)`.
+- **Display.** `NSTextContentStorageDelegate` returns each paragraph styled by `ParagraphStyler` (ADR-0011). Syntax is hidden with a 0.01 pt clear font, except on lines touched by the selection. When the selection moves, only the lines that were or become revealed are refreshed.
+- **Decorations.** `DecoratedLayoutFragment` (`nonisolated`) draws:
+  - code block and callout backgrounds;
+  - quote and callout bars;
+  - bullets, checkboxes and horizontal rules.
+
+  Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
+- **Interaction:**
+  - clicking a drawn checkbox toggles it as an undoable edit;
+  - ⌘-click opens links that have a scheme;
+  - Esc is forwarded to the sheet.
+- **Undo.** Each editor has its own undo manager, cleared on `load`.
+- **Performance, release build, 10,000 lines, layout without display:** opening takes 50 ms, typing p95 is 3.4 ms, a caret move p95 is 5.8 ms.
 
 ## Concurrency model
 

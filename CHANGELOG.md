@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Live Markdown preview in the sheet.
+  - Headings, bold, italic, strikethrough, highlight, inline code and links are styled as you type.
+  - Markdown syntax is hidden except on the line you are editing.
+  - Also rendered: quotes and callouts with colored bars, horizontal rules, code block backgrounds, list bullets and clickable checkboxes.
+  - ⌘-click opens a link.
 - A floating sheet that appears over every app, including full-screen apps and all Spaces, on ⇧⌘Space (configurable), without activating Leaf. Esc hides it.
 - Notes are plain Markdown files in a folder you choose (`~/Documents/Leaf` by default). Each file starts with a small frontmatter block (`id`, `created`) and is named after its title.
 - Crash-safe saving:

@@ -62,7 +62,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](do
   - `LeafCore` — notes on disk, frontmatter, `NoteStore` (safe save, recovery journal, conflict copies), `Autosaver`, `FolderWatcher`. Foundation only.
   - `LeafCrashWriter` — helper executable used only by the crash tests.
   - `MarkdownEngine` — own incremental parser (`MarkdownDocument`), Foundation only. The supported dialect and deviations are listed in `docs/ARCHITECTURE.md#markdown-dialect-markdownengine`. Any change must keep the randomized incremental-vs-fresh equivalence test passing.
-  - Stage 2 adds `Editor` (AppKit, NSTextView with TextKit 2) and `Search` (system SQLite FTS5).
+  - `Editor` — `MarkdownEditor`: a live-preview NSTextView on TextKit 2 (AppKit, default MainActor isolation). It mirrors storage edits into `MarkdownDocument` and styles for display only. See `docs/ARCHITECTURE.md#live-preview-editor-editor`.
+  - Stage 2 adds `Search` (system SQLite FTS5).
 - `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings.
 - Minimum macOS is 15. Swift 6 language mode with strict concurrency.
 
@@ -81,11 +82,13 @@ Storage invariants (see ADR-0005). Never weaken them:
 - **Stage 2 (MVP): in progress.**
   - The TextKit 2 spike passed on 2026-09-17: [report](docs/spikes/0001-textkit2.md), [ADR-0011](docs/adr/0011-live-preview-rendering.md).
   - `MarkdownEngine` done (2026-09-17).
-  - Next: the `Editor` module.
+  - `Editor` rendering is in the sheet (2026-09-17): styles, decorations, reveal on the caret line, checkbox clicks, ⌘-click links, source mode.
+  - Next: input behaviours (list continuation, Tab/⇧Tab, ⌘B/⌘I/⌘K/⌘⇧X, a source-mode toggle in the UI), then code highlighting with a copy button, then emoji shortcodes and the picker.
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.
   - Never touch `NSTextView.layoutManager`: it silently switches the view to TextKit 1.
+  - Never use `NSIntersectionRange` to clamp a caret: it turns an empty range at the end of the text into `{0, 0}`.
   - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
 - CI has not run on GitHub yet because nothing has been pushed. The `macos-26` runner label is an assumption to confirm on the first push.

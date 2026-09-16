@@ -20,7 +20,7 @@ Leaf is a small project, and we want working on it to be pleasant for everyone. 
 
 ## Reporting
 
-If you see or experience unacceptable behavior, write to <CONTACT>. Reports are handled confidentially. If a maintainer is involved, the report goes only to the maintainers who are not.
+If you see or experience unacceptable behavior, write to &lt;CONTACT&gt;. Reports are handled confidentially. If a maintainer is involved, the report goes only to the maintainers who are not.
 
 ## Enforcement
 

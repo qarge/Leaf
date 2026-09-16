@@ -11,7 +11,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
   // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
   // Copyright (c) 2026 <OWNER>
   ```
-  `<OWNER>` and `<CONTACT>` are deliberate placeholders until the owner provides real values. Leave them as they are. CI fails on `v*` tags while they remain, and the same check covers the `com.example` bundle ID prefix.
+  The owner name, the contact and the bundle ID prefix are deliberate placeholders until the owner provides real values. Leave them as they are: `scripts/set-owner.sh` replaces all of them at once, and CI fails on `v*` tags while any remain.
 - Dependencies may only use **MIT, Apache-2.0, BSD, ISC, zlib**, or **SIL OFL** for fonts. **GPL, LGPL, AGPL and all other copyleft licenses are forbidden.** Before adding a dependency:
   1. Check its license at the exact version you add.
   2. Add it to the table in `docs/ARCHITECTURE.md#dependencies`.

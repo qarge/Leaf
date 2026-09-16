@@ -49,7 +49,7 @@ The Owner does not have to use any Contribution. Except for the promises in sect
 
 ## 7. Changes in circumstances
 
-If any promise in section 4 stops being true, you agree to tell the Owner promptly, for example by opening an issue or writing to <CONTACT>.
+If any promise in section 4 stops being true, you agree to tell the Owner promptly, for example by opening an issue or writing to &lt;CONTACT&gt;.
 
 ## How to sign
 

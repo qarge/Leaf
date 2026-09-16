@@ -23,7 +23,7 @@ In short (the [LICENSE](LICENSE) text is what actually applies, and this summary
 | Use it at a charity, school, public research, public health or government organization | Remove the license terms or the `Required Notice` lines when sharing copies |
 | Modify it and share copies or changes under the same license, keeping the notices | Sublicense it or transfer your license to someone else |
 
-**Commercial licensing:** if you want to use Leaf commercially, contact the owner at <CONTACT>.
+**Commercial licensing:** if you want to use Leaf commercially, contact the owner at &lt;CONTACT&gt;.
 
 ## Planned features
 

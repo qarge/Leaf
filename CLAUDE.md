@@ -72,4 +72,10 @@ Storage invariants (see ADR-0005). Never weaken them:
 
 ## Status
 
-Stage 1 (foundation) is in progress. The roadmap is in [README.md](README.md#planned-features).
+- **Stage 1 (foundation): done** (2026-09-16). Not yet checked by hand:
+  - the sheet over a full-screen app and on another Space;
+  - a notes folder in iCloud Drive;
+  - the emoji picker, IME and VoiceOver inside the non-activating panel.
+- **Next:** Stage 2. Start with the TextKit 2 go/no-go spike (ADR-0003).
+- The roadmap is in [README.md](README.md#planned-features).
+- CI has not run on GitHub yet because nothing has been pushed. The `macos-26` runner label is an assumption to confirm on the first push.

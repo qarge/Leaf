@@ -8,4 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Repository setup: PolyForm Noncommercial 1.0.0 license, README, changelog, third-party notices.
+- A floating sheet that appears over every app, including full-screen apps and all Spaces, on ⇧⌘Space (configurable), without activating Leaf. Esc hides it.
+- Notes are plain Markdown files in a folder you choose (`~/Documents/Leaf` by default). Each file starts with a small frontmatter block (`id`, `created`) and is named after its title.
+- Crash-safe saving:
+  - Autosave 300 ms after you stop typing, and at least every 2 s while you type.
+  - An immediate save when the sheet hides, on sleep and on quit.
+  - A recovery journal that restores text after a crash.
+  - Writes flushed to disk (`F_FULLFSYNC`) that keep file creation dates and Finder tags.
+- Changes made to a note outside Leaf are reloaded. If both sides changed, the other version is kept as a separate "(conflict …)" note instead of being overwritten.
+- Menu bar item and Settings: shortcut, notes folder, launch at login, Dock icon.
+- English and Russian interface.
+- Tests: frontmatter round-trips, storage failure and conflict cases, a crash test that kills a writing process with SIGKILL 100 times, and a UI test for show → type → hide → relaunch.
+- Repository setup: PolyForm Noncommercial 1.0.0 license, README, contributor guide with CLA, code of conduct, security policy, architecture docs and decision records, CI workflow, issue and pull request templates.

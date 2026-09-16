@@ -2,7 +2,7 @@
 
 A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
 
-> **Status:** early development (Stage 1, foundation). Leaf is not usable as a daily notepad yet.
+> **Status:** early development. Stage 1 (foundation) is done: the sheet, the global shortcut and crash-safe storage work, but the editor is still plain text. The live Markdown editor arrives in Stage 2.
 
 <!-- Screenshots are added once the live editor lands (Stage 2):
 ![The Leaf sheet over a full-screen app](docs/images/sheet.png)
@@ -29,12 +29,12 @@ In short (the [LICENSE](LICENSE) text is what actually applies, and this summary
 
 Leaf is built in stages. Items marked _(idea from a review of similar apps)_ came from surveying the features of existing notepads.
 
-### Stage 1: foundation
-- [ ] Repository, CI and legal documents
-- [ ] Storage layer that never loses data: atomic writes, recovery journal, crash tests
-- [ ] Floating sheet window toggled by a global shortcut, shown above all Spaces and full-screen apps
-- [ ] Menu bar icon, optional Dock icon, launch at login
-- [ ] Universal build for Apple silicon and Intel _(idea from a review of similar apps)_
+### Stage 1: foundation ✅
+- [x] Repository, CI and legal documents
+- [x] Storage layer that never loses data: atomic writes, recovery journal, crash tests
+- [x] Floating sheet window toggled by a global shortcut (⇧⌘Space), shown above all Spaces and full-screen apps
+- [x] Menu bar icon, optional Dock icon, launch at login
+- [x] Universal build for Apple silicon and Intel _(idea from a review of similar apps)_
 
 ### Stage 2: MVP
 - [ ] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
@@ -83,6 +83,7 @@ Run the tests and the linter:
 swift test                                         # core logic (no Xcode project needed)
 xcodebuild -scheme Leaf -destination 'platform=macOS' test   # app and UI tests
 swift format lint --strict --recursive Sources Tests App UITests
+scripts/check-headers.sh                           # license headers
 ```
 
 ## Installing a development build

@@ -45,6 +45,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 ```sh
 swift test                                    # LeafCore and other package tests (Swift Testing)
 swift test --filter CrashRecoveryTests        # a single suite
+swift test -c release -Xswiftc -enable-testing --filter PerformanceTests   # real parser timings
 xcodegen generate                             # regenerate Leaf.xcodeproj from project.yml (never commit .xcodeproj)
 xcodebuild -scheme Leaf -destination 'platform=macOS' build
 xcodebuild -scheme Leaf -destination 'platform=macOS' test    # includes UI tests
@@ -60,7 +61,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](do
 - `Package.swift` (root) holds the testable logic. Modules are added only when they get code.
   - `LeafCore` — notes on disk, frontmatter, `NoteStore` (safe save, recovery journal, conflict copies), `Autosaver`, `FolderWatcher`. Foundation only.
   - `LeafCrashWriter` — helper executable used only by the crash tests.
-  - Stage 2 adds `MarkdownEngine` (own incremental parser, Foundation only), `Editor` (AppKit, NSTextView with TextKit 2) and `Search` (system SQLite FTS5).
+  - `MarkdownEngine` — own incremental parser (`MarkdownDocument`), Foundation only. The supported dialect and deviations are listed in `docs/ARCHITECTURE.md#markdown-dialect-markdownengine`. Any change must keep the randomized incremental-vs-fresh equivalence test passing.
+  - Stage 2 adds `Editor` (AppKit, NSTextView with TextKit 2) and `Search` (system SQLite FTS5).
 - `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings.
 - Minimum macOS is 15. Swift 6 language mode with strict concurrency.
 
@@ -78,7 +80,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - the emoji picker, IME and VoiceOver inside the non-activating panel.
 - **Stage 2 (MVP): in progress.**
   - The TextKit 2 spike passed on 2026-09-17: [report](docs/spikes/0001-textkit2.md), [ADR-0011](docs/adr/0011-live-preview-rendering.md).
-  - Next: the `MarkdownEngine` module (ADR-0004), then the `Editor` module.
+  - `MarkdownEngine` done (2026-09-17).
+  - Next: the `Editor` module.
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.

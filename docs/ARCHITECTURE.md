@@ -16,8 +16,10 @@ Package.swift          SwiftPM package: all testable logic
 Sources/
   LeafCore/            notes on disk: NoteText (frontmatter), NoteNaming, NoteStore, Autosaver, FolderWatcher
   LeafCrashWriter/     helper executable for crash tests (not shipped)
+  MarkdownEngine/      incremental Markdown parser: MarkdownDocument, BlockParser, InlineParser
 Tests/
   LeafCoreTests/       Swift Testing suites
+  MarkdownEngineTests/ block, inline, incremental-equivalence and performance tests
 project.yml            XcodeGen spec for the app and UI tests (Leaf.xcodeproj is generated, not committed)
 App/                   macOS app target: AppKit shell, sheet panel, hotkeys, menu bar, settings, localization
 UITests/               XCUITest end-to-end tests
@@ -29,11 +31,42 @@ Stage 2 adds these package targets:
 
 | Target | Purpose | Depends on |
 |---|---|---|
-| `MarkdownEngine` | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
-| `Editor` | NSTextView (TextKit 2) live-preview editor that turns spans into attributes | MarkdownEngine, AppKit |
+| `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
+| `Editor` | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
 | `Search` | SQLite FTS5 (trigram) index and fuzzy matching for ⌘P | LeafCore, MarkdownEngine |
 
 The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore, MarkdownEngine`. Package targets never import the app.
+
+## Markdown dialect (MarkdownEngine)
+
+`MarkdownDocument` mirrors the editor's text. Every edit goes through `replaceCharacters(in:with:)`, which re-parses the edited lines, one line on each side, and following lines only while the block state carried between lines differs. That state is "inside a fenced block" and "inside a callout". The call returns the line indices to restyle. Spans have UTF-16 ranges relative to their line and are computed lazily per line.
+
+**Supported:**
+- ATX headings `#`–`######`, with an optional closing `#` sequence;
+- thematic breaks `---`, `***`, `___`;
+- fenced code with ```` ``` ```` or `~~~` and a language;
+- block quotes, nested;
+- callouts `> [!type]`, with an optional `+`/`-` fold marker and title;
+- bullet, ordered (`1.`, `1)`) and task (`[ ]`, `[x]`) list items;
+- emphasis and strong with `*` and `_`, following CommonMark delimiter-run rules, including flanking, intraword `_` and the rule of 3;
+- `~~strikethrough~~` and `==highlight==`, exactly two characters each;
+- code spans and backslash escapes;
+- inline links and images `[text](url "title")`;
+- autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs.
+
+**Deliberate deviations from CommonMark and GFM**, chosen for a line-based live preview:
+- **Inline syntax** never crosses a line break, and a code fence can be indented by any amount.
+- **Headings and code:** no setext headings (`---` under text is always a break) and no indented code blocks.
+- **Not yet supported:**
+  - HTML blocks and inline HTML;
+  - reference links and definitions;
+  - GFM tables (Stage 3);
+  - wiki links, tags and emoji shortcodes (added with their features).
+- **Lazy continuation** of quotes and list items is not modelled: each line is classified from its own prefix.
+
+**Guarantee:** randomized tests apply thousands of edits and check after each one that the incremental parse equals a fresh parse of the text.
+
+**Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms.
 
 ## Concurrency model
 

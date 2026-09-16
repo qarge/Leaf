@@ -1,6 +1,6 @@
 # ADR-0003: Editor on NSTextView with TextKit 2, gated by a spike
 
-**Status:** Accepted, 2026-09-16. The go/no-go spike runs at the start of Stage 2.
+**Status:** Accepted, 2026-09-16. Spike passed on 2026-09-17 ([report](../spikes/0001-textkit2.md)); the rendering approach is refined by [ADR-0011](0011-live-preview-rendering.md).
 
 ## Context
 Live preview has to style Markdown as you type and hide syntax markers outside the line being edited. It must stay under 16 ms per keystroke in 10,000-line notes and work with input methods, composed emoji and VoiceOver. TextKit 2 is Apple's current engine and supports view-based attachments, but it has **no public API for hiding characters inline**. TextKit 1 can hide glyphs through `NSLayoutManagerDelegate`, but it is the legacy engine.

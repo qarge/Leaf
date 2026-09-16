@@ -76,6 +76,13 @@ Storage invariants (see ADR-0005). Never weaken them:
   - the sheet over a full-screen app and on another Space;
   - a notes folder in iCloud Drive;
   - the emoji picker, IME and VoiceOver inside the non-activating panel.
-- **Next:** Stage 2. Start with the TextKit 2 go/no-go spike (ADR-0003).
+- **Stage 2 (MVP): in progress.**
+  - The TextKit 2 spike passed on 2026-09-17: [report](docs/spikes/0001-textkit2.md), [ADR-0011](docs/adr/0011-live-preview-rendering.md).
+  - Next: the `MarkdownEngine` module (ADR-0004), then the `Editor` module.
+- **Editor rules from the spike:**
+  - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
+  - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.
+  - Never touch `NSTextView.layoutManager`: it silently switches the view to TextKit 1.
+  - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
 - CI has not run on GitHub yet because nothing has been pushed. The `macos-26` runner label is an assumption to confirm on the first push.

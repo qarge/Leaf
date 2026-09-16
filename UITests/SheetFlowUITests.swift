@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import XCTest
+
+/// Main flow: show the sheet → type → Esc hides and saves → relaunch → the text is still there.
+/// The sheet is opened from the menu bar item: XCUITest cannot reliably press a global Carbon hotkey,
+/// and the menu item calls the same action.
+final class SheetFlowUITests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    @MainActor
+    func testTypedTextSurvivesHideAndRelaunch() {
+        let text = "# UI test 🍃\nПривет from XCUITest"
+
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText(text)
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "Esc should hide the sheet")
+
+        // Hiding saves at once and renames the file after the title.
+        let saved = folder.appending(path: "notes/UI test 🍃.md")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: saved, encoding: .utf8))?.contains("Привет from XCUITest") == true })
+        app.terminate()
+
+        let relaunched = launchLeaf()
+        let reopened = showSheet(in: relaunched)
+        XCTAssertEqual(reopened.value as? String, text)
+        relaunched.terminate()
+    }
+
+    @MainActor
+    private func launchLeaf() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-notesFolderPath", folder.appending(path: "notes").path,
+            "-recoveryFolderPath", folder.appending(path: "recovery").path,
+            "-ApplePersistenceIgnoreState", "YES",
+        ]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func showSheet(in app: XCUIApplication) -> XCUIElement {
+        let statusItem = app.statusItems["leafStatusItem"]
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
+        statusItem.click()
+        app.menuItems["toggleSheet"].click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        return editor
+    }
+
+    private func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return false }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return true
+    }
+}

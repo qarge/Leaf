@@ -129,6 +129,16 @@ import Testing
         #expect(reloaded.id == note.id)
         #expect(try await store.reloadIfChanged(reloaded) == nil)
 
+        // If the editor could not take the reloaded text after all, the external version must not be lost.
+        try Data("external again".utf8).write(to: note.url)
+        _ = try await store.reloadIfChanged(reloaded)
+        await store.forgetDiskVersion(of: note.id)
+        var typedMeanwhile = reloaded
+        typedMeanwhile.body = "typed during the reload"
+        try await store.save(typedMeanwhile)
+        #expect(try folder.markdownFiles().count == 2)
+        try FileManager.default.removeItem(at: try folder.markdownFiles().first { $0 != note.url }!)
+
         // After a reload the next save is not treated as a conflict.
         var edited = reloaded
         edited.body = "external + mine"
@@ -164,6 +174,14 @@ import Testing
         note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
         #expect(note.url.lastPathComponent == "Groceries 2.md")
         #expect(NoteText(parsing: try readString(note.url)).body == "# Groceries\n- milk")
+
+        // A save still carrying the old URL (e.g. queued before the rename) goes to the renamed file.
+        var stale = note
+        stale.url = folder.notes.appending(path: "Untitled.md")
+        stale.body = "# Groceries\n- milk\n- bread"
+        let saved = try await store.save(stale)
+        #expect(saved.url == note.url)
+        #expect(try folder.markdownFiles().count == 2)
 
         let unchanged = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
         #expect(unchanged.url == note.url)

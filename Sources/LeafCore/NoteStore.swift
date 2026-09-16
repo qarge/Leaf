@@ -102,6 +102,7 @@ public actor NoteStore {
     @discardableResult
     public func save(_ note: Note) throws -> Note {
         var note = note
+        if let known = urls[note.id] { note.url = known }  // the store's URL wins over a copy taken before a rename
         let data = Data(note.text.text.utf8)
         let base = bases[note.id]
         if base == .some(nil), FileManager.default.fileExists(atPath: note.url.path) {
@@ -171,6 +172,12 @@ public actor NoteStore {
         if text["created"] == nil { text["created"] = note.text["created"] }
         bases[note.id] = digest
         return Note(id: note.id, url: note.url, text: text)
+    }
+
+    /// Treats the file on disk as unknown, so the next save keeps it as a conflict copy if it differs.
+    /// Call when a reloaded note could not be shown because the user typed in the meantime.
+    public func forgetDiskVersion(of id: UUID) {
+        bases[id] = nil
     }
 
     /// Finds the file of a note by its `id` (a linear scan of the notes folder).

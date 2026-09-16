@@ -1,0 +1,108 @@
+# Leaf
+
+A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
+
+> **Status:** early development (Stage 1, foundation). Leaf is not usable as a daily notepad yet.
+
+<!-- Screenshots are added once the live editor lands (Stage 2):
+![The Leaf sheet over a full-screen app](docs/images/sheet.png)
+![Notes gallery](docs/images/gallery.png)
+-->
+_Screenshots: coming with the Stage 2 MVP._
+
+## License: source-available, not open source
+
+Leaf is **source-available**. It is **not open source** in the OSI sense. The code is published under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+In short (the [LICENSE](LICENSE) text is what actually applies, and this summary is not legal advice):
+
+| You may | You may not |
+|---|---|
+| Read, build and run Leaf for any noncommercial purpose | Use Leaf, or code from it, for a commercial purpose without a separate license |
+| Use it personally: hobby, study, research, private notes | Sell Leaf or builds of it, or bundle it into a commercial product or service |
+| Use it at a charity, school, public research, public health or government organization | Remove the license terms or the `Required Notice` lines when sharing copies |
+| Modify it and share copies or changes under the same license, keeping the notices | Sublicense it or transfer your license to someone else |
+
+**Commercial licensing:** if you want to use Leaf commercially, contact the owner at <CONTACT>.
+
+## Planned features
+
+Leaf is built in stages. Items marked _(idea from a review of similar apps)_ came from surveying the features of existing notepads.
+
+### Stage 1: foundation
+- [ ] Repository, CI and legal documents
+- [ ] Storage layer that never loses data: atomic writes, recovery journal, crash tests
+- [ ] Floating sheet window toggled by a global shortcut, shown above all Spaces and full-screen apps
+- [ ] Menu bar icon, optional Dock icon, launch at login
+- [ ] Universal build for Apple silicon and Intel _(idea from a review of similar apps)_
+
+### Stage 2: MVP
+- [ ] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
+- [ ] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
+- [ ] Notes gallery (grid or list), sorting and pinning
+- [ ] ⌘P quick switcher and full-text search
+- [ ] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
+- [ ] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
+- [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
+
+### Stage 3
+- [ ] GFM tables with visual editing, images stored next to the note
+- [ ] Downloadable and custom fonts
+- [ ] Version history, trash, merging of external edits
+- [ ] Export to Markdown, HTML, PDF and RTF
+- [ ] Tags, wiki links, find and replace with regular expressions, word count
+- [ ] Outline panel for jumping between headings _(idea from a review of similar apps)_
+
+### Stage 4 and later
+- Clipboard-to-note and append-to-inbox shortcuts, slide-from-edge and centered window modes
+- Folders, archive, color labels, navigation history, multiple sheet windows, filters
+- macOS Services, Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight
+- Import from Bear and Apple Notes, backup and restore
+- Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes, daily notes and templates
+- Focus and typewriter modes, LaTeX math, Mermaid diagrams
+- CLI tool and a local MCP server
+- Homebrew cask _(idea from a review of similar apps)_
+
+## Requirements
+
+- macOS 15 Sequoia or later
+- To build: Xcode 26 or later (Swift 6.2+) and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+
+## Building
+
+```sh
+brew install xcodegen
+xcodegen generate                 # creates Leaf.xcodeproj from project.yml
+open Leaf.xcodeproj               # or build from the command line:
+xcodebuild -scheme Leaf -destination 'platform=macOS' build
+```
+
+Run the tests and the linter:
+
+```sh
+swift test                                         # core logic (no Xcode project needed)
+xcodebuild -scheme Leaf -destination 'platform=macOS' test   # app and UI tests
+swift format lint --strict --recursive Sources Tests App UITests
+```
+
+## Installing a development build
+
+Leaf builds are not signed with an Apple Developer ID yet, so Gatekeeper will block the downloaded app. After moving `Leaf.app` to `/Applications`, clear the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Leaf.app
+```
+
+## Contributing
+
+Contributions are welcome. Every contributor must sign the [Contributor License Agreement](CLA.md) before a pull request can be merged. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) and [decision records](docs/adr/)
+- [Changelog](CHANGELOG.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## License
+
+Copyright (c) 2026 &lt;OWNER&gt;. Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).

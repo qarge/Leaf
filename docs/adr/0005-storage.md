@@ -1,0 +1,41 @@
+# ADR-0005: Plain Markdown files, frontmatter, journaled safe saves
+
+**Status:** Accepted, 2026-09-16
+
+## Context
+Data safety is the top priority. Notes must be ordinary `.md` files in a folder the user chooses, possibly in iCloud Drive or Dropbox, and every index must be rebuildable from those files. Leaf needs per-note metadata (identity, creation date, pinned state, color, archived state) that survives renames in Finder and syncing between Macs.
+
+## Decision
+
+**Metadata in frontmatter, always.**
+- `id` (UUID) and `created` (ISO 8601) are always present. `pinned`, `color` and `archived` are written only when they differ from their defaults.
+- Only flat `key: value` lines are interpreted. All other frontmatter lines and the whole body are preserved byte for byte.
+- Leaf adds frontmatter to a file it did not create only when the user first edits that file.
+- We rejected a sidecar metadata file: it gets out of sync on external renames and conflicts when synced.
+
+**File name follows the title.**
+- The title is the first non-empty line without Markdown markers. Renames happen when the sheet hides or the user switches notes, through `NSFileCoordinator`.
+- Names are sanitized (`/`, `:`, a leading `.`), NFC-normalized and limited to 255 UTF-8 bytes. Collisions get ` 2`, ` 3` and so on appended.
+- Links and history refer to `id`, never to the path.
+
+**Save pipeline.** `NoteStore` is an actor running on its own serial queue.
+1. Write a recovery journal entry (JSON with the URL, the text and the base hash) to `~/Library/Application Support/Leaf/Recovery/`. This folder is local and never synced.
+2. Coordinated write (`NSFileCoordinator`, `.forReplacing`):
+   - if the bytes on disk differ from the last known base (SHA-256), copy them to `<name> (conflict YYYY-MM-DD HH.mm).md` with a new `id`;
+   - write the new bytes to a temp file in the item-replacement directory, call `F_FULLFSYNC`, then `FileManager.replaceItemAt`.
+3. Record the new base and delete the journal entry.
+
+**Autosave.** Save 300 ms after the last change, or at most 2 s after the first unsaved change during continuous typing. A forced flush happens when the sheet hides, when the user switches notes, on sleep and on quit. Sudden termination is disabled while changes are unsaved.
+
+**Recovery on launch.** Each journal entry is replayed:
+- if the file already has the journaled text, the entry is dropped;
+- if the file is unchanged since the entry's base, or missing, the text is written back;
+- otherwise the journaled text becomes a conflict copy.
+
+**Conflict rule.** The version the user is looking at stays in place, and the other one becomes a copy. Nothing is discarded silently. Stage 3 adds a line-based three-way merge before falling back to a copy.
+
+## Consequences
+- Every save costs two synchronous flushes to disk. The debounce keeps this off the typing path, and the work runs on the store's own queue.
+- Deleting the journal entry after the rename assumes APFS persists metadata operations in order. This is a documented assumption rather than a tested guarantee; a directory `fsync` can be added if it proves wrong.
+- Files that are not valid UTF-8 are opened read-only, so decoding never loses bytes.
+- History snapshots (Stage 3) live locally in Application Support, keyed by `id` and compressed with LZFSE. The trash (Stage 3) is a hidden `.trash` folder inside the notes folder, so it syncs with the notes.

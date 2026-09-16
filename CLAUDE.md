@@ -1,0 +1,75 @@
+# CLAUDE.md
+
+Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. Leaf is a floating sheet toggled by a global shortcut, with live Markdown rendering, and it never loses text.
+
+## Hard rules (read first)
+
+### Licensing
+- Leaf is **source-available** under **PolyForm Noncommercial 1.0.0**. **Never call it "open source"** anywhere: code, docs, commits, UI or release notes.
+- Every source file starts with this header (in Swift, YAML, shell and every other format that allows comments):
+  ```
+  // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  // Copyright (c) 2026 <OWNER>
+  ```
+  `<OWNER>` and `<CONTACT>` are deliberate placeholders until the owner provides real values. Leave them as they are. CI fails on `v*` tags while they remain, and the same check covers the `com.example` bundle ID prefix.
+- Dependencies may only use **MIT, Apache-2.0, BSD, ISC, zlib**, or **SIL OFL** for fonts. **GPL, LGPL, AGPL and all other copyleft licenses are forbidden.** Before adding a dependency:
+  1. Check its license at the exact version you add.
+  2. Add it to the table in `docs/ARCHITECTURE.md#dependencies`.
+  3. Add its full notice to `THIRD_PARTY_NOTICES.md`.
+- Avoid dependencies: the stdlib, system frameworks or a few lines of our own code come first. The same applies to test data: the CommonMark `spec.txt` is CC-BY-SA, so do not vendor it.
+
+### Clean-room rules for the Wisp reference
+`~/projects/wisp` contains a third-party notepad. It exists **only** to learn which features it has.
+- Allowed: its README, documentation and CHANGELOG, meaning `.md` files in its root and in `docs/`. Its `ARCHITECTURE.md` was **deliberately not read**, because it describes internals. Do not read it without the owner's explicit permission.
+- **Forbidden:**
+  - opening, reading, grepping or analyzing any of its source files (`.swift`, `.m`, `.h`, `.js`, `.ts`), project configs or resources;
+  - listing its code folder structure.
+- Never copy or closely paraphrase Wisp's code, UI text, internal type names or architecture.
+- All Leaf code is original, written from scratch in this repository.
+- **When unsure whether something breaks these rules, stop and ask the owner.**
+
+### Workflow
+- Commit with Conventional Commits (`feat(core): …`, `fix(app): …`, `docs: …`, `test: …`, `ci: …`, `chore: …`), in small atomic steps: one finished step per commit.
+- **Never push** without the owner's explicit confirmation.
+- Priorities, in order: **data safety > responsiveness > features > looks.**
+- Ask instead of guessing when a requirement is ambiguous.
+- At the end of every stage:
+  - all tests pass, the app builds and lint is clean;
+  - README (roadmap checkboxes), CHANGELOG and this file are updated;
+  - make a commit;
+  - write a short report: done, remaining, risks.
+- Documentation, comments and commit messages are in English. The app UI is localized in English and Russian.
+
+## Commands
+
+```sh
+swift test                                    # LeafCore and other package tests (Swift Testing)
+swift test --filter CrashRecoveryTests        # a single suite
+xcodegen generate                             # regenerate Leaf.xcodeproj from project.yml (never commit .xcodeproj)
+xcodebuild -scheme Leaf -destination 'platform=macOS' build
+xcodebuild -scheme Leaf -destination 'platform=macOS' test    # includes UI tests
+swift format --in-place --recursive Sources Tests App UITests
+swift format lint --strict --recursive Sources Tests App UITests
+scripts/check-headers.sh                      # verifies SPDX headers
+```
+
+## Architecture (summary)
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](docs/adr/).
+
+- `Package.swift` (root) holds the testable logic. Modules are added only when they get code.
+  - `LeafCore` — notes on disk, frontmatter, `NoteStore` (safe save, recovery journal, conflict copies), `Autosaver`, `FolderWatcher`. Foundation only.
+  - `LeafCrashWriter` — helper executable used only by the crash tests.
+  - Stage 2 adds `MarkdownEngine` (own incremental parser, Foundation only), `Editor` (AppKit, NSTextView with TextKit 2) and `Search` (system SQLite FTS5).
+- `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings.
+- Minimum macOS is 15. Swift 6 language mode with strict concurrency.
+
+Storage invariants (see ADR-0005). Never weaken them:
+1. `.md` files in the user's folder are the source of truth. Every index is a cache.
+2. A save always goes: recovery journal → coordinated safe write (temp file + `F_FULLFSYNC` + `replaceItemAt`) → delete the journal entry.
+3. If the file changed on disk since our last read or write, the other version is kept as a conflict copy **before** we overwrite. Nothing is ever silently discarded.
+4. Frontmatter lines we do not understand, and the note body, round-trip byte for byte.
+
+## Status
+
+Stage 1 (foundation) is in progress. The roadmap is in [README.md](README.md#planned-features).

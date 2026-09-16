@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+Each file records one significant decision: its context, the decision, and its consequences. To change a decision, add a new ADR that supersedes the old one. Do not rewrite history.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-minimum-macos.md) | Minimum macOS 15 Sequoia | Accepted |
+| [0002](0002-project-structure.md) | SwiftPM package for logic + XcodeGen app project | Accepted |
+| [0003](0003-editor-text-engine.md) | NSTextView on TextKit 2, gated by a spike | Accepted (spike pending) |
+| [0004](0004-markdown-parser.md) | Own incremental Markdown parser | Accepted |
+| [0005](0005-storage.md) | Plain `.md` files, frontmatter, journaled safe saves | Accepted |
+| [0006](0006-search.md) | System SQLite FTS5, no GRDB | Accepted |
+| [0007](0007-global-hotkeys.md) | KeyboardShortcuts for global hotkeys | Accepted |
+| [0008](0008-sheet-window.md) | Non-activating NSPanel sheet | Accepted |
+| [0009](0009-distribution.md) | GitHub Releases, ad-hoc builds until a Developer ID exists | Accepted |
+| [0010](0010-licensing.md) | PolyForm Noncommercial, permissive dependencies only, CLA | Accepted |

@@ -1,0 +1,410 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+
+/// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and images,
+/// and emphasis via the CommonMark delimiter-run algorithm (`*`, `_`), plus `~~strikethrough~~` and
+/// `==highlight==` (exactly two characters). Inline syntax never spans a line break (documented deviation).
+enum InlineParser {
+    private struct Delimiter {
+        var character: UInt16
+        var start: Int  // first unused character of the run
+        var count: Int  // unused characters left
+        let originalStart: Int  // stable identity: runs never overlap
+        let originalCount: Int
+        let canOpen: Bool
+        let canClose: Bool
+    }
+
+    private struct Bracket {
+        let start: Int
+        let isImage: Bool
+        let delimiterBottom: Int
+        var isActive = true
+    }
+
+    static func parse(_ c: [UInt16], range: Range<Int>) -> [Span] {
+        var spans: [Span] = []
+        var delimiters: [Delimiter] = []
+        var brackets: [Bracket] = []
+        let end = range.upperBound
+        var i = range.lowerBound
+
+        while i < end {
+            let unit = c[i]
+            switch unit {
+            case ascii("\\"):
+                if i + 1 < end, isASCIIPunctuation(c[i + 1]) {
+                    spans.append(Span(.syntax, NSRange(location: i, length: 1)))
+                    i += 2
+                } else {
+                    i += 1
+                }
+
+            case ascii("`"):
+                let run = runLength(c, from: i, end: end)
+                if let close = closingBacktickRun(c, length: run, from: i + run, end: end) {
+                    spans.append(Span(.syntax, NSRange(location: i, length: run)))
+                    spans.append(Span(.code, NSRange(location: i + run, length: close - i - run)))
+                    spans.append(Span(.syntax, NSRange(location: close, length: run)))
+                    i = close + run
+                } else {
+                    i += run  // an unmatched run is literal text
+                }
+
+            case ascii("<"):
+                if let close = autolinkEnd(c, from: i, end: end) {
+                    let url = String(decoding: c[(i + 1)..<close], as: UTF16.self)
+                    spans.append(Span(.syntax, NSRange(location: i, length: 1)))
+                    spans.append(Span(.url(url), NSRange(location: i + 1, length: close - i - 1)))
+                    spans.append(Span(.syntax, NSRange(location: close, length: 1)))
+                    i = close + 1
+                } else {
+                    i += 1
+                }
+
+            case ascii("*"), ascii("_"), ascii("~"), ascii("="):
+                let run = runLength(c, from: i, end: end)
+                if unit == ascii("*") || unit == ascii("_") || run == 2 {
+                    let (canOpen, canClose) = flanking(c, runStart: i, runEnd: i + run, range: range, character: unit)
+                    if canOpen || canClose {
+                        delimiters.append(
+                            Delimiter(
+                                character: unit, start: i, count: run, originalStart: i, originalCount: run,
+                                canOpen: canOpen,
+                                canClose: canClose))
+                    }
+                }
+                i += run
+
+            case ascii("!") where i + 1 < end && c[i + 1] == ascii("["):
+                brackets.append(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
+                i += 2
+
+            case ascii("["):
+                brackets.append(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                i += 1
+
+            case ascii("]"):
+                guard let opener = brackets.popLast(), opener.isActive,
+                    let destination = inlineDestination(c, from: i + 1, end: end)
+                else {
+                    i += 1
+                    continue
+                }
+                let openerLength = opener.isImage ? 2 : 1
+                let textRange = NSRange(location: opener.start + openerLength, length: i - opener.start - openerLength)
+                spans.append(Span(.syntax, NSRange(location: opener.start, length: openerLength)))
+                spans.append(
+                    Span(
+                        opener.isImage ? .image(source: destination.url) : .link(destination: destination.url),
+                        textRange))
+                spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
+                processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
+                if !opener.isImage {  // links cannot contain links
+                    for index in brackets.indices where !brackets[index].isImage { brackets[index].isActive = false }
+                }
+                i = destination.end
+
+            case ascii("h"), ascii("w"):
+                if let urlEnd = bareURLEnd(c, from: i, range: range) {
+                    var url = String(decoding: c[i..<urlEnd], as: UTF16.self)
+                    if unit == ascii("w") { url = "http://" + url }
+                    spans.append(Span(.url(url), NSRange(location: i, length: urlEnd - i)))
+                    i = urlEnd
+                } else {
+                    i += 1
+                }
+
+            default:
+                i += 1
+            }
+        }
+        processEmphasis(&delimiters, bottom: 0, into: &spans)
+        return spans
+    }
+
+    // MARK: Emphasis (CommonMark "process emphasis")
+
+    private static func processEmphasis(_ delimiters: inout [Delimiter], bottom: Int, into spans: inout [Span]) {
+        // Per closer kind, the run where a previous opener search failed: searching below it again is pointless,
+        // which keeps pathological lines linear. Keyed by text position, because indices shift on removal.
+        var openersBottom: [Int: Int] = [:]
+        var current = bottom
+        while current < delimiters.count {
+            let closer = delimiters[current]
+            guard closer.canClose else {
+                current += 1
+                continue
+            }
+            let key = Int(closer.character) * 8 + (closer.canOpen ? 4 : 0) + closer.originalCount % 3
+            var openerIndex: Int?
+            var candidate = current - 1
+            while candidate >= bottom, delimiters[candidate].originalStart >= openersBottom[key, default: 0] {
+                let opener = delimiters[candidate]
+                if opener.character == closer.character, opener.canOpen, matches(opener, closer) {
+                    openerIndex = candidate
+                    break
+                }
+                candidate -= 1
+            }
+
+            guard let found = openerIndex else {
+                openersBottom[key] = closer.originalStart
+                if closer.canOpen {
+                    current += 1
+                } else {
+                    delimiters.remove(at: current)
+                }
+                continue
+            }
+
+            let isEmphasisCharacter = closer.character == ascii("*") || closer.character == ascii("_")
+            let used = isEmphasisCharacter && (delimiters[found].count < 2 || closer.count < 2) ? 1 : 2
+            let kind: SpanKind
+            switch closer.character {
+            case ascii("~"): kind = .strikethrough
+            case ascii("="): kind = .highlight
+            default: kind = used == 2 ? .strong : .emphasis
+            }
+            let openerMarker = delimiters[found].start + delimiters[found].count - used
+            let closerMarker = delimiters[current].start
+            spans.append(Span(.syntax, NSRange(location: openerMarker, length: used)))
+            spans.append(Span(kind, NSRange(location: openerMarker + used, length: closerMarker - openerMarker - used)))
+            spans.append(Span(.syntax, NSRange(location: closerMarker, length: used)))
+
+            delimiters[found].count -= used
+            delimiters[current].count -= used
+            delimiters[current].start += used
+            delimiters.removeSubrange((found + 1)..<current)
+            current = found + 1
+            if delimiters[found].count == 0 {
+                delimiters.remove(at: found)
+                current -= 1
+            }
+            if delimiters[current].count == 0 {
+                delimiters.remove(at: current)
+            }
+        }
+        delimiters.removeSubrange(min(bottom, delimiters.count)...)
+    }
+
+    private static func matches(_ opener: Delimiter, _ closer: Delimiter) -> Bool {
+        guard opener.character == ascii("*") || opener.character == ascii("_") else {
+            return opener.originalCount == 2 && closer.originalCount == 2
+        }
+        // "Rule of 3": a run that can both open and close does not pair with one whose combined
+        // length is a multiple of 3, unless both lengths are multiples of 3.
+        if opener.canClose || closer.canOpen,
+            (opener.originalCount + closer.originalCount) % 3 == 0,
+            !(opener.originalCount % 3 == 0 && closer.originalCount % 3 == 0)
+        {
+            return false
+        }
+        return true
+    }
+
+    private static func flanking(_ c: [UInt16], runStart: Int, runEnd: Int, range: Range<Int>, character: UInt16)
+        -> (canOpen: Bool, canClose: Bool)
+    {
+        let before = runStart > range.lowerBound ? scalar(c, endingAt: runStart) : nil
+        let after = runEnd < range.upperBound ? scalar(c, startingAt: runEnd) : nil
+        let beforeIsSpace = before.map(isUnicodeWhitespace) ?? true
+        let afterIsSpace = after.map(isUnicodeWhitespace) ?? true
+        let beforeIsPunctuation = before.map(isUnicodePunctuation) ?? false
+        let afterIsPunctuation = after.map(isUnicodePunctuation) ?? false
+        let leftFlanking = !afterIsSpace && (!afterIsPunctuation || beforeIsSpace || beforeIsPunctuation)
+        let rightFlanking = !beforeIsSpace && (!beforeIsPunctuation || afterIsSpace || afterIsPunctuation)
+        if character == ascii("_") {  // no intraword emphasis with underscores
+            return (
+                leftFlanking && (!rightFlanking || beforeIsPunctuation),
+                rightFlanking && (!leftFlanking || afterIsPunctuation)
+            )
+        }
+        return (leftFlanking, rightFlanking)
+    }
+
+    // MARK: Links, code spans, URLs
+
+    private static func closingBacktickRun(_ c: [UInt16], length: Int, from start: Int, end: Int) -> Int? {
+        var i = start
+        while i < end {
+            guard c[i] == ascii("`") else {
+                i += 1
+                continue
+            }
+            let run = runLength(c, from: i, end: end)
+            if run == length { return i }
+            i += run
+        }
+        return nil
+    }
+
+    /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`.
+    private static func inlineDestination(_ c: [UInt16], from start: Int, end: Int) -> (url: String, end: Int)? {
+        guard start < end, c[start] == ascii("(") else { return nil }
+        var i = skipSpaces(c, from: start + 1, end: end)
+        let urlStart: Int
+        let urlEnd: Int
+        if i < end, c[i] == ascii("<") {
+            urlStart = i + 1
+            guard let close = (urlStart..<end).first(where: { c[$0] == ascii(">") || c[$0] == ascii("<") }),
+                c[close] == ascii(">")
+            else { return nil }
+            urlEnd = close
+            i = close + 1
+        } else {
+            urlStart = i
+            var depth = 0
+            while i < end, !isSpaceOrTab(c[i]) {
+                if c[i] == ascii("\\"), i + 1 < end {
+                    i += 2
+                    continue
+                }
+                if c[i] == ascii("(") { depth += 1 }
+                if c[i] == ascii(")") {
+                    if depth == 0 { break }
+                    depth -= 1
+                }
+                i += 1
+            }
+            urlEnd = i
+        }
+        let afterURL = skipSpaces(c, from: i, end: end)
+        i = afterURL
+        if i < end, afterURL > urlEnd, c[i] == ascii("\"") || c[i] == ascii("'") || c[i] == ascii("(") {
+            let closing = c[i] == ascii("(") ? ascii(")") : c[i]
+            guard let close = ((i + 1)..<end).first(where: { c[$0] == closing && c[$0 - 1] != ascii("\\") }) else {
+                return nil
+            }
+            i = skipSpaces(c, from: close + 1, end: end)
+        }
+        guard i < end, c[i] == ascii(")") else { return nil }
+        return (String(decoding: c[urlStart..<urlEnd], as: UTF16.self), i + 1)
+    }
+
+    /// `<scheme:...>` with a 2–32 character scheme and no spaces; returns the index of `>`.
+    private static func autolinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
+        var i = start + 1
+        let schemeStart = i
+        while i < end,
+            isASCIILetter(c[i]) || isDigit(c[i]) || c[i] == ascii("+") || c[i] == ascii(".") || c[i] == ascii("-")
+        {
+            i += 1
+        }
+        guard (2...32).contains(i - schemeStart), isASCIILetter(c[schemeStart]), i < end, c[i] == ascii(":") else {
+            return nil
+        }
+        while i < end, c[i] != ascii(">") {
+            if c[i] <= 0x20 || c[i] == ascii("<") { return nil }
+            i += 1
+        }
+        return i < end ? i : nil
+    }
+
+    /// A GFM-style bare URL starting with `http://`, `https://` or `www.` at a word boundary.
+    private static func bareURLEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
+        if start > range.lowerBound {
+            let previous = c[start - 1]
+            guard isSpaceOrTab(previous) || [ascii("("), ascii("*"), ascii("_"), ascii("~")].contains(previous) else {
+                return nil
+            }
+        }
+        let prefixes = ["https://", "http://", "www."].map { Array($0.utf16) }
+        guard let prefix = prefixes.first(where: { hasPrefix(c, $0, at: start, end: range.upperBound) }) else {
+            return nil
+        }
+        var end = start + prefix.count
+        while end < range.upperBound, c[end] > 0x20, c[end] != ascii("<") { end += 1 }
+        // Trailing punctuation and unbalanced closing parentheses are not part of the URL.
+        while end > start + prefix.count {
+            let last = c[end - 1]
+            if [
+                ascii("?"), ascii("!"), ascii("."), ascii(","), ascii(":"), ascii("*"), ascii("_"), ascii("~"),
+                ascii("'"), ascii("\""), ascii(";"),
+            ].contains(last) {
+                end -= 1
+            } else if last == ascii(")"),
+                c[start..<end].filter({ $0 == ascii(")") }).count > c[start..<end].filter({ $0 == ascii("(") }).count
+            {
+                end -= 1
+            } else {
+                break
+            }
+        }
+        return end > start + prefix.count ? end : nil
+    }
+
+    // MARK: Character helpers
+
+    private static func ascii(_ scalar: Unicode.Scalar) -> UInt16 { UInt16(scalar.value) }
+    private static func isSpaceOrTab(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 }
+    private static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) }
+    private static func isASCIILetter(_ unit: UInt16) -> Bool {
+        (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
+    }
+
+    private static func isASCIIPunctuation(_ unit: UInt16) -> Bool {
+        (0x21...0x2F).contains(unit) || (0x3A...0x40).contains(unit) || (0x5B...0x60).contains(unit)
+            || (0x7B...0x7E).contains(unit)
+    }
+
+    private static func runLength(_ c: [UInt16], from start: Int, end: Int) -> Int {
+        var i = start
+        while i < end, c[i] == c[start] { i += 1 }
+        return i - start
+    }
+
+    private static func skipSpaces(_ c: [UInt16], from start: Int, end: Int) -> Int {
+        var i = start
+        while i < end, isSpaceOrTab(c[i]) { i += 1 }
+        return i
+    }
+
+    private static func hasPrefix(_ c: [UInt16], _ prefix: [UInt16], at start: Int, end: Int) -> Bool {
+        guard start + prefix.count <= end else { return false }
+        for (offset, unit) in prefix.enumerated() {
+            let character = c[start + offset]
+            let lowered = (0x41...0x5A).contains(character) ? character + 0x20 : character
+            if lowered != unit { return false }
+        }
+        return true
+    }
+
+    private static func scalar(_ c: [UInt16], endingAt index: Int) -> Unicode.Scalar? {
+        let last = c[index - 1]
+        if UTF16.isTrailSurrogate(last), index >= 2, UTF16.isLeadSurrogate(c[index - 2]) {
+            return combine(c[index - 2], last)
+        }
+        return Unicode.Scalar(last)
+    }
+
+    private static func scalar(_ c: [UInt16], startingAt index: Int) -> Unicode.Scalar? {
+        let first = c[index]
+        if UTF16.isLeadSurrogate(first), index + 1 < c.count, UTF16.isTrailSurrogate(c[index + 1]) {
+            return combine(first, c[index + 1])
+        }
+        return Unicode.Scalar(first)
+    }
+
+    private static func combine(_ lead: UInt16, _ trail: UInt16) -> Unicode.Scalar? {
+        Unicode.Scalar(0x10000 + (UInt32(lead) - 0xD800) << 10 + (UInt32(trail) - 0xDC00))
+    }
+
+    /// CommonMark: Unicode Zs, tab, line feed, form feed, carriage return.
+    private static func isUnicodeWhitespace(_ scalar: Unicode.Scalar) -> Bool {
+        [0x09, 0x0A, 0x0C, 0x0D].contains(scalar.value) || scalar.properties.generalCategory == .spaceSeparator
+    }
+
+    /// CommonMark 0.31: Unicode general categories P (punctuation) and S (symbols).
+    private static func isUnicodePunctuation(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation, .initialPunctuation,
+            .finalPunctuation, .otherPunctuation, .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol:
+            true
+        default:
+            false
+        }
+    }
+}

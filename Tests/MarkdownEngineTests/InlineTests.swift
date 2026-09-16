@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+import Testing
+
+@testable import MarkdownEngine
+
+@Suite struct InlineTests {
+    // MARK: Emphasis
+
+    @Test func strongAndEmphasis() {
+        #expect(spans("**bold**") == [Pair(.syntax, "**"), Pair(.strong, "bold"), Pair(.syntax, "**")])
+        #expect(spans("*em*") == [Pair(.syntax, "*"), Pair(.emphasis, "em"), Pair(.syntax, "*")])
+        #expect(styled("_em_ and __strong__") == [Pair(.emphasis, "em"), Pair(.strong, "strong")])
+    }
+
+    @Test func tripleDelimitersGiveStrongInsideEmphasis() {
+        #expect(styled("***both***") == [Pair(.emphasis, "**both**"), Pair(.strong, "both")])
+    }
+
+    @Test func nestedEmphasis() {
+        #expect(styled("*a **b** c*") == [Pair(.emphasis, "a **b** c"), Pair(.strong, "b")])
+        #expect(styled("**a *b* c**") == [Pair(.strong, "a *b* c"), Pair(.emphasis, "b")])
+    }
+
+    @Test func ruleOfThree() {
+        #expect(styled("*foo**bar**baz*") == [Pair(.emphasis, "foo**bar**baz"), Pair(.strong, "bar")])
+        #expect(styled("*foo**bar*") == [Pair(.emphasis, "foo**bar")])
+    }
+
+    @Test func flankingRules() {
+        #expect(styled("x * not emphasis *").isEmpty)
+        #expect(styled("a * b * c").isEmpty)
+        #expect(styled("**unclosed").isEmpty)
+        #expect(styled("closed**").isEmpty)
+        #expect(styled("a*b*c") == [Pair(.emphasis, "b")])  // intraword works with *
+    }
+
+    @Test func underscoresDoNotEmphasizeInsideWords() {
+        #expect(styled("snake_case_name").isEmpty)
+        #expect(styled("привет_мир_тест").isEmpty)
+        #expect(styled("__init__") == [Pair(.strong, "init")])
+        #expect(styled("(_quoted_)") == [Pair(.emphasis, "quoted")])
+    }
+
+    @Test func unicodeTextAndEmoji() {
+        #expect(styled("**жирный** и _курсив_") == [Pair(.strong, "жирный"), Pair(.emphasis, "курсив")])
+        #expect(styled("👍**bold**👍") == [Pair(.strong, "bold")])
+        let document = MarkdownDocument("👨‍👩‍👧 **b**")
+        #expect(document.spans(inLineAt: 0).first == Span(.syntax, NSRange(location: 9, length: 2)))
+    }
+
+    @Test func strikethroughAndHighlightNeedExactlyTwo() {
+        #expect(spans("~~gone~~") == [Pair(.syntax, "~~"), Pair(.strikethrough, "gone"), Pair(.syntax, "~~")])
+        #expect(spans("==marked==") == [Pair(.syntax, "=="), Pair(.highlight, "marked"), Pair(.syntax, "==")])
+        #expect(styled("~one~ ~~~three~~~ =one= a == b == c").isEmpty)
+        #expect(styled("**~~both~~**") == [Pair(.strong, "~~both~~"), Pair(.strikethrough, "both")])
+    }
+
+    // MARK: Code spans and escapes
+
+    @Test func codeSpans() {
+        #expect(spans("`code`") == [Pair(.syntax, "`"), Pair(.code, "code"), Pair(.syntax, "`")])
+        #expect(styled("``a ` b``") == [Pair(.code, "a ` b")])
+        #expect(styled("`*not emphasis*`") == [Pair(.code, "*not emphasis*")])
+        #expect(styled("*a `*` b*") == [Pair(.emphasis, "a `*` b"), Pair(.code, "*")])
+        #expect(styled("`unclosed").isEmpty)
+        #expect(styled("``one` ").isEmpty)
+    }
+
+    @Test func backslashEscapes() {
+        #expect(spans("\\*not\\*") == [Pair(.syntax, "\\"), Pair(.syntax, "\\")])
+        #expect(styled("\\**strong?**").isEmpty == false)  // escaped first star leaves "*strong?**"
+        #expect(spans("a \\b c").isEmpty)  // letters cannot be escaped
+        #expect(styled("\\`not code`").isEmpty)
+    }
+
+    // MARK: Links and images
+
+    @Test func inlineLinks() {
+        #expect(
+            spans("[Leaf](https://example.com)") == [
+                Pair(.syntax, "["), Pair(.link(destination: "https://example.com"), "Leaf"),
+                Pair(.syntax, "](https://example.com)"),
+            ])
+        #expect(styled("[t](<a b> \"title\")") == [Pair(.link(destination: "a b"), "t")])
+        #expect(styled("[t](a(b)c 'x')") == [Pair(.link(destination: "a(b)c"), "t")])
+        #expect(styled("[empty]()") == [Pair(.link(destination: ""), "empty")])
+    }
+
+    @Test func images() {
+        #expect(
+            spans("![a cat](cat.png)") == [
+                Pair(.syntax, "!["), Pair(.image(source: "cat.png"), "a cat"), Pair(.syntax, "](cat.png)"),
+            ])
+    }
+
+    @Test func linkTextHasEmphasisButNoNestedLinks() {
+        #expect(styled("[**b**](u)") == [Pair(.link(destination: "u"), "**b**"), Pair(.strong, "b")])
+        #expect(styled("[a [b](c) d](e)") == [Pair(.link(destination: "c"), "b")])
+        #expect(styled("*a [b* c](u)") == [Pair(.link(destination: "u"), "b* c")])
+    }
+
+    @Test(arguments: ["[not a link]", "[a](b", "[a] (b)", "[a](b c d)"])
+    func notLinks(text: String) {
+        #expect(styled(text).allSatisfy { if case .link = $0.kind { false } else { true } })
+    }
+
+    // MARK: URLs
+
+    @Test func autolinks() {
+        #expect(
+            spans("<https://example.com/a?b=1>") == [
+                Pair(.syntax, "<"), Pair(.url("https://example.com/a?b=1"), "https://example.com/a?b=1"),
+                Pair(.syntax, ">"),
+            ])
+        #expect(styled("<mailto:me@example.org>") == [Pair(.url("mailto:me@example.org"), "mailto:me@example.org")])
+        #expect(styled("<not a link> <x:y z>").isEmpty)
+    }
+
+    @Test func bareURLs() {
+        #expect(
+            styled("see https://example.com/path.") == [
+                Pair(.url("https://example.com/path"), "https://example.com/path")
+            ])
+        #expect(styled("(www.example.com)") == [Pair(.url("http://www.example.com"), "www.example.com")])
+        #expect(
+            styled("https://en.wikipedia.org/wiki/Leaf_(disambiguation)") == [
+                Pair(
+                    .url("https://en.wikipedia.org/wiki/Leaf_(disambiguation)"),
+                    "https://en.wikipedia.org/wiki/Leaf_(disambiguation)")
+            ])
+        #expect(styled("xhttps://no.example").isEmpty)
+        #expect(styled("https:// nothing").isEmpty)
+        #expect(
+            styled("**https://example.com/a_b_c**") == [
+                Pair(.url("https://example.com/a_b_c"), "https://example.com/a_b_c"),
+                Pair(.strong, "https://example.com/a_b_c"),
+            ])
+    }
+
+    // MARK: Robustness
+
+    @Test func pathologicalLinesStayFast() {
+        let clock = ContinuousClock()
+        for line in [
+            String(repeating: "*a ", count: 5_000), String(repeating: "_", count: 10_000),
+            String(repeating: "[", count: 5_000) + String(repeating: "]", count: 5_000),
+            String(repeating: "**a*", count: 3_000), String(repeating: "`", count: 5_000) + "x",
+        ] {
+            let elapsed = clock.measure { _ = MarkdownDocument(line).spans(inLineAt: 0) }
+            #expect(elapsed < .seconds(1), "slow on \(line.prefix(10))…: \(elapsed)")
+        }
+    }
+}

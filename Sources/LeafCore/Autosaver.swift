@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+
+/// Decides when to save: `debounce` after the last change, but no later than `maxDelay` after the first
+/// unsaved change, so continuous typing still gets saved. Saves never overlap. A failed save keeps the
+/// changes marked unsaved and is retried after `maxDelay`.
+@MainActor
+public final class Autosaver<C: Clock> where C.Duration == Duration {
+    public private(set) var hasUnsavedChanges = false {
+        didSet {
+            // While text is unsaved, macOS must ask the app before terminating it.
+            guard oldValue != hasUnsavedChanges else { return }
+            if hasUnsavedChanges {
+                ProcessInfo.processInfo.disableSuddenTermination()
+            } else {
+                ProcessInfo.processInfo.enableSuddenTermination()
+            }
+        }
+    }
+
+    /// Called with the error of every failed save attempt.
+    public var onError: ((any Error) -> Void)?
+
+    private let debounce: Duration
+    private let maxDelay: Duration
+    private let clock: C
+    private let save: @MainActor () async throws -> Void
+    private var debounceTask: Task<Void, Never>?
+    private var maxDelayTask: Task<Void, Never>?
+    private var inFlight: Task<Void, any Error>?
+
+    /// - Parameter save: reads the current text when called and writes it; called at most once at a time.
+    public init(
+        debounce: Duration = .milliseconds(300),
+        maxDelay: Duration = .seconds(2),
+        clock: C,
+        save: @escaping @MainActor () async throws -> Void
+    ) {
+        self.debounce = debounce
+        self.maxDelay = maxDelay
+        self.clock = clock
+        self.save = save
+    }
+
+    /// Call after every edit.
+    public func noteChanged() {
+        hasUnsavedChanges = true
+        debounceTask?.cancel()
+        debounceTask = scheduleSave(after: debounce)
+        if maxDelayTask == nil { maxDelayTask = scheduleSave(after: maxDelay) }
+    }
+
+    /// Saves pending changes now and waits for every save in progress. Call before hiding the sheet,
+    /// switching notes, sleeping or quitting.
+    public func flush() async throws {
+        if hasUnsavedChanges {
+            try await saveNow()
+        } else {
+            try await inFlight?.value
+        }
+    }
+
+    private func scheduleSave(after delay: Duration) -> Task<Void, Never> {
+        let deadline = clock.now.advanced(by: delay)  // fixed now, not when the task starts running
+        return Task { [clock] in
+            do { try await clock.sleep(until: deadline, tolerance: nil) } catch { return }
+            guard !Task.isCancelled else { return }
+            try? await self.saveNow()
+        }
+    }
+
+    private func saveNow() async throws {
+        debounceTask?.cancel()
+        debounceTask = nil
+        maxDelayTask?.cancel()
+        maxDelayTask = nil
+        hasUnsavedChanges = false
+        let previous = inFlight
+        let task = Task { @MainActor [save] in
+            _ = try? await previous?.value
+            try await save()
+        }
+        inFlight = task
+        do {
+            try await task.value
+        } catch {
+            hasUnsavedChanges = true
+            if maxDelayTask == nil { maxDelayTask = scheduleSave(after: maxDelay) }
+            onError?(error)
+            throw error
+        }
+    }
+}
+
+extension Autosaver where C == ContinuousClock {
+    public convenience init(
+        debounce: Duration = .milliseconds(300),
+        maxDelay: Duration = .seconds(2),
+        save: @escaping @MainActor () async throws -> Void
+    ) {
+        self.init(debounce: debounce, maxDelay: maxDelay, clock: ContinuousClock(), save: save)
+    }
+}

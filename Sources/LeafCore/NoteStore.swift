@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import CryptoKit
+import Foundation
+
+/// A note loaded into memory.
+public struct Note: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public internal(set) var url: URL
+    public internal(set) var text: NoteText
+
+    public var body: String {
+        get { text.body }
+        set { text.body = newValue }
+    }
+
+    public var created: Date? {
+        text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) }
+    }
+}
+
+public enum NoteStoreError: Error, Equatable {
+    /// The file is not valid UTF-8; Leaf does not edit it, so no bytes can be lost in decoding.
+    case notUTF8(URL)
+}
+
+/// What happened to a save that was still in the recovery journal at launch.
+public enum RecoveryOutcome: Sendable, Equatable {
+    /// The save had completed; only the journal entry was left behind.
+    case alreadySaved(URL)
+    /// The journaled text was written to the note file.
+    case restored(URL)
+    /// The note file changed elsewhere, so the journaled text was saved as a separate copy.
+    case savedAsConflictCopy(URL)
+}
+
+/// Reads and writes notes as Markdown files without ever losing text. See docs/adr/0005-storage.md.
+///
+/// Every save: (1) recovery journal entry → (2) coordinated safe write that first copies away a version
+/// changed by someone else → (3) journal entry deleted.
+public actor NoteStore {
+    public nonisolated let folder: URL
+    public nonisolated let recoveryFolder: URL
+
+    /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
+    private var bases: [UUID: SHA256.Digest?] = [:]
+    private var urls: [UUID: URL] = [:]
+
+    // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
+    private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    public init(folder: URL, recoveryFolder: URL) {
+        self.folder = folder
+        self.recoveryFolder = recoveryFolder
+    }
+
+    // MARK: Notes
+
+    /// A new, empty note. Nothing is written until the first `save`.
+    public func createNote(untitledPrefix: String, now: Date = Date()) throws -> Note {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var text = NoteText(body: "")
+        let id = UUID()
+        text["id"] = id.uuidString
+        text["created"] = now.formatted(.iso8601)
+        let name = NoteNaming.fileName(title: nil, created: now, untitledPrefix: untitledPrefix)
+        let url = NoteNaming.availableURL(for: name, in: folder)
+        bases[id] = .some(nil)
+        urls[id] = url
+        return Note(id: id, url: url, text: text)
+    }
+
+    /// Loads a note. A file without an `id` (or with the `id` of another open note, e.g. a Finder
+    /// duplicate) gets a fresh one in memory; the file itself is not touched until the next save.
+    public func open(_ url: URL) throws -> Note {
+        let data = try coordinatedRead(url)
+        guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(url) }
+        var text = NoteText(parsing: string)
+        var id = text["id"].flatMap(UUID.init(uuidString:))
+        if let existing = id, let other = urls[existing], other.standardizedFileURL != url.standardizedFileURL,
+            FileManager.default.fileExists(atPath: other.path)
+        {
+            id = nil
+        }
+        if id == nil {
+            id = UUID()
+            text["id"] = id!.uuidString
+        }
+        if text["created"] == nil {
+            let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+            text["created"] = created.formatted(.iso8601)
+        }
+        bases[id!] = SHA256.hash(data: data)
+        urls[id!] = url
+        return Note(id: id!, url: url, text: text)
+    }
+
+    /// Writes the note to disk durably. If the file was changed by someone else since we last read
+    /// or wrote it, that version is first preserved as a conflict copy.
+    @discardableResult
+    public func save(_ note: Note) throws -> Note {
+        var note = note
+        let data = Data(note.text.text.utf8)
+        let base = bases[note.id]
+        if base == .some(nil), FileManager.default.fileExists(atPath: note.url.path) {
+            // A new note whose name was taken meanwhile by an unrelated file.
+            note.url = NoteNaming.availableURL(
+                for: note.url.lastPathComponent, in: note.url.deletingLastPathComponent())
+        }
+        try writeJournal(
+            RecoveryEntry(id: note.id, url: note.url, text: note.text.text, base: base.flatMap { $0 }?.hex))
+
+        try coordinatedWrite(note.url) { url in
+            if let disk = try? Data(contentsOf: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
+                try Self.writeConflictCopy(disk, of: url)
+            }
+            try Self.safeWrite(data, to: url)
+        }
+        bases[note.id] = SHA256.hash(data: data)
+        urls[note.id] = note.url
+        try? FileManager.default.removeItem(at: journalURL(for: note.id))
+        return note
+    }
+
+    /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
+    /// never while the user is typing.
+    public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
+        let created = note.created ?? Date()
+        let name = NoteNaming.fileName(
+            title: NoteNaming.title(of: note.body), created: created, untitledPrefix: untitledPrefix)
+        guard !NoteNaming.matches(note.url, fileName: name) else { return note }
+        var note = note
+        let folder = note.url.deletingLastPathComponent()
+        let target = NoteNaming.availableURL(for: name, in: folder, current: note.url)
+        guard FileManager.default.fileExists(atPath: note.url.path) else {
+            note.url = target  // not saved yet: just pick the new name
+            urls[note.id] = target
+            return note
+        }
+        var coordinationError: NSError?
+        var moveError: Error?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(
+            writingItemAt: note.url, options: .forMoving, writingItemAt: target, options: .forReplacing,
+            error: &coordinationError
+        ) { source, destination in
+            do {
+                try FileManager.default.moveItem(at: source, to: destination)
+                coordinator.item(at: source, didMoveTo: destination)
+            } catch { moveError = error }
+        }
+        if let error = coordinationError ?? moveError { throw error }
+        note.url = target
+        urls[note.id] = target
+        return note
+    }
+
+    /// The note as it is now on disk, if the file changed since we last read or wrote it.
+    /// Returns `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits;
+    /// otherwise save instead, which keeps the other version as a conflict copy.
+    public func reloadIfChanged(_ note: Note) throws -> Note? {
+        guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
+        let data = try coordinatedRead(note.url)
+        let digest = SHA256.hash(data: data)
+        guard bases[note.id].flatMap({ $0 }) != digest else { return nil }
+        guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(note.url) }
+        var text = NoteText(parsing: string)
+        text["id"] = note.id.uuidString
+        if text["created"] == nil { text["created"] = note.text["created"] }
+        bases[note.id] = digest
+        return Note(id: note.id, url: note.url, text: text)
+    }
+
+    /// Finds the file of a note by its `id` (a linear scan of the notes folder).
+    // ponytail: O(files) scan; the Stage 2 search index answers this instead.
+    public func url(forNoteID id: UUID) -> URL? {
+        if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "md" {
+            guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
+                NoteText(parsing: string)["id"] == id.uuidString
+            else { continue }
+            return file
+        }
+        return nil
+    }
+
+    // MARK: Recovery
+
+    /// Replays saves that were interrupted by a crash. Call once at launch, before opening notes.
+    public func recoverPendingSaves() throws -> [RecoveryOutcome] {
+        let entries =
+            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil))
+            ?? []
+        var outcomes: [RecoveryOutcome] = []
+        for file in entries.sorted(by: { $0.path < $1.path }) where file.pathExtension == "json" {
+            // Entries are written atomically, so an unreadable one is not ours; leave it alone.
+            guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)) else {
+                continue
+            }
+            let data = Data(entry.text.utf8)
+            let disk = try? Data(contentsOf: entry.url)
+            if disk == data {
+                outcomes.append(.alreadySaved(entry.url))
+            } else if disk == nil || (entry.base != nil && entry.base == disk.map({ SHA256.hash(data: $0).hex })) {
+                try coordinatedWrite(entry.url) { try Self.safeWrite(data, to: $0) }
+                outcomes.append(.restored(entry.url))
+            } else {
+                var text = NoteText(parsing: entry.text)
+                text["id"] = UUID().uuidString
+                let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
+                try coordinatedWrite(copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
+                outcomes.append(.savedAsConflictCopy(copy))
+            }
+            try FileManager.default.removeItem(at: file)
+        }
+        return outcomes
+    }
+
+    struct RecoveryEntry: Codable {
+        var id: UUID
+        var url: URL
+        var text: String
+        /// Hex SHA-256 of the file before this save; `nil` if unknown or the note was new.
+        var base: String?
+    }
+
+    func journalURL(for id: UUID) -> URL {
+        recoveryFolder.appending(path: "\(id.uuidString).json")
+    }
+
+    func writeJournal(_ entry: RecoveryEntry) throws {
+        try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        try Self.safeWrite(JSONEncoder().encode(entry), to: journalURL(for: entry.id))
+    }
+
+    // MARK: File primitives
+
+    private static func writeConflictCopy(_ data: Data, of url: URL) throws {
+        var copy = data
+        if let string = String(validating: data, as: UTF8.self) {
+            var text = NoteText(parsing: string)
+            if text["id"] != nil { text["id"] = UUID().uuidString }  // the copy is a separate note
+            copy = Data(text.text.utf8)
+        }
+        try Self.safeWrite(copy, to: NoteNaming.conflictURL(for: url, date: Date()))
+    }
+
+    /// Temp file on the same volume → full flush to storage → atomic replace. `replaceItemAt` keeps the
+    /// original's creation date, Finder tags and extended attributes, unlike `Data.write(options: .atomic)`.
+    static func safeWrite(_ data: Data, to url: URL) throws {
+        let fileManager = FileManager.default
+        let temporaryFolder = try fileManager.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url.deletingLastPathComponent(),
+            create: true)
+        defer { try? fileManager.removeItem(at: temporaryFolder) }
+        let temporary = temporaryFolder.appending(path: url.lastPathComponent)
+        try writeFlushed(data, to: temporary)
+        _ = try fileManager.replaceItemAt(url, withItemAt: temporary)
+    }
+
+    private static func writeFlushed(_ data: Data, to url: URL) throws {
+        let fd = Darwin.open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            var offset = 0
+            while offset < buffer.count {
+                let written = write(fd, buffer.baseAddress! + offset, buffer.count - offset)
+                if written < 0 {
+                    if errno == EINTR { continue }
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+                offset += written
+            }
+        }
+        // F_FULLFSYNC asks the drive to flush its cache; some file systems (e.g. SMB) only support fsync.
+        if fcntl(fd, F_FULLFSYNC) != 0, fsync(fd) != 0 {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
+    private func coordinatedRead(_ url: URL) throws -> Data {
+        var coordinationError: NSError?
+        var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { url in
+            result = Result { try Data(contentsOf: url) }
+        }
+        if let coordinationError { throw coordinationError }
+        return try result.get()
+    }
+
+    private func coordinatedWrite(_ url: URL, _ body: (URL) throws -> Void) throws {
+        var coordinationError: NSError?
+        var bodyError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+            do { try body(url) } catch { bodyError = error }
+        }
+        if let error = coordinationError ?? bodyError { throw error }
+    }
+}
+
+extension SHA256.Digest {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
+}

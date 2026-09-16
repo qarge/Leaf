@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+@Suite struct NoteStoreTests {
+    let folder: TemporaryFolder
+    let store: NoteStore
+
+    init() throws {
+        folder = try TemporaryFolder()
+        store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+    }
+
+    // MARK: Basics
+
+    @Test func newNoteIsWrittenOnlyOnSave() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        #expect(try folder.markdownFiles().isEmpty)
+        #expect(note.text["id"] == note.id.uuidString)
+        #expect(note.created != nil)
+
+        note.body = "# Hello 👋\nМир"
+        note = try await store.save(note)
+        #expect(try folder.markdownFiles() == [note.url])
+        let reopened = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).open(note.url)
+        #expect(reopened.id == note.id)
+        #expect(reopened.body == "# Hello 👋\nМир")
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    @Test func savePreservesUnknownFrontmatterAndBytes() async throws {
+        let url = folder.notes.appending(path: "Existing.md")
+        let original =
+            "\u{FEFF}---\r\nid: 6F9619FF-8B86-D011-B42D-00CF4FC964FF\r\ncreated: 2026-01-01T00:00:00Z\r\ntags:\r\n  - x\r\n---\r\nBody\r\n"
+        try Data(original.utf8).write(to: url)
+        let note = try await store.open(url)
+        try await store.save(note)
+        #expect(try Data(contentsOf: url) == Data(original.utf8))
+    }
+
+    @Test func openingAFileWithoutFrontmatterDoesNotModifyIt() async throws {
+        let url = folder.notes.appending(path: "Plain.md")
+        try Data("# Plain\n".utf8).write(to: url)
+        var note = try await store.open(url)
+        #expect(try readString(url) == "# Plain\n")
+
+        note.body += "more\n"
+        try await store.save(note)
+        let saved = NoteText(parsing: try readString(url))
+        #expect(saved["id"] == note.id.uuidString)
+        #expect(saved["created"] != nil)
+        #expect(saved.body == "# Plain\nmore\n")
+    }
+
+    @Test func invalidUTF8IsRefused() async throws {
+        let url = folder.notes.appending(path: "Legacy.md")
+        let bytes = Data([0x23, 0x20, 0xCF, 0xF0, 0xE8])  // "# " + Windows-1251 text
+        try bytes.write(to: url)
+        await #expect(throws: NoteStoreError.notUTF8(url)) { try await store.open(url) }
+        #expect(try Data(contentsOf: url) == bytes)
+    }
+
+    @Test func finderDuplicateGetsItsOwnID() async throws {
+        let original = folder.notes.appending(path: "A.md")
+        try Data("---\nid: 6F9619FF-8B86-D011-B42D-00CF4FC964FF\n---\nA".utf8).write(to: original)
+        let duplicate = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: original, to: duplicate)
+        let first = try await store.open(original)
+        let second = try await store.open(duplicate)
+        #expect(first.id != second.id)
+    }
+
+    @Test func saveKeepsCreationDate() async throws {
+        let url = folder.notes.appending(path: "Dated.md")
+        try Data("x".utf8).write(to: url)
+        let past = Date(timeIntervalSince1970: 1_000_000_000)
+        try FileManager.default.setAttributes([.creationDate: past], ofItemAtPath: url.path)
+        var note = try await store.open(url)
+        note.body = "changed"
+        try await store.save(note)
+        let created = try FileManager.default.attributesOfItem(atPath: url.path)[.creationDate] as? Date
+        #expect(created == past)
+    }
+
+    // MARK: Conflicts
+
+    @Test func externalChangeIsKeptAsConflictCopyBeforeOverwriting() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "v1"
+        note = try await store.save(note)
+        try Data("---\nid: \(note.id.uuidString)\n---\nedited on another Mac".utf8).write(to: note.url)
+
+        note.body = "v2"
+        note = try await store.save(note)
+
+        #expect(NoteText(parsing: try readString(note.url)).body == "v2")
+        let copies = try folder.markdownFiles().filter { $0 != note.url }
+        #expect(copies.count == 1)
+        let copy = NoteText(parsing: try readString(copies[0]))
+        #expect(copy.body == "edited on another Mac")
+        #expect(copy["id"] != note.id.uuidString)
+        #expect(copies[0].lastPathComponent.contains("(conflict "))
+    }
+
+    @Test func newNoteDoesNotOverwriteAnUnrelatedFileWithTheSameName() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        try Data("someone else's file".utf8).write(to: note.url)
+        let taken = note.url
+        note.body = "mine"
+        note = try await store.save(note)
+        #expect(note.url != taken)
+        #expect(try readString(taken) == "someone else's file")
+        #expect(try folder.markdownFiles().count == 2)
+    }
+
+    @Test func reloadIfChangedIgnoresOwnWritesAndSeesExternalOnes() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "mine"
+        note = try await store.save(note)
+        #expect(try await store.reloadIfChanged(note) == nil)
+
+        try Data("external".utf8).write(to: note.url)
+        let reloaded = try #require(try await store.reloadIfChanged(note))
+        #expect(reloaded.body == "external")
+        #expect(reloaded.id == note.id)
+        #expect(try await store.reloadIfChanged(reloaded) == nil)
+
+        // After a reload the next save is not treated as a conflict.
+        var edited = reloaded
+        edited.body = "external + mine"
+        try await store.save(edited)
+        #expect(try folder.markdownFiles().count == 1)
+    }
+
+    @Test func concurrentSavesNeverInterleaveOrConflict() async throws {
+        let note = try await store.createNote(untitledPrefix: "Untitled")
+        let bodies = (0..<40).map { "save \($0) " + String(repeating: "🍃", count: 5_000) }
+        let store = store
+        let saved = try await withThrowingTaskGroup(of: Note.self) { group in
+            for body in bodies {
+                var copy = note
+                copy.body = body
+                group.addTask { [copy] in try await store.save(copy) }
+            }
+            return try await group.reduce(into: [Note]()) { $0.append($1) }
+        }
+        #expect(saved.count == bodies.count)
+        #expect(try folder.markdownFiles() == [note.url])
+        #expect(bodies.contains(NoteText(parsing: try readString(note.url)).body))
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    // MARK: Renaming
+
+    @Test func renameFollowsTitleAndResolvesCollisions() async throws {
+        try Data("other".utf8).write(to: folder.notes.appending(path: "Groceries.md"))
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Groceries\n- milk"
+        note = try await store.save(note)
+        note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        #expect(note.url.lastPathComponent == "Groceries 2.md")
+        #expect(NoteText(parsing: try readString(note.url)).body == "# Groceries\n- milk")
+
+        let unchanged = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        #expect(unchanged.url == note.url)
+        #expect(await store.url(forNoteID: note.id) == note.url)
+    }
+
+    // MARK: Failures and recovery
+
+    @Test func failedWriteKeepsJournalAndRecoveryRestoresText() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.notes.path)
+        note.body = "typed while the folder was read-only"
+        await #expect(throws: (any Error).self) { try await store.save(note) }
+        #expect(folder.journalFiles().count == 1)
+        #expect(NoteText(parsing: try readString(note.url)).body == "saved")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.notes.path)
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(outcomes == [.restored(note.url)])
+        #expect(NoteText(parsing: try readString(note.url)).body == "typed while the folder was read-only")
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    @Test func recoveryOfACompletedSaveOnlyDropsTheEntry() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "done"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: note.text.text, base: nil))
+
+        let outcomes = try await store.recoverPendingSaves()
+        #expect(outcomes == [.alreadySaved(note.url)])
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    @Test func recoveryKeepsBothVersionsWhenTheFileChangedElsewhere() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "base"
+        note = try await store.save(note)
+        let baseHex = "0000"  // not the hash of what is on disk after the external edit below
+        var unsaved = note
+        unsaved.body = "journaled"
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: unsaved.text.text, base: baseHex))
+        try Data("changed elsewhere".utf8).write(to: note.url)
+
+        let outcomes = try await store.recoverPendingSaves()
+        guard case .savedAsConflictCopy(let copy) = try #require(outcomes.first) else {
+            Issue.record("expected a conflict copy, got \(outcomes)")
+            return
+        }
+        #expect(try readString(note.url) == "changed elsewhere")
+        #expect(NoteText(parsing: try readString(copy)).body == "journaled")
+        #expect(folder.journalFiles().isEmpty)
+    }
+}

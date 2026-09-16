@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright (c) 2026 <OWNER>
+#
+# XcodeGen spec. Run `xcodegen generate`; Leaf.xcodeproj is generated and not committed (docs/adr/0002).
+name: Leaf
+
+options:
+  bundleIdPrefix: com.example  # placeholder until the owner picks a bundle ID
+  deploymentTarget:
+    macOS: "15.0"
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"  # ad-hoc until a Developer ID exists (docs/adr/0009)
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  LeafPackage:
+    path: .
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
+
+targets:
+  Leaf:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      # Shipped inside the bundle: the license terms and third-party notices must travel with every copy.
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: LeafPackage
+        product: LeafCore
+      - package: KeyboardShortcuts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.Leaf
+        PRODUCT_NAME: Leaf
+        ENABLE_HARDENED_RUNTIME: YES  # app only: the UI test runner cannot load ad-hoc bundles with it
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Leaf
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright (c) 2026 <OWNER>"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+
+
+schemes:
+  Leaf:
+    build:
+      targets:
+        Leaf: all

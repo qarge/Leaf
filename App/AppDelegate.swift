@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import AppKit
+import KeyboardShortcuts
+import LeafCore
+import SwiftUI
+import os
+
+extension KeyboardShortcuts.Name {
+    /// ⇧⌘Space avoids the macOS defaults for Spotlight, Finder search, input sources and the emoji viewer.
+    static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.command, .shift]))
+}
+
+enum Preferences {
+    static let notesFolderPath = "notesFolderPath"
+    static let recoveryFolderPath = "recoveryFolderPath"  // overridden by UI tests
+    static let lastNoteID = "lastNoteID"
+    static let lastNotePath = "lastNotePath"
+    static let showDockIcon = "showDockIcon"
+
+    static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
+
+    static var notesFolder: URL {
+        UserDefaults.standard.string(forKey: notesFolderPath).map { URL(filePath: $0) } ?? defaultNotesFolder
+    }
+
+    static var recoveryFolder: URL {
+        UserDefaults.standard.string(forKey: recoveryFolderPath).map { URL(filePath: $0) }
+            ?? URL.applicationSupportDirectory.appending(path: "Leaf/Recovery")
+    }
+}
+
+enum Log {
+    static let app = Logger(subsystem: "Leaf", category: "App")
+}
+
+@main
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let sheet = SheetController()
+    private var statusItem: NSStatusItem?
+    private var settingsWindow: NSWindow?
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.run()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let showDockIcon = UserDefaults.standard.bool(forKey: Preferences.showDockIcon)
+        NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
+        NSApp.mainMenu = makeMainMenu()
+        statusItem = makeStatusItem()
+        KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveNow() }
+        }
+        openNotesFolder(Preferences.notesFolder)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task {
+            await sheet.flush(renaming: true)
+            guard sheet.hasUnsavedChanges else {
+                sender.reply(toApplicationShouldTerminate: true)
+                return
+            }
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Leaf could not save your note")
+            alert.informativeText = String(
+                localized:
+                    "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")
+            alert.addButton(withTitle: String(localized: "Quit Anyway"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            NSApp.activate()
+            sender.reply(toApplicationShouldTerminate: alert.runModal() == .alertFirstButtonReturn)
+        }
+        return .terminateLater
+    }
+
+    private func openNotesFolder(_ folder: URL) {
+        let store = NoteStore(folder: folder, recoveryFolder: Preferences.recoveryFolder)
+        Task { await sheet.start(store: store) }
+    }
+
+    private func saveNow() {
+        Task { await sheet.flush() }
+    }
+
+    // MARK: Actions
+
+    @objc private func toggleSheet() {
+        sheet.toggle()
+    }
+
+    @objc private func hideSheet() {
+        sheet.hide()
+    }
+
+    @objc private func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView { [weak self] folder in self?.openNotesFolder(folder) }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = String(localized: "Settings")
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Menus
+
+    private func makeStatusItem() -> NSStatusItem {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "leaf", accessibilityDescription: "Leaf")
+        item.button?.setAccessibilityIdentifier("leafStatusItem")
+
+        let menu = NSMenu()
+        let toggle = menu.addItem(
+            withTitle: String(localized: "Show or Hide Sheet"), action: #selector(toggleSheet), keyEquivalent: "")
+        toggle.target = self
+        toggle.identifier = NSUserInterfaceItemIdentifier("toggleSheet")
+        toggle.setShortcut(for: .toggleSheet)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
+            .target = self
+        menu.addItem(
+            withTitle: String(localized: "Quit Leaf"), action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+        item.menu = menu
+        return item
+    }
+
+    private func makeMainMenu() -> NSMenu {
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
+            .target = self
+        appMenu.addItem(withTitle: String(localized: "Hide Sheet"), action: #selector(hideSheet), keyEquivalent: "w")
+            .target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(
+            withTitle: String(localized: "Quit Leaf"), action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+
+        let editMenu = NSMenu(title: String(localized: "Edit"))
+        editMenu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(
+            withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        let mainMenu = NSMenu()
+        for submenu in [appMenu, editMenu] {
+            let item = NSMenuItem()
+            item.submenu = submenu
+            mainMenu.addItem(item)
+        }
+        return mainMenu
+    }
+}

@@ -14,7 +14,7 @@ extension KeyboardShortcuts.Name {
 
 enum Preferences {
     static let notesFolderPath = "notesFolderPath"
-    static let recoveryFolderPath = "recoveryFolderPath"  // overridden by UI tests
+    static let recoveryFolderPath = "recoveryFolderPath"  // Debug builds only, for UI tests
     static let lastNoteID = "lastNoteID"
     static let lastNotePath = "lastNotePath"
     static let showDockIcon = "showDockIcon"
@@ -26,8 +26,10 @@ enum Preferences {
     }
 
     static var recoveryFolder: URL {
-        UserDefaults.standard.string(forKey: recoveryFolderPath).map { URL(filePath: $0) }
-            ?? URL.applicationSupportDirectory.appending(path: "Leaf/Recovery")
+        #if DEBUG
+            if let path = UserDefaults.standard.string(forKey: recoveryFolderPath) { return URL(filePath: path) }
+        #endif
+        return URL.applicationSupportDirectory.appending(path: "Leaf/Recovery")
     }
 }
 

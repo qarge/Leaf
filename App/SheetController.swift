@@ -132,8 +132,12 @@ final class SheetController: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private func lastNote(in store: NoteStore) async throws -> Note {
         let defaults = UserDefaults.standard
         if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {
-            if let path = defaults.string(forKey: Preferences.lastNotePath), path.hasPrefix(store.folder.path + "/"),
-                let note = try? await store.open(URL(filePath: path)), note.id == id
+            // Standardize first so a stored path with ".." cannot point outside the notes folder.
+            let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
+                URL(filePath: $0).standardizedFileURL
+            }
+            if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
+                let note = try? await store.open(url), note.id == id
             {
                 return note
             }

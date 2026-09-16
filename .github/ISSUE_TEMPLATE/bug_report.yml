@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright (c) 2026 <OWNER>
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **If you lost text or a note was damaged, say so first**: data safety issues get top priority.
+        For security problems, do not open an issue; follow SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Press the shortcut
+        2. Type …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: data-loss
+    attributes:
+      label: Was any text lost or damaged?
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: leaf-version
+    attributes:
+      label: Leaf version or commit
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: e.g. macOS 26.1 on Apple silicon
+    validations:
+      required: true
+  - type: input
+    id: notes-folder
+    attributes:
+      label: Where is your notes folder?
+      placeholder: e.g. local disk, iCloud Drive, Dropbox, external drive
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. `log show --last 10m --predicate 'subsystem == "Leaf"'` output.
+      render: text

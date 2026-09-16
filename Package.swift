@@ -12,6 +12,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "LeafCore"),
-        .testTarget(name: "LeafCoreTests", dependencies: ["LeafCore"]),
+        // Writes a note in a loop; the crash tests kill it with SIGKILL. Not shipped.
+        .executableTarget(name: "LeafCrashWriter", dependencies: ["LeafCore"]),
+        .testTarget(name: "LeafCoreTests", dependencies: ["LeafCore", "LeafCrashWriter"]),
     ]
 )

@@ -76,7 +76,12 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Hides at once; saving and renaming continue in the background.
     func hide() {
         guard panel.isVisible else { return }
+        editor.dismissCompletion()
         panel.orderOut(nil)
+        // The emoji viewer activates Leaf; give the keyboard back to the previous app unless another window is open.
+        if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+            NSApp.hide(nil)
+        }
         Task { await flush(renaming: true) }
     }
 

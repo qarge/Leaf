@@ -81,6 +81,16 @@
         }
       }
     },
+    "Emoji & Symbols": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эмодзи и символы"
+          }
+        }
+      }
+    },
     "Format": {
       "localizations": {
         "ru": {

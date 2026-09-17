@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = UserDefaults.standard.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
         NSApp.mainMenu = makeMainMenu()
@@ -161,6 +162,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        // Replaces the item AppKit would add on its own (disabled at launch), which cannot reach the non-activating sheet.
+        editMenu.addItem(
+            withTitle: String(localized: "Emoji & Symbols"), action: #selector(MarkdownTextView.showEmojiPicker(_:)),
+            keyEquivalent: " "
+        ).keyEquivalentModifierMask = [.control, .command]
 
         // Formatting commands are handled by the editor's text view through the responder chain.
         let formatMenu = NSMenu(title: String(localized: "Format"))

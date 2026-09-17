@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+@Suite struct NoteSummaryTests {
+    @Test func previewSkipsTheTitleAndMarkdown() {
+        let body = "# Groceries\n\n- [ ] **milk**\n- bread `x`\n> quote\n```\ncode\n```\n---\nend"
+        #expect(NoteSummary.preview(of: body, skippingTitle: true) == "milk bread x quote code end")
+        #expect(NoteSummary.preview(of: "only a title", skippingTitle: true) == "")
+        #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skippingTitle: false).count == 200)
+    }
+
+    @Test func summariesOfTheNotesFolder() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        var note = try await store.createNote(untitledPrefix: "Untitled", now: Date(timeIntervalSince1970: 1_000))
+        note.body = "# Plans 🍃\nTrip to the sea"
+        note = try await store.setPinned(true, for: try await store.save(note))
+        try Data("no frontmatter here".utf8).write(to: folder.notes.appending(path: "Loose.md"))
+        try Data("".utf8).write(to: folder.notes.appending(path: "Empty file.md"))
+        try Data("x".utf8).write(to: folder.notes.appending(path: ".hidden.md"))
+        try Data("x".utf8).write(to: folder.notes.appending(path: "image.png"))
+        try FileManager.default.createDirectory(
+            at: folder.notes.appending(path: "Sub.md"), withIntermediateDirectories: true)
+
+        let summaries = await store.summaries()
+        #expect(Set(summaries.map(\.title)) == ["Empty file", "no frontmatter here", "Plans 🍃"])
+        let plans = try #require(summaries.first { $0.title == "Plans 🍃" })
+        #expect(plans.noteID == note.id)
+        #expect(plans.preview == "Trip to the sea")
+        #expect(plans.pinned)
+        #expect(plans.created == Date(timeIntervalSince1970: 1_000))
+        #expect(summaries.contains { $0.title == "Empty file" }, "a note without text is titled by its file name")
+        #expect(summaries.first { $0.title == "no frontmatter here" }?.noteID == nil)
+    }
+
+    @Test func pinningKeepsTheRestOfTheFile() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let url = folder.notes.appending(path: "Kept.md")
+        try Data("---\nid: 6F9619FF-8B86-D011-B42D-00CF4FC964FF\ntags: a\n---\nBody\n".utf8).write(to: url)
+        let pinned = try await store.setPinned(true, for: try await store.open(url))
+        let text = try readString(url)
+        #expect(text.contains("\ntags: a\n") && text.contains("\npinned: true\n") && text.hasSuffix("---\nBody\n"))
+        _ = try await store.setPinned(false, for: pinned)
+        let unpinned = try readString(url)
+        #expect(unpinned.contains("\ntags: a\n") && !unpinned.contains("pinned") && unpinned.hasSuffix("---\nBody\n"))
+    }
+
+    @Test func sortingPutsPinnedFirst() {
+        func summary(_ title: String, created: Double, modified: Double, pinned: Bool = false) -> NoteSummary {
+            NoteSummary(
+                url: URL(filePath: "/n/\(title).md"), noteID: nil, title: title, preview: "",
+                created: Date(timeIntervalSince1970: created), modified: Date(timeIntervalSince1970: modified),
+                pinned: pinned)
+        }
+        let notes = [
+            summary("b note 10", created: 1, modified: 5), summary("A note 2", created: 3, modified: 1),
+            summary("pinned", created: 0, modified: 0, pinned: true), summary("c", created: 2, modified: 9),
+        ]
+        #expect(NoteSortOrder.modified.sorted(notes).map(\.title) == ["pinned", "c", "b note 10", "A note 2"])
+        #expect(NoteSortOrder.created.sorted(notes).map(\.title) == ["pinned", "A note 2", "c", "b note 10"])
+        #expect(NoteSortOrder.title.sorted(notes).map(\.title) == ["pinned", "A note 2", "b note 10", "c"])
+    }
+}

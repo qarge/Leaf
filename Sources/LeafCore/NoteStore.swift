@@ -174,6 +174,31 @@ public actor NoteStore {
         return Note(id: note.id, url: note.url, text: text)
     }
 
+    /// Summaries of the notes in the notes folder (not in subfolders or hidden files), unsorted.
+    // ponytail: reads every file each time; the Stage 2 search index will serve this for large folders.
+    public func summaries() -> [NoteSummary] {
+        let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey, .isRegularFileKey]
+        let files =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
+        return files.compactMap { url in
+            guard url.pathExtension.lowercased() == "md", let values = try? url.resourceValues(forKeys: Set(keys)),
+                values.isRegularFile == true, let data = try? Data(contentsOf: url)
+            else { return nil }
+            let modified = values.contentModificationDate ?? Date()
+            let text = String(validating: data, as: UTF8.self).map(NoteText.init(parsing:)) ?? NoteText(body: "")
+            return NoteSummary(
+                url: url, text: text, fileCreated: values.creationDate ?? modified, fileModified: modified)
+        }
+    }
+
+    /// Pins or unpins a note (the `pinned` frontmatter key) and saves it.
+    public func setPinned(_ pinned: Bool, for note: Note) throws -> Note {
+        var note = note
+        note.text["pinned"] = pinned ? "true" : nil
+        return try save(note)
+    }
+
     /// Frontmatter keys Leaf writes itself.
     public static let ownKeys: Set<String> = ["id", "created", "pinned", "color", "archived"]
 

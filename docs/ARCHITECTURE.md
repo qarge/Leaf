@@ -177,10 +177,15 @@ Stage 3 adds a three-way merge.
 - **Data.**
   - `NoteStore.summaries()` reads the notes folder (top level, no hidden files) into `NoteSummary` values: title, a Markdown-free preview, created and modified dates, pinned. It reads every file each time; the Stage 2 search index will serve large folders.
   - `NoteSortOrder` sorts with pinned notes first.
-  - Pinning writes `pinned: true` into the frontmatter. For the note open in the editor, the editor's text is saved at the same time.
+  - Pinning writes `pinned: true` into the frontmatter and then puts back the file's modification date, so pinning does not move a note in "Date Modified" order. For the note open in the editor, the editor's text is saved at the same time.
 - **Opening a note** flushes the current note (save and rename), opens the chosen one and deletes the previous one if it is blank (`switchTo`, shared with New Note).
-- **UI.** `GalleryView` is SwiftUI in an `NSHostingView`, with tiles in a `LazyVGrid` or rows in a `LazyVStack`. Keyboard: arrows (↑ and ↓ move a whole row in the grid), Return, Esc. Layout and sort order are remembered in user defaults. The gallery reloads when FolderWatcher reports changes while it is visible.
+- **UI.** `GalleryView` is SwiftUI in an `NSHostingView`, with tiles in a `LazyVGrid` or rows in a `LazyVStack`.
+  - Toolbar: layout switch and sort button on the left (the sort button opens a custom `ChoiceMenu` popover), Settings gear on the right.
+  - Keyboard: arrows (↑ and ↓ move a whole row in the grid), Return, Esc.
+  - Layout and sort order are remembered in `Preferences.noteMemory`. The gallery reloads when FolderWatcher reports changes while it is visible.
+- **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `GlassIconButton`, `GlassSegments`, `ChoiceMenu`. New UI uses these instead of stock pickers, forms and separate windows.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
+- **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
 ## The sheet window
 
@@ -191,6 +196,8 @@ Stage 3 adds a three-way merge.
   - Show or Hide Sheet: ⇧⌘Space.
   - New Note: ⌃⌥N. Not ⌃N: that moves down a line in every macOS text field, and a global shortcut would take it away.
   - Inside the sheet, File → New Note is ⌘N.
+- **Hiding.** Esc, a click outside the sheet, opening a link (⌘-click) and Show in Finder hide the sheet. Outside clicks come from a global `NSEvent` mouse-down monitor, installed while the sheet is visible; global monitors only see events sent to other apps, so clicks in the sheet, its popovers and the menu bar icon never count. It is ignored while Leaf is active (open panel, alerts, emoji viewer).
+- **Caret memory.** On hide or when leaving a note, the caret location is stored per note id (`caretPositions`, newest 200) and restored when the note is displayed again.
 - Menu bar: `NSStatusItem`. Dock icon: `NSApp.setActivationPolicy`. Launch at login: `SMAppService.mainApp`.
 
 ## Testing
@@ -198,7 +205,7 @@ Stage 3 adds a three-way merge.
 | Layer | Tool | Notable tests |
 |---|---|---|
 | LeafCore | Swift Testing (`swift test`) | frontmatter round-trips byte for byte (emoji, Cyrillic, CRLF, BOM); **SIGKILL crash test** with a real writer process; journal recovery; read-only folder; concurrent saves; external writes during saves |
-| App | XCUITest (`xcodebuild test`) | show the sheet from the menu bar → type → Esc → relaunch → text persisted |
+| App | XCUITest (`xcodebuild test`) | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left |
 | Manual | checklist in the stage report | real global hotkey over a full-screen app and on another Space |
 
 XCUITest cannot reliably press a Carbon global hotkey, so the UI tests trigger the same action from the menu bar.

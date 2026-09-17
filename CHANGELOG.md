@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - All Notes gallery inside the sheet: press ⌃⌥G from anywhere (configurable) or ⌘O in the sheet.
-  - Notes appear as tiles or as a list, with title, preview and date, sorted by date modified, date created or title. Pinned notes stay on top.
-  - Right-click a note to pin or unpin it, or to show it in Finder.
+  - Notes appear as tiles or as a list, with title, preview and date. Pinned notes stay on top.
+  - The round sort button next to the layout switch opens a *Sort by* menu: date modified, date created or title. The gear on the right opens Settings.
+  - Right-click a note to pin or unpin it, or to show it in Finder. Pinning does not change the note's date.
   - Arrow keys choose, Return or a click opens, Esc hides.
   - Moving from an emptied note to another one removes the empty file, just like starting a new note.
+- A note reopens with the caret where you left it, also after a relaunch.
+- Clicking outside the sheet hides it. It also steps aside after opening a link or showing a note in Finder.
+- Glass look for the sheet's controls: Liquid Glass on macOS 26, translucent material on macOS 15.
 - New Note: press ⌃⌥N from anywhere (configurable in Settings) or ⌘N in the sheet (File → New Note). The menu bar item has it too.
   - Pressing it again on an untouched new note does not pile up empty notes.
   - A note whose text you deleted is removed from disk when you start a new one. A note is only removed when it holds nothing anyone wrote.
@@ -40,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A recovery journal that restores text after a crash.
   - Writes flushed to disk (`F_FULLFSYNC`) that keep file creation dates and Finder tags.
 - Changes made to a note outside Leaf are reloaded. If both sides changed, the other version is kept as a separate "(conflict …)" note instead of being overwritten.
-- Menu bar item and Settings: shortcut, notes folder, launch at login, Dock icon.
+- Menu bar item and Settings inside the sheet: shortcuts, notes folder, launch at login, Dock icon.
 - English and Russian interface.
 - Tests: frontmatter round-trips, storage failure and conflict cases, a crash test that kills a writing process with SIGKILL 100 times, and a UI test for show → type → hide → relaunch.
 - Repository setup: PolyForm Noncommercial 1.0.0 license, README, contributor guide with CLA, code of conduct, security policy, architecture docs and decision records, CI workflow, issue and pull request templates.

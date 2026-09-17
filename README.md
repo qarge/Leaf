@@ -86,8 +86,8 @@ scripts/run.sh
 - **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
-- **Hide it:** press **Esc**.
-- **Settings** (shortcut, notes folder, launch at login, Dock icon) are in the menu bar icon's menu.
+- **Hide it:** press **Esc**, or click anywhere outside the sheet.
+- **Settings** (shortcuts, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.
 
 Other ways to run it:

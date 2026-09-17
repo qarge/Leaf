@@ -93,9 +93,11 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Emoji shortcodes with suggestions and auto-replace, and Edit → Emoji & Symbols, done (2026-09-17). The system viewer from the sheet still needs a manual check.
   - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because ⇧⌘Space already shows the last note.
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
+  - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
   - Next (Stage 2): the ⌘P quick switcher and full-text search (`Search` module, system SQLite FTS5).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
+- **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.
@@ -105,5 +107,6 @@ Storage invariants (see ADR-0005). Never weaken them:
   - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
 - CI runs on GitHub (`macos-26`) on every push to `main` and passed on the first push (2026-09-17). The owner pushes; Claude never pushes without confirmation.
+- XCUITest and System Events type through the active keyboard layout: switch to ABC first when the owner's Russian layout is active, or the typed text comes out garbled. System Events `click at` is an Accessibility press, not a mouse event; post a `CGEvent` to test mouse monitors.
 - UI tests on the owner's Mac need the owner to authenticate Automation Mode. When that times out, check flows by hand with System Events (see memory notes).
-- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) remember the last note in the `com.example.Leaf.testing` defaults domain, so they never replace the owner's last note. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.
+- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) remember the last note, carets and gallery choices in the `com.example.Leaf.testing` defaults domain (`Preferences.noteMemory`), so they never replace the owner's values. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.

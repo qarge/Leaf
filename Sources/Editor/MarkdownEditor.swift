@@ -23,6 +23,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         set { textView.onCancel = newValue }
     }
 
+    /// Opens a link that was ⌘-clicked. The app can replace it, for example to hide its window afterwards.
+    public var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
     /// Labels of the copy button on code blocks; set localized strings from the app.
     public var copyLabel = "Copy"
     public var copiedLabel = "Copied"
@@ -287,7 +290,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let offset = index - line.range.location
 
         if modifiers.contains(.command), let url = link(in: spans, near: offset) {
-            NSWorkspace.shared.open(url)
+            openURL(url)
             return true
         }
         if case .fence(_, isOpening: true) = line.info.block, copyButtonContains(point, fenceLine: line) {

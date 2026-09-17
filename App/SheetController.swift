@@ -55,6 +55,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         rootView: GlassIconButton(systemImage: "chevron.left", label: "All notes") { [weak self] in
             Task { await self?.toggleGallery() }
         }.accessibilityIdentifier("galleryButton"))
+    private let find = FindModel()
+    private lazy var findBar = NSHostingView(rootView: FindBarView(model: find))
     private let quickOpen = QuickOpenModel()
     private lazy var quickOpenView = NSHostingView(rootView: QuickOpenView(model: quickOpen))
     private var mode = Mode.editor
@@ -129,6 +131,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             self?.hide()
         }
+        find.onQuery = { [weak self] query in self?.runFind(query) }
+        find.onStep = { [weak self] step in self?.stepFind(step) }
+        find.onClose = { [weak self] in self?.closeFind() }
         quickOpen.search = { [weak self] query in await self?.searchResults(for: query) ?? [] }
         quickOpen.onOpen = { [weak self] result in Task { await self?.open(result) } }
         quickOpen.onClose = { [weak self] in self?.closeOverlay() }
@@ -159,6 +164,49 @@ final class SheetController: NSObject, NSWindowDelegate {
         await flush(renaming: true)
         await reloadGallery(selecting: note?.url)
         present(.gallery)
+    }
+
+    // MARK: Find in the note
+
+    /// Shows the find bar over the note (⌘F), or closes it if it is already showing.
+    func toggleFind() {
+        guard findBar.superview == nil else { return closeFind() }
+        present(.editor)
+        find.focusRequest += 1
+        placeFindBar()
+        container.addSubview(findBar)
+        runFind(find.query)
+        // The field exists once SwiftUI has built the bar, so take the keyboard on the next pass.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            panel.makeFirstResponder(findBar)
+            find.focusRequest += 1
+        }
+    }
+
+    /// Moves to the next (`1`) or previous (`-1`) match.
+    func stepFind(_ step: Int) {
+        guard findBar.superview != nil else { return toggleFind() }
+        editor.goToMatch(step: step)
+        (find.current, find.total) = editor.findProgress
+    }
+
+    private func runFind(_ query: String) {
+        editor.find(query)
+        (find.current, find.total) = editor.findProgress
+    }
+
+    private func closeFind() {
+        findBar.removeFromSuperview()
+        editor.clearFind()
+        panel.makeFirstResponder(editor.textView)
+    }
+
+    private func placeFindBar() {
+        let width = min(340, container.bounds.width - 64)
+        findBar.frame = NSRect(
+            x: container.bounds.width - 12 - width, y: container.bounds.height - 44, width: width, height: 34)
+        findBar.autoresizingMask = [.minXMargin, .minYMargin]
     }
 
     /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
@@ -241,6 +289,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         view.frame = container.bounds
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
+        if findBar.superview != nil {
+            placeFindBar()
+            container.addSubview(findBar)
+        }
         guard backButton else { return }
         editorBackButton.frame = NSRect(x: 12, y: container.bounds.height - 42, width: 30, height: 30)
         editorBackButton.autoresizingMask = [.maxXMargin, .minYMargin]
@@ -274,6 +326,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Hides at once; saving and renaming continue in the background.
     func hide() {
         guard panel.isVisible else { return }
+        closeFind()
         editor.dismissCompletion()
         panel.orderOut(nil)
         if let outsideClickMonitor {

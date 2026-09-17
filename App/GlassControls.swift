@@ -51,14 +51,15 @@ struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var isOn = false
+    var size: CGFloat = 30
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: size * 0.43, weight: .semibold))
                 .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(width: 30, height: 30)
+                .frame(width: size, height: size)
                 .background {
                     if isOn { Circle().fill(Color.accentColor.gradient) }
                 }

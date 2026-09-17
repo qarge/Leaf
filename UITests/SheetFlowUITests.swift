@@ -130,6 +130,24 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testFindBarOpensOverTheNoteAndCloses() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("one two\ntwo three")
+
+        editor.typeKey("f", modifierFlags: .command)
+        let field = app.textFields["findField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "⌘F opens the find bar")
+        field.typeText("two")
+        XCTAssertEqual(field.value as? String, "two", "typing goes to the find bar, not the note")
+        XCTAssertEqual(editor.value as? String, "one two\ntwo three", "the note is untouched")
+
+        field.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Esc closes the find bar")
+        app.terminate()
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))

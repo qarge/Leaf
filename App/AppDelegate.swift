@@ -197,6 +197,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleGallery() }
     }
 
+    @objc private func findInNote() {
+        sheet.toggleFind()
+    }
+
+    @objc private func findNext() {
+        sheet.stepFind(1)
+    }
+
+    @objc private func findPrevious() {
+        sheet.stepFind(-1)
+    }
+
     @objc private func searchNotes() {
         sheet.toggleQuickOpen()
     }
@@ -257,6 +269,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: String(localized: "Find…"), action: #selector(findInNote), keyEquivalent: "f")
+            .target = self
+        editMenu.addItem(withTitle: String(localized: "Find Next"), action: #selector(findNext), keyEquivalent: "g")
+            .target = self
+        let previous = editMenu.addItem(
+            withTitle: String(localized: "Find Previous"), action: #selector(findPrevious), keyEquivalent: "G")
+        previous.target = self
         editMenu.addItem(.separator())
         // Replaces the item AppKit would add on its own (disabled at launch), which cannot reach the non-activating sheet.
         editMenu.addItem(

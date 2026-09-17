@@ -177,18 +177,26 @@ public actor NoteStore {
     /// Summaries of the notes in the notes folder (not in subfolders or hidden files), unsorted.
     // ponytail: reads every file each time; the Stage 2 search index will serve this for large folders.
     public func summaries() -> [NoteSummary] {
-        let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey, .isRegularFileKey]
-        let files =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
-        return files.compactMap { url in
-            guard url.pathExtension.lowercased() == "md", let values = try? url.resourceValues(forKeys: Set(keys)),
-                values.isRegularFile == true, let data = try? Data(contentsOf: url)
+        let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
+        return Self.noteFiles(in: folder, prefetching: keys).compactMap { url in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)), let data = try? Data(contentsOf: url)
             else { return nil }
             let modified = values.contentModificationDate ?? Date()
             let text = String(validating: data, as: UTF8.self).map(NoteText.init(parsing:)) ?? NoteText(body: "")
             return NoteSummary(
                 url: url, text: text, fileCreated: values.creationDate ?? modified, fileModified: modified)
+        }
+    }
+
+    /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
+    public static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) -> [URL] {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: keys + [.isRegularFileKey], options: [.skipsHiddenFiles]))
+            ?? []
+        return files.filter {
+            $0.pathExtension.lowercased() == "md"
+                && (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         }
     }
 

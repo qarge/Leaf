@@ -73,9 +73,8 @@ final class EmojiCompletionPanel: NSPanel {
         let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 100))
         background.material = .menu
         background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 8
-        background.layer?.masksToBounds = true
+        // A corner radius on the layer leaves a sharp white corner outside the blur; a mask image does not.
+        background.maskImage = Self.roundedMask(radius: 8)
 
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -90,6 +89,19 @@ final class EmojiCompletionPanel: NSPanel {
             stack.topAnchor.constraint(equalTo: background.topAnchor),
         ])
         contentView = background
+    }
+
+    /// A resizable rounded-rectangle mask for `NSVisualEffectView`.
+    private static func roundedMask(radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     override var canBecomeKey: Bool { false }

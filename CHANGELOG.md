@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- All Notes gallery inside the sheet: press ⌃⌥G from anywhere (configurable) or ⌘O in the sheet.
+  - Notes appear as tiles or as a list, with title, preview and date, sorted by date modified, date created or title. Pinned notes stay on top.
+  - Right-click a note to pin or unpin it, or to show it in Finder.
+  - Arrow keys choose, Return or a click opens, Esc hides.
+  - Moving from an emptied note to another one removes the empty file, just like starting a new note.
 - New Note: press ⌃⌥N from anywhere (configurable in Settings) or ⌘N in the sheet (File → New Note). The menu bar item has it too.
   - Pressing it again on an untouched new note does not pile up empty notes.
   - A note whose text you deleted is removed from disk when you start a new one. A note is only removed when it holds nothing anyone wrote.

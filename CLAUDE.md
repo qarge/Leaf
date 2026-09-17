@@ -92,7 +92,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Code highlighting in fenced blocks (`CodeLexer` in MarkdownEngine, about 17 languages) and the copy button on code blocks done (2026-09-17).
   - Emoji shortcodes with suggestions and auto-replace, and Edit → Emoji & Symbols, done (2026-09-17). The system viewer from the sheet still needs a manual check.
   - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because ⇧⌘Space already shows the last note.
-  - Next (Stage 2): the gallery of note tiles with its own global shortcut, then ⌘P and search.
+  - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
+  - Next (Stage 2): the ⌘P quick switcher and full-text search (`Search` module, system SQLite FTS5).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Editor rules from the spike:**
@@ -105,3 +106,4 @@ Storage invariants (see ADR-0005). Never weaken them:
 - The roadmap is in [README.md](README.md#planned-features).
 - CI runs on GitHub (`macos-26`) on every push to `main` and passed on the first push (2026-09-17). The owner pushes; Claude never pushes without confirmation.
 - UI tests on the owner's Mac need the owner to authenticate Automation Mode. When that times out, check flows by hand with System Events (see memory notes).
+- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) remember the last note in the `com.example.Leaf.testing` defaults domain, so they never replace the owner's last note. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.

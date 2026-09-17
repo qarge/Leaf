@@ -2,7 +2,7 @@
 
 A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
 
-> **Status:** early development. Stage 1 (foundation) is done. Stage 2 is in progress. The sheet already has a live Markdown editor: list helpers, formatting shortcuts, code highlighting and emoji. Multiple notes, the gallery and search are next.
+> **Status:** early development. Stage 1 (foundation) is done. Stage 2 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes and a gallery of all notes. The ⌘P switcher and search are next.
 
 <!-- Screenshots are added once the live editor lands (Stage 2):
 ![The Leaf sheet over a full-screen app](docs/images/sheet.png)
@@ -40,7 +40,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
 - [ ] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
 - [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
-- [ ] Notes gallery of tiles (grid or list) with its own global shortcut, sorting and pinning
+- [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
 - [ ] ⌘P quick switcher and full-text search
 - [ ] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
 - [ ] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
@@ -85,6 +85,7 @@ scripts/run.sh
 
 - **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
+- **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
 - **Hide it:** press **Esc**.
 - **Settings** (shortcut, notes folder, launch at login, Dock icon) are in the menu bar icon's menu.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.

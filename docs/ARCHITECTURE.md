@@ -171,6 +171,17 @@ Entries left in the journal are replayed:
 
 Stage 3 adds a three-way merge.
 
+## Gallery
+
+- **Where it lives.** The sheet shows either the editor or the gallery, in the same `SheetPanel`: `SheetController` swaps the content view between them.
+- **Data.**
+  - `NoteStore.summaries()` reads the notes folder (top level, no hidden files) into `NoteSummary` values: title, a Markdown-free preview, created and modified dates, pinned. It reads every file each time; the Stage 2 search index will serve large folders.
+  - `NoteSortOrder` sorts with pinned notes first.
+  - Pinning writes `pinned: true` into the frontmatter. For the note open in the editor, the editor's text is saved at the same time.
+- **Opening a note** flushes the current note (save and rename), opens the chosen one and deletes the previous one if it is blank (`switchTo`, shared with New Note).
+- **UI.** `GalleryView` is SwiftUI in an `NSHostingView`, with tiles in a `LazyVGrid` or rows in a `LazyVStack`. Keyboard: arrows (↑ and ↓ move a whole row in the grid), Return, Esc. Layout and sort order are remembered in user defaults. The gallery reloads when FolderWatcher reports changes while it is visible.
+- **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
+
 ## The sheet window
 
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.

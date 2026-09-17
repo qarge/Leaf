@@ -68,13 +68,33 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - macOS 15 Sequoia or later
 - To build: Xcode 26 or later (Swift 6.2+) and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
-## Building
+## Building and running
+
+The quickest way is one command, which builds a Debug copy into `build/` and launches it:
 
 ```sh
 brew install xcodegen
-xcodegen generate                 # creates Leaf.xcodeproj from project.yml
-open Leaf.xcodeproj               # or build from the command line:
+scripts/run.sh
+```
+
+`xcodebuild build` on its own only builds the app; it does not launch it.
+
+**What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
+
+- **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
+- **Hide it:** press **Esc**.
+- **Settings** (shortcut, notes folder, launch at login, Dock icon) are in the menu bar icon's menu.
+- **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.
+
+Other ways to run it:
+
+```sh
+# Xcode: generate the project, open it, pick the "Leaf" scheme and press ⌘R
+xcodegen generate && open Leaf.xcodeproj
+
+# Launch a copy that xcodebuild built into Xcode's default DerivedData folder
 xcodebuild -scheme Leaf -destination 'platform=macOS' build
+open ~/Library/Developer/Xcode/DerivedData/Leaf-*/Build/Products/Debug/Leaf.app
 ```
 
 Run the tests and the linter:

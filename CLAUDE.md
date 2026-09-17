@@ -46,6 +46,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 swift test                                    # LeafCore and other package tests (Swift Testing)
 swift test --filter CrashRecoveryTests        # a single suite
 swift test -c release -Xswiftc -enable-testing --filter PerformanceTests   # real parser timings
+scripts/run.sh                                # build Debug into build/ and launch Leaf (menu bar app, ⇧⌘Space shows the sheet)
 xcodegen generate                             # regenerate Leaf.xcodeproj from project.yml (never commit .xcodeproj)
 xcodebuild -scheme Leaf -destination 'platform=macOS' build
 xcodebuild -scheme Leaf -destination 'platform=macOS' test    # includes UI tests

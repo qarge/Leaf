@@ -32,6 +32,7 @@ Requirements: macOS 15+, Xcode 26+ (Swift 6.2+), [XcodeGen](https://github.com/y
 
 ```sh
 brew install xcodegen
+scripts/run.sh                                               # build and launch the app (look for the leaf icon in the menu bar)
 xcodegen generate
 swift test                                                   # core packages
 xcodebuild -scheme Leaf -destination 'platform=macOS' test   # app and UI tests

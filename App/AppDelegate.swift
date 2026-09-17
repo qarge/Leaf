@@ -26,6 +26,7 @@ enum Preferences {
     /// Recently used notes and where their caret was: `[["id": UUID string, "location": Int]]`, newest first.
     static let caretPositions = "caretPositions"
     static let showDockIcon = "showDockIcon"
+    static let welcomeShown = "welcomeShown"
     static let theme = "theme"
     /// How much of what is behind the sheet shows through, 0…1.
     static let sheetTransparency = "sheetTransparency"
@@ -43,6 +44,11 @@ enum Preferences {
         style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
         return style
+    }
+
+    /// Whether the first-launch tour is done. UI tests pass `-welcomeShown YES` to skip it.
+    static var welcomeWasShown: Bool {
+        store.bool(forKey: welcomeShown) || UserDefaults.standard.bool(forKey: welcomeShown)
     }
 
     static var transparency: Double {
@@ -147,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
+        if !Preferences.welcomeWasShown { sheet.showWelcome() }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

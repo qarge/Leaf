@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A sheet of paper over everything else. Write in Markdown; it saves itself.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лист бумаги поверх всего остального. Пишите в Markdown — он сохраняется сам."
+          }
+        }
+      }
+    },
     "All Notes": {
       "localizations": {
         "ru": {
@@ -51,12 +61,32 @@
         }
       }
     },
+    "Bold, italic, link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жирный, курсив, ссылка"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Change them now, or keep them as they are. They also live in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Измените сейчас или оставьте как есть. Они также есть в настройках."
           }
         }
       }
@@ -291,12 +321,32 @@
         }
       }
     },
+    "Hide the sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть лист"
+          }
+        }
+      }
+    },
     "Highlight": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выделение цветом"
+          }
+        }
+      }
+    },
+    "Inside the sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внутри листа"
           }
         }
       }
@@ -566,7 +616,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Искать в заметках"
+            "value": "Поиск заметок"
           }
         }
       }
@@ -701,6 +751,16 @@
         }
       }
     },
+    "Start writing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать писать"
+          }
+        }
+      }
+    },
     "Strikethrough": {
       "localizations": {
         "ru": {
@@ -817,6 +877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вид"
+          }
+        }
+      }
+    },
+    "Welcome to Leaf": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добро пожаловать в Leaf"
           }
         }
       }

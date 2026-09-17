@@ -168,6 +168,7 @@ final class SheetFlowUITests: XCTestCase {
             "-notesFolderPath", folder.appending(path: "notes").path,
             "-recoveryFolderPath", folder.appending(path: "recovery").path,
             "-ApplePersistenceIgnoreState", "YES",
+            "-welcomeShown", "YES",  // the first-launch tour is checked by hand
         ]
         app.launch()
         return app

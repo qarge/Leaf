@@ -33,6 +33,15 @@ import Testing
         #expect(text["missing"] == nil)
     }
 
+    @Test func blankNotes() {
+        let own: Set<String> = ["id", "created"]
+        #expect(NoteText(parsing: "").isBlank(allowingKeys: own))
+        #expect(NoteText(parsing: "---\nid: 1\ncreated: x\n---\n \n\t").isBlank(allowingKeys: own))
+        #expect(!NoteText(parsing: "---\nid: 1\n---\nx").isBlank(allowingKeys: own))
+        #expect(!NoteText(parsing: "---\nid: 1\ntags: work\n---\n").isBlank(allowingKeys: own), "foreign metadata")
+        #expect(!NoteText(parsing: "---\nid: 1\n  - nested\n---\n").isBlank(allowingKeys: own))
+    }
+
     @Test func unclosedFenceIsBody() {
         let text = NoteText(parsing: "---\nid: 1\nno closing fence")
         #expect(text.frontmatter.isEmpty)

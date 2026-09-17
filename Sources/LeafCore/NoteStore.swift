@@ -174,6 +174,40 @@ public actor NoteStore {
         return Note(id: note.id, url: note.url, text: text)
     }
 
+    /// Frontmatter keys Leaf writes itself.
+    public static let ownKeys: Set<String> = ["id", "created", "pinned", "color", "archived"]
+
+    /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides
+    /// Leaf's own keys, both in `note` and in the file on disk (a sync may have added text meanwhile).
+    /// Returns whether a file was deleted. Used when the user moves on from an emptied note.
+    @discardableResult
+    public func deleteIfBlank(_ note: Note) throws -> Bool {
+        guard note.text.isBlank(allowingKeys: Self.ownKeys) else { return false }
+        let url = urls[note.id] ?? note.url
+        defer {
+            bases[note.id] = nil
+            urls[note.id] = nil
+            try? FileManager.default.removeItem(at: journalURL(for: note.id))
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        var deleted = false
+        var coordinationError: NSError?
+        var deleteError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
+            guard let data = try? Data(contentsOf: url), let string = String(validating: data, as: UTF8.self),
+                NoteText(parsing: string).isBlank(allowingKeys: Self.ownKeys)
+            else { return }
+            do {
+                try FileManager.default.removeItem(at: url)
+                deleted = true
+            } catch {
+                deleteError = error
+            }
+        }
+        if let error = coordinationError ?? deleteError { throw error }
+        return deleted
+    }
+
     /// Treats the file on disk as unknown, so the next save keeps it as a conflict copy if it differs.
     /// Call when a reloaded note could not be shown because the user typed in the meantime.
     public func forgetDiskVersion(of id: UUID) {

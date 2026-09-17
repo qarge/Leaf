@@ -164,6 +164,47 @@ import Testing
         #expect(folder.journalFiles().isEmpty)
     }
 
+    // MARK: Deleting emptied notes
+
+    @Test func blankNoteFileIsDeleted() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "draft"
+        note = try await store.save(note)
+        note.body = " \n"
+        note = try await store.save(note)
+        #expect(try await store.deleteIfBlank(note))
+        #expect(try folder.markdownFiles().isEmpty)
+        #expect(folder.journalFiles().isEmpty)
+        #expect(await store.url(forNoteID: note.id) == nil)
+    }
+
+    @Test func notesWithAnythingWrittenAreKept() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "keep me"
+        note = try await store.save(note)
+        #expect(try await !store.deleteIfBlank(note))
+
+        let tagged = folder.notes.appending(path: "Tagged.md")
+        try Data("---\nid: 6F9619FF-8B86-D011-B42D-00CF4FC964FF\ntags: work\n---\n".utf8).write(to: tagged)
+        #expect(try await !store.deleteIfBlank(try await store.open(tagged)), "foreign frontmatter is kept")
+
+        #expect(try folder.markdownFiles().count == 2)
+    }
+
+    @Test func textAddedOnDiskMeanwhileIsKept() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = ""
+        note = try await store.save(note)
+        try Data("---\nid: \(note.id.uuidString)\n---\nwritten on another Mac".utf8).write(to: note.url)
+        #expect(try await !store.deleteIfBlank(note))
+        #expect(try readString(note.url).contains("written on another Mac"))
+    }
+
+    @Test func unsavedBlankNoteHasNoFileToDelete() async throws {
+        let note = try await store.createNote(untitledPrefix: "Untitled")
+        #expect(try await !store.deleteIfBlank(note))
+    }
+
     // MARK: Renaming
 
     @Test func renameFollowsTitleAndResolvesCollisions() async throws {

@@ -8,6 +8,37 @@ import Search
 import SwiftUI
 import os
 
+/// A blurred strip at the top of a note, fading out downwards, so the round buttons stay readable over the text.
+/// It never takes clicks: the text below it stays reachable.
+final class FadingBlurView: NSVisualEffectView {
+    private let fade = CAGradientLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        material = .headerView
+        blendingMode = .withinWindow
+        state = .active
+        wantsLayer = true
+        fade.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0.85).cgColor, NSColor.clear.cgColor]
+        fade.locations = [0, 0.55, 1]
+        fade.startPoint = CGPoint(x: 0.5, y: 1)
+        fade.endPoint = CGPoint(x: 0.5, y: 0)
+        layer?.mask = fade
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = bounds
+        CATransaction.commit()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 /// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred
 /// desktop behind the window shows through.
 final class PaperView: NSView {
@@ -35,6 +66,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         case gallery
         case quickOpen
         case settings
+        case welcome
     }
 
     private let panel: SheetPanel
@@ -44,21 +76,26 @@ final class SheetController: NSObject, NSWindowDelegate {
     private let container = NSView()
     private let editor = MarkdownEditor()
     private let gallery = GalleryModel()
-    private lazy var galleryView = NSHostingView(rootView: GalleryView(model: gallery))
-    private lazy var settingsView = NSHostingView(
-        rootView: SettingsView(
-            onBack: { [weak self] in self?.closeOverlay() },
-            onHide: { [weak self] in self?.hide() },
-            onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }))
+    private lazy var galleryView = topAligned(NSHostingView(rootView: GalleryView(model: gallery)))
+    private lazy var settingsView = topAligned(
+        NSHostingView(
+            rootView: SettingsView(
+                onBack: { [weak self] in self?.closeOverlay() },
+                onHide: { [weak self] in self?.hide() },
+                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
     /// The round "back to the gallery" button that floats over the note.
-    private lazy var editorBackButton = NSHostingView(
-        rootView: GlassIconButton(systemImage: "chevron.left", label: "All notes") { [weak self] in
-            Task { await self?.toggleGallery() }
-        }.accessibilityIdentifier("galleryButton"))
+    private let editorTopBlur = FadingBlurView()
+    private lazy var editorBackButton = topAligned(
+        NSHostingView(
+            rootView: GlassIconButton(systemImage: "chevron.left", label: "All notes") { [weak self] in
+                Task { await self?.toggleGallery() }
+            }.accessibilityIdentifier("galleryButton")))
     private let find = FindModel()
-    private lazy var findBar = NSHostingView(rootView: FindBarView(model: find))
+    private lazy var findBar = topAligned(NSHostingView(rootView: FindBarView(model: find)))
+    private lazy var welcomeView = topAligned(
+        NSHostingView(rootView: WelcomeView(onStart: { [weak self] in self?.finishWelcome() })))
     private let quickOpen = QuickOpenModel()
-    private lazy var quickOpenView = NSHostingView(rootView: QuickOpenView(model: quickOpen))
+    private lazy var quickOpenView = topAligned(NSHostingView(rootView: QuickOpenView(model: quickOpen)))
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
@@ -144,15 +181,21 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.delegate = self
     }
 
+    /// The sheet has no title bar of its own, so its views start at the very top of the window.
+    private func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
+        view.safeAreaRegions = []
+        return view
+    }
+
     // MARK: Showing and hiding
 
     func toggle() {
         panel.isVisible ? hide() : show()
     }
 
-    /// Shows the sheet with the current note.
+    /// Shows the sheet: the note, or the first-launch tour until it is done.
     func show() {
-        present(.editor)
+        present(Preferences.welcomeWasShown ? .editor : .welcome)
     }
 
     /// Shows the gallery, or goes back to the note if the gallery is already showing.
@@ -205,8 +248,18 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func placeFindBar() {
         let width = min(340, container.bounds.width - 64)
         findBar.frame = NSRect(
-            x: container.bounds.width - 12 - width, y: container.bounds.height - 44, width: width, height: 34)
+            x: container.bounds.width - 12 - width, y: container.bounds.height - 40, width: width, height: 34)
         findBar.autoresizingMask = [.minXMargin, .minYMargin]
+    }
+
+    /// Shows the first-launch tour instead of a note. "Start writing" closes it for good.
+    func showWelcome() {
+        present(.welcome)
+    }
+
+    private func finishWelcome() {
+        Preferences.store.set(true, forKey: Preferences.welcomeShown)
+        present(.editor)
     }
 
     /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
@@ -262,6 +315,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .gallery: show(galleryView)
             case .quickOpen: show(quickOpenView)
             case .settings: show(settingsView)
+            case .welcome: show(welcomeView)
             }
         }
         panel.orderFrontRegardless()
@@ -276,6 +330,8 @@ final class SheetController: NSObject, NSWindowDelegate {
             panel.makeFirstResponder(quickOpenView)
         case .settings:
             panel.makeFirstResponder(settingsView)
+        case .welcome:
+            panel.makeFirstResponder(welcomeView)
         }
         watchOutsideClicks()
         signposter.endInterval("ShowSheet", interval)
@@ -289,12 +345,18 @@ final class SheetController: NSObject, NSWindowDelegate {
         view.frame = container.bounds
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
+        if backButton {
+            editorTopBlur.frame = NSRect(
+                x: 0, y: container.bounds.height - 58, width: container.bounds.width, height: 58)
+            editorTopBlur.autoresizingMask = [.width, .minYMargin]
+            container.addSubview(editorTopBlur)
+        }
         if findBar.superview != nil {
             placeFindBar()
             container.addSubview(findBar)
         }
         guard backButton else { return }
-        editorBackButton.frame = NSRect(x: 12, y: container.bounds.height - 42, width: 30, height: 30)
+        editorBackButton.frame = NSRect(x: 12, y: container.bounds.height - 36, width: 30, height: 30)
         editorBackButton.autoresizingMask = [.maxXMargin, .minYMargin]
         container.addSubview(editorBackButton)
     }

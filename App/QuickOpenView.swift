@@ -63,7 +63,8 @@ struct QuickOpenView: View {
             .frame(height: 40)
             .glassSurface(in: Capsule())
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
 
             if model.results.isEmpty {
                 Text(model.query.isEmpty ? "No notes yet" : "No matching notes")

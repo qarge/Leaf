@@ -32,7 +32,8 @@ struct SettingsView: View {
                 Spacer()
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
 
             ScrollView {
                 VStack(spacing: 12) {

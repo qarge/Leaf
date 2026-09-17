@@ -127,7 +127,8 @@ struct GalleryView: View {
                 .accessibilityIdentifier("settingsButton")
         }
         .padding(.horizontal, spacing)
-        .padding(.vertical, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 
     /// The sort menu: a plain panel under the button, drawn inside the sheet.

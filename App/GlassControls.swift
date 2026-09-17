@@ -17,41 +17,40 @@ extension View {
     }
 }
 
-/// Dims a control while the pointer is over it, so every button in the sheet answers to the mouse.
-struct Hoverable<S: Shape>: ViewModifier {
+/// Dims a control under the pointer, and dims it more while it is pressed — the way most Mac apps answer a click.
+struct GlassButtonStyle<S: Shape>: ButtonStyle {
     let shape: S
-    @State private var hovering = false
 
-    func body(content: Content) -> some View {
-        content
-            .overlay(shape.fill(Color.primary.opacity(hovering ? 0.14 : 0)).allowsHitTesting(false))
-            .brightness(hovering ? -0.05 : 0)
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
-    }
-}
-
-/// Presses shrink and fade a control a little.
-struct GlassButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        Dimmed(configuration: configuration, shape: shape)
+    }
+
+    private struct Dimmed: View {
+        let configuration: Configuration
+        let shape: S
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .overlay(
+                    shape
+                        .fill(Color.primary.opacity(configuration.isPressed ? 0.26 : hovering ? 0.12 : 0))
+                        .allowsHitTesting(false)
+                )
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.1), value: hovering)
+                .animation(.easeOut(duration: 0.06), value: configuration.isPressed)
+        }
     }
 }
 
-extension View {
-    /// Dims the control under the pointer, `shape` being its outline.
-    func hoverable(in shape: some Shape = Capsule()) -> some View { modifier(Hoverable(shape: shape)) }
-}
-
-/// A round glass button with an SF Symbol, used for the sheet's toolbars.
+/// A round button with an SF Symbol. `bordered` gives it the glass disc; without it only the pointer highlight shows.
 struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var isOn = false
     var size: CGFloat = 30
+    var bordered = true
     let action: () -> Void
 
     var body: some View {
@@ -65,11 +64,23 @@ struct GlassIconButton: View {
                 }
                 .contentShape(Circle())
         }
-        .buttonStyle(GlassButtonStyle())
-        .glassSurface(in: Circle(), interactive: true)
-        .hoverable(in: Circle())
+        .buttonStyle(GlassButtonStyle(shape: Circle()))
+        .modifier(Bordered(bordered: bordered))
+        .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
+    }
+
+    private struct Bordered: ViewModifier {
+        let bordered: Bool
+
+        func body(content: Content) -> some View {
+            if bordered {
+                content.glassSurface(in: Circle(), interactive: true)
+            } else {
+                content
+            }
+        }
     }
 }
 
@@ -189,7 +200,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(GlassButtonStyle())
+                .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 7)))
                 .onHover { inside in hovered = inside ? choice.value : (hovered == choice.value ? nil : hovered) }
                 .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
             }

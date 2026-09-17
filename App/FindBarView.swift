@@ -29,24 +29,28 @@ struct FindBarView: View {
                 .focused($focused)
                 .onSubmit { model.onStep(1) }
                 .accessibilityIdentifier("findField")
+            HStack(spacing: 0) {
+                GlassIconButton(
+                    systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false
+                ) { model.onStep(-1) }
+                GlassIconButton(
+                    systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false
+                ) { model.onStep(1) }
+            }
             if !model.query.isEmpty {
                 Text(counter)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .accessibilityElement()
-                    .accessibilityAddTraits(.isStaticText)
-                    .accessibilityLabel(Text(verbatim: counter))
                     .accessibilityIdentifier("findCounter")
             }
-            GlassIconButton(systemImage: "chevron.up", label: "Find Previous", size: 24) { model.onStep(-1) }
-            GlassIconButton(systemImage: "chevron.down", label: "Find Next", size: 24) { model.onStep(1) }
-            GlassIconButton(systemImage: "xmark", label: "Close", size: 24, action: model.onClose)
+            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
                 .accessibilityIdentifier("findCloseButton")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .glassSurface(in: Capsule())
+        .pointerStyle(.default)
         .onChange(of: model.query) { model.onQuery(model.query) }
         .onAppear { focused = true }
         .onChange(of: model.focusRequest) { focused = true }

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Markdown syntax is hidden except on the line you are editing.
   - Also rendered: quotes and callouts with colored bars, horizontal rules, code block backgrounds, list bullets and clickable checkboxes.
   - ⌘-click opens a link.
+- Editing helpers:
+  - Return continues lists, checklists (new items start unchecked), numbered lists and quotes. Return on an empty item ends the list, or moves a nested item one level up.
+  - Tab and Shift-Tab indent and outdent list items.
+  - ⌘B bold, ⌘I italic, ⌘⇧X strikethrough, ⌘⇧H highlight and ⌘K link wrap the selection, or unwrap it when it is already formatted.
+  - View → Show Markdown Source (⌥⌘U) switches between the rendered and the raw text.
 - A floating sheet that appears over every app, including full-screen apps and all Spaces, on ⇧⌘Space (configurable), without activating Leaf. Esc hides it.
 - Notes are plain Markdown files in a folder you choose (`~/Documents/Leaf` by default). Each file starts with a small frontmatter block (`id`, `created`) and is named after its title.
 - Crash-safe saving:

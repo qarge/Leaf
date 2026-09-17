@@ -17,7 +17,7 @@ Sources/
   LeafCore/            notes on disk: NoteText (frontmatter), NoteNaming, NoteStore, Autosaver, FolderWatcher
   LeafCrashWriter/     helper executable for crash tests (not shipped)
   MarkdownEngine/      incremental Markdown parser: MarkdownDocument, BlockParser, InlineParser
-  Editor/              live-preview editor: MarkdownEditor, ParagraphStyler, DecoratedLayoutFragment
+  Editor/              live-preview editor: MarkdownEditor, MarkdownTextView, EditCommands, ParagraphStyler, DecoratedLayoutFragment
 Tests/
   LeafCoreTests/       Swift Testing suites
   MarkdownEngineTests/ block, inline, incremental-equivalence and performance tests
@@ -34,7 +34,7 @@ Stage 2 adds these package targets:
 | Target | Purpose | Depends on |
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
-| `Editor` (rendering done, input behaviours next) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
+| `Editor` (rendering and input behaviours done; code highlighting and emoji next) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
 | `Search` | SQLite FTS5 (trigram) index and fuzzy matching for ⌘P | LeafCore, MarkdownEngine |
 
 The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore, MarkdownEngine`. Package targets never import the app.
@@ -86,6 +86,14 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
   - ⌘-click opens links that have a scheme;
   - Esc is forwarded to the sheet.
 - **Undo.** Each editor has its own undo manager, cleared on `load`.
+- **Input commands.** `EditCommands` are pure functions of the text, its parse and the selection, and return one `TextEdit`. The editor applies it as a single undoable change through `shouldChangeText`/`didChangeText`. A command returns `nil` when it does not apply, and the text view then does its default thing. Commands are skipped while an input method is composing.
+  - **Return:**
+    - continues bullet, ordered (number + 1) and task items (a new task starts unchecked) and quotes, keeping quote and indentation prefixes;
+    - on an empty item, outdents it if it is nested, otherwise removes the marker; on an empty quote line, removes the `>`;
+    - inside fenced code, keeps the line's indentation.
+  - **Tab / Shift-Tab** indent or outdent every list item touched by the selection by one tab (a tab counts as 4 columns). Outside lists they behave normally.
+  - **Formatting:** ⌘B `**`, ⌘I `*`, ⌘⇧X `~~`, ⌘⇧H `==` wrap or unwrap the selection. An empty selection inserts a pair with the caret inside, and `*` respects `**` and `***` runs. ⌘K inserts `[text]()` or `[](url)`.
+  - **Menus.** The app's Format and View menus send these actions through the responder chain. View → Show Markdown Source (⌥⌘U) toggles source mode. The non-activating sheet forwards key equivalents to the main menu, so the shortcuts work there too.
 - **Performance, release build, 10,000 lines, layout without display:** opening takes 50 ms, typing p95 is 3.4 ms, a caret move p95 is 5.8 ms.
 
 ## Concurrency model

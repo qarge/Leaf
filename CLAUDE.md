@@ -83,7 +83,12 @@ Storage invariants (see ADR-0005). Never weaken them:
   - The TextKit 2 spike passed on 2026-09-17: [report](docs/spikes/0001-textkit2.md), [ADR-0011](docs/adr/0011-live-preview-rendering.md).
   - `MarkdownEngine` done (2026-09-17).
   - `Editor` rendering is in the sheet (2026-09-17): styles, decorations, reveal on the caret line, checkbox clicks, ⌘-click links, source mode.
-  - Next: input behaviours (list continuation, Tab/⇧Tab, ⌘B/⌘I/⌘K/⌘⇧X, a source-mode toggle in the UI), then code highlighting with a copy button, then emoji shortcodes and the picker.
+  - `Editor` input behaviours done (2026-09-17):
+    - list, task and quote continuation, Tab/⇧Tab;
+    - ⌘B/⌘I/⌘⇧X/⌘⇧H/⌘K;
+    - View → Show Markdown Source (⌥⌘U).
+  - Next: code highlighting with a copy button, then emoji shortcodes and the picker.
+  - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.

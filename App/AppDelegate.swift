@@ -2,6 +2,7 @@
 // Copyright (c) 2026 <OWNER>
 
 import AppKit
+import Editor
 import KeyboardShortcuts
 import LeafCore
 import SwiftUI
@@ -161,8 +162,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
 
+        // Formatting commands are handled by the editor's text view through the responder chain.
+        let formatMenu = NSMenu(title: String(localized: "Format"))
+        for (title, action, key, modifiers) in [
+            (String(localized: "Bold"), #selector(MarkdownTextView.toggleBold(_:)), "b", NSEvent.ModifierFlags.command),
+            (String(localized: "Italic"), #selector(MarkdownTextView.toggleItalic(_:)), "i", [.command]),
+            (
+                String(localized: "Strikethrough"), #selector(MarkdownTextView.toggleStrikethrough(_:)), "x",
+                [.command, .shift]
+            ),
+            (String(localized: "Highlight"), #selector(MarkdownTextView.toggleHighlight(_:)), "h", [.command, .shift]),
+            (String(localized: "Link"), #selector(MarkdownTextView.insertMarkdownLink(_:)), "k", [.command]),
+        ] {
+            formatMenu.addItem(withTitle: title, action: action, keyEquivalent: key).keyEquivalentModifierMask =
+                modifiers
+        }
+
+        let viewMenu = NSMenu(title: String(localized: "View"))
+        viewMenu.addItem(
+            withTitle: String(localized: "Show Markdown Source"),
+            action: #selector(MarkdownTextView.toggleMarkdownSource(_:)), keyEquivalent: "u"
+        ).keyEquivalentModifierMask = [.command, .option]
+
         let mainMenu = NSMenu()
-        for submenu in [appMenu, editMenu] {
+        for submenu in [appMenu, editMenu, formatMenu, viewMenu] {
             let item = NSMenuItem()
             item.submenu = submenu
             mainMenu.addItem(item)

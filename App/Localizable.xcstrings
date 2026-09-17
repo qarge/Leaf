@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Bold": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жирный"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -71,12 +81,42 @@
         }
       }
     },
+    "Format": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат"
+          }
+        }
+      }
+    },
     "Hide Sheet": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Скрыть лист"
+          }
+        }
+      }
+    },
+    "Highlight": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выделение цветом"
+          }
+        }
+      }
+    },
+    "Italic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курсив"
           }
         }
       }
@@ -107,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf восстановил несохранённый текст"
+          }
+        }
+      }
+    },
+    "Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка"
           }
         }
       }
@@ -201,6 +251,16 @@
         }
       }
     },
+    "Show Markdown Source": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать исходный Markdown"
+          }
+        }
+      }
+    },
     "Show icon in Dock": {
       "localizations": {
         "ru": {
@@ -241,6 +301,16 @@
         }
       }
     },
+    "Strikethrough": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зачёркнутый"
+          }
+        }
+      }
+    },
     "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.": {
       "localizations": {
         "ru": {
@@ -267,6 +337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без названия"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
           }
         }
       }

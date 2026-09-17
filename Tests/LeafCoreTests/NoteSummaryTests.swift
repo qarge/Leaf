@@ -51,6 +51,22 @@ import Testing
         #expect(unpinned.contains("\ntags: a\n") && !unpinned.contains("pinned") && unpinned.hasSuffix("---\nBody\n"))
     }
 
+    @Test func pinningKeepsTheModificationDate() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "Older note"
+        note = try await store.save(note)
+        let past = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: note.url.path)
+
+        note = try await store.setPinned(true, for: note)
+        let modified = try FileManager.default.attributesOfItem(atPath: note.url.path)[.modificationDate] as? Date
+        #expect(modified == past)
+        #expect(await store.summaries().first?.pinned == true)
+        #expect(await store.summaries().first?.modified == past)
+    }
+
     @Test func sortingPutsPinnedFirst() {
         func summary(_ title: String, created: Double, modified: Double, pinned: Bool = false) -> NoteSummary {
             NoteSummary(

@@ -23,6 +23,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         set { textView.onCancel = newValue }
     }
 
+    /// Labels of the copy button on code blocks; set localized strings from the app.
+    public var copyLabel = "Copy"
+    public var copiedLabel = "Copied"
+    /// The pasteboard code blocks are copied to (tests use a private one).
+    var pasteboard = NSPasteboard.general
+    /// The start of the opening fence whose button shows `copiedLabel`.
+    private var copiedFence: Int?
+
     /// Shows the raw Markdown with no styling.
     public var showsMarkdownSource = false {
         didSet { if showsMarkdownSource != oldValue { invalidateDisplay(fullRange) } }
@@ -94,6 +102,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
+        copiedFence = nil
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
         let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)
@@ -221,7 +230,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let line = document.line(at: document.lineIndex(containing: start))
         let decorations = styler.decorations(
             line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
-            appearance: textView.effectiveAppearance)
+            appearance: textView.effectiveAppearance,
+            copyLabel: currentCopyLabel(forLineAt: line.index))
         guard !decorations.isEmpty else { return NSTextLayoutFragment(textElement: textElement, range: range) }
         return DecoratedLayoutFragment(
             textElement: textElement, range: range, decorations: decorations, quoteIndent: style.quoteIndent)
@@ -278,6 +288,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             NSWorkspace.shared.open(url)
             return true
         }
+        if case .fence(_, isOpening: true) = line.info.block, copyButtonContains(point, fenceLine: line) {
+            copyCodeBlock(openingFenceAt: line.index)
+            return true
+        }
         guard !isRevealed(line), let box = spans.first(where: { if case .taskMarker = $0.kind { true } else { false } })
         else { return false }
         let boxRange = NSRange(location: line.range.location + box.range.location, length: box.range.length)
@@ -290,6 +304,55 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard hit else { return false }
         toggleTask(inLineAt: line.index)
         return true
+    }
+
+    // MARK: Code blocks
+
+    /// The code between an opening fence and its closing fence (or the end of the text), without quote markers.
+    func codeBlockText(openingFenceAt index: Int) -> String {
+        var lines: [String] = []
+        var next = index + 1
+        while next < document.lineCount, case .code = document.line(at: next).info.block {
+            let line = document.line(at: next)
+            let code = document.spans(inLineAt: next).first { if case .codeBlock = $0.kind { true } else { false } }
+            let range = code.map { NSRange(location: line.range.location + $0.range.location, length: $0.range.length) }
+            lines.append(storage.mutableString.substring(with: range ?? line.range))
+            next += 1
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    func currentCopyLabel(forLineAt index: Int) -> String {
+        copiedFence == document.line(at: index).range.location ? copiedLabel : copyLabel
+    }
+
+    /// Copies a code block and shows "Copied" on its button for a moment.
+    func copyCodeBlock(openingFenceAt index: Int) {
+        pasteboard.clearContents()
+        pasteboard.setString(codeBlockText(openingFenceAt: index), forType: .string)
+        let fence = document.line(at: index).range.location
+        copiedFence = fence
+        invalidateDisplay(document.line(at: index).range)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, copiedFence == fence else { return }
+            copiedFence = nil
+            invalidateDisplay(NSRange(location: fence, length: 1))
+        }
+    }
+
+    private func copyButtonContains(_ point: NSPoint, fenceLine line: MarkdownDocument.Line) -> Bool {
+        let location = textRange(NSRange(location: line.range.location, length: 0)).location
+        guard let fragment = layoutManager.textLayoutFragment(for: location),
+            let first = fragment.textLineFragments.first
+        else { return false }
+        let frame = fragment.layoutFragmentFrame
+        let label = currentCopyLabel(forLineAt: line.index)
+        let local = DecoratedLayoutFragment.copyLabelFrame(
+            label, line: first.typographicBounds,
+            containerWidth: layoutManager.textContainer?.size.width ?? frame.width, fragmentMinX: frame.minX)
+        let origin = textView.textContainerOrigin
+        return local.offsetBy(dx: frame.minX + origin.x, dy: frame.minY + origin.y).insetBy(dx: -6, dy: -4).contains(
+            point)
     }
 
     /// Ticks or unticks the checkbox of a task line as an undoable edit.

@@ -50,6 +50,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.textView.isEditable = false  // until a note is loaded
         editor.textView.setAccessibilityIdentifier("noteEditor")
         editor.textView.setAccessibilityLabel(String(localized: "Note"))
+        editor.copyLabel = String(localized: "code-block.copy", defaultValue: "Copy")
+        editor.copiedLabel = String(localized: "code-block.copied", defaultValue: "Copied")
         panel.contentView = editor.scrollView
         super.init()
         editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }

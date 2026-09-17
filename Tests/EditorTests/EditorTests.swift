@@ -49,6 +49,13 @@ import Testing
             appearance: NSAppearance(named: .aqua)!)
     }
 
+    private func decorationsWithLabel(_ index: Int) -> Decorations {
+        let line = editor.document.line(at: index)
+        return ParagraphStyler(style: editor.style).decorations(
+            line: line, spans: editor.document.spans(inLineAt: index), active: false,
+            appearance: NSAppearance(named: .aqua)!, copyLabel: editor.currentCopyLabel(forLineAt: index))
+    }
+
     // MARK: Styling
 
     @Test func syntaxIsHiddenExceptOnTheCaretLine() {
@@ -116,6 +123,29 @@ import Testing
         #expect(color(code, at: 11) == EditorStyle.color(for: .string))
         #expect(color(code, at: 18) == EditorStyle.color(for: .comment))
         #expect(font(code, at: 4)!.isFixedPitch)
+    }
+
+    @Test func copyButtonCopiesTheBlockAndConfirms() {
+        editor.load("> ```sh\n> ls -la\n>\n> echo done\n> ```\n```\nunclosed")
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        editor.copyLabel = "Copy"
+        editor.copiedLabel = "Copied"
+        #expect(editor.codeBlockText(openingFenceAt: 0) == "ls -la\n\necho done")
+        #expect(editor.codeBlockText(openingFenceAt: 5) == "unclosed")
+
+        #expect(decorationsWithLabel(0).copyLabel == "Copy")
+        #expect(decorationsWithLabel(4).copyLabel == nil, "no button on the closing fence")
+        editor.copyCodeBlock(openingFenceAt: 0)
+        #expect(editor.pasteboard.string(forType: .string) == "ls -la\n\necho done")
+        #expect(decorationsWithLabel(0).copyLabel == "Copied")
+        editor.pasteboard.releaseGlobally()
+    }
+
+    @Test func copyLabelSitsAtTheRightEdge() {
+        let frame = DecoratedLayoutFragment.copyLabelFrame(
+            "Copy", line: CGRect(x: 0, y: 0, width: 100, height: 20), containerWidth: 500, fragmentMinX: 0)
+        #expect(frame.maxX == 490)
+        #expect(abs(frame.midY - 10) < 0.5)
     }
 
     @Test func sourceModeShowsPlainMarkdown() {

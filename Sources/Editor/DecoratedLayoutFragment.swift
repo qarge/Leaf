@@ -22,6 +22,17 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         fatalError("not used")
     }
 
+    static var copyLabelFont: NSFont { .systemFont(ofSize: 11, weight: .medium) }
+
+    /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.
+    static func copyLabelFrame(_ label: String, line: CGRect, containerWidth: CGFloat, fragmentMinX: CGFloat) -> CGRect
+    {
+        let size = (label as NSString).size(withAttributes: [.font: copyLabelFont])
+        return CGRect(
+            x: containerWidth - fragmentMinX - size.width - 10, y: line.midY - size.height / 2, width: size.width,
+            height: size.height)
+    }
+
     private var containerWidth: CGFloat {
         textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
     }
@@ -64,6 +75,19 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         }
         context.saveGState()
         defer { context.restoreGState() }
+        if let label = decorations.copyLabel, let color = decorations.markerColor {
+            let frame = Self.copyLabelFrame(
+                label, line: bounds, containerWidth: containerWidth, fragmentMinX: layoutFragmentFrame.minX)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+            NSAttributedString(
+                string: label,
+                attributes: [
+                    .font: Self.copyLabelFont, .foregroundColor: NSColor(cgColor: color) ?? .secondaryLabelColor,
+                ]
+            ).draw(at: CGPoint(x: point.x + frame.minX, y: point.y + frame.minY))
+            NSGraphicsContext.restoreGraphicsState()
+        }
         if let offset = decorations.bulletOffset, let color = decorations.markerColor {
             let origin = characterOrigin(offset)
             context.setFillColor(color)

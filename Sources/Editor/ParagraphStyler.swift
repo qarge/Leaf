@@ -72,6 +72,8 @@ struct Decorations: Sendable, Equatable {
     /// Colors for bullets, unchecked boxes and ticked boxes.
     var markerColor: CGColor?
     var accentColor: CGColor?
+    /// "Copy" / "Copied", drawn at the right of an opening code fence.
+    var copyLabel: String?
 
     struct Checkbox: Sendable, Equatable {
         var offset: Int
@@ -80,6 +82,7 @@ struct Decorations: Sendable, Equatable {
 
     var isEmpty: Bool {
         background == nil && quoteBars == 0 && bulletOffset == nil && checkbox == nil && horizontalRule == nil
+            && copyLabel == nil
     }
 }
 
@@ -202,10 +205,12 @@ struct ParagraphStyler {
         return result
     }
 
-    func decorations(line: MarkdownDocument.Line, spans: [Span], active: Bool, appearance: NSAppearance) -> Decorations
-    {
+    func decorations(
+        line: MarkdownDocument.Line, spans: [Span], active: Bool, appearance: NSAppearance, copyLabel: String? = nil
+    ) -> Decorations {
         var decorations = Decorations()
         let info = line.info
+        if case .fence(_, isOpening: true) = info.block { decorations.copyLabel = copyLabel }
         appearance.performAsCurrentDrawingAppearance {
             decorations.markerColor = NSColor.secondaryLabelColor.cgColor
             decorations.accentColor = NSColor.controlAccentColor.cgColor

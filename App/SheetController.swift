@@ -4,6 +4,7 @@
 import AppKit
 import Editor
 import LeafCore
+import Search
 import SwiftUI
 import os
 
@@ -17,11 +18,13 @@ final class SheetPanel: NSPanel {
     }
 }
 
-/// The floating sheet: one note in the live Markdown editor, or the gallery of all notes, in the same window.
+/// The floating sheet: one note in the live Markdown editor, the gallery of all notes, search or Settings, all in the
+/// same window.
 final class SheetController: NSObject, NSWindowDelegate {
     private enum Mode {
         case editor
         case gallery
+        case quickOpen
         case settings
     }
 
@@ -31,17 +34,20 @@ final class SheetController: NSObject, NSWindowDelegate {
     private lazy var galleryView = NSHostingView(rootView: GalleryView(model: gallery))
     private lazy var settingsView = NSHostingView(
         rootView: SettingsView(
-            onBack: { [weak self] in self?.closeSettings() },
+            onBack: { [weak self] in self?.closeOverlay() },
             onHide: { [weak self] in self?.hide() },
             onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }))
+    private let quickOpen = QuickOpenModel()
+    private lazy var quickOpenView = NSHostingView(rootView: QuickOpenView(model: quickOpen))
     private var mode = Mode.editor
-    /// Where Back in Settings returns to.
-    private var modeBeforeSettings = Mode.editor
+    /// Where Back in Settings and Esc in search return to: the editor or the gallery.
+    private var returnMode = Mode.editor
     private var outsideClickMonitor: Any?
     var onNotesFolderChange: ((URL) -> Void)?
     private var store: NoteStore?
     private var note: Note?
     private var watcher: FolderWatcher?
+    private var search: SearchIndex?
     private var isShowingSaveError = false
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")
     private lazy var autosaver: Autosaver<ContinuousClock> = {
@@ -84,6 +90,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             self?.hide()
         }
+        quickOpen.search = { [weak self] query in await self?.searchResults(for: query) ?? [] }
+        quickOpen.onOpen = { [weak self] result in Task { await self?.open(result) } }
+        quickOpen.onClose = { [weak self] in self?.closeOverlay() }
         editor.openURL = { [weak self] url in
             NSWorkspace.shared.open(url)
             self?.hide()
@@ -115,14 +124,32 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows Settings in the sheet; Back returns to the editor or the gallery.
     func showSettings() {
-        if mode != .settings { modeBeforeSettings = panel.isVisible ? mode : .editor }
-        present(.settings)
+        presentOverlay(.settings)
     }
 
-    private func closeSettings() {
+    /// Shows search (⌘P) in the sheet, or closes it if it is showing; Esc returns to the editor or the gallery.
+    func toggleQuickOpen() {
+        if panel.isVisible, mode == .quickOpen { return closeOverlay() }
+        quickOpen.query = ""
+        quickOpen.focusRequest += 1
+        Task { await quickOpen.refresh() }
+        presentOverlay(.quickOpen)
+    }
+
+    private func presentOverlay(_ overlay: Mode) {
+        if !panel.isVisible {
+            returnMode = .editor
+        } else if mode == .editor || mode == .gallery {
+            if mode == .editor { rememberCaret() }
+            returnMode = mode
+        }
+        present(overlay)
+    }
+
+    private func closeOverlay() {
         Task {
-            if modeBeforeSettings == .gallery { await reloadGallery() }
-            present(modeBeforeSettings)
+            if returnMode == .gallery { await reloadGallery() }
+            present(returnMode)
         }
     }
 
@@ -133,6 +160,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             switch newMode {
             case .editor: panel.contentView = editor.scrollView
             case .gallery: panel.contentView = galleryView
+            case .quickOpen: panel.contentView = quickOpenView
             case .settings: panel.contentView = settingsView
             }
         }
@@ -144,6 +172,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         case .gallery:
             panel.makeFirstResponder(galleryView)
             gallery.focusRequest += 1
+        case .quickOpen:
+            panel.makeFirstResponder(quickOpenView)
         case .settings:
             panel.makeFirstResponder(settingsView)
         }
@@ -206,6 +236,18 @@ final class SheetController: NSObject, NSWindowDelegate {
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }
+        if search == nil {
+            do {
+                search = try SearchIndex(url: Preferences.searchIndex)
+            } catch {
+                Log.app.error("Could not open the search index: \(String(describing: error), privacy: .public)")
+            }
+        }
+        do {
+            try await search?.sync(folder: store.folder)
+        } catch {
+            Log.app.error("Could not index the notes: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
@@ -246,21 +288,44 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Opens a note from the gallery.
     private func open(_ summary: NoteSummary) async {
+        await open(summary.url)
+    }
+
+    /// Opens a note found by search. A note found by its text opens with the first match selected.
+    private func open(_ result: SearchResult) async {
+        await open(result.url, selectingMatchOf: result.snippet == nil ? nil : quickOpen.query)
+    }
+
+    private func open(_ url: URL, selectingMatchOf query: String? = nil) async {
         guard let store else { return }
-        if summary.url.standardizedFileURL == note?.url.standardizedFileURL { return present(.editor) }
+        if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            present(.editor)
+            if let query, let match = SearchIndex.firstMatch(of: query, in: editor.text) { editor.select(match) }
+            return
+        }
         await flush(renaming: true)
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
-            await switchTo(try await store.open(summary.url))
+            let next = try await store.open(url)
+            await switchTo(next, selection: query.flatMap { SearchIndex.firstMatch(of: $0, in: next.body) })
         } catch {
-            reportOpenError(error, url: summary.url)
+            reportOpenError(error, url: url)
+        }
+    }
+
+    private func searchResults(for query: String) async -> [SearchResult] {
+        do {
+            return try await search?.results(for: query) ?? []
+        } catch {
+            Log.app.error("Search failed: \(String(describing: error), privacy: .public)")
+            return []
         }
     }
 
     /// Shows `next` in the editor. The note left behind is deleted if it holds nothing anyone wrote.
-    private func switchTo(_ next: Note) async {
+    private func switchTo(_ next: Note, selection: NSRange? = nil) async {
         let previous = note
-        display(next)
+        display(next, selection: selection)
         present(.editor)
         guard let store, let previous, previous.id != next.id else { return }
         do {
@@ -311,9 +376,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         return try await store.createNote(untitledPrefix: String(localized: "Untitled"))
     }
 
-    private func display(_ note: Note) {
+    /// Shows `note` with `selection`, or with the caret where it was last left.
+    private func display(_ note: Note, selection: NSRange? = nil) {
         self.note = note
-        editor.load(note.body, selection: savedCaret(for: note.id))
+        editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
         editor.textView.isEditable = true
         rememberCurrentNote()
     }
@@ -352,6 +418,12 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
+        do {
+            try await search?.update(urls)
+        } catch {
+            Log.app.error("Could not update the search index: \(String(describing: error), privacy: .public)")
+        }
+        if mode == .quickOpen, panel.isVisible { await quickOpen.refresh() }
         if mode == .gallery, panel.isVisible { await reloadGallery() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path

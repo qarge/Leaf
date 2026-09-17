@@ -301,6 +301,16 @@
         }
       }
     },
+    "No matching notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подходящих заметок"
+          }
+        }
+      }
+    },
     "No notes yet": {
       "localizations": {
         "ru": {
@@ -387,6 +397,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Search Notes…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск заметок…"
+          }
+        }
+      }
+    },
+    "Search notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать в заметках"
           }
         }
       }

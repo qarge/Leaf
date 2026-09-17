@@ -44,6 +44,16 @@ enum Preferences {
         return .standard
     }
 
+    /// The search index, a cache that can be deleted at any time. UI tests and manual checks keep theirs apart.
+    static var searchIndex: URL {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil {
+                return recoveryFolder.deletingLastPathComponent().appending(path: "search.sqlite")
+            }
+        #endif
+        return URL.cachesDirectory.appending(path: "Leaf/search.sqlite")
+    }
+
     static var recoveryFolder: URL {
         #if DEBUG
             if let path = UserDefaults.standard.string(forKey: recoveryFolderPath) { return URL(filePath: path) }
@@ -132,6 +142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showGallery() {
         Task { await sheet.toggleGallery() }
+    }
+
+    @objc private func searchNotes() {
+        sheet.toggleQuickOpen()
     }
 
     @objc private func showSettings() {
@@ -225,6 +239,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self
         fileMenu.addItem(withTitle: String(localized: "All Notes"), action: #selector(showGallery), keyEquivalent: "o")
             .target = self
+        fileMenu.addItem(
+            withTitle: String(localized: "Search Notes…"), action: #selector(searchNotes), keyEquivalent: "p"
+        ).target = self
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu] {

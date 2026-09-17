@@ -98,6 +98,30 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testSearchOpensANoteFoundByItsText() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Groceries\nmilk and coffee beans")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Trip ideas\nMountains in October")
+
+        editor.typeKey("p", modifierFlags: .command)
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("coffee")
+        let results = app.buttons.matching(identifier: "searchResult")
+        XCTAssertTrue(
+            waitUntil { results.count == 1 && results.firstMatch.label == "Groceries" }, "results: \(results.count)")
+        field.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Groceries") == true }, "the result opens")
+
+        // The match is selected, so typing replaces it.
+        editor.typeText("tea")
+        XCTAssertTrue(waitUntil { editor.value as? String == "Groceries\nmilk and tea beans" }, "\(editor.value ?? "")")
+        app.terminate()
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))

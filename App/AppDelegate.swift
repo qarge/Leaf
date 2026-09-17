@@ -11,6 +11,8 @@ import os
 extension KeyboardShortcuts.Name {
     /// ⇧⌘Space avoids the macOS defaults for Spotlight, Finder search, input sources and the emoji viewer.
     static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.command, .shift]))
+    /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
+    static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
 }
 
 enum Preferences {
@@ -58,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = makeMainMenu()
         statusItem = makeStatusItem()
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
+        KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -106,6 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.hide()
     }
 
+    @objc private func newNote() {
+        Task { await sheet.newNote() }
+    }
+
     @objc private func showSettings() {
         if settingsWindow == nil {
             let view = SettingsView { [weak self] folder in self?.openNotesFolder(folder) }
@@ -132,6 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggle.target = self
         toggle.identifier = NSUserInterfaceItemIdentifier("toggleSheet")
         toggle.setShortcut(for: .toggleSheet)
+        let new = menu.addItem(withTitle: String(localized: "New Note"), action: #selector(newNote), keyEquivalent: "")
+        new.target = self
+        new.identifier = NSUserInterfaceItemIdentifier("newNote")
+        new.setShortcut(for: .newNote)
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
             .target = self
@@ -191,8 +202,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             action: #selector(MarkdownTextView.toggleMarkdownSource(_:)), keyEquivalent: "u"
         ).keyEquivalentModifierMask = [.command, .option]
 
+        let fileMenu = NSMenu(title: String(localized: "File"))
+        fileMenu.addItem(withTitle: String(localized: "New Note"), action: #selector(newNote), keyEquivalent: "n")
+            .target =
+            self
+
         let mainMenu = NSMenu()
-        for submenu in [appMenu, editMenu, formatMenu, viewMenu] {
+        for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu] {
             let item = NSMenuItem()
             item.submenu = submenu
             mainMenu.addItem(item)

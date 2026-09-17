@@ -42,6 +42,40 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testNewNoteKeepsWrittenNotesAndDropsEmptiedOnes() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First note")
+        chooseFromStatusMenu("newNote", in: app)
+        chooseFromStatusMenu("newNote", in: app)  // an untouched new note is reused, not piled up
+        editor.typeText("Second")
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitUntil { self.noteNames() == ["First note.md", "Second.md"] }, "\(noteNames())")
+
+        // Emptying a note and starting another one removes the empty file.
+        let reopened = showSheet(in: app)
+        reopened.typeKey("a", modifierFlags: .command)
+        reopened.typeKey(.delete, modifierFlags: [])
+        chooseFromStatusMenu("newNote", in: app)
+        XCTAssertTrue(waitUntil { self.noteNames() == ["First note.md"] }, "\(noteNames())")
+        app.terminate()
+    }
+
+    @MainActor
+    private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
+        let statusItem = app.statusItems["leafStatusItem"]
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
+        statusItem.click()
+        app.menuItems[identifier].click()
+    }
+
+    private func noteNames() -> [String] {
+        let notes = folder.appending(path: "notes")
+        return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])
+            .filter { $0.hasSuffix(".md") }.sorted()
+    }
+
+    @MainActor
     private func launchLeaf() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

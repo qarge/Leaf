@@ -130,6 +130,30 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
+    /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
+    /// holds nothing anyone wrote; an untouched new note is simply reused.
+    func newNote() async {
+        guard let store, let current = note else { return }
+        let untouched =
+            editor.text.allSatisfy(\.isWhitespace) && !FileManager.default.fileExists(atPath: current.url.path)
+        if !untouched {
+            await flush(renaming: true)
+            guard !hasUnsavedChanges, let previous = note else { return }  // saving failed: keep the text in view
+            do {
+                display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            } catch {
+                reportSaveError(error)
+                return
+            }
+            do {
+                try await store.deleteIfBlank(previous)
+            } catch {
+                Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        show()
+    }
+
     private func lastNote(in store: NoteStore) async throws -> Note {
         let defaults = UserDefaults.standard
         if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {

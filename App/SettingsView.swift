@@ -16,6 +16,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             KeyboardShortcuts.Recorder("Show or hide the sheet:", name: .toggleSheet)
+            KeyboardShortcuts.Recorder("New note:", name: .newNote)
 
             LabeledContent("Notes folder:") {
                 HStack {

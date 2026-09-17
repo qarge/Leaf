@@ -91,6 +91,16 @@
         }
       }
     },
+    "File": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
     "Format": {
       "localizations": {
         "ru": {
@@ -167,6 +177,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ссылка"
+          }
+        }
+      }
+    },
+    "New Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "New note:": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заметка:"
           }
         }
       }

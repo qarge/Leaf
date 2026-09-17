@@ -97,6 +97,12 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         updateRevealedLines()
     }
 
+    /// Selects `range`, clamped to the text, and scrolls it into view.
+    public func select(_ range: NSRange) {
+        textView.setSelectedRange(clamped(range))
+        textView.scrollRangeToVisible(textView.selectedRange())
+    }
+
     // MARK: Mirroring edits into the parser
 
     public func textStorage(

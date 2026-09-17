@@ -58,6 +58,18 @@ import Testing
 
     // MARK: Styling
 
+    @Test func theFontSettingChangesTextButNotCode() {
+        editor.load("Plain text\n`code`")
+        editor.style.font = .serif
+        editor.style.fontSize = 18
+
+        let text = font(paragraph(0), at: 0)
+        #expect(text?.pointSize == 18)
+        #expect(text?.fontName != NSFont.systemFont(ofSize: 18).fontName, "a serif face, not the system one")
+        #expect(
+            font(paragraph(1), at: 1)?.fontName == NSFont.monospacedSystemFont(ofSize: 17, weight: .regular).fontName)
+    }
+
     @Test func syntaxIsHiddenExceptOnTheCaretLine() {
         editor.load("# Title **bold**\nplain **x** line")
         caret(at: 20)  // second line

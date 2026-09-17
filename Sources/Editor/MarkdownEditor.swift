@@ -39,7 +39,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         didSet { if showsMarkdownSource != oldValue { invalidateDisplay(fullRange) } }
     }
 
-    let style = EditorStyle()
+    /// Fonts and sizes. Setting it restyles the text that is already loaded.
+    public var style = EditorStyle() {
+        didSet {
+            styler = ParagraphStyler(style: style)
+            applyBaseStyle()
+        }
+    }
     private lazy var styler = ParagraphStyler(style: style)
     private let undo = UndoManager()
     private var isLoading = false
@@ -59,6 +65,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
         self.textView = textView
         super.init()
+        // The window draws the background, so the editor can sit on a translucent sheet.
+        scrollView.drawsBackground = false
+        textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false  // Markdown needs straight quotes and dashes
@@ -72,6 +81,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         contentStorage.delegate = self
         layoutManager.delegate = self
         textView.editor = self
+    }
+
+    /// Re-applies the base font to the stored text and redraws everything.
+    private func applyBaseStyle() {
+        textView.typingAttributes = style.baseAttributes
+        textView.font = style.baseFont
+        storage.setAttributes(style.baseAttributes, range: fullRange)
+        invalidateDisplay(fullRange)
     }
 
     func appearanceDidChange() {

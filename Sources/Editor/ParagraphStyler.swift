@@ -4,18 +4,46 @@
 import AppKit
 import MarkdownEngine
 
-/// Fonts and metrics of the editor. Themes and font choices arrive later in Stage 2.
-struct EditorStyle {
-    var fontSize: CGFloat = 15
+/// The face of the note text. All of these ship with macOS, so no font files are bundled.
+public enum EditorFont: String, CaseIterable, Sendable {
+    case system
+    case rounded
+    case serif
+    case monospaced
+
+    var design: NSFontDescriptor.SystemDesign {
+        switch self {
+        case .system: .default
+        case .rounded: .rounded
+        case .serif: .serif
+        case .monospaced: .monospaced
+        }
+    }
+}
+
+/// Fonts and metrics of the editor.
+public struct EditorStyle: Equatable {
+    public var font = EditorFont.system
+    public var fontSize: CGFloat = 15
     /// Indentation per block quote level while its `>` markers are hidden.
     var quoteIndent: CGFloat = 16
 
-    var baseFont: NSFont { .systemFont(ofSize: fontSize) }
+    public init() {}
+
+    var baseFont: NSFont { Self.font(font.design, size: fontSize) }
+    /// Code always stays monospaced, whatever the text face is.
     var codeFont: NSFont { .monospacedSystemFont(ofSize: (fontSize * 0.92).rounded(), weight: .regular) }
 
     func headingFont(level: Int) -> NSFont {
         let scale: [CGFloat] = [1.6, 1.4, 1.25, 1.1, 1.0, 0.95]
-        return .systemFont(ofSize: (fontSize * scale[level - 1]).rounded(), weight: .bold)
+        return Self.font(font.design, size: (fontSize * scale[level - 1]).rounded(), weight: .bold)
+    }
+
+    static func font(_ design: NSFontDescriptor.SystemDesign, size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont
+    {
+        let base = NSFont.systemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(design) else { return base }
+        return NSFont(descriptor: descriptor, size: size) ?? base
     }
 
     var baseAttributes: [NSAttributedString.Key: Any] {

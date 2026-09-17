@@ -341,6 +341,16 @@
         }
       }
     },
+    "Maximize the sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Развернуть лист"
+          }
+        }
+      }
+    },
     "Mono": {
       "localizations": {
         "ru": {

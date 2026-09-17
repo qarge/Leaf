@@ -50,12 +50,19 @@ final class SheetController: NSObject, NSWindowDelegate {
             onBack: { [weak self] in self?.closeOverlay() },
             onHide: { [weak self] in self?.hide() },
             onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }))
+    /// The round "back to the gallery" button that floats over the note.
+    private lazy var editorBackButton = NSHostingView(
+        rootView: GlassIconButton(systemImage: "chevron.left", label: "All notes") { [weak self] in
+            Task { await self?.toggleGallery() }
+        }.accessibilityIdentifier("galleryButton"))
     private let quickOpen = QuickOpenModel()
     private lazy var quickOpenView = NSHostingView(rootView: QuickOpenView(model: quickOpen))
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
     private var outsideClickMonitor: Any?
+    /// The sheet's size before the maximize shortcut, to restore on the next press.
+    private var frameBeforeMaximize: NSRect?
     var onNotesFolderChange: ((URL) -> Void)?
     private var store: NoteStore?
     private var note: Note?
@@ -85,6 +92,12 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.center()
         panel.setFrameAutosaveName("Sheet")
 
+        // No traffic lights: Esc, a click outside or the shortcut hide the sheet.
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            panel.standardWindowButton(button)?.isHidden = true
+        }
+        // The app stays inactive, but the controls still light up under the pointer.
+        panel.acceptsMouseMovedEvents = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
         backdrop.material = .hudWindow
@@ -103,7 +116,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.copyLabel = String(localized: "code-block.copy", defaultValue: "Copy")
         editor.copiedLabel = String(localized: "code-block.copied", defaultValue: "Copied")
         super.init()
-        show(editor.scrollView)
+        show(editor.scrollView, withBackButton: true)
         applyAppearanceSettings()
         editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
         editor.onCancel = { [weak self] in self?.hide() }  // Esc
@@ -148,6 +161,19 @@ final class SheetController: NSObject, NSWindowDelegate {
         present(.gallery)
     }
 
+    /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
+    func toggleMaximize() {
+        if !panel.isVisible { show() }
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        if let previous = frameBeforeMaximize {
+            frameBeforeMaximize = nil
+            panel.setFrame(previous, display: true, animate: true)
+        } else {
+            frameBeforeMaximize = panel.frame
+            panel.setFrame(screen.visibleFrame, display: true, animate: true)
+        }
+    }
+
     /// Shows Settings in the sheet; Back returns to the editor or the gallery.
     func showSettings() {
         presentOverlay(.settings)
@@ -184,7 +210,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         if mode != newMode {
             mode = newMode
             switch newMode {
-            case .editor: show(editor.scrollView)
+            case .editor: show(editor.scrollView, withBackButton: true)
             case .gallery: show(galleryView)
             case .quickOpen: show(quickOpenView)
             case .settings: show(settingsView)
@@ -208,13 +234,17 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     /// Puts `view` on top of the sheet's background, in place of the previous one.
-    private func show(_ view: NSView) {
+    private func show(_ view: NSView, withBackButton backButton: Bool = false) {
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
         view.frame = container.bounds
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
+        guard backButton else { return }
+        editorBackButton.frame = NSRect(x: 12, y: container.bounds.height - 42, width: 30, height: 30)
+        editorBackButton.autoresizingMask = [.maxXMargin, .minYMargin]
+        container.addSubview(editorBackButton)
     }
 
     /// Applies the appearance settings: how much shows through the sheet, and whether it hides from screen capture.
@@ -223,7 +253,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         let style = Preferences.editorStyle
         if editor.style != style { editor.style = style }  // defaults change on every save; restyle only when needed
         // Best effort: newer macOS screen capture APIs may ignore it.
-        panel.sharingType = UserDefaults.standard.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
+        panel.sharingType = Preferences.store.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
     }
 
     /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
@@ -403,7 +433,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func lastNote(in store: NoteStore) async throws -> Note {
-        let defaults = Preferences.noteMemory
+        let defaults = Preferences.store
         if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {
             // Standardize first so a stored path with ".." cannot point outside the notes folder.
             let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
@@ -433,14 +463,14 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func rememberCaret() {
         guard let note, mode == .editor || !panel.isVisible else { return }
         let id = note.id.uuidString
-        var positions = Preferences.noteMemory.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         positions.removeAll { $0["id"] as? String == id }
         positions.insert(["id": id, "location": editor.textView.selectedRange().location], at: 0)
-        Preferences.noteMemory.set(Array(positions.prefix(200)), forKey: Preferences.caretPositions)
+        Preferences.store.set(Array(positions.prefix(200)), forKey: Preferences.caretPositions)
     }
 
     private func savedCaret(for id: UUID) -> NSRange? {
-        let positions = Preferences.noteMemory.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        let positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         guard let entry = positions.first(where: { $0["id"] as? String == id.uuidString }),
             let location = entry["location"] as? Int
         else { return nil }
@@ -449,8 +479,8 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func rememberCurrentNote() {
         guard let note else { return }
-        Preferences.noteMemory.set(note.id.uuidString, forKey: Preferences.lastNoteID)
-        Preferences.noteMemory.set(note.url.path, forKey: Preferences.lastNotePath)
+        Preferences.store.set(note.id.uuidString, forKey: Preferences.lastNoteID)
+        Preferences.store.set(note.url.path, forKey: Preferences.lastNotePath)
     }
 
     private func saveCurrentText() async throws {

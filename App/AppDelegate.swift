@@ -14,6 +14,8 @@ extension KeyboardShortcuts.Name {
     /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
     static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
     static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
+    /// Fills the screen's working area, and restores the previous size on the next press.
+    static let maximizeSheet = Self("maximizeSheet", initial: .init(.m, modifiers: [.control, .option]))
 }
 
 enum Preferences {
@@ -38,22 +40,23 @@ enum Preferences {
 
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
-        style.font = EditorFont(rawValue: UserDefaults.standard.string(forKey: editorFont) ?? "") ?? .system
-        style.fontSize = UserDefaults.standard.object(forKey: editorFontSize) as? Double ?? defaultFontSize
+        style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
+        style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
         return style
     }
 
     static var transparency: Double {
-        UserDefaults.standard.object(forKey: sheetTransparency) as? Double ?? defaultTransparency
+        store.object(forKey: sheetTransparency) as? Double ?? defaultTransparency
     }
 
     static var notesFolder: URL {
         UserDefaults.standard.string(forKey: notesFolderPath).map { URL(filePath: $0) } ?? defaultNotesFolder
     }
 
-    /// Where the last note, carets and gallery choices are remembered. UI tests and manual checks (Debug builds
-    /// started with `-recoveryFolderPath`) use a separate domain, so they never replace the owner's values.
-    static var noteMemory: UserDefaults {
+    /// Where Leaf keeps its settings, the last note, carets and gallery choices. UI tests and manual checks (Debug
+    /// builds started with `-recoveryFolderPath`) use a separate domain, so they never touch the owner's values.
+    /// The notes folder is the exception: it is read from the standard domain, where launch arguments land.
+    static var store: UserDefaults {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
                 let testing = UserDefaults(suiteName: "com.example.Leaf.testing")
@@ -89,7 +92,7 @@ enum Theme: String, CaseIterable {
     case dark
 
     static var current: Theme {
-        Theme(rawValue: UserDefaults.standard.string(forKey: Preferences.theme) ?? "") ?? .system
+        Theme(rawValue: Preferences.store.string(forKey: Preferences.theme) ?? "") ?? .system
     }
 
     var appearance: NSAppearance? {
@@ -119,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
-        let showDockIcon = UserDefaults.standard.bool(forKey: Preferences.showDockIcon)
+        let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
         NSApp.appearance = Theme.current.appearance
         NSApp.mainMenu = makeMainMenu()
@@ -127,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
         KeyboardShortcuts.onKeyDown(for: .gallery) { [weak self] in self?.showGallery() }
+        KeyboardShortcuts.onKeyDown(for: .maximizeSheet) { [weak self] in self?.sheet.toggleMaximize() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -134,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Settings write straight into user defaults; the app and the sheet follow along.
         NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main
+            forName: UserDefaults.didChangeNotification, object: Preferences.store, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 NSApp.appearance = Theme.current.appearance

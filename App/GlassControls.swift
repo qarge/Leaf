@@ -17,6 +17,35 @@ extension View {
     }
 }
 
+/// Dims a control while the pointer is over it, so every button in the sheet answers to the mouse.
+struct Hoverable<S: Shape>: ViewModifier {
+    let shape: S
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(shape.fill(Color.primary.opacity(hovering ? 0.14 : 0)).allowsHitTesting(false))
+            .brightness(hovering ? -0.05 : 0)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// Presses shrink and fade a control a little.
+struct GlassButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// Dims the control under the pointer, `shape` being its outline.
+    func hoverable(in shape: some Shape = Capsule()) -> some View { modifier(Hoverable(shape: shape)) }
+}
+
 /// A round glass button with an SF Symbol, used for the sheet's toolbars.
 struct GlassIconButton: View {
     let systemImage: String
@@ -35,14 +64,16 @@ struct GlassIconButton: View {
                 }
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassButtonStyle())
         .glassSurface(in: Circle(), interactive: true)
+        .hoverable(in: Circle())
         .help(Text(label))
         .accessibilityLabel(Text(label))
     }
 }
 
-/// A capsule of round icon segments, one of which is selected.
+/// A capsule of segments, one of which is selected. The selection follows the pointer while it is dragged across,
+/// like a native segmented control.
 struct GlassSegments<Value: Hashable>: View {
     struct Segment {
         let value: Value
@@ -53,39 +84,70 @@ struct GlassSegments<Value: Hashable>: View {
 
     @Binding var selection: Value
     let segments: [Segment]
+    @State private var hovered: Value?
+    @State private var frames: [CGRect] = []
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(segments.indices, id: \.self) { index in
                 let segment = segments[index]
                 let selected = segment.value == selection
-                Button {
-                    selection = segment.value
-                } label: {
-                    Group {
-                        if let systemImage = segment.systemImage {
-                            Image(systemName: systemImage).frame(width: 26)
-                        } else {
-                            Text(segment.label).padding(.horizontal, 10)
-                        }
+                Group {
+                    if let systemImage = segment.systemImage {
+                        Image(systemName: systemImage).frame(width: 26)
+                    } else {
+                        Text(segment.label).padding(.horizontal, 10)
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                    .frame(height: 26)
-                    .background {
-                        if selected { Capsule().fill(Color.accentColor.gradient) }
-                    }
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .help(Text(segment.label))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                .frame(height: 26)
+                .background {
+                    if selected {
+                        Capsule().fill(Color.accentColor.gradient)
+                    } else if hovered == segment.value {
+                        Capsule().fill(.primary.opacity(0.10))
+                    }
+                }
+                .contentShape(Capsule())
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named(space))
+                } action: { frame in
+                    if frames.count != segments.count { frames = Array(repeating: .zero, count: segments.count) }
+                    frames[index] = frame
+                }
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityLabel(Text(segment.label))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityAction { selection = segment.value }
+                .help(Text(segment.label))
             }
         }
         .padding(2)
         .glassSurface(in: Capsule())
+        .coordinateSpace(.named(space))
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    guard
+                        let index = frames.firstIndex(where: {
+                            $0.minX <= drag.location.x && drag.location.x <= $0.maxX
+                        })
+                    else { return }
+                    hovered = segments[index].value
+                    if selection != segments[index].value { selection = segments[index].value }
+                }
+                .onEnded { _ in hovered = nil }
+        )
+        .onContinuousHover { phase in
+            guard case .active(let point) = phase else {
+                hovered = nil
+                return
+            }
+            hovered = frames.firstIndex { $0.minX <= point.x && point.x <= $0.maxX }.map { segments[$0].value }
+        }
     }
+
+    private var space: String { "segments" }
 }
 
 /// A custom menu of choices with a small header, shown in a popover.
@@ -126,7 +188,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassButtonStyle())
                 .onHover { inside in hovered = inside ? choice.value : (hovered == choice.value ? nil : hovered) }
                 .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
             }

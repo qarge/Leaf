@@ -15,12 +15,12 @@ final class GalleryModel {
     var notes: [NoteSummary] = []
     var selection: URL?
     var sortOrder =
-        NoteSortOrder(rawValue: Preferences.noteMemory.string(forKey: "gallerySortOrder") ?? "") ?? .modified
+        NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
     {
-        didSet { Preferences.noteMemory.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
+        didSet { Preferences.store.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
     }
-    var layout = Layout(rawValue: Preferences.noteMemory.string(forKey: "galleryLayout") ?? "") ?? .grid {
-        didSet { Preferences.noteMemory.set(layout.rawValue, forKey: "galleryLayout") }
+    var layout = Layout(rawValue: Preferences.store.string(forKey: "galleryLayout") ?? "") ?? .grid {
+        didSet { Preferences.store.set(layout.rawValue, forKey: "galleryLayout") }
     }
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
     var columns = 1
@@ -59,31 +59,36 @@ struct GalleryView: View {
     @Bindable var model: GalleryModel
     @FocusState private var focused: Bool
     @State private var showingSortMenu = false
+    @State private var sortButtonFrame = CGRect.zero
 
     private let tileWidth: CGFloat = 160
     private let spacing: CGFloat = 12
 
     var body: some View {
         let notes = model.sortedNotes
-        VStack(spacing: 0) {
-            toolbar
-            if notes.isEmpty {
-                emptyState
-            } else {
-                GeometryReader { geometry in
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            content(notes).padding(spacing)
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                toolbar
+                if notes.isEmpty {
+                    emptyState
+                } else {
+                    GeometryReader { geometry in
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                content(notes).padding(spacing)
+                            }
+                            .onChange(of: model.selection) { _, selection in
+                                if let selection { proxy.scrollTo(selection) }
+                            }
                         }
-                        .onChange(of: model.selection) { _, selection in
-                            if let selection { proxy.scrollTo(selection) }
-                        }
+                        .onAppear { model.columns = columns(for: geometry.size.width) }
+                        .onChange(of: geometry.size.width) { _, width in model.columns = columns(for: width) }
                     }
-                    .onAppear { model.columns = columns(for: geometry.size.width) }
-                    .onChange(of: geometry.size.width) { _, width in model.columns = columns(for: width) }
                 }
             }
+            if showingSortMenu { sortMenu }
         }
+        .coordinateSpace(.named("gallery"))
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -112,12 +117,10 @@ struct GalleryView: View {
                 showingSortMenu.toggle()
             }
             .accessibilityIdentifier("sortButton")
-            .popover(isPresented: $showingSortMenu, arrowEdge: .bottom) {
-                ChoiceMenu(
-                    title: "Sort by",
-                    choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
-                    selection: $model.sortOrder
-                ) { showingSortMenu = false }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("gallery"))
+            } action: {
+                sortButtonFrame = $0
             }
             Spacer()
             GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
@@ -125,6 +128,23 @@ struct GalleryView: View {
         }
         .padding(.horizontal, spacing)
         .padding(.vertical, 8)
+    }
+
+    /// The sort menu: a plain panel under the button, drawn inside the sheet.
+    private var sortMenu: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { showingSortMenu = false }
+            ChoiceMenu(
+                title: "Sort by",
+                choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
+                selection: $model.sortOrder
+            ) { showingSortMenu = false }
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .offset(x: sortButtonFrame.minX, y: sortButtonFrame.maxY + 6)
+        }
     }
 
     @ViewBuilder

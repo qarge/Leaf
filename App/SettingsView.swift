@@ -13,12 +13,13 @@ struct SettingsView: View {
     let onNotesFolderChange: (URL) -> Void
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
-    @AppStorage(Preferences.showDockIcon) private var showDockIcon = false
-    @AppStorage(Preferences.theme) private var theme = Theme.system.rawValue
-    @AppStorage(Preferences.sheetTransparency) private var transparency = Preferences.defaultTransparency
-    @AppStorage(Preferences.hideFromScreenCapture) private var hideFromScreenCapture = false
-    @AppStorage(Preferences.editorFont) private var editorFont = EditorFont.system.rawValue
-    @AppStorage(Preferences.editorFontSize) private var fontSize = Preferences.defaultFontSize
+    @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
+    @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
+    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
+        .defaultTransparency
+    @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
+    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
+    @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginItemError: String?
 
@@ -39,6 +40,7 @@ struct SettingsView: View {
                         shortcut("Show or hide the sheet", .toggleSheet)
                         shortcut("New note", .newNote)
                         shortcut("All notes", .gallery)
+                        shortcut("Maximize the sheet", .maximizeSheet)
                     }
                     card("Appearance") {
                         HStack {

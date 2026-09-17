@@ -22,13 +22,23 @@ final class SheetController: NSObject, NSWindowDelegate {
     private enum Mode {
         case editor
         case gallery
+        case settings
     }
 
     private let panel: SheetPanel
     private let editor = MarkdownEditor()
     private let gallery = GalleryModel()
     private lazy var galleryView = NSHostingView(rootView: GalleryView(model: gallery))
+    private lazy var settingsView = NSHostingView(
+        rootView: SettingsView(
+            onBack: { [weak self] in self?.closeSettings() },
+            onHide: { [weak self] in self?.hide() },
+            onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }))
     private var mode = Mode.editor
+    /// Where Back in Settings returns to.
+    private var modeBeforeSettings = Mode.editor
+    private var outsideClickMonitor: Any?
+    var onNotesFolderChange: ((URL) -> Void)?
     private var store: NoteStore?
     private var note: Note?
     private var watcher: FolderWatcher?
@@ -68,6 +78,16 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onHide = { [weak self] in self?.hide() }
+        gallery.onShowSettings = { [weak self] in self?.showSettings() }
+        // Opening another app takes the user there, so the sheet steps aside.
+        gallery.onShowInFinder = { [weak self] summary in
+            NSWorkspace.shared.activateFileViewerSelecting([summary.url])
+            self?.hide()
+        }
+        editor.openURL = { [weak self] url in
+            NSWorkspace.shared.open(url)
+            self?.hide()
+        }
         panel.delegate = self
     }
 
@@ -93,11 +113,28 @@ final class SheetController: NSObject, NSWindowDelegate {
         present(.gallery)
     }
 
+    /// Shows Settings in the sheet; Back returns to the editor or the gallery.
+    func showSettings() {
+        if mode != .settings { modeBeforeSettings = panel.isVisible ? mode : .editor }
+        present(.settings)
+    }
+
+    private func closeSettings() {
+        Task {
+            if modeBeforeSettings == .gallery { await reloadGallery() }
+            present(modeBeforeSettings)
+        }
+    }
+
     private func present(_ newMode: Mode) {
         let interval = signposter.beginInterval("ShowSheet")
         if mode != newMode {
             mode = newMode
-            panel.contentView = newMode == .editor ? editor.scrollView : galleryView
+            switch newMode {
+            case .editor: panel.contentView = editor.scrollView
+            case .gallery: panel.contentView = galleryView
+            case .settings: panel.contentView = settingsView
+            }
         }
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -107,8 +144,26 @@ final class SheetController: NSObject, NSWindowDelegate {
         case .gallery:
             panel.makeFirstResponder(galleryView)
             gallery.focusRequest += 1
+        case .settings:
+            panel.makeFirstResponder(settingsView)
         }
+        watchOutsideClicks()
         signposter.endInterval("ShowSheet", interval)
+    }
+
+    /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
+    /// that go to other apps, so clicks in the sheet, its popovers or the menu bar icon never count.
+    private func watchOutsideClicks() {
+        guard outsideClickMonitor == nil else { return }
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
+                guard let self, self.panel.isVisible, !NSApp.isActive else { return }
+                self.hide()
+            }
+        }
     }
 
     /// Hides at once; saving and renaming continue in the background.
@@ -116,6 +171,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard panel.isVisible else { return }
         editor.dismissCompletion()
         panel.orderOut(nil)
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
+        }
         // The emoji viewer activates Leaf; give the keyboard back to the previous app unless another window is open.
         if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
             NSApp.hide(nil)
@@ -151,6 +210,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
     func flush(renaming: Bool = false) async {
+        if renaming { rememberCaret() }
         do {
             try await autosaver.flush()
         } catch {
@@ -253,9 +313,27 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func display(_ note: Note) {
         self.note = note
-        editor.load(note.body)
+        editor.load(note.body, selection: savedCaret(for: note.id))
         editor.textView.isEditable = true
         rememberCurrentNote()
+    }
+
+    /// Remembers where the caret is in the current note, so reopening the note continues there.
+    private func rememberCaret() {
+        guard let note, mode == .editor || !panel.isVisible else { return }
+        let id = note.id.uuidString
+        var positions = Preferences.noteMemory.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        positions.removeAll { $0["id"] as? String == id }
+        positions.insert(["id": id, "location": editor.textView.selectedRange().location], at: 0)
+        Preferences.noteMemory.set(Array(positions.prefix(200)), forKey: Preferences.caretPositions)
+    }
+
+    private func savedCaret(for id: UUID) -> NSRange? {
+        let positions = Preferences.noteMemory.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        guard let entry = positions.first(where: { $0["id"] as? String == id.uuidString }),
+            let location = entry["location"] as? Int
+        else { return nil }
+        return NSRange(location: location, length: 0)
     }
 
     private func rememberCurrentNote() {

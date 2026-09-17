@@ -14,12 +14,13 @@ final class GalleryModel {
 
     var notes: [NoteSummary] = []
     var selection: URL?
-    var sortOrder = NoteSortOrder(rawValue: UserDefaults.standard.string(forKey: "gallerySortOrder") ?? "") ?? .modified
+    var sortOrder =
+        NoteSortOrder(rawValue: Preferences.noteMemory.string(forKey: "gallerySortOrder") ?? "") ?? .modified
     {
-        didSet { UserDefaults.standard.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
+        didSet { Preferences.noteMemory.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
     }
-    var layout = Layout(rawValue: UserDefaults.standard.string(forKey: "galleryLayout") ?? "") ?? .grid {
-        didSet { UserDefaults.standard.set(layout.rawValue, forKey: "galleryLayout") }
+    var layout = Layout(rawValue: Preferences.noteMemory.string(forKey: "galleryLayout") ?? "") ?? .grid {
+        didSet { Preferences.noteMemory.set(layout.rawValue, forKey: "galleryLayout") }
     }
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
     var columns = 1
@@ -29,6 +30,8 @@ final class GalleryModel {
     @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onHide: () -> Void = {}
+    @ObservationIgnored var onShowSettings: () -> Void = {}
+    @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
 
     var sortedNotes: [NoteSummary] { sortOrder.sorted(notes) }
 
@@ -55,6 +58,7 @@ final class GalleryModel {
 struct GalleryView: View {
     @Bindable var model: GalleryModel
     @FocusState private var focused: Bool
+    @State private var showingSortMenu = false
 
     private let tileWidth: CGFloat = 160
     private let spacing: CGFloat = 12
@@ -63,7 +67,6 @@ struct GalleryView: View {
         let notes = model.sortedNotes
         VStack(spacing: 0) {
             toolbar
-            Divider()
             if notes.isEmpty {
                 emptyState
             } else {
@@ -98,22 +101,27 @@ struct GalleryView: View {
     }
 
     private var toolbar: some View {
-        HStack {
-            Picker("Layout", selection: $model.layout) {
-                Image(systemName: "square.grid.2x2").help("Grid").tag(GalleryModel.Layout.grid)
-                Image(systemName: "list.bullet").help("List").tag(GalleryModel.Layout.list)
+        HStack(spacing: 8) {
+            GlassSegments(
+                selection: $model.layout,
+                segments: [
+                    .init(value: .grid, systemImage: "square.grid.2x2", label: "Grid"),
+                    .init(value: .list, systemImage: "list.bullet", label: "List"),
+                ])
+            GlassIconButton(systemImage: "arrow.up.arrow.down", label: "Sort by", isOn: showingSortMenu) {
+                showingSortMenu.toggle()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            .accessibilityIdentifier("sortButton")
+            .popover(isPresented: $showingSortMenu, arrowEdge: .bottom) {
+                ChoiceMenu(
+                    title: "Sort by",
+                    choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
+                    selection: $model.sortOrder
+                ) { showingSortMenu = false }
+            }
             Spacer()
-            Picker("Sort by", selection: $model.sortOrder) {
-                Text("Date Modified").tag(NoteSortOrder.modified)
-                Text("Date Created").tag(NoteSortOrder.created)
-                Text("Title").tag(NoteSortOrder.title)
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
+            GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
+                .accessibilityIdentifier("settingsButton")
         }
         .padding(.horizontal, spacing)
         .padding(.vertical, 8)
@@ -181,7 +189,7 @@ private struct NoteItem: ViewModifier {
                 } else {
                     Button("Pin") { model.onTogglePin(note) }
                 }
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([note.url]) }
+                Button("Show in Finder") { model.onShowInFinder(note) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
@@ -212,9 +220,9 @@ private struct NoteTile: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
         .overlay {
-            RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2)
+            RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2)
         }
     }
 }

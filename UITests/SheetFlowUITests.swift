@@ -72,10 +72,28 @@ final class SheetFlowUITests: XCTestCase {
 
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
-        tiles.matching(NSPredicate(format: "label == %@", "Alpha note")).firstMatch.click()
+
+        app.buttons["settingsButton"].click()
+        XCTAssertTrue(app.buttons["backButton"].waitForExistence(timeout: 5), "settings open inside the sheet")
+        app.buttons["backButton"].click()
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "Back returns to the gallery")
+
+        let alpha = tiles.matching(NSPredicate(format: "label == %@", "Alpha note")).firstMatch
+        alpha.click()
         XCTAssertTrue(
             waitUntil { (app.textViews["noteEditor"].value as? String)?.hasPrefix("Alpha note") == true },
             "the clicked note opens in the editor")
+
+        // The caret comes back where it was left, not at the end.
+        editor.typeKey(.upArrow, modifierFlags: .command)
+        chooseFromStatusMenu("gallery", in: app)
+        tiles.matching(NSPredicate(format: "label == %@", "Beta note")).firstMatch.click()
+        chooseFromStatusMenu("gallery", in: app)
+        alpha.click()
+        editor.typeText("X")
+        XCTAssertTrue(
+            waitUntil { (app.textViews["noteEditor"].value as? String)?.hasPrefix("XAlpha note") == true },
+            "typing continues at the remembered caret")
         app.terminate()
     }
 

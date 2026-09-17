@@ -11,12 +11,22 @@
         }
       }
     },
-    "All notes:": {
+    "All notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все заметки:"
+            "value": "Все заметки"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
           }
         }
       }
@@ -151,6 +161,16 @@
         }
       }
     },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общие"
+          }
+        }
+      }
+    },
     "Grid": {
       "localizations": {
         "ru": {
@@ -271,12 +291,12 @@
         }
       }
     },
-    "New note:": {
+    "New note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Новая заметка:"
+            "value": "Новая заметка"
           }
         }
       }
@@ -301,12 +321,12 @@
         }
       }
     },
-    "Notes folder:": {
+    "Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка заметок:"
+            "value": "Заметки"
           }
         }
       }
@@ -401,6 +421,16 @@
         }
       }
     },
+    "Shortcuts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетания клавиш"
+          }
+        }
+      }
+    },
     "Show Markdown Source": {
       "localizations": {
         "ru": {
@@ -441,12 +471,12 @@
         }
       }
     },
-    "Show or hide the sheet:": {
+    "Show or hide the sheet": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показать или скрыть лист:"
+            "value": "Показать или скрыть лист"
           }
         }
       }

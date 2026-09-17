@@ -21,6 +21,8 @@ enum Preferences {
     static let recoveryFolderPath = "recoveryFolderPath"  // Debug builds only, for UI tests
     static let lastNoteID = "lastNoteID"
     static let lastNotePath = "lastNotePath"
+    /// Recently used notes and where their caret was: `[["id": UUID string, "location": Int]]`, newest first.
+    static let caretPositions = "caretPositions"
     static let showDockIcon = "showDockIcon"
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
@@ -29,8 +31,8 @@ enum Preferences {
         UserDefaults.standard.string(forKey: notesFolderPath).map { URL(filePath: $0) } ?? defaultNotesFolder
     }
 
-    /// Where the last open note is remembered. UI tests and manual checks (Debug builds started with
-    /// `-recoveryFolderPath`) use a separate domain, so they never replace the owner's last note.
+    /// Where the last note, carets and gallery choices are remembered. UI tests and manual checks (Debug builds
+    /// started with `-recoveryFolderPath`) use a separate domain, so they never replace the owner's values.
     static var noteMemory: UserDefaults {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
@@ -58,7 +60,6 @@ enum Log {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sheet = SheetController()
     private var statusItem: NSStatusItem?
-    private var settingsWindow: NSWindow?
 
     static func main() {
         let app = NSApplication.shared
@@ -81,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveNow() }
         }
+        sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
     }
 
@@ -133,16 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showSettings() {
-        if settingsWindow == nil {
-            let view = SettingsView { [weak self] folder in self?.openNotesFolder(folder) }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = String(localized: "Settings")
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
-        }
-        NSApp.activate()
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        sheet.showSettings()
     }
 
     // MARK: Menus

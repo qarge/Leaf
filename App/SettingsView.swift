@@ -5,7 +5,10 @@ import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
+/// Settings, shown inside the sheet as glass cards.
 struct SettingsView: View {
+    let onBack: () -> Void
+    let onHide: () -> Void
     let onNotesFolderChange: (URL) -> Void
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
@@ -14,35 +17,79 @@ struct SettingsView: View {
     @State private var loginItemError: String?
 
     var body: some View {
-        Form {
-            KeyboardShortcuts.Recorder("Show or hide the sheet:", name: .toggleSheet)
-            KeyboardShortcuts.Recorder("New note:", name: .newNote)
-            KeyboardShortcuts.Recorder("All notes:", name: .gallery)
-
-            LabeledContent("Notes folder:") {
-                HStack {
-                    Text((notesFolderPath as NSString).abbreviatingWithTildeInPath)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(notesFolderPath)
-                    Button("Choose…", action: chooseNotesFolder)
-                }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
+                    .accessibilityIdentifier("backButton")
+                Text("Settings").font(.headline)
+                Spacer()
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
 
-            Toggle("Launch at login", isOn: $launchAtLogin)
-                .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
-            if let loginItemError {
-                Text(loginItemError).font(.caption).foregroundStyle(.red)
-            }
-
-            Toggle("Show icon in Dock", isOn: $showDockIcon)
-                .onChange(of: showDockIcon) { _, show in
-                    NSApp.setActivationPolicy(show ? .regular : .accessory)
+            ScrollView {
+                VStack(spacing: 12) {
+                    card("Shortcuts") {
+                        shortcut("Show or hide the sheet", .toggleSheet)
+                        shortcut("New note", .newNote)
+                        shortcut("All notes", .gallery)
+                    }
+                    card("Notes") {
+                        HStack {
+                            Text((notesFolderPath as NSString).abbreviatingWithTildeInPath)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(notesFolderPath)
+                            Spacer()
+                            Button(action: chooseNotesFolder) {
+                                Text("Choose…").padding(.horizontal, 12).padding(.vertical, 5)
+                            }
+                            .buttonStyle(.plain)
+                            .glassSurface(in: Capsule(), interactive: true)
+                        }
+                    }
+                    card("General") {
+                        toggle("Launch at login", $launchAtLogin)
+                            .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                        if let loginItemError {
+                            Text(loginItemError).font(.caption).foregroundStyle(.red)
+                        }
+                        toggle("Show icon in Dock", $showDockIcon)
+                            .onChange(of: showDockIcon) { _, show in
+                                NSApp.setActivationPolicy(show ? .regular : .accessory)
+                            }
+                    }
                 }
+                .padding(12)
+            }
         }
-        .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: true, vertical: true)
+        .onExitCommand(perform: onHide)
+    }
+
+    private func card(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            KeyboardShortcuts.Recorder(for: name)
+        }
+    }
+
+    private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: isOn).toggleStyle(.switch).labelsHidden()
+        }
     }
 
     private func chooseNotesFolder() {
@@ -52,6 +99,8 @@ struct SettingsView: View {
         panel.canCreateDirectories = true
         panel.message = String(localized: "Choose a folder for your notes")
         panel.directoryURL = URL(filePath: notesFolderPath)
+        // The sheet never activates the app, but a modal open panel needs it.
+        NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url, url.path != notesFolderPath else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)

@@ -216,7 +216,7 @@ private struct NoteTile: View {
                 Text(verbatim: note.preview).font(.callout).foregroundStyle(.secondary).lineLimit(4)
             }
             Spacer(minLength: 0)
-            Text(note.modified, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+            RelativeDateText(date: note.modified)
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading)
@@ -243,10 +243,21 @@ private struct NoteRow: View {
             if note.pinned {
                 Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange)
             }
-            Text(note.modified, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+            RelativeDateText(date: note.modified)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// "5 minutes ago", kept current while it is on screen.
+struct RelativeDateText: View {
+    let date: Date
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            Text(date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+        }
     }
 }

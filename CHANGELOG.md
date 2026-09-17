@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- New Note: press ⌃⌥N from anywhere (configurable in Settings) or ⌘N in the sheet (File → New Note). The menu bar item has it too.
+  - Pressing it again on an untouched new note does not pile up empty notes.
+  - A note whose text you deleted is removed from disk when you start a new one. A note is only removed when it holds nothing anyone wrote.
 - Live Markdown preview in the sheet.
   - Headings, bold, italic, strikethrough, highlight, inline code and links are styled as you type.
   - Markdown syntax is hidden except on the line you are editing.

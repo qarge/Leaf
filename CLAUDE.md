@@ -73,6 +73,7 @@ Storage invariants (see ADR-0005). Never weaken them:
 2. A save always goes: recovery journal → coordinated safe write (temp file + `F_FULLFSYNC` + `replaceItemAt`) → delete the journal entry.
 3. If the file changed on disk since our last read or write, the other version is kept as a conflict copy **before** we overwrite. Nothing is ever silently discarded.
 4. Frontmatter lines we do not understand, and the note body, round-trip byte for byte.
+5. A note file is deleted only when it holds nothing anyone wrote: a whitespace body and only Leaf's own frontmatter keys, checked again on disk under file coordination (`NoteStore.deleteIfBlank`).
 
 ## Status
 
@@ -90,7 +91,9 @@ Storage invariants (see ADR-0005). Never weaken them:
     - View → Show Markdown Source (⌥⌘U).
   - Code highlighting in fenced blocks (`CodeLexer` in MarkdownEngine, about 17 languages) and the copy button on code blocks done (2026-09-17).
   - Emoji shortcodes with suggestions and auto-replace, and Edit → Emoji & Symbols, done (2026-09-17). The system viewer from the sheet still needs a manual check.
-  - Next (Stage 2): multiple notes with new/last hotkeys, then the gallery.
+  - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because ⇧⌘Space already shows the last note.
+  - Next (Stage 2): the gallery of note tiles with its own global shortcut, then ⌘P and search.
+  - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
@@ -100,4 +103,5 @@ Storage invariants (see ADR-0005). Never weaken them:
   - For on-screen geometry use `MarkdownEditor.containerRect(of:)`, which lays out the viewport first. `enumerateTextSegments` and `firstRect(forCharacterRange:)` report wrong y positions for just-edited lines.
   - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
-- CI has not run on GitHub yet because nothing has been pushed. The `macos-26` runner label is an assumption to confirm on the first push.
+- CI runs on GitHub (`macos-26`) on every push to `main` and passed on the first push (2026-09-17). The owner pushes; Claude never pushes without confirmation.
+- UI tests on the owner's Mac need the owner to authenticate Automation Mode. When that times out, check flows by hand with System Events (see memory notes).

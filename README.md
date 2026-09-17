@@ -39,9 +39,11 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### Stage 2: MVP
 - [x] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
 - [ ] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
-- [ ] Notes gallery (grid or list), sorting and pinning
+- [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
+- [ ] Notes gallery of tiles (grid or list) with its own global shortcut, sorting and pinning
 - [ ] ⌘P quick switcher and full-text search
 - [ ] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
+- [ ] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [ ] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
 - [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
 
@@ -82,6 +84,7 @@ scripts/run.sh
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
 - **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
+- **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **Hide it:** press **Esc**.
 - **Settings** (shortcut, notes folder, launch at login, Dock icon) are in the menu bar icon's menu.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.

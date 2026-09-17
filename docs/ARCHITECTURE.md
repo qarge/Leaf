@@ -151,6 +151,13 @@ A forced flush (`Autosaver.flush`) happens when the sheet hides (Esc), before sw
 
 `replaceItemAt` is used instead of `Data.write(options: .atomic)` because it keeps the file's creation date, Finder tags and extended attributes.
 
+### Removing emptied notes
+When the user starts a new note, the previous one is deleted with `NoteStore.deleteIfBlank`, but only if it holds nothing anyone wrote. Both conditions must hold in memory and in the file on disk, checked inside file coordination:
+- the body is only whitespace;
+- the frontmatter has no keys besides Leaf's own (`id`, `created`, `pinned`, `color`, `archived`).
+
+A note that was never saved has no file, so the sheet simply reuses it.
+
 ### Recovery on launch
 Entries left in the journal are replayed:
 - if the file already holds the journaled text, the entry is deleted;
@@ -169,7 +176,10 @@ Stage 3 adds a three-way merge.
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
 - The show time is logged with an `OSSignposter` interval named `ShowSheet`.
 - The app never activates, so the panel forwards unhandled key equivalents (⌘C, ⌘V, ⌘Z, …) to the main menu itself.
-- The global shortcut uses KeyboardShortcuts (Carbon `RegisterEventHotKey`, which needs no Accessibility permission). The default is ⇧⌘Space and can be changed in Settings.
+- Global shortcuts use KeyboardShortcuts (Carbon `RegisterEventHotKey`, which needs no Accessibility permission). They can be changed in Settings.
+  - Show or Hide Sheet: ⇧⌘Space.
+  - New Note: ⌃⌥N. Not ⌃N: that moves down a line in every macOS text field, and a global shortcut would take it away.
+  - Inside the sheet, File → New Note is ⌘N.
 - Menu bar: `NSStatusItem`. Dock icon: `NSApp.setActivationPolicy`. Launch at login: `SMAppService.mainApp`.
 
 ## Testing

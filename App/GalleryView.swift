@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import LeafCore
+import SwiftUI
+
+/// State of the notes gallery shown inside the sheet.
+@Observable
+final class GalleryModel {
+    enum Layout: String {
+        case grid
+        case list
+    }
+
+    var notes: [NoteSummary] = []
+    var selection: URL?
+    var sortOrder = NoteSortOrder(rawValue: UserDefaults.standard.string(forKey: "gallerySortOrder") ?? "") ?? .modified
+    {
+        didSet { UserDefaults.standard.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
+    }
+    var layout = Layout(rawValue: UserDefaults.standard.string(forKey: "galleryLayout") ?? "") ?? .grid {
+        didSet { UserDefaults.standard.set(layout.rawValue, forKey: "galleryLayout") }
+    }
+    /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
+    var columns = 1
+    /// Bumped each time the gallery is shown, so the view takes keyboard focus again.
+    var focusRequest = 0
+
+    @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onHide: () -> Void = {}
+
+    var sortedNotes: [NoteSummary] { sortOrder.sorted(notes) }
+
+    /// Replaces the notes and keeps the selection on `preferred` (or the previous selection) if it still exists.
+    func update(_ notes: [NoteSummary], selecting preferred: URL? = nil) {
+        self.notes = notes
+        let sorted = sortedNotes
+        let wanted = preferred ?? selection
+        selection = sorted.contains { $0.url == wanted } ? wanted : sorted.first?.url
+    }
+
+    func moveSelection(by step: Int) {
+        let sorted = sortedNotes
+        guard !sorted.isEmpty else { return }
+        let index = sorted.firstIndex { $0.url == selection } ?? 0
+        selection = sorted[min(max(index + step, 0), sorted.count - 1)].url
+    }
+
+    func openSelection() {
+        if let note = sortedNotes.first(where: { $0.url == selection }) { onOpen(note) }
+    }
+}
+
+struct GalleryView: View {
+    @Bindable var model: GalleryModel
+    @FocusState private var focused: Bool
+
+    private let tileWidth: CGFloat = 160
+    private let spacing: CGFloat = 12
+
+    var body: some View {
+        let notes = model.sortedNotes
+        VStack(spacing: 0) {
+            toolbar
+            Divider()
+            if notes.isEmpty {
+                emptyState
+            } else {
+                GeometryReader { geometry in
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            content(notes).padding(spacing)
+                        }
+                        .onChange(of: model.selection) { _, selection in
+                            if let selection { proxy.scrollTo(selection) }
+                        }
+                    }
+                    .onAppear { model.columns = columns(for: geometry.size.width) }
+                    .onChange(of: geometry.size.width) { _, width in model.columns = columns(for: width) }
+                }
+            }
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }
+        .onChange(of: model.focusRequest) { focused = true }
+        .onKeyPress(.leftArrow) { move(-1, inList: 0) }
+        .onKeyPress(.rightArrow) { move(1, inList: 0) }
+        .onKeyPress(.upArrow) { move(-model.columns, inList: -1) }
+        .onKeyPress(.downArrow) { move(model.columns, inList: 1) }
+        .onKeyPress(.return) {
+            model.openSelection()
+            return .handled
+        }
+        .onExitCommand { model.onHide() }
+    }
+
+    private var toolbar: some View {
+        HStack {
+            Picker("Layout", selection: $model.layout) {
+                Image(systemName: "square.grid.2x2").help("Grid").tag(GalleryModel.Layout.grid)
+                Image(systemName: "list.bullet").help("List").tag(GalleryModel.Layout.list)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            Spacer()
+            Picker("Sort by", selection: $model.sortOrder) {
+                Text("Date Modified").tag(NoteSortOrder.modified)
+                Text("Date Created").tag(NoteSortOrder.created)
+                Text("Title").tag(NoteSortOrder.title)
+            }
+            .pickerStyle(.menu)
+            .fixedSize()
+        }
+        .padding(.horizontal, spacing)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func content(_ notes: [NoteSummary]) -> some View {
+        switch model.layout {
+        case .grid:
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: spacing)], spacing: spacing) {
+                ForEach(notes) { note in
+                    NoteTile(note: note, selected: note.url == model.selection).modifier(item(note))
+                }
+            }
+        case .list:
+            LazyVStack(spacing: 2) {
+                ForEach(notes) { note in
+                    NoteRow(note: note, selected: note.url == model.selection).modifier(item(note))
+                }
+            }
+        }
+    }
+
+    private func item(_ note: NoteSummary) -> NoteItem {
+        NoteItem(note: note, model: model)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "note.text").font(.largeTitle).foregroundStyle(.tertiary)
+            Text("No notes yet").font(.headline)
+            Text("Press ⌘N to write one.").foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
+        let step = model.layout == .grid ? gridStep : listStep
+        guard step != 0 else { return .ignored }
+        model.moveSelection(by: step)
+        return .handled
+    }
+
+    private func columns(for width: CGFloat) -> Int {
+        max(1, Int((width - spacing) / (tileWidth + spacing)))
+    }
+}
+
+/// Click, context menu and accessibility shared by tiles and rows.
+private struct NoteItem: ViewModifier {
+    let note: NoteSummary
+    let model: GalleryModel
+
+    func body(content: Content) -> some View {
+        content
+            .id(note.url)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.selection = note.url
+                model.onOpen(note)
+            }
+            .contextMenu {
+                if note.pinned {
+                    Button("Unpin") { model.onTogglePin(note) }
+                } else {
+                    Button("Pin") { model.onTogglePin(note) }
+                }
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([note.url]) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("noteTile")
+            .accessibilityLabel(Text(verbatim: note.title))
+            .accessibilityValue(Text(verbatim: note.preview))
+    }
+}
+
+private struct NoteTile: View {
+    let note: NoteSummary
+    let selected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: note.title).font(.headline).lineLimit(2)
+                Spacer(minLength: 0)
+                if note.pinned {
+                    Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange)
+                }
+            }
+            if !note.preview.isEmpty {
+                Text(verbatim: note.preview).font(.callout).foregroundStyle(.secondary).lineLimit(4)
+            }
+            Spacer(minLength: 0)
+            Text(note.modified, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2)
+        }
+    }
+}
+
+private struct NoteRow: View {
+    let note: NoteSummary
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: note.title).fontWeight(.medium).lineLimit(1)
+                if !note.preview.isEmpty {
+                    Text(verbatim: note.preview).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            if note.pinned {
+                Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange)
+            }
+            Text(note.modified, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+    }
+}

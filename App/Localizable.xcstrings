@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "All Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все заметки"
+          }
+        }
+      }
+    },
+    "All notes:": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все заметки:"
+          }
+        }
+      }
+    },
     "Bold": {
       "localizations": {
         "ru": {
@@ -71,6 +91,26 @@
         }
       }
     },
+    "Date Created": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата создания"
+          }
+        }
+      }
+    },
+    "Date Modified": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата изменения"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -107,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Формат"
+          }
+        }
+      }
+    },
+    "Grid": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сетка"
           }
         }
       }
@@ -151,6 +201,26 @@
         }
       }
     },
+    "Layout": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
+    "Leaf could not open the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось открыть заметку"
+          }
+        }
+      }
+    },
     "Leaf could not save your note": {
       "localizations": {
         "ru": {
@@ -181,6 +251,16 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "ru": {
@@ -197,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка:"
+          }
+        }
+      }
+    },
+    "No notes yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметок пока нет"
           }
         }
       }
@@ -227,6 +317,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вставить"
+          }
+        }
+      }
+    },
+    "Pin": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрепить"
+          }
+        }
+      }
+    },
+    "Press ⌘N to write one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите ⌘N, чтобы написать первую."
           }
         }
       }
@@ -311,6 +421,16 @@
         }
       }
     },
+    "Show in Finder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать в Finder"
+          }
+        }
+      }
+    },
     "Show or Hide Sheet": {
       "localizations": {
         "ru": {
@@ -341,6 +461,16 @@
         }
       }
     },
+    "Sort by": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка"
+          }
+        }
+      }
+    },
     "Strikethrough": {
       "localizations": {
         "ru": {
@@ -361,12 +491,42 @@
         }
       }
     },
+    "This file is not UTF-8 text, so Leaf leaves it untouched.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл не в кодировке UTF-8, поэтому Leaf его не трогает."
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открепить"
           }
         }
       }

@@ -13,6 +13,7 @@ extension KeyboardShortcuts.Name {
     static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.command, .shift]))
     /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
     static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
+    static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
 }
 
 enum Preferences {
@@ -26,6 +27,19 @@ enum Preferences {
 
     static var notesFolder: URL {
         UserDefaults.standard.string(forKey: notesFolderPath).map { URL(filePath: $0) } ?? defaultNotesFolder
+    }
+
+    /// Where the last open note is remembered. UI tests and manual checks (Debug builds started with
+    /// `-recoveryFolderPath`) use a separate domain, so they never replace the owner's last note.
+    static var noteMemory: UserDefaults {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
+                let testing = UserDefaults(suiteName: "com.example.Leaf.testing")
+            {
+                return testing
+            }
+        #endif
+        return .standard
     }
 
     static var recoveryFolder: URL {
@@ -61,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = makeStatusItem()
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
+        KeyboardShortcuts.onKeyDown(for: .gallery) { [weak self] in self?.showGallery() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -113,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.newNote() }
     }
 
+    @objc private func showGallery() {
+        Task { await sheet.toggleGallery() }
+    }
+
     @objc private func showSettings() {
         if settingsWindow == nil {
             let view = SettingsView { [weak self] folder in self?.openNotesFolder(folder) }
@@ -143,6 +162,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         new.target = self
         new.identifier = NSUserInterfaceItemIdentifier("newNote")
         new.setShortcut(for: .newNote)
+        let all = menu.addItem(
+            withTitle: String(localized: "All Notes"), action: #selector(showGallery), keyEquivalent: "")
+        all.target = self
+        all.identifier = NSUserInterfaceItemIdentifier("gallery")
+        all.setShortcut(for: .gallery)
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
             .target = self
@@ -206,6 +230,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fileMenu.addItem(withTitle: String(localized: "New Note"), action: #selector(newNote), keyEquivalent: "n")
             .target =
             self
+        fileMenu.addItem(withTitle: String(localized: "All Notes"), action: #selector(showGallery), keyEquivalent: "o")
+            .target = self
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu] {

@@ -4,6 +4,7 @@
 import AppKit
 import Editor
 import LeafCore
+import SwiftUI
 import os
 
 /// The floating sheet. It never activates the app, so it can appear over any app, including full-screen ones.
@@ -16,10 +17,18 @@ final class SheetPanel: NSPanel {
     }
 }
 
-/// Shows one note in the live Markdown editor and keeps it saved.
+/// The floating sheet: one note in the live Markdown editor, or the gallery of all notes, in the same window.
 final class SheetController: NSObject, NSWindowDelegate {
+    private enum Mode {
+        case editor
+        case gallery
+    }
+
     private let panel: SheetPanel
     private let editor = MarkdownEditor()
+    private let gallery = GalleryModel()
+    private lazy var galleryView = NSHostingView(rootView: GalleryView(model: gallery))
+    private var mode = Mode.editor
     private var store: NoteStore?
     private var note: Note?
     private var watcher: FolderWatcher?
@@ -56,6 +65,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         super.init()
         editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
         editor.onCancel = { [weak self] in self?.hide() }  // Esc
+        gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
+        gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
+        gallery.onHide = { [weak self] in self?.hide() }
         panel.delegate = self
     }
 
@@ -65,11 +77,37 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.isVisible ? hide() : show()
     }
 
+    /// Shows the sheet with the current note.
     func show() {
+        present(.editor)
+    }
+
+    /// Shows the gallery, or goes back to the note if the gallery is already showing.
+    func toggleGallery() async {
+        if panel.isVisible, mode == .gallery {
+            present(.editor)
+            return
+        }
+        await flush(renaming: true)
+        await reloadGallery(selecting: note?.url)
+        present(.gallery)
+    }
+
+    private func present(_ newMode: Mode) {
         let interval = signposter.beginInterval("ShowSheet")
+        if mode != newMode {
+            mode = newMode
+            panel.contentView = newMode == .editor ? editor.scrollView : galleryView
+        }
         panel.orderFrontRegardless()
         panel.makeKey()
-        panel.makeFirstResponder(editor.textView)
+        switch newMode {
+        case .editor:
+            panel.makeFirstResponder(editor.textView)
+        case .gallery:
+            panel.makeFirstResponder(galleryView)
+            gallery.focusRequest += 1
+        }
         signposter.endInterval("ShowSheet", interval)
     }
 
@@ -136,26 +174,66 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store, let current = note else { return }
         let untouched =
             editor.text.allSatisfy(\.isWhitespace) && !FileManager.default.fileExists(atPath: current.url.path)
-        if !untouched {
-            await flush(renaming: true)
-            guard !hasUnsavedChanges, let previous = note else { return }  // saving failed: keep the text in view
-            do {
-                display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
-            } catch {
-                reportSaveError(error)
-                return
-            }
-            do {
-                try await store.deleteIfBlank(previous)
-            } catch {
-                Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .public)")
-            }
+        guard !untouched else { return show() }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges else { return show() }  // saving failed: keep the text in view
+        do {
+            await switchTo(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+        } catch {
+            reportSaveError(error)
         }
-        show()
+    }
+
+    /// Opens a note from the gallery.
+    private func open(_ summary: NoteSummary) async {
+        guard let store else { return }
+        if summary.url.standardizedFileURL == note?.url.standardizedFileURL { return present(.editor) }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges else { return present(.editor) }
+        do {
+            await switchTo(try await store.open(summary.url))
+        } catch {
+            reportOpenError(error, url: summary.url)
+        }
+    }
+
+    /// Shows `next` in the editor. The note left behind is deleted if it holds nothing anyone wrote.
+    private func switchTo(_ next: Note) async {
+        let previous = note
+        display(next)
+        present(.editor)
+        guard let store, let previous, previous.id != next.id else { return }
+        do {
+            try await store.deleteIfBlank(previous)
+        } catch {
+            Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func togglePin(_ summary: NoteSummary) async {
+        guard let store else { return }
+        do {
+            if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
+                await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
+                guard var current = note, !hasUnsavedChanges else { return }
+                current.body = editor.text
+                note = try await store.setPinned(!summary.pinned, for: current)
+            } else {
+                _ = try await store.setPinned(!summary.pinned, for: try await store.open(summary.url))
+            }
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    private func reloadGallery(selecting url: URL? = nil) async {
+        guard let store else { return }
+        gallery.update(await store.summaries(), selecting: url)
     }
 
     private func lastNote(in store: NoteStore) async throws -> Note {
-        let defaults = UserDefaults.standard
+        let defaults = Preferences.noteMemory
         if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {
             // Standardize first so a stored path with ".." cannot point outside the notes folder.
             let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
@@ -182,8 +260,8 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func rememberCurrentNote() {
         guard let note else { return }
-        UserDefaults.standard.set(note.id.uuidString, forKey: Preferences.lastNoteID)
-        UserDefaults.standard.set(note.url.path, forKey: Preferences.lastNotePath)
+        Preferences.noteMemory.set(note.id.uuidString, forKey: Preferences.lastNoteID)
+        Preferences.noteMemory.set(note.url.path, forKey: Preferences.lastNotePath)
     }
 
     private func saveCurrentText() async throws {
@@ -196,6 +274,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
+        if mode == .gallery, panel.isVisible { await reloadGallery() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
@@ -233,6 +312,20 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSApp.activate()
             alert.runModal()
         }
+    }
+
+    private func reportOpenError(_ error: any Error, url: URL) {
+        Log.app.error("Open failed: \(error.localizedDescription, privacy: .public)")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not open the note")
+        alert.informativeText =
+            if case NoteStoreError.notUTF8 = error {
+                String(localized: "This file is not UTF-8 text, so Leaf leaves it untouched.")
+            } else {
+                error.localizedDescription
+            }
+        alert.beginSheetModal(for: panel)
     }
 
     private func showRecoveryAlert() {

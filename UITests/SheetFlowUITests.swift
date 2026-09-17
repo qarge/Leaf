@@ -62,11 +62,29 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testGalleryShowsNotesAndOpensOne() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Alpha note\nfirst body")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Beta note")
+        chooseFromStatusMenu("gallery", in: app)
+
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        tiles.matching(NSPredicate(format: "label == %@", "Alpha note")).firstMatch.click()
+        XCTAssertTrue(
+            waitUntil { (app.textViews["noteEditor"].value as? String)?.hasPrefix("Alpha note") == true },
+            "the clicked note opens in the editor")
+        app.terminate()
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
-        app.menuItems[identifier].click()
+        statusItem.menuItems[identifier].click()  // scoped: main menu items may share an identifier
     }
 
     private func noteNames() -> [String] {

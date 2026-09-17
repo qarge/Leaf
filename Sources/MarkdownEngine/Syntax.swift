@@ -43,6 +43,8 @@ public enum SpanKind: Hashable, Sendable {
     case fence(language: String?)
     /// A whole line inside a fenced code block.
     case codeBlock(language: String?)
+    /// A highlighted token inside a fenced code block with a known language.
+    case codeToken(CodeToken)
     /// A whole `---` / `***` / `___` line.
     case thematicBreak
 }

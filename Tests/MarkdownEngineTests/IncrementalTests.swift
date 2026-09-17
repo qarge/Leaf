@@ -68,7 +68,8 @@ import Testing
             "\n", "\r\n", "\r", "\u{2029}", "```", "~~~", "```swift\n", "> ", "> [!note] ", "- ", "- [ ] ", "1. ", "# ",
             "---",
             "**", "*", "_", "~~", "==", "`", "[", "](u)", "![", "<", ">", "https://example.com ", "\\", " ", "  ", "\t",
-            "word", "Слово", "👨‍👩‍👧", "🇺🇦", "x",
+            "word", "Слово", "👨‍👩‍👧", "🇺🇦", "x", "/*", "*/", "\"\"\"", "// c", "\"", "```py\n", "```json\n", "let ",
+            "`", "#if", "--",
         ]
         var text = (0..<30).map { _ in pieces.randomElement(using: &random)! }.joined()
         let document = MarkdownDocument(text)

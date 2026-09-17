@@ -33,6 +33,19 @@ struct EditorStyle {
         return style
     }
 
+    /// Code colours on semantic system colours, so they adapt to light and dark appearance.
+    static func color(for token: CodeToken) -> NSColor {
+        switch token {
+        case .keyword: .systemPink
+        case .type: .systemTeal
+        case .string: .systemRed
+        case .number: .systemPurple
+        case .comment: .secondaryLabelColor
+        case .function: .systemBlue
+        case .property: .systemOrange
+        }
+    }
+
     static func calloutColor(_ type: String) -> NSColor {
         switch type {
         case "tip", "hint", "important", "abstract", "summary", "tldr": .systemTeal
@@ -177,6 +190,8 @@ struct ParagraphStyler {
                 add([.foregroundColor: NSColor.tertiaryLabelColor], range)
             case .thematicBreak:
                 if !active { add([.foregroundColor: NSColor.clear], range) }
+            case .codeToken(let token):
+                add([.foregroundColor: EditorStyle.color(for: token)], range)
             case .heading, .codeBlock, .syntax:
                 break
             }

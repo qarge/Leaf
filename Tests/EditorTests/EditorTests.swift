@@ -109,6 +109,15 @@ import Testing
         #expect(decorations(8).isEmpty)
     }
 
+    @Test func codeTokensAreColoured() {
+        editor.load("```swift\nlet name = \"Leaf\" // note\n```\nafter")
+        let code = paragraph(1)
+        #expect(color(code, at: 0) == EditorStyle.color(for: .keyword))
+        #expect(color(code, at: 11) == EditorStyle.color(for: .string))
+        #expect(color(code, at: 18) == EditorStyle.color(for: .comment))
+        #expect(font(code, at: 4)!.isFixedPitch)
+    }
+
     @Test func sourceModeShowsPlainMarkdown() {
         editor.load("# Title\n**bold**")
         editor.showsMarkdownSource = true

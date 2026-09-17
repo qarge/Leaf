@@ -10,6 +10,8 @@ struct BlockState: Hashable, Sendable {
         var character: UInt16
         var length: Int
         var language: String?
+        /// Whether the code is inside a block comment or a multi-line string.
+        var lexer: CodeLexer.State = .normal
     }
 
     var fence: Fence?
@@ -66,7 +68,13 @@ enum BlockParser {
                 return line(.fence(language: fence.language, isOpening: false), next: BlockState(callout: callout))
             }
             spans.append(Span(.codeBlock(language: fence.language), whole))
-            return line(.code(language: fence.language), next: BlockState(fence: fence, callout: callout))
+            var next = fence
+            if let rules = CodeLexer.rules(for: fence.language) {
+                let lexed = CodeLexer.tokenize(c, range: i..<c.count, rules: rules, state: fence.lexer)
+                spans += lexed.spans
+                next.lexer = lexed.state
+            }
+            return line(.code(language: fence.language), next: BlockState(fence: next, callout: callout))
         }
 
         if indentEnd == c.count {

@@ -50,7 +50,9 @@ import Testing
         let document = MarkdownDocument("```swift\nlet a = **1**\n```\nafter")
         #expect(document.line(at: 0).info.block == .fence(language: "swift", isOpening: true))
         #expect(document.line(at: 1).info.block == .code(language: "swift"))
-        #expect(document.spans(inLineAt: 1) == [Span(.codeBlock(language: "swift"), NSRange(location: 0, length: 13))])
+        #expect(
+            document.spans(inLineAt: 1).first == Span(.codeBlock(language: "swift"), NSRange(location: 0, length: 13)))
+        #expect(!document.spans(inLineAt: 1).contains { $0.kind == .strong }, "no Markdown inside code")
         #expect(document.line(at: 2).info.block == .fence(language: "swift", isOpening: false))
         #expect(document.line(at: 3).info.block == .paragraph)
     }

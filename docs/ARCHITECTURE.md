@@ -78,6 +78,7 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
 
 ## Live-preview editor (Editor)
 
+- **Fonts.** `EditorStyle` holds the text face (`EditorFont`: system, rounded, serif, monospaced — all system designs via `NSFontDescriptor.withDesign`, so no font files are bundled) and the size. Setting `MarkdownEditor.style` restyles the loaded text; code blocks stay monospaced. The editor draws no background, so the sheet shows through.
 - **Plain storage.** `MarkdownEditor` wraps a TextKit 2 `MarkdownTextView`, and `NSTextStorage` only ever holds the plain Markdown.
 - **Mirroring.** Every character edit (typing, paste, undo, checkbox clicks, programmatic changes) reaches `NSTextStorageDelegate.didProcessEditing`, which mirrors it into `MarkdownDocument`. A randomized test with undo and redo checks that the mirror always equals a fresh parse. Lines whose block structure changed are refreshed after the edit completes, via `edited(.editedAttributes)`.
 - **Display.** `NSTextContentStorageDelegate` returns each paragraph styled by `ParagraphStyler` (ADR-0011). Syntax is hidden with a 0.01 pt clear font, except on lines touched by the selection. When the selection moves, only the lines that were or become revealed are refreshed.
@@ -207,6 +208,8 @@ Stage 3 adds a three-way merge.
 ## The sheet window
 
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
+- **Background.** The panel itself is clear. Its content view holds, from back to front: an `NSVisualEffectView` (`.hudWindow`, `.behindWindow`) that blurs what is behind the window, a `PaperView` filled with `textBackgroundColor` whose alpha is `1 − transparency`, and the current mode's view. The transparency slider therefore fades the paper, never the text.
+- **Appearance settings** live in user defaults and are applied by `SheetController.applyAppearanceSettings()`, which runs on `UserDefaults.didChangeNotification` (the editor style is only re-applied when it actually differs, since defaults change on every save). The theme sets `NSApp.appearance`; every color in the app and the editor is semantic, so nothing else has to change. "Hide from screen capture" sets `panel.sharingType = .none`, best effort.
 - The show time is logged with an `OSSignposter` interval named `ShowSheet`.
 - The app never activates, so the panel forwards unhandled key equivalents (⌘C, ⌘V, ⌘Z, …) to the main menu itself.
 - Global shortcuts use KeyboardShortcuts (Carbon `RegisterEventHotKey`, which needs no Accessibility permission). They can be changed in Settings.

@@ -95,7 +95,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
   - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
   - ⌘P search done (2026-09-17): `Search` module, `QuickOpenView` mode in the sheet.
-  - Next (Stage 2): window transparency and vibrancy, built-in fonts, light/dark/system themes (roadmap order in README).
+  - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
+  - Next (Stage 2): native ⌘F inside a note, the keyboard cheat sheet and "Archive sheet" (roadmap order in README).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.

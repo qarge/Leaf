@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Appearance settings inside the sheet.
+  - Light, dark or system theme.
+  - A translucent sheet: the transparency slider decides how much of what is behind the window shows through, and the text stays fully opaque.
+  - "Hide from screen capture" (best effort: newer macOS capture APIs may ignore it).
+- Text settings: the note face (default, rounded, serif or monospaced — all of them ship with macOS) and the text size. Code blocks stay monospaced.
 - Search with ⌘P (File → Search Notes…) inside the sheet.
   - Finds notes by title (letters in order are enough, like "mtng" for "Meeting notes") and by any part of their text, ignoring case and accents: "елка" finds "Ёлка", "cafe" finds "Café".
   - Shows where the text matched, with the match highlighted. Opening a note found by its text selects the match.

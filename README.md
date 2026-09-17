@@ -42,7 +42,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
 - [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
 - [x] ⌘P quick switcher and full-text search
-- [ ] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
+- [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
 - [ ] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [ ] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
 - [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
@@ -88,7 +88,7 @@ scripts/run.sh
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
 - **Search:** press **⌘P** in the sheet and type part of a title or of the text. Arrow keys choose, Return opens, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.
-- **Settings** (shortcuts, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.
+- **Settings** (shortcuts, appearance, text, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.
 
 Other ways to run it:

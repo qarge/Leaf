@@ -23,7 +23,8 @@ import Testing
             case 10: "```swift\nlet value = \(index)\n```"
             case 20: "- [ ] Task \(index) with **bold** text"
             case 30: "> [!note] Callout with *italic* and `code` 🇺🇦"
-            default: "Line \(index): plain text with **bold**, *italic*, `code`, [a link](https://example.com) и кириллица."
+            default:
+                "Line \(index): plain text with **bold**, *italic*, `code`, [a link](https://example.com) и кириллица."
             }
         }.joined(separator: "\n")
 

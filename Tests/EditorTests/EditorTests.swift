@@ -173,6 +173,57 @@ import Testing
         #expect(editor.text.hasSuffix("next"))
     }
 
+    @Test func returnTabAndFormattingThroughTheTextView() {
+        let textView = editor.textView
+        // Undo groups close at the end of each event; spin the run loop to end one, like a key press would.
+        func endEvent() { RunLoop.current.run(until: Date()) }
+        editor.load("- first")
+        textView.insertNewline(nil)
+        endEvent()
+        #expect(editor.text == "- first\n- ")
+        textView.insertText("second", replacementRange: textView.selectedRange())
+        endEvent()
+        textView.insertTab(nil)
+        endEvent()
+        #expect(editor.text == "- first\n\t- second")
+        textView.insertBacktab(nil)
+        endEvent()
+        #expect(editor.text == "- first\n- second")
+
+        textView.setSelectedRange(NSRange(location: 10, length: 6))  // "second"
+        textView.toggleBold(nil)
+        endEvent()
+        #expect(editor.text == "- first\n- **second**")
+        #expect(textView.selectedRange() == NSRange(location: 12, length: 6))
+        #expect(editor.document.string == editor.text, "commands go through the parser mirror too")
+
+        textView.undoManager?.undo()
+        #expect(editor.text == "- first\n- second", "a command is one undo step")
+    }
+
+    @Test func tabOutsideListsInsertsATab() {
+        editor.load("plain")
+        editor.textView.insertTab(nil)
+        #expect(editor.text == "plain\t")
+    }
+
+    @Test func sourceToggleAndMenuState() {
+        editor.load("# Title")
+        let item = NSMenuItem(
+            title: "Source", action: #selector(MarkdownTextView.toggleMarkdownSource(_:)), keyEquivalent: "")
+        #expect(editor.textView.validateUserInterfaceItem(item))
+        #expect(item.state == .off)
+        editor.textView.toggleMarkdownSource(nil)
+        #expect(editor.showsMarkdownSource)
+        _ = editor.textView.validateUserInterfaceItem(item)
+        #expect(item.state == .on)
+
+        editor.textView.isEditable = false
+        let bold = NSMenuItem(title: "Bold", action: #selector(MarkdownTextView.toggleBold(_:)), keyEquivalent: "")
+        #expect(
+            !editor.textView.validateUserInterfaceItem(bold), "formatting is disabled while the note is not editable")
+    }
+
     @Test func loadResetsUndoAndPutsTheCaretAtTheEnd() {
         editor.load("first")
         editor.textView.insertText("!", replacementRange: NSRange(location: 5, length: 0))

@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import Foundation
+import MarkdownEngine
+import Testing
+
+@testable import Editor
+
+/// Commands written as before → after, where `‸` is the caret and `«…»` the selection.
+@MainActor
+@Suite struct EditCommandsTests {
+    typealias Command = (NSString, MarkdownDocument, NSRange) -> TextEdit?
+
+    static func run(_ input: String, _ command: Command) -> String? {
+        var text = input as NSString
+        var selection: NSRange
+        let caret = text.range(of: "‸")
+        if caret.location != NSNotFound {
+            text = text.replacingCharacters(in: caret, with: "") as NSString
+            selection = NSRange(location: caret.location, length: 0)
+        } else {
+            let open = text.range(of: "«").location
+            text = text.replacingCharacters(in: NSRange(location: open, length: 1), with: "") as NSString
+            let close = text.range(of: "»").location
+            text = text.replacingCharacters(in: NSRange(location: close, length: 1), with: "") as NSString
+            selection = NSRange(location: open, length: close - open)
+        }
+        guard let edit = command(text, MarkdownDocument(text as String), selection) else { return nil }
+        let result = text.replacingCharacters(in: edit.range, with: edit.replacement) as NSString
+        if edit.selection.length == 0 {
+            return result.replacingCharacters(in: edit.selection, with: "‸")
+        }
+        let closed = result.replacingCharacters(in: NSRange(location: NSMaxRange(edit.selection), length: 0), with: "»")
+        return (closed as NSString).replacingCharacters(
+            in: NSRange(location: edit.selection.location, length: 0), with: "«")
+    }
+
+    static let newline: Command = { EditCommands.newline(text: $0, document: $1, selection: $2) }
+    static let indent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdent: false) }
+    static let outdent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdent: true) }
+    static func wrap(_ marker: String) -> Command {
+        { text, _, selection in EditCommands.toggleWrap(marker, text: text, selection: selection) }
+    }
+    static let link: Command = { text, _, selection in EditCommands.insertLink(text: text, selection: selection) }
+
+    // MARK: Return
+
+    @Test(arguments: [
+        ("- item‸", "- item\n- ‸"),
+        ("* item‸", "* item\n* ‸"),
+        ("  + nested‸", "  + nested\n  + ‸"),
+        ("1. one‸", "1. one\n2. ‸"),
+        ("9) nine‸", "9) nine\n10) ‸"),
+        ("- [x] done‸", "- [x] done\n- [ ] ‸"),
+        ("- [ ] todo‸\nnext", "- [ ] todo\n- [ ] ‸\nnext"),
+        ("> - [ ] quoted‸", "> - [ ] quoted\n> - [ ] ‸"),
+        ("- ab‸cd", "- ab\n- ‸cd"),
+        ("- a«bc»", "- a\n- ‸"),
+        ("> quote‸", "> quote\n> ‸"),
+        (">> nested‸", ">> nested\n>> ‸"),
+        ("> [!note] Title‸", "> [!note] Title\n> ‸"),
+    ])
+    func returnContinuesBlocks(before: String, after: String) {
+        #expect(Self.run(before, Self.newline) == after)
+    }
+
+    @Test(arguments: [
+        ("- ‸", "‸"),
+        ("- [ ] ‸", "‸"),
+        ("1. ‸", "‸"),
+        ("text\n- ‸\nmore", "text\n‸\nmore"),
+        ("\t- ‸", "- ‸"),
+        ("    - ‸", "- ‸"),
+        ("> - ‸", "> ‸"),
+        ("> ‸", "‸"),
+    ])
+    func returnOnAnEmptyItemEndsOrOutdentsIt(before: String, after: String) {
+        #expect(Self.run(before, Self.newline) == after)
+    }
+
+    @Test func returnInsideCodeKeepsIndentation() {
+        #expect(Self.run("```\n    let x = 1‸\n```", Self.newline) == "```\n    let x = 1\n    ‸\n```")
+        #expect(Self.run("```\n\tif a {‸\n```", Self.newline) == "```\n\tif a {\n\t‸\n```")
+    }
+
+    @Test(arguments: ["plain text‸", "# Heading‸", "-‸ item", "‸- item", "---‸", "- a«\n- b»"])
+    func returnFallsBackToTheDefault(before: String) {
+        #expect(Self.run(before, Self.newline) == nil)
+    }
+
+    // MARK: Tab / Shift-Tab
+
+    @Test func tabIndentsListItems() {
+        #expect(Self.run("- a‸", Self.indent) == "\t- a‸")
+        #expect(Self.run("> - a‸", Self.indent) == "> \t- a‸")
+        #expect(Self.run("«- a\ntext\n- b»", Self.indent) == "\t«- a\ntext\n\t- b»")
+        #expect(Self.run("- a\n- b‸", Self.indent) == "- a\n\t- b‸")
+    }
+
+    @Test func shiftTabOutdentsListItems() {
+        #expect(Self.run("\t- a‸", Self.outdent) == "- a‸")
+        #expect(Self.run("      - a‸", Self.outdent) == "  - a‸")
+        #expect(Self.run("  - ‸a", Self.outdent) == "- ‸a")
+        #expect(Self.run("«\t- a\n\t\t- b»", Self.outdent) == "«- a\n\t- b»")
+        #expect(Self.run("- a‸", Self.outdent) == "- a‸", "nothing to outdent: handled, unchanged")
+    }
+
+    @Test func selectionEndingAtALineStartDoesNotTouchThatLine() {
+        #expect(Self.run("«- a\n»- b", Self.indent) == "\t«- a\n»- b")
+    }
+
+    @Test(arguments: ["text‸", "```\n- not a list‸\n```", "# Heading‸"])
+    func tabOutsideListsFallsBackToTheDefault(before: String) {
+        #expect(Self.run(before, Self.indent) == nil)
+        #expect(Self.run(before, Self.outdent) == nil)
+    }
+
+    // MARK: Inline formatting
+
+    @Test func boldWrapsAndUnwraps() {
+        #expect(Self.run("a «word» b", Self.wrap("**")) == "a **«word»** b")
+        #expect(Self.run("a **«word»** b", Self.wrap("**")) == "a «word» b")
+        #expect(Self.run("a «**word**» b", Self.wrap("**")) == "a «word» b")
+        #expect(Self.run("a ‸ b", Self.wrap("**")) == "a **‸** b")
+        #expect(Self.run("a **‸** b", Self.wrap("**")) == "a ‸ b")
+    }
+
+    @Test func italicAndBoldCombine() {
+        #expect(Self.run("**«x»**", Self.wrap("*")) == "***«x»***")
+        #expect(Self.run("***«x»***", Self.wrap("*")) == "**«x»**")
+        #expect(Self.run("***«x»***", Self.wrap("**")) == "*«x»*")
+        #expect(Self.run("*«x»*", Self.wrap("**")) == "***«x»***")
+    }
+
+    @Test func strikethroughAndHighlight() {
+        #expect(Self.run("«gone»", Self.wrap("~~")) == "~~«gone»~~")
+        #expect(Self.run("~~«gone»~~", Self.wrap("~~")) == "«gone»")
+        #expect(Self.run("«Слово 👍»", Self.wrap("==")) == "==«Слово 👍»==")
+    }
+
+    @Test func links() {
+        #expect(Self.run("see «Leaf»", Self.link) == "see [Leaf](‸)")
+        #expect(Self.run("«https://example.com»", Self.link) == "[‸](https://example.com)")
+        #expect(Self.run("‸", Self.link) == "[](‸)")
+    }
+}

@@ -4,28 +4,6 @@
 import AppKit
 import MarkdownEngine
 
-/// The text view used by `MarkdownEditor`. It forwards Esc, clicks and appearance changes to the editor.
-public final class MarkdownTextView: NSTextView {
-    var onCancel: (() -> Void)?
-    var onClick: ((NSPoint, NSEvent.ModifierFlags) -> Bool)?
-    var onAppearanceChange: (() -> Void)?
-
-    public override func cancelOperation(_ sender: Any?) {
-        if let onCancel { onCancel() } else { super.cancelOperation(sender) }
-    }
-
-    public override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        if onClick?(point, event.modifierFlags) == true { return }
-        super.mouseDown(with: event)
-    }
-
-    public override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        onAppearanceChange?()
-    }
-}
-
 /// A live-preview Markdown editor on TextKit 2 (ADR-0003, ADR-0011).
 ///
 /// `NSTextStorage` always holds the plain Markdown text: styling is produced for display only, per paragraph,
@@ -82,12 +60,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         storage.delegate = self
         contentStorage.delegate = self
         layoutManager.delegate = self
-        textView.onClick = { [weak self] point, modifiers in self?.handleClick(at: point, modifiers: modifiers) ?? false
-        }
-        textView.onAppearanceChange = { [weak self] in
-            guard let self else { return }
-            invalidateDisplay(fullRange)
-        }
+        textView.editor = self
+    }
+
+    func appearanceDidChange() {
+        invalidateDisplay(fullRange)
     }
 
     // MARK: Text
@@ -118,7 +95,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     ) {
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
-        let replacement = (textStorage.string as NSString).substring(with: editedRange)
+        let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)
         assert(document.length == textStorage.length, "MarkdownDocument out of sync with the text")
 
@@ -226,7 +203,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
         let line = document.line(at: document.lineIndex(containing: range.location))
         guard line.range.location == range.location else { return nil }
-        let paragraph = (storage.string as NSString).substring(with: range)
+        let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
             paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line))
         return NSTextParagraph(attributedString: styled)
@@ -250,10 +227,47 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             textElement: textElement, range: range, decorations: decorations, quoteIndent: style.quoteIndent)
     }
 
+    // MARK: Commands
+
+    func handleNewline() -> Bool {
+        run { EditCommands.newline(text: $0, document: document, selection: $1) }
+    }
+
+    func handleTab(outdent: Bool) -> Bool {
+        run { EditCommands.indent(text: $0, document: document, selection: $1, outdent: outdent) }
+    }
+
+    func toggleWrap(_ marker: String) {
+        _ = run { EditCommands.toggleWrap(marker, text: $0, selection: $1) }
+    }
+
+    func insertLink() {
+        _ = run { EditCommands.insertLink(text: $0, selection: $1) }
+    }
+
+    /// Applies a command as one undoable edit. Returns `false` when the command does not apply here, so the text
+    /// view falls back to its default behaviour (also while an input method is composing text).
+    private func run(_ command: (NSString, NSRange) -> TextEdit?) -> Bool {
+        guard textView.isEditable, !textView.hasMarkedText(), textView.selectedRanges.count == 1,
+            let edit = command(storage.mutableString, clamped(textView.selectedRange()))
+        else { return false }
+        if storage.mutableString.substring(with: edit.range) != edit.replacement {
+            textView.breakUndoCoalescing()
+            guard textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return true }
+            storage.replaceCharacters(
+                in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: style.baseAttributes))
+            textView.didChangeText()
+            textView.breakUndoCoalescing()
+        }
+        textView.setSelectedRange(edit.selection)
+        textView.scrollRangeToVisible(edit.selection)
+        return true
+    }
+
     // MARK: Clicks
 
     /// ⌘-click opens a link; a click on a drawn checkbox toggles it.
-    private func handleClick(at point: NSPoint, modifiers: NSEvent.ModifierFlags) -> Bool {
+    func handleClick(at point: NSPoint, modifiers: NSEvent.ModifierFlags) -> Bool {
         guard !showsMarkdownSource, storage.length > 0 else { return false }
         let index = textView.characterIndexForInsertion(at: point)
         let line = document.line(at: document.lineIndex(containing: min(index, storage.length)))

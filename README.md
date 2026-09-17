@@ -43,6 +43,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
 - [x] ⌘P quick switcher and full-text search
 - [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
+- [x] Find inside a note (⌘F) with every match highlighted
 - [ ] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [ ] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
 - [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
@@ -86,6 +87,7 @@ scripts/run.sh
 - **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
+- **Find in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches, **Esc** to close.
 - **Search:** press **⌘P** in the sheet and type part of a title or of the text. Arrow keys choose, Return opens, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.
 - **Settings** (shortcuts, appearance, text, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.

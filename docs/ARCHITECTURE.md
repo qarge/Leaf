@@ -89,6 +89,7 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
   - the copy button of a code block: a label at the right of the opening fence. `copyLabelFrame` is shared by drawing and click hit-testing. A click copies the block without quote markers and shows "Copied" for 1.5 s. The labels are localized by the app.
 
   Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
+- **Find (⌘F).** `FindMatches` lists every occurrence of the query, ignoring case, accents and width, and picks the one at or after the caret, wrapping around. `MarkdownEditor.find(_:)` keeps the matches, selects the current one and paints them in `textParagraphWith:` (yellow, orange for the current one). The app draws the bar; the editor knows nothing about it.
 - **Deleting.** ⌘⌫ clears the line; on an already empty line it removes the line break, so holding it keeps deleting upwards.
 - **Interaction:**
   - clicking a drawn checkbox toggles it as an undoable edit;
@@ -193,6 +194,12 @@ Stage 3 adds a three-way merge.
   - `GlassSegments` has no buttons of its own: one drag gesture over the capsule moves the selection, so the pointer can slide across the segments.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
+
+## Find in a note
+
+- ⌘F (Edit → Find…) puts `FindBarView` over the note in the top-right corner: a glass field, the counter, ↑/↓ and a close button. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.
+- The bar is a subview over the editor, not a mode of the sheet, so the text stays visible. SwiftUI builds it on the next pass, so the sheet takes the keyboard for it in `DispatchQueue.main.async`.
+- Hiding the sheet or switching modes closes it and clears the highlights.
 
 ## Search
 

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Find inside a note: ⌘F opens a small bar over the text, every match is highlighted and the current one stands out. ⌘G and ⇧⌘G (or Return and the arrows in the bar) step through them, Esc closes it. Case and accents are ignored, so "cafe" finds "Café".
 - A shortcut (⌃⌥M by default) that fills the screen's working area with the sheet, and restores its previous size when pressed again.
 - A round button in the top-left corner of a note goes back to the gallery.
 - Appearance settings inside the sheet.

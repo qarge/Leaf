@@ -24,8 +24,28 @@ enum Preferences {
     /// Recently used notes and where their caret was: `[["id": UUID string, "location": Int]]`, newest first.
     static let caretPositions = "caretPositions"
     static let showDockIcon = "showDockIcon"
+    static let theme = "theme"
+    /// How much of what is behind the sheet shows through, 0…1.
+    static let sheetTransparency = "sheetTransparency"
+    static let hideFromScreenCapture = "hideFromScreenCapture"
+    static let editorFont = "editorFont"
+    static let editorFontSize = "editorFontSize"
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
+    static let defaultTransparency = 0.35
+
+    static let defaultFontSize = 15.0
+
+    static var editorStyle: EditorStyle {
+        var style = EditorStyle()
+        style.font = EditorFont(rawValue: UserDefaults.standard.string(forKey: editorFont) ?? "") ?? .system
+        style.fontSize = UserDefaults.standard.object(forKey: editorFontSize) as? Double ?? defaultFontSize
+        return style
+    }
+
+    static var transparency: Double {
+        UserDefaults.standard.object(forKey: sheetTransparency) as? Double ?? defaultTransparency
+    }
 
     static var notesFolder: URL {
         UserDefaults.standard.string(forKey: notesFolderPath).map { URL(filePath: $0) } ?? defaultNotesFolder
@@ -62,6 +82,25 @@ enum Preferences {
     }
 }
 
+/// Light, dark or whatever the system uses.
+enum Theme: String, CaseIterable {
+    case system
+    case light
+    case dark
+
+    static var current: Theme {
+        Theme(rawValue: UserDefaults.standard.string(forKey: Preferences.theme) ?? "") ?? .system
+    }
+
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 enum Log {
     static let app = Logger(subsystem: "Leaf", category: "App")
 }
@@ -82,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = UserDefaults.standard.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
+        NSApp.appearance = Theme.current.appearance
         NSApp.mainMenu = makeMainMenu()
         statusItem = makeStatusItem()
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
@@ -91,6 +131,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveNow() }
+        }
+        // Settings write straight into user defaults; the app and the sheet follow along.
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                NSApp.appearance = Theme.current.appearance
+                self?.sheet.applyAppearanceSettings()
+            }
         }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 <OWNER>
 
+import Editor
 import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
@@ -13,6 +14,11 @@ struct SettingsView: View {
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.showDockIcon) private var showDockIcon = false
+    @AppStorage(Preferences.theme) private var theme = Theme.system.rawValue
+    @AppStorage(Preferences.sheetTransparency) private var transparency = Preferences.defaultTransparency
+    @AppStorage(Preferences.hideFromScreenCapture) private var hideFromScreenCapture = false
+    @AppStorage(Preferences.editorFont) private var editorFont = EditorFont.system.rawValue
+    @AppStorage(Preferences.editorFontSize) private var fontSize = Preferences.defaultFontSize
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginItemError: String?
 
@@ -33,6 +39,47 @@ struct SettingsView: View {
                         shortcut("Show or hide the sheet", .toggleSheet)
                         shortcut("New note", .newNote)
                         shortcut("All notes", .gallery)
+                    }
+                    card("Appearance") {
+                        HStack {
+                            Text("Theme")
+                            Spacer()
+                            GlassSegments(
+                                selection: $theme,
+                                segments: [
+                                    .init(
+                                        value: Theme.system.rawValue, systemImage: "circle.lefthalf.filled",
+                                        label: "System"),
+                                    .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
+                                    .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
+                                ])
+                        }
+                        HStack(spacing: 12) {
+                            Text("Transparency")
+                            GlassSlider(value: $transparency, label: "Transparency")
+                        }
+                        toggle("Hide from screen capture", $hideFromScreenCapture)
+                    }
+                    card("Text") {
+                        HStack {
+                            Text("Font")
+                            Spacer()
+                            GlassSegments(
+                                selection: $editorFont,
+                                segments: [
+                                    .init(value: EditorFont.system.rawValue, label: "Default"),
+                                    .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
+                                    .init(value: EditorFont.serif.rawValue, label: "Serif"),
+                                    .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
+                                ])
+                        }
+                        HStack(spacing: 12) {
+                            Text("Size")
+                            GlassSlider(value: $fontSize, range: 12...22, label: "Size")
+                            Text(fontSize.formatted(.number.precision(.fractionLength(0))))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     card("Notes") {
                         HStack {

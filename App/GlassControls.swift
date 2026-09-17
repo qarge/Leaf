@@ -46,7 +46,8 @@ struct GlassIconButton: View {
 struct GlassSegments<Value: Hashable>: View {
     struct Segment {
         let value: Value
-        let systemImage: String
+        /// An SF Symbol, or nil to show the label itself.
+        var systemImage: String?
         let label: LocalizedStringKey
     }
 
@@ -61,14 +62,20 @@ struct GlassSegments<Value: Hashable>: View {
                 Button {
                     selection = segment.value
                 } label: {
-                    Image(systemName: segment.systemImage)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                        .frame(width: 26, height: 26)
-                        .background {
-                            if selected { Circle().fill(Color.accentColor.gradient) }
+                    Group {
+                        if let systemImage = segment.systemImage {
+                            Image(systemName: systemImage).frame(width: 26)
+                        } else {
+                            Text(segment.label).padding(.horizontal, 10)
                         }
-                        .contentShape(Circle())
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .frame(height: 26)
+                    .background {
+                        if selected { Capsule().fill(Color.accentColor.gradient) }
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .help(Text(segment.label))
@@ -126,5 +133,46 @@ struct ChoiceMenu<Value: Hashable>: View {
         }
         .padding(6)
         .frame(width: 200)
+    }
+}
+
+/// A glass track with a round knob, dragged or clicked to set a value.
+struct GlassSlider: View {
+    @Binding var value: Double
+    var range: ClosedRange<Double> = 0...1
+    let label: LocalizedStringKey
+
+    private let knob: CGFloat = 18
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary).frame(height: 6)
+                Capsule().fill(Color.accentColor.gradient).frame(
+                    width: max(0, fraction * (width - knob) + knob / 2), height: 6)
+                Circle()
+                    .fill(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                    .frame(width: knob, height: knob)
+                    .offset(x: fraction * (width - knob))
+            }
+            .frame(height: knob)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0).onChanged { drag in
+                    let position = min(max(drag.location.x - knob / 2, 0), width - knob) / (width - knob)
+                    value = range.lowerBound + position * (range.upperBound - range.lowerBound)
+                })
+        }
+        .frame(height: knob)
+        .accessibilityElement()
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(value.formatted(.percent.precision(.fractionLength(0)))))
+        .accessibilityAdjustableAction { direction in
+            let step = (range.upperBound - range.lowerBound) / 20
+            value = min(max(value + (direction == .increment ? step : -step), range.lowerBound), range.upperBound)
+        }
     }
 }

@@ -8,6 +8,15 @@ import Search
 import SwiftUI
 import os
 
+/// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred
+/// desktop behind the window shows through.
+final class PaperView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.textBackgroundColor.setFill()
+        dirtyRect.fill()
+    }
+}
+
 /// The floating sheet. It never activates the app, so it can appear over any app, including full-screen ones.
 final class SheetPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -29,6 +38,10 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private let panel: SheetPanel
+    /// The sheet's own background: a blur of what is behind the window, dimmed by the transparency setting.
+    private let backdrop = NSVisualEffectView()
+    private let paper = PaperView()
+    private let container = NSView()
     private let editor = MarkdownEditor()
     private let gallery = GalleryModel()
     private lazy var galleryView = NSHostingView(rootView: GalleryView(model: gallery))
@@ -72,13 +85,26 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.center()
         panel.setFrameAutosaveName("Sheet")
 
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        backdrop.material = .hudWindow
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .active
+        for view in [backdrop, paper] {
+            view.frame = container.bounds
+            view.autoresizingMask = [.width, .height]
+            container.addSubview(view)
+        }
+        panel.contentView = container
+
         editor.textView.isEditable = false  // until a note is loaded
         editor.textView.setAccessibilityIdentifier("noteEditor")
         editor.textView.setAccessibilityLabel(String(localized: "Note"))
         editor.copyLabel = String(localized: "code-block.copy", defaultValue: "Copy")
         editor.copiedLabel = String(localized: "code-block.copied", defaultValue: "Copied")
-        panel.contentView = editor.scrollView
         super.init()
+        show(editor.scrollView)
+        applyAppearanceSettings()
         editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
         editor.onCancel = { [weak self] in self?.hide() }  // Esc
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
@@ -158,10 +184,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         if mode != newMode {
             mode = newMode
             switch newMode {
-            case .editor: panel.contentView = editor.scrollView
-            case .gallery: panel.contentView = galleryView
-            case .quickOpen: panel.contentView = quickOpenView
-            case .settings: panel.contentView = settingsView
+            case .editor: show(editor.scrollView)
+            case .gallery: show(galleryView)
+            case .quickOpen: show(quickOpenView)
+            case .settings: show(settingsView)
             }
         }
         panel.orderFrontRegardless()
@@ -179,6 +205,25 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         watchOutsideClicks()
         signposter.endInterval("ShowSheet", interval)
+    }
+
+    /// Puts `view` on top of the sheet's background, in place of the previous one.
+    private func show(_ view: NSView) {
+        for subview in container.subviews where subview !== backdrop && subview !== paper {
+            subview.removeFromSuperview()
+        }
+        view.frame = container.bounds
+        view.autoresizingMask = [.width, .height]
+        container.addSubview(view)
+    }
+
+    /// Applies the appearance settings: how much shows through the sheet, and whether it hides from screen capture.
+    func applyAppearanceSettings() {
+        paper.alphaValue = 1 - min(max(Preferences.transparency, 0), 1)
+        let style = Preferences.editorStyle
+        if editor.style != style { editor.style = style }  // defaults change on every save; restyle only when needed
+        // Best effort: newer macOS screen capture APIs may ignore it.
+        panel.sharingType = UserDefaults.standard.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
     }
 
     /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events

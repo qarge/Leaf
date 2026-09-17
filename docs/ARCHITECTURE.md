@@ -176,6 +176,11 @@ Entries left in the journal are replayed:
 
 Stage 3 adds a three-way merge.
 
+## Welcome
+
+- On first launch the sheet opens `WelcomeView` instead of a note: what Leaf is, recorders for the four global shortcuts and the list of in-sheet keys. "Start writing" (or Esc) writes `welcomeShown` and shows the editor; until then every `show()` returns to the tour.
+- UI tests pass `-welcomeShown YES`, which the app also reads from the standard domain, so they start in the editor.
+
 ## Gallery
 
 - **Where it lives.** The sheet shows either the editor or the gallery, in the same `SheetPanel`: `SheetController` swaps the content view between them.
@@ -190,14 +195,15 @@ Stage 3 adds a three-way merge.
   - Keyboard: arrows (↑ and ↓ move a whole row in the grid), Return, Esc.
   - Layout and sort order are remembered in `Preferences.noteMemory`. The gallery reloads when FolderWatcher reports changes while it is visible.
 - **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `GlassIconButton`, `GlassSegments`, `ChoiceMenu`, `GlassSlider`. New UI uses these instead of stock pickers, forms and separate windows.
-  - They answer to the pointer: `hoverable(in:)` dims a control under it (the overlay must stay out of hit-testing, or it swallows the clicks) and `GlassButtonStyle` shrinks it while pressed.
+  - They answer to the pointer: `GlassButtonStyle` dims a control under the pointer and dims it further while pressed (no scaling). The dimming overlay must stay out of hit-testing, or it swallows the clicks. `pointerStyle(.default)` keeps the arrow cursor over the buttons that float on the text.
+  - `GlassIconButton(bordered: false)` drops the glass disc and keeps only the pointer highlight, for the arrows in the find bar.
   - `GlassSegments` has no buttons of its own: one drag gesture over the capsule moves the selection, so the pointer can slide across the segments.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
 ## Find in a note
 
-- ⌘F (Edit → Find…) puts `FindBarView` over the note in the top-right corner: a glass field, the counter, ↑/↓ and a close button. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.
+- ⌘F (Edit → Find…) puts `FindBarView` over the note in the top-right corner: a glass field, ‹ › arrows, the counter and a close button. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.
 - The bar is a subview over the editor, not a mode of the sheet, so the text stays visible. SwiftUI builds it on the next pass, so the sheet takes the keyboard for it in `DispatchQueue.main.async`.
 - Hiding the sheet or switching modes closes it and clears the highlights.
 
@@ -221,6 +227,7 @@ Stage 3 adds a three-way merge.
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
 - **No traffic lights.** The close, minimize and zoom buttons are hidden: Esc, a click outside or the shortcut hide the sheet, and the maximize shortcut resizes it.
 - **Maximize** (⌃⌥M by default) sets the panel to the screen's `visibleFrame`, which is the working area, not full screen. Pressing it again restores the frame the sheet had before.
+- **Top edge.** The sheet has no title bar, so its SwiftUI views set `safeAreaRegions = []` and their toolbars sit at the very top of the window. Over a note, a `FadingBlurView` (a masked `NSVisualEffectView` that takes no clicks) blurs the strip behind the round buttons and fades into the text.
 - **Background.** The panel itself is clear. Its content view holds, from back to front: an `NSVisualEffectView` (`.hudWindow`, `.behindWindow`) that blurs what is behind the window, a `PaperView` filled with `textBackgroundColor` whose alpha is `1 − transparency`, and the current mode's view. The transparency slider therefore fades the paper, never the text.
 - The panel accepts mouse-moved events, so controls light up under the pointer even though the app never activates.
 - **Appearance settings** live in user defaults and are applied by `SheetController.applyAppearanceSettings()`, which runs on `UserDefaults.didChangeNotification` (the editor style is only re-applied when it actually differs, since defaults change on every save). The theme sets `NSApp.appearance`; every color in the app and the editor is semantic, so nothing else has to change. "Hide from screen capture" sets `panel.sharingType = .none`, best effort.

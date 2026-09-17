@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The round buttons sit at the very top of the sheet, over a blurred strip that fades into the note.
+- Buttons dim under the pointer and dim further while pressed, instead of shrinking, and they show the arrow cursor over the text.
+- The find bar has ‹ › arrows without discs and the match counter next to them.
+- The emoji suggestion list no longer shows a sharp white corner.
 - The sort menu is drawn inside the sheet: a plain panel under the button, without the system popover's arrow.
 - Buttons, segments and menu rows dim under the pointer and shrink while pressed; the view switch follows the pointer when dragged across it.
 - The sheet has no traffic lights: Esc, a click outside or the shortcut hide it.
@@ -15,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- A welcome screen on first launch: what Leaf does, the shortcuts (changeable right there) and the keys that work inside the sheet.
 - Find inside a note: ⌘F opens a small bar over the text, every match is highlighted and the current one stands out. ⌘G and ⇧⌘G (or Return and the arrows in the bar) step through them, Esc closes it. Case and accents are ignored, so "cafe" finds "Café".
 - A shortcut (⌃⌥M by default) that fills the screen's working area with the sheet, and restores its previous size when pressed again.
 - A round button in the top-left corner of a note goes back to the gallery.

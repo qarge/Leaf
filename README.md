@@ -44,7 +44,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] ⌘P quick switcher and full-text search
 - [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
 - [x] Find inside a note (⌘F) with every match highlighted
-- [ ] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
+- [x] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [ ] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
 - [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
 

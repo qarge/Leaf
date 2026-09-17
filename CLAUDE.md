@@ -95,12 +95,14 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
   - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
   - ⌘P search done (2026-09-17): `Search` module, `QuickOpenView` mode in the sheet.
+  - Welcome screen done (2026-09-18): `WelcomeView` on first launch, `welcomeShown` in `Preferences.store`; UI tests pass `-welcomeShown YES`.
   - Find in a note done (2026-09-18): `FindMatches` in Editor, `FindBarView` over the text, ⌘F/⌘G/⇧⌘G.
   - Sheet refinements done (2026-09-18): flat sort menu inside the sheet, back-to-gallery button in the editor, no traffic lights, maximize shortcut (⌃⌥M), hover and press feedback everywhere, draggable view switch, ⌘⌫ removes the line break on an empty line.
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
-  - Next (Stage 2): the welcome screen on first launch, the keyboard cheat sheet and "Archive sheet" (roadmap order in README).
+  - Next (Stage 2): the keyboard cheat sheet and "Archive sheet" (roadmap order in README).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
+- **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.

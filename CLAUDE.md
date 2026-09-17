@@ -95,6 +95,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
   - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
   - ⌘P search done (2026-09-17): `Search` module, `QuickOpenView` mode in the sheet.
+  - Sheet refinements done (2026-09-18): flat sort menu inside the sheet, back-to-gallery button in the editor, no traffic lights, maximize shortcut (⌃⌥M), hover and press feedback everywhere, draggable view switch, ⌘⌫ removes the line break on an empty line.
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
   - Next (Stage 2): native ⌘F inside a note, the keyboard cheat sheet and "Archive sheet" (roadmap order in README).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
@@ -109,6 +110,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
 - CI runs on GitHub (`macos-26`) on every push to `main` and passed on the first push (2026-09-17). The owner pushes; Claude never pushes without confirmation.
+- **Never type non-ASCII from XCUITest** (`typeText`): it switches on the "Unicode Hex Input" keyboard layout and leaves it in the owner's input sources. Put the text on `NSPasteboard` and press ⌘V instead.
+- Manual checks: take the window's frame from CGWindowList right before every click (the sheet is movable by its background, so it drifts), or the click lands in the owner's apps or flips a setting.
 - XCUITest and System Events type through the active keyboard layout: switch to ABC first when the owner's Russian layout is active, or the typed text comes out garbled. System Events `click at` is an Accessibility press, not a mouse event; post a `CGEvent` to test mouse monitors.
 - UI tests on the owner's Mac need the owner to authenticate Automation Mode. When that times out, check flows by hand with System Events (see memory notes).
-- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) remember the last note, carets and gallery choices in the `com.example.Leaf.testing` defaults domain (`Preferences.noteMemory`), so they never replace the owner's values. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.
+- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) keep the settings, the last note, carets and gallery choices in the `com.example.Leaf.testing` defaults domain (`Preferences.store`), so they never touch the owner's values. The notes folder stays in the standard domain, where launch arguments land. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.

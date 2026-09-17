@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The sort menu is drawn inside the sheet: a plain panel under the button, without the system popover's arrow.
+- Buttons, segments and menu rows dim under the pointer and shrink while pressed; the view switch follows the pointer when dragged across it.
+- The sheet has no traffic lights: Esc, a click outside or the shortcut hide it.
+- ⌘⌫ on an already empty line now removes the line break, so holding it keeps deleting upwards.
+- Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
+
 ### Added
+- A shortcut (⌃⌥M by default) that fills the screen's working area with the sheet, and restores its previous size when pressed again.
+- A round button in the top-left corner of a note goes back to the gallery.
 - Appearance settings inside the sheet.
   - Light, dark or system theme.
   - A translucent sheet: the transparency slider decides how much of what is behind the window shows through, and the text stays fully opaque.

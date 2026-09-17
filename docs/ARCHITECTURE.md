@@ -89,6 +89,7 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
   - the copy button of a code block: a label at the right of the opening fence. `copyLabelFrame` is shared by drawing and click hit-testing. A click copies the block without quote markers and shows "Copied" for 1.5 s. The labels are localized by the app.
 
   Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
+- **Deleting.** ⌘⌫ clears the line; on an already empty line it removes the line break, so holding it keeps deleting upwards.
 - **Interaction:**
   - clicking a drawn checkbox toggles it as an undoable edit;
   - ⌘-click opens links that have a scheme;
@@ -183,10 +184,13 @@ Stage 3 adds a three-way merge.
   - Pinning writes `pinned: true` into the frontmatter and then puts back the file's modification date, so pinning does not move a note in "Date Modified" order. For the note open in the editor, the editor's text is saved at the same time.
 - **Opening a note** flushes the current note (save and rename), opens the chosen one and deletes the previous one if it is blank (`switchTo`, shared with New Note).
 - **UI.** `GalleryView` is SwiftUI in an `NSHostingView`, with tiles in a `LazyVGrid` or rows in a `LazyVStack`.
-  - Toolbar: layout switch and sort button on the left (the sort button opens a custom `ChoiceMenu` popover), Settings gear on the right.
+  - Toolbar: layout switch and sort button on the left, Settings gear on the right. The sort button opens a `ChoiceMenu` drawn inside the sheet (a plain panel under the button, closed by a click anywhere else), not a system popover with an arrow.
+  - The editor shows a round button back to the gallery in its top-left corner.
   - Keyboard: arrows (↑ and ↓ move a whole row in the grid), Return, Esc.
   - Layout and sort order are remembered in `Preferences.noteMemory`. The gallery reloads when FolderWatcher reports changes while it is visible.
-- **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `GlassIconButton`, `GlassSegments`, `ChoiceMenu`. New UI uses these instead of stock pickers, forms and separate windows.
+- **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `GlassIconButton`, `GlassSegments`, `ChoiceMenu`, `GlassSlider`. New UI uses these instead of stock pickers, forms and separate windows.
+  - They answer to the pointer: `hoverable(in:)` dims a control under it (the overlay must stay out of hit-testing, or it swallows the clicks) and `GlassButtonStyle` shrinks it while pressed.
+  - `GlassSegments` has no buttons of its own: one drag gesture over the capsule moves the selection, so the pointer can slide across the segments.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
@@ -208,7 +212,10 @@ Stage 3 adds a three-way merge.
 ## The sheet window
 
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
+- **No traffic lights.** The close, minimize and zoom buttons are hidden: Esc, a click outside or the shortcut hide the sheet, and the maximize shortcut resizes it.
+- **Maximize** (⌃⌥M by default) sets the panel to the screen's `visibleFrame`, which is the working area, not full screen. Pressing it again restores the frame the sheet had before.
 - **Background.** The panel itself is clear. Its content view holds, from back to front: an `NSVisualEffectView` (`.hudWindow`, `.behindWindow`) that blurs what is behind the window, a `PaperView` filled with `textBackgroundColor` whose alpha is `1 − transparency`, and the current mode's view. The transparency slider therefore fades the paper, never the text.
+- The panel accepts mouse-moved events, so controls light up under the pointer even though the app never activates.
 - **Appearance settings** live in user defaults and are applied by `SheetController.applyAppearanceSettings()`, which runs on `UserDefaults.didChangeNotification` (the editor style is only re-applied when it actually differs, since defaults change on every save). The theme sets `NSApp.appearance`; every color in the app and the editor is semantic, so nothing else has to change. "Hide from screen capture" sets `panel.sharingType = .none`, best effort.
 - The show time is logged with an `OSSignposter` interval named `ShowSheet`.
 - The app never activates, so the panel forwards unhandled key equivalents (⌘C, ⌘V, ⌘Z, …) to the main menu itself.
@@ -226,7 +233,7 @@ Stage 3 adds a three-way merge.
 |---|---|---|
 | LeafCore | Swift Testing (`swift test`) | frontmatter round-trips byte for byte (emoji, Cyrillic, CRLF, BOM); **SIGKILL crash test** with a real writer process; journal recovery; read-only folder; concurrent saves; external writes during saves |
 | Search | Swift Testing | folding (ё, й, emoji), fuzzy title ranges, sync and updates from disk, damaged index rebuilt, 2,000-note performance |
-| App | XCUITest (`xcodebuild test`) | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left; ⌘P finds a note by its text and opens it with the match selected |
+| App | XCUITest (`xcodebuild test`) — never type non-ASCII: XCUITest turns on the "Unicode Hex Input" keyboard layout for it and leaves it in the owner's input sources; paste through `NSPasteboard` instead | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left; ⌘P finds a note by its text and opens it with the match selected |
 | Manual | checklist in the stage report | real global hotkey over a full-screen app and on another Space |
 
 XCUITest cannot reliably press a Carbon global hotkey, so the UI tests trigger the same action from the menu bar.

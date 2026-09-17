@@ -34,7 +34,7 @@ Stage 2 adds these package targets:
 | Target | Purpose | Depends on |
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
-| `Editor` (rendering and input behaviours done; code highlighting and emoji next) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
+| `Editor` (rendering, input behaviours and code highlighting done; emoji next) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
 | `Search` | SQLite FTS5 (trigram) index and fuzzy matching for ⌘P | LeafCore, MarkdownEngine |
 
 The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore, MarkdownEngine`. Package targets never import the app.
@@ -54,7 +54,11 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
 - `~~strikethrough~~` and `==highlight==`, exactly two characters each;
 - code spans and backslash escapes;
 - inline links and images `[text](url "title")`;
-- autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs.
+- autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs;
+- **syntax highlighting inside fenced code** with `CodeLexer`:
+  - a table-driven lexer for Swift, Python, JavaScript, TypeScript, JSON, shell, Go, Rust, C/C++/Objective-C, C#, Java, Kotlin, Ruby, SQL, YAML, HTML/XML and CSS, including common aliases;
+  - it recognizes comments, strings, numbers, keywords, capitalized types, function calls and keys;
+  - its state (inside a block comment or a multi-line string) is part of the block state carried between lines, so typing `/*` re-highlights exactly the lines below until the state matches again.
 
 **Deliberate deviations from CommonMark and GFM**, chosen for a line-based live preview:
 - **Inline syntax** never crosses a line break, and a code fence can be indented by any amount.
@@ -78,7 +82,8 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
 - **Decorations.** `DecoratedLayoutFragment` (`nonisolated`) draws:
   - code block and callout backgrounds;
   - quote and callout bars;
-  - bullets, checkboxes and horizontal rules.
+  - bullets, checkboxes and horizontal rules;
+  - the copy button of a code block: a label at the right of the opening fence. `copyLabelFrame` is shared by drawing and click hit-testing. A click copies the block without quote markers and shows "Copied" for 1.5 s. The labels are localized by the app.
 
   Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
 - **Interaction:**
@@ -93,6 +98,7 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
     - inside fenced code, keeps the line's indentation.
   - **Tab / Shift-Tab** indent or outdent every list item touched by the selection by one tab (a tab counts as 4 columns). Outside lists they behave normally.
   - **Formatting:** ⌘B `**`, ⌘I `*`, ⌘⇧X `~~`, ⌘⇧H `==` wrap or unwrap the selection. An empty selection inserts a pair with the caret inside, and `*` respects `**` and `***` runs. ⌘K inserts `[text]()` or `[](url)`.
+  - **Code token colours** use semantic system colours (keyword pink, type teal, string red, number purple, comment secondary, function blue, key orange), so they follow light and dark appearance.
   - **Menus.** The app's Format and View menus send these actions through the responder chain. View → Show Markdown Source (⌥⌘U) toggles source mode. The non-activating sheet forwards key equivalents to the main menu, so the shortcuts work there too.
 - **Performance, release build, 10,000 lines, layout without display:** opening takes 50 ms, typing p95 is 3.4 ms, a caret move p95 is 5.8 ms.
 

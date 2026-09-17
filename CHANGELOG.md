@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Markdown syntax is hidden except on the line you are editing.
   - Also rendered: quotes and callouts with colored bars, horizontal rules, code block backgrounds, list bullets and clickable checkboxes.
   - ⌘-click opens a link.
+- Syntax highlighting in fenced code blocks for Swift, Python, JavaScript, TypeScript, JSON, shell, Go, Rust, C/C++/Objective-C, C#, Java, Kotlin, Ruby, SQL, YAML, HTML/XML and CSS. Multi-line comments and strings are highlighted across lines.
+- A Copy button on every code block copies its code to the clipboard.
 - Editing helpers:
   - Return continues lists, checklists (new items start unchecked), numbered lists and quotes. Return on an empty item ends the list, or moves a nested item one level up.
   - Tab and Shift-Tab indent and outdent list items.

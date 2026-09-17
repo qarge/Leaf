@@ -87,7 +87,8 @@ Storage invariants (see ADR-0005). Never weaken them:
     - list, task and quote continuation, Tab/⇧Tab;
     - ⌘B/⌘I/⌘⇧X/⌘⇧H/⌘K;
     - View → Show Markdown Source (⌥⌘U).
-  - Next: code highlighting with a copy button, then emoji shortcodes and the picker.
+  - Code highlighting in fenced blocks (`CodeLexer` in MarkdownEngine, about 17 languages) and the copy button on code blocks done (2026-09-17).
+  - Next: emoji shortcodes with autocomplete and the system emoji picker.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.

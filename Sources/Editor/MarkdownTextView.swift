@@ -38,6 +38,18 @@ public final class MarkdownTextView: NSTextView {
         if editor?.handleTab(outdent: true) != true { super.insertBacktab(sender) }
     }
 
+    /// ⌘⌫ clears the line; pressing it again on an already empty line removes the line break itself, so holding the
+    /// shortcut keeps deleting upwards.
+    public override func deleteToBeginningOfLine(_ sender: Any?) {
+        let selection = selectedRange()
+        if selection.length == 0, selection.location > 0,
+            "\n\r".utf16.contains((string as NSString).character(at: selection.location - 1))
+        {
+            return deleteBackward(sender)
+        }
+        super.deleteToBeginningOfLine(sender)
+    }
+
     public override func cancelOperation(_ sender: Any?) {
         if let onCancel { onCancel() } else { super.cancelOperation(sender) }
     }

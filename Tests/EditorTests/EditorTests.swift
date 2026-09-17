@@ -56,6 +56,18 @@ import Testing
             appearance: NSAppearance(named: .aqua)!, copyLabel: editor.currentCopyLabel(forLineAt: index))
     }
 
+    @Test func commandDeleteEatsTheLineBreakOnceTheLineIsEmpty() {
+        editor.load("first\nsecond")
+        caret(at: 12)
+
+        editor.textView.deleteToBeginningOfLine(nil)
+        #expect(editor.text == "first\n")
+        editor.textView.deleteToBeginningOfLine(nil)
+        #expect(editor.text == "first")
+        editor.textView.deleteToBeginningOfLine(nil)
+        #expect(editor.text == "")
+    }
+
     // MARK: Styling
 
     @Test func theFontSettingChangesTextButNotCode() {

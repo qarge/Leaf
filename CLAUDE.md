@@ -88,13 +88,15 @@ Storage invariants (see ADR-0005). Never weaken them:
     - ⌘B/⌘I/⌘⇧X/⌘⇧H/⌘K;
     - View → Show Markdown Source (⌥⌘U).
   - Code highlighting in fenced blocks (`CodeLexer` in MarkdownEngine, about 17 languages) and the copy button on code blocks done (2026-09-17).
-  - Next: emoji shortcodes with autocomplete and the system emoji picker.
+  - Emoji shortcodes with suggestions and auto-replace, and Edit → Emoji & Symbols, done (2026-09-17). The system viewer from the sheet still needs a manual check.
+  - Next (Stage 2): multiple notes with new/last hotkeys, then the gallery.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.
   - Never touch `NSTextView.layoutManager`: it silently switches the view to TextKit 1.
   - Never use `NSIntersectionRange` to clamp a caret: it turns an empty range at the end of the text into `{0, 0}`.
+  - For on-screen geometry use `MarkdownEditor.containerRect(of:)`, which lays out the viewport first. `enumerateTextSegments` and `firstRect(forCharacterRange:)` report wrong y positions for just-edited lines.
   - `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
 - The roadmap is in [README.md](README.md#planned-features).
 - CI has not run on GitHub yet because nothing has been pushed. The `macos-26` runner label is an assumption to confirm on the first push.

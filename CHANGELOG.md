@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - ⌘-click opens a link.
 - Syntax highlighting in fenced code blocks for Swift, Python, JavaScript, TypeScript, JSON, shell, Go, Rust, C/C++/Objective-C, C#, Java, Kotlin, Ruby, SQL, YAML, HTML/XML and CSS. Multi-line comments and strings are highlighted across lines.
 - A Copy button on every code block copies its code to the clipboard.
+- Emoji:
+  - type `:` and a few letters to get emoji suggestions (arrows and Return to pick, Esc to close);
+  - a complete shortcode such as `:tada:` turns into 🎉 as you type;
+  - Edit → Emoji & Symbols (⌃⌘Space) opens the system emoji viewer from the sheet.
 - Editing helpers:
   - Return continues lists, checklists (new items start unchecked), numbered lists and quotes. Return on an empty item ends the list, or moves a nested item one level up.
   - Tab and Shift-Tab indent and outdent list items.

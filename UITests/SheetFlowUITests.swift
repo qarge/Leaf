@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 <OWNER>
 
+import AppKit
 import XCTest
 
 /// Main flow: show the sheet → type → Esc hides and saves → relaunch → the text is still there.
@@ -21,11 +22,18 @@ final class SheetFlowUITests: XCTestCase {
 
     @MainActor
     func testTypedTextSurvivesHideAndRelaunch() {
-        let text = "# UI test 🍃\nПривет from XCUITest"
+        let typed = "# UI test "
+        let pasted = "🍃\nПривет from XCUITest"
+        let text = typed + pasted
 
         let app = launchLeaf()
         let editor = showSheet(in: app)
-        editor.typeText(text)
+        editor.typeText(typed)
+        // Typing non-ASCII makes XCUITest switch on the "Unicode Hex Input" keyboard layout and leave it in the
+        // owner's input sources. Pasting reaches the same text without touching their system.
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(pasted, forType: .string)
+        editor.typeKey("v", modifierFlags: .command)
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "Esc should hide the sheet")
 

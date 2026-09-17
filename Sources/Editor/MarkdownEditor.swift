@@ -83,6 +83,49 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         textView.editor = self
     }
 
+    // MARK: Find
+
+    /// Every match of the current find query, and which one is shown.
+    private(set) var matches: [NSRange] = []
+    private(set) var currentMatch: Int?
+
+    /// Highlights every occurrence of `query` and selects the one at or after the caret.
+    /// - Returns: how many matches there are.
+    @discardableResult
+    public func find(_ query: String) -> Int {
+        let caret = textView.selectedRange().location
+        matches = FindMatches.ranges(of: query, in: text)
+        currentMatch = FindMatches.index(nearest: caret, in: matches)
+        showCurrentMatch()
+        return matches.count
+    }
+
+    /// Moves to the next (`1`) or previous (`-1`) match, wrapping around.
+    public func goToMatch(step: Int) {
+        guard let current = currentMatch else { return }
+        currentMatch = FindMatches.index(current, steppedBy: step, count: matches.count)
+        showCurrentMatch()
+    }
+
+    /// Which match is shown, counting from 1, and how many there are, for the find bar.
+    public var findProgress: (current: Int, total: Int) {
+        (currentMatch.map { $0 + 1 } ?? 0, matches.count)
+    }
+
+    public func clearFind() {
+        matches = []
+        currentMatch = nil
+        invalidateDisplay(fullRange)
+    }
+
+    private func showCurrentMatch() {
+        if let index = currentMatch, matches.indices.contains(index) {
+            textView.setSelectedRange(matches[index])
+            textView.scrollRangeToVisible(matches[index])
+        }
+        invalidateDisplay(fullRange)
+    }
+
     /// Re-applies the base font to the stored text and redraws everything.
     private func applyBaseStyle() {
         textView.typingAttributes = style.baseAttributes
@@ -243,7 +286,20 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
             paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line))
+        highlightMatches(in: styled, paragraph: range)
         return NSTextParagraph(attributedString: styled)
+    }
+
+    /// Paints the find matches that fall inside this paragraph; the one in view stands out.
+    private func highlightMatches(in styled: NSMutableAttributedString, paragraph: NSRange) {
+        for (index, match) in matches.enumerated() {
+            let overlap = NSIntersectionRange(match, paragraph)
+            guard overlap.length > 0 else { continue }
+            let color: NSColor = index == currentMatch ? .systemOrange : .systemYellow
+            styled.addAttribute(
+                .backgroundColor, value: color.withAlphaComponent(index == currentMatch ? 0.55 : 0.3),
+                range: NSRange(location: overlap.location - paragraph.location, length: overlap.length))
+        }
     }
 
     public func textLayoutManager(

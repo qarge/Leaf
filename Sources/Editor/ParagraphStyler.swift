@@ -127,7 +127,7 @@ struct ParagraphStyler {
     ///   - active: the caret is on this line, so its syntax is shown.
     func attributedParagraph(
         _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool
-    ) -> NSAttributedString {
+    ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
         let info = line.info

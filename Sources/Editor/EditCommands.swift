@@ -174,6 +174,65 @@ enum EditCommands {
             selection: NSRange(location: selection.location + selection.length + 3, length: 0))
     }
 
+    // MARK: Emoji shortcodes
+
+    /// The partial shortcode before the caret, like `:hea` in `I :hea‸`: at least two characters after a colon that
+    /// starts a word, outside code. `range` covers the colon and the query.
+    static func shortcodeQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (
+        range: NSRange, query: String
+    )? {
+        guard let start = shortcodeStart(text: text, document: document, end: caret) else { return nil }
+        let range = NSRange(location: start, length: caret - start)
+        let query = text.substring(with: NSRange(location: start + 1, length: caret - start - 1))
+        guard (query as NSString).length >= 2, query.contains(where: \.isLetter) else { return nil }
+        return (range, query)
+    }
+
+    /// Replaces a just-typed complete shortcode (`:heart:` with the caret after the closing colon) with its emoji.
+    static func completedShortcode(text: NSString, document: MarkdownDocument, caret: Int) -> TextEdit? {
+        guard caret >= 3, text.character(at: caret - 1) == 0x3A,
+            let start = shortcodeStart(text: text, document: document, end: caret - 1),
+            let emoji = EmojiShortcodes.emoji(
+                for: text.substring(with: NSRange(location: start + 1, length: caret - start - 2)))
+        else { return nil }
+        return replacing(NSRange(location: start, length: caret - start), with: emoji)
+    }
+
+    static func replacing(_ range: NSRange, with emoji: String) -> TextEdit {
+        TextEdit(
+            range: range, replacement: emoji,
+            selection: NSRange(location: range.location + (emoji as NSString).length, length: 0))
+    }
+
+    /// The colon starting a shortcode that runs up to `end`, if the characters between are shortcode characters.
+    private static func shortcodeStart(text: NSString, document: MarkdownDocument, end: Int) -> Int? {
+        let line = document.line(at: document.lineIndex(containing: end))
+        var index = end
+        while index > line.range.location {
+            let unit = text.character(at: index - 1)
+            guard unit == 0x3A else {
+                let isNameCharacter =
+                    (0x61...0x7A).contains(unit) || (0x41...0x5A).contains(unit)
+                    || (0x30...0x39).contains(unit) || unit == 0x5F || unit == 0x2B || unit == 0x2D
+                guard isNameCharacter, end - index < 40 else { return nil }
+                index -= 1
+                continue
+            }
+            let colon = index - 1
+            guard colon == line.range.location || [0x20, 0x09, 0x28, 0x3E].contains(text.character(at: colon - 1))
+            else { return nil }
+            let offset = colon - line.range.location
+            let inCode = document.spans(inLineAt: line.index).contains { span in
+                switch span.kind {
+                case .code, .codeBlock, .fence: NSLocationInRange(offset, span.range)
+                default: false
+                }
+            }
+            return inCode ? nil : colon
+        }
+        return nil
+    }
+
     // MARK: Helpers
 
     private static func leadingWhitespaceEnd(_ line: NSString, from start: Int, limit: Int) -> Int {

@@ -124,11 +124,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func textDidChange(_ notification: Notification) {
         flushInvalidation()
         onTextChange?()
+        updateEmojiCompletion()
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
         flushInvalidation()
         updateRevealedLines()
+        updateEmojiCompletion()
     }
 
     public func undoManager(for view: NSTextView) -> UndoManager? { undo }
@@ -295,15 +297,83 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard !isRevealed(line), let box = spans.first(where: { if case .taskMarker = $0.kind { true } else { false } })
         else { return false }
         let boxRange = NSRange(location: line.range.location + box.range.location, length: box.range.length)
-        var hit = false
-        layoutManager.enumerateTextSegments(in: textRange(boxRange), type: .standard, options: []) { _, frame, _, _ in
-            let origin = textView.textContainerOrigin
-            hit = hit || frame.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: -3).contains(point)
-            return !hit
-        }
+        let origin = textView.textContainerOrigin
+        let hit =
+            containerRect(of: boxRange).map {
+                $0.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: -3).contains(point)
+            } ?? false
         guard hit else { return false }
         toggleTask(inLineAt: line.index)
         return true
+    }
+
+    // MARK: Emoji shortcodes
+
+    private lazy var emojiPanel: EmojiCompletionPanel = {
+        let panel = EmojiCompletionPanel()
+        panel.onPick = { [weak self] entry in self?.acceptEmoji(entry) }
+        return panel
+    }()
+    /// The `:query` being completed while suggestions are shown.
+    private var emojiQuery: NSRange?
+
+    /// Suggestions currently offered (empty when none are shown).
+    var emojiSuggestions: [EmojiShortcodes.Entry] { emojiQuery == nil ? [] : emojiPanel.entries }
+
+    /// Hides emoji suggestions, for example when the sheet hides.
+    public func dismissCompletion() {
+        guard emojiQuery != nil else { return }
+        emojiQuery = nil
+        emojiPanel.hide()
+    }
+
+    private func updateEmojiCompletion() {
+        let selection = textView.selectedRange()
+        guard textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(), textView.selectedRanges.count == 1,
+            selection.length == 0, let window = textView.window,
+            let found = EditCommands.shortcodeQuery(
+                text: storage.mutableString, document: document, caret: clamped(selection).location)
+        else { return dismissCompletion() }
+        let suggestions = EmojiShortcodes.suggestions(for: found.query)
+        guard !suggestions.isEmpty else { return dismissCompletion() }
+        emojiQuery = found.range
+        guard let anchor = screenRect(of: found.range) else { return dismissCompletion() }
+        emojiPanel.show(suggestions, near: anchor, parent: window)
+    }
+
+    /// Where `range` is on screen.
+    private func screenRect(of range: NSRange) -> NSRect? {
+        guard let bounds = containerRect(of: range), let window = textView.window else { return nil }
+        let origin = textView.textContainerOrigin
+        return window.convertToScreen(textView.convert(bounds.offsetBy(dx: origin.x, dy: origin.y), to: nil))
+    }
+
+    func handleCompletionCommand(_ selector: Selector) -> Bool {
+        guard emojiQuery != nil else { return false }
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)):
+            emojiPanel.moveSelection(by: -1)
+        case #selector(NSResponder.moveDown(_:)):
+            emojiPanel.moveSelection(by: 1)
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+            guard let entry = emojiPanel.selectedEntry else { return false }
+            acceptEmoji(entry)
+        case #selector(NSResponder.cancelOperation(_:)):
+            dismissCompletion()
+        default:
+            return false
+        }
+        return true
+    }
+
+    private func acceptEmoji(_ entry: EmojiShortcodes.Entry) {
+        guard let range = emojiQuery else { return }
+        dismissCompletion()
+        _ = run { _, _ in EditCommands.replacing(range, with: entry.emoji) }
+    }
+
+    func replaceCompletedShortcode() {
+        _ = run { EditCommands.completedShortcode(text: $0, document: document, caret: $1.location) }
     }
 
     // MARK: Code blocks
@@ -383,6 +453,31 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             }
         }
         return nil
+    }
+
+    /// The rectangle of a range on one visual line, in text container coordinates, from its layout fragment.
+    /// Lays out the viewport first: right after an edit, and for ranges laid out alone with `ensureLayout(for:)`,
+    /// a fragment can report its position as if it were the first one in the container.
+    func containerRect(of range: NSRange) -> CGRect? {
+        let start = textRange(NSRange(location: range.location, length: 0)).location
+        textView.layoutSubtreeIfNeeded()
+        layoutManager.textViewportLayoutController.layoutViewport()
+        guard let fragment = layoutManager.textLayoutFragment(for: start) else { return nil }
+        let paragraphStart = contentStorage.offset(
+            from: contentStorage.documentRange.location, to: fragment.rangeInElement.location)
+        let local = range.location - paragraphStart
+        guard
+            let line = fragment.textLineFragments.first(where: {
+                NSLocationInRange(local, $0.characterRange) || local == NSMaxRange($0.characterRange)
+            })
+        else { return nil }
+        let startX = line.locationForCharacter(at: local).x
+        let endX = line.locationForCharacter(at: min(local + range.length, NSMaxRange(line.characterRange))).x
+        let bounds = line.typographicBounds
+        let frame = fragment.layoutFragmentFrame
+        return CGRect(
+            x: frame.minX + bounds.minX + startX, y: frame.minY + bounds.minY, width: endX - startX,
+            height: bounds.height)
     }
 
     private func textRange(_ range: NSRange) -> NSTextRange {

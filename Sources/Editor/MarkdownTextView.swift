@@ -14,6 +14,18 @@ public final class MarkdownTextView: NSTextView {
 
     // MARK: Keys
 
+    public override func doCommand(by selector: Selector) {
+        // While emoji suggestions are shown, arrows, Return, Tab and Esc belong to them.
+        if editor?.handleCompletionCommand(selector) == true { return }
+        super.doCommand(by: selector)
+    }
+
+    public override func insertText(_ string: Any, replacementRange: NSRange) {
+        super.insertText(string, replacementRange: replacementRange)
+        let typed = (string as? String) ?? (string as? NSAttributedString)?.string
+        if typed == ":" { editor?.replaceCompletedShortcode() }
+    }
+
     public override func insertNewline(_ sender: Any?) {
         if editor?.handleNewline() != true { super.insertNewline(sender) }
     }
@@ -42,10 +54,19 @@ public final class MarkdownTextView: NSTextView {
         editor?.showsMarkdownSource.toggle()
     }
 
+    /// Opens the system Emoji & Symbols viewer for this text view. The viewer inserts into the active app, so the
+    /// app is activated for the moment; the sheet hides the app again when it closes.
+    @objc public func showEmojiPicker(_ sender: Any?) {
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(self)
+        NSApp.orderFrontCharacterPalette(sender)
+    }
+
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
         case #selector(toggleBold(_:)), #selector(toggleItalic(_:)), #selector(toggleStrikethrough(_:)),
-            #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)):
+            #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)), #selector(showEmojiPicker(_:)):
             return isEditable
         case #selector(toggleMarkdownSource(_:)):
             (item as? NSMenuItem)?.state = editor?.showsMarkdownSource == true ? .on : .off

@@ -257,10 +257,15 @@ import Testing
         _ = editor.textView.validateUserInterfaceItem(item)
         #expect(item.state == .on)
 
+        let emoji = NSMenuItem(
+            title: "Emoji", action: #selector(MarkdownTextView.showEmojiPicker(_:)), keyEquivalent: "")
+        #expect(editor.textView.validateUserInterfaceItem(emoji))
+
         editor.textView.isEditable = false
         let bold = NSMenuItem(title: "Bold", action: #selector(MarkdownTextView.toggleBold(_:)), keyEquivalent: "")
         #expect(
             !editor.textView.validateUserInterfaceItem(bold), "formatting is disabled while the note is not editable")
+        #expect(!editor.textView.validateUserInterfaceItem(emoji))
     }
 
     @Test func loadResetsUndoAndPutsTheCaretAtTheEnd() {

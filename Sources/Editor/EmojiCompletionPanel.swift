@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 <OWNER>
+
+import AppKit
+
+/// The list of emoji suggestions shown under a partial `:shortcode`. It never becomes key: the text view keeps
+/// the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
+final class EmojiCompletionPanel: NSPanel {
+    private final class Row: NSView {
+        let label: NSTextField
+        var onClick: (() -> Void)?
+        var isSelected = false {
+            didSet { updateColors() }
+        }
+
+        init(_ entry: EmojiShortcodes.Entry) {
+            label = NSTextField(labelWithString: "\(entry.emoji)  :\(entry.shortcode):")
+            super.init(frame: .zero)
+            wantsLayer = true
+            layer?.cornerRadius = 5
+            label.font = .systemFont(ofSize: 13)
+            label.lineBreakMode = .byTruncatingTail
+            label.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(label)
+            NSLayoutConstraint.activate([
+                heightAnchor.constraint(equalToConstant: Self.height),
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+                label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+                label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            ])
+            updateColors()
+        }
+
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        static let height: CGFloat = 24
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { onClick?() }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            updateColors()
+        }
+
+        private func updateColors() {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = isSelected ? NSColor.selectedContentBackgroundColor.cgColor : nil
+            }
+            label.textColor = isSelected ? .alternateSelectedControlTextColor : .labelColor
+        }
+    }
+
+    private let stack = NSStackView()
+    private var rows: [Row] = []
+    private(set) var entries: [EmojiShortcodes.Entry] = []
+    private(set) var selectedIndex = 0
+    var onPick: ((EmojiShortcodes.Entry) -> Void)?
+
+    static let width: CGFloat = 260
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 100),
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered, defer: true)
+        level = .popUpMenu
+        hasShadow = true
+        isOpaque = false
+        backgroundColor = .clear
+        hidesOnDeactivate = false
+
+        let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 100))
+        background.material = .menu
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 8
+        background.layer?.masksToBounds = true
+
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.setAccessibilityLabel("Emoji suggestions")
+        background.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: background.topAnchor),
+        ])
+        contentView = background
+    }
+
+    override var canBecomeKey: Bool { false }
+
+    /// Shows `entries` under (or, near the bottom of the screen, above) `anchor`, in screen coordinates.
+    func show(_ entries: [EmojiShortcodes.Entry], near anchor: NSRect, parent: NSWindow) {
+        if entries != self.entries {
+            self.entries = entries
+            for row in rows { row.removeFromSuperview() }
+            rows = entries.map { entry in
+                let row = Row(entry)
+                row.onClick = { [weak self] in self?.onPick?(entry) }
+                stack.addArrangedSubview(row)
+                row.widthAnchor.constraint(equalToConstant: Self.width - 8).isActive = true
+                return row
+            }
+            select(0)
+        }
+        let size = NSSize(width: Self.width, height: CGFloat(entries.count) * Row.height + 8)
+        var origin = NSPoint(x: anchor.minX, y: anchor.minY - size.height - 4)
+        if let screen = parent.screen, origin.y < screen.visibleFrame.minY {
+            origin.y = anchor.maxY + 4
+        }
+        setFrame(NSRect(origin: origin, size: size), display: true)
+        if self.parent !== parent {
+            self.parent?.removeChildWindow(self)
+            parent.addChildWindow(self, ordered: .above)
+        }
+        orderFront(nil)
+    }
+
+    func hide() {
+        parent?.removeChildWindow(self)
+        orderOut(nil)
+    }
+
+    var selectedEntry: EmojiShortcodes.Entry? {
+        entries.indices.contains(selectedIndex) ? entries[selectedIndex] : nil
+    }
+
+    func moveSelection(by delta: Int) {
+        guard !entries.isEmpty else { return }
+        select(min(max(selectedIndex + delta, 0), entries.count - 1))
+    }
+
+    private func select(_ index: Int) {
+        selectedIndex = index
+        for (position, row) in rows.enumerated() { row.isSelected = position == index }
+    }
+}

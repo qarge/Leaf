@@ -64,7 +64,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](do
   - `LeafCrashWriter` — helper executable used only by the crash tests.
   - `MarkdownEngine` — own incremental parser (`MarkdownDocument`), Foundation only. The supported dialect and deviations are listed in `docs/ARCHITECTURE.md#markdown-dialect-markdownengine`. Any change must keep the randomized incremental-vs-fresh equivalence test passing.
   - `Editor` — `MarkdownEditor`: a live-preview NSTextView on TextKit 2 (AppKit, default MainActor isolation). It mirrors storage edits into `MarkdownDocument` and styles for display only. See `docs/ARCHITECTURE.md#live-preview-editor-editor`.
-  - Stage 2 adds `Search` (system SQLite FTS5).
+  - `Search` — `SearchIndex` actor over the system SQLite FTS5 (trigram) index, a cache in `~/Library/Caches/Leaf`; Swift-side folding and fuzzy title matching. See `docs/ARCHITECTURE.md#search`.
 - `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings.
 - Minimum macOS is 15. Swift 6 language mode with strict concurrency.
 
@@ -94,7 +94,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because ⇧⌘Space already shows the last note.
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
   - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
-  - Next (Stage 2): the ⌘P quick switcher and full-text search (`Search` module, system SQLite FTS5).
+  - ⌘P search done (2026-09-17): `Search` module, `QuickOpenView` mode in the sheet.
+  - Next (Stage 2): window transparency and vibrancy, built-in fonts, light/dark/system themes (roadmap order in README).
   - Planned (owner's request): a welcome screen on first launch with a short tour and shortcut setup.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.

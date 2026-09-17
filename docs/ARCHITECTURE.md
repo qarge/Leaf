@@ -18,10 +18,12 @@ Sources/
   LeafCrashWriter/     helper executable for crash tests (not shipped)
   MarkdownEngine/      incremental Markdown parser: MarkdownDocument, BlockParser, InlineParser
   Editor/              live-preview editor: MarkdownEditor, MarkdownTextView, EditCommands, ParagraphStyler, DecoratedLayoutFragment
+  Search/              search index: SearchIndex (SQLite FTS5), Folding, FuzzyMatch
 Tests/
   LeafCoreTests/       Swift Testing suites
   MarkdownEngineTests/ block, inline, incremental-equivalence and performance tests
   EditorTests/         styling, reveal, parser mirroring under random edits with undo, performance
+  SearchTests/         folding, fuzzy titles, index sync and queries, performance on 2,000 notes
 project.yml            XcodeGen spec for the app and UI tests (Leaf.xcodeproj is generated, not committed)
 App/                   macOS app target: AppKit shell, sheet panel, hotkeys, menu bar, settings, localization
 UITests/               XCUITest end-to-end tests
@@ -35,9 +37,9 @@ Stage 2 adds these package targets:
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
 | `Editor` (done for Stage 2) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
-| `Search` | SQLite FTS5 (trigram) index and fuzzy matching for ⌘P | LeafCore, MarkdownEngine |
+| `Search` (done) | SQLite FTS5 (trigram) index and fuzzy title matching for ⌘P (ADR-0006) | LeafCore, system `libsqlite3` |
 
-The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore, MarkdownEngine`. Package targets never import the app.
+The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore`. Package targets never import the app.
 
 ## Markdown dialect (MarkdownEngine)
 
@@ -187,6 +189,21 @@ Stage 3 adds a three-way merge.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
+## Search
+
+- **Index.** `SearchIndex` is an actor over the system SQLite (ADR-0006) at `~/Library/Caches/Leaf/search.sqlite`. It is a cache: a missing, damaged or older-schema file is replaced and rebuilt.
+  - `files` holds path, modification date, size, title and body (frontmatter removed) per note; the FTS5 table `note_text` (trigram tokenizer, same rowid) holds the folded body.
+  - `sync(folder:)` runs when a notes folder opens: files whose date or size changed are read again, missing ones are dropped. Size matters because pinning keeps the date.
+  - `update(_:)` takes the URLs FolderWatcher reports, which include Leaf's own saves. Paths are stored as `folder/name`, since FSEvents reports `/private/var/…` where the folder may read `/var/…`. An event for the folder itself resyncs it.
+- **Folding.** Before indexing and querying, text is lowercased and stripped of diacritics and width (`ё` → `е`, `é` → `e`), except `й`, which stays a letter of its own.
+- **Queries** (`results(for:)`, up to 50):
+  - an empty query lists every note, newest first;
+  - otherwise, titles that fuzzy-match come first (`FuzzyMatch`: the query as one piece, best at a word start, else its letters in order);
+  - then notes whose text contains every word of the query, newest first. Words of 3+ characters go through `MATCH`; shorter ones are checked on the rows, and when every word is indexed the query has a `LIMIT`.
+  - For text matches, a snippet from the matching paragraph and the match ranges are computed in Swift against the original text (`NSString` search with the same folding options).
+  - 2,000 notes: first sync about 0.8 s, resync about 40 ms, a query at most about 16 ms (release build, M1 Pro).
+- **UI.** ⌘P (File → Search Notes…) shows `QuickOpenView` as another mode of the sheet: a glass search field and result rows with highlighted matches. ↑/↓ choose, Return or a click opens, Esc returns to the editor or the gallery. A note found by its text opens with the first match selected; a note found by its title opens with the caret where it was left. Results refresh when the index changes while search is showing.
+
 ## The sheet window
 
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
@@ -205,7 +222,8 @@ Stage 3 adds a three-way merge.
 | Layer | Tool | Notable tests |
 |---|---|---|
 | LeafCore | Swift Testing (`swift test`) | frontmatter round-trips byte for byte (emoji, Cyrillic, CRLF, BOM); **SIGKILL crash test** with a real writer process; journal recovery; read-only folder; concurrent saves; external writes during saves |
-| App | XCUITest (`xcodebuild test`) | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left |
+| Search | Swift Testing | folding (ё, й, emoji), fuzzy title ranges, sync and updates from disk, damaged index rebuilt, 2,000-note performance |
+| App | XCUITest (`xcodebuild test`) | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left; ⌘P finds a note by its text and opens it with the match selected |
 | Manual | checklist in the stage report | real global hotkey over a full-screen app and on another Space |
 
 XCUITest cannot reliably press a Carbon global hotkey, so the UI tests trigger the same action from the menu bar.

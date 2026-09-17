@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Search with ⌘P (File → Search Notes…) inside the sheet.
+  - Finds notes by title (letters in order are enough, like "mtng" for "Meeting notes") and by any part of their text, ignoring case and accents: "елка" finds "Ёлка", "cafe" finds "Café".
+  - Shows where the text matched, with the match highlighted. Opening a note found by its text selects the match.
+  - An empty search lists all notes, newest first. The index lives in `~/Library/Caches/Leaf` and is rebuilt from the notes whenever needed.
 - All Notes gallery inside the sheet: press ⌃⌥G from anywhere (configurable) or ⌘O in the sheet.
   - Notes appear as tiles or as a list, with title, preview and date. Pinned notes stay on top.
   - The round sort button next to the layout switch opens a *Sort by* menu: date modified, date created or title. The gear on the right opens Settings.

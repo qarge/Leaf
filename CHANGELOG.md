@@ -26,8 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Trash: deleting a note (right-click → Move to Trash, ⌘⌫ in the gallery, or File → Move Note to Trash) moves it into a hidden `.trash` folder inside your notes folder, so it syncs with them. The gallery's Show menu lists the trash; Put Back restores a note, and Delete Immediately or Empty Trash remove notes for good after asking. Notes older than 30 days in the trash are deleted automatically.
 - Version history: Leaf keeps a version of each note every few minutes while you write, and one before anything replaces its text. ⌥⌘H (or the clock button over the note) lists them; Restore brings one back, and ⌘Z undoes that. Versions stay on this Mac, compressed, and older ones are thinned out.
-- Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's archive button shows archived notes; right-click one to move it back. Notes can also be archived from the gallery.
+- Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's Show menu lists archived notes; right-click one to move it back. Notes can also be archived from the gallery.
 - A keyboard cheat sheet: ⌘/ (Help → Keyboard Shortcuts, or "All Shortcuts…" in Settings) shows every shortcut, grouped and drawn as keys. Global shortcuts appear as you recorded them.
 - A welcome screen on first launch: what Leaf does, the shortcuts (changeable right there) and the keys that work inside the sheet.
 - Find inside a note: ⌘F opens a small bar over the text, every match is highlighted and the current one stands out. ⌘G and ⇧⌘G (or Return and the arrows in the bar) step through them, Esc closes it. Case and accents are ignored, so "cafe" finds "Café".

@@ -174,7 +174,14 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - ⌘E (File → Archive Note) moves the note in the sheet into `Archive/` inside the notes folder, named `<name> YYYY-MM-DD.md` (a ` 2` suffix on a clash), and starts a new note. The note is saved and renamed first; a note with nothing saved has nothing to archive (a beep).
 - `NoteStore.archive(_:)` and `unarchive(_:)` move the file as it is, byte for byte, with the same coordinated move as a rename (`coordinatedMove`). Unarchiving names the file after its title again.
 - `renameToMatchTitle` only renames notes in the notes folder, so archived notes keep their dated names even when edited.
-- The gallery's archive button switches to the archived notes (`summaries(in: archiveFolder)`); their context menu offers "Move Back to Notes". The gallery always opens on the notes. Search (⌘P) covers the notes folder only.
+- The gallery's "Show" menu switches between the notes, the archive and the trash (`summaries(in:)`); archived notes offer "Move Back to Notes". The gallery always opens on the notes. Search (⌘P) covers the notes folder only.
+
+### Trash
+- Deleting a note (gallery context menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash.
+- Put Back moves it into the notes folder under its title. Notes in the trash are not opened for editing.
+- `deleteForever` refuses anything outside `.trash`: no code path deletes a note for good without passing through the trash. Delete Immediately and Empty Trash ask first, in a card inside the sheet.
+- When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
+- Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
 ### Recovery on launch
 Entries left in the journal are replayed:

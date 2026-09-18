@@ -51,6 +51,9 @@ public actor NoteStore {
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
+    /// Archived notes live here, inside the notes folder, so they travel with it.
+    public nonisolated var archiveFolder: URL { folder.appending(path: "Archive", directoryHint: .isDirectory) }
+
     public init(folder: URL, recoveryFolder: URL) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
@@ -126,8 +129,9 @@ public actor NoteStore {
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
-    /// never while the user is typing.
+    /// never while the user is typing. Archived notes keep their dated name.
     public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
+        guard Self.isSameFolder(note.url.deletingLastPathComponent(), folder) else { return note }
         let created = note.created ?? Date()
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: note.body), created: created, untitledPrefix: untitledPrefix)
@@ -140,22 +144,33 @@ public actor NoteStore {
             urls[note.id] = target
             return note
         }
-        var coordinationError: NSError?
-        var moveError: Error?
-        let coordinator = NSFileCoordinator()
-        coordinator.coordinate(
-            writingItemAt: note.url, options: .forMoving, writingItemAt: target, options: .forReplacing,
-            error: &coordinationError
-        ) { source, destination in
-            do {
-                try FileManager.default.moveItem(at: source, to: destination)
-                coordinator.item(at: source, didMoveTo: destination)
-            } catch { moveError = error }
-        }
-        if let error = coordinationError ?? moveError { throw error }
+        try coordinatedMove(note.url, to: target)
         note.url = target
         urls[note.id] = target
         return note
+    }
+
+    /// Moves a saved note into the Archive folder, its name stamped with the day: "Groceries 2026-09-18.md".
+    /// The file moves as it is, byte for byte.
+    public func archive(_ note: Note, now: Date = Date()) throws -> URL {
+        let source = urls[note.id] ?? note.url
+        try FileManager.default.createDirectory(at: archiveFolder, withIntermediateDirectories: true)
+        let name = NoteNaming.archivedFileName(for: source, date: now)
+        let target = NoteNaming.availableURL(for: name, in: archiveFolder)
+        try coordinatedMove(source, to: target)
+        urls[note.id] = target
+        return target
+    }
+
+    /// Moves an archived note back to the notes folder, named after its title again.
+    public func unarchive(_ url: URL, untitledPrefix: String) throws -> URL {
+        let note = try open(url)
+        let name = NoteNaming.fileName(
+            title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
+        let target = NoteNaming.availableURL(for: name, in: folder)
+        try coordinatedMove(url, to: target)
+        urls[note.id] = target
+        return target
     }
 
     /// The note as it is now on disk, if the file changed since we last read or wrote it.
@@ -174,11 +189,11 @@ public actor NoteStore {
         return Note(id: note.id, url: note.url, text: text)
     }
 
-    /// Summaries of the notes in the notes folder (not in subfolders or hidden files), unsorted.
-    // ponytail: reads every file each time; the Stage 2 search index will serve this for large folders.
-    public func summaries() -> [NoteSummary] {
+    /// Summaries of the notes in `folder` (the notes folder unless given; not subfolders or hidden files), unsorted.
+    // ponytail: reads every file each time; the search index could serve this for large folders.
+    public func summaries(in folder: URL? = nil) -> [NoteSummary] {
         let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
-        return Self.noteFiles(in: folder, prefetching: keys).compactMap { url in
+        return Self.noteFiles(in: folder ?? self.folder, prefetching: keys).compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)), let data = try? Data(contentsOf: url)
             else { return nil }
             let modified = values.contentModificationDate ?? Date()
@@ -371,6 +386,27 @@ public actor NoteStore {
         }
         if let coordinationError { throw coordinationError }
         return try result.get()
+    }
+
+    private func coordinatedMove(_ source: URL, to target: URL) throws {
+        var coordinationError: NSError?
+        var moveError: Error?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(
+            writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing,
+            error: &coordinationError
+        ) { source, destination in
+            do {
+                try FileManager.default.moveItem(at: source, to: destination)
+                coordinator.item(at: source, didMoveTo: destination)
+            } catch { moveError = error }
+        }
+        if let error = coordinationError ?? moveError { throw error }
+    }
+
+    /// Whether two folder URLs name the same folder, however their paths are spelled (/var vs /private/var).
+    private static func isSameFolder(_ a: URL, _ b: URL) -> Bool {
+        a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     private func coordinatedWrite(_ url: URL, _ body: (URL) throws -> Void) throws {

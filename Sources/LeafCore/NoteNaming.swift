@@ -58,6 +58,17 @@ public enum NoteNaming {
         return availableURL(for: base + suffix + ".md", in: url.deletingLastPathComponent())
     }
 
+    /// The name of `url` once archived on `date`: "Groceries 2026-09-18.md".
+    static func archivedFileName(for url: URL, date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let suffix = " " + formatter.string(from: date)
+        let base = truncated(
+            url.deletingPathExtension().lastPathComponent, toBytes: maxBaseNameBytes - suffix.utf8.count)
+        return base + suffix + ".md"
+    }
+
     /// Whether `url` is already the right file for `fileName`, allowing for a collision suffix.
     static func matches(_ url: URL, fileName: String) -> Bool {
         let current = url.deletingPathExtension().lastPathComponent

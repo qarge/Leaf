@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- A new look: coloured icons in Settings and the cheat sheet, a mint-to-teal accent for selections and the main buttons, and larger, stronger text everywhere.
+- The welcome screen is a tour in six steps over a moving colour gradient, with Back, Next and Skip; it no longer scrolls.
+- Every screen of the sheet starts with a slightly translucent strip of buttons, ruled off from the content. The strip moves the window; the text starts below it. The blurred strip over notes is gone.
+- The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
+
+### Fixed
+- The sort menu no longer stays open when the gallery comes back after a new note.
 - The round buttons sit at the very top of the sheet, over a blurred strip that fades into the note.
 - Buttons dim under the pointer and dim further while pressed, instead of shrinking, and they show the arrow cursor over the text.
 - The find bar has ‹ › arrows without discs and the match counter next to them.
@@ -19,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- A keyboard cheat sheet: ⌘/ (Help → Keyboard Shortcuts, or "All Shortcuts…" in Settings) shows every shortcut, grouped and drawn as keys. Global shortcuts appear as you recorded them.
 - A welcome screen on first launch: what Leaf does, the shortcuts (changeable right there) and the keys that work inside the sheet.
 - Find inside a note: ⌘F opens a small bar over the text, every match is highlighted and the current one stands out. ⌘G and ⇧⌘G (or Return and the arrows in the bar) step through them, Esc closes it. Case and accents are ignored, so "cafe" finds "Café".
 - A shortcut (⌃⌥M by default) that fills the screen's working area with the sheet, and restores its previous size when pressed again.

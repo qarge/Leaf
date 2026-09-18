@@ -38,7 +38,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 
 ### Stage 2: MVP
 - [x] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
-- [ ] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
+- [x] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
 - [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
 - [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
 - [x] ⌘P quick switcher and full-text search

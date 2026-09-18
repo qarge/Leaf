@@ -137,6 +137,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
         // Opening another app takes the user there, so the sheet steps aside.
+        gallery.onToggleArchive = { [weak self] in Task { await self?.reloadGallery() } }
+        gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
+        gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onShowInFinder = { [weak self] summary in
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             self?.hide()
@@ -178,6 +181,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             return
         }
         await flush(renaming: true)
+        gallery.showsArchive = false  // the gallery always opens on the notes, not the archive
         await reloadGallery(selecting: note?.url)
         present(.gallery)
     }
@@ -523,7 +527,51 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func reloadGallery(selecting url: URL? = nil) async {
         guard let store else { return }
-        gallery.update(await store.summaries(), selecting: url)
+        gallery.update(await store.summaries(in: gallery.showsArchive ? store.archiveFolder : nil), selecting: url)
+    }
+
+    // MARK: Archive
+
+    /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
+    /// has nothing to archive.
+    func archiveNote() async {
+        guard let store else { return }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),
+            !editor.text.allSatisfy(\.isWhitespace)
+        else { return NSSound.beep() }
+        do {
+            _ = try await store.archive(current)
+            display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+        } catch {
+            reportSaveError(error)
+        }
+    }
+
+    /// Archives a note from the gallery; the gallery stays on screen.
+    private func archive(_ summary: NoteSummary) async {
+        guard let store else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            return await archiveNote()
+        }
+        do {
+            _ = try await store.archive(try await store.open(summary.url))
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    private func unarchive(_ summary: NoteSummary) async {
+        guard let store else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path { await flush() }
+        do {
+            _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
     }
 
     private func lastNote(in store: NoteStore) async throws -> Note {

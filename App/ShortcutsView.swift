@@ -52,7 +52,8 @@ struct ShortcutsView: View {
             Group(
                 title: "Notes", icon: "note.text", colors: [.cyan, .blue],
                 items: [
-                    ("⌘N", "New note"), ("⌘O", "All notes"), ("⌘P", "Search notes"), ("⌘,", "Settings"),
+                    ("⌘N", "New note"), ("⌘O", "All notes"), ("⌘P", "Search notes"), ("⌘E", "Archive the note"),
+                    ("⌘,", "Settings"),
                     ("Esc", "Hide the sheet"),
                 ]),
             Group(

@@ -101,12 +101,52 @@
         }
       }
     },
+    "Archive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архив"
+          }
+        }
+      }
+    },
+    "Archive Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить в архив"
+          }
+        }
+      }
+    },
+    "Archive the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить заметку в архив"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Назад"
+          }
+        }
+      }
+    },
+    "Back to Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад к заметкам"
           }
         }
       }
@@ -621,6 +661,16 @@
         }
       }
     },
+    "Move Back to Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть в заметки"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "ru": {
@@ -747,6 +797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc — и лист уйдёт."
+          }
+        }
+      }
+    },
+    "Press ⌘E in a note to archive it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите ⌘E в заметке, чтобы отправить её в архив."
           }
         }
       }
@@ -1007,6 +1067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Текст"
+          }
+        }
+      }
+    },
+    "The archive is empty": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архив пуст"
           }
         }
       }

@@ -160,6 +160,24 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testCommandEArchivesTheNoteAndStartsANewOne() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Groceries\nmilk")
+        editor.typeKey("e", modifierFlags: .command)
+
+        let archive = folder.appending(path: "notes/Archive")
+        XCTAssertTrue(
+            waitUntil {
+                ((try? FileManager.default.contentsOfDirectory(atPath: archive.path)) ?? [])
+                    .contains { $0.hasPrefix("Groceries ") && $0.hasSuffix(".md") }
+            }, "the note moves to Archive with the date in its name")
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "the sheet starts a new note")
+        XCTAssertEqual(noteNames(), [], "nothing is left in the notes folder")
+        app.terminate()
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))

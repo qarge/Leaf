@@ -13,6 +13,8 @@ final class GalleryModel {
     }
 
     var notes: [NoteSummary] = []
+    /// Shows the notes in the Archive folder instead of the others.
+    var showsArchive = false
     var selection: URL?
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
@@ -32,6 +34,9 @@ final class GalleryModel {
     @ObservationIgnored var onHide: () -> Void = {}
     @ObservationIgnored var onShowSettings: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onToggleArchive: () -> Void = {}
+    @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
 
     var sortedNotes: [NoteSummary] { sortOrder.sorted(notes) }
 
@@ -127,6 +132,17 @@ struct GalleryView: View {
             } action: {
                 sortButtonFrame = $0
             }
+            GlassIconButton(
+                systemImage: model.showsArchive ? "archivebox.fill" : "archivebox",
+                label: model.showsArchive ? "Back to Notes" : "Archive"
+            ) {
+                model.showsArchive.toggle()
+                model.onToggleArchive()
+            }
+            .accessibilityIdentifier("archiveButton")
+            if model.showsArchive {
+                Text("Archive").font(.leafTitle)
+            }
             Spacer()
             GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
                 .accessibilityIdentifier("settingsButton")
@@ -174,9 +190,15 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
-            Text("No notes yet").font(.leafTitle)
-            Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
+            if model.showsArchive {
+                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
+                Text("The archive is empty").font(.leafTitle)
+                Text("Press ⌘E in a note to archive it.").font(.leafBody).foregroundStyle(Look.muted)
+            } else {
+                IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
+                Text("No notes yet").font(.leafTitle)
+                Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -207,10 +229,11 @@ private struct NoteItem: ViewModifier {
                 model.onOpen(note)
             }
             .contextMenu {
-                if note.pinned {
-                    Button("Unpin") { model.onTogglePin(note) }
+                if model.showsArchive {
+                    Button("Move Back to Notes") { model.onUnarchive(note) }
                 } else {
-                    Button("Pin") { model.onTogglePin(note) }
+                    Button(note.pinned ? "Unpin" : "Pin") { model.onTogglePin(note) }
+                    Button("Archive") { model.onArchive(note) }
                 }
                 Button("Show in Finder") { model.onShowInFinder(note) }
             }

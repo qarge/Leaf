@@ -204,6 +204,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleGallery() }
     }
 
+    @objc private func archiveNote() {
+        Task { await sheet.archiveNote() }
+    }
+
     @objc private func showShortcuts() {
         sheet.toggleShortcuts()
     }
@@ -326,6 +330,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fileMenu.addItem(
             withTitle: String(localized: "Search Notes…"), action: #selector(searchNotes), keyEquivalent: "p"
         ).target = self
+        fileMenu.addItem(.separator())
+        fileMenu.addItem(
+            withTitle: String(localized: "Archive Note"), action: #selector(archiveNote), keyEquivalent: "e"
+        )
+        .target = self
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
         helpMenu.addItem(

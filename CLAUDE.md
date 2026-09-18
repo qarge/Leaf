@@ -81,7 +81,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - the sheet over a full-screen app and on another Space;
   - a notes folder in iCloud Drive;
   - the emoji picker, IME and VoiceOver inside the non-activating panel.
-- **Stage 2 (MVP): in progress.**
+- **Stage 2 (MVP): done** (2026-09-18). The Stage 1 manual checks above are still open.
   - The TextKit 2 spike passed on 2026-09-17: [report](docs/spikes/0001-textkit2.md), [ADR-0011](docs/adr/0011-live-preview-rendering.md).
   - `MarkdownEngine` done (2026-09-17).
   - `Editor` rendering is in the sheet (2026-09-17): styles, decorations, reveal on the caret line, checkbox clicks, ⌘-click links, source mode.
@@ -101,8 +101,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Sheet refinements done (2026-09-18): flat sort menu inside the sheet, back-to-gallery button in the editor, no traffic lights, maximize shortcut (⌃⌥M), hover and press feedback everywhere, draggable view switch, ⌘⌫ removes the line break on an empty line.
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
   - Archive done (2026-09-18): ⌘E moves the note into `Archive/` as `<name> YYYY-MM-DD.md` (`NoteStore.archive`/`unarchive`), archive view in the gallery. The owner chose a folder over a frontmatter flag.
-  - Stage 2 roadmap items are all done. Still open before closing the stage: the manual checks listed under Stage 1, then the stage report.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
+- **Stage 3: in progress.** Order, data first: version history → trash → three-way merge of external edits → outline panel and word count → find and replace with regular expressions → tags and wiki links → export → tables and images → fonts.
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.
 - **Editor rules from the spike:**

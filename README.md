@@ -2,7 +2,7 @@
 
 A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
 
-> **Status:** early development. Stage 1 (foundation) is done. Stage 2 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes, a gallery of all notes and ⌘P search.
+> **Status:** early development. Stages 1 (foundation) and 2 (MVP) are done; Stage 3 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes, a gallery of all notes and ⌘P search.
 
 <!-- Screenshots are added once the live editor lands (Stage 2):
 ![The Leaf sheet over a full-screen app](docs/images/sheet.png)

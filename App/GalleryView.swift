@@ -12,9 +12,22 @@ final class GalleryModel {
         case list
     }
 
+    /// Which notes the gallery shows: the notes folder, its Archive or its trash.
+    enum Source: Hashable {
+        case notes
+        case archive
+        case trash
+    }
+
+    /// Something about to be deleted for good, waiting for the owner's yes.
+    enum Confirmation {
+        case deleteForever(NoteSummary)
+        case emptyTrash
+    }
+
     var notes: [NoteSummary] = []
-    /// Shows the notes in the Archive folder instead of the others.
-    var showsArchive = false
+    var source = Source.notes
+    var confirmation: Confirmation?
     var selection: URL?
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
@@ -34,9 +47,13 @@ final class GalleryModel {
     @ObservationIgnored var onHide: () -> Void = {}
     @ObservationIgnored var onShowSettings: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onToggleArchive: () -> Void = {}
+    @ObservationIgnored var onSourceChange: () -> Void = {}
     @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onPutBack: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onDeleteForever: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onEmptyTrash: () -> Void = {}
 
     var sortedNotes: [NoteSummary] { sortOrder.sorted(notes) }
 
@@ -55,16 +72,24 @@ final class GalleryModel {
         selection = sorted[min(max(index + step, 0), sorted.count - 1)].url
     }
 
+    var selectedNote: NoteSummary? { sortedNotes.first { $0.url == selection } }
+
+    /// Opens the selected note. Notes in the trash are only looked at; Put Back makes them notes again.
     func openSelection() {
-        if let note = sortedNotes.first(where: { $0.url == selection }) { onOpen(note) }
+        if source != .trash, let note = selectedNote { onOpen(note) }
     }
 }
 
 struct GalleryView: View {
     @Bindable var model: GalleryModel
     @FocusState private var focused: Bool
-    @State private var showingSortMenu = false
-    @State private var sortButtonFrame = CGRect.zero
+    private enum Menu {
+        case sort
+        case source
+    }
+
+    @State private var openMenu: Menu?
+    @State private var menuAnchors: [Menu: CGRect] = [:]
 
     private let tileWidth: CGFloat = 160
     private let spacing: CGFloat = 12
@@ -91,7 +116,8 @@ struct GalleryView: View {
                     }
                 }
             }
-            if showingSortMenu { sortMenu }
+            if let openMenu { menu(openMenu) }
+            if let confirmation = model.confirmation { confirmationCard(confirmation) }
         }
         .coordinateSpace(.named("gallery"))
         .focusable()
@@ -100,7 +126,17 @@ struct GalleryView: View {
         .onAppear { focused = true }
         .onChange(of: model.focusRequest) {
             focused = true
-            showingSortMenu = false  // a menu left open before the sheet moved on does not come back with it
+            openMenu = nil  // a menu left open before the sheet moved on does not come back with it
+            model.confirmation = nil
+        }
+        .onKeyPress(keys: [.delete], phases: .down) { press in
+            guard press.modifiers.contains(.command), let note = model.selectedNote else { return .ignored }
+            if model.source == .trash {
+                model.confirmation = .deleteForever(note)
+            } else {
+                model.onTrash(note)
+            }
+            return .handled
         }
         .onKeyPress(.leftArrow) { move(-1, inList: 0) }
         .onKeyPress(.rightArrow) { move(1, inList: 0) }
@@ -123,46 +159,106 @@ struct GalleryView: View {
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
-            GlassIconButton(systemImage: "arrow.up.arrow.down", label: "Sort by") {
-                showingSortMenu.toggle()
-            }
-            .accessibilityIdentifier("sortButton")
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .named("gallery"))
-            } action: {
-                sortButtonFrame = $0
-            }
-            GlassIconButton(
-                systemImage: model.showsArchive ? "archivebox.fill" : "archivebox",
-                label: model.showsArchive ? "Back to Notes" : "Archive"
-            ) {
-                model.showsArchive.toggle()
-                model.onToggleArchive()
-            }
-            .accessibilityIdentifier("archiveButton")
-            if model.showsArchive {
-                Text("Archive").font(.leafTitle)
+            menuButton(.sort, systemImage: "arrow.up.arrow.down", label: "Sort by")
+                .accessibilityIdentifier("sortButton")
+            menuButton(.source, systemImage: sourceIcon, label: "Show")
+                .accessibilityIdentifier("sourceButton")
+            switch model.source {
+            case .notes: EmptyView()
+            case .archive: Text("Archive").font(.leafTitle)
+            case .trash: Text("Trash").font(.leafTitle)
             }
             Spacer()
+            if model.source == .trash, !model.notes.isEmpty {
+                GlassTextButton(title: "Empty Trash") { model.confirmation = .emptyTrash }
+                    .accessibilityIdentifier("emptyTrashButton")
+            }
             GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
                 .accessibilityIdentifier("settingsButton")
         }
     }
 
-    /// The sort menu: a plain panel under the button, drawn inside the sheet.
-    private var sortMenu: some View {
-        ZStack(alignment: .topLeading) {
+    private var sourceIcon: String {
+        switch model.source {
+        case .notes: "tray.full"
+        case .archive: "archivebox"
+        case .trash: "trash"
+        }
+    }
+
+    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
+        GlassIconButton(systemImage: systemImage, label: label) { openMenu = openMenu == menu ? nil : menu }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("gallery"))
+            } action: {
+                menuAnchors[menu] = $0
+            }
+    }
+
+    /// A menu: a plain panel under its button, drawn inside the sheet, closed by a click anywhere else.
+    private func menu(_ menu: Menu) -> some View {
+        let anchor = menuAnchors[menu] ?? .zero
+        return ZStack(alignment: .topLeading) {
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture { showingSortMenu = false }
-            ChoiceMenu(
-                title: "Sort by",
-                choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
-                selection: $model.sortOrder
-            ) { showingSortMenu = false }
+                .onTapGesture { openMenu = nil }
+            Group {
+                switch menu {
+                case .sort:
+                    ChoiceMenu(
+                        title: "Sort by",
+                        choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
+                        selection: $model.sortOrder
+                    ) { openMenu = nil }
+                case .source:
+                    ChoiceMenu(
+                        title: "Show",
+                        choices: [(.notes, "Notes"), (.archive, "Archive"), (.trash, "Trash")],
+                        selection: Binding(
+                            get: { model.source },
+                            set: {
+                                model.source = $0
+                                model.onSourceChange()
+                            })
+                    ) { openMenu = nil }
+                }
+            }
             .glassSurface(in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-            .offset(x: sortButtonFrame.minX, y: sortButtonFrame.maxY + 6)
+            .offset(x: anchor.minX, y: anchor.maxY + 6)
+        }
+    }
+
+    /// Asks before anything is deleted for good.
+    private func confirmationCard(_ confirmation: GalleryModel.Confirmation) -> some View {
+        let (title, action): (LocalizedStringKey, () -> Void) =
+            switch confirmation {
+            case .deleteForever(let note): ("Delete this note forever?", { model.onDeleteForever(note) })
+            case .emptyTrash: ("Delete everything in the trash forever?", model.onEmptyTrash)
+            }
+        return ZStack {
+            Color.black.opacity(0.18)
+                .contentShape(Rectangle())
+                .onTapGesture { model.confirmation = nil }
+            VStack(spacing: 12) {
+                IconTile(systemImage: "trash.fill", colors: [.red, .pink], size: 40)
+                Text(title).font(.leafTitle).multilineTextAlignment(.center)
+                Text("This can't be undone.").font(.leafBody).foregroundStyle(Look.muted)
+                HStack(spacing: 10) {
+                    GlassTextButton(title: "Cancel") { model.confirmation = nil }
+                        .keyboardShortcut(.cancelAction)
+                    GlassTextButton(title: "Delete", role: .destructive) {
+                        model.confirmation = nil
+                        action()
+                    }
+                    .accessibilityIdentifier("confirmDeleteButton")
+                }
+                .padding(.top, 4)
+            }
+            .padding(22)
+            .frame(maxWidth: 320)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
+            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
         }
     }
 
@@ -190,14 +286,19 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            if model.showsArchive {
-                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
-                Text("The archive is empty").font(.leafTitle)
-                Text("Press ⌘E in a note to archive it.").font(.leafBody).foregroundStyle(Look.muted)
-            } else {
+            switch model.source {
+            case .notes:
                 IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
                 Text("No notes yet").font(.leafTitle)
                 Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
+            case .archive:
+                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
+                Text("The archive is empty").font(.leafTitle)
+                Text("Press ⌘E in a note to archive it.").font(.leafBody).foregroundStyle(Look.muted)
+            case .trash:
+                IconTile(systemImage: "trash.fill", colors: [.gray, .secondary], size: 44)
+                Text("The trash is empty").font(.leafTitle)
+                Text("Deleted notes wait here for 30 days.").font(.leafBody).foregroundStyle(Look.muted)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -226,16 +327,23 @@ private struct NoteItem: ViewModifier {
             .contentShape(Rectangle())
             .onTapGesture {
                 model.selection = note.url
-                model.onOpen(note)
+                model.openSelection()
             }
             .contextMenu {
-                if model.showsArchive {
-                    Button("Move Back to Notes") { model.onUnarchive(note) }
-                } else {
+                switch model.source {
+                case .notes:
                     Button(note.pinned ? "Unpin" : "Pin") { model.onTogglePin(note) }
                     Button("Archive") { model.onArchive(note) }
+                    Button("Move to Trash") { model.onTrash(note) }
+                    Button("Show in Finder") { model.onShowInFinder(note) }
+                case .archive:
+                    Button("Move Back to Notes") { model.onUnarchive(note) }
+                    Button("Move to Trash") { model.onTrash(note) }
+                    Button("Show in Finder") { model.onShowInFinder(note) }
+                case .trash:
+                    Button("Put Back") { model.onPutBack(note) }
+                    Button("Delete Immediately…") { model.confirmation = .deleteForever(note) }
                 }
-                Button("Show in Finder") { model.onShowInFinder(note) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)

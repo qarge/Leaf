@@ -127,17 +127,25 @@ struct GlassIconButton: View {
 struct GlassTextButton: View {
     let title: LocalizedStringKey
     var prominent = false
+    var role: ButtonRole?
     let action: () -> Void
+
+    private var filled: Bool { prominent || role == .destructive }
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.leafBody.weight(.semibold))
-                .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .padding(.horizontal, prominent ? 22 : 14)
-                .padding(.vertical, prominent ? 9 : 6)
+                .foregroundStyle(filled ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .padding(.horizontal, filled ? 22 : 14)
+                .padding(.vertical, filled ? 9 : 6)
                 .background {
-                    if prominent { Capsule().fill(Look.brand) }
+                    if role == .destructive {
+                        Capsule().fill(
+                            LinearGradient(colors: [.red, .pink], startPoint: .leading, endPoint: .trailing))
+                    } else if prominent {
+                        Capsule().fill(Look.brand)
+                    }
                 }
                 .contentShape(Capsule())
         }

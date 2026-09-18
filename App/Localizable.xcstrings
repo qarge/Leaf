@@ -301,12 +301,62 @@
         }
       }
     },
+    "Delete": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Delete Immediately…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сразу…"
+          }
+        }
+      }
+    },
+    "Delete everything in the trash forever?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить всё из корзины навсегда?"
+          }
+        }
+      }
+    },
+    "Delete this note forever?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить эту заметку навсегда?"
+          }
+        }
+      }
+    },
     "Delete to the start of the line": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить до начала строки"
+          }
+        }
+      }
+    },
+    "Deleted notes wait here for 30 days.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалённые заметки хранятся здесь 30 дней."
           }
         }
       }
@@ -327,6 +377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Эмодзи и символы"
+          }
+        }
+      }
+    },
+    "Empty Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить корзину"
           }
         }
       }
@@ -681,6 +741,26 @@
         }
       }
     },
+    "Move Note to Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить заметку в корзину"
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в корзину"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "ru": {
@@ -841,6 +921,16 @@
         }
       }
     },
+    "Put Back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть"
+          }
+        }
+      }
+    },
     "Quit Anyway": {
       "localizations": {
         "ru": {
@@ -967,6 +1057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сочетания, которые работают везде"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать"
           }
         }
       }
@@ -1111,6 +1211,16 @@
         }
       }
     },
+    "The trash is empty": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корзина пуста"
+          }
+        }
+      }
+    },
     "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.": {
       "localizations": {
         "ru": {
@@ -1127,6 +1237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тема"
+          }
+        }
+      }
+    },
+    "This can't be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это действие нельзя отменить."
           }
         }
       }
@@ -1167,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Прозрачность"
+          }
+        }
+      }
+    },
+    "Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корзина"
           }
         }
       }

@@ -202,6 +202,37 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor
+    func testTrashKeepsANoteUntilItIsEmptied() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Old plan\nsteps")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Keep me")
+        chooseFromStatusMenu("gallery", in: app)
+
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch.rightClick()
+        app.menuItems["Move to Trash"].click()
+        let trash = folder.appending(path: "notes/.trash")
+        XCTAssertTrue(
+            waitUntil { (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == ["Old plan.md"] },
+            "the note waits in the trash")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "and leaves the gallery")
+
+        app.buttons["sourceButton"].click()
+        app.buttons["Trash"].click()
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
+        app.buttons["emptyTrashButton"].click()
+        app.buttons["confirmDeleteButton"].click()
+        XCTAssertTrue(
+            waitUntil { ((try? FileManager.default.contentsOfDirectory(atPath: trash.path)) ?? []).isEmpty },
+            "emptying the trash deletes it for good")
+        XCTAssertEqual(noteNames(), ["Keep me.md"])
+        app.terminate()
+    }
+
     /// The text of every note file, for checks that do not care about names.
     private func notesText() -> String {
         noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }

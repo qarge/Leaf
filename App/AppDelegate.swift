@@ -216,6 +216,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleGallery() }
     }
 
+    @objc private func trashNote() {
+        Task { await sheet.trashNote() }
+    }
+
     @objc private func showHistory() {
         Task { await sheet.toggleHistory() }
     }
@@ -349,6 +353,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fileMenu.addItem(.separator())
         fileMenu.addItem(
             withTitle: String(localized: "Archive Note"), action: #selector(archiveNote), keyEquivalent: "e"
+        )
+        .target = self
+        fileMenu.addItem(
+            withTitle: String(localized: "Move Note to Trash"), action: #selector(trashNote), keyEquivalent: ""
         )
         .target = self
         let history = fileMenu.addItem(

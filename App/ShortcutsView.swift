@@ -70,7 +70,10 @@ struct ShortcutsView: View {
                 items: [("⌘F", "Find in note"), ("⌘G", "Find Next"), ("⇧⌘G", "Find Previous")]),
             Group(
                 title: "Gallery", icon: "square.grid.2x2.fill", colors: [.pink, .purple],
-                items: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘/", "This cheat sheet")]),
+                items: [
+                    ("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash"),
+                    ("⌘/", "This cheat sheet"),
+                ]),
         ]
     }
 

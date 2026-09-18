@@ -142,9 +142,13 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
         // Opening another app takes the user there, so the sheet steps aside.
-        gallery.onToggleArchive = { [weak self] in Task { await self?.reloadGallery() } }
+        gallery.onSourceChange = { [weak self] in Task { await self?.reloadGallery() } }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
+        gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
+        gallery.onPutBack = { [weak self] summary in Task { await self?.putBack(summary) } }
+        gallery.onDeleteForever = { [weak self] summary in Task { await self?.deleteForever(summary) } }
+        gallery.onEmptyTrash = { [weak self] in Task { await self?.emptyTrash() } }
         gallery.onShowInFinder = { [weak self] summary in
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             self?.hide()
@@ -189,7 +193,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             return
         }
         await flush(renaming: true)
-        gallery.showsArchive = false  // the gallery always opens on the notes, not the archive
+        gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
         await reloadGallery(selecting: note?.url)
         present(.gallery)
     }
@@ -418,6 +422,11 @@ final class SheetController: NSObject, NSWindowDelegate {
             Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .public)")
             reportSaveError(error)
         }
+        do {
+            try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400))
+        } catch {
+            Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .public)")
+        }
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }
@@ -539,7 +548,13 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func reloadGallery(selecting url: URL? = nil) async {
         guard let store else { return }
-        gallery.update(await store.summaries(in: gallery.showsArchive ? store.archiveFolder : nil), selecting: url)
+        let folder: URL? =
+            switch gallery.source {
+            case .notes: nil
+            case .archive: store.archiveFolder
+            case .trash: store.trashFolder
+            }
+        gallery.update(await store.summaries(in: folder), selecting: url)
     }
 
     // MARK: Version history
@@ -595,6 +610,65 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         do {
             _ = try await store.archive(try await store.open(summary.url))
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    // MARK: Trash
+
+    /// Moves the note in the sheet to the trash and starts a new one. An unsaved empty note is simply replaced.
+    func trashNote() async {
+        guard let store else { return }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, let current = note else { return }
+        do {
+            if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
+            display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+        } catch {
+            reportSaveError(error)
+        }
+    }
+
+    private func trash(_ summary: NoteSummary) async {
+        guard let store else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            return await trashNote()
+        }
+        do {
+            _ = try await store.moveToTrash(summary.url)
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    private func putBack(_ summary: NoteSummary) async {
+        guard let store else { return }
+        do {
+            _ = try await store.restoreFromTrash(summary.url, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    private func deleteForever(_ summary: NoteSummary) async {
+        guard let store else { return }
+        do {
+            try await store.deleteForever(summary.url)
+        } catch {
+            reportSaveError(error)
+        }
+        await reloadGallery()
+    }
+
+    private func emptyTrash() async {
+        guard let store else { return }
+        do {
+            try await store.emptyTrash()
         } catch {
             reportSaveError(error)
         }

@@ -42,6 +42,8 @@ public enum RecoveryOutcome: Sendable, Equatable {
 public actor NoteStore {
     public nonisolated let folder: URL
     public nonisolated let recoveryFolder: URL
+    /// Snapshots of earlier texts; nil keeps no history.
+    public nonisolated let history: VersionHistory?
 
     /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
     private var bases: [UUID: SHA256.Digest?] = [:]
@@ -54,9 +56,10 @@ public actor NoteStore {
     /// Archived notes live here, inside the notes folder, so they travel with it.
     public nonisolated var archiveFolder: URL { folder.appending(path: "Archive", directoryHint: .isDirectory) }
 
-    public init(folder: URL, recoveryFolder: URL) {
+    public init(folder: URL, recoveryFolder: URL, history: VersionHistory? = nil) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
+        self.history = history
     }
 
     // MARK: Notes
@@ -125,7 +128,27 @@ public actor NoteStore {
         bases[note.id] = SHA256.hash(data: data)
         urls[note.id] = note.url
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
+        // The note is safe on disk by now; history is a convenience on top and never fails a save.
+        try? history?.record(note.text.text, for: note.id)
         return note
+    }
+
+    // MARK: History
+
+    /// Keeps `note` with `body` as a version right away, whatever the interval, e.g. before its text is replaced.
+    public func recordVersion(of note: Note, body: String) {
+        var note = note
+        note.body = body
+        try? history?.record(note.text.text, for: note.id, force: true)
+    }
+
+    public func versions(of id: UUID) -> [VersionHistory.Version] {
+        history?.versions(of: id) ?? []
+    }
+
+    public func text(of version: VersionHistory.Version) throws -> String {
+        guard let history else { return "" }
+        return try history.text(of: version)
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,

@@ -49,6 +49,10 @@ public actor NoteStore {
 
     /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
     private var bases: [UUID: SHA256.Digest?] = [:]
+    /// The text of that same version, the common ancestor for a three-way merge.
+    private var baseTexts: [UUID: String] = [:]
+    /// A version read by `reloadIfChanged`, which becomes the base once the editor shows it (`acceptDiskVersion`).
+    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String)] = [:]
     private var urls: [UUID: URL] = [:]
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
@@ -103,12 +107,14 @@ public actor NoteStore {
             text["created"] = created.formatted(.iso8601)
         }
         bases[id!] = SHA256.hash(data: data)
+        baseTexts[id!] = string
         urls[id!] = url
         return Note(id: id!, url: url, text: text)
     }
 
-    /// Writes the note to disk durably. If the file was changed by someone else since we last read
-    /// or wrote it, that version is first preserved as a conflict copy.
+    /// Writes the note to disk durably. If the file was changed by someone else since we last read or wrote it,
+    /// the two are merged line by line when they touched different lines, and the returned note holds the merged
+    /// text; otherwise the other version is first preserved as a conflict copy.
     @discardableResult
     public func save(_ note: Note) throws -> Note {
         var note = note
@@ -123,13 +129,26 @@ public actor NoteStore {
         try writeJournal(
             RecoveryEntry(id: note.id, url: note.url, text: note.text.text, base: base.flatMap { $0 }?.hex))
 
+        let ancestor = baseTexts[note.id]
+        var written = data
         try coordinatedWrite(note.url) { url in
             if let disk = try? Data(contentsOf: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
-                try Self.writeConflictCopy(disk, of: url)
+                if let ancestor, let theirs = String(validating: disk, as: UTF8.self),
+                    let merged = TextMerge.merge(base: ancestor, ours: note.text.text, theirs: theirs)
+                {
+                    written = Data(merged.utf8)
+                } else {
+                    try Self.writeConflictCopy(disk, of: url)
+                }
             }
-            try Self.safeWrite(data, to: url)
+            try Self.safeWrite(written, to: url)
         }
-        bases[note.id] = SHA256.hash(data: data)
+        if written != data, let merged = String(validating: written, as: UTF8.self) {
+            note.text = NoteText(parsing: merged)
+        }
+        bases[note.id] = SHA256.hash(data: written)
+        baseTexts[note.id] = note.text.text
+        pendingDisk[note.id] = nil
         urls[note.id] = note.url
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
         // The note is safe on disk by now; history is a convenience on top and never fails a save.
@@ -245,8 +264,8 @@ public actor NoteStore {
     }
 
     /// The note as it is now on disk, if the file changed since we last read or wrote it.
-    /// Returns `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits;
-    /// otherwise save instead, which keeps the other version as a conflict copy.
+    /// Returns `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits, then
+    /// call `acceptDiskVersion`; if the editor could not take it, just save, which merges or keeps a conflict copy.
     public func reloadIfChanged(_ note: Note) throws -> Note? {
         guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
         let data = try coordinatedRead(note.url)
@@ -256,7 +275,7 @@ public actor NoteStore {
         var text = NoteText(parsing: string)
         text["id"] = note.id.uuidString
         if text["created"] == nil { text["created"] = note.text["created"] }
-        bases[note.id] = digest
+        pendingDisk[note.id] = (digest, string)
         return Note(id: note.id, url: note.url, text: text)
     }
 
@@ -312,6 +331,7 @@ public actor NoteStore {
         let url = urls[note.id] ?? note.url
         defer {
             bases[note.id] = nil
+            baseTexts[note.id] = nil
             urls[note.id] = nil
             try? FileManager.default.removeItem(at: journalURL(for: note.id))
         }
@@ -334,10 +354,11 @@ public actor NoteStore {
         return deleted
     }
 
-    /// Treats the file on disk as unknown, so the next save keeps it as a conflict copy if it differs.
-    /// Call when a reloaded note could not be shown because the user typed in the meantime.
-    public func forgetDiskVersion(of id: UUID) {
-        bases[id] = nil
+    /// Makes the version `reloadIfChanged` read the new base, once the editor shows it.
+    public func acceptDiskVersion(of id: UUID) {
+        guard let disk = pendingDisk.removeValue(forKey: id) else { return }
+        bases[id] = disk.digest
+        baseTexts[id] = disk.text
     }
 
     /// Finds the file of a note by its `id` (a linear scan of the notes folder).

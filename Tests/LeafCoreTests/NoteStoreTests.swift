@@ -106,6 +106,25 @@ import Testing
         #expect(copies[0].lastPathComponent.contains("(conflict "))
     }
 
+    @Test func externalEditsToOtherLinesAreMergedWithoutACopy() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Plan\none\ntwo\nthree"
+        note = try await store.save(note)
+        let onDisk = try readString(note.url)
+        try Data(onDisk.replacingOccurrences(of: "three", with: "three (from the phone)").utf8).write(to: note.url)
+
+        note.body = "# Plan\nONE\ntwo\nthree"
+        note = try await store.save(note)
+
+        #expect(note.body == "# Plan\nONE\ntwo\nthree (from the phone)", "the saved note carries both edits")
+        #expect(NoteText(parsing: try readString(note.url)).body == note.body)
+        #expect(try folder.markdownFiles().count == 1, "no conflict copy")
+
+        note.body += "\nfour"
+        note = try await store.save(note)
+        #expect(try folder.markdownFiles().count == 1, "the merged text is the new base")
+    }
+
     @Test func newNoteDoesNotOverwriteAnUnrelatedFileWithTheSameName() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
         try Data("someone else's file".utf8).write(to: note.url)
@@ -127,12 +146,12 @@ import Testing
         let reloaded = try #require(try await store.reloadIfChanged(note))
         #expect(reloaded.body == "external")
         #expect(reloaded.id == note.id)
+        await store.acceptDiskVersion(of: note.id)
         #expect(try await store.reloadIfChanged(reloaded) == nil)
 
         // If the editor could not take the reloaded text after all, the external version must not be lost.
         try Data("external again".utf8).write(to: note.url)
         _ = try await store.reloadIfChanged(reloaded)
-        await store.forgetDiskVersion(of: note.id)
         var typedMeanwhile = reloaded
         typedMeanwhile.body = "typed during the reload"
         try await store.save(typedMeanwhile)

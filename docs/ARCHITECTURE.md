@@ -163,6 +163,12 @@ When the user starts a new note, the previous one is deleted with `NoteStore.del
 
 A note that was never saved has no file, so the sheet simply reuses it.
 
+### Archive
+- ⌘E (File → Archive Note) moves the note in the sheet into `Archive/` inside the notes folder, named `<name> YYYY-MM-DD.md` (a ` 2` suffix on a clash), and starts a new note. The note is saved and renamed first; a note with nothing saved has nothing to archive (a beep).
+- `NoteStore.archive(_:)` and `unarchive(_:)` move the file as it is, byte for byte, with the same coordinated move as a rename (`coordinatedMove`). Unarchiving names the file after its title again.
+- `renameToMatchTitle` only renames notes in the notes folder, so archived notes keep their dated names even when edited.
+- The gallery's archive button switches to the archived notes (`summaries(in: archiveFolder)`); their context menu offers "Move Back to Notes". The gallery always opens on the notes. Search (⌘P) covers the notes folder only.
+
 ### Recovery on launch
 Entries left in the journal are replayed:
 - if the file already holds the journaled text, the entry is deleted;

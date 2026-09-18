@@ -100,7 +100,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Find in a note done (2026-09-18): `FindMatches` in Editor, `FindBarView` over the text, ⌘F/⌘G/⇧⌘G.
   - Sheet refinements done (2026-09-18): flat sort menu inside the sheet, back-to-gallery button in the editor, no traffic lights, maximize shortcut (⌃⌥M), hover and press feedback everywhere, draggable view switch, ⌘⌫ removes the line break on an empty line.
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
-  - Next (Stage 2): "Archive sheet" (roadmap order in README).
+  - Archive done (2026-09-18): ⌘E moves the note into `Archive/` as `<name> YYYY-MM-DD.md` (`NoteStore.archive`/`unarchive`), archive view in the gallery. The owner chose a folder over a frontmatter flag.
+  - Stage 2 roadmap items are all done. Still open before closing the stage: the manual checks listed under Stage 1, then the stage report.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.

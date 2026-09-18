@@ -46,7 +46,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Find inside a note (⌘F) with every match highlighted
 - [x] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [x] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
-- [ ] "Archive sheet": one shortcut saves the current sheet as a dated note and clears it _(idea from a review of similar apps)_
+- [x] "Archive sheet": ⌘E moves the note into the `Archive` folder with the date in its name and starts a new one _(idea from a review of similar apps)_
 
 ### Stage 3
 - [ ] GFM tables with visual editing, images stored next to the note
@@ -87,6 +87,7 @@ scripts/run.sh
 - **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
+- **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
 - **All shortcuts:** press **⌘/** in the sheet.
 - **Find in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches, **Esc** to close.
 - **Search:** press **⌘P** in the sheet and type part of a title or of the text. Arrow keys choose, Return opens, Esc goes back.

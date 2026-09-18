@@ -233,6 +233,28 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor
+    func testAChangeMadeOutsideShowsUpAndLaterTypingNeedsNoConflictCopy() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Plan\none\ntwo")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two") }, "the note is saved")
+
+        // Another app or Mac edits the file.
+        let file = folder.appending(path: "notes/\(try XCTUnwrap(noteNames().first))")
+        let onDisk = try String(contentsOf: file, encoding: .utf8)
+        try onDisk.replacingOccurrences(of: "two", with: "two (outside)").write(
+            to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "Plan\none\ntwo (outside)" }, "\(editor.value ?? "")")
+
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\nthree")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two (outside)\nthree") }, "typing goes on after it")
+        XCTAssertEqual(noteNames().count, 1, "no conflict copy")
+        app.terminate()
+    }
+
     /// The text of every note file, for checks that do not care about names.
     private func notesText() -> String {
         noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }

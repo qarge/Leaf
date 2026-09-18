@@ -739,11 +739,29 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func saveCurrentText() async throws {
         guard let store, var note else { return }
-        note.body = editor.text
+        let sent = editor.text
+        note.body = sent
         let saved = try await store.save(note)
-        if self.note?.id == saved.id { self.note = saved }
+        if self.note?.id == saved.id {
+            self.note = saved
+            if saved.body != sent { showMerged(saved.body, sent: sent) }
+        }
         rememberCurrentNote()
         isShowingSaveError = false
+    }
+
+    /// The save merged in a change made outside Leaf: show it, keeping whatever was typed while the save ran.
+    private func showMerged(_ merged: String, sent: String) {
+        let current = editor.text
+        guard let text = current == sent ? merged : TextMerge.merge(base: sent, ours: current, theirs: merged) else {
+            // Typed into the very lines that changed outside, in the moment the save took. The screen wins, and
+            // the merged text stays in the history.
+            if let store, let note { Task { await store.recordVersion(of: note, body: merged) } }
+            return
+        }
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
+        editor.load(text, selection: NSRange(location: caret, length: 0))
+        if text != merged { autosaver.noteChanged() }
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
@@ -758,19 +776,19 @@ final class SheetController: NSObject, NSWindowDelegate {
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
         if autosaver.hasUnsavedChanges {
-            await flush()  // the save keeps the external version as a conflict copy
+            await flush()  // the save merges the outside change, or keeps it as a conflict copy
             return
         }
         guard let reloaded = try? await store.reloadIfChanged(note), self.note?.id == reloaded.id else { return }
-        if autosaver.hasUnsavedChanges {  // the user typed while we were reading
-            await store.forgetDiskVersion(of: reloaded.id)
+        if autosaver.hasUnsavedChanges {  // the user typed while we were reading: merge on save instead
             await flush()
             return
         }
         await store.recordVersion(of: note, body: editor.text)  // what the outside change replaces stays in history
-        let caret = editor.textView.selectedRange().location
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         self.note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        await store.acceptDiskVersion(of: reloaded.id)
     }
 
     // MARK: Alerts

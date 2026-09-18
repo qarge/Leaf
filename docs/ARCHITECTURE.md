@@ -163,6 +163,13 @@ When the user starts a new note, the previous one is deleted with `NoteStore.del
 
 A note that was never saved has no file, so the sheet simply reuses it.
 
+### Version history
+- `VersionHistory` keeps snapshots in `~/Library/Application Support/Leaf/History/<note id>/<milliseconds>.lzfse`: the whole file, frontmatter included, LZFSE-compressed. It is local and never syncs (ADR-0005).
+- `NoteStore.save` records a version after the file is safely written, at most one every 5 minutes, and never the same text twice. A failure there never fails the save.
+- A version is recorded at once (`recordVersion`) before anything replaces the text: restoring an older version, or reloading a change made outside Leaf.
+- Thinning after each new version: everything from the last 24 hours, then the latest of each calendar day for 30 days, then the latest of each week.
+- UI: ⌥⌘H (File → Version History, or the clock button over the note) shows `HistoryView` as a mode of the sheet: versions on the left, the text on the right. Restore puts the version's body into the note as one edit through `MarkdownEditor.replaceText(with:)`, so ⌘Z takes it back and autosave writes it. The frontmatter (id, created, pinned) stays as it is.
+
 ### Archive
 - ⌘E (File → Archive Note) moves the note in the sheet into `Archive/` inside the notes folder, named `<name> YYYY-MM-DD.md` (a ` 2` suffix on a clash), and starts a new note. The note is saved and renamed first; a note with nothing saved has nothing to archive (a beep).
 - `NoteStore.archive(_:)` and `unarchive(_:)` move the file as it is, byte for byte, with the same coordinated move as a rename (`coordinatedMove`). Unarchiving names the file after its title again.

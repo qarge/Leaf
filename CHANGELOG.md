@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Version history: Leaf keeps a version of each note every few minutes while you write, and one before anything replaces its text. ⌥⌘H (or the clock button over the note) lists them; Restore brings one back, and ⌘Z undoes that. Versions stay on this Mac, compressed, and older ones are thinned out.
 - Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's archive button shows archived notes; right-click one to move it back. Notes can also be archived from the gallery.
 - A keyboard cheat sheet: ⌘/ (Help → Keyboard Shortcuts, or "All Shortcuts…" in Settings) shows every shortcut, grouped and drawn as keys. Global shortcuts appear as you recorded them.
 - A welcome screen on first launch: what Leaf does, the shortcuts (changeable right there) and the keys that work inside the sheet.

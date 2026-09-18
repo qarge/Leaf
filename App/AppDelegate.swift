@@ -83,6 +83,16 @@ enum Preferences {
         return URL.cachesDirectory.appending(path: "Leaf/search.sqlite")
     }
 
+    /// Earlier versions of notes, kept locally. UI tests and manual checks keep theirs apart.
+    static var historyFolder: URL {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil {
+                return recoveryFolder.deletingLastPathComponent().appending(path: "history")
+            }
+        #endif
+        return URL.applicationSupportDirectory.appending(path: "Leaf/History")
+    }
+
     static var recoveryFolder: URL {
         #if DEBUG
             if let path = UserDefaults.standard.string(forKey: recoveryFolderPath) { return URL(filePath: path) }
@@ -178,7 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openNotesFolder(_ folder: URL) {
-        let store = NoteStore(folder: folder, recoveryFolder: Preferences.recoveryFolder)
+        let store = NoteStore(
+            folder: folder, recoveryFolder: Preferences.recoveryFolder,
+            history: VersionHistory(folder: Preferences.historyFolder))
         Task { await sheet.start(store: store) }
     }
 
@@ -202,6 +214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showGallery() {
         Task { await sheet.toggleGallery() }
+    }
+
+    @objc private func showHistory() {
+        Task { await sheet.toggleHistory() }
     }
 
     @objc private func archiveNote() {
@@ -335,6 +351,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withTitle: String(localized: "Archive Note"), action: #selector(archiveNote), keyEquivalent: "e"
         )
         .target = self
+        let history = fileMenu.addItem(
+            withTitle: String(localized: "Version History"), action: #selector(showHistory), keyEquivalent: "h")
+        history.keyEquivalentModifierMask = [.command, .option]
+        history.target = self
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
         helpMenu.addItem(

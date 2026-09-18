@@ -178,6 +178,37 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testHistoryRestoresAnEarlierVersionAndUndoTakesItBack() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        // Pasted in one go, so the first save (and first version) holds the whole text.
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("First version", forType: .string)
+        editor.typeKey("v", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { self.notesText().contains("First version") }, "the first version is saved")
+
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("Second")
+        XCTAssertTrue(waitUntil { self.notesText().contains("Second") }, "the change is saved")
+
+        editor.typeKey("h", modifierFlags: [.command, .option])
+        let restore = app.buttons["restoreButton"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), "⌥⌘H shows the history with a version to restore")
+        restore.click()
+        XCTAssertTrue(waitUntil { editor.value as? String == "First version" }, "\(editor.value ?? "")")
+
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { editor.value as? String == "Second" }, "⌘Z takes the restore back")
+        app.terminate()
+    }
+
+    /// The text of every note file, for checks that do not care about names.
+    private func notesText() -> String {
+        noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }
+            .joined(separator: "\n")
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))

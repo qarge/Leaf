@@ -36,6 +36,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         case quickOpen
         case settings
         case shortcuts
+        case history
         case welcome
     }
 
@@ -58,12 +59,16 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// The strip above the note: back to the gallery, and the find field while ⌘F is on.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
-            rootView: EditorToolbar(find: find) { [weak self] in Task { await self?.toggleGallery() } }))
+            rootView: EditorToolbar(
+                find: find, onBack: { [weak self] in Task { await self?.toggleGallery() } },
+                onHistory: { [weak self] in Task { await self?.toggleHistory() } })))
     private let find = FindModel()
     private lazy var shortcutsView = topAligned(
         NSHostingView(
             rootView: ShortcutsView(
                 onBack: { [weak self] in self?.closeOverlay() }, onHide: { [weak self] in self?.hide() })))
+    private let history = HistoryModel()
+    private lazy var historyView = topAligned(NSHostingView(rootView: HistoryView(model: history)))
     private lazy var welcomeView = topAligned(
         NSHostingView(rootView: WelcomeView(onStart: { [weak self] in self?.finishWelcome() })))
     private let quickOpen = QuickOpenModel()
@@ -144,6 +149,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             self?.hide()
         }
+        history.load = { [weak self] version in await self?.versionBody(version) ?? "" }
+        history.onRestore = { [weak self] version in Task { await self?.restore(version) } }
+        history.onBack = { [weak self] in self?.present(.editor) }
         find.onQuery = { [weak self] query in self?.runFind(query) }
         find.onStep = { [weak self] step in self?.stepFind(step) }
         find.onClose = { [weak self] in self?.closeFind() }
@@ -303,6 +311,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .quickOpen: show(quickOpenView)
             case .settings: show(settingsView)
             case .shortcuts: show(shortcutsView)
+            case .history: show(historyView)
             case .welcome: show(welcomeView)
             }
         }
@@ -320,6 +329,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             panel.makeFirstResponder(settingsView)
         case .shortcuts:
             panel.makeFirstResponder(shortcutsView)
+        case .history:
+            panel.makeFirstResponder(historyView)
+            history.focusRequest += 1
         case .welcome:
             panel.makeFirstResponder(welcomeView)
         }
@@ -530,6 +542,32 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.update(await store.summaries(in: gallery.showsArchive ? store.archiveFolder : nil), selecting: url)
     }
 
+    // MARK: Version history
+
+    /// Shows the earlier versions of the note in the sheet (⌥⌘H), or goes back to the note.
+    func toggleHistory() async {
+        if panel.isVisible, mode == .history { return present(.editor) }
+        guard let store, let note else { return }
+        await flush()  // the text on screen becomes the newest version it can be compared with
+        history.versions = await store.versions(of: note.id)
+        await history.select(history.versions.first)
+        present(.history)
+    }
+
+    private func versionBody(_ version: VersionHistory.Version) async -> String {
+        guard let store, let text = try? await store.text(of: version) else { return "" }
+        return NoteText(parsing: text).body
+    }
+
+    /// Puts an earlier version's text in the note. The text it replaces is kept as a version first, and ⌘Z undoes.
+    private func restore(_ version: VersionHistory.Version) async {
+        guard let store, let note else { return }
+        let body = await versionBody(version)
+        await store.recordVersion(of: note, body: editor.text)
+        present(.editor)
+        editor.replaceText(with: body)
+    }
+
     // MARK: Archive
 
     /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
@@ -655,6 +693,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             await flush()
             return
         }
+        await store.recordVersion(of: note, body: editor.text)  // what the outside change replaces stays in history
         let caret = editor.textView.selectedRange().location
         self.note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))

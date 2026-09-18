@@ -22,6 +22,7 @@ final class FindModel {
 struct EditorToolbar: View {
     @Bindable var find: FindModel
     let onBack: () -> Void
+    let onHistory: () -> Void
 
     var body: some View {
         SheetToolbar {
@@ -31,6 +32,8 @@ struct EditorToolbar: View {
             if find.isVisible {
                 FindBarView(model: find).frame(maxWidth: 330)
             }
+            GlassIconButton(systemImage: "clock.arrow.circlepath", label: "Version History", action: onHistory)
+                .accessibilityIdentifier("historyButton")
         }
     }
 }

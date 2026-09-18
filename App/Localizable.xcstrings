@@ -581,6 +581,16 @@
         }
       }
     },
+    "Leaf keeps a version every few minutes while you write.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf сохраняет версию каждые несколько минут, пока вы пишете."
+          }
+        }
+      }
+    },
     "Leaf recovered unsaved text": {
       "localizations": {
         "ru": {
@@ -697,6 +707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Далее"
+          }
+        }
+      }
+    },
+    "No earlier versions yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошлых версий пока нет"
           }
         }
       }
@@ -847,6 +867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Restore": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить"
           }
         }
       }
@@ -1167,6 +1197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без названия"
+          }
+        }
+      }
+    },
+    "Version History": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История версий"
           }
         }
       }

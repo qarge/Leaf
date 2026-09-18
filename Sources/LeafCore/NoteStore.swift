@@ -23,6 +23,8 @@ public struct Note: Sendable, Equatable, Identifiable {
 public enum NoteStoreError: Error, Equatable {
     /// The file is not valid UTF-8; Leaf does not edit it, so no bytes can be lost in decoding.
     case notUTF8(URL)
+    /// Only notes already in the trash can be deleted for good.
+    case notInTrash(URL)
 }
 
 /// What happened to a save that was still in the recovery journal at launch.
@@ -55,6 +57,8 @@ public actor NoteStore {
 
     /// Archived notes live here, inside the notes folder, so they travel with it.
     public nonisolated var archiveFolder: URL { folder.appending(path: "Archive", directoryHint: .isDirectory) }
+    /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
+    public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
 
     public init(folder: URL, recoveryFolder: URL, history: VersionHistory? = nil) {
         self.folder = folder
@@ -183,6 +187,50 @@ public actor NoteStore {
         try coordinatedMove(source, to: target)
         urls[note.id] = target
         return target
+    }
+
+    /// Moves a note file into the trash, keeping its name (with a number if the trash has one already).
+    public func moveToTrash(_ url: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: trashFolder, withIntermediateDirectories: true)
+        let target = NoteNaming.availableURL(for: url.lastPathComponent, in: trashFolder)
+        try coordinatedMove(url, to: target)
+        if let id = urls.first(where: { Self.isSameFile($0.value, url) })?.key { urls[id] = target }
+        return target
+    }
+
+    /// Puts a note from the trash back into the notes folder, named after its title.
+    public func restoreFromTrash(_ url: URL, untitledPrefix: String) throws -> URL {
+        try unarchive(url, untitledPrefix: untitledPrefix)
+    }
+
+    /// Deletes a note in the trash for good. Anything outside the trash is refused.
+    public func deleteForever(_ url: URL) throws {
+        guard Self.isSameFolder(url.deletingLastPathComponent(), trashFolder) else {
+            throw NoteStoreError.notInTrash(url)
+        }
+        var coordinationError: NSError?
+        var deleteError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
+            do { try FileManager.default.removeItem(at: url) } catch { deleteError = error }
+        }
+        if let error = coordinationError ?? deleteError { throw error }
+    }
+
+    /// Deletes for good the notes that went into the trash before `date` (all of them by default).
+    /// - Returns: how many were deleted.
+    @discardableResult
+    public func emptyTrash(trashedBefore date: Date = .distantFuture) throws -> Int {
+        let keys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
+        var deleted = 0
+        for url in Self.noteFiles(in: trashFolder, prefetching: keys) {
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            // The date the file arrived in the trash; the modification date on volumes that do not keep it.
+            guard let trashed = values?.addedToDirectoryDate ?? values?.contentModificationDate, trashed < date
+            else { continue }
+            try deleteForever(url)
+            deleted += 1
+        }
+        return deleted
     }
 
     /// Moves an archived note back to the notes folder, named after its title again.
@@ -425,6 +473,10 @@ public actor NoteStore {
             } catch { moveError = error }
         }
         if let error = coordinationError ?? moveError { throw error }
+    }
+
+    private static func isSameFile(_ a: URL, _ b: URL) -> Bool {
+        a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// Whether two folder URLs name the same folder, however their paths are spelled (/var vs /private/var).

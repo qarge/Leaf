@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     let onBack: () -> Void
     let onHide: () -> Void
+    let onShowShortcuts: () -> Void
     let onNotesFolderChange: (URL) -> Void
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
@@ -25,25 +26,27 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            SheetToolbar {
                 GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
                     .accessibilityIdentifier("backButton")
-                Text("Settings").font(.headline)
+                Text("Settings").font(.leafTitle)
                 Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
 
             ScrollView {
                 VStack(spacing: 12) {
-                    card("Shortcuts") {
+                    card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
                         shortcut("Show or hide the sheet", .toggleSheet)
                         shortcut("New note", .newNote)
                         shortcut("All notes", .gallery)
                         shortcut("Maximize the sheet", .maximizeSheet)
+                        HStack {
+                            Spacer()
+                            GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                                .accessibilityIdentifier("allShortcutsButton")
+                        }
                     }
-                    card("Appearance") {
+                    card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
                         HStack {
                             Text("Theme")
                             Spacer()
@@ -63,7 +66,7 @@ struct SettingsView: View {
                         }
                         toggle("Hide from screen capture", $hideFromScreenCapture)
                     }
-                    card("Text") {
+                    card("Text", icon: "textformat", colors: [.orange, .red]) {
                         HStack {
                             Text("Font")
                             Spacer()
@@ -81,28 +84,25 @@ struct SettingsView: View {
                             GlassSlider(value: $fontSize, range: 12...22, label: "Size")
                             Text(fontSize.formatted(.number.precision(.fractionLength(0))))
                                 .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Look.muted)
                         }
                     }
-                    card("Notes") {
+                    card("Notes", icon: "folder.fill", colors: [.cyan, .blue]) {
                         HStack {
                             Text((notesFolderPath as NSString).abbreviatingWithTildeInPath)
+                                .foregroundStyle(Look.muted)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .help(notesFolderPath)
                             Spacer()
-                            Button(action: chooseNotesFolder) {
-                                Text("Choose…").padding(.horizontal, 12).padding(.vertical, 5)
-                            }
-                            .buttonStyle(.plain)
-                            .glassSurface(in: Capsule(), interactive: true)
+                            GlassTextButton(title: "Choose…", action: chooseNotesFolder)
                         }
                     }
-                    card("General") {
+                    card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
                         toggle("Launch at login", $launchAtLogin)
                             .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
                         if let loginItemError {
-                            Text(loginItemError).font(.caption).foregroundStyle(.red)
+                            Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
                         }
                         toggle("Show icon in Dock", $showDockIcon)
                             .onChange(of: showDockIcon) { _, show in
@@ -116,14 +116,20 @@ struct SettingsView: View {
         .onExitCommand(perform: onHide)
     }
 
-    private func card(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+    private func card(
+        _ title: LocalizedStringKey, icon: String, colors: [Color], @ViewBuilder content: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                IconTile(systemImage: icon, colors: colors)
+                Text(title).font(.leafHeadline)
+            }
             content()
         }
-        .padding(14)
+        .font(.leafBody)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
+        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func shortcut(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {

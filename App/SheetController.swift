@@ -8,37 +8,6 @@ import Search
 import SwiftUI
 import os
 
-/// A blurred strip at the top of a note, fading out downwards, so the round buttons stay readable over the text.
-/// It never takes clicks: the text below it stays reachable.
-final class FadingBlurView: NSVisualEffectView {
-    private let fade = CAGradientLayer()
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        material = .headerView
-        blendingMode = .withinWindow
-        state = .active
-        wantsLayer = true
-        fade.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0.85).cgColor, NSColor.clear.cgColor]
-        fade.locations = [0, 0.55, 1]
-        fade.startPoint = CGPoint(x: 0.5, y: 1)
-        fade.endPoint = CGPoint(x: 0.5, y: 0)
-        layer?.mask = fade
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        fade.frame = bounds
-        CATransaction.commit()
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-}
-
 /// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred
 /// desktop behind the window shows through.
 final class PaperView: NSView {
@@ -66,6 +35,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         case gallery
         case quickOpen
         case settings
+        case shortcuts
         case welcome
     }
 
@@ -82,16 +52,18 @@ final class SheetController: NSObject, NSWindowDelegate {
             rootView: SettingsView(
                 onBack: { [weak self] in self?.closeOverlay() },
                 onHide: { [weak self] in self?.hide() },
+                onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
     /// The round "back to the gallery" button that floats over the note.
-    private let editorTopBlur = FadingBlurView()
-    private lazy var editorBackButton = topAligned(
+    /// The strip above the note: back to the gallery, and the find field while ⌘F is on.
+    private lazy var editorToolbar = topAligned(
         NSHostingView(
-            rootView: GlassIconButton(systemImage: "chevron.left", label: "All notes") { [weak self] in
-                Task { await self?.toggleGallery() }
-            }.accessibilityIdentifier("galleryButton")))
+            rootView: EditorToolbar(find: find) { [weak self] in Task { await self?.toggleGallery() } }))
     private let find = FindModel()
-    private lazy var findBar = topAligned(NSHostingView(rootView: FindBarView(model: find)))
+    private lazy var shortcutsView = topAligned(
+        NSHostingView(
+            rootView: ShortcutsView(
+                onBack: { [weak self] in self?.closeOverlay() }, onHide: { [weak self] in self?.hide() })))
     private lazy var welcomeView = topAligned(
         NSHostingView(rootView: WelcomeView(onStart: { [weak self] in self?.finishWelcome() })))
     private let quickOpen = QuickOpenModel()
@@ -99,6 +71,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
+    private var shortcutsFromSettings = false
     private var outsideClickMonitor: Any?
     /// The sheet's size before the maximize shortcut, to restore on the next press.
     private var frameBeforeMaximize: NSRect?
@@ -155,7 +128,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.copyLabel = String(localized: "code-block.copy", defaultValue: "Copy")
         editor.copiedLabel = String(localized: "code-block.copied", defaultValue: "Copied")
         super.init()
-        show(editor.scrollView, withBackButton: true)
+        show(editor.scrollView, withToolbar: true)
         applyAppearanceSettings()
         editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
         editor.onCancel = { [weak self] in self?.hide() }  // Esc
@@ -211,25 +184,23 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Find in the note
 
-    /// Shows the find bar over the note (⌘F), or closes it if it is already showing.
+    /// Shows the find field above the note (⌘F), or closes it if it is already showing.
     func toggleFind() {
-        guard findBar.superview == nil else { return closeFind() }
+        guard !find.isVisible else { return closeFind() }
         present(.editor)
-        find.focusRequest += 1
-        placeFindBar()
-        container.addSubview(findBar)
+        find.isVisible = true
         runFind(find.query)
-        // The field exists once SwiftUI has built the bar, so take the keyboard on the next pass.
+        // The field exists once SwiftUI has built it, so take the keyboard on the next pass.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            panel.makeFirstResponder(findBar)
+            panel.makeFirstResponder(editorToolbar)
             find.focusRequest += 1
         }
     }
 
     /// Moves to the next (`1`) or previous (`-1`) match.
     func stepFind(_ step: Int) {
-        guard findBar.superview != nil else { return toggleFind() }
+        guard find.isVisible else { return toggleFind() }
         editor.goToMatch(step: step)
         (find.current, find.total) = editor.findProgress
     }
@@ -239,17 +210,24 @@ final class SheetController: NSObject, NSWindowDelegate {
         (find.current, find.total) = editor.findProgress
     }
 
-    private func closeFind() {
-        findBar.removeFromSuperview()
+    private func closeFind(returningFocus: Bool = true) {
+        guard find.isVisible else { return }
+        find.isVisible = false
         editor.clearFind()
-        panel.makeFirstResponder(editor.textView)
+        if returningFocus { panel.makeFirstResponder(editor.textView) }
     }
 
-    private func placeFindBar() {
-        let width = min(340, container.bounds.width - 64)
-        findBar.frame = NSRect(
-            x: container.bounds.width - 12 - width, y: container.bounds.height - 40, width: width, height: 34)
-        findBar.autoresizingMask = [.minXMargin, .minYMargin]
+    /// Shows the keyboard cheat sheet (⌘/), or goes back if it is already showing.
+    func toggleShortcuts() {
+        if panel.isVisible, mode == .shortcuts { return closeOverlay() }
+        shortcutsFromSettings = false
+        presentOverlay(.shortcuts)
+    }
+
+    /// The cheat sheet opened from Settings goes back to Settings.
+    private func showShortcutsFromSettings() {
+        shortcutsFromSettings = true
+        present(.shortcuts)
     }
 
     /// Shows the first-launch tour instead of a note. "Start writing" closes it for good.
@@ -300,6 +278,10 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func closeOverlay() {
+        if mode == .shortcuts, shortcutsFromSettings {
+            shortcutsFromSettings = false
+            return present(.settings)
+        }
         Task {
             if returnMode == .gallery { await reloadGallery() }
             present(returnMode)
@@ -309,12 +291,14 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func present(_ newMode: Mode) {
         let interval = signposter.beginInterval("ShowSheet")
         if mode != newMode {
+            if newMode != .editor { closeFind(returningFocus: false) }
             mode = newMode
             switch newMode {
-            case .editor: show(editor.scrollView, withBackButton: true)
+            case .editor: show(editor.scrollView, withToolbar: true)
             case .gallery: show(galleryView)
             case .quickOpen: show(quickOpenView)
             case .settings: show(settingsView)
+            case .shortcuts: show(shortcutsView)
             case .welcome: show(welcomeView)
             }
         }
@@ -330,6 +314,8 @@ final class SheetController: NSObject, NSWindowDelegate {
             panel.makeFirstResponder(quickOpenView)
         case .settings:
             panel.makeFirstResponder(settingsView)
+        case .shortcuts:
+            panel.makeFirstResponder(shortcutsView)
         case .welcome:
             panel.makeFirstResponder(welcomeView)
         }
@@ -337,28 +323,21 @@ final class SheetController: NSObject, NSWindowDelegate {
         signposter.endInterval("ShowSheet", interval)
     }
 
-    /// Puts `view` on top of the sheet's background, in place of the previous one.
-    private func show(_ view: NSView, withBackButton backButton: Bool = false) {
+    /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
+    /// above it; the other screens draw their own.
+    private func show(_ view: NSView, withToolbar toolbar: Bool = false) {
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
-        view.frame = container.bounds
+        let bar = toolbar ? Look.toolbarHeight : 0
+        view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - bar)
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
-        if backButton {
-            editorTopBlur.frame = NSRect(
-                x: 0, y: container.bounds.height - 58, width: container.bounds.width, height: 58)
-            editorTopBlur.autoresizingMask = [.width, .minYMargin]
-            container.addSubview(editorTopBlur)
-        }
-        if findBar.superview != nil {
-            placeFindBar()
-            container.addSubview(findBar)
-        }
-        guard backButton else { return }
-        editorBackButton.frame = NSRect(x: 12, y: container.bounds.height - 36, width: 30, height: 30)
-        editorBackButton.autoresizingMask = [.maxXMargin, .minYMargin]
-        container.addSubview(editorBackButton)
+        guard toolbar else { return }
+        editorToolbar.frame = NSRect(
+            x: 0, y: container.bounds.height - bar, width: container.bounds.width, height: bar)
+        editorToolbar.autoresizingMask = [.width, .minYMargin]
+        container.addSubview(editorToolbar)
     }
 
     /// Applies the appearance settings: how much shows through the sheet, and whether it hides from screen capture.
@@ -388,7 +367,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Hides at once; saving and renaming continue in the background.
     func hide() {
         guard panel.isVisible else { return }
-        closeFind()
+        closeFind(returningFocus: false)
         editor.dismissCompletion()
         panel.orderOut(nil)
         if let outsideClickMonitor {

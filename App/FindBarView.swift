@@ -6,6 +6,7 @@ import SwiftUI
 /// State of the find bar (⌘F) that floats over the note.
 @Observable
 final class FindModel {
+    var isVisible = false
     var query = ""
     var current = 0
     var total = 0
@@ -17,15 +18,33 @@ final class FindModel {
     @ObservationIgnored var onClose: () -> Void = {}
 }
 
+/// The strip above a note: a round button back to the gallery, and the find field while ⌘F is on.
+struct EditorToolbar: View {
+    @Bindable var find: FindModel
+    let onBack: () -> Void
+
+    var body: some View {
+        SheetToolbar {
+            GlassIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
+                .accessibilityIdentifier("galleryButton")
+            Spacer()
+            if find.isVisible {
+                FindBarView(model: find).frame(maxWidth: 330)
+            }
+        }
+    }
+}
+
 struct FindBarView: View {
     @Bindable var model: FindModel
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
             TextField("Find in note", text: $model.query)
                 .textFieldStyle(.plain)
+                .font(.leafBody)
                 .focused($focused)
                 .onSubmit { model.onStep(1) }
                 .accessibilityIdentifier("findField")
@@ -39,9 +58,9 @@ struct FindBarView: View {
             }
             if !model.query.isEmpty {
                 Text(counter)
-                    .font(.caption)
+                    .font(.leafCaption)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.muted)
                     .accessibilityIdentifier("findCounter")
             }
             GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)

@@ -204,6 +204,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleGallery() }
     }
 
+    @objc private func showShortcuts() {
+        sheet.toggleShortcuts()
+    }
+
     @objc private func findInNote() {
         sheet.toggleFind()
     }
@@ -323,8 +327,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withTitle: String(localized: "Search Notes…"), action: #selector(searchNotes), keyEquivalent: "p"
         ).target = self
 
+        let helpMenu = NSMenu(title: String(localized: "Help"))
+        helpMenu.addItem(
+            withTitle: String(localized: "Keyboard Shortcuts"), action: #selector(showShortcuts), keyEquivalent: "/"
+        ).target = self
+
         let mainMenu = NSMenu()
-        for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu] {
+        for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu, helpMenu] {
             let item = NSMenuItem()
             item.submenu = submenu
             mainMenu.addItem(item)

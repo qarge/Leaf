@@ -1,88 +1,344 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 <OWNER>
 
+import Editor
 import KeyboardShortcuts
 import SwiftUI
 
-/// The first-launch tour: what Leaf does, and a chance to change the shortcuts before writing anything.
+/// The first-launch tour, one idea per step over a moving gradient: what Leaf is, the key that summons it, the other
+/// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
     let onStart: () -> Void
 
-    private let insideTheSheet: [(key: String, what: LocalizedStringKey)] = [
-        ("⌘N", "New note"),
-        ("⌘O", "All notes"),
-        ("⌘P", "Search notes"),
-        ("⌘F", "Find in note"),
-        ("⌘B ⌘I ⌘K", "Bold, italic, link"),
-        ("Esc", "Hide the sheet"),
-    ]
+    private enum Step: Int, CaseIterable {
+        case hello, summon, shortcuts, look, inside, ready
+    }
+
+    @State private var step = Step.hello
+    @FocusState private var focused: Bool
+    @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
+    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
+    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
+        .defaultTransparency
+    @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Image(systemName: "leaf")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(Color.accentColor)
-                Text("Welcome to Leaf").font(.title2.weight(.semibold))
-                Text("A sheet of paper over everything else. Write in Markdown; it saves itself.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, 24)
-            .padding(.horizontal, 24)
+        ZStack {
+            WelcomeBackdrop(hueShift: Double(step.rawValue) * 0.07)
+                .gesture(WindowDragGesture())
+                .allowsWindowActivationEvents(true)
 
-            ScrollView {
-                VStack(spacing: 12) {
-                    card("Shortcuts") {
-                        Text("Change them now, or keep them as they are. They also live in Settings.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        shortcut("Show or hide the sheet", .toggleSheet)
-                        shortcut("New note", .newNote)
-                        shortcut("All notes", .gallery)
-                        shortcut("Maximize the sheet", .maximizeSheet)
-                    }
-                    card("Inside the sheet") {
-                        ForEach(insideTheSheet, id: \.key) { item in
-                            HStack {
-                                Text(item.what)
-                                Spacer()
-                                Text(verbatim: item.key).monospaced().foregroundStyle(.secondary)
-                            }
-                        }
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    if step != .ready {
+                        Button("Skip", action: onStart)
+                            .buttonStyle(GlassButtonStyle(shape: Capsule()))
+                            .font(.leafCallout.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .pointerStyle(.default)
+                            .accessibilityIdentifier("welcomeSkip")
                     }
                 }
-                .padding(16)
-            }
+                .frame(height: Look.toolbarHeight)
+                .padding(.horizontal, 12)
 
-            Button(action: onStart) {
-                Text("Start writing").fontWeight(.medium).padding(.horizontal, 22).padding(.vertical, 8)
+                Spacer(minLength: 0)
+                page
+                    .id(step)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
+                    .frame(maxWidth: 440)
+                    .padding(.horizontal, 24)
+                Spacer(minLength: 0)
+
+                footer
             }
-            .buttonStyle(GlassButtonStyle(shape: Capsule()))
-            .glassSurface(in: Capsule(), interactive: true)
-            .pointerStyle(.default)
-            .accessibilityIdentifier("startWritingButton")
-            .padding(.bottom, 20)
+        }
+        .foregroundStyle(.white)
+        .animation(.spring(duration: 0.45), value: step)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }
+        .onKeyPress(.rightArrow) {
+            go(1)
+            return .handled
+        }
+        .onKeyPress(.leftArrow) {
+            go(-1)
+            return .handled
+        }
+        .onKeyPress(.return) {
+            step == .ready ? onStart() : go(1)
+            return .handled
         }
         .onExitCommand(perform: onStart)
     }
 
-    private func card(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            content()
+    // MARK: Pages
+
+    @ViewBuilder
+    private var page: some View {
+        switch step {
+        case .hello:
+            heading(
+                "Welcome to Leaf",
+                "A sheet of paper that floats over everything. Write in Markdown; Leaf saves every keystroke."
+            ) {
+                ZStack {
+                    Circle().fill(.white.opacity(0.18)).frame(width: 118, height: 118)
+                    Circle().fill(Look.brand).frame(width: 92, height: 92)
+                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+                    Image(systemName: "leaf.fill").font(.system(size: 42, weight: .semibold))
+                }
+            }
+        case .summon:
+            heading(
+                "Always one keystroke away",
+                "Press it in any app, even a full-screen one. Press it again, or Esc, and the sheet steps aside."
+            ) {
+                KeyCombo(shortcut: currentShortcut(.toggleSheet), size: 24)
+                    .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+            } content: {
+                glassCard {
+                    shortcutRow("Show or hide the sheet", .toggleSheet)
+                }
+            }
+        case .shortcuts:
+            heading("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.") {
+                IconTile(systemImage: "command", colors: [.purple, .indigo], size: 64)
+            } content: {
+                glassCard {
+                    shortcutRow("New note", .newNote)
+                    shortcutRow("All notes", .gallery)
+                    shortcutRow("Maximize the sheet", .maximizeSheet)
+                }
+            }
+        case .look:
+            heading("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
+                IconTile(systemImage: "paintpalette.fill", colors: [.pink, .orange], size: 64)
+            } content: {
+                glassCard {
+                    HStack {
+                        Text("Theme")
+                        Spacer()
+                        GlassSegments(
+                            selection: $theme,
+                            segments: [
+                                .init(
+                                    value: Theme.system.rawValue, systemImage: "circle.lefthalf.filled",
+                                    label: "System"),
+                                .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
+                                .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
+                            ])
+                    }
+                    HStack {
+                        Text("Font")
+                        Spacer()
+                        GlassSegments(
+                            selection: $editorFont,
+                            segments: [
+                                .init(value: EditorFont.system.rawValue, label: "Default"),
+                                .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
+                                .init(value: EditorFont.serif.rawValue, label: "Serif"),
+                            ])
+                    }
+                    HStack(spacing: 12) {
+                        Text("Transparency")
+                        GlassSlider(value: $transparency, label: "Transparency")
+                    }
+                }
+            }
+        case .inside:
+            heading("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
+                IconTile(systemImage: "keyboard.fill", colors: [.cyan, .blue], size: 64)
+            } content: {
+                glassCard {
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
+                        ForEach(Self.insideKeys, id: \.key) { item in
+                            GridRow {
+                                KeyCombo(shortcut: item.key)
+                                Text(item.what)
+                            }
+                        }
+                    }
+                }
+            }
+        case .ready:
+            heading(
+                "You're all set",
+                "Your notes are plain Markdown files in \((notesFolderPath as NSString).abbreviatingWithTildeInPath)."
+            ) {
+                ZStack {
+                    Circle().fill(.white.opacity(0.18)).frame(width: 118, height: 118)
+                    Circle().fill(Look.brand).frame(width: 92, height: 92)
+                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+                    Image(systemName: "checkmark").font(.system(size: 40, weight: .bold))
+                }
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func shortcut(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
+    private static let insideKeys: [(key: String, what: LocalizedStringKey)] = [
+        ("⌘N", "New note"),
+        ("⌘O", "All notes"),
+        ("⌘P", "Search notes"),
+        ("⌘F", "Find in note"),
+        ("⌘/", "All shortcuts"),
+    ]
+
+    private var footer: some View {
+        HStack {
+            if step != .hello {
+                GlassTextButton(title: "Back") { go(-1) }
+                    .accessibilityIdentifier("welcomeBack")
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                ForEach(Step.allCases, id: \.self) { item in
+                    Capsule()
+                        .fill(.white.opacity(item == step ? 0.95 : 0.4))
+                        .frame(width: item == step ? 20 : 7, height: 7)
+                }
+            }
+            .accessibilityHidden(true)
+            Spacer()
+            if step == .ready {
+                GlassTextButton(title: "Start writing", prominent: true, action: onStart)
+                    .accessibilityIdentifier("startWritingButton")
+            } else {
+                GlassTextButton(title: "Next", prominent: true) { go(1) }
+                    .accessibilityIdentifier("welcomeNext")
+            }
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 18)
+        .frame(minHeight: 64)
+    }
+
+    // MARK: Pieces
+
+    private func heading(
+        _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> some View,
+        @ViewBuilder content: () -> some View = { EmptyView() }
+    ) -> some View {
+        VStack(spacing: 16) {
+            art()
+            VStack(spacing: 8) {
+                Text(title).font(.leafLargeTitle)
+                Text(subtitle)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+            content()
+        }
+    }
+
+    private func glassCard(@ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) { content() }
+            .font(.leafBody)
+            .foregroundStyle(Color(nsColor: .labelColor))  // the page's white would vanish on the light glass
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func shortcutRow(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
         HStack {
             Text(title)
             Spacer()
             KeyboardShortcuts.Recorder(for: name)
         }
+    }
+
+    private func currentShortcut(_ name: KeyboardShortcuts.Name) -> String {
+        KeyboardShortcuts.getShortcut(for: name)?.description ?? "—"
+    }
+
+    private func go(_ delta: Int) {
+        guard let next = Step(rawValue: step.rawValue + delta) else { return }
+        step = next
+    }
+}
+
+/// Abstract wallpaper for the tour: a slowly drifting mesh gradient with soft blobs of colour. `hueShift` gives
+/// every step its own palette, and the change animates.
+struct WelcomeBackdrop: View {
+    var hueShift: Double
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                MeshGradient(width: 3, height: 3, points: points(at: time), colors: colors)
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(color(Self.blobHues[index], saturation: 0.85, brightness: 0.9))
+                        .frame(width: 260, height: 260)
+                        .blur(radius: 70)
+                        .opacity(0.45)
+                        .offset(blobOffset(index, at: time))
+                        .blendMode(.plusLighter)
+                }
+                Color.black.opacity(0.12)
+                // A faint wave line, for a little structure in the colour.
+                Wave(phase: time * 0.35).stroke(.white.opacity(0.14), lineWidth: 1.5)
+                Wave(phase: time * 0.35 + 1.7, amplitude: 22).stroke(.white.opacity(0.1), lineWidth: 1)
+            }
+            .drawingGroup()
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.8), value: hueShift)
+    }
+
+    private static let meshHues: [Double] = [0.42, 0.50, 0.58, 0.36, 0.47, 0.72, 0.30, 0.86, 0.95]
+    private static let blobHues: [Double] = [0.55, 0.80, 0.40]
+
+    private var colors: [Color] {
+        Self.meshHues.enumerated().map { index, hue in
+            color(hue, saturation: index == 4 ? 0.78 : 0.82, brightness: index == 4 ? 0.72 : 0.8)
+        }
+    }
+
+    private func color(_ hue: Double, saturation: Double, brightness: Double) -> Color {
+        Color(hue: (hue + hueShift).truncatingRemainder(dividingBy: 1), saturation: saturation, brightness: brightness)
+    }
+
+    /// Corners stay put, edge points slide along their edge, the centre wanders.
+    private func points(at time: Double) -> [SIMD2<Float>] {
+        func drift(_ phase: Double, _ speed: Double = 0.35) -> Float { Float(0.12 * sin(time * speed + phase)) }
+        return [
+            [0, 0], [0.5 + drift(0), 0], [1, 0],
+            [0, 0.5 + drift(1.3)], [0.5 + drift(2.1, 0.27), 0.5 + drift(0.7, 0.31)], [1, 0.5 + drift(2.9)],
+            [0, 1], [0.5 + drift(4.2), 1], [1, 1],
+        ]
+    }
+
+    private func blobOffset(_ index: Int, at time: Double) -> CGSize {
+        let phase = Double(index) * 2.1
+        return CGSize(width: 150 * sin(time * 0.21 + phase), height: 110 * cos(time * 0.17 + phase * 1.3))
+    }
+}
+
+/// A gentle sine line across the view.
+private nonisolated struct Wave: Shape {
+    var phase: Double
+    var amplitude: Double = 16
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let midY = rect.height * 0.68
+        path.move(to: CGPoint(x: 0, y: midY))
+        for x in stride(from: 0, through: rect.width, by: 4) {
+            let angle = Double(x) / Double(rect.width) * .pi * 2.4 + phase
+            path.addLine(to: CGPoint(x: x, y: midY + amplitude * sin(angle)))
+        }
+        return path
     }
 }

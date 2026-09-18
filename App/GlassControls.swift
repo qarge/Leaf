@@ -3,6 +3,27 @@
 
 import SwiftUI
 
+/// Leaf's look in one place: the brand gradient, text tones and the toolbar height.
+enum Look {
+    static let mint = Color(red: 0.16, green: 0.80, blue: 0.56)
+    static let teal = Color(red: 0.05, green: 0.60, blue: 0.86)
+    /// Mint to teal: selections, the slider track, the leaf mark.
+    static let brand = LinearGradient(colors: [mint, teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// Text tones. The system's secondary and tertiary read washed out on glass, so these are stronger.
+    static let muted = Color.primary.opacity(0.68)
+    static let faint = Color.primary.opacity(0.5)
+    static let toolbarHeight: CGFloat = 46
+}
+
+extension Font {
+    static let leafLargeTitle = Font.system(size: 30, weight: .bold, design: .rounded)
+    static let leafTitle = Font.system(size: 17, weight: .semibold, design: .rounded)
+    static let leafHeadline = Font.system(size: 15, weight: .semibold)
+    static let leafBody = Font.system(size: 14)
+    static let leafCallout = Font.system(size: 13)
+    static let leafCaption = Font.system(size: 11.5, weight: .medium)
+}
+
 extension View {
     /// A glass surface: Liquid Glass on macOS 26 and later, translucent material with a thin highlight before.
     @ViewBuilder
@@ -14,6 +35,27 @@ extension View {
                 .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
         }
+    }
+}
+
+/// The strip of buttons at the top of every screen of the sheet. It is slightly translucent, ruled off from the
+/// content below, and it is the handle to drag the window by.
+struct SheetToolbar<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 8) { content }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: Look.toolbarHeight, maxHeight: Look.toolbarHeight)
+            .background {
+                Rectangle()
+                    .fill(Color(nsColor: .textBackgroundColor).opacity(0.5))
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                    }
+                    .gesture(WindowDragGesture())
+            }
+            .allowsWindowActivationEvents(true)
     }
 }
 
@@ -48,7 +90,6 @@ struct GlassButtonStyle<S: Shape>: ButtonStyle {
 struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
-    var isOn = false
     var size: CGFloat = 30
     var bordered = true
     let action: () -> Void
@@ -56,12 +97,10 @@ struct GlassIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: size * 0.43, weight: .semibold))
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .font(.system(size: size * 0.45, weight: .semibold))
+                .foregroundStyle(.primary)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: size, height: size)
-                .background {
-                    if isOn { Circle().fill(Color.accentColor.gradient) }
-                }
                 .contentShape(Circle())
         }
         .buttonStyle(GlassButtonStyle(shape: Circle()))
@@ -81,6 +120,97 @@ struct GlassIconButton: View {
                 content
             }
         }
+    }
+}
+
+/// A capsule button with a text label, for actions such as "Choose…" or "Next".
+struct GlassTextButton: View {
+    let title: LocalizedStringKey
+    var prominent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.leafBody.weight(.semibold))
+                .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .padding(.horizontal, prominent ? 22 : 14)
+                .padding(.vertical, prominent ? 9 : 6)
+                .background {
+                    if prominent { Capsule().fill(Look.brand) }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(GlassButtonStyle(shape: Capsule()))
+        .glassSurface(in: Capsule(), interactive: true)
+        .pointerStyle(.default)
+    }
+}
+
+/// A small rounded square in a gradient with a white symbol, like the icons in System Settings.
+struct IconTile: View {
+    let systemImage: String
+    let colors: [Color]
+    var size: CGFloat = 24
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.5, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: size * 0.28)
+                    .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+            )
+            .shadow(color: (colors.last ?? .clear).opacity(0.35), radius: 3, y: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A shortcut drawn as keyboard keys: "⇧⌘Space" becomes ⇧ ⌘ Space.
+struct KeyCombo: View {
+    let shortcut: String
+    var size: CGFloat = 12
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(Self.keys(of: shortcut).enumerated()), id: \.offset) { _, key in
+                Text(verbatim: key)
+                    .font(.system(size: size, weight: .semibold, design: .rounded))
+                    // Dark on the light key, whatever colour the text around it has.
+                    .foregroundStyle(Color(nsColor: .labelColor).opacity(0.85))
+                    .padding(.horizontal, size * 0.5)
+                    .frame(minWidth: size * 1.9, minHeight: size * 1.9)
+                    .background {
+                        RoundedRectangle(cornerRadius: size * 0.42)
+                            .fill(Color(nsColor: .textBackgroundColor).opacity(0.92))
+                            .shadow(color: .black.opacity(0.2), radius: 0, y: 1.5)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: size * 0.42)
+                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                    }
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(verbatim: shortcut))
+    }
+
+    /// Modifier symbols become keys of their own; the rest is one key.
+    static func keys(of shortcut: String) -> [String] {
+        var keys: [String] = []
+        var rest = ""
+        for character in shortcut {
+            if "⌃⌥⇧⌘".contains(character), rest.isEmpty {
+                keys.append(String(character))
+            } else if character == " " {
+                if !rest.isEmpty { keys.append(rest) }
+                rest = ""
+            } else {
+                rest.append(character)
+            }
+        }
+        if !rest.isEmpty { keys.append(rest) }
+        return keys
     }
 }
 
@@ -106,17 +236,17 @@ struct GlassSegments<Value: Hashable>: View {
                 let selected = segment.value == selection
                 Group {
                     if let systemImage = segment.systemImage {
-                        Image(systemName: systemImage).frame(width: 26)
+                        Image(systemName: systemImage).frame(width: 28)
                     } else {
-                        Text(segment.label).padding(.horizontal, 10)
+                        Text(segment.label).padding(.horizontal, 11)
                     }
                 }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .frame(height: 26)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(Look.muted))
+                .frame(height: 28)
                 .background {
                     if selected {
-                        Capsule().fill(Color.accentColor.gradient)
+                        Capsule().fill(Look.brand)
                     } else if hovered == segment.value {
                         Capsule().fill(.primary.opacity(0.10))
                     }
@@ -136,6 +266,7 @@ struct GlassSegments<Value: Hashable>: View {
         }
         .padding(2)
         .glassSurface(in: Capsule())
+        .pointerStyle(.default)
         .coordinateSpace(.named(space))
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -162,19 +293,18 @@ struct GlassSegments<Value: Hashable>: View {
     private var space: String { "segments" }
 }
 
-/// A custom menu of choices with a small header, shown in a popover.
+/// A custom menu of choices with a small header.
 struct ChoiceMenu<Value: Hashable>: View {
     let title: LocalizedStringKey
     let choices: [(value: Value, label: LocalizedStringKey)]
     @Binding var selection: Value
     let dismiss: () -> Void
-    @State private var hovered: Value?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.leafCaption)
+                .foregroundStyle(Look.faint)
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
                 .padding(.bottom, 2)
@@ -186,27 +316,23 @@ struct ChoiceMenu<Value: Hashable>: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Look.teal)
                             .opacity(choice.value == selection ? 1 : 0)
-                        Text(choice.label)
+                        Text(choice.label).font(.leafBody)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background {
-                        if hovered == choice.value {
-                            RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.22))
-                        }
-                    }
+                    .padding(.vertical, 7)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 7)))
-                .onHover { inside in hovered = inside ? choice.value : (hovered == choice.value ? nil : hovered) }
+                .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 8)))
                 .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
             }
         }
         .padding(6)
-        .frame(width: 200)
+        .frame(width: 210)
+        .pointerStyle(.default)
     }
 }
 
@@ -223,9 +349,8 @@ struct GlassSlider: View {
             let width = geometry.size.width
             let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: 6)
-                Capsule().fill(Color.accentColor.gradient).frame(
-                    width: max(0, fraction * (width - knob) + knob / 2), height: 6)
+                Capsule().fill(.primary.opacity(0.12)).frame(height: 6)
+                Capsule().fill(Look.brand).frame(width: max(0, fraction * (width - knob) + knob / 2), height: 6)
                 Circle()
                     .fill(.white)
                     .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
@@ -241,6 +366,7 @@ struct GlassSlider: View {
                 })
         }
         .frame(height: knob)
+        .pointerStyle(.default)
         .accessibilityElement()
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(value.formatted(.percent.precision(.fractionLength(0)))))

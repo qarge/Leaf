@@ -1,12 +1,32 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A few keys go a long way. ⌘/ shows all of them at any time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Несколько клавиш — и всё под рукой. ⌘/ в любой момент покажет их все."
+          }
+        }
+      }
+    },
     "A sheet of paper over everything else. Write in Markdown; it saves itself.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Лист бумаги поверх всего остального. Пишите в Markdown — он сохраняется сам."
+          }
+        }
+      }
+    },
+    "A sheet of paper that floats over everything. Write in Markdown; Leaf saves every keystroke.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лист бумаги поверх всего остального. Пишите в Markdown — Leaf сохраняет каждое нажатие."
           }
         }
       }
@@ -21,12 +41,52 @@
         }
       }
     },
+    "All Shortcuts…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все сочетания…"
+          }
+        }
+      }
+    },
     "All notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Все заметки"
+          }
+        }
+      }
+    },
+    "All shortcuts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все сочетания"
+          }
+        }
+      }
+    },
+    "Always one keystroke away": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда в одном нажатии"
+          }
+        }
+      }
+    },
+    "Anywhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Везде"
           }
         }
       }
@@ -97,6 +157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите папку для заметок"
+          }
+        }
+      }
+    },
+    "Choose a note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать заметку"
           }
         }
       }
@@ -191,6 +261,16 @@
         }
       }
     },
+    "Delete to the start of the line": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить до начала строки"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -217,6 +297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл"
+          }
+        }
+      }
+    },
+    "Find": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск"
           }
         }
       }
@@ -281,6 +371,16 @@
         }
       }
     },
+    "Gallery": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Галерея"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "ru": {
@@ -297,6 +397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сетка"
+          }
+        }
+      }
+    },
+    "Help": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справка"
           }
         }
       }
@@ -341,6 +451,16 @@
         }
       }
     },
+    "Indent a list item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сдвинуть пункт вправо"
+          }
+        }
+      }
+    },
     "Inside the sheet": {
       "localizations": {
         "ru": {
@@ -357,6 +477,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Курсив"
+          }
+        }
+      }
+    },
+    "Keep them, or record your own. They also live in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставьте их или запишите свои. Они также есть в настройках."
+          }
+        }
+      }
+    },
+    "Keyboard Shortcuts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетания клавиш"
           }
         }
       }
@@ -421,6 +561,16 @@
         }
       }
     },
+    "Light or dark, see-through or solid, and the face you like to write in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Светлый или тёмный, прозрачный или плотный — и шрифт, которым вам приятно писать."
+          }
+        }
+      }
+    },
     "Link": {
       "localizations": {
         "ru": {
@@ -437,6 +587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список"
+          }
+        }
+      }
+    },
+    "Make it yours": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройте под себя"
           }
         }
       }
@@ -477,6 +637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далее"
           }
         }
       }
@@ -531,6 +701,26 @@
         }
       }
     },
+    "Open it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Outdent a list item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сдвинуть пункт влево"
+          }
+        }
+      }
+    },
     "Paste": {
       "localizations": {
         "ru": {
@@ -547,6 +737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закрепить"
+          }
+        }
+      }
+    },
+    "Press it in any app, even a full-screen one. Press it again, or Esc, and the sheet steps aside.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc — и лист уйдёт."
           }
         }
       }
@@ -671,6 +871,16 @@
         }
       }
     },
+    "Shortcuts that work everywhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетания, которые работают везде"
+          }
+        }
+      }
+    },
     "Show Markdown Source": {
       "localizations": {
         "ru": {
@@ -727,6 +937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Размер"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить"
           }
         }
       }
@@ -811,6 +1031,16 @@
         }
       }
     },
+    "This cheat sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта шпаргалка"
+          }
+        }
+      }
+    },
     "This file is not UTF-8 text, so Leaf leaves it untouched.": {
       "localizations": {
         "ru": {
@@ -887,6 +1117,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добро пожаловать в Leaf"
+          }
+        }
+      }
+    },
+    "Writing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Письмо"
+          }
+        }
+      }
+    },
+    "You're all set": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё готово"
+          }
+        }
+      }
+    },
+    "Your notes are plain Markdown files in %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши заметки — обычные файлы Markdown в %@."
           }
         }
       }

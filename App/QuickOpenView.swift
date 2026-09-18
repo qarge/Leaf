@@ -42,11 +42,12 @@ struct QuickOpenView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            SheetToolbar {
+                Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(
+                    Look.muted)
                 TextField("Search notes", text: $model.query)
                     .textFieldStyle(.plain)
-                    .font(.title3)
+                    .font(.system(size: 17))
                     .focused($fieldFocused)
                     .onSubmit { model.openSelection() }
                     .onKeyPress(.upArrow) {
@@ -59,16 +60,11 @@ struct QuickOpenView: View {
                     }
                     .accessibilityIdentifier("searchField")
             }
-            .padding(.horizontal, 14)
-            .frame(height: 40)
-            .glassSurface(in: Capsule())
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
 
             if model.results.isEmpty {
                 Text(model.query.isEmpty ? "No notes yet" : "No matching notes")
-                    .foregroundStyle(.secondary)
+                    .font(.leafBody)
+                    .foregroundStyle(Look.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
@@ -89,8 +85,7 @@ struct QuickOpenView: View {
                                     .accessibilityValue(Text(verbatim: result.snippet ?? ""))
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 12)
+                        .padding(12)
                     }
                     .onChange(of: model.selection) { _, selection in
                         if let selection { proxy.scrollTo(selection) }
@@ -112,21 +107,21 @@ private struct ResultRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(highlighted(result.title, result.titleMatches)).fontWeight(.medium).lineLimit(1)
+                Text(highlighted(result.title, result.titleMatches)).font(.leafHeadline).lineLimit(1)
                 if let snippet = result.snippet {
                     Text(highlighted(snippet, result.snippetMatches))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .font(.leafCallout)
+                        .foregroundStyle(Look.muted)
                         .lineLimit(2)
                 }
             }
             Spacer(minLength: 8)
             RelativeDateText(date: result.modified)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .background {
-            if selected { RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.18)) }
+            if selected { RoundedRectangle(cornerRadius: 12).fill(Look.brand.opacity(0.22)) }
         }
     }
 
@@ -137,7 +132,7 @@ private struct ResultRow: View {
             guard let stringRange = Range(NSRange(range), in: text),
                 let attributedRange = Range(stringRange, in: attributed)
             else { continue }
-            attributed[attributedRange].foregroundColor = .accentColor
+            attributed[attributedRange].foregroundColor = Look.teal
             attributed[attributedRange].inlinePresentationIntent = .stronglyEmphasized
         }
         return attributed

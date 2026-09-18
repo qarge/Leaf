@@ -93,7 +93,10 @@ struct GalleryView: View {
         .focusEffectDisabled()
         .focused($focused)
         .onAppear { focused = true }
-        .onChange(of: model.focusRequest) { focused = true }
+        .onChange(of: model.focusRequest) {
+            focused = true
+            showingSortMenu = false  // a menu left open before the sheet moved on does not come back with it
+        }
         .onKeyPress(.leftArrow) { move(-1, inList: 0) }
         .onKeyPress(.rightArrow) { move(1, inList: 0) }
         .onKeyPress(.upArrow) { move(-model.columns, inList: -1) }
@@ -106,14 +109,16 @@ struct GalleryView: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 8) {
-            GlassSegments(
-                selection: $model.layout,
-                segments: [
-                    .init(value: .grid, systemImage: "square.grid.2x2", label: "Grid"),
-                    .init(value: .list, systemImage: "list.bullet", label: "List"),
-                ])
-            GlassIconButton(systemImage: "arrow.up.arrow.down", label: "Sort by", isOn: showingSortMenu) {
+        SheetToolbar {
+            // One button: its icon shows the current layout, a click switches to the other one.
+            GlassIconButton(
+                systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
+                label: model.layout == .grid ? "Grid" : "List"
+            ) {
+                model.layout = model.layout == .grid ? .list : .grid
+            }
+            .accessibilityIdentifier("layoutButton")
+            GlassIconButton(systemImage: "arrow.up.arrow.down", label: "Sort by") {
                 showingSortMenu.toggle()
             }
             .accessibilityIdentifier("sortButton")
@@ -126,9 +131,6 @@ struct GalleryView: View {
             GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
                 .accessibilityIdentifier("settingsButton")
         }
-        .padding(.horizontal, spacing)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
     }
 
     /// The sort menu: a plain panel under the button, drawn inside the sheet.
@@ -172,9 +174,9 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "note.text").font(.largeTitle).foregroundStyle(.tertiary)
-            Text("No notes yet").font(.headline)
-            Text("Press ⌘N to write one.").foregroundStyle(.secondary)
+            IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
+            Text("No notes yet").font(.leafTitle)
+            Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -225,25 +227,25 @@ private struct NoteTile: View {
     let selected: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: note.title).font(.headline).lineLimit(2)
+                Text(verbatim: note.title).font(.leafHeadline).lineLimit(2)
                 Spacer(minLength: 0)
                 if note.pinned {
-                    Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange)
+                    Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
                 }
             }
             if !note.preview.isEmpty {
-                Text(verbatim: note.preview).font(.callout).foregroundStyle(.secondary).lineLimit(4)
+                Text(verbatim: note.preview).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(4)
             }
             Spacer(minLength: 0)
             RelativeDateText(date: note.modified)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .topLeading)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
         .overlay {
-            RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2)
+            if selected { RoundedRectangle(cornerRadius: 16).strokeBorder(Look.brand, lineWidth: 2.5) }
         }
     }
 }
@@ -254,21 +256,25 @@ private struct NoteRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: note.title).fontWeight(.medium).lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: note.title).font(.leafHeadline).lineLimit(1)
                 if !note.preview.isEmpty {
-                    Text(verbatim: note.preview).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: note.preview).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             if note.pinned {
-                Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange)
+                Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
             }
             RelativeDateText(date: note.modified)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 10).fill(Look.brand.opacity(0.22))
+            }
+        }
     }
 }
 
@@ -278,7 +284,7 @@ struct RelativeDateText: View {
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
-            Text(date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.tertiary)
+            Text(date, format: .relative(presentation: .named)).font(.leafCaption).foregroundStyle(Look.faint)
         }
     }
 }

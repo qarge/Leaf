@@ -148,6 +148,18 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testCheatSheetOpensAndGoesBack() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeKey("/", modifierFlags: .command)
+        let back = app.buttons["shortcutsBackButton"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the cheat sheet")
+        back.click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "Back returns to the note")
+        app.terminate()
+    }
+
+    @MainActor
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))

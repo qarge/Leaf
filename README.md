@@ -51,7 +51,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### Stage 3
 - [ ] GFM tables with visual editing, images stored next to the note
 - [ ] Downloadable and custom fonts
-- [ ] Version history, trash, merging of external edits
+- [x] Version history, trash, merging of external edits
 - [ ] Export to Markdown, HTML, PDF and RTF
 - [ ] Tags, wiki links, find and replace with regular expressions, word count
 - [ ] Outline panel for jumping between headings _(idea from a review of similar apps)_

@@ -32,7 +32,7 @@ Data safety is the top priority. Notes must be ordinary `.md` files in a folder 
 - if the file is unchanged since the entry's base, or missing, the text is written back;
 - otherwise the journaled text becomes a conflict copy.
 
-**Conflict rule.** The version the user is looking at stays in place, and the other one becomes a copy. Nothing is discarded silently. Stage 3 adds a line-based three-way merge before falling back to a copy.
+**Conflict rule.** Changes made on both sides are merged line by line against the last version Leaf read or wrote (Stage 3, 2026-09-18). When both changed the same lines, the version the user is looking at stays in place, and the other one becomes a copy. Nothing is discarded silently.
 
 ## Consequences
 - Every save costs two synchronous flushes to disk. The debounce keeps this off the typing path, and the work runs on the store's own queue.

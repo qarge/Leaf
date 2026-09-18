@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Edits from another Mac or app are merged: if a note changes outside Leaf while you have unsaved text, the two are merged line by line. A "(conflict …)" copy appears only when both changed the same lines.
 - Trash: deleting a note (right-click → Move to Trash, ⌘⌫ in the gallery, or File → Move Note to Trash) moves it into a hidden `.trash` folder inside your notes folder, so it syncs with them. The gallery's Show menu lists the trash; Put Back restores a note, and Delete Immediately or Empty Trash remove notes for good after asking. Notes older than 30 days in the trash are deleted automatically.
 - Version history: Leaf keeps a version of each note every few minutes while you write, and one before anything replaces its text. ⌥⌘H (or the clock button over the note) lists them; Restore brings one back, and ⌘Z undoes that. Versions stay on this Mac, compressed, and older ones are thinned out.
 - Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's Show menu lists archived notes; right-click one to move it back. Notes can also be archived from the gallery.

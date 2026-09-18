@@ -71,7 +71,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](do
 Storage invariants (see ADR-0005). Never weaken them:
 1. `.md` files in the user's folder are the source of truth. Every index is a cache.
 2. A save always goes: recovery journal → coordinated safe write (temp file + `F_FULLFSYNC` + `replaceItemAt`) → delete the journal entry.
-3. If the file changed on disk since our last read or write, the other version is kept as a conflict copy **before** we overwrite. Nothing is ever silently discarded.
+3. If the file changed on disk since our last read or write, both sides are merged line by line; when they touched the same lines, the other version is kept as a conflict copy **before** we overwrite. Nothing is ever silently discarded.
 4. Frontmatter lines we do not understand, and the note body, round-trip byte for byte.
 5. A note file is deleted only when it holds nothing anyone wrote: a whitespace body and only Leaf's own frontmatter keys, checked again on disk under file coordination (`NoteStore.deleteIfBlank`).
 
@@ -102,7 +102,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
   - Archive done (2026-09-18): ⌘E moves the note into `Archive/` as `<name> YYYY-MM-DD.md` (`NoteStore.archive`/`unarchive`), archive view in the gallery. The owner chose a folder over a frontmatter flag.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
-- **Stage 3: in progress.** Version history done (2026-09-18): `VersionHistory` in LeafCore, `HistoryView` (⌥⌘H). Trash done (2026-09-18): `.trash` in the notes folder, `NoteStore.moveToTrash`/`restoreFromTrash`/`deleteForever` (trash only)/`emptyTrash`, gallery Show menu (notes, archive, trash). Order, data first: version history → trash → three-way merge of external edits → outline panel and word count → find and replace with regular expressions → tags and wiki links → export → tables and images → fonts.
+- **Stage 3: in progress.** Version history done (2026-09-18): `VersionHistory` in LeafCore, `HistoryView` (⌥⌘H). Trash done (2026-09-18): `.trash` in the notes folder, `NoteStore.moveToTrash`/`restoreFromTrash`/`deleteForever` (trash only)/`emptyTrash`, gallery Show menu (notes, archive, trash). Three-way merge done (2026-09-18): `TextMerge` in LeafCore, `NoteStore` keeps base texts; `reloadIfChanged` + `acceptDiskVersion` replace `forgetDiskVersion`. Order, data first: version history → trash → three-way merge of external edits → outline panel and word count → find and replace with regular expressions → tags and wiki links → export → tables and images → fonts.
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.
 - **Editor rules from the spike:**

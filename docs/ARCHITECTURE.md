@@ -191,10 +191,10 @@ Entries left in the journal are replayed:
 
 ### External changes
 `FolderWatcher` (FSEvents) reports changed paths. For the open note:
-- no unsaved edits → reload from disk, keeping the caret position;
-- unsaved edits → save immediately, so the conflict check in step 2 keeps the external version as a copy.
+- no unsaved edits → reload from disk (the text on screen is kept as a version first), keep the caret next to the same text (`TextMerge.position`), then `acceptDiskVersion` makes the file the new base. `reloadIfChanged` does not move the base by itself, so a reload the editor could not take (the user typed meanwhile) still merges correctly on the next save;
+- unsaved edits → save immediately; the save merges.
 
-Stage 3 adds a three-way merge.
+**Three-way merge.** `NoteStore` keeps the text of the last version it read or wrote (`baseTexts`) next to its hash. When a save finds the file changed outside Leaf, `TextMerge.merge(base:ours:theirs:)` merges line by line: diffs of both sides against the base (`CollectionDifference`), the base lines both sides kept as anchors, and between anchors the side that changed wins; if both changed the same region differently, the merge fails. A merged text is written and returned, and the sheet shows it (merging again if the user typed during the save). A failed merge falls back to the conflict copy, as before. Lines are split with Foundation, so `\r\n` and every byte survive.
 
 ## Welcome
 

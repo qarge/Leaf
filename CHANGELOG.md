@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The main shortcut is now ⌥Space.
+- Buttons are soft and matte (soft UI) instead of glass capsules; switches, sliders and segments match. A button that opened a menu stays dimmed while the menu is open, and the sort button bounces when the sort order changes.
+- Settings show the global shortcuts and the ones inside the sheet side by side, and both can be changed. Each setting says in a line what it does. The text size is a number field.
 - A new look: coloured icons in Settings and the cheat sheet, a mint-to-teal accent for selections and the main buttons, and larger, stronger text everywhere.
 - The welcome screen is a tour in six steps over a moving colour gradient, with Back, Next and Skip; it no longer scrolls.
 - Every screen of the sheet starts with a slightly translucent strip of buttons, ruled off from the content. The strip moves the window; the text starts below it. The blurred strip over notes is gone.
@@ -26,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- ⌘F in the gallery searches it: titles and the whole text, in the notes, the archive or the trash.
+- More settings: what the main shortcut opens (the last note, all notes, a new note or search), where the sheet appears, whether a click outside or opening a link hides it, line spacing, spell checking, emoji shortcodes, how long the trash keeps notes, and a folder for the archive.
 - Edits from another Mac or app are merged: if a note changes outside Leaf while you have unsaved text, the two are merged line by line. A "(conflict …)" copy appears only when both changed the same lines.
 - Trash: deleting a note (right-click → Move to Trash, ⌘⌫ in the gallery, or File → Move Note to Trash) moves it into a hidden `.trash` folder inside your notes folder, so it syncs with them. The gallery's Show menu lists the trash; Put Back restores a note, and Delete Immediately or Empty Trash remove notes for good after asking. Notes older than 30 days in the trash are deleted automatically.
 - Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's Show menu lists archived notes; right-click one to move it back. Notes can also be archived from the gallery.
@@ -71,7 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Tab and Shift-Tab indent and outdent list items.
   - ⌘B bold, ⌘I italic, ⌘⇧X strikethrough, ⌘⇧H highlight and ⌘K link wrap the selection, or unwrap it when it is already formatted.
   - View → Show Markdown Source (⌥⌘U) switches between the rendered and the raw text.
-- A floating sheet that appears over every app, including full-screen apps and all Spaces, on ⇧⌘Space (configurable), without activating Leaf. Esc hides it.
+- A floating sheet that appears over every app, including full-screen apps and all Spaces, on ⌥Space (configurable), without activating Leaf. Esc hides it.
 - Notes are plain Markdown files in a folder you choose (`~/Documents/Leaf` by default). Each file starts with a small frontmatter block (`id`, `created`) and is named after its title.
 - Crash-safe saving:
   - Autosave 300 ms after you stop typing, and at least every 2 s while you type.

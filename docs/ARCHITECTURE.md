@@ -215,10 +215,12 @@ Entries left in the journal are replayed:
 - **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `SheetToolbar`, `GlassIconButton`, `GlassTextButton`, `GlassSegments`, `ChoiceMenu`, `GlassSlider`, `IconTile`, `KeyCombo`. New UI uses these instead of stock pickers, forms and separate windows.
   - `Look` holds the brand gradient (mint to teal, for selections and the main buttons), the text tones (`muted`, `faint`: stronger than the system's secondary and tertiary, which read washed out on glass) and the toolbar height. `Font.leaf…` are the type sizes: 14 pt body, 15 pt semibold headlines, rounded titles.
   - Settings cards and cheat sheet groups carry a coloured `IconTile`, like System Settings.
-  - They answer to the pointer: `GlassButtonStyle` dims a control under the pointer and dims it further while pressed (no scaling). The dimming overlay must stay out of hit-testing, or it swallows the clicks. `pointerStyle(.default)` keeps the arrow cursor over the buttons that float on the text.
+  - Buttons are soft UI, not glass: `softSurface(in:)` draws a matte fill the colour of the surface with a light edge above and a soft shadow below; `softInset(in:)` presses tracks and fields in. `GlassSegments` is a pressed-in track whose selected segment is a raised pill with brand-coloured content. `SoftToggle` and `NumberField` replace the system switch and slider-for-numbers. Cards stay glass.
+  - They answer to the pointer: `GlassButtonStyle` dims a control under the pointer and dims it further while pressed (no scaling); `isActive` keeps it dimmed while the menu it opened is showing. `bounce:` makes the symbol bounce when a value changes (the sort button on a new sort order). The dimming overlay must stay out of hit-testing, or it swallows the clicks. `pointerStyle(.default)` keeps the arrow cursor over the buttons that float on the text.
   - `GlassIconButton(bordered: false)` drops the glass disc and keeps only the pointer highlight, for the arrows in the find bar.
   - `GlassSegments` has no buttons of its own: one drag gesture over the capsule moves the selection, so the pointer can slide across the segments.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
+- **Search in the gallery.** ⌘F there shows a field in the toolbar that narrows the notes (in the notes, the archive or the trash) to those whose title or whole body holds every word of the query, ignoring case and accents (`NoteSummary.matches`). ↑ ↓ choose, Return opens, Esc shows everything again.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
 ## Find in a note
@@ -255,7 +257,9 @@ Entries left in the journal are replayed:
 - The show time is logged with an `OSSignposter` interval named `ShowSheet`.
 - The app never activates, so the panel forwards unhandled key equivalents (⌘C, ⌘V, ⌘Z, …) to the main menu itself.
 - Global shortcuts use KeyboardShortcuts (Carbon `RegisterEventHotKey`, which needs no Accessibility permission). They can be changed in Settings.
-  - Show or Hide Sheet: ⇧⌘Space.
+- The shortcuts inside the sheet (⌘N, ⌘O, ⌘P, ⌘F, ⌘E, ⌘/) are `KeyboardShortcuts.Name`s too, bound to their menu items with `setShortcut(for:)`, so Settings can change them. They never become global: KeyboardShortcuts registers a hotkey only for names with handlers, and these have none.
+- Other sheet settings: where it appears (where it was left, or centred on the screen with the pointer), hiding on a click outside and after opening a link or Finder, line spacing, spell checking, emoji shortcodes, how long notes stay in the trash, and the archive folder (`NoteStore(archiveFolder:)`).
+  - Show or Hide Sheet: ⌥Space. What it opens is a setting: the last note (default), all notes, a new note or search.
   - New Note: ⌃⌥N. Not ⌃N: that moves down a line in every macOS text field, and a global shortcut would take it away.
   - Inside the sheet, File → New Note is ⌘N.
 - **Hiding.** Esc, a click outside the sheet, opening a link (⌘-click) and Show in Finder hide the sheet. Outside clicks come from a global `NSEvent` mouse-down monitor, installed while the sheet is visible; global monitors only see events sent to other apps, so clicks in the sheet, its popovers and the menu bar icon never count. It is ignored while Leaf is active (open panel, alerts, emoji viewer).

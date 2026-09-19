@@ -32,7 +32,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### Stage 1: foundation ✅
 - [x] Repository, CI and legal documents
 - [x] Storage layer that never loses data: atomic writes, recovery journal, crash tests
-- [x] Floating sheet window toggled by a global shortcut (⇧⌘Space), shown above all Spaces and full-screen apps
+- [x] Floating sheet window toggled by a global shortcut (⌥Space), shown above all Spaces and full-screen apps
 - [x] Menu bar icon, optional Dock icon, launch at login
 - [x] Universal build for Apple silicon and Intel _(idea from a review of similar apps)_
 
@@ -84,9 +84,9 @@ scripts/run.sh
 
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
-- **Show the sheet:** press **⇧⌘Space**, or choose *Show or Hide Sheet* from the menu bar icon.
+- **Show the sheet:** press **⌥Space**, or choose *Show or Hide Sheet* from the menu bar icon. Settings decide whether it opens the last note, all notes, a new note or search.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
-- **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, Esc hides the sheet.
+- **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
 - **All shortcuts:** press **⌘/** in the sheet.
 - **Find in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches, **Esc** to close.

@@ -46,7 +46,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 swift test                                    # LeafCore and other package tests (Swift Testing)
 swift test --filter CrashRecoveryTests        # a single suite
 swift test -c release -Xswiftc -enable-testing --filter PerformanceTests   # real parser timings
-scripts/run.sh                                # build Debug into build/ and launch Leaf (menu bar app, ⇧⌘Space shows the sheet)
+scripts/run.sh                                # build Debug into build/ and launch Leaf (menu bar app, ⌥Space shows the sheet)
 xcodegen generate                             # regenerate Leaf.xcodeproj from project.yml (never commit .xcodeproj)
 xcodebuild -scheme Leaf -destination 'platform=macOS' build
 xcodebuild -scheme Leaf -destination 'platform=macOS' test    # includes UI tests
@@ -91,7 +91,7 @@ Storage invariants (see ADR-0005). Never weaken them:
     - View → Show Markdown Source (⌥⌘U).
   - Code highlighting in fenced blocks (`CodeLexer` in MarkdownEngine, about 17 languages) and the copy button on code blocks done (2026-09-17).
   - Emoji shortcodes with suggestions and auto-replace, and Edit → Emoji & Symbols, done (2026-09-17). The system viewer from the sheet still needs a manual check.
-  - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because ⇧⌘Space already shows the last note.
+  - Multiple notes done (2026-09-17): New Note (⌃⌥N global, ⌘N in the sheet); emptied notes are deleted when starting a new one. The owner decided against a "last note" shortcut, because the main shortcut already shows the last note.
   - Gallery done (2026-09-17): tiles or list inside the sheet, ⌃⌥G / ⌘O, sorting, pinning, keyboard navigation (see ARCHITECTURE "Gallery").
   - Gallery and sheet refinements done (2026-09-17): glass toolbar (layout switch and sort menu on the left, Settings gear on the right), Settings inside the sheet, outside clicks hide the sheet, the caret is remembered per note, pinning keeps the note's date.
   - ⌘P search done (2026-09-17): `Search` module, `QuickOpenView` mode in the sheet.
@@ -102,9 +102,9 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Appearance done (2026-09-17): translucent sheet (blur behind the window plus a paper layer faded by the transparency setting), light/dark/system theme, hide from screen capture, text face and size (`EditorStyle`, `EditorFont`).
   - Archive done (2026-09-18): ⌘E moves the note into `Archive/` as `<name> YYYY-MM-DD.md` (`NoteStore.archive`/`unarchive`), archive view in the gallery. The owner chose a folder over a frontmatter flag.
   - New editing commands go into `EditCommands` as pure functions with before → after tests (`‸` caret, `«…»` selection).
-- **Stage 3: in progress.** Version history was built and then removed at the owner's request (2026-09-19); do not bring it back. Trash done (2026-09-18): `.trash` in the notes folder, `NoteStore.moveToTrash`/`restoreFromTrash`/`deleteForever` (trash only)/`emptyTrash`, gallery Show menu (notes, archive, trash). Three-way merge done (2026-09-18): `TextMerge` in LeafCore, `NoteStore` keeps base texts; `reloadIfChanged` + `acceptDiskVersion` replace `forgetDiskVersion`. Order, data first: trash → three-way merge of external edits → outline panel and word count → find and replace with regular expressions → tags and wiki links → export → tables and images → fonts.
+- **Stage 3: in progress.** Owner's refinements (2026-09-19): ⌥Space default, soft UI buttons, settings in two shortcut columns with changeable in-sheet shortcuts, main-shortcut target, more settings, ⌘F in the gallery, archive folder setting. Version history was built and then removed at the owner's request (2026-09-19); do not bring it back. Trash done (2026-09-18): `.trash` in the notes folder, `NoteStore.moveToTrash`/`restoreFromTrash`/`deleteForever` (trash only)/`emptyTrash`, gallery Show menu (notes, archive, trash). Three-way merge done (2026-09-18): `TextMerge` in LeafCore, `NoteStore` keeps base texts; `reloadIfChanged` + `acceptDiskVersion` replace `forgetDiskVersion`. Order, data first: trash → three-way merge of external edits → outline panel and word count → find and replace with regular expressions → tags and wiki links → export → tables and images → fonts.
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
-- **UI rules (owner's request):** custom glass UI built from `App/GlassControls.swift` (Liquid Glass on macOS 26, material on 15), not stock pickers, forms or separate windows. Everything stays inside the sheet.
+- **UI rules (owner's request):** custom UI built from `App/GlassControls.swift`, not stock pickers, forms, switches or separate windows. Buttons, segments, switches and fields are soft UI (`softSurface`/`softInset`, matte and lightly shaded); cards stay glass. Everything stays inside the sheet. A button that opens a menu stays dimmed while it is open.
 - **Editor rules from the spike:**
   - Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
   - Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.

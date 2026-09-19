@@ -223,6 +223,11 @@ Entries left in the journal are replayed:
 - **Search in the gallery.** ⌘F there shows a field in the toolbar that narrows the notes (in the notes, the archive or the trash) to those whose title or whole body holds every word of the query, ignoring case and accents (`NoteSummary.matches`). ↑ ↓ choose, Return opens, Esc shows everything again.
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
+## Outline and length
+
+- `MarkdownDocument.headings` lists the ATX headings with their level, a clean title (no `#`, quote or emphasis markers) and where the line starts. `TextStats` counts words (`enumerateSubstrings(.byWords)`, so Markdown markers are not words), characters as people see them without line breaks, and reading minutes at about 220 words a minute.
+- Over a note, the toolbar shows the word count (recounted off the main thread 0.4 s after typing stops) and an outline button (⇧⌘O, View → Outline). The outline is a panel under the button: headings indented by level, the length at the bottom. A click moves the caret to the heading; Esc, a click elsewhere (a local mouse monitor that lets the click through) or leaving the note closes it.
+
 ## Find in a note
 
 - ⌘F (Edit → Find…) puts `FindBarView` over the note in the top-right corner: a glass field, ‹ › arrows, the counter and a close button. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.

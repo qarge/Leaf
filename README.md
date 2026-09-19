@@ -53,8 +53,8 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [ ] Downloadable and custom fonts
 - [x] Trash and merging of external edits (version history was dropped at the owner's request)
 - [ ] Export to Markdown, HTML, PDF and RTF
-- [ ] Tags, wiki links, find and replace with regular expressions, word count
-- [ ] Outline panel for jumping between headings _(idea from a review of similar apps)_
+- [ ] Tags, wiki links, find and replace with regular expressions (word count is done)
+- [x] Outline panel for jumping between headings _(idea from a review of similar apps)_
 
 ### Stage 4 and later
 - Clipboard-to-note and append-to-inbox shortcuts, slide-from-edge and centered window modes

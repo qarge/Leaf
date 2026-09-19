@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Outline: ⇧⌘O (or the outline button over a note) lists the note's headings; a click jumps to one. It also shows the note's length: words, characters and reading time. The word count sits in the toolbar while you write.
 - ⌘F in the gallery searches it: titles and the whole text, in the notes, the archive or the trash.
 - More settings: what the main shortcut opens (the last note, all notes, a new note or search), where the sheet appears, whether a click outside or opening a link hides it, line spacing, spell checking, emoji shortcodes, how long the trash keeps notes, and a folder for the archive.
 - Edits from another Mac or app are merged: if a note changes outside Leaf while you have unsaved text, the two are merged line by line. A "(conflict …)" copy appears only when both changed the same lines.

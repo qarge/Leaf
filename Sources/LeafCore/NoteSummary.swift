@@ -14,8 +14,13 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public let created: Date
     public let modified: Date
     public let pinned: Bool
+    /// The whole body, for searching the gallery.
+    public let body: String
 
-    public init(url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool) {
+    public init(
+        url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool,
+        body: String = ""
+    ) {
         self.url = url
         self.noteID = noteID
         self.title = title
@@ -23,6 +28,14 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.created = created
         self.modified = modified
         self.pinned = pinned
+        self.body = body
+    }
+
+    /// Whether every word of `query` is in the title or the body, ignoring case and accents.
+    public func matches(_ query: String) -> Bool {
+        query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
+            [title, body].contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
     }
 
     /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
@@ -35,7 +48,8 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             preview: Self.preview(of: text.body, skippingTitle: title != nil),
             created: text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) } ?? fileCreated,
             modified: fileModified,
-            pinned: text["pinned"] == "true")
+            pinned: text["pinned"] == "true",
+            body: text.body)
     }
 
     /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.

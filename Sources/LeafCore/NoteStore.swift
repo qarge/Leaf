@@ -57,14 +57,15 @@ public actor NoteStore {
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    /// Archived notes live here, inside the notes folder, so they travel with it.
-    public nonisolated var archiveFolder: URL { folder.appending(path: "Archive", directoryHint: .isDirectory) }
+    /// Where archived notes go: `Archive` inside the notes folder unless another folder was chosen.
+    public nonisolated let archiveFolder: URL
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
 
-    public init(folder: URL, recoveryFolder: URL) {
+    public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
+        self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
     }
 
     // MARK: Notes

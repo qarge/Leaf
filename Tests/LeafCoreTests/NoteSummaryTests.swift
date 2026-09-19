@@ -82,4 +82,14 @@ import Testing
         #expect(NoteSortOrder.created.sorted(notes).map(\.title) == ["pinned", "A note 2", "c", "b note 10"])
         #expect(NoteSortOrder.title.sorted(notes).map(\.title) == ["pinned", "A note 2", "b note 10", "c"])
     }
+
+    @Test func galleryMatchesEveryWordInTitleOrBody() {
+        let note = NoteSummary(
+            url: URL(filePath: "/tmp/a.md"), noteID: nil, title: "Café plans", preview: "", created: .now,
+            modified: .now, pinned: false, body: "Café plans\nBook the train to Ёлкино")
+        #expect(note.matches("cafe"))
+        #expect(note.matches("TRAIN plans"))
+        #expect(note.matches("ёлкино"))
+        #expect(!note.matches("train bus"))
+    }
 }

@@ -54,6 +54,17 @@ import Testing
         )
     }
 
+    @Test func archiveCanLiveInAFolderOfItsOwn() async throws {
+        let elsewhere = folder.url.appending(path: "Old notes")
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: elsewhere)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "Groceries"
+        note = try await store.save(note)
+        let archived = try await store.archive(note, now: day)
+        #expect(archived.deletingLastPathComponent().resolvingSymlinksInPath() == elsewhere.resolvingSymlinksInPath())
+        #expect(try await store.unarchive(archived, untitledPrefix: "Untitled").lastPathComponent == "Groceries.md")
+    }
+
     @Test func unarchivingMovesItBackUnderItsTitle() async throws {
         let archived = try await store.archive(try await savedNote("Groceries\nmilk"), now: day)
         let back = try await store.unarchive(archived, untitledPrefix: "Untitled")

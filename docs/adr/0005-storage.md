@@ -38,4 +38,4 @@ Data safety is the top priority. Notes must be ordinary `.md` files in a folder 
 - Every save costs two synchronous flushes to disk. The debounce keeps this off the typing path, and the work runs on the store's own queue.
 - Deleting the journal entry after the rename assumes APFS persists metadata operations in order. This is a documented assumption rather than a tested guarantee; a directory `fsync` can be added if it proves wrong.
 - Files that are not valid UTF-8 are opened read-only, so decoding never loses bytes.
-- History snapshots (Stage 3) live locally in Application Support, keyed by `id` and compressed with LZFSE. The trash (Stage 3) is a hidden `.trash` folder inside the notes folder, so it syncs with the notes.
+- The trash (Stage 3) is a hidden `.trash` folder inside the notes folder, so it syncs with the notes. Version history was built in Stage 3 and then removed at the owner's request (2026-09-19): the trash, conflict copies and the merge keep text safe without it.

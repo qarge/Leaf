@@ -163,13 +163,6 @@ When the user starts a new note, the previous one is deleted with `NoteStore.del
 
 A note that was never saved has no file, so the sheet simply reuses it.
 
-### Version history
-- `VersionHistory` keeps snapshots in `~/Library/Application Support/Leaf/History/<note id>/<milliseconds>.lzfse`: the whole file, frontmatter included, LZFSE-compressed. It is local and never syncs (ADR-0005).
-- `NoteStore.save` records a version after the file is safely written, at most one every 5 minutes, and never the same text twice. A failure there never fails the save.
-- A version is recorded at once (`recordVersion`) before anything replaces the text: restoring an older version, or reloading a change made outside Leaf.
-- Thinning after each new version: everything from the last 24 hours, then the latest of each calendar day for 30 days, then the latest of each week.
-- UI: ⌥⌘H (File → Version History, or the clock button over the note) shows `HistoryView` as a mode of the sheet: versions on the left, the text on the right. Restore puts the version's body into the note as one edit through `MarkdownEditor.replaceText(with:)`, so ⌘Z takes it back and autosave writes it. The frontmatter (id, created, pinned) stays as it is.
-
 ### Archive
 - ⌘E (File → Archive Note) moves the note in the sheet into `Archive/` inside the notes folder, named `<name> YYYY-MM-DD.md` (a ` 2` suffix on a clash), and starts a new note. The note is saved and renamed first; a note with nothing saved has nothing to archive (a beep).
 - `NoteStore.archive(_:)` and `unarchive(_:)` move the file as it is, byte for byte, with the same coordinated move as a rename (`coordinatedMove`). Unarchiving names the file after its title again.
@@ -191,10 +184,10 @@ Entries left in the journal are replayed:
 
 ### External changes
 `FolderWatcher` (FSEvents) reports changed paths. For the open note:
-- no unsaved edits → reload from disk (the text on screen is kept as a version first), keep the caret next to the same text (`TextMerge.position`), then `acceptDiskVersion` makes the file the new base. `reloadIfChanged` does not move the base by itself, so a reload the editor could not take (the user typed meanwhile) still merges correctly on the next save;
+- no unsaved edits → reload from disk, keep the caret next to the same text (`TextMerge.position`), then `acceptDiskVersion` makes the file the new base. `reloadIfChanged` does not move the base by itself, so a reload the editor could not take (the user typed meanwhile) still merges correctly on the next save;
 - unsaved edits → save immediately; the save merges.
 
-**Three-way merge.** `NoteStore` keeps the text of the last version it read or wrote (`baseTexts`) next to its hash. When a save finds the file changed outside Leaf, `TextMerge.merge(base:ours:theirs:)` merges line by line: diffs of both sides against the base (`CollectionDifference`), the base lines both sides kept as anchors, and between anchors the side that changed wins; if both changed the same region differently, the merge fails. A merged text is written and returned, and the sheet shows it (merging again if the user typed during the save). A failed merge falls back to the conflict copy, as before. Lines are split with Foundation, so `\r\n` and every byte survive.
+**Three-way merge.** `NoteStore` keeps the text of the last version it read or wrote (`baseTexts`) next to its hash. When a save finds the file changed outside Leaf, `TextMerge.merge(base:ours:theirs:)` merges line by line: diffs of both sides against the base (`CollectionDifference`), the base lines both sides kept as anchors, and between anchors the side that changed wins; if both changed the same region differently, the merge fails. A merged text is written and returned, and the sheet shows it (merging again if the user typed during the save; if that fails, `setBase` puts back the text that was sent, so the next save keeps the merged file as a conflict copy). A failed merge falls back to the conflict copy, as before. Lines are split with Foundation, so `\r\n` and every byte survive.
 
 ## Welcome
 

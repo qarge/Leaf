@@ -6,14 +6,22 @@ import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
-/// Settings, shown inside the sheet as glass cards.
+/// Settings, shown inside the sheet as cards. Every row says in a line what it does.
 struct SettingsView: View {
     let onBack: () -> Void
     let onHide: () -> Void
     let onShowShortcuts: () -> Void
+    /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
+    @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
+    @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
+        .rawValue
+    @AppStorage(Preferences.sheetPlacement, store: Preferences.store) private var placement = SheetPlacement
+        .whereLeft.rawValue
+    @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
+    @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store) private var hideAfterOpening = true
     @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
     @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
@@ -21,6 +29,10 @@ struct SettingsView: View {
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
     @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
+    @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
+    @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
+    @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
+    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginItemError: String?
 
@@ -35,21 +47,9 @@ struct SettingsView: View {
 
             ScrollView {
                 VStack(spacing: 12) {
-                    card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
-                        shortcut("Show or hide the sheet", .toggleSheet)
-                        shortcut("New note", .newNote)
-                        shortcut("All notes", .gallery)
-                        shortcut("Maximize the sheet", .maximizeSheet)
-                        HStack {
-                            Spacer()
-                            GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
-                                .accessibilityIdentifier("allShortcutsButton")
-                        }
-                    }
+                    shortcuts
                     card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
-                        HStack {
-                            Text("Theme")
-                            Spacer()
+                        row("Theme") {
                             GlassSegments(
                                 selection: $theme,
                                 segments: [
@@ -60,16 +60,16 @@ struct SettingsView: View {
                                     .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
                                 ])
                         }
-                        HStack(spacing: 12) {
-                            Text("Transparency")
-                            GlassSlider(value: $transparency, label: "Transparency")
+                        row("Transparency", detail: "How much of what is behind the sheet shows through.") {
+                            GlassSlider(value: $transparency, label: "Transparency").frame(width: 150)
                         }
-                        toggle("Hide from screen capture", $hideFromScreenCapture)
+                        row(
+                            "Hide from screen capture",
+                            detail: "Keeps the sheet out of screenshots and screen sharing, where macOS allows it."
+                        ) { SoftToggle(isOn: $hideFromScreenCapture, label: "Hide from screen capture") }
                     }
-                    card("Text", icon: "textformat", colors: [.orange, .red]) {
-                        HStack {
-                            Text("Font")
-                            Spacer()
+                    card("Writing", icon: "textformat", colors: [.orange, .red]) {
+                        row("Font") {
                             GlassSegments(
                                 selection: $editorFont,
                                 segments: [
@@ -79,35 +79,81 @@ struct SettingsView: View {
                                     .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
                                 ])
                         }
-                        HStack(spacing: 12) {
-                            Text("Size")
-                            GlassSlider(value: $fontSize, range: 12...22, label: "Size")
-                            Text(fontSize.formatted(.number.precision(.fractionLength(0))))
-                                .monospacedDigit()
-                                .foregroundStyle(Look.muted)
+                        row("Size", detail: "Points, from 10 to 30.") {
+                            NumberField(value: $fontSize, range: 10...30, label: "Size")
+                        }
+                        row("Line spacing") {
+                            GlassSegments(
+                                selection: $lineSpacing,
+                                segments: [
+                                    .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
+                                    .init(value: 0.5, label: "Relaxed"),
+                                ])
+                        }
+                        row("Check spelling", detail: "Underlines words the system dictionary does not know.") {
+                            SoftToggle(isOn: $spellChecking, label: "Check spelling")
+                        }
+                        row("Emoji shortcodes", detail: "Type :heart: for ❤️. Suggestions appear after the colon.") {
+                            SoftToggle(isOn: $emojiShortcodes, label: "Emoji shortcodes")
                         }
                     }
-                    card("Notes", icon: "folder.fill", colors: [.cyan, .blue]) {
-                        HStack {
-                            Text((notesFolderPath as NSString).abbreviatingWithTildeInPath)
-                                .foregroundStyle(Look.muted)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .help(notesFolderPath)
-                            Spacer()
-                            GlassTextButton(title: "Choose…", action: chooseNotesFolder)
+                    card("Sheet", icon: "macwindow", colors: [.teal, .blue]) {
+                        row(
+                            "Where it appears",
+                            detail: "Where you left it, or in the middle of the screen you point at."
+                        ) {
+                            GlassSegments(
+                                selection: $placement,
+                                segments: [
+                                    .init(
+                                        value: SheetPlacement.whereLeft.rawValue, systemImage: "pin",
+                                        label: "Where you left it"),
+                                    .init(
+                                        value: SheetPlacement.pointerScreen.rawValue,
+                                        systemImage: "rectangle.center.inset.filled",
+                                        label: "Centred on the screen with the pointer"),
+                                ])
+                        }
+                        row("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
+                            SoftToggle(isOn: $hideOnOutsideClick, label: "Hide on a click outside")
+                        }
+                        row(
+                            "Hide after opening something",
+                            detail: "After a link opens, or a note is shown in Finder."
+                        ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
+                    }
+                    card("Storage", icon: "folder.fill", colors: [.cyan, .blue]) {
+                        folderRow(
+                            "Notes", path: notesFolderPath,
+                            detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
+                            choose: chooseNotesFolder)
+                        folderRow(
+                            "Archive", path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
+                            detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
+                            choose: chooseArchiveFolder)
+                        row("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
+                            GlassSegments(
+                                selection: $trashDays,
+                                segments: [
+                                    .init(value: 7, label: "7 days"), .init(value: 30, label: "30 days"),
+                                    .init(value: 90, label: "90 days"), .init(value: 0, label: "Never"),
+                                ])
                         }
                     }
                     card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
-                        toggle("Launch at login", $launchAtLogin)
-                            .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                        row("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
+                            SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
+                                .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                        }
                         if let loginItemError {
                             Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
                         }
-                        toggle("Show icon in Dock", $showDockIcon)
-                            .onChange(of: showDockIcon) { _, show in
-                                NSApp.setActivationPolicy(show ? .regular : .accessory)
-                            }
+                        row("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
+                            SoftToggle(isOn: $showDockIcon, label: "Show icon in Dock")
+                                .onChange(of: showDockIcon) { _, show in
+                                    NSApp.setActivationPolicy(show ? .regular : .accessory)
+                                }
+                        }
                     }
                 }
                 .padding(12)
@@ -116,10 +162,61 @@ struct SettingsView: View {
         .onExitCommand(perform: onHide)
     }
 
+    // MARK: Shortcuts
+
+    private var shortcuts: some View {
+        card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), alignment: .top)], alignment: .leading, spacing: 16) {
+                column(
+                    "Everywhere", detail: "Work in any app, even when the sheet is hidden.",
+                    names: KeyboardShortcuts.Name.global)
+                column(
+                    "In the sheet", detail: "Work while the sheet is in front.", names: KeyboardShortcuts.Name.inSheet)
+            }
+            row("The main shortcut opens", detail: "What shows when the sheet appears.") {
+                GlassSegments(
+                    selection: $opening,
+                    segments: [
+                        .init(value: SheetOpening.lastNote.rawValue, systemImage: "note.text", label: "The last note"),
+                        .init(value: SheetOpening.gallery.rawValue, systemImage: "square.grid.2x2", label: "All notes"),
+                        .init(
+                            value: SheetOpening.newNote.rawValue, systemImage: "square.and.pencil", label: "A new note"),
+                        .init(value: SheetOpening.search.rawValue, systemImage: "magnifyingglass", label: "Search"),
+                    ])
+            }
+            HStack {
+                Spacer()
+                GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                    .accessibilityIdentifier("allShortcutsButton")
+            }
+        }
+    }
+
+    private func column(
+        _ title: LocalizedStringKey, detail: LocalizedStringKey,
+        names: [(name: KeyboardShortcuts.Name, title: LocalizedStringKey)]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.leafBody.weight(.semibold))
+                Text(detail).font(.leafCaption).foregroundStyle(Look.muted)
+            }
+            ForEach(names, id: \.name.rawValue) { item in
+                HStack {
+                    Text(item.title)
+                    Spacer(minLength: 8)
+                    KeyboardShortcuts.Recorder(for: item.name)
+                }
+            }
+        }
+    }
+
+    // MARK: Pieces
+
     private func card(
         _ title: LocalizedStringKey, icon: String, colors: [Color], @ViewBuilder content: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 9) {
                 IconTile(systemImage: icon, colors: colors)
                 Text(title).font(.leafHeadline)
@@ -132,34 +229,74 @@ struct SettingsView: View {
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func shortcut(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            KeyboardShortcuts.Recorder(for: name)
+    /// A setting: its name, a line on what it does, and the control on the right.
+    private func row(
+        _ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder control: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail {
+                    Text(detail)
+                        .font(.leafCaption)
+                        .foregroundStyle(Look.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            control()
         }
     }
 
-    private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Toggle(title, isOn: isOn).toggleStyle(.switch).labelsHidden()
+    private func folderRow(
+        _ title: LocalizedStringKey, path: String, detail: LocalizedStringKey, choose: @escaping () -> Void
+    ) -> some View {
+        row(title, detail: detail) {
+            HStack(spacing: 8) {
+                Text((path as NSString).abbreviatingWithTildeInPath)
+                    .foregroundStyle(Look.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 170, alignment: .trailing)
+                    .help(path)
+                GlassTextButton(title: "Choose…", action: choose)
+            }
         }
     }
+
+    private var archiveDefaultPath: String {
+        URL(filePath: notesFolderPath).appending(path: "Archive").path
+    }
+
+    // MARK: Actions
 
     private func chooseNotesFolder() {
+        guard let url = chooseFolder(String(localized: "Choose a folder for your notes"), from: notesFolderPath),
+            url.path != notesFolderPath
+        else { return }
+        notesFolderPath = url.path
+        onNotesFolderChange(url)
+    }
+
+    private func chooseArchiveFolder() {
+        let current = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
+        guard let url = chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
+            url.path != current
+        else { return }
+        archiveFolderPath = url.path
+        onNotesFolderChange(URL(filePath: notesFolderPath))
+    }
+
+    private func chooseFolder(_ message: String, from path: String) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.message = String(localized: "Choose a folder for your notes")
-        panel.directoryURL = URL(filePath: notesFolderPath)
+        panel.message = message
+        panel.directoryURL = URL(filePath: path)
         // The sheet never activates the app, but a modal open panel needs it.
         NSApp.activate()
-        guard panel.runModal() == .OK, let url = panel.url, url.path != notesFolderPath else { return }
-        notesFolderPath = url.path
-        onNotesFolderChange(url)
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {

@@ -106,6 +106,29 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testCommandFInTheGallerySearchesTheNotes() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Alpha note\nfirst body")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Beta note")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+
+        app.typeKey("f", modifierFlags: .command)
+        let field = app.textFields["gallerySearchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "⌘F in the gallery searches the gallery")
+        field.typeText("first")
+        XCTAssertTrue(
+            waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Alpha note" }, "the text counts, not just titles"
+        )
+        field.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "Esc shows every note again")
+        app.terminate()
+    }
+
+    @MainActor
     func testSearchOpensANoteFoundByItsText() {
         let app = launchLeaf()
         let editor = showSheet(in: app)
@@ -174,6 +197,59 @@ final class SheetFlowUITests: XCTestCase {
             }, "the note moves to Archive with the date in its name")
         XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "the sheet starts a new note")
         XCTAssertEqual(noteNames(), [], "nothing is left in the notes folder")
+        app.terminate()
+    }
+
+    @MainActor
+    func testTrashKeepsANoteUntilItIsEmptied() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Old plan\nsteps")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Keep me")
+        chooseFromStatusMenu("gallery", in: app)
+
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch.rightClick()
+        app.menuItems["Move to Trash"].click()
+        let trash = folder.appending(path: "notes/.trash")
+        XCTAssertTrue(
+            waitUntil { (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == ["Old plan.md"] },
+            "the note waits in the trash")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "and leaves the gallery")
+
+        app.buttons["sourceButton"].click()
+        app.buttons["Trash"].click()
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
+        app.buttons["emptyTrashButton"].click()
+        app.buttons["confirmDeleteButton"].click()
+        XCTAssertTrue(
+            waitUntil { ((try? FileManager.default.contentsOfDirectory(atPath: trash.path)) ?? []).isEmpty },
+            "emptying the trash deletes it for good")
+        XCTAssertEqual(noteNames(), ["Keep me.md"])
+        app.terminate()
+    }
+
+    @MainActor
+    func testAChangeMadeOutsideShowsUpAndLaterTypingNeedsNoConflictCopy() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Plan\none\ntwo")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two") }, "the note is saved")
+
+        // Another app or Mac edits the file.
+        let file = folder.appending(path: "notes/\(try XCTUnwrap(noteNames().first))")
+        let onDisk = try String(contentsOf: file, encoding: .utf8)
+        try onDisk.replacingOccurrences(of: "two", with: "two (outside)").write(
+            to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "Plan\none\ntwo (outside)" }, "\(editor.value ?? "")")
+
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\nthree")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two (outside)\nthree") }, "typing goes on after it")
+        XCTAssertEqual(noteNames().count, 1, "no conflict copy")
         app.terminate()
     }
 

@@ -4,7 +4,7 @@
 #
 # Builds Leaf (Debug) and launches it:  scripts/run.sh
 # Leaf has no Dock icon and opens no window at launch. Look for the leaf icon in the menu bar,
-# or press Shift-Command-Space to show the sheet.
+# or press Option-Space to show the sheet.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -24,4 +24,4 @@ if pgrep -f "Leaf.app/Contents/MacOS/Leaf" >/dev/null; then
 fi
 
 open "$APP"
-echo "Leaf is running: click the leaf icon in the menu bar or press Shift-Command-Space to show the sheet."
+echo "Leaf is running: click the leaf icon in the menu bar or press Option-Space to show the sheet."

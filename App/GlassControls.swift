@@ -13,6 +13,19 @@ enum Look {
     static let muted = Color.primary.opacity(0.68)
     static let faint = Color.primary.opacity(0.5)
     static let toolbarHeight: CGFloat = 46
+
+    // Soft UI: matte controls the colour of the surface, lit from the top left.
+    static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
+    static let softBottom = dynamic(
+        light: NSColor(red: 0.90, green: 0.915, blue: 0.935, alpha: 1), dark: NSColor(white: 0.18, alpha: 1))
+    static let softLight = dynamic(light: NSColor(white: 1, alpha: 0.95), dark: NSColor(white: 1, alpha: 0.09))
+    static let softShade = dynamic(
+        light: NSColor(red: 0.45, green: 0.5, blue: 0.6, alpha: 0.32), dark: NSColor(white: 0, alpha: 0.6))
+    static let softFill = LinearGradient(colors: [softTop, softBottom], startPoint: .top, endPoint: .bottom)
+
+    private static func dynamic(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
 }
 
 extension Font {
@@ -34,6 +47,28 @@ extension View {
             background(.ultraThinMaterial, in: shape)
                 .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        }
+    }
+}
+
+extension View {
+    /// A raised soft-UI surface: a matte fill with a light edge above and a soft shadow below.
+    func softSurface<S: InsettableShape>(in shape: S) -> some View {
+        background {
+            shape.fill(Look.softFill)
+                .shadow(color: Look.softShade, radius: 3, x: 1.5, y: 2)
+                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+        }
+    }
+
+    /// A pressed-in soft-UI surface, for tracks and text fields.
+    func softInset<S: InsettableShape>(in shape: S) -> some View {
+        background {
+            shape.fill(
+                Look.softBottom
+                    .shadow(.inner(color: Look.softShade, radius: 2, x: 1, y: 1.5))
+                    .shadow(.inner(color: Look.softLight, radius: 1.5, x: -1, y: -1)))
         }
     }
 }
@@ -60,25 +95,30 @@ struct SheetToolbar<Content: View>: View {
 }
 
 /// Dims a control under the pointer, and dims it more while it is pressed — the way most Mac apps answer a click.
+/// `isActive` keeps it dimmed, e.g. while the menu it opened is showing.
 struct GlassButtonStyle<S: Shape>: ButtonStyle {
     let shape: S
+    var isActive = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Dimmed(configuration: configuration, shape: shape)
+        Dimmed(configuration: configuration, shape: shape, isActive: isActive)
     }
 
     private struct Dimmed: View {
         let configuration: Configuration
         let shape: S
+        let isActive: Bool
         @State private var hovering = false
+
+        private var dimming: Double {
+            if configuration.isPressed { return 0.24 }
+            if isActive { return 0.16 }
+            return hovering ? 0.1 : 0
+        }
 
         var body: some View {
             configuration.label
-                .overlay(
-                    shape
-                        .fill(Color.primary.opacity(configuration.isPressed ? 0.26 : hovering ? 0.12 : 0))
-                        .allowsHitTesting(false)
-                )
+                .overlay(shape.fill(Color.primary.opacity(dimming)).allowsHitTesting(false))
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.1), value: hovering)
                 .animation(.easeOut(duration: 0.06), value: configuration.isPressed)
@@ -86,24 +126,28 @@ struct GlassButtonStyle<S: Shape>: ButtonStyle {
     }
 }
 
-/// A round button with an SF Symbol. `bordered` gives it the glass disc; without it only the pointer highlight shows.
+/// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
+/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `bounce` makes the symbol bounce.
 struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var size: CGFloat = 30
     var bordered = true
+    var isActive = false
+    var bounce: AnyHashable?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.primary.opacity(0.8))
                 .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: bounce)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(GlassButtonStyle(shape: Circle()))
+        .buttonStyle(GlassButtonStyle(shape: Circle(), isActive: isActive))
         .modifier(Bordered(bordered: bordered))
         .pointerStyle(.default)
         .help(Text(label))
@@ -115,7 +159,7 @@ struct GlassIconButton: View {
 
         func body(content: Content) -> some View {
             if bordered {
-                content.glassSurface(in: Circle(), interactive: true)
+                content.softSurface(in: Circle())
             } else {
                 content
             }
@@ -150,9 +194,65 @@ struct GlassTextButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(GlassButtonStyle(shape: Capsule()))
-        .glassSurface(in: Capsule(), interactive: true)
+        .softSurface(in: Capsule())
         .pointerStyle(.default)
     }
+}
+
+/// A soft switch: a pressed-in track with a raised knob, filled with the brand colour when on.
+struct SoftToggle: View {
+    @Binding var isOn: Bool
+    let label: LocalizedStringKey
+
+    var body: some View {
+        Button {
+            withAnimation(.spring(duration: 0.25)) { isOn.toggle() }
+        } label: {
+            ZStack(alignment: isOn ? .trailing : .leading) {
+                Capsule().fill(isOn ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Color.clear))
+                    .softInset(in: Capsule())
+                Circle()
+                    .fill(Look.softFill)
+                    .shadow(color: Look.softShade, radius: 2, x: 0.5, y: 1.5)
+                    .padding(3)
+            }
+            .frame(width: 42, height: 24)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassButtonStyle(shape: Capsule()))
+        .pointerStyle(.default)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(isOn ? "On" : "Off"))
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// A small number field with − and + on either side, for a value such as the text size.
+struct NumberField: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let label: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: 2) {
+            GlassIconButton(systemImage: "minus", label: "Smaller", size: 24, bordered: false) { step(-1) }
+            TextField(label, value: $value, format: .number.precision(.fractionLength(0)))
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.center)
+                .monospacedDigit()
+                .frame(width: 34)
+                .onSubmit { value = clamped(value) }
+                .accessibilityIdentifier("fontSizeField")
+            GlassIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
+        }
+        .padding(.horizontal, 3)
+        .padding(.vertical, 2)
+        .softInset(in: Capsule())
+        .onChange(of: value) { _, new in if clamped(new) != new { value = clamped(new) } }
+    }
+
+    private func step(_ delta: Double) { value = clamped(value.rounded() + delta) }
+    private func clamped(_ number: Double) -> Double { min(max(number, range.lowerBound), range.upperBound) }
 }
 
 /// A small rounded square in a gradient with a white symbol, like the icons in System Settings.
@@ -175,7 +275,7 @@ struct IconTile: View {
     }
 }
 
-/// A shortcut drawn as keyboard keys: "⇧⌘Space" becomes ⇧ ⌘ Space.
+/// A shortcut drawn as keyboard keys: "⇧⌘G" becomes ⇧ ⌘ G.
 struct KeyCombo: View {
     let shortcut: String
     var size: CGFloat = 12
@@ -250,13 +350,13 @@ struct GlassSegments<Value: Hashable>: View {
                     }
                 }
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(Look.muted))
+                .foregroundStyle(selected ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted))
                 .frame(height: 28)
                 .background {
                     if selected {
-                        Capsule().fill(Look.brand)
+                        Capsule().fill(.clear).softSurface(in: Capsule())
                     } else if hovered == segment.value {
-                        Capsule().fill(.primary.opacity(0.10))
+                        Capsule().fill(.primary.opacity(0.07))
                     }
                 }
                 .contentShape(Capsule())
@@ -272,8 +372,8 @@ struct GlassSegments<Value: Hashable>: View {
                 .help(Text(segment.label))
             }
         }
-        .padding(2)
-        .glassSurface(in: Capsule())
+        .padding(3)
+        .softInset(in: Capsule())
         .pointerStyle(.default)
         .coordinateSpace(.named(space))
         .gesture(
@@ -357,11 +457,12 @@ struct GlassSlider: View {
             let width = geometry.size.width
             let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.12)).frame(height: 6)
-                Capsule().fill(Look.brand).frame(width: max(0, fraction * (width - knob) + knob / 2), height: 6)
+                Capsule().fill(.clear).frame(height: 8).softInset(in: Capsule())
+                Capsule().fill(Look.brand).frame(width: max(0, fraction * (width - knob) + knob / 2), height: 8)
                 Circle()
-                    .fill(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                    .fill(Look.softFill)
+                    .shadow(color: Look.softShade, radius: 2.5, x: 1, y: 1.5)
+                    .shadow(color: Look.softLight, radius: 1.5, x: -1, y: -1)
                     .frame(width: knob, height: knob)
                     .offset(x: fraction * (width - knob))
             }

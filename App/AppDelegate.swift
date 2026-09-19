@@ -9,13 +9,52 @@ import SwiftUI
 import os
 
 extension KeyboardShortcuts.Name {
-    /// ⇧⌘Space avoids the macOS defaults for Spotlight, Finder search, input sources and the emoji viewer.
-    static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.command, .shift]))
+    // Global shortcuts work from any app.
+
+    /// ⌥Space is free on most Macs: Spotlight has ⌘Space, input sources ⌃Space. It gives up typing a non-breaking
+    /// space with ⌥Space, which few people use.
+    static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.option]))
     /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
     static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
     static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
     /// Fills the screen's working area, and restores the previous size on the next press.
     static let maximizeSheet = Self("maximizeSheet", initial: .init(.m, modifiers: [.control, .option]))
+
+    // Shortcuts inside the sheet: key equivalents of menu items, changeable too. They never become global, because
+    // KeyboardShortcuts only registers names that have handlers.
+
+    static let sheetNewNote = Self("sheetNewNote", initial: .init(.n, modifiers: [.command]))
+    static let sheetGallery = Self("sheetGallery", initial: .init(.o, modifiers: [.command]))
+    static let sheetSearch = Self("sheetSearch", initial: .init(.p, modifiers: [.command]))
+    static let sheetFind = Self("sheetFind", initial: .init(.f, modifiers: [.command]))
+    static let sheetArchive = Self("sheetArchive", initial: .init(.e, modifiers: [.command]))
+    static let sheetShortcuts = Self("sheetShortcuts", initial: .init(.slash, modifiers: [.command]))
+
+    static let global: [(name: Self, title: LocalizedStringKey)] = [
+        (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
+        (.maximizeSheet, "Maximize the sheet"),
+    ]
+    static let inSheet: [(name: Self, title: LocalizedStringKey)] = [
+        (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
+        (.sheetFind, "Find"), (.sheetArchive, "Archive the note"), (.sheetShortcuts, "All shortcuts"),
+    ]
+
+    /// The shortcut as text, "⌥Space", or a dash when there is none.
+    var label: String { KeyboardShortcuts.getShortcut(for: self)?.description ?? "—" }
+}
+
+/// What the main shortcut shows when the sheet is hidden.
+enum SheetOpening: String {
+    case lastNote
+    case gallery
+    case newNote
+    case search
+}
+
+/// Where the sheet appears.
+enum SheetPlacement: String {
+    case whereLeft
+    case pointerScreen
 }
 
 enum Preferences {
@@ -33,6 +72,15 @@ enum Preferences {
     static let hideFromScreenCapture = "hideFromScreenCapture"
     static let editorFont = "editorFont"
     static let editorFontSize = "editorFontSize"
+    static let lineSpacing = "lineSpacing"
+    static let spellChecking = "spellChecking"
+    static let emojiShortcodes = "emojiShortcodes"
+    static let sheetOpening = "sheetOpening"
+    static let sheetPlacement = "sheetPlacement"
+    static let hideOnOutsideClick = "hideOnOutsideClick"
+    static let hideAfterOpeningElsewhere = "hideAfterOpeningElsewhere"
+    static let trashDays = "trashDays"
+    static let archiveFolderPath = "archiveFolderPath"
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35
@@ -43,7 +91,22 @@ enum Preferences {
         var style = EditorStyle()
         style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
+        style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? 0.25
         return style
+    }
+
+    static var opening: SheetOpening { SheetOpening(rawValue: store.string(forKey: sheetOpening) ?? "") ?? .lastNote }
+    static var placement: SheetPlacement {
+        SheetPlacement(rawValue: store.string(forKey: sheetPlacement) ?? "") ?? .whereLeft
+    }
+    /// Settings that default to on.
+    static func isOn(_ key: String) -> Bool { store.object(forKey: key) as? Bool ?? true }
+    /// Days a note stays in the trash; 0 keeps it until the trash is emptied by hand.
+    static var trashDaysKept: Int { store.object(forKey: trashDays) as? Int ?? 30 }
+
+    /// The archive folder chosen in Settings, or nil for `Archive` inside the notes folder.
+    static var archiveFolder: URL? {
+        store.string(forKey: archiveFolderPath).flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
     }
 
     /// Whether the first-launch tour is done. UI tests pass `-welcomeShown YES` to skip it.
@@ -178,7 +241,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openNotesFolder(_ folder: URL) {
-        let store = NoteStore(folder: folder, recoveryFolder: Preferences.recoveryFolder)
+        let store = NoteStore(
+            folder: folder, recoveryFolder: Preferences.recoveryFolder, archiveFolder: Preferences.archiveFolder)
         Task { await sheet.start(store: store) }
     }
 
@@ -289,8 +353,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: String(localized: "Find…"), action: #selector(findInNote), keyEquivalent: "f")
-            .target = self
+        let find = editMenu.addItem(
+            withTitle: String(localized: "Find…"), action: #selector(findInNote), keyEquivalent: "")
+        find.target = self
+        find.setShortcut(for: .sheetFind)
         editMenu.addItem(withTitle: String(localized: "Find Next"), action: #selector(findNext), keyEquivalent: "g")
             .target = self
         let previous = editMenu.addItem(
@@ -326,28 +392,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ).keyEquivalentModifierMask = [.command, .option]
 
         let fileMenu = NSMenu(title: String(localized: "File"))
-        fileMenu.addItem(withTitle: String(localized: "New Note"), action: #selector(newNote), keyEquivalent: "n")
-            .target =
-            self
-        fileMenu.addItem(withTitle: String(localized: "All Notes"), action: #selector(showGallery), keyEquivalent: "o")
-            .target = self
-        fileMenu.addItem(
-            withTitle: String(localized: "Search Notes…"), action: #selector(searchNotes), keyEquivalent: "p"
-        ).target = self
-        fileMenu.addItem(.separator())
-        fileMenu.addItem(
-            withTitle: String(localized: "Archive Note"), action: #selector(archiveNote), keyEquivalent: "e"
-        )
-        .target = self
+        for (title, action, name) in [
+            (String(localized: "New Note"), #selector(newNote), KeyboardShortcuts.Name.sheetNewNote),
+            (String(localized: "All Notes"), #selector(showGallery), .sheetGallery),
+            (String(localized: "Search Notes…"), #selector(searchNotes), .sheetSearch),
+            (String(localized: "Archive Note"), #selector(archiveNote), .sheetArchive),
+        ] {
+            let item = fileMenu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.setShortcut(for: name)
+        }
         fileMenu.addItem(
             withTitle: String(localized: "Move Note to Trash"), action: #selector(trashNote), keyEquivalent: ""
         )
         .target = self
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
-        helpMenu.addItem(
-            withTitle: String(localized: "Keyboard Shortcuts"), action: #selector(showShortcuts), keyEquivalent: "/"
-        ).target = self
+        let shortcuts = helpMenu.addItem(
+            withTitle: String(localized: "Keyboard Shortcuts"), action: #selector(showShortcuts), keyEquivalent: "")
+        shortcuts.target = self
+        shortcuts.setShortcut(for: .sheetShortcuts)
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu, helpMenu] {

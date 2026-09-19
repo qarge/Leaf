@@ -1,6 +1,46 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "30 days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 дней"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 дней"
+          }
+        }
+      }
+    },
+    "90 days": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 дней"
+          }
+        }
+      }
+    },
+    "A click in another app sends the sheet away.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клик в другом приложении убирает лист."
+          }
+        }
+      }
+    },
     "A few keys go a long way. ⌘/ shows all of them at any time.": {
       "localizations": {
         "ru": {
@@ -11,12 +51,12 @@
         }
       }
     },
-    "A sheet of paper over everything else. Write in Markdown; it saves itself.": {
+    "A new note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Лист бумаги поверх всего остального. Пишите в Markdown — он сохраняется сам."
+            "value": "Новая заметка"
           }
         }
       }
@@ -27,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Лист бумаги поверх всего остального. Пишите в Markdown — Leaf сохраняет каждое нажатие."
+          }
+        }
+      }
+    },
+    "After a link opens, or a note is shown in Finder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После открытия ссылки или показа заметки в Finder."
           }
         }
       }
@@ -141,32 +191,12 @@
         }
       }
     },
-    "Back to Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Назад к заметкам"
-          }
-        }
-      }
-    },
     "Bold": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Жирный"
-          }
-        }
-      }
-    },
-    "Bold, italic, link": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Жирный, курсив, ссылка"
           }
         }
       }
@@ -181,12 +211,32 @@
         }
       }
     },
-    "Change them now, or keep them as they are. They also live in Settings.": {
+    "Centred on the screen with the pointer": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Измените сейчас или оставьте как есть. Они также есть в настройках."
+            "value": "По центру экрана с курсором"
+          }
+        }
+      }
+    },
+    "Check spelling": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка орфографии"
+          }
+        }
+      }
+    },
+    "Choose a folder for archived notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку для архивных заметок"
           }
         }
       }
@@ -227,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закрыть"
+          }
+        }
+      }
+    },
+    "Compact": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плотный"
           }
         }
       }
@@ -361,6 +421,16 @@
         }
       }
     },
+    "Deleted notes wait in the trash this long.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Столько удалённые заметки хранятся в корзине."
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -381,12 +451,42 @@
         }
       }
     },
+    "Emoji shortcodes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды эмодзи"
+          }
+        }
+      }
+    },
     "Empty Trash": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Очистить корзину"
+          }
+        }
+      }
+    },
+    "Empty the trash after": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очищать корзину через"
+          }
+        }
+      }
+    },
+    "Everywhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Везде"
           }
         }
       }
@@ -437,6 +537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск в заметке"
+          }
+        }
+      }
+    },
+    "Find in the note or the gallery": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск в заметке или галерее"
           }
         }
       }
@@ -521,12 +631,32 @@
         }
       }
     },
+    "Hide after opening something": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывать после открытия"
+          }
+        }
+      }
+    },
     "Hide from screen capture": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Скрывать от захвата экрана"
+          }
+        }
+      }
+    },
+    "Hide on a click outside": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывать при клике снаружи"
           }
         }
       }
@@ -547,6 +677,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выделение цветом"
+          }
+        }
+      }
+    },
+    "How much of what is behind the sheet shows through.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Насколько просвечивает то, что под листом."
+          }
+        }
+      }
+    },
+    "In the sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В листе"
           }
         }
       }
@@ -591,12 +741,32 @@
         }
       }
     },
+    "Keeps the sheet out of screenshots and screen sharing, where macOS allows it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не даёт листу попадать на снимки экрана и в демонстрацию экрана, где macOS это позволяет."
+          }
+        }
+      }
+    },
     "Keyboard Shortcuts": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сочетания клавиш"
+          }
+        }
+      }
+    },
+    "Larger": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Больше"
           }
         }
       }
@@ -611,12 +781,12 @@
         }
       }
     },
-    "Layout": {
+    "Leaf always has its leaf in the menu bar.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вид"
+            "value": "Листок Leaf всегда есть в строке меню."
           }
         }
       }
@@ -651,6 +821,16 @@
         }
       }
     },
+    "Leaf starts with your Mac, ready for the shortcut.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf запускается вместе с Mac и ждёт сочетания."
+          }
+        }
+      }
+    },
     "Light": {
       "localizations": {
         "ru": {
@@ -667,6 +847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Светлый или тёмный, прозрачный или плотный — и шрифт, которым вам приятно писать."
+          }
+        }
+      }
+    },
+    "Line spacing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Межстрочный интервал"
           }
         }
       }
@@ -751,6 +941,16 @@
         }
       }
     },
+    "Never": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Никогда"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "ru": {
@@ -811,6 +1011,16 @@
         }
       }
     },
+    "Normal": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычный"
+          }
+        }
+      }
+    },
     "Note": {
       "localizations": {
         "ru": {
@@ -827,6 +1037,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметки"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
           }
         }
       }
@@ -867,6 +1097,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закрепить"
+          }
+        }
+      }
+    },
+    "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычные файлы Markdown. Выберите папку в iCloud Drive, чтобы они были на всех Mac."
+          }
+        }
+      }
+    },
+    "Points, from 10 to 30.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пунктах, от 10 до 30."
           }
         }
       }
@@ -941,12 +1191,32 @@
         }
       }
     },
+    "Relaxed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свободный"
+          }
+        }
+      }
+    },
     "Rounded": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Округлый"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск"
           }
         }
       }
@@ -967,6 +1237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск заметок"
+          }
+        }
+      }
+    },
+    "Search the gallery": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск по галерее"
           }
         }
       }
@@ -1007,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройки…"
+          }
+        }
+      }
+    },
+    "Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лист"
           }
         }
       }
@@ -1111,6 +1401,16 @@
         }
       }
     },
+    "Smaller": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Меньше"
+          }
+        }
+      }
+    },
     "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”.": {
       "localizations": {
         "ru": {
@@ -1141,6 +1441,16 @@
         }
       }
     },
+    "Storage": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранение"
+          }
+        }
+      }
+    },
     "Strikethrough": {
       "localizations": {
         "ru": {
@@ -1161,22 +1471,32 @@
         }
       }
     },
-    "Text": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Текст"
-          }
-        }
-      }
-    },
     "The archive is empty": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Архив пуст"
+          }
+        }
+      }
+    },
+    "The last note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя заметка"
+          }
+        }
+      }
+    },
+    "The main shortcut opens": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Главное сочетание открывает"
           }
         }
       }
@@ -1271,6 +1591,26 @@
         }
       }
     },
+    "Type :heart: for ❤️. Suggestions appear after the colon.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наберите :heart: — получится ❤️. Подсказки появляются после двоеточия."
+          }
+        }
+      }
+    },
+    "Underlines words the system dictionary does not know.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подчёркивает слова, которых нет в системном словаре."
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "ru": {
@@ -1317,6 +1657,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добро пожаловать в Leaf"
+          }
+        }
+      }
+    },
+    "What shows when the sheet appears.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что показывается, когда появляется лист."
+          }
+        }
+      }
+    },
+    "Where it appears": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Где появляется"
+          }
+        }
+      }
+    },
+    "Where you left it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Там, где был"
+          }
+        }
+      }
+    },
+    "Where you left it, or in the middle of the screen you point at.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Там, где вы его оставили, или по центру экрана, на который указывает курсор."
+          }
+        }
+      }
+    },
+    "Where ⌘E puts a note. Notes already archived stay where they are.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сюда ⌘E отправляет заметку. Уже заархивированные остаются на месте."
+          }
+        }
+      }
+    },
+    "Work in any app, even when the sheet is hidden.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают в любом приложении, даже когда лист скрыт."
+          }
+        }
+      }
+    },
+    "Work while the sheet is in front.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают, пока лист на экране."
           }
         }
       }

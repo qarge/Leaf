@@ -146,7 +146,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onEmptyTrash = { [weak self] in Task { await self?.emptyTrash() } }
         gallery.onShowInFinder = { [weak self] summary in
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
-            self?.hide()
+            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
         }
         find.onQuery = { [weak self] query in self?.runFind(query) }
         find.onStep = { [weak self] step in self?.stepFind(step) }
@@ -156,7 +156,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         quickOpen.onClose = { [weak self] in self?.closeOverlay() }
         editor.openURL = { [weak self] url in
             NSWorkspace.shared.open(url)
-            self?.hide()
+            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
         }
         panel.delegate = self
     }
@@ -169,8 +169,16 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Showing and hiding
 
+    /// The main shortcut: hides the sheet, or shows what Settings chose for it (the last note by default).
     func toggle() {
-        panel.isVisible ? hide() : show()
+        guard !panel.isVisible else { return hide() }
+        guard Preferences.welcomeWasShown else { return show() }
+        switch Preferences.opening {
+        case .lastNote: show()
+        case .gallery: Task { await toggleGallery() }
+        case .newNote: Task { await newNote() }
+        case .search: toggleQuickOpen()
+        }
     }
 
     /// Shows the sheet: the note, or the first-launch tour until it is done.
@@ -186,6 +194,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         await flush(renaming: true)
         gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
+        gallery.isSearching = false
+        gallery.query = ""
         await reloadGallery(selecting: note?.url)
         present(.gallery)
     }
@@ -194,6 +204,12 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows the find field above the note (⌘F), or closes it if it is already showing.
     func toggleFind() {
+        if mode == .gallery, panel.isVisible {
+            gallery.toggleSearch()
+            // The field exists once SwiftUI has built it, so it takes the keyboard on the next pass.
+            DispatchQueue.main.async { [weak self] in self?.gallery.searchFocusRequest += 1 }
+            return
+        }
         guard !find.isVisible else { return closeFind() }
         present(.editor)
         find.isVisible = true
@@ -310,6 +326,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .welcome: show(welcomeView)
             }
         }
+        if !panel.isVisible, Preferences.placement == .pointerScreen { centerOnPointerScreen() }
         panel.orderFrontRegardless()
         panel.makeKey()
         switch newMode {
@@ -329,6 +346,17 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         watchOutsideClicks()
         signposter.endInterval("ShowSheet", interval)
+    }
+
+    /// Centres the sheet on the screen the pointer is on, keeping its size.
+    private func centerOnPointerScreen() {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main
+        else { return }
+        let area = screen.visibleFrame
+        var frame = panel.frame
+        frame.origin = NSPoint(x: area.midX - frame.width / 2, y: area.midY - frame.height / 2)
+        panel.setFrame(frame, display: false)
     }
 
     /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
@@ -355,6 +383,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         if editor.style != style { editor.style = style }  // defaults change on every save; restyle only when needed
         // Best effort: newer macOS screen capture APIs may ignore it.
         panel.sharingType = Preferences.store.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
+        editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(Preferences.spellChecking)
+        editor.emojiShortcodes = Preferences.isOn(Preferences.emojiShortcodes)
     }
 
     /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
@@ -366,7 +396,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
-                guard let self, self.panel.isVisible, !NSApp.isActive else { return }
+                guard let self, self.panel.isVisible, !NSApp.isActive,
+                    Preferences.isOn(Preferences.hideOnOutsideClick)
+                else { return }
                 self.hide()
             }
         }
@@ -411,7 +443,10 @@ final class SheetController: NSObject, NSWindowDelegate {
             reportSaveError(error)
         }
         do {
-            try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400))
+            let days = Preferences.trashDaysKept
+            if days > 0 {
+                try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * 86_400))
+            }
         } catch {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .public)")
         }

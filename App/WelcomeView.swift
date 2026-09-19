@@ -181,13 +181,15 @@ struct WelcomeView: View {
         }
     }
 
-    private static let insideKeys: [(key: String, what: LocalizedStringKey)] = [
-        ("⌘N", "New note"),
-        ("⌘O", "All notes"),
-        ("⌘P", "Search notes"),
-        ("⌘F", "Find in note"),
-        ("⌘/", "All shortcuts"),
-    ]
+    private static var insideKeys: [(key: String, what: LocalizedStringKey)] {
+        [
+            (KeyboardShortcuts.Name.sheetNewNote.label, "New note"),
+            (KeyboardShortcuts.Name.sheetGallery.label, "All notes"),
+            (KeyboardShortcuts.Name.sheetSearch.label, "Search notes"),
+            (KeyboardShortcuts.Name.sheetFind.label, "Find in note"),
+            (KeyboardShortcuts.Name.sheetShortcuts.label, "All shortcuts"),
+        ]
+    }
 
     private var footer: some View {
         HStack {
@@ -258,7 +260,7 @@ struct WelcomeView: View {
     }
 
     private func currentShortcut(_ name: KeyboardShortcuts.Name) -> String {
-        KeyboardShortcuts.getShortcut(for: name)?.description ?? "—"
+        name.label
     }
 
     private func go(_ delta: Int) {

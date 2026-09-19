@@ -52,8 +52,10 @@ struct ShortcutsView: View {
             Group(
                 title: "Notes", icon: "note.text", colors: [.cyan, .blue],
                 items: [
-                    ("⌘N", "New note"), ("⌘O", "All notes"), ("⌘P", "Search notes"), ("⌘E", "Archive the note"),
-                    ("⌘,", "Settings"),
+                    (KeyboardShortcuts.Name.sheetNewNote.label, "New note"),
+                    (KeyboardShortcuts.Name.sheetGallery.label, "All notes"),
+                    (KeyboardShortcuts.Name.sheetSearch.label, "Search notes"),
+                    (KeyboardShortcuts.Name.sheetArchive.label, "Archive the note"), ("⌘,", "Settings"),
                     ("Esc", "Hide the sheet"),
                 ]),
             Group(
@@ -66,12 +68,15 @@ struct ShortcutsView: View {
                 ]),
             Group(
                 title: "Find", icon: "magnifyingglass", colors: [.purple, .indigo],
-                items: [("⌘F", "Find in note"), ("⌘G", "Find Next"), ("⇧⌘G", "Find Previous")]),
+                items: [
+                    (KeyboardShortcuts.Name.sheetFind.label, "Find in the note or the gallery"),
+                    ("⌘G", "Find Next"), ("⇧⌘G", "Find Previous"),
+                ]),
             Group(
                 title: "Gallery", icon: "square.grid.2x2.fill", colors: [.pink, .purple],
                 items: [
                     ("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash"),
-                    ("⌘/", "This cheat sheet"),
+                    (KeyboardShortcuts.Name.sheetShortcuts.label, "This cheat sheet"),
                 ]),
         ]
     }
@@ -95,7 +100,5 @@ struct ShortcutsView: View {
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func global(_ name: KeyboardShortcuts.Name) -> String {
-        KeyboardShortcuts.getShortcut(for: name)?.description ?? "—"
-    }
+    private func global(_ name: KeyboardShortcuts.Name) -> String { name.label }
 }

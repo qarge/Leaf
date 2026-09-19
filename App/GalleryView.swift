@@ -28,6 +28,10 @@ final class GalleryModel {
     var notes: [NoteSummary] = []
     var source = Source.notes
     var confirmation: Confirmation?
+    /// ⌘F in the gallery: a query that narrows the notes to those containing every word of it.
+    var isSearching = false
+    var query = ""
+    var searchFocusRequest = 0
     var selection: URL?
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
@@ -55,7 +59,21 @@ final class GalleryModel {
     @ObservationIgnored var onDeleteForever: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
 
-    var sortedNotes: [NoteSummary] { sortOrder.sorted(notes) }
+    var sortedNotes: [NoteSummary] {
+        let shown = isSearching && !query.isEmpty ? notes.filter { $0.matches(query) } : notes
+        return sortOrder.sorted(shown)
+    }
+
+    /// Shows the search field, or closes it and shows every note again.
+    func toggleSearch() {
+        if isSearching {
+            isSearching = false
+            query = ""
+        } else {
+            isSearching = true
+            searchFocusRequest += 1
+        }
+    }
 
     /// Replaces the notes and keeps the selection on `preferred` (or the previous selection) if it still exists.
     func update(_ notes: [NoteSummary], selecting preferred: URL? = nil) {
@@ -159,14 +177,17 @@ struct GalleryView: View {
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
-            menuButton(.sort, systemImage: "arrow.up.arrow.down", label: "Sort by")
+            menuButton(.sort, systemImage: "arrow.up.arrow.down", label: "Sort by", bounce: model.sortOrder)
                 .accessibilityIdentifier("sortButton")
-            menuButton(.source, systemImage: sourceIcon, label: "Show")
+            menuButton(.source, systemImage: sourceIcon, label: "Show", bounce: model.source)
                 .accessibilityIdentifier("sourceButton")
             switch model.source {
             case .notes: EmptyView()
             case .archive: Text("Archive").font(.leafTitle)
             case .trash: Text("Trash").font(.leafTitle)
+            }
+            if model.isSearching {
+                GallerySearchField(model: model)
             }
             Spacer()
             if model.source == .trash, !model.notes.isEmpty {
@@ -186,13 +207,18 @@ struct GalleryView: View {
         }
     }
 
-    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
-        GlassIconButton(systemImage: systemImage, label: label) { openMenu = openMenu == menu ? nil : menu }
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .named("gallery"))
-            } action: {
-                menuAnchors[menu] = $0
-            }
+    private func menuButton(
+        _ menu: Menu, systemImage: String, label: LocalizedStringKey, bounce: AnyHashable
+    ) -> some View {
+        // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
+        GlassIconButton(systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce) {
+            openMenu = openMenu == menu ? nil : menu
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("gallery"))
+        } action: {
+            menuAnchors[menu] = $0
+        }
     }
 
     /// A menu: a plain panel under its button, drawn inside the sheet, closed by a click anywhere else.
@@ -289,7 +315,8 @@ struct GalleryView: View {
             switch model.source {
             case .notes:
                 IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
-                Text("No notes yet").font(.leafTitle)
+                Text(model.isSearching && !model.query.isEmpty ? "No matching notes" : "No notes yet")
+                    .font(.leafTitle)
                 Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
             case .archive:
                 IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
@@ -417,5 +444,40 @@ struct RelativeDateText: View {
         TimelineView(.everyMinute) { _ in
             Text(date, format: .relative(presentation: .named)).font(.leafCaption).foregroundStyle(Look.faint)
         }
+    }
+}
+
+/// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.
+private struct GallerySearchField: View {
+    @Bindable var model: GalleryModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
+            TextField("Search the gallery", text: $model.query)
+                .textFieldStyle(.plain)
+                .font(.leafBody)
+                .focused($focused)
+                .onSubmit { model.openSelection() }
+                .onKeyPress(.upArrow) {
+                    model.moveSelection(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    model.moveSelection(by: 1)
+                    return .handled
+                }
+                .onExitCommand { model.toggleSearch() }
+                .accessibilityIdentifier("gallerySearchField")
+            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false) { model.toggleSearch() }
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .frame(maxWidth: 240, minHeight: 30)
+        .softInset(in: Capsule())
+        .onAppear { focused = true }
+        .onChange(of: model.searchFocusRequest) { focused = true }
+        .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown
     }
 }

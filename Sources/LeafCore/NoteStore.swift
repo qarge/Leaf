@@ -44,8 +44,6 @@ public enum RecoveryOutcome: Sendable, Equatable {
 public actor NoteStore {
     public nonisolated let folder: URL
     public nonisolated let recoveryFolder: URL
-    /// Snapshots of earlier texts; nil keeps no history.
-    public nonisolated let history: VersionHistory?
 
     /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
     private var bases: [UUID: SHA256.Digest?] = [:]
@@ -64,10 +62,9 @@ public actor NoteStore {
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
 
-    public init(folder: URL, recoveryFolder: URL, history: VersionHistory? = nil) {
+    public init(folder: URL, recoveryFolder: URL) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
-        self.history = history
     }
 
     // MARK: Notes
@@ -151,27 +148,7 @@ public actor NoteStore {
         pendingDisk[note.id] = nil
         urls[note.id] = note.url
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
-        // The note is safe on disk by now; history is a convenience on top and never fails a save.
-        try? history?.record(note.text.text, for: note.id)
         return note
-    }
-
-    // MARK: History
-
-    /// Keeps `note` with `body` as a version right away, whatever the interval, e.g. before its text is replaced.
-    public func recordVersion(of note: Note, body: String) {
-        var note = note
-        note.body = body
-        try? history?.record(note.text.text, for: note.id, force: true)
-    }
-
-    public func versions(of id: UUID) -> [VersionHistory.Version] {
-        history?.versions(of: id) ?? []
-    }
-
-    public func text(of version: VersionHistory.Version) throws -> String {
-        guard let history else { return "" }
-        return try history.text(of: version)
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
@@ -352,6 +329,12 @@ public actor NoteStore {
         }
         if let error = coordinationError ?? deleteError { throw error }
         return deleted
+    }
+
+    /// Makes `note`'s text the base again, so the file on disk counts as changed outside Leaf at the next save.
+    public func setBase(_ note: Note) {
+        bases[note.id] = SHA256.hash(data: Data(note.text.text.utf8))
+        baseTexts[note.id] = note.text.text
     }
 
     /// Makes the version `reloadIfChanged` read the new base, once the editor shows it.

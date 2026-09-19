@@ -56,20 +56,6 @@ import Testing
             appearance: NSAppearance(named: .aqua)!, copyLabel: editor.currentCopyLabel(forLineAt: index))
     }
 
-    @Test func replacingTheWholeTextCanBeUndone() {
-        editor.load("today's text")
-        var changes = 0
-        editor.onTextChange = { changes += 1 }
-
-        editor.replaceText(with: "# Yesterday\nolder text")
-        #expect(editor.text == "# Yesterday\nolder text")
-        #expect(editor.document.line(at: 0).info.block != .paragraph, "the parser follows the new text")
-        #expect(changes > 0, "the change is saved like typing")
-
-        editor.textView.undoManager?.undo()
-        #expect(editor.text == "today's text")
-    }
-
     @Test func commandDeleteEatsTheLineBreakOnceTheLineIsEmpty() {
         editor.load("first\nsecond")
         caret(at: 12)

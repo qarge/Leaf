@@ -125,6 +125,27 @@ import Testing
         #expect(try folder.markdownFiles().count == 1, "the merged text is the new base")
     }
 
+    @Test func aNoteSetBackAsTheBaseKeepsTheMergedFileAsACopy() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "one\ntwo\nthree"
+        note = try await store.save(note)
+        let sent = note
+        try Data(try readString(note.url).replacingOccurrences(of: "three", with: "THREE").utf8).write(to: note.url)
+        note.body = "ONE\ntwo\nthree"
+        note = try await store.save(note)
+        #expect(note.body == "ONE\ntwo\nTHREE")
+
+        // The sheet could not show the merge (typed into the same lines meanwhile) and sets the sent text back.
+        await store.setBase(sent)
+        var typed = sent
+        typed.body = "ONE!\ntwo\nthree!"
+        try await store.save(typed)
+
+        let files = try folder.markdownFiles()
+        #expect(files.count == 2, "the merged file is kept as a conflict copy")
+        #expect(try files.contains { try readString($0).hasSuffix("ONE\ntwo\nTHREE") })
+    }
+
     @Test func newNoteDoesNotOverwriteAnUnrelatedFileWithTheSameName() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
         try Data("someone else's file".utf8).write(to: note.url)

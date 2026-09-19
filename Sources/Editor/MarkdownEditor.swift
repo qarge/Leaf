@@ -157,17 +157,6 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         updateRevealedLines()
     }
 
-    /// Replaces the whole text as one edit that ⌘Z undoes, e.g. to restore an earlier version. The change reaches
-    /// `onTextChange` like typing does, so it is saved.
-    public func replaceText(with text: String) {
-        let range = fullRange
-        guard textView.shouldChangeText(in: range, replacementString: text) else { return }
-        storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: style.baseAttributes))
-        textView.didChangeText()
-        textView.setSelectedRange(NSRange(location: 0, length: 0))
-        textView.scrollRangeToVisible(NSRange(location: 0, length: 0))
-    }
-
     /// Selects `range`, clamped to the text, and scrolls it into view.
     public func select(_ range: NSRange) {
         textView.setSelectedRange(clamped(range))

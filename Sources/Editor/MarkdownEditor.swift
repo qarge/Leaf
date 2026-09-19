@@ -147,6 +147,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     public var text: String { storage.string }
 
+    /// The headings of the text, for the outline.
+    public var headings: [Heading] { document.headings }
+
     /// Replaces the whole text, clears undo and puts the caret at `selection` (default: the end).
     public func load(_ text: String, selection: NSRange? = nil) {
         isLoading = true

@@ -29,6 +29,7 @@ extension KeyboardShortcuts.Name {
     static let sheetFind = Self("sheetFind", initial: .init(.f, modifiers: [.command]))
     static let sheetArchive = Self("sheetArchive", initial: .init(.e, modifiers: [.command]))
     static let sheetShortcuts = Self("sheetShortcuts", initial: .init(.slash, modifiers: [.command]))
+    static let sheetOutline = Self("sheetOutline", initial: .init(.o, modifiers: [.command, .shift]))
 
     static let global: [(name: Self, title: LocalizedStringKey)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
@@ -36,7 +37,8 @@ extension KeyboardShortcuts.Name {
     ]
     static let inSheet: [(name: Self, title: LocalizedStringKey)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
-        (.sheetFind, "Find"), (.sheetArchive, "Archive the note"), (.sheetShortcuts, "All shortcuts"),
+        (.sheetFind, "Find"), (.sheetOutline, "Outline"), (.sheetArchive, "Archive the note"),
+        (.sheetShortcuts, "All shortcuts"),
     ]
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
@@ -280,6 +282,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.toggleShortcuts()
     }
 
+    @objc private func showOutline() {
+        sheet.toggleOutline()
+    }
+
     @objc private func findInNote() {
         sheet.toggleFind()
     }
@@ -386,6 +392,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let viewMenu = NSMenu(title: String(localized: "View"))
+        let outline = viewMenu.addItem(
+            withTitle: String(localized: "Outline"), action: #selector(showOutline), keyEquivalent: "")
+        outline.target = self
+        outline.setShortcut(for: .sheetOutline)
         viewMenu.addItem(
             withTitle: String(localized: "Show Markdown Source"),
             action: #selector(MarkdownTextView.toggleMarkdownSource(_:)), keyEquivalent: "u"

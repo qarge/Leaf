@@ -4,6 +4,7 @@
 import AppKit
 import Editor
 import LeafCore
+import MarkdownEngine
 import Search
 import SwiftUI
 import os
@@ -58,7 +59,13 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// The strip above the note: back to the gallery, and the find field while ⌘F is on.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
-            rootView: EditorToolbar(find: find) { [weak self] in Task { await self?.toggleGallery() } }))
+            rootView: EditorToolbar(
+                find: find, info: noteInfo, onBack: { [weak self] in Task { await self?.toggleGallery() } },
+                onOutline: { [weak self] in self?.toggleOutline() })))
+    private let noteInfo = NoteInfoModel()
+    private lazy var outlineView = NSHostingView(rootView: OutlineView(model: noteInfo))
+    private var outlineClickMonitor: Any?
+    private var statsTask: Task<Void, Never>?
     private let find = FindModel()
     private lazy var shortcutsView = topAligned(
         NSHostingView(
@@ -130,8 +137,15 @@ final class SheetController: NSObject, NSWindowDelegate {
         super.init()
         show(editor.scrollView, withToolbar: true)
         applyAppearanceSettings()
-        editor.onTextChange = { [weak self] in self?.autosaver.noteChanged() }
-        editor.onCancel = { [weak self] in self?.hide() }  // Esc
+        editor.onTextChange = { [weak self] in
+            self?.autosaver.noteChanged()
+            self?.scheduleStats()
+        }
+        editor.onCancel = { [weak self] in  // Esc closes the outline first, then hides the sheet
+            guard let self else { return }
+            noteInfo.isOutlineOpen ? closeOutline() : hide()
+        }
+        noteInfo.onJump = { [weak self] heading in self?.jump(to: heading) }
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onHide = { [weak self] in self?.hide() }
@@ -198,6 +212,68 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.query = ""
         await reloadGallery(selecting: note?.url)
         present(.gallery)
+    }
+
+    // MARK: Outline and length
+
+    /// Shows the note's headings under the outline button (⇧⌘O), or closes them.
+    func toggleOutline() {
+        guard !noteInfo.isOutlineOpen else { return closeOutline() }
+        present(.editor)
+        noteInfo.headings = editor.headings
+        noteInfo.isOutlineOpen = true
+        let size = outlineView.fittingSize
+        outlineView.frame = NSRect(
+            x: container.bounds.width - size.width - 8,
+            y: container.bounds.height - Look.toolbarHeight - size.height - 4,
+            width: size.width, height: size.height)
+        outlineView.autoresizingMask = [.minXMargin, .minYMargin]
+        container.addSubview(outlineView)
+        // A click anywhere else closes it; the click still goes where it was aimed.
+        outlineClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            // Only Sendable facts cross into the main-actor check; the event itself goes on untouched.
+            let location = event.locationInWindow
+            let windowNumber = event.windowNumber
+            MainActor.assumeIsolated {
+                guard let self, windowNumber == self.panel.windowNumber else { return }
+                let inOutline = self.outlineView.bounds.contains(self.outlineView.convert(location, from: nil))
+                if !inOutline, !self.isOutlineButton(at: location) { self.closeOutline() }
+            }
+            return event
+        }
+    }
+
+    private func closeOutline() {
+        guard noteInfo.isOutlineOpen else { return }
+        noteInfo.isOutlineOpen = false
+        outlineView.removeFromSuperview()
+        if let outlineClickMonitor { NSEvent.removeMonitor(outlineClickMonitor) }
+        outlineClickMonitor = nil
+    }
+
+    /// The outline button toggles by itself, so its own click must not close the panel first.
+    private func isOutlineButton(at location: NSPoint) -> Bool {
+        let point = editorToolbar.convert(location, from: nil)
+        return editorToolbar.bounds.contains(point) && point.x > editorToolbar.bounds.width - 50
+    }
+
+    private func jump(to heading: Heading) {
+        closeOutline()
+        editor.select(NSRange(location: heading.location, length: 0))
+        panel.makeFirstResponder(editor.textView)
+    }
+
+    /// Counts words a moment after typing stops, off the main thread.
+    private func scheduleStats(after delay: Duration = .milliseconds(400)) {
+        statsTask?.cancel()
+        let text = editor.text
+        statsTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            let stats = await Task.detached { TextStats(text) }.value
+            guard !Task.isCancelled else { return }
+            self?.noteInfo.stats = stats
+        }
     }
 
     // MARK: Find in the note
@@ -315,7 +391,10 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func present(_ newMode: Mode) {
         let interval = signposter.beginInterval("ShowSheet")
         if mode != newMode {
-            if newMode != .editor { closeFind(returningFocus: false) }
+            if newMode != .editor {
+                closeFind(returningFocus: false)
+                closeOutline()
+            }
             mode = newMode
             switch newMode {
             case .editor: show(editor.scrollView, withToolbar: true)
@@ -408,6 +487,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     func hide() {
         guard panel.isVisible else { return }
         closeFind(returningFocus: false)
+        closeOutline()
         editor.dismissCompletion()
         panel.orderOut(nil)
         if let outsideClickMonitor {
@@ -706,6 +786,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func display(_ note: Note, selection: NSRange? = nil) {
         self.note = note
         editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
+        closeOutline()
+        scheduleStats(after: .zero)
         editor.textView.isEditable = true
         rememberCurrentNote()
     }

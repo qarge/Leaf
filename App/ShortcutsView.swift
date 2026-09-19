@@ -70,6 +70,7 @@ struct ShortcutsView: View {
                 title: "Find", icon: "magnifyingglass", colors: [.purple, .indigo],
                 items: [
                     (KeyboardShortcuts.Name.sheetFind.label, "Find in the note or the gallery"),
+                    (KeyboardShortcuts.Name.sheetOutline.label, "Outline: jump to a heading"),
                     ("⌘G", "Find Next"), ("⇧⌘G", "Find Previous"),
                 ]),
             Group(

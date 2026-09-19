@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слов: %lld"
+          }
+        }
+      }
+    },
+    "%lld words · %lld characters · %lld min read": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слов: %1$lld · символов: %2$lld · чтение: %3$lld мин"
+          }
+        }
+      }
+    },
     "30 days": {
       "localizations": {
         "ru": {
@@ -981,6 +1001,16 @@
         }
       }
     },
+    "No headings yet. Start a line with # to add one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовков пока нет. Начните строку с #, чтобы добавить."
+          }
+        }
+      }
+    },
     "No matches": {
       "localizations": {
         "ru": {
@@ -1077,6 +1107,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сдвинуть пункт влево"
+          }
+        }
+      }
+    },
+    "Outline": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Структура"
+          }
+        }
+      }
+    },
+    "Outline: jump to a heading": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Структура: переход к заголовку"
           }
         }
       }

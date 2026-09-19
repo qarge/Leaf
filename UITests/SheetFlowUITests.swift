@@ -171,6 +171,23 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testOutlineListsHeadingsAndAClickJumpsAndCloses() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("# One\ntext\n## Two\nmore")
+
+        editor.typeKey("o", modifierFlags: [.command, .shift])
+        let headings = app.buttons.matching(identifier: "outlineHeading")
+        XCTAssertTrue(waitUntil { headings.count == 2 }, "headings: \(headings.count)")
+        headings.element(boundBy: 0).click()
+        XCTAssertTrue(waitUntil { headings.count == 0 }, "a click jumps and closes the outline")
+        editor.typeText("Title: ")
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.hasPrefix("Title: # One") == true }, "the caret went to the heading")
+        app.terminate()
+    }
+
+    @MainActor
     func testCheatSheetOpensAndGoesBack() {
         let app = launchLeaf()
         let editor = showSheet(in: app)

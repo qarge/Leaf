@@ -21,7 +21,9 @@ final class FindModel {
 /// The strip above a note: a round button back to the gallery, and the find field while ⌘F is on.
 struct EditorToolbar: View {
     @Bindable var find: FindModel
+    let info: NoteInfoModel
     let onBack: () -> Void
+    let onOutline: () -> Void
 
     var body: some View {
         SheetToolbar {
@@ -30,7 +32,18 @@ struct EditorToolbar: View {
             Spacer()
             if find.isVisible {
                 FindBarView(model: find).frame(maxWidth: 330)
+            } else if info.stats.words > 0 {
+                Text("\(info.stats.words) words")
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.faint)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.default, value: info.stats.words)
             }
+            GlassIconButton(
+                systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen, action: onOutline
+            )
+            .accessibilityIdentifier("outlineButton")
         }
     }
 }

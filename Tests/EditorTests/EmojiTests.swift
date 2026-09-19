@@ -96,6 +96,18 @@ import Testing
         #expect(editor.text == "Love ❤️ :smi")
     }
 
+    @Test func shortcodesCanBeTurnedOff() {
+        let (editor, window) = Self.makeEditor()
+        defer { window.close() }
+        editor.emojiShortcodes = false
+        editor.load("")
+        for character in "ok :tada:" {
+            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
+        }
+        #expect(editor.emojiSuggestions.isEmpty)
+        #expect(editor.text == "ok :tada:", "nothing is replaced")
+    }
+
     @Test func typingTheClosingColonReplacesAndUndoRestores() {
         let (editor, window) = Self.makeEditor()
         defer { window.close() }

@@ -26,6 +26,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// Opens a link that was ⌘-clicked. The app can replace it, for example to hide its window afterwards.
     public var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
+    /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
+    public var emojiShortcodes = true {
+        didSet { if !emojiShortcodes { dismissCompletion() } }
+    }
+
     /// Labels of the copy button on code blocks; set localized strings from the app.
     public var copyLabel = "Copy"
     public var copiedLabel = "Copied"
@@ -411,7 +416,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     private func updateEmojiCompletion() {
         let selection = textView.selectedRange()
-        guard textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(), textView.selectedRanges.count == 1,
+        guard emojiShortcodes, textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(),
+            textView.selectedRanges.count == 1,
             selection.length == 0, let window = textView.window,
             let found = EditCommands.shortcodeQuery(
                 text: storage.mutableString, document: document, caret: clamped(selection).location)
@@ -455,6 +461,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     func replaceCompletedShortcode() {
+        guard emojiShortcodes else { return }
         _ = run { EditCommands.completedShortcode(text: $0, document: document, caret: $1.location) }
     }
 

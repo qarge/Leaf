@@ -25,6 +25,8 @@ public enum EditorFont: String, CaseIterable, Sendable {
 public struct EditorStyle: Equatable {
     public var font = EditorFont.system
     public var fontSize: CGFloat = 15
+    /// Space between lines, as a share of the font size.
+    public var lineSpacing: CGFloat = 0.25
     /// Indentation per block quote level while its `>` markers are hidden.
     var quoteIndent: CGFloat = 16
 
@@ -54,7 +56,7 @@ public struct EditorStyle: Equatable {
         -> NSParagraphStyle
     {
         let style = NSMutableParagraphStyle()
-        style.lineSpacing = fontSize * 0.25
+        style.lineSpacing = fontSize * lineSpacing
         style.headIndent = headIndent
         style.firstLineHeadIndent = firstLineIndent
         style.paragraphSpacingBefore = spacingBefore

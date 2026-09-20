@@ -1,6 +1,6 @@
 # ADR-0006: Search on the system SQLite with FTS5, no GRDB
 
-**Status:** Accepted, 2026-09-16
+**Status:** Superseded, 2026-09-19. Leaf now has two searches: the gallery's own (⌘F there, over titles and whole texts read from the files) and ⌘F inside a note. The SQLite index and the ⌘P switcher it served were removed at the owner's request; bring the index back only if reading every file becomes slow.
 
 ## Context
 Full-text search has to find any substring, including Cyrillic, emoji and special characters, ignore case and diacritics, return snippets, and be rebuildable from files at any time. macOS ships `libsqlite3` with FTS5 enabled. SQLite 3.54 on the development machine supports the `trigram` tokenizer, and it matches Cyrillic case-insensitively and ZWJ emoji sequences.

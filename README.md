@@ -2,7 +2,7 @@
 
 A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
 
-> **Status:** early development. Stages 1 (foundation) and 2 (MVP) are done; Stage 3 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes, a gallery of all notes and ⌘P search.
+> **Status:** early development. Stages 1 (foundation) and 2 (MVP) are done; Stage 3 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes, a gallery of all notes with search, and find and replace inside a note.
 
 <!-- Screenshots are added once the live editor lands (Stage 2):
 ![The Leaf sheet over a full-screen app](docs/images/sheet.png)
@@ -41,7 +41,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
 - [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
 - [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
-- [x] ⌘P quick switcher and full-text search
+- [x] Search over all notes, from the gallery
 - [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
 - [x] Find inside a note (⌘F) with every match highlighted
 - [x] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
@@ -53,7 +53,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [ ] Downloadable and custom fonts
 - [x] Trash and merging of external edits (version history was dropped at the owner's request)
 - [ ] Export to Markdown, HTML, PDF and RTF
-- [ ] Tags, wiki links, find and replace with regular expressions (word count is done)
+- [ ] Tags and wiki links (find and replace with regular expressions, and the word count, are done)
 - [x] Outline panel for jumping between headings _(idea from a review of similar apps)_
 
 ### Stage 4 and later
@@ -89,8 +89,8 @@ scripts/run.sh
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
 - **All shortcuts:** press **⌘/** in the sheet.
-- **Find in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches, **Esc** to close.
-- **Search:** press **⌘P** in the sheet and type part of a title or of the text. Arrow keys choose, Return opens, Esc goes back.
+- **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
+- **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.
 - **Settings** (shortcuts, appearance, text, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.

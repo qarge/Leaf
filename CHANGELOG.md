@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- One search over all notes, in the gallery (⌘F there, ⌘P anywhere in the sheet): it looks through titles and the whole text, highlights the matches in both layouts, and shows the line around a match when the preview misses it. The separate ⌘P switcher and its search index are gone.
+- Buttons lift under the pointer and press in when clicked, instead of dimming. Other buttons keep working while a menu is open.
+- The word count moved from the toolbar into the outline panel. In a list, the pin keeps one place and dates are relative for a week, then a date.
+- The text size accepts any number, and can be cleared while typing.
+- The emoji suggestion list follows the pointer, and panels over the text keep the arrow cursor.
 - The main shortcut is now ⌥Space.
 - Buttons are soft and matte (soft UI) instead of glass capsules; switches, sliders and segments match. A button that opened a menu stays dimmed while the menu is open, and the sort button bounces when the sort order changes.
 - Settings show the global shortcuts and the ones inside the sheet side by side, and both can be changed. Each setting says in a line what it does. The text size is a number field.
@@ -29,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Find and replace inside a note: the ⌘F bar has a replace row (one match or all) and a `.*` switch for regular expressions, where `$1` stands for a captured group.
 - Outline: ⇧⌘O (or the outline button over a note) lists the note's headings; a click jumps to one. It also shows the note's length: words, characters and reading time. The word count sits in the toolbar while you write.
 - ⌘F in the gallery searches it: titles and the whole text, in the notes, the archive or the trash.
 - More settings: what the main shortcut opens (the last note, all notes, a new note or search), where the sheet appears, whether a click outside or opening a link hides it, line spacing, spell checking, emoji shortcodes, how long the trash keeps notes, and a folder for the archive.

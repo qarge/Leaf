@@ -18,12 +18,10 @@ Sources/
   LeafCrashWriter/     helper executable for crash tests (not shipped)
   MarkdownEngine/      incremental Markdown parser: MarkdownDocument, BlockParser, InlineParser
   Editor/              live-preview editor: MarkdownEditor, MarkdownTextView, EditCommands, ParagraphStyler, DecoratedLayoutFragment
-  Search/              search index: SearchIndex (SQLite FTS5), Folding, FuzzyMatch
 Tests/
   LeafCoreTests/       Swift Testing suites
   MarkdownEngineTests/ block, inline, incremental-equivalence and performance tests
   EditorTests/         styling, reveal, parser mirroring under random edits with undo, performance
-  SearchTests/         folding, fuzzy titles, index sync and queries, performance on 2,000 notes
 project.yml            XcodeGen spec for the app and UI tests (Leaf.xcodeproj is generated, not committed)
 App/                   macOS app target: AppKit shell, sheet panel, hotkeys, menu bar, settings, localization
 UITests/               XCUITest end-to-end tests
@@ -37,9 +35,8 @@ Stage 2 adds these package targets:
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
 | `Editor` (done for Stage 2) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
-| `Search` (done) | SQLite FTS5 (trigram) index and fuzzy title matching for ⌘P (ADR-0006) | LeafCore, system `libsqlite3` |
 
-The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor → MarkdownEngine`, `Search → LeafCore`. Package targets never import the app.
+The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → MarkdownEngine`. Package targets never import the app.
 
 ## Markdown dialect (MarkdownEngine)
 
@@ -89,7 +86,7 @@ The dependency graph flows one way: `App → Editor, Search, LeafCore`, `Editor 
   - the copy button of a code block: a label at the right of the opening fence. `copyLabelFrame` is shared by drawing and click hit-testing. A click copies the block without quote markers and shows "Copied" for 1.5 s. The labels are localized by the app.
 
   Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
-- **Find (⌘F).** `FindMatches` lists every occurrence of the query, ignoring case, accents and width, and picks the one at or after the caret, wrapping around. `MarkdownEditor.find(_:)` keeps the matches, selects the current one and paints them in `textParagraphWith:` (yellow, orange for the current one). The app draws the bar; the editor knows nothing about it.
+- **Find and replace (⌘F).** `FindMatches.Pattern` holds the query, as plain text (case, accents and width ignored) or as a regular expression (`NSRegularExpression`, case ignored; a broken pattern matches nothing and says so). `MarkdownEditor.find(_:isRegularExpression:)` keeps the matches, selects the current one and paints them in `textParagraphWith:` (yellow, orange for the current one). `replaceCurrentMatch` and `replaceAllMatches` write through `shouldChangeText`, each as its own undo step (`breakUndoCoalescing`); `$1` in a replacement fills in a captured group. The app draws the bar; the editor knows nothing about it.
 - **Deleting.** ⌘⌫ clears the line; on an already empty line it removes the line break, so holding it keeps deleting upwards.
 - **Interaction:**
   - clicking a drawn checkbox toggles it as an undoable edit;
@@ -167,7 +164,7 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - ⌘E (File → Archive Note) moves the note in the sheet into `Archive/` inside the notes folder, named `<name> YYYY-MM-DD.md` (a ` 2` suffix on a clash), and starts a new note. The note is saved and renamed first; a note with nothing saved has nothing to archive (a beep).
 - `NoteStore.archive(_:)` and `unarchive(_:)` move the file as it is, byte for byte, with the same coordinated move as a rename (`coordinatedMove`). Unarchiving names the file after its title again.
 - `renameToMatchTitle` only renames notes in the notes folder, so archived notes keep their dated names even when edited.
-- The gallery's "Show" menu switches between the notes, the archive and the trash (`summaries(in:)`); archived notes offer "Move Back to Notes". The gallery always opens on the notes. Search (⌘P) covers the notes folder only.
+- The gallery's "Show" menu switches between the notes, the archive and the trash (`summaries(in:)`); archived notes offer "Move Back to Notes". The gallery always opens on the notes.
 
 ### Trash
 - Deleting a note (gallery context menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash.
@@ -215,12 +212,14 @@ Entries left in the journal are replayed:
 - **Look.** The sheet's controls are custom SwiftUI views in `App/GlassControls.swift`: `glassSurface(in:)` (SwiftUI `glassEffect` on macOS 26, `ultraThinMaterial` with a highlight stroke and shadow on macOS 15), `SheetToolbar`, `GlassIconButton`, `GlassTextButton`, `GlassSegments`, `ChoiceMenu`, `GlassSlider`, `IconTile`, `KeyCombo`. New UI uses these instead of stock pickers, forms and separate windows.
   - `Look` holds the brand gradient (mint to teal, for selections and the main buttons), the text tones (`muted`, `faint`: stronger than the system's secondary and tertiary, which read washed out on glass) and the toolbar height. `Font.leaf…` are the type sizes: 14 pt body, 15 pt semibold headlines, rounded titles.
   - Settings cards and cheat sheet groups carry a coloured `IconTile`, like System Settings.
-  - Buttons are soft UI, not glass: `softSurface(in:)` draws a matte fill the colour of the surface with a light edge above and a soft shadow below; `softInset(in:)` presses tracks and fields in. `GlassSegments` is a pressed-in track whose selected segment is a raised pill with brand-coloured content. `SoftToggle` and `NumberField` replace the system switch and slider-for-numbers. Cards stay glass.
-  - They answer to the pointer: `GlassButtonStyle` dims a control under the pointer and dims it further while pressed (no scaling); `isActive` keeps it dimmed while the menu it opened is showing. `bounce:` makes the symbol bounce when a value changes (the sort button on a new sort order). The dimming overlay must stay out of hit-testing, or it swallows the clicks. `pointerStyle(.default)` keeps the arrow cursor over the buttons that float on the text.
+  - Buttons are soft UI, not glass: `SoftButtonStyle` draws the matte surface itself — it lifts under the pointer (a longer shadow, a touch brighter) and presses in when clicked or while its menu is open, instead of dimming. `softSurface(in:)` and `softInset(in:)` draw the raised and pressed-in surfaces. `GlassSegments` is a pressed-in track whose selected segment is a raised pill with brand-coloured content. `SoftToggle` and `NumberField` replace the system switch and slider-for-numbers. Cards stay glass.
+  - `bounce:` makes the symbol bounce when a value changes (the sort button on a new sort order, the outline button on a jump). While a menu is open its click-catcher sits below the toolbar, so the other buttons still work.
+  - The pin in a list row always takes the same place, and dates keep a fixed width: relative for a week ("3 days ago"), then the date. The dimming overlay must stay out of hit-testing, or it swallows the clicks. `pointerStyle(.default)` keeps the arrow cursor over the buttons that float on the text.
   - `GlassIconButton(bordered: false)` drops the glass disc and keeps only the pointer highlight, for the arrows in the find bar.
   - `GlassSegments` has no buttons of its own: one drag gesture over the capsule moves the selection, so the pointer can slide across the segments.
 - **Shortcuts.** ⌃⌥G globally (configurable) toggles between the gallery and the editor; ⌘O opens it in the sheet.
-- **Search in the gallery.** ⌘F there shows a field in the toolbar that narrows the notes (in the notes, the archive or the trash) to those whose title or whole body holds every word of the query, ignoring case and accents (`NoteSummary.matches`). ↑ ↓ choose, Return opens, Esc shows everything again.
+- **Search in the gallery.** ⌘F there (and ⌘P, File → Search Notes…, and the main shortcut set to "Search") shows a field in the toolbar that narrows the notes — in the notes, the archive or the trash — to those whose title or whole body holds every word of the query, ignoring case and accents (`NoteSummary.matches`). Matches are highlighted in both layouts, and a note whose preview misses the match shows the line around it instead (`NoteSummary.preview(matching:)`). ↑ ↓ choose, Return opens the note with the caret on the first match, Esc shows everything again.
+- Leaf has two searches and no more: this one over the notes, and ⌘F inside a note. A SQLite FTS5 index existed for a third, ⌘P switcher; both were removed on 2026-09-19 (ADR-0006).
 - **Settings** are a third mode of the sheet (`SettingsView`, glass cards). Back returns to the editor or the gallery, whichever was showing.
 
 ## Outline and length
@@ -230,24 +229,9 @@ Entries left in the journal are replayed:
 
 ## Find in a note
 
-- ⌘F (Edit → Find…) puts `FindBarView` over the note in the top-right corner: a glass field, ‹ › arrows, the counter and a close button. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.
+- ⌘F (Edit → Find…) puts `FindBarView` under the toolbar on the right: the field, a `.*` switch for regular expressions, ‹ › arrows, the counter, a switch for the replace row (field, Replace, All) and a close button. It is laid out with constraints, so it grows with the replace row. ⌘G and ⇧⌘G step through matches, Return steps forward, Esc closes the bar and gives the keyboard back to the text.
 - The bar is a subview over the editor, not a mode of the sheet, so the text stays visible. SwiftUI builds it on the next pass, so the sheet takes the keyboard for it in `DispatchQueue.main.async`.
 - Hiding the sheet or switching modes closes it and clears the highlights.
-
-## Search
-
-- **Index.** `SearchIndex` is an actor over the system SQLite (ADR-0006) at `~/Library/Caches/Leaf/search.sqlite`. It is a cache: a missing, damaged or older-schema file is replaced and rebuilt.
-  - `files` holds path, modification date, size, title and body (frontmatter removed) per note; the FTS5 table `note_text` (trigram tokenizer, same rowid) holds the folded body.
-  - `sync(folder:)` runs when a notes folder opens: files whose date or size changed are read again, missing ones are dropped. Size matters because pinning keeps the date.
-  - `update(_:)` takes the URLs FolderWatcher reports, which include Leaf's own saves. Paths are stored as `folder/name`, since FSEvents reports `/private/var/…` where the folder may read `/var/…`. An event for the folder itself resyncs it.
-- **Folding.** Before indexing and querying, text is lowercased and stripped of diacritics and width (`ё` → `е`, `é` → `e`), except `й`, which stays a letter of its own.
-- **Queries** (`results(for:)`, up to 50):
-  - an empty query lists every note, newest first;
-  - otherwise, titles that fuzzy-match come first (`FuzzyMatch`: the query as one piece, best at a word start, else its letters in order);
-  - then notes whose text contains every word of the query, newest first. Words of 3+ characters go through `MATCH`; shorter ones are checked on the rows, and when every word is indexed the query has a `LIMIT`.
-  - For text matches, a snippet from the matching paragraph and the match ranges are computed in Swift against the original text (`NSString` search with the same folding options).
-  - 2,000 notes: first sync about 0.8 s, resync about 40 ms, a query at most about 16 ms (release build, M1 Pro).
-- **UI.** ⌘P (File → Search Notes…) shows `QuickOpenView` as another mode of the sheet: a glass search field and result rows with highlighted matches. ↑/↓ choose, Return or a click opens, Esc returns to the editor or the gallery. A note found by its text opens with the first match selected; a note found by its title opens with the caret where it was left. Results refresh when the index changes while search is showing.
 
 ## The sheet window
 
@@ -276,8 +260,7 @@ Entries left in the journal are replayed:
 | Layer | Tool | Notable tests |
 |---|---|---|
 | LeafCore | Swift Testing (`swift test`) | frontmatter round-trips byte for byte (emoji, Cyrillic, CRLF, BOM); **SIGKILL crash test** with a real writer process; journal recovery; read-only folder; concurrent saves; external writes during saves |
-| Search | Swift Testing | folding (ё, й, emoji), fuzzy title ranges, sync and updates from disk, damaged index rebuilt, 2,000-note performance |
-| App | XCUITest (`xcodebuild test`) — never type non-ASCII: XCUITest turns on the "Unicode Hex Input" keyboard layout for it and leaves it in the owner's input sources; paste through `NSPasteboard` instead | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left; ⌘P finds a note by its text and opens it with the match selected |
+| App | XCUITest (`xcodebuild test`) — never type non-ASCII: XCUITest turns on the "Unicode Hex Input" keyboard layout for it and leaves it in the owner's input sources; paste through `NSPasteboard` instead | show the sheet from the menu bar → type → Esc → relaunch → text persisted; New Note; gallery opens a note, Settings open inside the sheet, the caret comes back where it was left; ⌘F searches the gallery; find and replace changes every match |
 | Manual | checklist in the stage report | real global hotkey over a full-screen app and on another Space |
 
 XCUITest cannot reliably press a Carbon global hotkey, so the UI tests trigger the same action from the menu bar.

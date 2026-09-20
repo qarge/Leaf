@@ -66,6 +66,8 @@ struct FindBarView: View {
                     .foregroundStyle(model.isBroken ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     .focused($focus, equals: .query)
                     .onSubmit { model.onStep(1) }
+                    .frame(minWidth: 60)
+                    .layoutPriority(-1)  // the field shrinks; the buttons stay
                     .accessibilityIdentifier("findField")
                 Button {
                     model.isRegularExpression.toggle()
@@ -96,6 +98,7 @@ struct FindBarView: View {
                         .font(.leafCaption)
                         .monospacedDigit()
                         .foregroundStyle(Look.muted)
+                        .fixedSize()
                         .accessibilityElement()
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityLabel(Text(verbatim: counter))
@@ -118,6 +121,8 @@ struct FindBarView: View {
                     TextField("Replace with", text: $model.replacement)
                         .textFieldStyle(.plain)
                         .font(.leafBody)
+                        .frame(minWidth: 60)
+                        .layoutPriority(-1)
                         .focused($focus, equals: .replacement)
                         .onSubmit(model.onReplace)
                         .accessibilityIdentifier("replaceField")

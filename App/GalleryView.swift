@@ -116,13 +116,15 @@ struct GalleryView: View {
         let notes = model.sortedNotes
         ZStack(alignment: .topLeading) {
             if openMenu != nil {
+                // Below the toolbar, so a click on another button both closes the menu and presses that button.
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { openMenu = nil }
+                    .padding(.top, Look.toolbarHeight)
                     .zIndex(1)
             }
             VStack(spacing: 0) {
-                toolbar.zIndex(2)
+                toolbar
                 if notes.isEmpty {
                     emptyState
                 } else {
@@ -180,6 +182,7 @@ struct GalleryView: View {
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
                 label: model.layout == .grid ? "Grid" : "List"
             ) {
+                openMenu = nil
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
@@ -197,11 +200,17 @@ struct GalleryView: View {
             }
             Spacer()
             if model.source == .trash, !model.notes.isEmpty {
-                GlassTextButton(title: "Empty Trash") { model.confirmation = .emptyTrash }
-                    .accessibilityIdentifier("emptyTrashButton")
+                GlassTextButton(title: "Empty Trash") {
+                    openMenu = nil
+                    model.confirmation = .emptyTrash
+                }
+                .accessibilityIdentifier("emptyTrashButton")
             }
-            GlassIconButton(systemImage: "gearshape", label: "Settings") { model.onShowSettings() }
-                .accessibilityIdentifier("settingsButton")
+            GlassIconButton(systemImage: "gearshape", label: "Settings") {
+                openMenu = nil
+                model.onShowSettings()
+            }
+            .accessibilityIdentifier("settingsButton")
         }
     }
 

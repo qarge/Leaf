@@ -28,7 +28,9 @@ struct ShortcutsView: View {
                 Spacer()
             }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 320), spacing: 12, alignment: .top)], spacing: 12
+                ) {
                     ForEach(groups) { group in card(group) }
                 }
                 .padding(12)
@@ -43,42 +45,22 @@ struct ShortcutsView: View {
         [
             Group(
                 title: "Anywhere", icon: "globe", colors: [Look.mint, Look.teal],
-                items: [
-                    (global(.toggleSheet), "Show or hide the sheet"),
-                    (global(.newNote), "New note"),
-                    (global(.gallery), "All notes"),
-                    (global(.maximizeSheet), "Maximize the sheet"),
-                ]),
+                items: KeyboardShortcuts.Name.global.map { ($0.name.label, $0.title) }),
             Group(
-                title: "Notes", icon: "note.text", colors: [.cyan, .blue],
-                items: [
-                    (KeyboardShortcuts.Name.sheetNewNote.label, "New note"),
-                    (KeyboardShortcuts.Name.sheetGallery.label, "All notes"),
-                    (KeyboardShortcuts.Name.sheetSearch.label, "Search notes"),
-                    (KeyboardShortcuts.Name.sheetArchive.label, "Archive the note"), ("⌘,", "Settings"),
-                    ("Esc", "Hide the sheet"),
-                ]),
+                title: "In the sheet", icon: "note.text", colors: [.cyan, .blue],
+                items: KeyboardShortcuts.Name.inSheet.map { ($0.name.label, $0.title) } + [("Esc", "Hide the sheet")]),
             Group(
                 title: "Writing", icon: "pencil", colors: [.orange, .red],
-                items: [
-                    ("⌘B", "Bold"), ("⌘I", "Italic"), ("⇧⌘X", "Strikethrough"), ("⇧⌘H", "Highlight"),
-                    ("⌘K", "Link"), ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
-                    ("⌘⌫", "Delete to the start of the line"), ("⌃⌘Space", "Emoji & Symbols"),
-                    ("⌥⌘U", "Show Markdown Source"),
+                items: KeyboardShortcuts.Name.writing.map { ($0.name.label, $0.title) } + [
+                    ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
+                    ("⌘⌫", "Delete to the start of the line"),
                 ]),
             Group(
                 title: "Find", icon: "magnifyingglass", colors: [.purple, .indigo],
-                items: [
-                    (KeyboardShortcuts.Name.sheetFind.label, "Find in the note or the gallery"),
-                    (KeyboardShortcuts.Name.sheetOutline.label, "Outline: jump to a heading"),
-                    ("⌘G", "Find Next"), ("⇧⌘G", "Find Previous"),
-                ]),
+                items: KeyboardShortcuts.Name.finding.map { ($0.name.label, $0.title) }),
             Group(
                 title: "Gallery", icon: "square.grid.2x2.fill", colors: [.pink, .purple],
-                items: [
-                    ("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash"),
-                    (KeyboardShortcuts.Name.sheetShortcuts.label, "This cheat sheet"),
-                ]),
+                items: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
     }
 
@@ -88,13 +70,15 @@ struct ShortcutsView: View {
                 IconTile(systemImage: group.icon, colors: group.colors)
                 Text(group.title).font(.leafHeadline)
             }
-            ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                HStack(spacing: 10) {
-                    Text(item.what).font(.leafBody)
-                    Spacer(minLength: 8)
-                    KeyCombo(shortcut: item.keys)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                    GridRow {
+                        Text(item.what).font(.leafBody).gridColumnAlignment(.leading)
+                        KeyCombo(shortcut: item.keys).gridColumnAlignment(.trailing)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

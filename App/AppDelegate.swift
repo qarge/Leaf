@@ -30,6 +30,17 @@ extension KeyboardShortcuts.Name {
     static let sheetArchive = Self("sheetArchive", initial: .init(.e, modifiers: [.command]))
     static let sheetShortcuts = Self("sheetShortcuts", initial: .init(.slash, modifiers: [.command]))
     static let sheetOutline = Self("sheetOutline", initial: .init(.o, modifiers: [.command, .shift]))
+    static let sheetSettings = Self("sheetSettings", initial: .init(.comma, modifiers: [.command]))
+    static let sheetHide = Self("sheetHide", initial: .init(.w, modifiers: [.command]))
+    static let sheetSource = Self("sheetSource", initial: .init(.u, modifiers: [.command, .option]))
+    static let sheetEmoji = Self("sheetEmoji", initial: .init(.space, modifiers: [.control, .command]))
+    static let findNext = Self("findNext", initial: .init(.g, modifiers: [.command]))
+    static let findPrevious = Self("findPrevious", initial: .init(.g, modifiers: [.command, .shift]))
+    static let formatBold = Self("formatBold", initial: .init(.b, modifiers: [.command]))
+    static let formatItalic = Self("formatItalic", initial: .init(.i, modifiers: [.command]))
+    static let formatStrikethrough = Self("formatStrikethrough", initial: .init(.x, modifiers: [.command, .shift]))
+    static let formatHighlight = Self("formatHighlight", initial: .init(.h, modifiers: [.command, .shift]))
+    static let formatLink = Self("formatLink", initial: .init(.k, modifiers: [.command]))
 
     static let global: [(name: Self, title: LocalizedStringKey)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
@@ -37,8 +48,16 @@ extension KeyboardShortcuts.Name {
     ]
     static let inSheet: [(name: Self, title: LocalizedStringKey)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
-        (.sheetFind, "Find"), (.sheetOutline, "Outline"), (.sheetArchive, "Archive the note"),
-        (.sheetShortcuts, "All shortcuts"),
+        (.sheetArchive, "Archive the note"), (.sheetOutline, "Outline"), (.sheetSettings, "Settings"),
+        (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
+    ]
+    static let finding: [(name: Self, title: LocalizedStringKey)] = [
+        (.sheetFind, "Find in the note or the gallery"), (.findNext, "Find Next"), (.findPrevious, "Find Previous"),
+    ]
+    static let writing: [(name: Self, title: LocalizedStringKey)] = [
+        (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
+        (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.sheetSource, "Show Markdown Source"),
+        (.sheetEmoji, "Emoji & Symbols"),
     ]
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
@@ -328,12 +347,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return item
     }
 
+    /// A menu item whose key equivalent follows the shortcut recorded for `name`. `target` is nil for commands the
+    /// text view answers through the responder chain.
+    @discardableResult
+    private func add(
+        _ title: String, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
+        viaResponder: Bool = false
+    ) -> NSMenuItem {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = viaResponder ? nil : self
+        item.setShortcut(for: name)
+        return item
+    }
+
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
-            .target = self
-        appMenu.addItem(withTitle: String(localized: "Hide Sheet"), action: #selector(hideSheet), keyEquivalent: "w")
-            .target = self
+        add(String(localized: "Settings…"), #selector(showSettings), .sheetSettings, to: appMenu)
+        add(String(localized: "Hide Sheet"), #selector(hideSheet), .sheetHide, to: appMenu)
         appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: String(localized: "Quit Leaf"), action: #selector(NSApplication.terminate(_:)),
@@ -349,36 +379,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenu.addItem(.separator())
-        let find = editMenu.addItem(
-            withTitle: String(localized: "Find…"), action: #selector(findInNote), keyEquivalent: "")
-        find.target = self
-        find.setShortcut(for: .sheetFind)
-        editMenu.addItem(withTitle: String(localized: "Find Next"), action: #selector(findNext), keyEquivalent: "g")
-            .target = self
-        let previous = editMenu.addItem(
-            withTitle: String(localized: "Find Previous"), action: #selector(findPrevious), keyEquivalent: "G")
-        previous.target = self
+        add(String(localized: "Find…"), #selector(findInNote), .sheetFind, to: editMenu)
+        add(String(localized: "Find Next"), #selector(findNext), .findNext, to: editMenu)
+        add(String(localized: "Find Previous"), #selector(findPrevious), .findPrevious, to: editMenu)
         editMenu.addItem(.separator())
-        // Replaces the item AppKit would add on its own (disabled at launch), which cannot reach the non-activating sheet.
-        editMenu.addItem(
-            withTitle: String(localized: "Emoji & Symbols"), action: #selector(MarkdownTextView.showEmojiPicker(_:)),
-            keyEquivalent: " "
-        ).keyEquivalentModifierMask = [.control, .command]
+        // Replaces the item AppKit would add on its own (disabled at launch), which cannot reach the non-activating
+        // sheet. The text view handles it through the responder chain, so it needs no target.
+        add(
+            String(localized: "Emoji & Symbols"), #selector(MarkdownTextView.showEmojiPicker(_:)), .sheetEmoji,
+            to: editMenu, viaResponder: true)
 
         // Formatting commands are handled by the editor's text view through the responder chain.
         let formatMenu = NSMenu(title: String(localized: "Format"))
-        for (title, action, key, modifiers) in [
-            (String(localized: "Bold"), #selector(MarkdownTextView.toggleBold(_:)), "b", NSEvent.ModifierFlags.command),
-            (String(localized: "Italic"), #selector(MarkdownTextView.toggleItalic(_:)), "i", [.command]),
+        for (title, action, name) in [
+            (String(localized: "Bold"), #selector(MarkdownTextView.toggleBold(_:)), KeyboardShortcuts.Name.formatBold),
+            (String(localized: "Italic"), #selector(MarkdownTextView.toggleItalic(_:)), .formatItalic),
             (
-                String(localized: "Strikethrough"), #selector(MarkdownTextView.toggleStrikethrough(_:)), "x",
-                [.command, .shift]
+                String(localized: "Strikethrough"), #selector(MarkdownTextView.toggleStrikethrough(_:)),
+                .formatStrikethrough
             ),
-            (String(localized: "Highlight"), #selector(MarkdownTextView.toggleHighlight(_:)), "h", [.command, .shift]),
-            (String(localized: "Link"), #selector(MarkdownTextView.insertMarkdownLink(_:)), "k", [.command]),
+            (String(localized: "Highlight"), #selector(MarkdownTextView.toggleHighlight(_:)), .formatHighlight),
+            (String(localized: "Link"), #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
         ] {
-            formatMenu.addItem(withTitle: title, action: action, keyEquivalent: key).keyEquivalentModifierMask =
-                modifiers
+            add(title, action, name, to: formatMenu, viaResponder: true)
         }
 
         let viewMenu = NSMenu(title: String(localized: "View"))
@@ -386,10 +409,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withTitle: String(localized: "Outline"), action: #selector(showOutline), keyEquivalent: "")
         outline.target = self
         outline.setShortcut(for: .sheetOutline)
-        viewMenu.addItem(
-            withTitle: String(localized: "Show Markdown Source"),
-            action: #selector(MarkdownTextView.toggleMarkdownSource(_:)), keyEquivalent: "u"
-        ).keyEquivalentModifierMask = [.command, .option]
+        add(
+            String(localized: "Show Markdown Source"), #selector(MarkdownTextView.toggleMarkdownSource(_:)),
+            .sheetSource, to: viewMenu, viaResponder: true)
 
         let fileMenu = NSMenu(title: String(localized: "File"))
         for (title, action, name) in [
@@ -398,9 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             (String(localized: "Search Notes…"), #selector(searchNotes), .sheetSearch),
             (String(localized: "Archive Note"), #selector(archiveNote), .sheetArchive),
         ] {
-            let item = fileMenu.addItem(withTitle: title, action: action, keyEquivalent: "")
-            item.target = self
-            item.setShortcut(for: name)
+            add(title, action, name, to: fileMenu)
         }
         fileMenu.addItem(
             withTitle: String(localized: "Move Note to Trash"), action: #selector(trashNote), keyEquivalent: ""
@@ -408,10 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         .target = self
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
-        let shortcuts = helpMenu.addItem(
-            withTitle: String(localized: "Keyboard Shortcuts"), action: #selector(showShortcuts), keyEquivalent: "")
-        shortcuts.target = self
-        shortcuts.setShortcut(for: .sheetShortcuts)
+        add(String(localized: "Keyboard Shortcuts"), #selector(showShortcuts), .sheetShortcuts, to: helpMenu)
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu, helpMenu] {

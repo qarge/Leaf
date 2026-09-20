@@ -571,6 +571,16 @@
         }
       }
     },
+    "Find and replace": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск и замена"
+          }
+        }
+      }
+    },
     "Find in note": {
       "localizations": {
         "ru": {
@@ -1581,6 +1591,16 @@
         }
       }
     },
+    "The bar in a note, and the gallery's search.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Панель в заметке и поиск по галерее."
+          }
+        }
+      }
+    },
     "The last note": {
       "localizations": {
         "ru": {
@@ -1827,6 +1847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Работают, пока лист на экране."
+          }
+        }
+      }
+    },
+    "Work while you are in a note.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работают, когда вы в заметке."
           }
         }
       }

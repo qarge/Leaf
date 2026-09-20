@@ -172,6 +172,10 @@ struct SettingsView: View {
                     names: KeyboardShortcuts.Name.global)
                 column(
                     "In the sheet", detail: "Work while the sheet is in front.", names: KeyboardShortcuts.Name.inSheet)
+                column("Writing", detail: "Work while you are in a note.", names: KeyboardShortcuts.Name.writing)
+                column(
+                    "Find and replace", detail: "The bar in a note, and the gallery's search.",
+                    names: KeyboardShortcuts.Name.finding)
             }
             row("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 GlassSegments(

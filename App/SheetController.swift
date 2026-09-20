@@ -13,6 +13,23 @@ final class ArrowCursorHostingView<Content: View>: NSHostingView<Content> {
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }
+
+    /// The text view under the panel sets the I-beam as the pointer moves; this sets it back.
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.arrow.set()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        NSCursor.arrow.set()
+    }
 }
 
 /// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred

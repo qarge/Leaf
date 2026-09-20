@@ -35,6 +35,29 @@ struct FindMatchesTests {
     }
 }
 
+struct FindPatternTests {
+    @Test func regularExpressionsFindAndReplaceWithGroups() {
+        let text = "Call 2026-09-20, then 2026-10-01."
+        let pattern = FindMatches.Pattern("(\\d{4})-(\\d{2})-(\\d{2})", isRegularExpression: true)
+        #expect(pattern.ranges(in: text).count == 2)
+        #expect(pattern.replacingAll("$3.$2.$1", in: text) == "Call 20.09.2026, then 01.10.2026.")
+        #expect(!pattern.isBroken)
+    }
+
+    @Test func aBrokenExpressionFindsNothing() {
+        let pattern = FindMatches.Pattern("(unclosed", isRegularExpression: true)
+        #expect(pattern.isBroken)
+        #expect(pattern.ranges(in: "(unclosed text").isEmpty)
+        #expect(pattern.replacingAll("x", in: "(unclosed text") == "(unclosed text")
+    }
+
+    @Test func plainQueriesStillIgnoreCaseAndAccents() {
+        let pattern = FindMatches.Pattern("cafe", isRegularExpression: false)
+        #expect(pattern.ranges(in: "Café and CAFE").count == 2)
+        #expect(pattern.replacingAll("tea", in: "Café and CAFE") == "tea and tea")
+    }
+}
+
 @MainActor
 struct EditorFindTests {
     let editor = MarkdownEditor()
@@ -56,6 +79,31 @@ struct EditorFindTests {
 
         editor.clearFind()
         #expect(editor.findProgress == (0, 0))
+    }
+
+    @Test func replacingOneMatchAndThenAllOfThem() {
+        editor.load("one two\nTWO three two")
+        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))
+        #expect(editor.find("two") == 3)
+
+        #expect(editor.replaceCurrentMatch(with: "2"))
+        #expect(editor.text == "one 2\nTWO three two")
+        #expect(editor.findProgress.total == 2)
+
+        RunLoop.current.run(until: Date())  // ends the undo group, as the next click would
+        #expect(editor.replaceAllMatches(with: "2") == 2)
+        #expect(editor.text == "one 2\n2 three 2")
+        #expect(editor.document.string == editor.text, "the parser follows")
+
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == "one 2\nTWO three two", "undo takes back Replace All in one step")
+    }
+
+    @Test func regularExpressionReplacementUsesGroups() {
+        editor.load("2026-09-20")
+        #expect(editor.find("(\\d{4})-(\\d{2})-(\\d{2})", isRegularExpression: true) == 1)
+        #expect(editor.replaceAllMatches(with: "$3.$2.$1") == 1)
+        #expect(editor.text == "20.09.2026")
     }
 
     @Test func matchesAreHighlightedInTheShownText() throws {

@@ -31,10 +31,47 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.body = body
     }
 
+    /// What to show under the title: the usual preview, or a line around the match when the preview misses it.
+    public func preview(matching query: String) -> String? {
+        guard !query.isEmpty else { return preview.isEmpty ? nil : preview }
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let shown = words.allSatisfy { preview.range(of: $0, options: Self.matchOptions) != nil }
+        if shown, !preview.isEmpty { return preview }
+        return matchingLine(for: query) ?? (preview.isEmpty ? nil : preview)
+    }
+
+    /// Where `query` first appears in the text, and a line around it, when the preview does not show the match.
+    public func matchingLine(for query: String, limit: Int = 140) -> String? {
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let body = self.body as NSString
+        let found = words.compactMap { word -> NSRange? in
+            let range = body.range(of: word, options: Self.matchOptions)
+            return range.location == NSNotFound ? nil : range
+        }
+        guard let first = found.min(by: { $0.location < $1.location }) else { return nil }
+        let paragraph = body.paragraphRange(for: first)
+        var start = max(paragraph.location, first.location - 40)
+        if start > paragraph.location {
+            let space = body.rangeOfCharacter(
+                from: .whitespacesAndNewlines, range: NSRange(location: start, length: first.location - start))
+            if space.location != NSNotFound { start = NSMaxRange(space) }
+        }
+        let end = min(NSMaxRange(paragraph), start + limit)
+        let window = body.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: end - start))
+        var line = body.substring(with: window).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+        if window.location > paragraph.location { line = "…" + line }
+        if NSMaxRange(window) < NSMaxRange(paragraph) { line += "…" }
+        return line
+    }
+
+    public static let matchOptions: String.CompareOptions = [
+        .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
+    ]
+
     /// Whether every word of `query` is in the title or the body, ignoring case and accents.
     public func matches(_ query: String) -> Bool {
         query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
-            [title, body].contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+            [title, body].contains { $0.range(of: word, options: Self.matchOptions) != nil }
         }
     }
 

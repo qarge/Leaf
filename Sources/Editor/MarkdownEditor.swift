@@ -94,15 +94,55 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     private(set) var matches: [NSRange] = []
     private(set) var currentMatch: Int?
 
+    private var pattern = FindMatches.Pattern("", isRegularExpression: false)
+
     /// Highlights every occurrence of `query` and selects the one at or after the caret.
     /// - Returns: how many matches there are.
     @discardableResult
-    public func find(_ query: String) -> Int {
+    public func find(_ query: String, isRegularExpression: Bool = false) -> Int {
+        pattern = FindMatches.Pattern(query, isRegularExpression: isRegularExpression)
         let caret = textView.selectedRange().location
-        matches = FindMatches.ranges(of: query, in: text)
+        matches = pattern.ranges(in: text)
         currentMatch = FindMatches.index(nearest: caret, in: matches)
         showCurrentMatch()
         return matches.count
+    }
+
+    /// Whether the query was meant as a regular expression but could not be understood.
+    public var findPatternIsBroken: Bool { pattern.isBroken }
+
+    /// Replaces the match in view, then finds the matches again. `$1` works when the query is an expression.
+    /// - Returns: whether something was replaced.
+    @discardableResult
+    public func replaceCurrentMatch(with replacement: String) -> Bool {
+        guard let index = currentMatch, matches.indices.contains(index) else { return false }
+        let range = matches[index]
+        let text = pattern.replacement(replacement, for: range, in: self.text)
+        textView.breakUndoCoalescing()  // each replacement is its own undo step
+        guard textView.shouldChangeText(in: range, replacementString: text) else { return false }
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: style.baseAttributes))
+        textView.didChangeText()
+        textView.setSelectedRange(NSRange(location: range.location + (text as NSString).length, length: 0))
+        find(pattern.query, isRegularExpression: pattern.regularExpression != nil)
+        return true
+    }
+
+    /// Replaces every match in one undoable edit.
+    /// - Returns: how many were replaced.
+    @discardableResult
+    public func replaceAllMatches(with replacement: String) -> Int {
+        let count = matches.count
+        guard count > 0 else { return 0 }
+        let replaced = pattern.replacingAll(replacement, in: text)
+        let whole = fullRange
+        textView.breakUndoCoalescing()
+        guard replaced != text, textView.shouldChangeText(in: whole, replacementString: replaced) else { return 0 }
+        storage.replaceCharacters(
+            in: whole, with: NSAttributedString(string: replaced, attributes: style.baseAttributes))
+        textView.didChangeText()
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        find(pattern.query, isRegularExpression: pattern.regularExpression != nil)
+        return count
     }
 
     /// Moves to the next (`1`) or previous (`-1`) match, wrapping around.

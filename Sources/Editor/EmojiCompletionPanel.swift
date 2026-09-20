@@ -9,6 +9,8 @@ final class EmojiCompletionPanel: NSPanel {
     private final class Row: NSView {
         let label: NSTextField
         var onClick: (() -> Void)?
+        /// Called when the pointer moves onto the row, so it becomes the selected one.
+        var onHover: (() -> Void)?
         var isSelected = false {
             didSet { updateColors() }
         }
@@ -37,6 +39,21 @@ final class EmojiCompletionPanel: NSPanel {
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { onClick?() }
+        override func mouseEntered(with event: NSEvent) { onHover?() }
+
+        /// The pointer selects the row it is over, like a menu does.
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            for area in trackingAreas { removeTrackingArea(area) }
+            addTrackingArea(
+                NSTrackingArea(
+                    rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        /// The panel floats over the text view, which would otherwise keep the I-beam.
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .arrow)
+        }
 
         override func viewDidChangeEffectiveAppearance() {
             super.viewDidChangeEffectiveAppearance()
@@ -111,9 +128,10 @@ final class EmojiCompletionPanel: NSPanel {
         if entries != self.entries {
             self.entries = entries
             for row in rows { row.removeFromSuperview() }
-            rows = entries.map { entry in
+            rows = entries.enumerated().map { index, entry in
                 let row = Row(entry)
                 row.onClick = { [weak self] in self?.onPick?(entry) }
+                row.onHover = { [weak self] in self?.select(index) }
                 stack.addArrangedSubview(row)
                 row.widthAnchor.constraint(equalToConstant: Self.width - 8).isActive = true
                 return row

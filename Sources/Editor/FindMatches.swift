@@ -4,8 +4,63 @@
 import Foundation
 
 /// Finding text inside one note: every occurrence, ignoring case and accents, so "cafe" finds "Café".
+/// A query can also be a regular expression, and then `$1` in a replacement stands for a captured group.
 public enum FindMatches {
     static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+
+    /// The compiled query, kept so replacements can use the same expression.
+    public struct Pattern: Sendable {
+        public let query: String
+        public let regularExpression: NSRegularExpression?
+
+        /// A pattern that finds nothing when a regular expression does not compile.
+        public init(_ query: String, isRegularExpression: Bool) {
+            self.query = query
+            regularExpression =
+                isRegularExpression && !query.isEmpty
+                ? try? NSRegularExpression(pattern: query, options: [.caseInsensitive]) : nil
+            isBroken = isRegularExpression && !query.isEmpty && regularExpression == nil
+        }
+
+        /// Whether the query was meant as a regular expression but could not be understood.
+        public let isBroken: Bool
+
+        public var isEmpty: Bool { query.isEmpty }
+
+        public func ranges(in text: String) -> [NSRange] {
+            guard !isBroken else { return [] }
+            guard let regularExpression else { return FindMatches.ranges(of: query, in: text) }
+            let text = text as NSString
+            return
+                regularExpression
+                .matches(in: text as String, range: NSRange(location: 0, length: text.length))
+                .map(\.range)
+                .filter { $0.length > 0 }
+        }
+
+        /// What `replacement` becomes for the match at `range`: the text itself, or the template filled in.
+        public func replacement(_ replacement: String, for range: NSRange, in text: String) -> String {
+            guard let regularExpression else { return replacement }
+            let full = NSRange(location: 0, length: (text as NSString).length)
+            guard let match = regularExpression.firstMatch(in: text, range: range) ?? nil as NSTextCheckingResult?
+            else { return replacement }
+            _ = full
+            return regularExpression.replacementString(for: match, in: text, offset: 0, template: replacement)
+        }
+
+        /// The whole text with every match replaced.
+        public func replacingAll(_ replacement: String, in text: String) -> String {
+            guard !isBroken else { return text }
+            if let regularExpression {
+                return regularExpression.stringByReplacingMatches(
+                    in: text, range: NSRange(location: 0, length: (text as NSString).length),
+                    withTemplate: replacement)
+            }
+            let result = NSMutableString(string: text)
+            for range in ranges(in: text).reversed() { result.replaceCharacters(in: range, with: replacement) }
+            return result as String
+        }
+    }
 
     /// Every place `query` occurs in `text`, in order. An empty query matches nothing.
     public static func ranges(of query: String, in text: String) -> [NSRange] {
@@ -21,6 +76,13 @@ public enum FindMatches {
             searched = NSRange(location: next, length: text.length - next)
         }
         return ranges
+    }
+
+    /// The first place any word of `query` appears in `text`, for opening a note on a search hit.
+    public static func first(of query: String, in text: String) -> NSRange? {
+        query.split(whereSeparator: \.isWhitespace)
+            .compactMap { ranges(of: String($0), in: text).first }
+            .min { $0.location < $1.location }
     }
 
     /// The match to show first: the one at or after `caret`, wrapping around to the first.

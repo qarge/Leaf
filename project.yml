@@ -45,8 +45,6 @@ targets:
         product: LeafCore
       - package: LeafPackage
         product: Editor
-      - package: LeafPackage
-        product: Search
       - package: KeyboardShortcuts
     settings:
       base:

@@ -11,7 +11,6 @@ let package = Package(
         .library(name: "LeafCore", targets: ["LeafCore"]),
         .library(name: "MarkdownEngine", targets: ["MarkdownEngine"]),
         .library(name: "Editor", targets: ["Editor"]),
-        .library(name: "Search", targets: ["Search"]),
     ],
     targets: [
         .target(name: "LeafCore"),
@@ -25,7 +24,5 @@ let package = Package(
         .testTarget(
             name: "EditorTests", dependencies: ["Editor", "MarkdownEngine"],
             swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .target(name: "Search", dependencies: ["LeafCore"]),
-        .testTarget(name: "SearchTests", dependencies: ["Search"]),
     ]
 )

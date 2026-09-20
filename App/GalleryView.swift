@@ -115,8 +115,14 @@ struct GalleryView: View {
     var body: some View {
         let notes = model.sortedNotes
         ZStack(alignment: .topLeading) {
+            if openMenu != nil {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { openMenu = nil }
+                    .zIndex(1)
+            }
             VStack(spacing: 0) {
-                toolbar
+                toolbar.zIndex(2)
                 if notes.isEmpty {
                     emptyState
                 } else {
@@ -134,8 +140,8 @@ struct GalleryView: View {
                     }
                 }
             }
-            if let openMenu { menu(openMenu) }
-            if let confirmation = model.confirmation { confirmationCard(confirmation) }
+            if let openMenu { menu(openMenu).zIndex(3) }
+            if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
         }
         .coordinateSpace(.named("gallery"))
         .focusable()
@@ -225,9 +231,6 @@ struct GalleryView: View {
     private func menu(_ menu: Menu) -> some View {
         let anchor = menuAnchors[menu] ?? .zero
         return ZStack(alignment: .topLeading) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { openMenu = nil }
             Group {
                 switch menu {
                 case .sort:
@@ -294,17 +297,20 @@ struct GalleryView: View {
         case .grid:
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: spacing)], spacing: spacing) {
                 ForEach(notes) { note in
-                    NoteTile(note: note, selected: note.url == model.selection).modifier(item(note))
+                    NoteTile(note: note, selected: note.url == model.selection, query: query).modifier(item(note))
                 }
             }
         case .list:
             LazyVStack(spacing: 2) {
                 ForEach(notes) { note in
-                    NoteRow(note: note, selected: note.url == model.selection).modifier(item(note))
+                    NoteRow(note: note, selected: note.url == model.selection, query: query).modifier(item(note))
                 }
             }
         }
     }
+
+    /// The words to highlight in the notes, if the gallery is being searched.
+    private var query: String { model.isSearching ? model.query : "" }
 
     private func item(_ note: NoteSummary) -> NoteItem {
         NoteItem(note: note, model: model)
@@ -383,18 +389,17 @@ private struct NoteItem: ViewModifier {
 private struct NoteTile: View {
     let note: NoteSummary
     let selected: Bool
+    var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: note.title).font(.leafHeadline).lineLimit(2)
+                Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
                 Spacer(minLength: 0)
-                if note.pinned {
-                    Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
-                }
+                PinMark(pinned: note.pinned)
             }
-            if !note.preview.isEmpty {
-                Text(verbatim: note.preview).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(4)
+            if let preview = note.preview(matching: query) {
+                Text(highlighted(preview, query)).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(4)
             }
             Spacer(minLength: 0)
             RelativeDateText(date: note.modified)
@@ -411,19 +416,18 @@ private struct NoteTile: View {
 private struct NoteRow: View {
     let note: NoteSummary
     let selected: Bool
+    var query = ""
 
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: note.title).font(.leafHeadline).lineLimit(1)
-                if !note.preview.isEmpty {
-                    Text(verbatim: note.preview).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
+                Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
+                if let preview = note.preview(matching: query) {
+                    Text(highlighted(preview, query)).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
-            if note.pinned {
-                Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
-            }
+            PinMark(pinned: note.pinned)
             RelativeDateText(date: note.modified)
         }
         .padding(.horizontal, 12)
@@ -436,15 +440,61 @@ private struct NoteRow: View {
     }
 }
 
-/// "5 minutes ago", kept current while it is on screen.
+/// The pin, in the same place whether the note is pinned or not.
+private struct PinMark: View {
+    let pinned: Bool
+
+    var body: some View {
+        Image(systemName: "pin.fill")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.orange)
+            .opacity(pinned ? 1 : 0)
+            .frame(width: 12)
+            .accessibilityHidden(true)
+    }
+}
+
+/// "5 minutes ago" for the last week, then the date. Kept current while it is on screen.
 struct RelativeDateText: View {
     let date: Date
 
     var body: some View {
-        TimelineView(.everyMinute) { _ in
-            Text(date, format: .relative(presentation: .named)).font(.leafCaption).foregroundStyle(Look.faint)
+        TimelineView(.everyMinute) { timeline in
+            Text(Self.label(for: date, now: timeline.date))
+                .font(.leafCaption)
+                .foregroundStyle(Look.faint)
+                .lineLimit(1)
+                .frame(width: 92, alignment: .trailing)
         }
     }
+
+    static func label(for date: Date, now: Date) -> String {
+        guard now.timeIntervalSince(date) >= 7 * 86_400 else {
+            return date.formatted(.relative(presentation: .named))
+        }
+        let sameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
+        return sameYear
+            ? date.formatted(.dateTime.day().month(.abbreviated))
+            : date.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+}
+
+/// `text` with every word of `query` in the brand colour.
+private func highlighted(_ text: String, _ query: String) -> AttributedString {
+    var attributed = AttributedString(text)
+    guard !query.isEmpty else { return attributed }
+    for word in query.split(whereSeparator: \.isWhitespace).map(String.init) {
+        var searched = text.startIndex..<text.endIndex
+        while let found = text.range(of: word, options: NoteSummary.matchOptions, range: searched) {
+            if let range = Range(found, in: attributed) {
+                attributed[range].foregroundColor = Look.teal
+                attributed[range].inlinePresentationIntent = .stronglyEmphasized
+            }
+            searched = found.upperBound..<text.endIndex
+            if found.upperBound >= text.endIndex { break }
+        }
+    }
+    return attributed
 }
 
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.

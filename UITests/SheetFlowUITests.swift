@@ -129,30 +129,6 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
-    func testSearchOpensANoteFoundByItsText() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Groceries\nmilk and coffee beans")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Trip ideas\nMountains in October")
-
-        editor.typeKey("p", modifierFlags: .command)
-        let field = app.textFields["searchField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("coffee")
-        let results = app.buttons.matching(identifier: "searchResult")
-        XCTAssertTrue(
-            waitUntil { results.count == 1 && results.firstMatch.label == "Groceries" }, "results: \(results.count)")
-        field.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Groceries") == true }, "the result opens")
-
-        // The match is selected, so typing replaces it.
-        editor.typeText("tea")
-        XCTAssertTrue(waitUntil { editor.value as? String == "Groceries\nmilk and tea beans" }, "\(editor.value ?? "")")
-        app.terminate()
-    }
-
-    @MainActor
     func testFindBarOpensOverTheNoteAndCloses() {
         let app = launchLeaf()
         let editor = showSheet(in: app)
@@ -184,6 +160,26 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeText("Title: ")
         XCTAssertTrue(
             waitUntil { (editor.value as? String)?.hasPrefix("Title: # One") == true }, "the caret went to the heading")
+        app.terminate()
+    }
+
+    @MainActor
+    func testFindAndReplaceChangesEveryMatch() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("one two\ntwo three")
+
+        editor.typeKey("f", modifierFlags: .command)
+        let field = app.textFields["findField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("two")
+        app.buttons["replaceToggleButton"].click()
+        let replacement = app.textFields["replaceField"]
+        XCTAssertTrue(replacement.waitForExistence(timeout: 5), "the replace row appears")
+        replacement.click()
+        replacement.typeText("2")
+        app.buttons["replaceAllButton"].click()
+        XCTAssertTrue(waitUntil { editor.value as? String == "one 2\n2 three" }, "\(editor.value ?? "")")
         app.terminate()
     }
 

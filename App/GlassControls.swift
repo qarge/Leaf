@@ -94,34 +94,51 @@ struct SheetToolbar<Content: View>: View {
     }
 }
 
-/// Dims a control under the pointer, and dims it more while it is pressed — the way most Mac apps answer a click.
-/// `isActive` keeps it dimmed, e.g. while the menu it opened is showing.
-struct GlassButtonStyle<S: Shape>: ButtonStyle {
+/// How a soft control answers: it lifts a little under the pointer and presses in when clicked. `raised` draws the
+/// matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
+/// `isActive` keeps it pressed in, e.g. while the menu it opened is showing.
+struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
+    var raised = true
     var isActive = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Dimmed(configuration: configuration, shape: shape, isActive: isActive)
+        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive)
     }
 
-    private struct Dimmed: View {
+    private struct Surface: View {
         let configuration: Configuration
         let shape: S
+        let raised: Bool
         let isActive: Bool
         @State private var hovering = false
 
-        private var dimming: Double {
-            if configuration.isPressed { return 0.24 }
-            if isActive { return 0.16 }
-            return hovering ? 0.1 : 0
-        }
-
         var body: some View {
+            let down = configuration.isPressed || isActive
             configuration.label
-                .overlay(shape.fill(Color.primary.opacity(dimming)).allowsHitTesting(false))
+                .background {
+                    if raised {
+                        if down {
+                            shape.fill(
+                                Look.softBottom
+                                    .shadow(.inner(color: Look.softShade, radius: 3, x: 1.5, y: 2))
+                                    .shadow(.inner(color: Look.softLight, radius: 2, x: -1, y: -1)))
+                        } else {
+                            shape.fill(Look.softFill)
+                                .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
+                                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+                                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+                        }
+                    } else if down {
+                        shape.fill(Color.primary.opacity(0.12))
+                    } else if hovering {
+                        shape.fill(Color.primary.opacity(0.06))
+                    }
+                }
+                .brightness(hovering && !down ? 0.012 : 0)
+                .animation(.easeOut(duration: 0.13), value: hovering)
+                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.1), value: hovering)
-                .animation(.easeOut(duration: 0.06), value: configuration.isPressed)
         }
     }
 }
@@ -147,23 +164,10 @@ struct GlassIconButton: View {
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(GlassButtonStyle(shape: Circle(), isActive: isActive))
-        .modifier(Bordered(bordered: bordered))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: bordered, isActive: isActive))
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
-    }
-
-    private struct Bordered: ViewModifier {
-        let bordered: Bool
-
-        func body(content: Content) -> some View {
-            if bordered {
-                content.softSurface(in: Circle())
-            } else {
-                content
-            }
-        }
     }
 }
 
@@ -193,8 +197,7 @@ struct GlassTextButton: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(GlassButtonStyle(shape: Capsule()))
-        .softSurface(in: Capsule())
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: !filled))
         .pointerStyle(.default)
     }
 }
@@ -219,7 +222,7 @@ struct SoftToggle: View {
             .frame(width: 42, height: 24)
             .contentShape(Capsule())
         }
-        .buttonStyle(GlassButtonStyle(shape: Capsule()))
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))
         .pointerStyle(.default)
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(isOn ? "On" : "Off"))
@@ -227,32 +230,53 @@ struct SoftToggle: View {
     }
 }
 
-/// A small number field with − and + on either side, for a value such as the text size.
+/// A small number field with − and + on either side, for a value such as the text size. The text can be cleared and
+/// anything typed into it; it settles into the range when you press Return or click away.
 struct NumberField: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let label: LocalizedStringKey
+    @State private var text = ""
+    @FocusState private var editing: Bool
 
     var body: some View {
         HStack(spacing: 2) {
             GlassIconButton(systemImage: "minus", label: "Smaller", size: 24, bordered: false) { step(-1) }
-            TextField(label, value: $value, format: .number.precision(.fractionLength(0)))
+            TextField(label, text: $text)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
                 .monospacedDigit()
-                .frame(width: 34)
-                .onSubmit { value = clamped(value) }
+                .frame(width: 40)
+                .focused($editing)
+                .onSubmit { commit() }
                 .accessibilityIdentifier("fontSizeField")
             GlassIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
         }
         .padding(.horizontal, 3)
         .padding(.vertical, 2)
         .softInset(in: Capsule())
-        .onChange(of: value) { _, new in if clamped(new) != new { value = clamped(new) } }
+        .onAppear { text = format(value) }
+        .onChange(of: value) { _, new in if !editing { text = format(new) } }
+        .onChange(of: editing) { _, isEditing in if !isEditing { commit() } }
     }
 
-    private func step(_ delta: Double) { value = clamped(value.rounded() + delta) }
+    private func step(_ delta: Double) {
+        value = clamped((Double(text) ?? value).rounded() + delta)
+        text = format(value)
+    }
+
+    /// Takes what was typed, or puts the current value back when it is not a number.
+    private func commit() {
+        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")) else {
+            text = format(value)
+            return
+        }
+        value = clamped(number)
+        text = format(value)
+    }
+
     private func clamped(_ number: Double) -> Double { min(max(number, range.lowerBound), range.upperBound) }
+    private func format(_ number: Double) -> String { number.formatted(.number.precision(.fractionLength(0))) }
 }
 
 /// A small rounded square in a gradient with a white symbol, like the icons in System Settings.
@@ -434,7 +458,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                     .padding(.vertical, 7)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 8)))
+                .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
                 .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
             }
         }

@@ -5,9 +5,15 @@ import AppKit
 import Editor
 import LeafCore
 import MarkdownEngine
-import Search
 import SwiftUI
 import os
+
+/// A hosting view that keeps the arrow cursor, even where it floats over the text view.
+final class ArrowCursorHostingView<Content: View>: NSHostingView<Content> {
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .arrow)
+    }
+}
 
 /// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred
 /// desktop behind the window shows through.
@@ -34,7 +40,6 @@ final class SheetController: NSObject, NSWindowDelegate {
     private enum Mode {
         case editor
         case gallery
-        case quickOpen
         case settings
         case shortcuts
         case welcome
@@ -55,15 +60,16 @@ final class SheetController: NSObject, NSWindowDelegate {
                 onHide: { [weak self] in self?.hide() },
                 onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
-    /// The round "back to the gallery" button that floats over the note.
-    /// The strip above the note: back to the gallery, and the find field while ⌘F is on.
+    /// The strip above the note: back to the gallery and the outline button.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
             rootView: EditorToolbar(
-                find: find, info: noteInfo, onBack: { [weak self] in Task { await self?.toggleGallery() } },
+                info: noteInfo, onBack: { [weak self] in Task { await self?.toggleGallery() } },
                 onOutline: { [weak self] in self?.toggleOutline() })))
+    /// Find and replace, floating under the toolbar while ⌘F is on.
+    private lazy var findBar = ArrowCursorHostingView(rootView: FindBarView(model: find))
     private let noteInfo = NoteInfoModel()
-    private lazy var outlineView = NSHostingView(rootView: OutlineView(model: noteInfo))
+    private lazy var outlineView = ArrowCursorHostingView(rootView: OutlineView(model: noteInfo))
     private var outlineClickMonitor: Any?
     private var statsTask: Task<Void, Never>?
     private let find = FindModel()
@@ -73,8 +79,6 @@ final class SheetController: NSObject, NSWindowDelegate {
                 onBack: { [weak self] in self?.closeOverlay() }, onHide: { [weak self] in self?.hide() })))
     private lazy var welcomeView = topAligned(
         NSHostingView(rootView: WelcomeView(onStart: { [weak self] in self?.finishWelcome() })))
-    private let quickOpen = QuickOpenModel()
-    private lazy var quickOpenView = topAligned(NSHostingView(rootView: QuickOpenView(model: quickOpen)))
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
@@ -86,7 +90,6 @@ final class SheetController: NSObject, NSWindowDelegate {
     private var store: NoteStore?
     private var note: Note?
     private var watcher: FolderWatcher?
-    private var search: SearchIndex?
     private var isShowingSaveError = false
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")
     private lazy var autosaver: Autosaver<ContinuousClock> = {
@@ -163,11 +166,19 @@ final class SheetController: NSObject, NSWindowDelegate {
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
         }
         find.onQuery = { [weak self] query in self?.runFind(query) }
+        find.onToggleReplace = { [weak self] in self?.find.isReplacing.toggle() }
+        find.onReplace = { [weak self] in
+            guard let self else { return }
+            _ = editor.replaceCurrentMatch(with: find.replacement)
+            (find.current, find.total) = editor.findProgress
+        }
+        find.onReplaceAll = { [weak self] in
+            guard let self else { return }
+            _ = editor.replaceAllMatches(with: find.replacement)
+            (find.current, find.total) = editor.findProgress
+        }
         find.onStep = { [weak self] step in self?.stepFind(step) }
         find.onClose = { [weak self] in self?.closeFind() }
-        quickOpen.search = { [weak self] query in await self?.searchResults(for: query) ?? [] }
-        quickOpen.onOpen = { [weak self] result in Task { await self?.open(result) } }
-        quickOpen.onClose = { [weak self] in self?.closeOverlay() }
         editor.openURL = { [weak self] url in
             NSWorkspace.shared.open(url)
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
@@ -191,7 +202,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         case .lastNote: show()
         case .gallery: Task { await toggleGallery() }
         case .newNote: Task { await newNote() }
-        case .search: toggleQuickOpen()
+        case .search: Task { await searchGallery() }
         }
     }
 
@@ -258,6 +269,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func jump(to heading: Heading) {
+        noteInfo.jumps += 1
         closeOutline()
         editor.select(NSRange(location: heading.location, length: 0))
         panel.makeFirstResponder(editor.textView)
@@ -282,20 +294,31 @@ final class SheetController: NSObject, NSWindowDelegate {
     func toggleFind() {
         if mode == .gallery, panel.isVisible {
             gallery.toggleSearch()
-            // The field exists once SwiftUI has built it, so it takes the keyboard on the next pass.
-            DispatchQueue.main.async { [weak self] in self?.gallery.searchFocusRequest += 1 }
+            if gallery.isSearching { focusGallerySearch() }
             return
         }
         guard !find.isVisible else { return closeFind() }
         present(.editor)
         find.isVisible = true
+        showFindBar()
         runFind(find.query)
-        // The field exists once SwiftUI has built it, so take the keyboard on the next pass.
+        // The fields exist once SwiftUI has built the bar, so it takes the keyboard on the next pass.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            panel.makeFirstResponder(editorToolbar)
+            panel.makeFirstResponder(findBar)
             find.focusRequest += 1
         }
+    }
+
+    /// Puts the find bar under the toolbar, on the right. Constraints let it grow with the replace row.
+    private func showFindBar() {
+        guard findBar.superview == nil else { return }
+        findBar.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(findBar)
+        NSLayoutConstraint.activate([
+            findBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -8),
+            findBar.topAnchor.constraint(equalTo: container.topAnchor, constant: Look.toolbarHeight + 4),
+        ])
     }
 
     /// Moves to the next (`1`) or previous (`-1`) match.
@@ -306,13 +329,15 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func runFind(_ query: String) {
-        editor.find(query)
+        editor.find(query, isRegularExpression: find.isRegularExpression)
+        find.isBroken = editor.findPatternIsBroken
         (find.current, find.total) = editor.findProgress
     }
 
     private func closeFind(returningFocus: Bool = true) {
         guard find.isVisible else { return }
         find.isVisible = false
+        findBar.removeFromSuperview()
         editor.clearFind()
         if returningFocus { panel.makeFirstResponder(editor.textView) }
     }
@@ -358,13 +383,17 @@ final class SheetController: NSObject, NSWindowDelegate {
         presentOverlay(.settings)
     }
 
-    /// Shows search (⌘P) in the sheet, or closes it if it is showing; Esc returns to the editor or the gallery.
-    func toggleQuickOpen() {
-        if panel.isVisible, mode == .quickOpen { return closeOverlay() }
-        quickOpen.query = ""
-        quickOpen.focusRequest += 1
-        Task { await quickOpen.refresh() }
-        presentOverlay(.quickOpen)
+    /// The field exists once SwiftUI has built it, so it takes the keyboard on the next pass.
+    private func focusGallerySearch() {
+        DispatchQueue.main.async { [weak self] in self?.gallery.searchFocusRequest += 1 }
+    }
+
+    /// ⌘P and the main shortcut's "Search": the gallery with its search field on.
+    func searchGallery() async {
+        if mode != .gallery || !panel.isVisible { await toggleGallery() }
+        guard !gallery.isSearching else { return focusGallerySearch() }
+        gallery.toggleSearch()
+        focusGallerySearch()
     }
 
     private func presentOverlay(_ overlay: Mode) {
@@ -399,7 +428,6 @@ final class SheetController: NSObject, NSWindowDelegate {
             switch newMode {
             case .editor: show(editor.scrollView, withToolbar: true)
             case .gallery: show(galleryView)
-            case .quickOpen: show(quickOpenView)
             case .settings: show(settingsView)
             case .shortcuts: show(shortcutsView)
             case .welcome: show(welcomeView)
@@ -414,8 +442,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         case .gallery:
             panel.makeFirstResponder(galleryView)
             gallery.focusRequest += 1
-        case .quickOpen:
-            panel.makeFirstResponder(quickOpenView)
         case .settings:
             panel.makeFirstResponder(settingsView)
         case .shortcuts:
@@ -533,18 +559,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }
-        if search == nil {
-            do {
-                search = try SearchIndex(url: Preferences.searchIndex)
-            } catch {
-                Log.app.error("Could not open the search index: \(String(describing: error), privacy: .public)")
-            }
-        }
-        do {
-            try await search?.sync(folder: store.folder)
-        } catch {
-            Log.app.error("Could not index the notes: \(String(describing: error), privacy: .public)")
-        }
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
@@ -585,37 +599,24 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Opens a note from the gallery.
     private func open(_ summary: NoteSummary) async {
-        await open(summary.url)
-    }
-
-    /// Opens a note found by search. A note found by its text opens with the first match selected.
-    private func open(_ result: SearchResult) async {
-        await open(result.url, selectingMatchOf: result.snippet == nil ? nil : quickOpen.query)
+        // Opening a search hit puts the caret on the first match in the note.
+        await open(summary.url, selectingMatchOf: gallery.isSearching && !gallery.query.isEmpty ? gallery.query : nil)
     }
 
     private func open(_ url: URL, selectingMatchOf query: String? = nil) async {
         guard let store else { return }
         if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
             present(.editor)
-            if let query, let match = SearchIndex.firstMatch(of: query, in: editor.text) { editor.select(match) }
+            if let query, let match = FindMatches.first(of: query, in: editor.text) { editor.select(match) }
             return
         }
         await flush(renaming: true)
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
-            await switchTo(next, selection: query.flatMap { SearchIndex.firstMatch(of: $0, in: next.body) })
+            await switchTo(next, selection: query.flatMap { FindMatches.first(of: $0, in: next.body) })
         } catch {
             reportOpenError(error, url: url)
-        }
-    }
-
-    private func searchResults(for query: String) async -> [SearchResult] {
-        do {
-            return try await search?.results(for: query) ?? []
-        } catch {
-            Log.app.error("Search failed: \(String(describing: error), privacy: .public)")
-            return []
         }
     }
 
@@ -846,12 +847,6 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
-        do {
-            try await search?.update(urls)
-        } catch {
-            Log.app.error("Could not update the search index: \(String(describing: error), privacy: .public)")
-        }
-        if mode == .quickOpen, panel.isVisible { await quickOpen.refresh() }
         if mode == .gallery, panel.isVisible { await reloadGallery() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path

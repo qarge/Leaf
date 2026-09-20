@@ -8,6 +8,11 @@ import SwiftUI
 final class FindModel {
     var isVisible = false
     var query = ""
+    var replacement = ""
+    var isReplacing = false
+    var isRegularExpression = false
+    /// The query was meant as a regular expression but could not be understood.
+    var isBroken = false
     var current = 0
     var total = 0
     /// Bumped each time the bar is shown, so the field takes keyboard focus again.
@@ -15,12 +20,14 @@ final class FindModel {
 
     @ObservationIgnored var onQuery: (String) -> Void = { _ in }
     @ObservationIgnored var onStep: (Int) -> Void = { _ in }
+    @ObservationIgnored var onToggleReplace: () -> Void = {}
+    @ObservationIgnored var onReplace: () -> Void = {}
+    @ObservationIgnored var onReplaceAll: () -> Void = {}
     @ObservationIgnored var onClose: () -> Void = {}
 }
 
-/// The strip above a note: a round button back to the gallery, and the find field while ⌘F is on.
+/// The strip above a note: a round button back to the gallery and the outline button.
 struct EditorToolbar: View {
-    @Bindable var find: FindModel
     let info: NoteInfoModel
     let onBack: () -> Void
     let onOutline: () -> Void
@@ -30,66 +37,111 @@ struct EditorToolbar: View {
             GlassIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
                 .accessibilityIdentifier("galleryButton")
             Spacer()
-            if find.isVisible {
-                FindBarView(model: find).frame(maxWidth: 330)
-            } else if info.stats.words > 0 {
-                Text("\(info.stats.words) words")
-                    .font(.leafCaption)
-                    .foregroundStyle(Look.faint)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.default, value: info.stats.words)
-            }
             GlassIconButton(
-                systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen, action: onOutline
+                systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen,
+                bounce: info.jumps, action: onOutline
             )
             .accessibilityIdentifier("outlineButton")
         }
     }
 }
 
+/// Find, and optionally replace, inside the note. It floats under the toolbar, over the text.
 struct FindBarView: View {
     @Bindable var model: FindModel
-    @FocusState private var focused: Bool
+    @FocusState private var focus: Field?
+
+    private enum Field {
+        case query
+        case replacement
+    }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
-            TextField("Find in note", text: $model.query)
-                .textFieldStyle(.plain)
-                .font(.leafBody)
-                .focused($focused)
-                .onSubmit { model.onStep(1) }
-                .accessibilityIdentifier("findField")
-            HStack(spacing: 0) {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
+                TextField("Find in note", text: $model.query)
+                    .textFieldStyle(.plain)
+                    .font(.leafBody)
+                    .foregroundStyle(model.isBroken ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                    .focused($focus, equals: .query)
+                    .onSubmit { model.onStep(1) }
+                    .accessibilityIdentifier("findField")
+                Button {
+                    model.isRegularExpression.toggle()
+                    model.onQuery(model.query)
+                } label: {
+                    Text(verbatim: ".*")
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .foregroundStyle(
+                            model.isRegularExpression ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted)
+                        )
+                        .frame(width: 26, height: 22)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false, isActive: model.isRegularExpression))
+                .help(Text("Regular expression"))
+                .accessibilityLabel(Text("Regular expression"))
+                .accessibilityIdentifier("regexButton")
+                HStack(spacing: 0) {
+                    GlassIconButton(systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false) {
+                        model.onStep(-1)
+                    }
+                    GlassIconButton(systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false) {
+                        model.onStep(1)
+                    }
+                }
+                if !model.query.isEmpty {
+                    Text(counter)
+                        .font(.leafCaption)
+                        .monospacedDigit()
+                        .foregroundStyle(Look.muted)
+                        .accessibilityElement()
+                        .accessibilityAddTraits(.isStaticText)
+                        .accessibilityLabel(Text(verbatim: counter))
+                        .accessibilityIdentifier("findCounter")
+                }
                 GlassIconButton(
-                    systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false
-                ) { model.onStep(-1) }
-                GlassIconButton(
-                    systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false
-                ) { model.onStep(1) }
+                    systemImage: "arrow.2.squarepath", label: "Replace", size: 22, bordered: false,
+                    isActive: model.isReplacing
+                ) {
+                    model.onToggleReplace()
+                    if model.isReplacing { focus = .replacement }
+                }
+                .accessibilityIdentifier("replaceToggleButton")
+                GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
+                    .accessibilityIdentifier("findCloseButton")
             }
-            if !model.query.isEmpty {
-                Text(counter)
-                    .font(.leafCaption)
-                    .monospacedDigit()
-                    .foregroundStyle(Look.muted)
-                    .accessibilityIdentifier("findCounter")
+            if model.isReplacing {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.turn.down.right").foregroundStyle(Look.muted)
+                    TextField("Replace with", text: $model.replacement)
+                        .textFieldStyle(.plain)
+                        .font(.leafBody)
+                        .focused($focus, equals: .replacement)
+                        .onSubmit(model.onReplace)
+                        .accessibilityIdentifier("replaceField")
+                    GlassTextButton(title: "Replace", action: model.onReplace)
+                        .accessibilityIdentifier("replaceButton")
+                    GlassTextButton(title: "All", action: model.onReplaceAll)
+                        .accessibilityIdentifier("replaceAllButton")
+                }
             }
-            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
-                .accessibilityIdentifier("findCloseButton")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .glassSurface(in: Capsule())
+        .padding(10)
+        .frame(width: 360)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
         .pointerStyle(.default)
         .onChange(of: model.query) { model.onQuery(model.query) }
-        .onAppear { focused = true }
-        .onChange(of: model.focusRequest) { focused = true }
+        .onAppear { focus = .query }
+        .onChange(of: model.focusRequest) { focus = .query }
         .onExitCommand(perform: model.onClose)
     }
 
     private var counter: String {
-        model.total == 0 ? String(localized: "No matches") : "\(model.current)/\(model.total)"
+        model.isBroken
+            ? String(localized: "Bad pattern")
+            : (model.total == 0 ? String(localized: "No matches") : "\(model.current)/\(model.total)")
     }
 }

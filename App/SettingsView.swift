@@ -79,8 +79,8 @@ struct SettingsView: View {
                                     .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
                                 ])
                         }
-                        row("Size", detail: "Points, from 10 to 30.") {
-                            NumberField(value: $fontSize, range: 10...30, label: "Size")
+                        row("Size", detail: "Points, from 8 to 96. Type any number.") {
+                            NumberField(value: $fontSize, range: 8...96, label: "Size")
                         }
                         row("Line spacing") {
                             GlassSegments(

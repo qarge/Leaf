@@ -10,6 +10,8 @@ final class NoteInfoModel {
     var stats = TextStats("")
     var headings: [Heading] = []
     var isOutlineOpen = false
+    /// Counts jumps to a heading, so the outline button can bounce.
+    var jumps = 0
 
     @ObservationIgnored var onJump: (Heading) -> Void = { _ in }
 }
@@ -49,7 +51,7 @@ struct OutlineView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 8)))
+                            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
                             .accessibilityIdentifier("outlineHeading")
                         }
                     }
@@ -72,9 +74,13 @@ struct OutlineView: View {
         .pointerStyle(.default)
     }
 
+    /// Non-breaking spaces inside each part, so "2 min read" wraps as a whole.
     private var summary: String {
         let stats = model.stats
         return String(
-            localized: "\(stats.words) words · \(stats.characters) characters · \(stats.readingMinutes) min read")
+            localized: "\(stats.words) words · \(stats.characters) characters · \(stats.readingMinutes) min read"
+        )
+        .replacingOccurrences(of: " ", with: "\u{00A0}")
+        .replacingOccurrences(of: "\u{00A0}·\u{00A0}", with: " · ")
     }
 }

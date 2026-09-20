@@ -101,6 +101,16 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все"
+          }
+        }
+      }
+    },
     "All Notes": {
       "localizations": {
         "ru": {
@@ -207,6 +217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Назад"
+          }
+        }
+      }
+    },
+    "Bad pattern": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный шаблон"
           }
         }
       }
@@ -1161,12 +1181,12 @@
         }
       }
     },
-    "Points, from 10 to 30.": {
+    "Points, from 8 to 96. Type any number.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В пунктах, от 10 до 30."
+            "value": "В пунктах, от 8 до 96. Можно ввести любое число."
           }
         }
       }
@@ -1241,12 +1261,42 @@
         }
       }
     },
+    "Regular expression": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регулярное выражение"
+          }
+        }
+      }
+    },
     "Relaxed": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Свободный"
+          }
+        }
+      }
+    },
+    "Replace": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить"
+          }
+        }
+      }
+    },
+    "Replace with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить на"
           }
         }
       }

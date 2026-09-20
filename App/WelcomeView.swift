@@ -33,7 +33,7 @@ struct WelcomeView: View {
                     Spacer()
                     if step != .ready {
                         Button("Skip", action: onStart)
-                            .buttonStyle(GlassButtonStyle(shape: Capsule()))
+                            .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))
                             .font(.leafCallout.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.9))
                             .padding(.horizontal, 10)

@@ -54,6 +54,8 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - code spans and backslash escapes;
 - inline links and images `[text](url "title")`;
 - autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs;
+- `#tags`: after a boundary, never starting with a digit, made of anything but whitespace, punctuation and symbols plus `_`, `-` and `/`, so `#дом/кухня` works; the `#` belongs to the tag span, so it stays visible;
+- `[[wiki links]]`: a name with no line break and no other bracket inside; `MarkdownDocument.tags` lists a note's tags in order, without repeats;
 - **syntax highlighting inside fenced code** with `CodeLexer`:
   - a table-driven lexer for Swift, Python, JavaScript, TypeScript, JSON, shell, Go, Rust, C/C++/Objective-C, C#, Java, Kotlin, Ruby, SQL, YAML, HTML/XML and CSS, including common aliases;
   - it recognizes comments, strings, numbers, keywords, capitalized types, function calls and keys;
@@ -66,7 +68,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - HTML blocks and inline HTML;
   - reference links and definitions;
   - GFM tables (Stage 3);
-  - wiki links, tags and emoji shortcodes (added with their features).
+  - `#hashtag` and `[[wiki link]]` are Leaf's own extensions, not CommonMark.
 - **Lazy continuation** of quotes and list items is not modelled: each line is classified from its own prefix.
 
 **Guarantee:** randomized tests apply thousands of edits and check after each one that the incremental parse equals a fresh parse of the text.
@@ -100,11 +102,14 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
     - inside fenced code, keeps the line's indentation.
   - **Tab / Shift-Tab** indent or outdent every list item touched by the selection by one tab (a tab counts as 4 columns). Outside lists they behave normally.
   - **Formatting:** ⌘B `**`, ⌘I `*`, ⌘⇧X `~~`, ⌘⇧H `==` wrap or unwrap the selection. An empty selection inserts a pair with the caret inside, and `*` respects `**` and `***` runs. ⌘K inserts `[text]()` or `[](url)`.
+  - **Suggestions** (`CompletionPanel`, a non-activating child panel under the text) offer up to 8 rows for the three things typing can complete: `:shortcode`, `[[note name` and `#tag`. Arrows move the selection, Return or Tab insert, Esc closes the suggestions (not the sheet), and a click picks one. Each row carries the text it types, so accepting one is a single replacement.
   - **Emoji shortcodes.**
-    - Typing `:` plus two or more letters outside code shows up to 8 suggestions (shortcode prefix matches first, then substrings and tags) in a non-activating child panel under the text.
-    - Arrows move the selection, Return or Tab insert, Esc closes the suggestions (not the sheet), and a click picks one.
+    - Typing `:` plus two or more letters outside code shows suggestions (shortcode prefix matches first, then substrings and tags).
     - A complete `:shortcode:` is replaced by its emoji as soon as the closing colon is typed; undo brings the shortcode back.
     - Emoji are stored as characters, so notes stay portable.
+  - **Tags and wiki links.**
+    - Typing `[[` suggests note titles and inserts `[[Title]]`; typing `#` plus a character suggests tags already used in the notes. Both lists come from the app (`noteTitles`, `knownTags`), refreshed from the note summaries whenever a note opens: scanning every note on each keystroke would cost too much.
+    - ⌘-click calls `openWikiLink` or `openTag`. The sheet opens the note with that title (matched ignoring case), or starts one with `# Name`; a tag opens the gallery searching for `#tag`.
   - **Emoji & Symbols (⌃⌘Space).** The system viewer inserts into the active app, and the sheet never activates Leaf. So Edit → Emoji & Symbols activates Leaf just for the viewer (AppKit's own item is disabled), and hiding the sheet hides Leaf again so focus returns to the previous app.
   - **Screen geometry** (suggestion anchor, checkbox hit-testing) is computed from layout fragments after laying out the viewport. Right after an edit, `enumerateTextSegments` and `firstRect(forCharacterRange:)` report the line as if it were the first in the container.
   - **Code token colours** use semantic system colours (keyword pink, type teal, string red, number purple, comment secondary, function blue, key orange), so they follow light and dark appearance.

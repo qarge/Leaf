@@ -31,6 +31,10 @@ public enum SpanKind: Hashable, Sendable {
     case image(source: String)
     /// An autolink (`<https://…>`) or a bare URL, shown as is and clickable.
     case url(String)
+    /// A `#tag`, without the hash.
+    case tag(String)
+    /// The name inside a `[[wiki link]]`.
+    case wikiLink(String)
     /// `-`, `*`, `+` or `1.` / `1)`.
     case listMarker(ordered: Bool)
     /// `[ ]` or `[x]`.

@@ -3,9 +3,15 @@
 
 import AppKit
 
-/// The list of emoji suggestions shown under a partial `:shortcode`. It never becomes key: the text view keeps
-/// the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
-final class EmojiCompletionPanel: NSPanel {
+/// One suggestion: the row the list shows and the text it types.
+struct Suggestion: Equatable, Sendable {
+    let label: String
+    let insert: String
+}
+
+/// The list of suggestions shown under a partial `:shortcode`, `[[note name` or `#tag`. It never becomes key: the
+/// text view keeps the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
+final class CompletionPanel: NSPanel {
     private final class Row: NSView {
         let label: NSTextField
         var onClick: (() -> Void)?
@@ -15,8 +21,8 @@ final class EmojiCompletionPanel: NSPanel {
             didSet { updateColors() }
         }
 
-        init(_ entry: EmojiShortcodes.Entry) {
-            label = NSTextField(labelWithString: "\(entry.emoji)  :\(entry.shortcode):")
+        init(_ suggestion: Suggestion) {
+            label = NSTextField(labelWithString: suggestion.label)
             super.init(frame: .zero)
             wantsLayer = true
             layer?.cornerRadius = 5
@@ -70,9 +76,9 @@ final class EmojiCompletionPanel: NSPanel {
 
     private let stack = NSStackView()
     private var rows: [Row] = []
-    private(set) var entries: [EmojiShortcodes.Entry] = []
+    private(set) var entries: [Suggestion] = []
     private(set) var selectedIndex = 0
-    var onPick: ((EmojiShortcodes.Entry) -> Void)?
+    var onPick: ((Suggestion) -> Void)?
 
     static let width: CGFloat = 260
 
@@ -98,7 +104,7 @@ final class EmojiCompletionPanel: NSPanel {
         stack.spacing = 0
         stack.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.setAccessibilityLabel("Emoji suggestions")
+        stack.setAccessibilityLabel("Suggestions")
         background.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: background.leadingAnchor),
@@ -124,7 +130,7 @@ final class EmojiCompletionPanel: NSPanel {
     override var canBecomeKey: Bool { false }
 
     /// Shows `entries` under (or, near the bottom of the screen, above) `anchor`, in screen coordinates.
-    func show(_ entries: [EmojiShortcodes.Entry], near anchor: NSRect, parent: NSWindow) {
+    func show(_ entries: [Suggestion], near anchor: NSRect, parent: NSWindow) {
         if entries != self.entries {
             self.entries = entries
             for row in rows { row.removeFromSuperview() }
@@ -156,7 +162,7 @@ final class EmojiCompletionPanel: NSPanel {
         orderOut(nil)
     }
 
-    var selectedEntry: EmojiShortcodes.Entry? {
+    var selectedEntry: Suggestion? {
         entries.indices.contains(selectedIndex) ? entries[selectedIndex] : nil
     }
 

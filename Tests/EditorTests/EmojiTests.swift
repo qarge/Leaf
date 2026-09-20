@@ -80,18 +80,18 @@ import Testing
         for character in "Love :hea" {
             editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
         }
-        #expect(editor.emojiSuggestions.first?.shortcode == "heart")
+        #expect(editor.suggestions.first?.label.hasSuffix(":heart:") == true)
 
         editor.textView.doCommand(by: #selector(NSResponder.moveDown(_:)))
         editor.textView.doCommand(by: #selector(NSResponder.moveUp(_:)))
         editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         #expect(editor.text == "Love ❤️")
-        #expect(editor.emojiSuggestions.isEmpty)
+        #expect(editor.suggestions.isEmpty)
 
         editor.textView.insertText(" :smi", replacementRange: editor.textView.selectedRange())
-        #expect(!editor.emojiSuggestions.isEmpty)
+        #expect(!editor.suggestions.isEmpty)
         editor.textView.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
-        #expect(editor.emojiSuggestions.isEmpty, "Esc closes the suggestions")
+        #expect(editor.suggestions.isEmpty, "Esc closes the suggestions")
         #expect(!cancelled, "…and does not hide the sheet")
         #expect(editor.text == "Love ❤️ :smi")
     }
@@ -104,7 +104,7 @@ import Testing
         for character in "ok :tada:" {
             editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
         }
-        #expect(editor.emojiSuggestions.isEmpty)
+        #expect(editor.suggestions.isEmpty)
         #expect(editor.text == "ok :tada:", "nothing is replaced")
     }
 

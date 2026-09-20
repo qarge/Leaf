@@ -200,6 +200,8 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.open(url)
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
         }
+        editor.openWikiLink = { [weak self] name in Task { await self?.openWikiLink(name) } }
+        editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
     }
 
@@ -411,6 +413,33 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
+    }
+
+    /// A ⌘-clicked `#tag`: the gallery searching for it.
+    func searchGallery(for query: String) async {
+        await searchGallery()
+        gallery.query = query
+    }
+
+    /// A ⌘-clicked `[[wiki link]]`: the note with that title, or a new note under that name.
+    func openWikiLink(_ name: String) async {
+        guard let store else { return }
+        let wanted = name.trimmingCharacters(in: .whitespaces)
+        guard !wanted.isEmpty else { return }
+        let existing = await store.summaries().first {
+            $0.title.localizedCaseInsensitiveCompare(wanted) == .orderedSame
+        }
+        if let existing { return await open(existing.url) }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
+        do {
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            fresh.body = "# \(wanted)\n\n"
+            await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+            autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
+        } catch {
+            reportSaveError(error)
+        }
     }
 
     private func presentOverlay(_ overlay: Mode) {
@@ -808,6 +837,20 @@ final class SheetController: NSObject, NSWindowDelegate {
         scheduleStats(after: .zero)
         editor.textView.isEditable = true
         rememberCurrentNote()
+        refreshSuggestionSources()
+    }
+
+    /// The note titles and tags offered while typing `[[` or `#`, gathered from the notes on disk.
+    private func refreshSuggestionSources() {
+        guard let store else { return }
+        Task { [weak self] in
+            let notes = await store.summaries()
+            let sources = await Task.detached {
+                (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })
+            }.value
+            self?.editor.noteTitles = sources.titles
+            self?.editor.knownTags = sources.tags
+        }
     }
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.

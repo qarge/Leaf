@@ -190,8 +190,14 @@ struct ParagraphStyler {
                     .monospacedSystemFont(ofSize: $0.pointSize * 0.92, weight: .regular)
                 }
                 add([.backgroundColor: NSColor.quaternarySystemFill], range)
-            case .link, .url:
+            case .link, .url, .wikiLink:
                 add([.foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue], range)
+            case .tag:
+                add(
+                    [
+                        .foregroundColor: NSColor.systemTeal,
+                        .backgroundColor: NSColor.systemTeal.withAlphaComponent(0.12),
+                    ], range)
             case .image:
                 add([.foregroundColor: NSColor.secondaryLabelColor], range)
             case .listMarker(let ordered):

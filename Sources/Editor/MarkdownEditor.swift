@@ -25,11 +25,19 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Opens a link that was ⌘-clicked. The app can replace it, for example to hide its window afterwards.
     public var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// A ⌘-clicked `[[wiki link]]`: the app opens the note of that name, or starts it.
+    public var openWikiLink: (String) -> Void = { _ in }
+    /// A ⌘-clicked `#tag`: the app searches the gallery for it.
+    public var openTag: (String) -> Void = { _ in }
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
     public var emojiShortcodes = true {
         didSet { if !emojiShortcodes { dismissCompletion() } }
     }
+    /// Note titles suggested inside `[[`; the app keeps them up to date.
+    public var noteTitles: [String] = []
+    /// Tags suggested after `#`, gathered from the notes by the app.
+    public var knownTags: [String] = []
 
     /// Labels of the copy button on code blocks; set localized strings from the app.
     public var copyLabel = "Copy"
@@ -241,13 +249,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func textDidChange(_ notification: Notification) {
         flushInvalidation()
         onTextChange?()
-        updateEmojiCompletion()
+        updateCompletion()
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
         flushInvalidation()
         updateRevealedLines()
-        updateEmojiCompletion()
+        updateCompletion()
     }
 
     public func undoManager(for view: NSTextView) -> UndoManager? { undo }
@@ -416,9 +424,21 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let spans = document.spans(inLineAt: line.index)
         let offset = index - line.range.location
 
-        if modifiers.contains(.command), let url = link(in: spans, near: offset) {
-            openURL(url)
-            return true
+        if modifiers.contains(.command) {
+            if let url = link(in: spans, near: offset) {
+                openURL(url)
+                return true
+            }
+            switch kind(in: spans, near: offset) {
+            case .wikiLink(let name):
+                openWikiLink(name)
+                return true
+            case .tag(let name):
+                openTag(name)
+                return true
+            default:
+                break
+            }
         }
         if case .fence(_, isOpening: true) = line.info.block, copyButtonContains(point, fenceLine: line) {
             copyCodeBlock(openingFenceAt: line.index)
@@ -437,39 +457,71 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return true
     }
 
-    // MARK: Emoji shortcodes
+    // MARK: Suggestions
 
-    private lazy var emojiPanel: EmojiCompletionPanel = {
-        let panel = EmojiCompletionPanel()
-        panel.onPick = { [weak self] entry in self?.acceptEmoji(entry) }
+    private lazy var completionPanel: CompletionPanel = {
+        let panel = CompletionPanel()
+        panel.onPick = { [weak self] suggestion in self?.accept(suggestion) }
         return panel
     }()
-    /// The `:query` being completed while suggestions are shown.
-    private var emojiQuery: NSRange?
+    /// The text being completed while suggestions are shown.
+    private var completionRange: NSRange?
 
     /// Suggestions currently offered (empty when none are shown).
-    var emojiSuggestions: [EmojiShortcodes.Entry] { emojiQuery == nil ? [] : emojiPanel.entries }
+    var suggestions: [Suggestion] { completionRange == nil ? [] : completionPanel.entries }
 
-    /// Hides emoji suggestions, for example when the sheet hides.
+    /// Hides the suggestions, for example when the sheet hides.
     public func dismissCompletion() {
-        guard emojiQuery != nil else { return }
-        emojiQuery = nil
-        emojiPanel.hide()
+        guard completionRange != nil else { return }
+        completionRange = nil
+        completionPanel.hide()
     }
 
-    private func updateEmojiCompletion() {
+    private func updateCompletion() {
         let selection = textView.selectedRange()
-        guard emojiShortcodes, textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(),
-            textView.selectedRanges.count == 1,
-            selection.length == 0, let window = textView.window,
-            let found = EditCommands.shortcodeQuery(
-                text: storage.mutableString, document: document, caret: clamped(selection).location)
+        guard textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(),
+            textView.selectedRanges.count == 1, selection.length == 0, let window = textView.window,
+            let found = completionQuery(at: clamped(selection).location), !found.suggestions.isEmpty,
+            let anchor = screenRect(of: found.range)
         else { return dismissCompletion() }
-        let suggestions = EmojiShortcodes.suggestions(for: found.query)
-        guard !suggestions.isEmpty else { return dismissCompletion() }
-        emojiQuery = found.range
-        guard let anchor = screenRect(of: found.range) else { return dismissCompletion() }
-        emojiPanel.show(suggestions, near: anchor, parent: window)
+        completionRange = found.range
+        completionPanel.show(found.suggestions, near: anchor, parent: window)
+    }
+
+    /// What the caret is in the middle of typing: a `:shortcode`, a `[[note name` or a `#tag`.
+    private func completionQuery(at caret: Int) -> (range: NSRange, suggestions: [Suggestion])? {
+        let text = storage.mutableString
+        if emojiShortcodes, let found = EditCommands.shortcodeQuery(text: text, document: document, caret: caret) {
+            let entries = EmojiShortcodes.suggestions(for: found.query)
+            return (found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", insert: $0.emoji) })
+        }
+        if let found = EditCommands.wikiLinkQuery(text: text, document: document, caret: caret) {
+            let titles = Self.names(matching: found.query, in: noteTitles)
+            return (found.range, titles.map { Suggestion(label: $0, insert: "[[\($0)]]") })
+        }
+        if let found = EditCommands.tagQuery(text: text, document: document, caret: caret) {
+            // Only the tags the app gathered: scanning the whole note on every keystroke would be too slow.
+            let names = Self.names(matching: found.query, in: knownTags)
+            return (
+                found.range, names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", insert: "#\($0)") }
+            )
+        }
+        return nil
+    }
+
+    /// Names that start with the query first, then names that contain it; ignoring case and without repeats.
+    private static func names(matching query: String, in names: [String], limit: Int = 8) -> [String] {
+        var prefix: [String] = []
+        var inside: [String] = []
+        var seen: Set<String> = []
+        for name in names where seen.insert(name.lowercased()).inserted {
+            if name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil {
+                prefix.append(name)
+            } else if name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil {
+                inside.append(name)
+            }
+        }
+        return Array((prefix + inside).prefix(limit))
     }
 
     /// Where `range` is on screen.
@@ -480,15 +532,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     func handleCompletionCommand(_ selector: Selector) -> Bool {
-        guard emojiQuery != nil else { return false }
+        guard completionRange != nil else { return false }
         switch selector {
         case #selector(NSResponder.moveUp(_:)):
-            emojiPanel.moveSelection(by: -1)
+            completionPanel.moveSelection(by: -1)
         case #selector(NSResponder.moveDown(_:)):
-            emojiPanel.moveSelection(by: 1)
+            completionPanel.moveSelection(by: 1)
         case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
-            guard let entry = emojiPanel.selectedEntry else { return false }
-            acceptEmoji(entry)
+            guard let entry = completionPanel.selectedEntry else { return false }
+            accept(entry)
         case #selector(NSResponder.cancelOperation(_:)):
             dismissCompletion()
         default:
@@ -497,10 +549,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return true
     }
 
-    private func acceptEmoji(_ entry: EmojiShortcodes.Entry) {
-        guard let range = emojiQuery else { return }
+    private func accept(_ suggestion: Suggestion) {
+        guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.replacing(range, with: entry.emoji) }
+        _ = run { _, _ in EditCommands.replacing(range, with: suggestion.insert) }
     }
 
     func replaceCompletedShortcode() {
@@ -571,6 +623,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// The URL of a link or bare URL at a line offset (clicks land between characters, so check both sides).
+    /// The span the click landed on, for the kinds that are not links.
+    func kind(in spans: [Span], near offset: Int) -> SpanKind? {
+        for span in spans
+        where NSLocationInRange(offset, span.range) || (offset > 0 && NSLocationInRange(offset - 1, span.range)) {
+            switch span.kind {
+            case .wikiLink, .tag: return span.kind
+            default: continue
+            }
+        }
+        return nil
+    }
+
     func link(in spans: [Span], near offset: Int) -> URL? {
         for span in spans {
             guard NSLocationInRange(offset, span.range) || (offset > 0 && NSLocationInRange(offset - 1, span.range))

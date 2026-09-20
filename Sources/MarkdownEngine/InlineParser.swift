@@ -4,8 +4,9 @@
 import Foundation
 
 /// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and images,
-/// and emphasis via the CommonMark delimiter-run algorithm (`*`, `_`), plus `~~strikethrough~~` and
-/// `==highlight==` (exactly two characters). Inline syntax never spans a line break (documented deviation).
+/// and emphasis via the CommonMark delimiter-run algorithm (`*`, `_`), plus `~~strikethrough~~`,
+/// `==highlight==` (exactly two characters), `#tags` and `[[wiki links]]`.
+/// Inline syntax never spans a line break (documented deviation).
 enum InlineParser {
     private struct Delimiter {
         var character: UInt16
@@ -22,6 +23,27 @@ enum InlineParser {
         let isImage: Bool
         let delimiterBottom: Int
         var isActive = true
+    }
+
+    /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
+    private static func wikiLinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
+        var i = start
+        while i + 1 < end {
+            if c[i] == ascii("]") && c[i + 1] == ascii("]") { return i > start ? i : nil }
+            if c[i] == ascii("[") { return nil }
+            i += 1
+        }
+        return nil
+    }
+
+    /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
+    /// starting with a digit, so `#1` and `x#y` are plain text.
+    private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
+        if start > range.lowerBound, TagSyntax.isNameCharacter(c[start - 1]) { return nil }
+        var i = start + 1
+        guard i < range.upperBound, TagSyntax.isNameCharacter(c[i]), !isDigit(c[i]) else { return nil }
+        while i < range.upperBound, TagSyntax.isNameCharacter(c[i]) { i += 1 }
+        return i
     }
 
     static func parse(_ c: [UInt16], range: Range<Int>) -> [Span] {
@@ -82,9 +104,30 @@ enum InlineParser {
                 brackets.append(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
                 i += 2
 
+            case ascii("[") where i + 1 < end && c[i + 1] == ascii("["):
+                if let close = wikiLinkEnd(c, from: i + 2, end: end) {
+                    let name = String(decoding: c[(i + 2)..<close], as: UTF16.self)
+                    spans.append(Span(.syntax, NSRange(location: i, length: 2)))
+                    spans.append(Span(.wikiLink(name), NSRange(location: i + 2, length: close - i - 2)))
+                    spans.append(Span(.syntax, NSRange(location: close, length: 2)))
+                    i = close + 2
+                } else {
+                    brackets.append(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                    i += 1
+                }
+
             case ascii("["):
                 brackets.append(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
                 i += 1
+
+            case ascii("#"):
+                if let tagEnd = tagEnd(c, from: i, range: range) {
+                    let name = String(decoding: c[(i + 1)..<tagEnd], as: UTF16.self)
+                    spans.append(Span(.tag(name), NSRange(location: i, length: tagEnd - i)))
+                    i = tagEnd
+                } else {
+                    i += 1
+                }
 
             case ascii("]"):
                 guard let opener = brackets.popLast(), opener.isActive,

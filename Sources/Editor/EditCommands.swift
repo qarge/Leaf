@@ -233,6 +233,59 @@ enum EditCommands {
         return nil
     }
 
+    // MARK: Tags and wiki links
+
+    /// The note name being typed inside double brackets, like `[[Kit‸`, outside code. `range` covers the brackets
+    /// and the name.
+    static func wikiLinkQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (
+        range: NSRange, query: String
+    )? {
+        let line = document.line(at: document.lineIndex(containing: caret))
+        var index = caret
+        while index - 2 >= line.range.location, caret - index < 120 {
+            let unit = text.character(at: index - 1)
+            if unit == 0x5B, text.character(at: index - 2) == 0x5B {  // [[
+                guard !isInCode(document: document, line: line, offset: index - 2 - line.range.location) else {
+                    return nil
+                }
+                return (
+                    NSRange(location: index - 2, length: caret - index + 2),
+                    text.substring(with: NSRange(location: index, length: caret - index))
+                )
+            }
+            guard unit != 0x5B, unit != 0x5D else { return nil }  // another bracket: not a name any more
+            index -= 1
+        }
+        return nil
+    }
+
+    /// The `#tag` being typed at the caret, like `#kit‸`, outside code. `range` covers the `#` and the name.
+    static func tagQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (range: NSRange, query: String)? {
+        let line = document.line(at: document.lineIndex(containing: caret))
+        var index = caret
+        while index > line.range.location, TagSyntax.isNameCharacter(text.character(at: index - 1)) { index -= 1 }
+        let hash = index - 1
+        guard hash >= line.range.location, text.character(at: hash) == 0x23, caret > index,
+            hash == line.range.location || !TagSyntax.isNameCharacter(text.character(at: hash - 1)),
+            !(0x30...0x39).contains(text.character(at: index)),  // #1 is not a tag
+            !isInCode(document: document, line: line, offset: hash - line.range.location)
+        else { return nil }
+        return (
+            NSRange(location: hash, length: caret - hash),
+            text.substring(with: NSRange(location: index, length: caret - index))
+        )
+    }
+
+    /// Whether `offset` inside the line is code, where markup means nothing.
+    private static func isInCode(document: MarkdownDocument, line: MarkdownDocument.Line, offset: Int) -> Bool {
+        document.spans(inLineAt: line.index).contains { span in
+            switch span.kind {
+            case .code, .codeBlock, .fence: NSLocationInRange(offset, span.range)
+            default: false
+            }
+        }
+    }
+
     // MARK: Helpers
 
     private static func leadingWhitespaceEnd(_ line: NSString, from start: Int, limit: Int) -> Int {

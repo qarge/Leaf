@@ -153,4 +153,27 @@ import Testing
             #expect(elapsed < .seconds(1), "slow on \(line.prefix(10))…: \(elapsed)")
         }
     }
+
+    // MARK: Tags and wiki links
+
+    @Test func tagsNeedABoundaryAndALetter() {
+        #expect(styled("todo #kitchen now") == [Pair(.tag("kitchen"), "#kitchen")])
+        #expect(styled("#дом/кухня") == [Pair(.tag("дом/кухня"), "#дом/кухня")])
+        #expect(styled("#a_b-c.") == [Pair(.tag("a_b-c"), "#a_b-c")], "the full stop ends it")
+        #expect(styled("issue#12 and #1 and x#y") == [], "no tag after a word, and none starting with a digit")
+    }
+
+    @Test func wikiLinksTakeTheNameInsideTheBrackets() {
+        #expect(
+            spans("see [[Trip ideas]] later")
+                == [Pair(.syntax, "[["), Pair(.wikiLink("Trip ideas"), "Trip ideas"), Pair(.syntax, "]]")])
+        #expect(styled("[[]] and [[unclosed") == [], "empty and unclosed links are plain text")
+        #expect(styled("[text](https://example.com)") == [Pair(.link(destination: "https://example.com"), "text")])
+    }
+
+    @Test func documentCollectsItsTagsInOrderWithoutRepeats() {
+        let document = MarkdownDocument("#work now\nnothing here\n#home and #work again\n```\n#code\n```")
+        #expect(document.tags == ["work", "home"])
+        #expect(MarkdownDocument("#Work and #work").tags == ["Work"], "the same tag in another case counts once")
+    }
 }

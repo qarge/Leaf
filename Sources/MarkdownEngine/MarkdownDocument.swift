@@ -110,7 +110,9 @@ public final class MarkdownDocument {
         var previousOldState = oldStateAfterWindow
         while index < records.count, state != previousOldState {
             previousOldState = records[index].parsed.stateAfter
-            records[index].parsed = BlockParser.parse(characters(of: records[index]), state: state)
+            records[index].parsed = BlockParser.parse(
+                characters(of: records[index]), state: state,
+                nextLine: { [self] in lineBelow(records[index]) })
             records[index].inlineSpans = nil
             state = records[index].parsed.stateAfter
             index += 1
@@ -119,6 +121,26 @@ public final class MarkdownDocument {
     }
 
     // MARK: Private
+
+    /// The characters of the line after `record`, for the one-line lookahead a table header needs. It reads the
+    /// text directly, so it is right even while the records around an edit are being rebuilt.
+    private func lineBelow(_ record: Record) -> [UInt16]? {
+        let start = record.start + record.length + record.separatorLength
+        guard record.separatorLength > 0, start <= text.length else { return nil }
+        var end = start
+        while end < text.length {
+            let unit = text.character(at: end)
+            if unit == 0x0A || unit == 0x0D || unit == 0x2029 { break }
+            end += 1
+        }
+        var buffer = [UInt16](repeating: 0, count: end - start)
+        buffer.withUnsafeMutableBufferPointer { pointer in
+            if let base = pointer.baseAddress {
+                text.getCharacters(base, range: NSRange(location: start, length: end - start))
+            }
+        }
+        return buffer
+    }
 
     private func characters(of record: Record) -> [UInt16] {
         var buffer = [UInt16](repeating: 0, count: record.length)
@@ -164,7 +186,8 @@ public final class MarkdownDocument {
                 start: line.start, length: line.length, separatorLength: line.separator,
                 parsed: ParsedLine(
                     info: LineInfo(block: .blank, quoteDepth: 0), spans: [], inlineRange: nil, stateAfter: state))
-            record.parsed = BlockParser.parse(characters(of: record), state: state)
+            record.parsed = BlockParser.parse(
+                characters(of: record), state: state, nextLine: { [self] in lineBelow(record) })
             state = record.parsed.stateAfter
             return record
         }

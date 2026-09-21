@@ -128,7 +128,8 @@ struct ParagraphStyler {
     ///   - paragraph: the paragraph text including its separator, starting at the line start.
     ///   - active: the caret is on this line, so its syntax is shown.
     func attributedParagraph(
-        _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool
+        _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool,
+        tableColumns: [CGFloat] = []
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
@@ -153,6 +154,12 @@ struct ParagraphStyler {
             spacingBefore = style.fontSize * 0.5
         case .code, .fence:
             add([.font: style.codeFont], whole)
+        case .table(let table):
+            if table.row == .header { addTrait(.boldFontMask, range: whole, in: result) }
+            if !active, !tableColumns.isEmpty {
+                quoteIndent += layOutCells(
+                    of: table, columns: tableColumns, lineLength: lineLength, in: result, add: add)
+            }
         default:
             break
         }
@@ -229,6 +236,8 @@ struct ParagraphStyler {
                 add([.foregroundColor: NSColor.tertiaryLabelColor], range)
             case .thematicBreak:
                 if !active { add([.foregroundColor: NSColor.clear], range) }
+            case .tableRule:
+                add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
             case .codeToken(let token):
                 add([.foregroundColor: EditorStyle.color(for: token)], range)
             case .heading, .codeBlock, .syntax:
@@ -253,6 +262,9 @@ struct ParagraphStyler {
             switch info.block {
             case .code, .fence: decorations.background = NSColor.quaternarySystemFill.cgColor
             case .thematicBreak where !active: decorations.horizontalRule = NSColor.separatorColor.cgColor
+            // The delimiter row holds no text: the rule under the header is drawn in its place.
+            case .table(let table) where table.row == .delimiter && !active:
+                decorations.horizontalRule = NSColor.separatorColor.cgColor
             default: break
             }
             if let callout = info.callout {
@@ -277,6 +289,45 @@ struct ParagraphStyler {
             }
         }
         return decorations
+    }
+
+    /// Lines the cells of a table row up in columns. Everything outside the cells (the pipes and the spaces
+    /// around them) is hidden, and the space each column needs is added as kerning on the last hidden character
+    /// before the cell, so the text itself is never touched. Returns the indent of the first cell.
+    private func layOutCells(
+        of table: TableInfo, columns: [CGFloat], lineLength: Int, in result: NSMutableAttributedString,
+        add: ([NSAttributedString.Key: Any], NSRange) -> Void
+    ) -> CGFloat {
+        guard table.row != .delimiter else { return 0 }
+        let font =
+            table.row == .header
+            ? NSFontManager.shared.convert(style.baseFont, toHaveTrait: .boldFontMask) : style.baseFont
+        var firstIndent: CGFloat = 0
+        var pending: CGFloat = 0  // space owed after the previous cell
+        var gapStart = 0
+        for (column, cell) in table.cells.enumerated() where column < columns.count {
+            let text = (result.string as NSString).substring(
+                with: NSIntersectionRange(cell, NSRange(location: 0, length: lineLength)))
+            let width = (text as NSString).size(withAttributes: [.font: font]).width
+            let free = max(0, columns[column] - width)
+            let leading: CGFloat =
+                switch table.alignments[column] {
+                case .right: free
+                case .center: free / 2
+                case .left, .none: 0
+                }
+            let gap = NSRange(location: gapStart, length: max(0, cell.location - gapStart))
+            add(hidden, gap)
+            if gap.length > 0 {
+                add([.kern: pending + leading], NSRange(location: NSMaxRange(gap) - 1, length: 1))
+            } else {
+                firstIndent = pending + leading  // nothing to hang the space on: indent the line instead
+            }
+            pending = free - leading
+            gapStart = NSMaxRange(cell)
+        }
+        add(hidden, NSRange(location: gapStart, length: max(0, lineLength - gapStart)))
+        return firstIndent
     }
 
     private func addTrait(_ trait: NSFontTraitMask, range: NSRange, in string: NSMutableAttributedString) {

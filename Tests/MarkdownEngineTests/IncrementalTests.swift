@@ -69,7 +69,7 @@ import Testing
             "---",
             "**", "*", "_", "~~", "==", "`", "[", "](u)", "![", "<", ">", "https://example.com ", "\\", " ", "  ", "\t",
             "word", "Слово", "👨‍👩‍👧", "🇺🇦", "x", "/*", "*/", "\"\"\"", "// c", "\"", "```py\n", "```json\n", "let ",
-            "`", "#if", "--",
+            "`", "#if", "--", "| a | b |", "|---|---|", "| 1 | 2 |", "|", ":--", "--:", " | ",
         ]
         var text = (0..<30).map { _ in pieces.randomElement(using: &random)! }.joined()
         let document = MarkdownDocument(text)

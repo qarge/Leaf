@@ -16,6 +16,13 @@ struct BlockState: Hashable, Sendable {
 
     var fence: Fence?
     var callout: String?
+    /// Set while a table is being read: its alignments, and which row comes next.
+    var table: Table?
+
+    struct Table: Hashable, Sendable {
+        var alignments: [TableAlignment]
+        var next: TableInfo.Row
+    }
 }
 
 /// The block-level parse of one line.
@@ -32,7 +39,9 @@ struct ParsedLine: Hashable, Sendable {
 /// CommonMark): setext headings, indented code blocks, HTML blocks, link reference definitions, lazy
 /// continuation of quotes into fences.
 enum BlockParser {
-    static func parse(_ c: [UInt16], state: BlockState) -> ParsedLine {
+    /// `nextLine` gives the characters of the line below, which only a table header needs: a line is a header
+    /// only when a delimiter row (`|---|`) follows it. It is read lazily, so other lines never pay for it.
+    static func parse(_ c: [UInt16], state: BlockState, nextLine: () -> [UInt16]? = { nil }) -> ParsedLine {
         var spans: [Span] = []
         var i = 0
 
@@ -79,6 +88,26 @@ enum BlockParser {
 
         if indentEnd == c.count {
             return line(.blank, next: BlockState(callout: callout))
+        }
+
+        // Tables. A row is a table row while the state says so; the first one needs the delimiter row below it.
+        if let table = state.table, table.next != .header, quoteDepth == 0 {
+            if let row = tableRow(c, from: indentEnd, table: table, spans: &spans) {
+                return line(
+                    .table(row.info), inline: row.inline,
+                    next: BlockState(
+                        callout: callout, table: BlockState.Table(alignments: row.info.alignments, next: .body)))
+            }
+        }
+        if quoteDepth == 0, state.table == nil, c[indentEnd...].contains(ascii("|")),
+            let alignments = nextLine().flatMap(tableDelimiter),
+            case let cells = tableCells(c, from: indentEnd), cells.count == alignments.count
+        {
+            markPipes(c, from: indentEnd, spans: &spans)
+            let info = TableInfo(row: .header, alignments: alignments, cells: cells)
+            return line(
+                .table(info), inline: indentEnd..<c.count,
+                next: BlockState(callout: callout, table: BlockState.Table(alignments: alignments, next: .delimiter)))
         }
 
         // Callout header: "> [!type]" with an optional fold marker and title.
@@ -144,6 +173,100 @@ enum BlockParser {
         }
 
         return line(.paragraph, inline: indentEnd..<c.count, next: next)
+    }
+
+    // MARK: Tables
+
+    /// The delimiter row below the header: `|---|:--:|`, at least one dash per column. Returns the alignments.
+    static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
+        var i = skip(c, from: 0, where: isSpaceOrTab)
+        guard i < c.count else { return nil }
+        if c[i] == ascii("|") { i += 1 }
+        var alignments: [TableAlignment] = []
+        while i < c.count {
+            i = skip(c, from: i, where: isSpaceOrTab)
+            let left = i < c.count && c[i] == ascii(":")
+            if left { i += 1 }
+            let dashes = count(c, from: i, of: ascii("-"))
+            guard dashes > 0 else { return nil }
+            i += dashes
+            let right = i < c.count && c[i] == ascii(":")
+            if right { i += 1 }
+            i = skip(c, from: i, where: isSpaceOrTab)
+            let alignment: TableAlignment =
+                switch (left, right) {
+                case (true, true): .center
+                case (true, false): .left
+                case (false, true): .right
+                case (false, false): .none
+                }
+            alignments.append(alignment)
+            guard i < c.count else { break }
+            guard c[i] == ascii("|") else { return nil }
+            i += 1
+            if skip(c, from: i, where: isSpaceOrTab) == c.count { break }  // a trailing pipe ends the row
+        }
+        return alignments.isEmpty ? nil : alignments
+    }
+
+    /// The delimiter row, or a body row, while a table is open. `nil` ends the table.
+    private static func tableRow(_ c: [UInt16], from start: Int, table: BlockState.Table, spans: inout [Span])
+        -> (info: TableInfo, inline: Range<Int>?)?
+    {
+        if table.next == .delimiter {
+            guard tableDelimiter(c) != nil else { return nil }
+            spans.append(Span(.tableRule, NSRange(location: start, length: c.count - start)))
+            return (TableInfo(row: .delimiter, alignments: table.alignments, cells: []), nil)
+        }
+        guard c[start...].contains(ascii("|")) else { return nil }
+        markPipes(c, from: start, spans: &spans)
+        let cells = Array(tableCells(c, from: start).prefix(table.alignments.count))
+        return (TableInfo(row: .body, alignments: table.alignments, cells: cells), start..<c.count)
+    }
+
+    /// The trimmed content of every cell of a row. A leading and a trailing pipe are optional; `\\|` is text.
+    static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
+        var cells: [NSRange] = []
+        var i = skip(c, from: start, where: isSpaceOrTab)
+        if i < c.count, c[i] == ascii("|") { i += 1 }
+        var cellStart = i
+        var escaped = false
+        while i < c.count {
+            if escaped {
+                escaped = false
+            } else if c[i] == ascii("\\") {
+                escaped = true
+            } else if c[i] == ascii("|") {
+                cells.append(trimmed(c, cellStart..<i))
+                cellStart = i + 1
+            }
+            i += 1
+        }
+        let rest = trimmed(c, cellStart..<c.count)
+        // A trailing pipe closes the last cell; anything after it is one more cell.
+        if rest.length > 0 || cells.isEmpty { cells.append(rest) }
+        return cells
+    }
+
+    private static func markPipes(_ c: [UInt16], from start: Int, spans: inout [Span]) {
+        var escaped = false
+        for i in start..<c.count {
+            if escaped {
+                escaped = false
+            } else if c[i] == ascii("\\") {
+                escaped = true
+            } else if c[i] == ascii("|") {
+                spans.append(Span(.tableRule, NSRange(location: i, length: 1)))
+            }
+        }
+    }
+
+    private static func trimmed(_ c: [UInt16], _ range: Range<Int>) -> NSRange {
+        var start = range.lowerBound
+        var end = range.upperBound
+        while start < end, isSpaceOrTab(c[start]) { start += 1 }
+        while end > start, isSpaceOrTab(c[end - 1]) { end -= 1 }
+        return NSRange(location: start, length: end - start)
     }
 
     // MARK: Pieces

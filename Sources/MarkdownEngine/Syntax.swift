@@ -51,6 +51,8 @@ public enum SpanKind: Hashable, Sendable {
     case codeToken(CodeToken)
     /// A whole `---` / `***` / `___` line.
     case thematicBreak
+    /// A `|` between the cells of a table row, and the whole delimiter row (`|---|:--:|`).
+    case tableRule
 }
 
 /// Block-level facts about one line.
@@ -62,6 +64,7 @@ public struct LineInfo: Hashable, Sendable {
         case thematicBreak
         case fence(language: String?, isOpening: Bool)
         case code(language: String?)
+        case table(TableInfo)
     }
 
     public var block: Block
@@ -70,6 +73,38 @@ public struct LineInfo: Hashable, Sendable {
     /// The type of the callout this line belongs to (`note`, `warning`…), lowercased.
     public var callout: String?
     public var listItem: ListItem?
+}
+
+/// How a table column lines its cells up, from the delimiter row (`:---`, `:---:`, `---:`).
+public enum TableAlignment: Hashable, Sendable {
+    case none
+    case left
+    case center
+    case right
+}
+
+/// One line of a GFM table: which row it is, the columns of the table, and where its cells are.
+public struct TableInfo: Hashable, Sendable {
+    public enum Row: Hashable, Sendable {
+        /// The first line, the one above the delimiter.
+        case header
+        /// `|---|:--:|`, which sets the alignments and is not text.
+        case delimiter
+        case body
+    }
+
+    public var row: Row
+    public var alignments: [TableAlignment]
+    /// The text of each cell, trimmed, in line coordinates. A row may hold fewer cells than there are columns.
+    public var cells: [NSRange]
+
+    public init(row: Row, alignments: [TableAlignment], cells: [NSRange]) {
+        self.row = row
+        self.alignments = alignments
+        self.cells = cells
+    }
+
+    public var columns: Int { alignments.count }
 }
 
 public struct ListItem: Hashable, Sendable {

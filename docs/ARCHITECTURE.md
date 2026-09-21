@@ -54,6 +54,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - code spans and backslash escapes;
 - inline links and images `[text](url "title")`;
 - autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs;
+- GFM tables: a header row, a delimiter row (`|---|:--:|`, which sets the alignments) and rows below it, until a blank line or a line without a pipe. A line is a header only when a delimiter row with the same number of columns follows it, which is the one place the parser looks at the next line (`BlockParser.parse(_:state:nextLine:)`, read lazily);
 - `#tags`: after a boundary, never starting with a digit, made of anything but whitespace, punctuation and symbols plus `_`, `-` and `/`, so `#дом/кухня` works; the `#` belongs to the tag span, so it stays visible;
 - `[[wiki links]]`: a name with no line break and no other bracket inside; `MarkdownDocument.tags` lists a note's tags in order, without repeats;
 - **syntax highlighting inside fenced code** with `CodeLexer`:
@@ -62,7 +63,8 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - its state (inside a block comment or a multi-line string) is part of the block state carried between lines, so typing `/*` re-highlights exactly the lines below until the state matches again.
 
 **Deliberate deviations from CommonMark and GFM**, chosen for a line-based live preview:
-- **Inline syntax** never crosses a line break, and a code fence can be indented by any amount.
+- **Inline syntax** never crosses a line break, and a code fence can be indented by any amount. In a table row it is parsed over the whole line, so emphasis opened in one cell can close in the next.
+- **Tables** are read outside block quotes only, and every row is one line.
 - **Headings and code:** no setext headings (`---` under text is always a break) and no indented code blocks.
 - **Not yet supported:**
   - HTML blocks and inline HTML;
@@ -114,6 +116,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
     - Typing `:` plus two or more letters outside code shows suggestions (shortcode prefix matches first, then substrings and tags).
     - A complete `:shortcode:` is replaced by its emoji as soon as the closing colon is typed; undo brings the shortcode back.
     - Emoji are stored as characters, so notes stay portable.
+  - **Tables.** Columns are measured once per table (the widest cell, plus padding) and kept until the text changes; a cell that grows re-aligns every row, so the whole table is redrawn. The alignment itself is kerning on the hidden characters between cells (the pipes and the spaces around them), so the text on disk is never touched. The delimiter row holds no text: the rule under the header is drawn in its place. On the caret's own row the raw Markdown shows, as everywhere else. Tab and ⇧Tab walk the cells (stepping over the delimiter row) and add a row past the last cell; Return adds a row, and on an empty last row it ends the table; Format → Table (⌥⌘T) inserts one.
   - **Tags and wiki links.**
     - Typing `[[` suggests note titles and inserts `[[Title]]`; typing `#` plus a character suggests tags already used in the notes. Both lists come from the app (`noteTitles`, `knownTags`), refreshed from the note summaries whenever a note opens: scanning every note on each keystroke would cost too much.
     - ⌘-click calls `openWikiLink` or `openTag`. The sheet opens the note with that title (matched ignoring case), or starts one with `# Name`; a tag opens the gallery searching for `#tag`.

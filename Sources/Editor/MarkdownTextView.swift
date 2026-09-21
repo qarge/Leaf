@@ -83,6 +83,7 @@ public final class MarkdownTextView: NSTextView {
     @objc public func toggleStrikethrough(_ sender: Any?) { editor?.toggleWrap("~~") }
     @objc public func toggleHighlight(_ sender: Any?) { editor?.toggleWrap("==") }
     @objc public func insertMarkdownLink(_ sender: Any?) { editor?.insertLink() }
+    @objc public func insertMarkdownTable(_ sender: Any?) { editor?.insertTable() }
 
     @objc public func toggleMarkdownSource(_ sender: Any?) {
         editor?.showsMarkdownSource.toggle()
@@ -100,7 +101,8 @@ public final class MarkdownTextView: NSTextView {
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
         case #selector(toggleBold(_:)), #selector(toggleItalic(_:)), #selector(toggleStrikethrough(_:)),
-            #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)), #selector(showEmojiPicker(_:)):
+            #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)), #selector(insertMarkdownTable(_:)),
+            #selector(showEmojiPicker(_:)):
             return isEditable
         case #selector(toggleMarkdownSource(_:)):
             (item as? NSMenuItem)?.state = editor?.showsMarkdownSource == true ? .on : .off

@@ -56,6 +56,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var style = EditorStyle() {
         didSet {
             styler = ParagraphStyler(style: style)
+            tableWidths.removeAll()
             applyBaseStyle()
         }
     }
@@ -241,6 +242,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     ) {
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
         copiedFence = nil
+        tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
         let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)
@@ -250,9 +252,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         // itself; refresh them once the edit is complete.
         let first = document.line(at: changedLines.lowerBound)
         let last = document.line(at: changedLines.upperBound - 1)
-        let affected = NSRange(
+        var affected = NSRange(
             location: first.range.location,
             length: NSMaxRange(last.range) + last.separatorLength - first.range.location)
+        // Widening one cell re-aligns the whole table, so every row of it is redrawn, not just the edited line.
+        for index in [changedLines.lowerBound, changedLines.upperBound - 1] {
+            if let table = tableRange(containing: index) { affected = NSUnionRange(affected, table) }
+        }
         pendingInvalidation =
             pendingInvalidation.map { NSUnionRange(shift($0, by: replaced, delta: delta), affected) }
             ?? affected
@@ -342,6 +348,48 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         invalidateDisplay(range)
     }
 
+    // MARK: Tables
+
+    /// Column widths of the table a line belongs to, measured once per table and kept until the text changes.
+    private var tableWidths: [Int: [CGFloat]] = [:]
+
+    /// The characters of the whole table a line belongs to, when it is part of one.
+    private func tableRange(containing index: Int) -> NSRange? {
+        guard index < document.lineCount, case .table = document.line(at: index).info.block else { return nil }
+        var first = index
+        while first > 0, case .table = document.line(at: first - 1).info.block { first -= 1 }
+        var last = index
+        while last + 1 < document.lineCount, case .table = document.line(at: last + 1).info.block { last += 1 }
+        let start = document.line(at: first).range.location
+        let end = document.line(at: last)
+        return NSRange(location: start, length: NSMaxRange(end.range) + end.separatorLength - start)
+    }
+
+    /// The widths the cells of this row are laid out in, or nothing when the line is not part of a table.
+    func tableColumns(forLineAt index: Int) -> [CGFloat] {
+        guard case .table(let info) = document.line(at: index).info.block else { return [] }
+        var first = index
+        while first > 0, case .table = document.line(at: first - 1).info.block { first -= 1 }
+        if let cached = tableWidths[first] { return cached }
+        let text = storage.mutableString
+        let bold = NSFontManager.shared.convert(style.baseFont, toHaveTrait: .boldFontMask)
+        var widths = [CGFloat](repeating: 0, count: info.alignments.count)
+        var row = first
+        while row < document.lineCount, case .table(let rowInfo) = document.line(at: row).info.block {
+            let line = document.line(at: row)
+            let font = rowInfo.row == .header ? bold : style.baseFont
+            for (column, cell) in rowInfo.cells.enumerated() where column < widths.count {
+                let cellText = text.substring(
+                    with: NSRange(location: line.range.location + cell.location, length: cell.length))
+                widths[column] = max(widths[column], (cellText as NSString).size(withAttributes: [.font: font]).width)
+            }
+            row += 1
+        }
+        let padded = widths.map { $0 + style.fontSize * 1.4 }
+        tableWidths[first] = padded
+        return padded
+    }
+
     // MARK: TextKit 2 delegates
 
     public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange)
@@ -354,7 +402,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard line.range.location == range.location else { return nil }
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
-            paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line))
+            paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
+            tableColumns: tableColumns(forLineAt: line.index))
         highlightMatches(in: styled, paragraph: range)
         return NSTextParagraph(attributedString: styled)
     }
@@ -393,11 +442,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     // MARK: Commands
 
     func handleNewline() -> Bool {
-        run { EditCommands.newline(text: $0, document: document, selection: $1) }
+        run { EditCommands.tableRow(text: $0, document: document, selection: $1) }
+            || run { EditCommands.newline(text: $0, document: document, selection: $1) }
     }
 
     func handleTab(outdent: Bool) -> Bool {
-        run { EditCommands.indent(text: $0, document: document, selection: $1, outdent: outdent) }
+        run { EditCommands.tableTab(text: $0, document: document, selection: $1, outdent: outdent) }
+            || run { EditCommands.indent(text: $0, document: document, selection: $1, outdent: outdent) }
+    }
+
+    /// Format → Table: a small table where the caret is.
+    public func insertTable() {
+        _ = run { EditCommands.insertTable(text: $0, selection: $1) }
     }
 
     func toggleWrap(_ marker: String) {

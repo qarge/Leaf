@@ -233,6 +233,114 @@ enum EditCommands {
         return nil
     }
 
+    // MARK: Tables
+
+    /// A starter table: two columns, a delimiter row and one empty row, with the caret in the first header cell.
+    static func insertTable(text: NSString, selection: NSRange, columns: Int = 2, rows: Int = 1) -> TextEdit {
+        let line = "|" + String(repeating: "  |", count: columns)
+        let delimiter = "|" + String(repeating: " --- |", count: columns)
+        var table = ([line, delimiter] + Array(repeating: line, count: rows)).joined(separator: "\n")
+        var start = selection.location
+        if start > 0, text.character(at: start - 1) != 0x0A { table = "\n" + table }  // a table starts its own line
+        return TextEdit(
+            range: NSRange(location: start, length: selection.length), replacement: table,
+            selection: NSRange(location: start + (table.hasPrefix("\n") ? 3 : 2), length: 0))
+    }
+
+    /// Tab and ⇧Tab inside a table: to the next or the previous cell, and past the last one a new row.
+    /// The delimiter row is markup, not a row to type in, so it is stepped over.
+    static func tableTab(text: NSString, document: MarkdownDocument, selection: NSRange, outdent: Bool) -> TextEdit? {
+        let index = document.lineIndex(containing: selection.location)
+        guard case .table(let info) = document.line(at: index).info.block else { return nil }
+        let line = document.line(at: index)
+        let cell = cellIndex(at: selection.location - line.range.location, in: info)
+        if outdent {
+            if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document) }
+            guard let above = rowIndex(before: index, in: document) else { return nil }
+            return selecting(Int.max, inLineAt: above, of: document)
+        }
+        if info.row != .delimiter, cell + 1 < info.cells.count {
+            return selecting(cell + 1, inLineAt: index, of: document)
+        }
+        if let below = rowIndex(after: index, in: document) { return selecting(0, inLineAt: below, of: document) }
+        return appendingRow(after: lastLine(ofTableAt: index, in: document), columns: info.columns, of: document)
+    }
+
+    /// Return inside a table: a new row below. On a row that holds nothing, the row goes and the table ends.
+    static func tableRow(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
+        let index = document.lineIndex(containing: selection.location)
+        guard case .table(let info) = document.line(at: index).info.block else { return nil }
+        let line = document.line(at: index)
+        let last = lastLine(ofTableAt: index, in: document)
+        if info.row == .body, index == last, info.cells.allSatisfy({ $0.length == 0 }) {
+            return TextEdit(
+                range: NSRange(location: line.range.location, length: line.range.length),
+                replacement: "", selection: NSRange(location: line.range.location, length: 0))
+        }
+        if let below = rowIndex(after: index, in: document), info.row != .body {
+            return selecting(0, inLineAt: below, of: document)  // Return in the header goes to the first row
+        }
+        return appendingRow(after: last, columns: info.columns, of: document)
+    }
+
+    /// The next line of the table that holds cells, stepping over the delimiter row.
+    private static func rowIndex(after index: Int, in document: MarkdownDocument) -> Int? {
+        var next = index + 1
+        while next < document.lineCount, case .table(let info) = document.line(at: next).info.block {
+            if info.row != .delimiter { return next }
+            next += 1
+        }
+        return nil
+    }
+
+    private static func rowIndex(before index: Int, in document: MarkdownDocument) -> Int? {
+        var previous = index - 1
+        while previous >= 0, case .table(let info) = document.line(at: previous).info.block {
+            if info.row != .delimiter { return previous }
+            previous -= 1
+        }
+        return nil
+    }
+
+    private static func lastLine(ofTableAt index: Int, in document: MarkdownDocument) -> Int {
+        var last = index
+        while last + 1 < document.lineCount, isTable(document.line(at: last + 1)) { last += 1 }
+        return last
+    }
+
+    private static func isTable(_ line: MarkdownDocument.Line) -> Bool {
+        if case .table = line.info.block { true } else { false }
+    }
+
+    /// Which cell a position in the line falls in: the last one that starts at or before it.
+    private static func cellIndex(at offset: Int, in info: TableInfo) -> Int {
+        var index = 0
+        for (number, cell) in info.cells.enumerated() where cell.location <= offset { index = number }
+        return index
+    }
+
+    /// Selects the text of a cell, so typing replaces it.
+    private static func selecting(_ cell: Int, inLineAt index: Int, of document: MarkdownDocument) -> TextEdit? {
+        guard case .table(let info) = document.line(at: index).info.block else { return nil }
+        let line = document.line(at: index)
+        guard !info.cells.isEmpty else {
+            let caret = NSRange(location: line.range.location, length: 0)
+            return TextEdit(range: caret, replacement: "", selection: caret)
+        }
+        let range = info.cells[max(0, min(cell, info.cells.count - 1))]
+        let selection = NSRange(location: line.range.location + range.location, length: range.length)
+        return TextEdit(range: NSRange(location: selection.location, length: 0), replacement: "", selection: selection)
+    }
+
+    private static func appendingRow(after index: Int, columns: Int, of document: MarkdownDocument) -> TextEdit {
+        let line = document.line(at: index)
+        let row = "\n|" + String(repeating: "  |", count: max(1, columns))
+        let end = NSMaxRange(line.range)
+        return TextEdit(
+            range: NSRange(location: end, length: 0), replacement: row,
+            selection: NSRange(location: end + 3, length: 0))
+    }
+
     // MARK: Tags and wiki links
 
     /// The note name being typed inside double brackets, like `[[Kit‸`, outside code. `range` covers the brackets

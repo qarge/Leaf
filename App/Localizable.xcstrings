@@ -1661,6 +1661,16 @@
         }
       }
     },
+    "Table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица"
+          }
+        }
+      }
+    },
     "The archive is empty": {
       "localizations": {
         "ru": {

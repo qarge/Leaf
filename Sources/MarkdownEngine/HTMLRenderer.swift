@@ -57,6 +57,12 @@ enum HTML {
         var lists: [(indent: Int, ordered: Bool)] = []
         var paragraph = false
         var code = false
+        var table = false
+
+        func closeTable() {
+            if table { out += "</table>\n" }
+            table = false
+        }
 
         func closeParagraph() {
             if paragraph { out += "</p>\n" }
@@ -64,6 +70,7 @@ enum HTML {
         }
         func closeLists(downTo indent: Int = -1) {
             closeParagraph()
+            closeTable()
             while let last = lists.last, last.indent > indent {
                 out += "</li>\n" + (last.ordered ? "</ol>\n" : "</ul>\n")
                 lists.removeLast()
@@ -107,6 +114,24 @@ enum HTML {
                 }
             case .code:
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"
+            case .table(let info):
+                guard info.row != .delimiter else { continue }  // the delimiter row is markup, not text
+                if !table {
+                    closeLists()
+                    setQuotes(0, callout: nil)  // the parser only reads tables outside quotes
+                    out += "<table>\n"
+                    table = true
+                }
+                let tag = info.row == .header ? "th" : "td"
+                out += "<tr>"
+                for (column, cell) in info.cells.enumerated() {
+                    let inside = spans.filter {
+                        $0.range.location >= cell.location && NSMaxRange($0.range) <= NSMaxRange(cell)
+                    }
+                    let content = render(inside[...], in: cell, of: line, text: text)
+                    out += "<\(tag)\(Self.style(of: info.alignments, at: column))>\(content)</\(tag)>"
+                }
+                out += "</tr>\n"
             case .blank:
                 closeLists()
                 setQuotes(0, callout: nil)
@@ -147,6 +172,16 @@ enum HTML {
         closeLists()
         setQuotes(0, callout: nil)
         return out
+    }
+
+    /// `align="…"` for a column, when the delimiter row asked for one.
+    private static func style(of alignments: [TableAlignment], at column: Int) -> String {
+        switch column < alignments.count ? alignments[column] : TableAlignment.none {
+        case .none: ""
+        case .left: " style=\"text-align: left\""
+        case .center: " style=\"text-align: center\""
+        case .right: " style=\"text-align: right\""
+        }
     }
 
     /// The code of a line inside a fenced block, without any quote markers before it.
@@ -193,7 +228,7 @@ enum HTML {
 
     private static func wrap(_ span: Span, content: String) -> String {
         switch span.kind {
-        case .syntax, .listMarker, .taskMarker, .quoteMarker, .calloutMarker, .fence, .thematicBreak:
+        case .syntax, .listMarker, .taskMarker, .quoteMarker, .calloutMarker, .fence, .thematicBreak, .tableRule:
             return ""  // markup, not text
         case .strong: return "<strong>\(content)</strong>"
         case .emphasis: return "<em>\(content)</em>"

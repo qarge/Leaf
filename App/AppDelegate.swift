@@ -41,6 +41,7 @@ extension KeyboardShortcuts.Name {
     static let formatStrikethrough = Self("formatStrikethrough", initial: .init(.x, modifiers: [.command, .shift]))
     static let formatHighlight = Self("formatHighlight", initial: .init(.h, modifiers: [.command, .shift]))
     static let formatLink = Self("formatLink", initial: .init(.k, modifiers: [.command]))
+    static let formatTable = Self("formatTable", initial: .init(.t, modifiers: [.command, .option]))
     static let copyRichText = Self("copyRichText", initial: .init(.c, modifiers: [.command, .option]))
 
     static let global: [(name: Self, title: LocalizedStringKey)] = [
@@ -57,7 +58,8 @@ extension KeyboardShortcuts.Name {
     ]
     static let writing: [(name: Self, title: LocalizedStringKey)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
-        (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.sheetSource, "Show Markdown Source"),
+        (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.formatTable, "Table"),
+        (.sheetSource, "Show Markdown Source"),
         (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy as rich text"),
     ]
 
@@ -428,6 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             (String(localized: "Highlight"), #selector(MarkdownTextView.toggleHighlight(_:)), .formatHighlight),
             (String(localized: "Link"), #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
+            (String(localized: "Table"), #selector(MarkdownTextView.insertMarkdownTable(_:)), .formatTable),
         ] {
             add(title, action, name, to: formatMenu, viaResponder: true)
         }

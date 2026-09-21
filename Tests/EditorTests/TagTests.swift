@@ -105,3 +105,64 @@ import Testing
         #expect(editor.kind(in: spans, near: 19) == nil, "the plain text between them")
     }
 }
+
+@MainActor
+@Suite struct TableEditingTests {
+    static let tab: EditCommandsTests.Command = {
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: false)
+    }
+    static let backtab: EditCommandsTests.Command = {
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: true)
+    }
+    static let newline: EditCommandsTests.Command = {
+        EditCommands.tableRow(text: $0, document: $1, selection: $2)
+    }
+
+    private static let table = "| a | b |\n| --- | --- |\n| 1 | 2 |"
+
+    @Test func tabWalksTheCellsAndAddsARowAtTheEnd() {
+        #expect(EditCommandsTests.run("| ‸a | b |\n| --- | --- |", Self.tab) == "| a | «b» |\n| --- | --- |")
+        #expect(
+            EditCommandsTests.run("| a | b‸ |\n| --- | --- |\n| 1 | 2 |", Self.tab)
+                == "| a | b |\n| --- | --- |\n| «1» | 2 |", "past the last cell comes the next row")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.tab)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ |  |", "and after the last row, a new one")
+        #expect(EditCommandsTests.run("plain text‸", Self.tab) == nil, "outside a table Tab is left alone")
+    }
+
+    @Test func shiftTabWalksBack() {
+        #expect(
+            EditCommandsTests.run("| a | b‸ |\n| --- | --- |", Self.backtab) == "| «a» | b |\n| --- | --- |")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |", Self.backtab)
+                == "| a | «b» |\n| --- | --- |\n| 1 | 2 |", "from the first cell back over the delimiter row")
+    }
+
+    @Test func returnAddsARowAndAnEmptyRowEndsTheTable() {
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ |  |")
+        #expect(
+            EditCommandsTests.run("| a‸ | b |\n| --- | --- |\n| 1 | 2 |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| «1» | 2 |", "Return in the header goes to the first row")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| ‸ |  |", Self.newline)
+                == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")
+    }
+
+    @Test func insertingATableLeavesTheCaretInTheFirstCell() {
+        let inserted = EditCommandsTests.run(
+            "‸",
+            { text, _, selection in
+                EditCommands.insertTable(text: text, selection: selection)
+            })
+        #expect(inserted == "| ‸ |  |\n| --- | --- |\n|  |  |")
+        let afterText = EditCommandsTests.run(
+            "note‸",
+            { text, _, selection in
+                EditCommands.insertTable(text: text, selection: selection)
+            })
+        #expect(afterText?.hasPrefix("note\n|") == true, "a table starts its own line")
+    }
+}

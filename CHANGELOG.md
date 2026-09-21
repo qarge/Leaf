@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One search over all notes, in the gallery (⌘F there, ⌘P anywhere in the sheet): it looks through titles and the whole text, highlights the matches in both layouts, and shows the line around a match when the preview misses it. The separate ⌘P switcher and its search index are gone.
 - Buttons lift under the pointer and press in when clicked, instead of dimming. Other buttons keep working while a menu is open.
 - The word count moved from the toolbar into the outline panel. In a list, the pin keeps one place and dates are relative for a week, then a date.
-- The text size accepts any number, and can be cleared while typing.
+- The text size accepts any number, and can be cleared while typing. Return saves it and leaves the field, and a click anywhere else does too, without a second click on the button you wanted.
 - The emoji suggestion list follows the pointer, and panels over the text keep the arrow cursor.
 - The main shortcut is now ⌥Space.
 - Buttons are soft and matte (soft UI) instead of glass capsules; switches, sliders and segments match. A button that opened a menu stays dimmed while the menu is open, and the sort button bounces when the sort order changes.

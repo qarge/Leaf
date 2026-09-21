@@ -237,6 +237,7 @@ struct NumberField: View {
     let range: ClosedRange<Double>
     let label: LocalizedStringKey
     @State private var text = ""
+    @State private var clicks: Any?
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -248,7 +249,7 @@ struct NumberField: View {
                 .monospacedDigit()
                 .frame(width: 40)
                 .focused($editing)
-                .onSubmit { commit() }
+                .onSubmit { releaseKeyboard() }
                 .accessibilityIdentifier("fontSizeField")
             GlassIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
         }
@@ -257,7 +258,48 @@ struct NumberField: View {
         .softInset(in: Capsule())
         .onAppear { text = format(value) }
         .onChange(of: value) { _, new in if !editing { text = format(new) } }
-        .onChange(of: editing) { _, isEditing in if !isEditing { commit() } }
+        .onChange(of: editing) { _, isEditing in
+            if isEditing {
+                watchClicks()
+            } else {
+                commit()
+                stopWatchingClicks()
+            }
+        }
+        .onDisappear(perform: stopWatchingClicks)
+    }
+
+    /// Return keeps SwiftUI's focus, and AppKit then selects the whole number; a click on a button outside the
+    /// field leaves the caret blinking in it. Both are the window's field editor, so the window has to let it go.
+    private func releaseKeyboard() {
+        let window = fieldEditor()?.window
+        commit()
+        editing = false
+        window?.makeFirstResponder(nil)
+    }
+
+    private func fieldEditor() -> NSTextView? {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return nil }
+        return editor
+    }
+
+    /// A click anywhere but inside the field ends the editing. The event goes on to whatever was clicked, so the
+    /// same click also presses the button under it.
+    private func watchClicks() {
+        guard clicks == nil else { return }
+        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            if let editor = fieldEditor(),
+                !editor.bounds.contains(editor.convert(event.locationInWindow, from: nil))
+            {
+                releaseKeyboard()
+            }
+            return event
+        }
+    }
+
+    private func stopWatchingClicks() {
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
     }
 
     private func step(_ delta: Double) {

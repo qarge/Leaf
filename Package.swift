@@ -1,6 +1,6 @@
 // swift-tools-version: 6.2
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import PackageDescription
 

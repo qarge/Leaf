@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import AppKit
 import Editor
@@ -88,6 +88,7 @@ enum Preferences {
     static let caretPositions = "caretPositions"
     static let showDockIcon = "showDockIcon"
     static let welcomeShown = "welcomeShown"
+    static let defaultsMigrated = "defaultsMigrated"
     static let theme = "theme"
     /// How much of what is behind the sheet shows through, 0…1.
     static let sheetTransparency = "sheetTransparency"
@@ -150,12 +151,27 @@ enum Preferences {
     static var store: UserDefaults {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
-                let testing = UserDefaults(suiteName: "com.example.Leaf.testing")
+                let testing = UserDefaults(suiteName: "io.github.qarge.Leaf.testing")
             {
                 return testing
             }
         #endif
         return .standard
+    }
+
+    /// Leaf's bundle ID was a placeholder until the project got its owner, and settings,
+    /// recorded shortcuts, the last note and the carets all live in the app's own defaults domain. On the first
+    /// launch under the real ID they are copied over, so nothing the owner set is lost. It runs once.
+    static func migrateFromPlaceholderBundleID() {
+        let standard = UserDefaults.standard
+        guard !standard.bool(forKey: defaultsMigrated) else { return }
+        standard.set(true, forKey: defaultsMigrated)
+        let placeholder = "com.example.Leaf"  // leaf:old-bundle-id: read on purpose, to carry old values over
+        guard let old = standard.persistentDomain(forName: placeholder) else { return }
+        for (key, value) in old where standard.object(forKey: key) == nil {
+            standard.set(value, forKey: key)
+        }
+        Log.app.notice("Settings carried over from the previous bundle identifier")
     }
 
     static var recoveryFolder: URL {
@@ -202,6 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Preferences.migrateFromPlaceholderBundleID()
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)

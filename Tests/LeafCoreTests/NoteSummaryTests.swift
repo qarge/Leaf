@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import Foundation
 import Testing
@@ -12,6 +12,19 @@ import Testing
         #expect(NoteSummary.preview(of: body, skippingTitle: true) == "milk bread x quote code end")
         #expect(NoteSummary.preview(of: "only a title", skippingTitle: true) == "")
         #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skippingTitle: false).count == 200)
+    }
+
+    @Test func aSearchHitIsShownAroundTheMatch() {
+        let body = String(repeating: "filler words here. ", count: 30) + "the ferry leaves at six"
+        let summary = NoteSummary(
+            url: URL(filePath: "/tmp/Trip.md"), noteID: nil, title: "Trip", preview: String(body.prefix(200)),
+            created: Date(), modified: Date(), pinned: false, body: body)
+        let shown = try! #require(summary.preview(matching: "ferry"))
+        let match = try! #require(shown.range(of: "ferry"))
+        #expect(shown.hasPrefix("…"), "the line is cut before the match, not after it")
+        #expect(shown.distance(from: shown.startIndex, to: match.lowerBound) < 50, "the match is near the start")
+        #expect(summary.preview(matching: "") == summary.preview, "without a query the usual preview shows")
+        #expect(summary.preview(matching: "Trip") == summary.preview, "a title-only match keeps the preview")
     }
 
     @Test func summariesOfTheNotesFolder() async throws {

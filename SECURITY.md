@@ -11,7 +11,7 @@ Leaf is in early development. Security fixes go only into the latest release, an
 Report privately in one of these ways:
 
 1. **GitHub private vulnerability reporting:** open the repository's **Security** tab and click **Report a vulnerability**.
-2. **Email:** write to &lt;CONTACT&gt;.
+2. **GitHub:** open an issue asking for a private channel, or reach the owner at https://github.com/qarge.
 
 Please include:
 

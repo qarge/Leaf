@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import LeafCore
 import SwiftUI
@@ -175,8 +175,11 @@ struct GalleryView: View {
         .onExitCommand { model.onHide() }
     }
 
+    /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
+    private func closeMenu() { openMenu = nil }
+
     private var toolbar: some View {
-        SheetToolbar {
+        SheetToolbar(onBackgroundTap: closeMenu) {
             // One button: its icon shows the current layout, a click switches to the other one.
             GlassIconButton(
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",

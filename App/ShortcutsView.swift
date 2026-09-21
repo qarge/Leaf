@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import KeyboardShortcuts
 import SwiftUI
@@ -10,6 +10,7 @@ struct ShortcutsView: View {
     let onHide: () -> Void
     /// Changes each time the sheet shows the cheat sheet, so recorded global shortcuts are read again.
     @State private var shown = UUID()
+    @State private var width: CGFloat = 640
 
     private struct Group: Identifiable {
         let title: LocalizedStringKey
@@ -28,13 +29,23 @@ struct ShortcutsView: View {
                 Spacer()
             }
             ScrollView {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 320), spacing: 12, alignment: .top)], spacing: 12
-                ) {
-                    ForEach(groups) { group in card(group) }
+                // Columns are filled one card after another, so a short card is followed by the next one
+                // instead of a gap: a grid would align every row to the tallest card in it.
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                        VStack(spacing: 12) {
+                            ForEach(column) { group in card(group) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .top)
+                    }
                 }
                 .padding(12)
                 .id(shown)
+            }
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.onChange(of: geometry.size.width, initial: true) { width = geometry.size.width }
+                }
             }
         }
         .onAppear { shown = UUID() }
@@ -62,6 +73,19 @@ struct ShortcutsView: View {
                 title: "Gallery", icon: "square.grid.2x2.fill", colors: [.pink, .purple],
                 items: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
+    }
+
+    /// The cards spread over as many columns as fit, each card in the shortest column so far.
+    private var columns: [[Group]] {
+        let count = max(1, min(3, Int((width + 12) / 332)))
+        var columns = [[Group]](repeating: [], count: count)
+        var heights = [Int](repeating: 0, count: count)
+        for group in groups {
+            let shortest = heights.indices.min { heights[$0] < heights[$1] } ?? 0
+            columns[shortest].append(group)
+            heights[shortest] += group.items.count + 2  // the header and the padding are about two rows
+        }
+        return columns
     }
 
     private func card(_ group: Group) -> some View {

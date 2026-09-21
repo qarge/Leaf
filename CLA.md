@@ -8,7 +8,7 @@ By signing (see [How to sign](#how-to-sign)), you accept this Agreement for your
 
 ## 1. Definitions
 
-- **"Owner"** means &lt;OWNER&gt;, the copyright holder of the Project, and any successor to the Owner's rights in the Project.
+- **"Owner"** means qarge, the copyright holder of the Project, and any successor to the Owner's rights in the Project.
 - **"Project"** means the Leaf software and the documentation, assets and other material in the repository where this Agreement is published.
 - **"You"** means the individual who signs this Agreement. If you contribute on behalf of an employer or another organization, "You" also includes that organization, and you confirm that you are authorized to bind it.
 - **"Contribution"** means any work of authorship that you submit to the Project: code, documentation, designs, translations, tests or anything else. Submission includes pull requests, patches, issue comments that contain code, and any other way the Owner can receive the work. Anything you explicitly mark in writing as "Not a Contribution" is excluded.
@@ -49,7 +49,7 @@ The Owner does not have to use any Contribution. Except for the promises in sect
 
 ## 7. Changes in circumstances
 
-If any promise in section 4 stops being true, you agree to tell the Owner promptly, for example by opening an issue or writing to &lt;CONTACT&gt;.
+If any promise in section 4 stops being true, you agree to tell the Owner promptly, for example by opening an issue or reaching the owner at https://github.com/qarge.
 
 ## How to sign
 

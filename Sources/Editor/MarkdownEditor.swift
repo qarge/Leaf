@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import AppKit
 import MarkdownEngine
@@ -217,6 +217,19 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func select(_ range: NSRange) {
         textView.setSelectedRange(clamped(range))
         textView.scrollRangeToVisible(textView.selectedRange())
+    }
+
+    /// Selects `range` and scrolls it to the top of the view, so a heading jumped to starts its section there.
+    /// Near the end of the text the view stops where the text does, as scrolling always does.
+    public func selectAtTop(_ range: NSRange) {
+        let range = clamped(range)
+        textView.setSelectedRange(range)
+        textView.scrollRangeToVisible(range)  // lays out down to the line, so its rect is known
+        guard let rect = containerRect(of: range) else { return }
+        // A rectangle as tall as the viewport, starting at the line: scrolling the least to show all of it puts
+        // the line at the top, and AppKit stops at the end of the text on its own.
+        let top = rect.minY + textView.textContainerInset.height - 6
+        textView.scrollToVisible(NSRect(x: 0, y: top, width: 1, height: scrollView.contentView.bounds.height))
     }
 
     // MARK: Mirroring edits into the parser

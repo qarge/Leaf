@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 /// A synthetic note mixing everything the live editor must handle: headings, emphasis, tasks, quotes,
 /// fenced code, wrapped paragraphs, Cyrillic, ZWJ emoji, flags and skin tones.

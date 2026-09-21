@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import AppKit
 import MarkdownEngine
@@ -234,6 +234,21 @@ import Testing
         #expect(editor.text == "- [x] task\nnext" || editor.text == "- [ ] task\nnext")
         editor.toggleTask(inLineAt: 1)  // not a task: nothing happens
         #expect(editor.text.hasSuffix("next"))
+    }
+
+    @Test func jumpingToAHeadingPutsItAtTheTopOfTheView() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let filler = (0..<150).map { "Line \($0)" }.joined(separator: "\n")
+        editor.load(filler + "\n# Far heading\n" + filler)
+        let heading = try #require(editor.headings.last)
+        let caret = NSRange(location: heading.location, length: 0)
+        editor.selectAtTop(caret)
+        let rect = try #require(editor.containerRect(of: caret))
+        let top = rect.minY + editor.textView.textContainerInset.height
+        #expect(abs(top - editor.textView.visibleRect.minY) < 12, "the heading sits at the top of the view")
+        #expect(editor.textView.visibleRect.minY > 0, "and the view really scrolled")
+        #expect(editor.textView.selectedRange() == caret)
     }
 
     @Test func returnTabAndFormattingThroughTheTextView() {

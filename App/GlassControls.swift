@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import SwiftUI
 
@@ -76,6 +76,8 @@ extension View {
 /// The strip of buttons at the top of every screen of the sheet. It is slightly translucent, ruled off from the
 /// content below, and it is the handle to drag the window by.
 struct SheetToolbar<Content: View>: View {
+    /// A click on the strip itself, next to the buttons: it closes an open menu.
+    var onBackgroundTap: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -89,6 +91,7 @@ struct SheetToolbar<Content: View>: View {
                         Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
                     }
                     .gesture(WindowDragGesture())
+                    .simultaneousGesture(TapGesture().onEnded { onBackgroundTap?() })
             }
             .allowsWindowActivationEvents(true)
     }
@@ -101,9 +104,11 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     var raised = true
     var isActive = false
+    /// The label already has a colour behind it (a filled capsule), so the feedback is drawn over it.
+    var tinted = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive)
+        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive, tinted: tinted)
     }
 
     private struct Surface: View {
@@ -111,6 +116,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let shape: S
         let raised: Bool
         let isActive: Bool
+        let tinted: Bool
         @State private var hovering = false
 
         var body: some View {
@@ -133,6 +139,13 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                         shape.fill(Color.primary.opacity(0.12))
                     } else if hovering {
                         shape.fill(Color.primary.opacity(0.06))
+                    }
+                }
+                .overlay {
+                    if tinted, down {
+                        shape.fill(.black.opacity(0.22))
+                    } else if tinted, hovering {
+                        shape.fill(.white.opacity(0.16))
                     }
                 }
                 .brightness(hovering && !down ? 0.012 : 0)
@@ -185,8 +198,8 @@ struct GlassTextButton: View {
             Text(title)
                 .font(.leafBody.weight(.semibold))
                 .foregroundStyle(filled ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .padding(.horizontal, filled ? 22 : 14)
-                .padding(.vertical, filled ? 9 : 6)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
                 .background {
                     if role == .destructive {
                         Capsule().fill(
@@ -197,7 +210,7 @@ struct GlassTextButton: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: !filled))
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: !filled, tinted: filled))
         .pointerStyle(.default)
     }
 }

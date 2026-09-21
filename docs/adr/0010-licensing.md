@@ -6,7 +6,7 @@
 Leaf is source-available, not open source. The owner wants to keep the right to license Leaf commercially and to change the license later.
 
 ## Decision
-- **License:** PolyForm Noncommercial 1.0.0. `LICENSE` contains the verbatim official text (from the `1.0.0` tag of `polyformproject/polyform-licenses`, word-for-word identical to the SPDX copy), preceded by `Required Notice: Copyright (c) 2026 <OWNER>`.
+- **License:** PolyForm Noncommercial 1.0.0. `LICENSE` contains the verbatim official text (from the `1.0.0` tag of `polyformproject/polyform-licenses`, word-for-word identical to the SPDX copy), preceded by `Required Notice: Copyright (c) 2026 qarge`.
 - **Headers:** every source file starts with `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0` and the copyright line. `scripts/check-headers.sh` enforces this in CI.
 - **Placeholders:** the owner name, the contact and the bundle ID prefix stay as placeholders until the owner provides real values. `scripts/set-owner.sh` replaces them all, and `scripts/check-headers.sh --release` fails CI on `v*` tags while any remain.
 - **Dependencies:** only MIT, Apache-2.0, BSD, ISC, zlib, and SIL OFL for fonts. No copyleft of any kind. Each bundled component goes into `THIRD_PARTY_NOTICES.md` with its full license and any Apache `NOTICE`. Content under CC-BY-SA or other share-alike terms, such as the CommonMark spec tests, is not vendored.

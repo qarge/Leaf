@@ -9,9 +9,9 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 - Every source file starts with this header (in Swift, YAML, shell and every other format that allows comments):
   ```
   // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-  // Copyright (c) 2026 <OWNER>
+  // Copyright (c) 2026 qarge
   ```
-  The owner name, the contact and the bundle ID prefix are deliberate placeholders until the owner provides real values. Leave them as they are: `scripts/set-owner.sh` replaces all of them at once, and CI fails on `v*` tags while any remain.
+  The owner is **qarge**, the contact is <https://github.com/qarge> and the bundle ID prefix is `io.github.qarge` (set on 2026-09-21 with `scripts/set-owner.sh`; the placeholders are gone). `Preferences.migrateFromPlaceholderBundleID()` carries settings over from the old `com.example.Leaf` domain once, so never delete it without the owner's word. `scripts/check-headers.sh --release` still guards against new placeholders and ignores lines marked `leaf:old-bundle-id`.
 - Dependencies may only use **MIT, Apache-2.0, BSD, ISC, zlib**, or **SIL OFL** for fonts. **GPL, LGPL, AGPL and all other copyleft licenses are forbidden.** Before adding a dependency:
   1. Check its license at the exact version you add.
   2. Add it to the table in `docs/ARCHITECTURE.md#dependencies`.
@@ -117,4 +117,4 @@ Storage invariants (see ADR-0005). Never weaken them:
 - Manual checks: take the window's frame from CGWindowList right before every click (the sheet is movable by its background, so it drifts), or the click lands in the owner's apps or flips a setting.
 - XCUITest and System Events type through the active keyboard layout: switch to ABC first when the owner's Russian layout is active, or the typed text comes out garbled. System Events `click at` is an Accessibility press, not a mouse event; post a `CGEvent` to test mouse monitors.
 - UI tests on the owner's Mac need the owner to authenticate Automation Mode. When that times out, check flows by hand with System Events (see memory notes).
-- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) keep the settings, the last note, carets and gallery choices in the `com.example.Leaf.testing` defaults domain (`Preferences.store`), so they never touch the owner's values. The notes folder stays in the standard domain, where launch arguments land. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.
+- Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) keep the settings, the last note, carets and gallery choices in the `io.github.qarge.Leaf.testing` defaults domain (`Preferences.store`), so they never touch the owner's values. The notes folder stays in the standard domain, where launch arguments land. XCUITest queries for menu bar items must be scoped to the status item: main-menu items get identifiers from their selector names.

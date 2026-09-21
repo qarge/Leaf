@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import AppKit
 import Editor
@@ -29,6 +29,14 @@ final class ArrowCursorHostingView<Content: View>: NSHostingView<Content> {
 
     override func mouseMoved(with event: NSEvent) {
         NSCursor.arrow.set()
+    }
+
+    /// SwiftUI hit-tests only its controls, so a click on an icon, a label or the padding of the panel would fall
+    /// through to the text underneath and move the caret. The panel takes every click inside it.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard hit == nil, let superview else { return hit }
+        return bounds.contains(convert(point, from: superview)) ? self : nil
     }
 }
 
@@ -290,7 +298,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func jump(to heading: Heading) {
         noteInfo.jumps += 1
         closeOutline()
-        editor.select(NSRange(location: heading.location, length: 0))
+        editor.selectAtTop(NSRange(location: heading.location, length: 0))
         panel.makeFirstResponder(editor.textView)
     }
 

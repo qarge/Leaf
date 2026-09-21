@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import AppKit
 
@@ -52,6 +52,28 @@ public final class MarkdownTextView: NSTextView {
 
     public override func cancelOperation(_ sender: Any?) {
         if let onCancel { onCancel() } else { super.cancelOperation(sender) }
+    }
+
+    // MARK: Pointer
+
+    /// Panels float over the text: the outline, the find bar, suggestions. AppKit keeps sending the text view
+    /// mouse-moved events and cursor updates for the area they cover, and the I-beam it sets there fights the
+    /// arrow the panel sets, so the pointer flickers between the two. Outside its own area the text view leaves
+    /// the pointer to whatever is on top.
+    public override func cursorUpdate(with event: NSEvent) {
+        guard pointerIsOnText(event) else { return }
+        super.cursorUpdate(with: event)
+    }
+
+    public override func mouseMoved(with event: NSEvent) {
+        guard pointerIsOnText(event) else { return }
+        super.mouseMoved(with: event)
+    }
+
+    private func pointerIsOnText(_ event: NSEvent) -> Bool {
+        guard let root = window?.contentView else { return true }
+        guard let hit = root.hitTest(root.convert(event.locationInWindow, from: nil)) else { return true }
+        return hit === self || hit.isDescendant(of: self)
     }
 
     // MARK: Menu actions

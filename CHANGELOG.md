@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- The pointer no longer flickers between an arrow and a text caret over the outline panel, and a click on the find bar (its magnifying glass, its padding) no longer reaches the text behind it.
+- Jumping to a heading from the outline now puts that heading at the top of the view.
+- In a search, the line under a note always shows the match, in tiles as well as in the list: the text is cut around the match instead of at the start of the note.
+- A click on the toolbar strip closes an open menu, like a click anywhere else does.
+- Delete and Cancel in the confirmation are the same size, and Delete presses in like every other button.
+- The cheat sheet fills its columns one card after another, without gaps between them.
 - The sort menu no longer stays open when the gallery comes back after a new note.
 - The round buttons sit at the very top of the sheet, over a blurred strip that fades into the note.
 - Buttons dim under the pointer and dim further while pressed, instead of shrinking, and they show the arrow cursor over the text.

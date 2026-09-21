@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Copyright (c) 2026 <OWNER>
+# Copyright (c) 2026 qarge
 #
 # Replaces the owner, contact and bundle ID placeholders in every tracked file.
 #   scripts/set-owner.sh "Jane Doe" "jane@example.org" "org.janedoe"

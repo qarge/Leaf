@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 // Test helper, not shipped: saves one note over and over until killed. After each completed save it
 // prints the iteration number, so the crash tests know which saves were acknowledged.

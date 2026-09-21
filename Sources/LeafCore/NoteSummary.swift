@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 import Foundation
 
@@ -31,12 +31,10 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.body = body
     }
 
-    /// What to show under the title: the usual preview, or a line around the match when the preview misses it.
+    /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
+    /// line off. Without a query, or when only the title matches, the note's usual preview.
     public func preview(matching query: String) -> String? {
         guard !query.isEmpty else { return preview.isEmpty ? nil : preview }
-        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let shown = words.allSatisfy { preview.range(of: $0, options: Self.matchOptions) != nil }
-        if shown, !preview.isEmpty { return preview }
         return matchingLine(for: query) ?? (preview.isEmpty ? nil : preview)
     }
 

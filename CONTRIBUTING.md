@@ -47,7 +47,7 @@ For how the code is organized, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **License header:** every source file starts with:
   ```swift
   // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-  // Copyright (c) 2026 <OWNER>
+  // Copyright (c) 2026 qarge
   ```
 - **Formatting:** run `swift format`. CI runs `swift format lint --strict`.
 - **Tests:** logic lives in the Swift packages under `Sources/` and is tested with Swift Testing. A change to storage, parsing or search needs tests, and storage changes need failure scenarios.

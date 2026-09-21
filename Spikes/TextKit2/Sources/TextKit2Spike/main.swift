@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Copyright (c) 2026 <OWNER>
+// Copyright (c) 2026 qarge
 
 // swift run -c release TextKit2Spike bench [storage|display] [lines]   automated checks, prints a Markdown table
 // swift run -c release TextKit2Spike [storage|display]         window for manual checks (IME, VoiceOver, scrolling)

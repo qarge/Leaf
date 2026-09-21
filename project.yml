@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Copyright (c) 2026 <OWNER>
+# Copyright (c) 2026 qarge
 #
 # XcodeGen spec. Run `xcodegen generate`; Leaf.xcodeproj is generated and not committed (docs/adr/0002).
 name: Leaf
 
 options:
-  bundleIdPrefix: com.example  # placeholder until the owner picks a bundle ID
+  bundleIdPrefix: io.github.qarge  # placeholder until the owner picks a bundle ID
   deploymentTarget:
     macOS: "15.0"
   developmentLanguage: en
@@ -48,14 +48,14 @@ targets:
       - package: KeyboardShortcuts
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.Leaf
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.qarge.Leaf
         PRODUCT_NAME: Leaf
         ENABLE_HARDENED_RUNTIME: YES  # app only: the UI test runner cannot load ad-hoc bundles with it
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_CFBundleDisplayName: Leaf
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright (c) 2026 <OWNER>"
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright (c) 2026 qarge"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
 
@@ -68,7 +68,7 @@ targets:
       - target: Leaf
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.LeafUITests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.qarge.LeafUITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Leaf
 

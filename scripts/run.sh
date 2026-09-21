@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Copyright (c) 2026 <OWNER>
+# Copyright (c) 2026 qarge
 #
 # Builds Leaf (Debug) and launches it:  scripts/run.sh
 # Leaf has no Dock icon and opens no window at launch. Look for the leaf icon in the menu bar,
@@ -16,7 +16,7 @@ APP="build/DerivedData/Build/Products/Debug/Leaf.app"
 
 # A copy that is already running would keep showing the old build. Quit it first (it saves before quitting).
 if pgrep -f "Leaf.app/Contents/MacOS/Leaf" >/dev/null; then
-    osascript -e 'tell application id "com.example.Leaf" to quit'
+    osascript -e 'tell application id "io.github.qarge.Leaf" to quit'
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         pgrep -f "Leaf.app/Contents/MacOS/Leaf" >/dev/null || break
         sleep 0.5

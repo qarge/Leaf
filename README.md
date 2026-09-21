@@ -49,7 +49,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] "Archive sheet": ⌘E moves the note into the `Archive` folder with the date in its name and starts a new one _(idea from a review of similar apps)_
 
 ### Stage 3
-- [ ] GFM tables with visual editing, images stored next to the note
+- [x] GFM tables with visual editing, images stored next to the note
 - [ ] Downloadable and custom fonts
 - [x] Trash and merging of external edits (version history was dropped at the owner's request)
 - [x] Export to Markdown, HTML, PDF and RTF, and copying a note as rich text

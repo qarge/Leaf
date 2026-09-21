@@ -37,6 +37,15 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
     }
 
+    /// A picture hangs under the text line, so the fragment is taller than its text.
+    override var layoutFragmentFrame: CGRect {
+        var frame = super.layoutFragmentFrame
+        if let image = decorations.image { frame.size.height += image.size.height + Self.imageSpacing }
+        return frame
+    }
+
+    static let imageSpacing: CGFloat = 8
+
     override var renderingSurfaceBounds: CGRect {
         super.renderingSurfaceBounds.union(
             CGRect(x: -layoutFragmentFrame.minX, y: 0, width: containerWidth, height: layoutFragmentFrame.height))
@@ -66,6 +75,20 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         context.restoreGState()
 
         super.draw(at: point, in: context)
+
+        if let picture = decorations.image {
+            let textHeight = textLineFragments.first?.typographicBounds.height ?? 0
+            let frame = CGRect(
+                x: point.x, y: point.y + textHeight + Self.imageSpacing / 2, width: picture.size.width,
+                height: picture.size.height)
+            context.saveGState()
+            // The context is flipped: draw the image the right way up.
+            context.translateBy(x: 0, y: frame.midY)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(
+                picture.image, in: CGRect(origin: CGPoint(x: frame.minX, y: -frame.height / 2), size: frame.size))
+            context.restoreGState()
+        }
 
         guard let line = textLineFragments.first else { return }
         let bounds = line.typographicBounds

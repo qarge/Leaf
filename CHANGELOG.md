@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Pictures: paste or drop an image into a note and Leaf keeps it in an `attachments` folder beside your notes, writing `![](attachments/…)` into the text. A picture on a line of its own is shown in the note, and exports carry it along.
 - Tables: `| a | b |` with a `|---|---|` row under it is shown as a table, its columns lined up and its header in bold, with `:---` and `---:` for alignment. Tab and ⇧Tab move between cells, Return adds a row (an empty row ends the table), and Format → Table (⌥⌘T) inserts one. Tables are exported to HTML, PDF and rich text as real tables.
 - Export: File → Export saves the note as Markdown, HTML, PDF or rich text, and Edit → Copy as Rich Text (⌥⌘C) puts it on the clipboard formatted, ready to paste into Mail or Pages. The exported document looks like the note: the same headings, lists, checkboxes, quotes, code blocks, highlights, tags and links.
 - Tags and wiki links: `#tag` is coloured in the text, and `[[Note name]]` reads as a link. Typing `#` suggests tags already used in your notes, typing `[[` suggests note titles. ⌘-click a wiki link to open that note (it is started for you if it does not exist yet), or a tag to see every note with it in the gallery.

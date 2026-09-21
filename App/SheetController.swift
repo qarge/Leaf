@@ -208,6 +208,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.open(url)
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
         }
+        editor.storeImage = { [weak self] data, name, fileExtension in
+            self?.storeImage(data, preferredName: name, fileExtension: fileExtension)
+        }
         editor.openWikiLink = { [weak self] name in Task { await self?.openWikiLink(name) } }
         editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
@@ -588,6 +591,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         await flush()
         editor.textView.isEditable = false
         self.store = store
+        editor.imageFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
             if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
@@ -715,6 +719,20 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.update(await store.summaries(in: folder), selecting: url)
     }
 
+    /// A pasted or dropped picture: saved in the notes folder's `attachments`, written into the note as a
+    /// relative link, so the note and its pictures travel together.
+    private func storeImage(_ data: Data, preferredName: String, fileExtension: String) -> String? {
+        guard let store else { return nil }
+        do {
+            return try Attachments.save(
+                data, preferredName: preferredName, fileExtension: fileExtension, in: store.folder
+            ).relativePath
+        } catch {
+            reportSaveError(error)
+            return nil
+        }
+    }
+
     // MARK: Export
 
     /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points.
@@ -722,7 +740,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         let body = editor.text
         let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
         do {
-            let data = try Export.data(format, body: body, title: title)
+            let data = try Export.data(format, body: body, title: title, baseURL: store?.folder)
             let save = NSSavePanel()
             // The note's own naming rules give a file name safe on every disk; only the extension differs.
             let name = NoteNaming.fileName(
@@ -742,7 +760,9 @@ final class SheetController: NSObject, NSWindowDelegate {
     func copyAsRichText() {
         let body = editor.text
         do {
-            try Export.copyAsRichText(body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"))
+            try Export.copyAsRichText(
+                body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"),
+                baseURL: store?.folder)
         } catch {
             reportExportError(error)
         }

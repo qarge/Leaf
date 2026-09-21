@@ -29,36 +29,40 @@ public enum ExportError: Error {
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {
-    public static func data(_ format: ExportFormat, body: String, title: String) throws -> Data {
+    /// - Parameter baseURL: the note's folder, so pictures stored next to the notes end up in the file.
+    public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {
         switch format {
         case .markdown:
             return Data(body.utf8)
         case .html:
             return Data(MarkdownDocument(body).htmlPage(title: title).utf8)
         case .richText:
-            let text = try attributedText(body: body, title: title)
+            let text = try attributedText(body: body, title: title, baseURL: baseURL)
             guard let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) else {
                 throw ExportError.couldNotRender
             }
             return rtf
         case .pdf:
-            return try pdf(attributedText(body: body, title: title))
+            return try pdf(attributedText(body: body, title: title, baseURL: baseURL))
         }
     }
 
     /// The note as styled text, for the pasteboard and for PDF and RTF.
-    public static func attributedText(body: String, title: String) throws -> NSAttributedString {
-        try NSAttributedString(
-            data: Data(MarkdownDocument(body).htmlPage(title: title).utf8),
-            options: [
-                .documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue,
-            ],
-            documentAttributes: nil)
+    /// - Parameter baseURL: the note's folder, so pictures stored next to the notes are found.
+    public static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
+        var options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
+            .documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue,
+        ]
+        if let baseURL { options[.baseURL] = baseURL }
+        return try NSAttributedString(
+            data: Data(MarkdownDocument(body).htmlPage(title: title).utf8), options: options, documentAttributes: nil)
     }
 
     /// Copies the note to the pasteboard as rich text, with the Markdown as the plain-text fallback.
-    public static func copyAsRichText(body: String, title: String, to pasteboard: NSPasteboard = .general) throws {
-        let text = try attributedText(body: body, title: title)
+    public static func copyAsRichText(
+        body: String, title: String, baseURL: URL? = nil, to pasteboard: NSPasteboard = .general
+    ) throws {
+        let text = try attributedText(body: body, title: title, baseURL: baseURL)
         let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:])
         pasteboard.clearContents()
         pasteboard.setString(body, forType: .string)

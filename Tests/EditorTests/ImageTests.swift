@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Testing
+
+@testable import Editor
+
+@MainActor
+@Suite struct ImageTests {
+    /// A tiny red PNG, written to a temporary folder.
+    private static func pngFolder(named name: String = "pic.png") throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let image = NSImage(size: NSSize(width: 40, height: 20))
+        image.lockFocus()
+        NSColor.red.setFill()
+        NSRect(x: 0, y: 0, width: 40, height: 20).fill()
+        image.unlockFocus()
+        let data = try #require(
+            NSBitmapImageRep(data: image.tiffRepresentation!)?.representation(using: .png, properties: [:]))
+        try data.write(to: folder.appending(path: name))
+        return folder
+    }
+
+    @Test func onlyALineThatHoldsNothingButThePictureShowsIt() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.load("![cat](cat.png)\n  ![cat](cat.png)  \ntext ![cat](cat.png)\n- ![cat](cat.png)")
+        #expect(editor.imageSource(inLineAt: 0) == "cat.png")
+        #expect(editor.imageSource(inLineAt: 1) == "cat.png", "spaces around it are fine")
+        #expect(editor.imageSource(inLineAt: 2) == nil, "text beside it keeps the markup as text")
+        #expect(editor.imageSource(inLineAt: 3) == nil, "a list item is not a picture line")
+    }
+
+    @Test func aPictureNextToTheNotesIsLoadedAndDrawn() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "the file is read off the main thread")
+        var picture: Decorations.Image?
+        for _ in 0..<100 where picture == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            picture = editor.image(for: "pic.png", width: 300)
+        }
+        let shown = try #require(picture, "the picture arrives and is kept")
+        #expect(shown.size.width > 0 && shown.size.height > 0)
+        #expect(shown.size.width <= 300)
+        #expect(editor.image(for: "missing.png", width: 300) == nil)
+        #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
+    }
+
+    @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.load("note ")
+        editor.select(NSRange(location: 5, length: 0))
+        var stored: (name: String, fileExtension: String, bytes: Int)?
+        editor.storeImage = { data, name, fileExtension in
+            stored = (name, fileExtension, data.count)
+            return "attachments/Shot 2.png"
+        }
+        let pasteboard = NSPasteboard(name: .init("LeafImagePasteTests"))
+        pasteboard.clearContents()
+        let image = NSImage(size: NSSize(width: 10, height: 10))
+        image.lockFocus()
+        NSColor.blue.setFill()
+        NSRect(x: 0, y: 0, width: 10, height: 10).fill()
+        image.unlockFocus()
+        pasteboard.setData(image.tiffRepresentation, forType: .tiff)
+
+        #expect(editor.insertImage(from: pasteboard))
+        #expect(editor.text == "note ![](attachments/Shot%202.png)")
+        #expect(stored?.fileExtension == "png", "a copied picture is stored as PNG")
+        #expect((stored?.bytes ?? 0) > 0)
+
+        let empty = NSPasteboard(name: .init("LeafImagePasteTestsEmpty"))
+        empty.clearContents()
+        empty.setString("plain", forType: .string)
+        #expect(!editor.insertImage(from: empty), "text is pasted as text")
+    }
+}

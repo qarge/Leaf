@@ -104,6 +104,17 @@ struct Decorations: Sendable, Equatable {
     var accentColor: CGColor?
     /// "Copy" / "Copied", drawn at the right of an opening code fence.
     var copyLabel: String?
+    /// A picture drawn under the line of an `![alt](file)` that stands on its own.
+    var image: Image?
+
+    /// `CGImage` is immutable, so it is safe to hand to the layout fragment on another thread.
+    struct Image: @unchecked Sendable, Equatable {
+        let image: CGImage
+        /// How large it is drawn, in points.
+        let size: CGSize
+
+        static func == (a: Self, b: Self) -> Bool { a.image === b.image && a.size == b.size }
+    }
 
     struct Checkbox: Sendable, Equatable {
         var offset: Int
@@ -112,7 +123,7 @@ struct Decorations: Sendable, Equatable {
 
     var isEmpty: Bool {
         background == nil && quoteBars == 0 && bulletOffset == nil && checkbox == nil && horizontalRule == nil
-            && copyLabel == nil
+            && copyLabel == nil && image == nil
     }
 }
 
@@ -129,7 +140,7 @@ struct ParagraphStyler {
     ///   - active: the caret is on this line, so its syntax is shown.
     func attributedParagraph(
         _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool,
-        tableColumns: [CGFloat] = []
+        tableColumns: [CGFloat] = [], imageShown: Bool = false
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
@@ -206,7 +217,8 @@ struct ParagraphStyler {
                         .backgroundColor: NSColor.systemTeal.withAlphaComponent(0.12),
                     ], range)
             case .image:
-                add([.foregroundColor: NSColor.secondaryLabelColor], range)
+                // The picture is drawn under the line, so its markup steps aside, as other markup does.
+                add(imageShown ? hidden : [.foregroundColor: NSColor.secondaryLabelColor], range)
             case .listMarker(let ordered):
                 let isTask = info.listItem?.checked != nil
                 if ordered {

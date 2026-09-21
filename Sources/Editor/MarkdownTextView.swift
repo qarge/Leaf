@@ -54,6 +54,24 @@ public final class MarkdownTextView: NSTextView {
         if let onCancel { onCancel() } else { super.cancelOperation(sender) }
     }
 
+    // MARK: Pasting and dropping images
+
+    /// Both ⌘V and a drop come through here. An image is saved next to the notes and written as Markdown;
+    /// anything else is pasted as usual.
+    public override func readSelection(from pasteboard: NSPasteboard) -> Bool {
+        if editor?.insertImage(from: pasteboard) == true { return true }
+        return super.readSelection(from: pasteboard)
+    }
+
+    /// Plain text views do not take images or files on their own.
+    public override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        super.acceptableDragTypes + [.png, .tiff, .fileURL]
+    }
+
+    public override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        [.png, .tiff, .fileURL] + super.readablePasteboardTypes
+    }
+
     // MARK: Pointer
 
     /// Panels float over the text: the outline, the find bar, suggestions. AppKit keeps sending the text view

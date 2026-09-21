@@ -3,6 +3,7 @@
 
 import AppKit
 import MarkdownEngine
+import UniformTypeIdentifiers
 
 /// A live-preview Markdown editor on TextKit 2 (ADR-0003, ADR-0011).
 ///
@@ -29,6 +30,19 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var openWikiLink: (String) -> Void = { _ in }
     /// A ⌘-clicked `#tag`: the app searches the gallery for it.
     public var openTag: (String) -> Void = { _ in }
+
+    /// Where relative image paths point: the note's folder. Pictures are only shown once it is set.
+    public var imageFolder: URL? {
+        didSet {
+            images.removeAll()
+            invalidateDisplay(fullRange)
+        }
+    }
+    /// Stores a pasted or dropped image and answers with the path to write in the note, relative to the notes
+    /// folder. Returning `nil` leaves the paste to the text view.
+    public var storeImage: (_ data: Data, _ preferredName: String, _ fileExtension: String) -> String? = { _, _, _ in
+        nil
+    }
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
     public var emojiShortcodes = true {
@@ -348,6 +362,131 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         invalidateDisplay(range)
     }
 
+    // MARK: Images
+
+    private var images: [String: Decorations.Image] = [:]
+    private var imagesBeingLoaded: Set<String> = []
+
+    /// `CGImage` is immutable, so a background task may hand one back.
+    private struct LoadedImage: @unchecked Sendable {
+        let image: CGImage
+        let pixels: CGSize
+    }
+
+    /// The picture of an `![alt](source)` that stands on a line of its own, once it is loaded. The file is read and
+    /// decoded off the main thread, and the lines showing it are redrawn when it arrives.
+    func image(for source: String, width: CGFloat) -> Decorations.Image? {
+        if let ready = images[source] { return fitted(ready, width: width) }
+        guard !imagesBeingLoaded.contains(source), let url = imageURL(for: source) else { return nil }
+        imagesBeingLoaded.insert(source)
+        Task { [weak self] in
+            let scale = NSScreen.main?.backingScaleFactor ?? 2
+            let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, scale: scale) }.value
+            guard let self else { return }
+            imagesBeingLoaded.remove(source)
+            guard let loaded else { return }
+            images[source] = Decorations.Image(image: loaded.image, size: loaded.pixels)
+            redrawLines(showing: source)
+        }
+        return nil
+    }
+
+    /// Scaled to the text width, never enlarged, and never taller than the sheet is likely to be.
+    private func fitted(_ picture: Decorations.Image, width: CGFloat) -> Decorations.Image {
+        let available = max(40, width)
+        var size = picture.size
+        if size.width > available { size = CGSize(width: available, height: size.height * available / size.width) }
+        let maxHeight: CGFloat = 520
+        if size.height > maxHeight { size = CGSize(width: size.width * maxHeight / size.height, height: maxHeight) }
+        return Decorations.Image(
+            image: picture.image, size: CGSize(width: size.width.rounded(), height: size.height.rounded()))
+    }
+
+    private func imageURL(for source: String) -> URL? {
+        if let url = URL(string: source), url.scheme == "file" { return url }
+        guard !source.contains("://") else { return nil }  // pictures from the web are not fetched
+        let path = source.removingPercentEncoding ?? source
+        if path.hasPrefix("/") { return URL(filePath: path) }
+        return imageFolder?.appending(path: path)
+    }
+
+    private nonisolated static func load(_ url: URL, scale: CGFloat) -> LoadedImage? {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+            let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(
+                source, 0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 2_000,
+                ] as CFDictionary)
+        else { return nil }
+        return LoadedImage(
+            image: image,
+            pixels: CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale))
+    }
+
+    private func redrawLines(showing source: String) {
+        for index in 0..<document.lineCount where imageSource(inLineAt: index) == source {
+            let line = document.line(at: index)
+            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        }
+        flushInvalidation()
+    }
+
+    /// The file of an image that stands alone on a line, with nothing else but spaces around it.
+    func imageSource(inLineAt index: Int) -> String? {
+        let line = document.line(at: index)
+        guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
+        let spans = document.spans(inLineAt: index)
+        guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }),
+            case .image(let source) = image.kind
+        else { return nil }
+        // Everything outside the image markup has to be blank for the picture to take the line.
+        let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }
+        let covered = markup.reduce(into: IndexSet()) {
+            $0.insert(integersIn: $1.range.lowerBound..<$1.range.upperBound)
+        }
+        let text = storage.mutableString.substring(with: line.range) as NSString
+        for offset in 0..<text.length where !covered.contains(offset) {
+            if !CharacterSet.whitespaces.contains(Unicode.Scalar(text.character(at: offset)) ?? " ") { return nil }
+        }
+        return source
+    }
+
+    /// Saves an image from the pasteboard next to the notes and writes its Markdown. Answers `false` when there
+    /// is no image on it, so the text view pastes as usual.
+    func insertImage(from pasteboard: NSPasteboard) -> Bool {
+        guard textView.isEditable, let found = Self.imageData(on: pasteboard),
+            let path = storeImage(found.data, found.name, found.fileExtension)
+        else { return false }
+        let markdown = "![\(found.name)](\(path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path))"
+        return run { _, selection in
+            TextEdit(
+                range: selection, replacement: markdown,
+                selection: NSRange(location: selection.location + (markdown as NSString).length, length: 0))
+        }
+    }
+
+    /// An image file on the pasteboard, or raw image data (a screenshot, a copied picture).
+    static func imageData(on pasteboard: NSPasteboard) -> (data: Data, name: String, fileExtension: String)? {
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
+            let url = urls.first(where: {
+                NSImage.imageTypes.contains(UTType(filenameExtension: $0.pathExtension)?.identifier ?? "")
+            }),
+            let data = try? Data(contentsOf: url)
+        {
+            return (data, url.deletingPathExtension().lastPathComponent, url.pathExtension.lowercased())
+        }
+        for type in [NSPasteboard.PasteboardType.png, .tiff] {
+            guard let data = pasteboard.data(forType: type) else { continue }
+            if type == .png { return (data, "", "png") }
+            guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else { continue }
+            return (png, "", "png")
+        }
+        return nil
+    }
+
     // MARK: Tables
 
     /// Column widths of the table a line belongs to, measured once per table and kept until the text changes.
@@ -403,7 +542,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
             paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
-            tableColumns: tableColumns(forLineAt: line.index))
+            tableColumns: tableColumns(forLineAt: line.index),
+            imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil)
         highlightMatches(in: styled, paragraph: range)
         return NSTextParagraph(attributedString: styled)
     }
@@ -430,10 +570,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
         let start = contentStorage.offset(from: contentStorage.documentRange.location, to: range.location)
         let line = document.line(at: document.lineIndex(containing: start))
-        let decorations = styler.decorations(
+        var decorations = styler.decorations(
             line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
             appearance: textView.effectiveAppearance,
             copyLabel: currentCopyLabel(forLineAt: line.index))
+        if let source = imageSource(inLineAt: line.index) {
+            decorations.image = image(
+                for: source, width: textView.textContainer.map { $0.size.width - $0.lineFragmentPadding * 2 } ?? 400)
+        }
         guard !decorations.isEmpty else { return NSTextLayoutFragment(textElement: textElement, range: range) }
         return DecoratedLayoutFragment(
             textElement: textElement, range: range, decorations: decorations, quoteIndent: style.quoteIndent)

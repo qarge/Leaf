@@ -41,6 +41,7 @@ extension KeyboardShortcuts.Name {
     static let formatStrikethrough = Self("formatStrikethrough", initial: .init(.x, modifiers: [.command, .shift]))
     static let formatHighlight = Self("formatHighlight", initial: .init(.h, modifiers: [.command, .shift]))
     static let formatLink = Self("formatLink", initial: .init(.k, modifiers: [.command]))
+    static let copyRichText = Self("copyRichText", initial: .init(.c, modifiers: [.command, .option]))
 
     static let global: [(name: Self, title: LocalizedStringKey)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
@@ -57,7 +58,7 @@ extension KeyboardShortcuts.Name {
     static let writing: [(name: Self, title: LocalizedStringKey)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
         (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.sheetSource, "Show Markdown Source"),
-        (.sheetEmoji, "Emoji & Symbols"),
+        (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy as rich text"),
     ]
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
@@ -311,6 +312,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.searchGallery() }
     }
 
+    @objc private func exportNote(_ sender: NSMenuItem) {
+        guard let format = (sender.representedObject as? String).flatMap(ExportFormat.init(rawValue:)) else { return }
+        sheet.exportNote(as: format)
+    }
+
+    @objc private func copyAsRichText() {
+        sheet.copyAsRichText()
+    }
+
     @objc private func showSettings() {
         sheet.showSettings()
     }
@@ -375,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(.separator())
         editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        add(String(localized: "Copy as Rich Text"), #selector(copyAsRichText), .copyRichText, to: editMenu)
         editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(
             withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
@@ -426,6 +437,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withTitle: String(localized: "Move Note to Trash"), action: #selector(trashNote), keyEquivalent: ""
         )
         .target = self
+        fileMenu.addItem(.separator())
+        let exportMenu = NSMenu(title: String(localized: "Export"))
+        for (title, tag) in [
+            (String(localized: "Markdown…"), ExportFormat.markdown), (String(localized: "HTML…"), .html),
+            (String(localized: "PDF…"), .pdf), (String(localized: "Rich Text…"), .richText),
+        ] {
+            let item = exportMenu.addItem(withTitle: title, action: #selector(exportNote), keyEquivalent: "")
+            item.target = self
+            item.representedObject = tag.rawValue
+        }
+        let export = fileMenu.addItem(withTitle: String(localized: "Export"), action: nil, keyEquivalent: "")
+        export.submenu = exportMenu
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
         add(String(localized: "Keyboard Shortcuts"), #selector(showShortcuts), .sheetShortcuts, to: helpMenu)

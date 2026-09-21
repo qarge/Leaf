@@ -52,7 +52,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [ ] GFM tables with visual editing, images stored next to the note
 - [ ] Downloadable and custom fonts
 - [x] Trash and merging of external edits (version history was dropped at the owner's request)
-- [ ] Export to Markdown, HTML, PDF and RTF
+- [x] Export to Markdown, HTML, PDF and RTF, and copying a note as rich text
 - [x] Tags and wiki links (with find and replace with regular expressions, and the word count)
 - [x] Outline panel for jumping between headings _(idea from a review of similar apps)_
 

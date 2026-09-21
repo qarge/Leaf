@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Export: File → Export saves the note as Markdown, HTML, PDF or rich text, and Edit → Copy as Rich Text (⌥⌘C) puts it on the clipboard formatted, ready to paste into Mail or Pages. The exported document looks like the note: the same headings, lists, checkboxes, quotes, code blocks, highlights, tags and links.
 - Tags and wiki links: `#tag` is coloured in the text, and `[[Note name]]` reads as a link. Typing `#` suggests tags already used in your notes, typing `[[` suggests note titles. ⌘-click a wiki link to open that note (it is started for you if it does not exist yet), or a tag to see every note with it in the gallery.
 - Find and replace inside a note: the ⌘F bar has a replace row (one match or all) and a `.*` switch for regular expressions, where `$1` stands for a captured group.
 - Outline: ⇧⌘O (or the outline button over a note) lists the note's headings; a click jumps to one. It also shows the note's length: words, characters and reading time. The word count sits in the toolbar while you write.

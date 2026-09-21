@@ -75,6 +75,13 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 
 **Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms.
 
+## Export (MarkdownEngine, Editor)
+
+- `MarkdownDocument.htmlPage(title:)` renders the note as a standalone HTML page, `htmlBody` just its markup. Blocks come from the line facts and inline markup from each line's spans, so an export shows what the editor shows: headings, lists (including task checkboxes), quotes and callouts, fenced code with its language, highlights, links, images, tags and wiki links (as `Name.md`). Markers (`#`, `**`, `>`, `- [x]`) are spans, and the renderer drops them, so nothing has to be re-parsed.
+- Deviations, both from the line-based parser: a list item is one line (a wrapped continuation line becomes a `<br>`), and a blank line closes lists and quotes.
+- `Export` (Editor) turns that into files: Markdown is the body as written, HTML the page, and PDF and RTF go through `NSAttributedString(data:options:)` on the HTML. PDF is paginated by `NSPrintOperation` printing an off-screen `NSTextView` to a temporary file. `copyAsRichText` puts RTF plus the Markdown as plain text on the pasteboard.
+- The app saves through an `NSSavePanel` (File → Export), which needs Leaf active, like the folder picker in Settings.
+
 ## Live-preview editor (Editor)
 
 - **Fonts.** `EditorStyle` holds the text face (`EditorFont`: system, rounded, serif, monospaced — all system designs via `NSFontDescriptor.withDesign`, so no font files are bundled) and the size. Setting `MarkdownEditor.style` restyles the loaded text; code blocks stay monospaced. The editor draws no background, so the sheet shows through.

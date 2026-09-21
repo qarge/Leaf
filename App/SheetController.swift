@@ -707,6 +707,48 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.update(await store.summaries(in: folder), selecting: url)
     }
 
+    // MARK: Export
+
+    /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points.
+    func exportNote(as format: ExportFormat) {
+        let body = editor.text
+        let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
+        do {
+            let data = try Export.data(format, body: body, title: title)
+            let save = NSSavePanel()
+            // The note's own naming rules give a file name safe on every disk; only the extension differs.
+            let name = NoteNaming.fileName(
+                title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
+            save.nameFieldStringValue = "\((name as NSString).deletingPathExtension).\(format.fileExtension)"
+            save.canCreateDirectories = true
+            save.message = String(localized: "Where to save the note")
+            NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
+            guard save.runModal() == .OK, let url = save.url else { return }
+            try data.write(to: url, options: .atomic)
+        } catch {
+            reportExportError(error)
+        }
+    }
+
+    /// Edit → Copy as Rich Text: the note formatted, with the Markdown as the plain-text fallback.
+    func copyAsRichText() {
+        let body = editor.text
+        do {
+            try Export.copyAsRichText(body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"))
+        } catch {
+            reportExportError(error)
+        }
+    }
+
+    private func reportExportError(_ error: any Error) {
+        Log.app.error("Export failed: \(error.localizedDescription, privacy: .public)")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not export the note")
+        alert.informativeText = error.localizedDescription
+        alert.beginSheetModal(for: panel)
+    }
+
     // MARK: Archive
 
     /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet

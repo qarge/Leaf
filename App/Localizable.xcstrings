@@ -341,6 +341,26 @@
         }
       }
     },
+    "Copy as Rich Text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать как форматированный текст"
+          }
+        }
+      }
+    },
+    "Copy as rich text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать как форматированный текст"
+          }
+        }
+      }
+    },
     "Could not change the login item: %@": {
       "localizations": {
         "ru": {
@@ -531,6 +551,16 @@
         }
       }
     },
+    "Export": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт"
+          }
+        }
+      }
+    },
     "File": {
       "localizations": {
         "ru": {
@@ -657,6 +687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сетка"
+          }
+        }
+      }
+    },
+    "HTML…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTML…"
           }
         }
       }
@@ -841,6 +881,16 @@
         }
       }
     },
+    "Leaf could not export the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог экспортировать заметку"
+          }
+        }
+      }
+    },
     "Leaf could not open the note": {
       "localizations": {
         "ru": {
@@ -937,6 +987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройте под себя"
+          }
+        }
+      }
+    },
+    "Markdown…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown…"
           }
         }
       }
@@ -1161,6 +1221,16 @@
         }
       }
     },
+    "PDF…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF…"
+          }
+        }
+      }
+    },
     "Paste": {
       "localizations": {
         "ru": {
@@ -1307,6 +1377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заменить на"
+          }
+        }
+      }
+    },
+    "Rich Text…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Форматированный текст…"
           }
         }
       }
@@ -1797,6 +1877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Где появляется"
+          }
+        }
+      }
+    },
+    "Where to save the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Куда сохранить заметку"
           }
         }
       }

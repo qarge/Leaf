@@ -958,21 +958,22 @@ final class SheetController: NSObject, NSWindowDelegate {
         let saved = try await store.save(note)
         if self.note?.id == saved.id {
             self.note = saved
-            if saved.body != sent { showMerged(saved, sent: note) }
+            if saved.body != sent { await showMerged(saved, sent: note) }
         }
         rememberCurrentNote()
         isShowingSaveError = false
     }
 
     /// The save merged in a change made outside Leaf: show it, keeping whatever was typed while the save ran.
-    private func showMerged(_ saved: Note, sent: Note) {
+    private func showMerged(_ saved: Note, sent: Note) async {
         let merged = saved.body
         let current = editor.text
         guard let text = current == sent.body ? merged : TextMerge.merge(base: sent.body, ours: current, theirs: merged)
         else {
             // Typed into the very lines that changed outside, in the moment the save took. Taking what was sent as
             // the base again makes the next save see the merged file as an outside change and keep it as a copy.
-            Task { await store?.setBase(sent) }
+            // Awaited here, inside the save, so the next save cannot run before the base is reset.
+            await store?.setBase(sent)
             return
         }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)

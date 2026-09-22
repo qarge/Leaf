@@ -36,6 +36,14 @@ struct FindMatchesTests {
 }
 
 struct FindPatternTests {
+    /// Audit ED-4: Replace All replaces exactly what was found and counted, never the empty matches of `a*`.
+    @Test func replaceAllSkipsEmptyMatchesLikeFindDoes() {
+        let pattern = FindMatches.Pattern("a*", isRegularExpression: true)
+        #expect(pattern.ranges(in: "baaac").count == 1)
+        #expect(pattern.replacingAll("X", in: "baaac") == "bXc")
+        #expect(FindMatches.Pattern("(o)", isRegularExpression: true).replacingAll("[$1]", in: "foo") == "f[o][o]")
+    }
+
     @Test func regularExpressionsFindAndReplaceWithGroups() {
         let text = "Call 2026-09-20, then 2026-10-01."
         let pattern = FindMatches.Pattern("(\\d{4})-(\\d{2})-(\\d{2})", isRegularExpression: true)

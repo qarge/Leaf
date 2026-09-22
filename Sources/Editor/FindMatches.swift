@@ -52,9 +52,16 @@ public enum FindMatches {
         public func replacingAll(_ replacement: String, in text: String) -> String {
             guard !isBroken else { return text }
             if let regularExpression {
-                return regularExpression.stringByReplacingMatches(
-                    in: text, range: NSRange(location: 0, length: (text as NSString).length),
-                    withTemplate: replacement)
+                // The same matches Find counts: empty ones (from `a*`, `^`) are skipped, as in `ranges(in:)`.
+                let result = NSMutableString(string: text)
+                let matches = regularExpression.matches(
+                    in: text, range: NSRange(location: 0, length: (text as NSString).length))
+                for match in matches.reversed() where match.range.length > 0 {
+                    let filled = regularExpression.replacementString(
+                        for: match, in: text, offset: 0, template: replacement)
+                    result.replaceCharacters(in: match.range, with: filled)
+                }
+                return result as String
             }
             let result = NSMutableString(string: text)
             for range in ranges(in: text).reversed() { result.replaceCharacters(in: range, with: replacement) }

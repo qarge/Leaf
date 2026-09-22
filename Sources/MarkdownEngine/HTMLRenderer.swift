@@ -11,6 +11,7 @@ extension MarkdownDocument {
         <html>
         <head>
         <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
         <title>\(HTML.escape(title))</title>
         <style>
         \(HTML.style)
@@ -237,30 +238,51 @@ enum HTML {
         case .code: return "<code>\(content)</code>"
         case .link(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
         case .url(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
-        case .image(let source): return "<img src=\"\(url(source))\" alt=\"\(content)\">"
+        case .image(let source):
+            // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
+            return "<img src=\"\(url(source))\" alt=\"\(content.replacing(/<[^>]*>/, with: ""))\">"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name): return "<a class=\"wiki\" href=\"\(url(name + ".md"))\">\(content)</a>"
         case .heading, .codeBlock, .codeToken: return content
         }
     }
 
+    /// Escapes by Unicode scalar, not by Character: a quote followed by a combining mark is one Character, and
+    /// escaping Characters would let it close an attribute in the exported page (audit ED-1).
     static func escape(_ text: String) -> String {
-        var out = ""
-        out.reserveCapacity(text.count)
-        for character in text {
-            switch character {
-            case "&": out += "&amp;"
-            case "<": out += "&lt;"
-            case ">": out += "&gt;"
-            case "\"": out += "&quot;"
-            default: out.append(character)
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "&": out.append(contentsOf: "&amp;".unicodeScalars)
+            case "<": out.append(contentsOf: "&lt;".unicodeScalars)
+            case ">": out.append(contentsOf: "&gt;".unicodeScalars)
+            case "\"": out.append(contentsOf: "&quot;".unicodeScalars)
+            case "'": out.append(contentsOf: "&#39;".unicodeScalars)
+            default: out.append(scalar)
             }
         }
-        return out
+        return String(out)
+    }
+
+    /// Schemes an exported link or picture may use. Anything else — `javascript:`, `data:`, `vbscript:` — would
+    /// run in the browser that opens the page, so it becomes a dead link (audit ED-2).
+    private static let allowedSchemes: Set<String> = ["http", "https", "mailto", "file", "ftp"]
+
+    static func isAllowed(_ destination: String) -> Bool {
+        // Browsers ignore whitespace and control characters inside a scheme ("java\tscript:"), so the check does too.
+        let squeezed = destination.unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }
+        let text = String(String.UnicodeScalarView(squeezed))
+        guard let colon = text.firstIndex(of: ":") else { return true }  // no scheme: a relative path
+        let scheme = text[..<colon]
+        guard let first = scheme.first, first.isASCII, first.isLetter,
+            scheme.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) })
+        else { return true }  // "a/b:c" and the like: the colon is not a scheme's
+        return allowedSchemes.contains(scheme.lowercased())
     }
 
     /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.
     private static func url(_ destination: String) -> String {
-        escape(destination.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? destination)
+        guard isAllowed(destination) else { return "#" }
+        return escape(destination.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? destination)
     }
 }

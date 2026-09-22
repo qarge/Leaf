@@ -634,7 +634,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard renaming, let store, var note, FileManager.default.fileExists(atPath: note.url.path) else { return }
         note.body = editor.text
         do {
-            self.note = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
+            let renamed = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
+            // Another note may have been opened while the file was renamed; it stays the one in view.
+            guard self.note?.id == renamed.id else { return }
+            self.note = renamed
             rememberCurrentNote()
         } catch {
             Log.app.error("Rename failed: \(error.localizedDescription, privacy: .public)")
@@ -702,7 +705,13 @@ final class SheetController: NSObject, NSWindowDelegate {
                 await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
                 guard var current = note, !hasUnsavedChanges else { return }
                 current.body = editor.text
-                note = try await store.setPinned(!summary.pinned, for: current)
+                let pinned = try await store.setPinned(!summary.pinned, for: current)
+                if note?.id == pinned.id {
+                    note = pinned
+                    // Pinning saves, and a save can merge in a change made elsewhere: show it, or the next save
+                    // would write the editor's older text over it.
+                    if pinned.body != current.body { await showMerged(pinned, sent: current) }
+                }
             } else {
                 _ = try await store.setPinned(!summary.pinned, for: try await store.open(summary.url))
             }

@@ -283,6 +283,8 @@ enum HTML {
     /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.
     private static func url(_ destination: String) -> String {
         guard isAllowed(destination) else { return "#" }
-        return escape(destination.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? destination)
+        // `%` stays: a destination written as `A%20B.png` is already encoded, and encoding it again breaks it.
+        let allowed = CharacterSet.urlFragmentAllowed.union(CharacterSet(charactersIn: "%"))
+        return escape(destination.addingPercentEncoding(withAllowedCharacters: allowed) ?? destination)
     }
 }

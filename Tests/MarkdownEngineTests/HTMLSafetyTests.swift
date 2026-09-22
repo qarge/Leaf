@@ -47,6 +47,13 @@ import Testing
         #expect(html("[a](notes/Other.md)").contains("href=\"notes/Other.md\""))
     }
 
+    /// Audit ED-5: pasted pictures are written as `attachments/Image%202026….png`; the export must keep `%20`.
+    @Test func percentEscapesAreKeptAsWritten() {
+        #expect(html("![a](attachments/A%20B.png)").contains("src=\"attachments/A%20B.png\""))
+        #expect(html("[q](https://x.example/?q=a%20b)").contains("href=\"https://x.example/?q=a%20b\""))
+        #expect(html("[[Other note]]").contains("href=\"Other%20note.md\""), "spaces are still encoded")
+    }
+
     @Test func thePageForbidsScripts() {
         #expect(MarkdownDocument("text").htmlPage(title: "t").contains("Content-Security-Policy"))
     }

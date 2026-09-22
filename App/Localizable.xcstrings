@@ -901,6 +901,16 @@
         }
       }
     },
+    "Leaf could not restore unsaved text yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf пока не смог восстановить несохранённый текст"
+          }
+        }
+      }
+    },
     "Leaf could not save your note": {
       "localizations": {
         "ru": {
@@ -1607,6 +1617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "При прошлом завершении Leaf часть текста не успела сохраниться — теперь она восстановлена. Если заметка за это время изменилась, ваш текст сохранён отдельной заметкой с пометкой «conflict»."
+          }
+        }
+      }
+    },
+    "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст, который не успел сохраниться при прошлом выходе, не удалось записать обратно: папка заметок недоступна для чтения или записи. Текст в сохранности, Leaf попробует снова при следующем запуске."
           }
         }
       }

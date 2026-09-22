@@ -57,9 +57,39 @@ import os
         try Data("theirs".utf8).write(to: note.url)
         failing.withLock { $0 = true }
 
-        await #expect(throws: (any Error).self) { try await store.recoverPendingSaves() }
+        let outcomes = try await store.recoverPendingSaves()
+        #expect(outcomes.count == 1)
+        guard case .notRecovered = outcomes.first else { return #expect(Bool(false), "\(outcomes)") }
         #expect(try String(contentsOf: note.url, encoding: .utf8) == "theirs")
-        #expect(FileManager.default.fileExists(atPath: await store.journalURL(for: note.id).path), "the entry waits")
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
+    /// Audit DS-3: one entry that cannot be recovered must not stop the others, nor be written over later.
+    @Test func aFailedRecoveryEntryIsKeptAndTheOthersStillRecover() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var stuck = try await store.createNote(untitledPrefix: "Untitled")
+        stuck.body = "first"
+        stuck = try await store.save(stuck)
+        let other = folder.notes.appending(path: "Other.md")
+        try await store.writeJournal(.init(id: stuck.id, url: stuck.url, text: "journaled", base: nil))
+        try await store.writeJournal(.init(id: UUID(), url: other, text: "other text", base: nil))
+        try Data("theirs".utf8).write(to: stuck.url)
+        failing.withLock { $0 = true }  // the stuck note's file cannot be read; Other.md does not exist yet
+
+        let outcomes = try await store.recoverPendingSaves()
+        #expect(outcomes.contains(.restored(other)), "the other entry is recovered")
+        #expect(try String(contentsOf: other, encoding: .utf8) == "other text")
+
+        stuck.body = "typed after launch"
+        await #expect(throws: (any Error).self) { try await store.save(stuck) }  // journals the new text
+        let texts = try journaledTexts()
+        #expect(texts.contains { $0.contains("journaled") }, "the unrecovered text is not written over")
+        #expect(texts.contains { $0.contains("typed after launch") })
+    }
+
+    private func journaledTexts() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(at: folder.recovery, includingPropertiesForKeys: nil)
+            .map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }
     }
 
     // MARK: Basics

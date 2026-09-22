@@ -35,6 +35,9 @@ public enum RecoveryOutcome: Sendable, Equatable {
     case restored(URL)
     /// The note file changed elsewhere, so the journaled text was saved as a separate copy.
     case savedAsConflictCopy(URL)
+    /// The text could not be written back this time (the folder is not reachable, the file cannot be read). The
+    /// entry is kept, under a name later saves never write to, and tried again at the next launch.
+    case notRecovered(URL)
 }
 
 /// Reads and writes notes as Markdown files without ever losing text. See docs/adr/0005-storage.md.
@@ -384,23 +387,36 @@ public actor NoteStore {
             guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)) else {
                 continue
             }
-            let data = Data(entry.text.utf8)
-            let disk = try existingData(at: entry.url)
-            if disk == data {
-                outcomes.append(.alreadySaved(entry.url))
-            } else if disk == nil || (entry.base != nil && entry.base == disk.map({ SHA256.hash(data: $0).hex })) {
-                try coordinatedWrite(entry.url) { try Self.safeWrite(data, to: $0) }
-                outcomes.append(.restored(entry.url))
-            } else {
-                var text = NoteText(parsing: entry.text)
-                text["id"] = UUID().uuidString
-                let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
-                try coordinatedWrite(copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
-                outcomes.append(.savedAsConflictCopy(copy))
+            do {
+                let outcome = try recover(entry)
+                try? FileManager.default.removeItem(at: file)  // if it stays, the next launch finds it already saved
+                outcomes.append(outcome)
+            } catch {
+                // Kept for the next launch under a name no later save writes to, so it is never overwritten.
+                let parked = recoveryFolder.appending(
+                    path: "\(entry.id.uuidString)-unrecovered-\(UUID().uuidString).json")
+                if file.lastPathComponent == journalURL(for: entry.id).lastPathComponent {
+                    try? FileManager.default.moveItem(at: file, to: parked)
+                }
+                outcomes.append(.notRecovered(entry.url))
             }
-            try FileManager.default.removeItem(at: file)
         }
         return outcomes
+    }
+
+    private func recover(_ entry: RecoveryEntry) throws -> RecoveryOutcome {
+        let data = Data(entry.text.utf8)
+        let disk = try existingData(at: entry.url)
+        if disk == data { return .alreadySaved(entry.url) }
+        if disk == nil || (entry.base != nil && entry.base == disk.map({ SHA256.hash(data: $0).hex })) {
+            try coordinatedWrite(entry.url) { try Self.safeWrite(data, to: $0) }
+            return .restored(entry.url)
+        }
+        var text = NoteText(parsing: entry.text)
+        text["id"] = UUID().uuidString
+        let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
+        try coordinatedWrite(copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
+        return .savedAsConflictCopy(copy)
     }
 
     struct RecoveryEntry: Codable {

@@ -596,7 +596,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.imageFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
-            if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
+            if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {
+                showRecoveryFailedAlert()
+            } else if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
                 showRecoveryAlert()
             }
         } catch {
@@ -1031,6 +1033,18 @@ final class SheetController: NSObject, NSWindowDelegate {
                 error.localizedDescription
             }
         alert.beginSheetModal(for: panel)
+    }
+
+    private func showRecoveryFailedAlert() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not restore unsaved text yet")
+        alert.informativeText = String(
+            localized:
+                "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
+        )
+        NSApp.activate()
+        alert.runModal()
     }
 
     private func showRecoveryAlert() {

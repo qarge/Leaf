@@ -985,12 +985,14 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
-        if autosaver.hasUnsavedChanges {
-            await flush()  // the save merges the outside change, or keeps it as a conflict copy
+        // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
+        // copy. Loading the file into the editor meanwhile would lose what that save has not written yet.
+        if !autosaver.isIdle {
+            await flush()
             return
         }
         guard let reloaded = try? await store.reloadIfChanged(note), self.note?.id == reloaded.id else { return }
-        if autosaver.hasUnsavedChanges {  // the user typed while we were reading: merge on save instead
+        if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return
         }

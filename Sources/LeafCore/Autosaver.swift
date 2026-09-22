@@ -20,6 +20,11 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         }
     }
 
+    /// No unsaved text and no save still running. `hasUnsavedChanges` turns false as soon as a save takes the
+    /// text, so it alone does not say the file is written: check this before loading anything into the editor.
+    public var isIdle: Bool { !hasUnsavedChanges && savesRunning == 0 }
+    private var savesRunning = 0
+
     /// Called with the error of every failed save attempt.
     public var onError: ((any Error) -> Void)?
 
@@ -83,6 +88,8 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
             try await save()
         }
         inFlight = task
+        savesRunning += 1
+        defer { savesRunning -= 1 }
         do {
             try await task.value
         } catch {

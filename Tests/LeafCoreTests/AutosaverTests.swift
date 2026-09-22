@@ -14,6 +14,9 @@ import Testing
         var saves = 0
         var failuresLeft = 0
         var errors = 0
+        /// While set, a save waits here until the test lets it finish.
+        var holdSaves = false
+        var held: CheckedContinuation<Void, Never>?
     }
 
     let clock = TestClock()
@@ -22,6 +25,7 @@ import Testing
     func makeAutosaver() -> Autosaver<TestClock> {
         let counter = counter
         let autosaver = Autosaver(clock: clock) {
+            if counter.holdSaves { await withCheckedContinuation { counter.held = $0 } }
             if counter.failuresLeft > 0 {
                 counter.failuresLeft -= 1
                 throw SaveFailed()
@@ -57,6 +61,24 @@ import Testing
         await settle()
         #expect(counter.saves == 1)
         #expect(autosaver.hasUnsavedChanges)
+    }
+
+    /// Audit DS-1: "no unsaved changes" is not "nothing being saved". The app must not load an outside change
+    /// into the editor while a save of the editor's text is still running.
+    @Test func aRunningSaveIsNotIdle() async throws {
+        let autosaver = makeAutosaver()
+        #expect(autosaver.isIdle)
+        counter.holdSaves = true
+        autosaver.noteChanged()
+        clock.advance(by: .milliseconds(300))
+        #expect(await eventually { counter.held != nil })
+        #expect(!autosaver.hasUnsavedChanges, "the text is handed to the save…")
+        #expect(!autosaver.isIdle, "…but the save has not finished")
+
+        counter.holdSaves = false
+        counter.held?.resume()
+        #expect(await eventually { autosaver.isIdle })
+        #expect(counter.saves == 1)
     }
 
     @Test func flushSavesImmediatelyAndOnlyWhenNeeded() async throws {

@@ -236,6 +236,14 @@ import Testing
         #expect(editor.text.hasSuffix("next"))
     }
 
+    /// Audit ED-8: widths measured for the previous note's table must not shape a table in the next one.
+    @Test func loadingANoteForgetsTheTableWidthsOfThePreviousOne() {
+        editor.load("| a | b |\n|---|---|\n| 1 | 2 |")
+        #expect(editor.tableColumns(forLineAt: 0).count == 2)
+        editor.load("| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |")
+        #expect(editor.tableColumns(forLineAt: 0).count == 3)
+    }
+
     @Test func jumpingToAHeadingPutsItAtTheTopOfTheView() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

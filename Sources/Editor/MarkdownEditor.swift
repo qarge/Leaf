@@ -227,6 +227,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Replaces the whole text, clears undo and puts the caret at `selection` (default: the end).
     public func load(_ text: String, selection: NSRange? = nil) {
+        // What was measured or clicked in the previous text means nothing in this one.
+        tableWidths.removeAll()
+        copiedFence = nil
         isLoading = true
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))

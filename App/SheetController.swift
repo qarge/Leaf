@@ -166,8 +166,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         show(editor.scrollView, withToolbar: true)
         applyAppearanceSettings()
         editor.onTextChange = { [weak self] in
-            self?.autosaver.noteChanged()
-            self?.scheduleStats()
+            guard let self else { return }
+            autosaver.noteChanged()
+            scheduleStats()
+            if find.isVisible { (find.current, find.total) = editor.findProgress }  // the matches moved with the text
         }
         editor.onCancel = { [weak self] in  // Esc closes the outline first, then hides the sheet
             guard let self else { return }

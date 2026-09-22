@@ -81,6 +81,44 @@ struct EditorFindTests {
         #expect(editor.findProgress == (0, 0))
     }
 
+    /// Audit ED-3 / CP-1: matches must follow the text, or Replace edits the wrong characters or crashes.
+    @Test func matchesFollowEditsMadeAfterFinding() {
+        editor.load("foo bar foo")
+        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))
+        #expect(editor.find("foo") == 2)
+        editor.textView.insertText("xyz ", replacementRange: NSRange(location: 0, length: 0))
+        #expect(editor.replaceCurrentMatch(with: "Q"))
+        #expect(editor.text.contains("Q bar") || editor.text.hasSuffix("bar Q"), "a real match was replaced")
+        #expect(editor.text.hasPrefix("xyz "), "the typed text is untouched")
+        #expect(!editor.text.contains("Qo"), "never a range shifted by the edit")
+
+        editor.textView.selectAll(nil)
+        editor.textView.insertText("x", replacementRange: editor.textView.selectedRange())
+        #expect(!editor.replaceCurrentMatch(with: "Q"), "nothing left to replace, and no crash")
+        #expect(editor.text == "x")
+    }
+
+    @Test func loadingAnotherNoteForgetsTheMatches() {
+        editor.load("cat cat cat")
+        #expect(editor.find("cat") == 3)
+        editor.load("a")
+        #expect(editor.findProgress == (0, 0))
+        #expect(!editor.replaceCurrentMatch(with: "dog"))
+        #expect(editor.text == "a")
+    }
+
+    @Test func replacingAfterUndoFindsTheMatchesAgain() {
+        editor.load("cat cat cat")
+        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))
+        editor.find("cat")
+        #expect(editor.replaceCurrentMatch(with: "tiger"))
+        RunLoop.current.run(until: Date())
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == "cat cat cat")
+        #expect(editor.replaceCurrentMatch(with: "tiger"))
+        #expect(["tiger cat cat", "cat tiger cat", "cat cat tiger"].contains(editor.text))
+    }
+
     @Test func replacingOneMatchAndThenAllOfThem() {
         editor.load("one two\nTWO three two")
         editor.textView.setSelectedRange(NSRange(location: 0, length: 0))

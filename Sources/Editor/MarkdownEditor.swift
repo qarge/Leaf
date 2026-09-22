@@ -131,6 +131,16 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return matches.count
     }
 
+    /// Finds the matches again after the text changed, so a range always points at a match in the current text.
+    /// The selection is left alone: this runs while the text storage is still processing the edit.
+    private func refreshMatches(near location: Int) {
+        guard !pattern.query.isEmpty else { return }
+        let hadMatches = !matches.isEmpty
+        matches = pattern.ranges(in: storage.string)
+        currentMatch = matches.isEmpty ? nil : FindMatches.index(nearest: location, in: matches)
+        if hadMatches || !matches.isEmpty { invalidateDisplay(fullRange) }
+    }
+
     /// Whether the query was meant as a regular expression but could not be understood.
     public var findPatternIsBroken: Bool { pattern.isBroken }
 
@@ -138,7 +148,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// - Returns: whether something was replaced.
     @discardableResult
     public func replaceCurrentMatch(with replacement: String) -> Bool {
-        guard let index = currentMatch, matches.indices.contains(index) else { return false }
+        guard let index = currentMatch, matches.indices.contains(index), NSMaxRange(matches[index]) <= storage.length
+        else { return false }
         let range = matches[index]
         let text = pattern.replacement(replacement, for: range, in: self.text)
         textView.breakUndoCoalescing()  // each replacement is its own undo step
@@ -181,6 +192,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     public func clearFind() {
+        pattern = FindMatches.Pattern("", isRegularExpression: false)
         matches = []
         currentMatch = nil
         invalidateDisplay(fullRange)
@@ -221,6 +233,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         isLoading = false
         pendingInvalidation = nil
         revealed = []
+        refreshMatches(near: 0)  // the matches of the previous text mean nothing in this one
         let length = storage.length
         textView.setSelectedRange(selection.map { clamped($0) } ?? NSRange(location: length, length: 0))
         textView.scrollRangeToVisible(textView.selectedRange())
@@ -257,6 +270,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
         copiedFence = nil
         tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
+        refreshMatches(near: editedRange.location)
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
         let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)

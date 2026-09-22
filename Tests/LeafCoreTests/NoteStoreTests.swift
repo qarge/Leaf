@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
@@ -13,6 +14,52 @@ import Testing
     init() throws {
         folder = try TemporaryFolder()
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+    }
+
+    // MARK: Unreadable files (audit DS-2)
+
+    /// A store whose reads of note files fail while `failing` is set, like an I/O error or an iCloud file that
+    /// cannot download.
+    private static func storeWithFlakyReads(_ folder: TemporaryFolder) -> (NoteStore, OSAllocatedUnfairLock<Bool>) {
+        let failing = OSAllocatedUnfairLock(initialState: false)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery) { [failing] url in
+            if failing.withLock({ $0 }) { throw CocoaError(.fileReadUnknown) }
+            return try Data(contentsOf: url)
+        }
+        return (store, failing)
+    }
+
+    @Test func aFileThatCannotBeReadIsNeverWrittenOver() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "mine"
+        note = try await store.save(note)
+        try Data("theirs".utf8).write(to: note.url)  // a newer version from another Mac…
+        failing.withLock { $0 = true }  // …that cannot be read right now
+
+        note.body = "mine, edited"
+        await #expect(throws: (any Error).self) { try await store.save(note) }
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "theirs", "the version we never saw is kept")
+        let journal = try Data(contentsOf: await store.journalURL(for: note.id))
+        #expect(String(decoding: journal, as: UTF8.self).contains("mine, edited"), "and our text is in the journal")
+
+        failing.withLock { $0 = false }
+        note = try await store.save(note)  // once it reads again, the usual conflict handling runs
+        #expect(try folder.markdownFiles().count == 2, "the other version is kept as a conflict copy")
+    }
+
+    @Test func recoveryDoesNotWriteOverAFileItCannotRead() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        try Data("theirs".utf8).write(to: note.url)
+        failing.withLock { $0 = true }
+
+        await #expect(throws: (any Error).self) { try await store.recoverPendingSaves() }
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "theirs")
+        #expect(FileManager.default.fileExists(atPath: await store.journalURL(for: note.id).path), "the entry waits")
     }
 
     // MARK: Basics

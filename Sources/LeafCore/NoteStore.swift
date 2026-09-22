@@ -62,10 +62,22 @@ public actor NoteStore {
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
 
+    /// Reads a note file before it is written over. Tests replace it to make a read fail.
+    let readFile: @Sendable (URL) throws -> Data
+
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
+        self.init(folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder) {
+            try Data(contentsOf: $0)
+        }
+    }
+
+    init(
+        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, readFile: @escaping @Sendable (URL) throws -> Data
+    ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
+        self.readFile = readFile
     }
 
     // MARK: Notes
@@ -130,7 +142,7 @@ public actor NoteStore {
         let ancestor = baseTexts[note.id]
         var written = data
         try coordinatedWrite(note.url) { url in
-            if let disk = try? Data(contentsOf: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
+            if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
                 if let ancestor, let theirs = String(validating: disk, as: UTF8.self),
                     let merged = TextMerge.merge(base: ancestor, ours: note.text.text, theirs: theirs)
                 {
@@ -373,7 +385,7 @@ public actor NoteStore {
                 continue
             }
             let data = Data(entry.text.utf8)
-            let disk = try? Data(contentsOf: entry.url)
+            let disk = try existingData(at: entry.url)
             if disk == data {
                 outcomes.append(.alreadySaved(entry.url))
             } else if disk == nil || (entry.base != nil && entry.base == disk.map({ SHA256.hash(data: $0).hex })) {
@@ -409,6 +421,18 @@ public actor NoteStore {
     }
 
     // MARK: File primitives
+
+    /// The file's bytes, or `nil` when there is no file. A file that is there but cannot be read (an I/O error, an
+    /// iCloud file that cannot download) throws: taking it for a missing file would write over a version we never
+    /// saw. The journal keeps our text, and the next save tries again.
+    private func existingData(at url: URL) throws -> Data? {
+        do {
+            return try readFile(url)
+        } catch {
+            if !FileManager.default.fileExists(atPath: url.path) { return nil }
+            throw error
+        }
+    }
 
     private static func writeConflictCopy(_ data: Data, of url: URL) throws {
         var copy = data

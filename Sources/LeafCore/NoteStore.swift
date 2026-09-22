@@ -206,8 +206,33 @@ public actor NoteStore {
         try FileManager.default.createDirectory(at: trashFolder, withIntermediateDirectories: true)
         let target = NoteNaming.availableURL(for: url.lastPathComponent, in: trashFolder)
         try coordinatedMove(url, to: target)
+        Self.stampTrashDate(on: target)
         if let id = urls.first(where: { Self.isSameFile($0.value, url) })?.key { urls[id] = target }
         return target
+    }
+
+    /// The extended attribute that records when a note went into the trash. The file's own dates are left alone,
+    /// so a note put back keeps its modification date.
+    static let trashStampAttribute = "io.github.qarge.Leaf.trashed"
+
+    private static func stampTrashDate(on url: URL, now: Date = Date()) {
+        let value = String(now.timeIntervalSince1970)
+        _ = value.withCString { pointer in
+            setxattr(url.path, trashStampAttribute, pointer, strlen(pointer), 0, 0)
+        }
+    }
+
+    static func trashStamp(of url: URL) -> Date? {
+        var buffer = [CChar](repeating: 0, count: 64)
+        let length = getxattr(url.path, trashStampAttribute, &buffer, buffer.count - 1, 0, 0)
+        guard length > 0, let seconds = Double(String(cString: buffer)) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    /// When a file went into the trash: our stamp, else the date it arrived in the folder, else — on volumes that
+    /// keep neither — its modification date.
+    static func trashedDate(stamp: Date?, added: Date?, modified: Date?) -> Date? {
+        stamp ?? added ?? modified
     }
 
     /// Puts a note from the trash back into the notes folder, named after its title.
@@ -236,8 +261,11 @@ public actor NoteStore {
         var deleted = 0
         for url in Self.noteFiles(in: trashFolder, prefetching: keys) {
             let values = try? url.resourceValues(forKeys: Set(keys))
-            // The date the file arrived in the trash; the modification date on volumes that do not keep it.
-            guard let trashed = values?.addedToDirectoryDate ?? values?.contentModificationDate, trashed < date
+            guard
+                let trashed = Self.trashedDate(
+                    stamp: Self.trashStamp(of: url), added: values?.addedToDirectoryDate,
+                    modified: values?.contentModificationDate),
+                trashed < date
             else { continue }
             try deleteForever(url)
             deleted += 1

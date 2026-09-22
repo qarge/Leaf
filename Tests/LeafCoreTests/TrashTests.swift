@@ -34,6 +34,26 @@ import Testing
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Old plan"])
     }
 
+    /// Audit DS-7: some volumes (network shares, some external disks) keep no "added to folder" date, and the
+    /// modification date of an old note would make it look trashed long ago. The trash date is stamped on the file.
+    @Test func theTrashDateIsStampedWhenANoteIsTrashed() async throws {
+        let note = try await savedNote("an old note")
+        let old = Date(timeIntervalSinceNow: -40 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: note.url.path)
+        let start = Date(timeIntervalSinceNow: -1)
+        let trashed = try await store.moveToTrash(note.url)
+
+        let stamp = try #require(NoteStore.trashStamp(of: trashed), "the date is stamped")
+        #expect(stamp >= start)
+        #expect(NoteStore.trashedDate(stamp: stamp, added: nil, modified: old) == stamp, "the stamp wins")
+        #expect(
+            NoteStore.trashedDate(stamp: nil, added: nil, modified: old) == old,
+            "files trashed before stay as they were")
+        let modified = try FileManager.default.attributesOfItem(atPath: trashed.path)[.modificationDate] as? Date
+        #expect(modified.map { abs($0.timeIntervalSince(old)) < 1 } == true, "the note's own date is untouched")
+        #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400)) == 0)
+    }
+
     @Test func putBackReturnsTheNoteUnderItsTitle() async throws {
         let trashed = try await store.moveToTrash(try await savedNote("Old plan\nsteps").url)
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")

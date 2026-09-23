@@ -408,7 +408,14 @@ private struct NoteItem: ViewModifier {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("noteTile")
             .accessibilityLabel(Text(verbatim: note.title))
-            .accessibilityValue(Text(verbatim: note.preview))
+            // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
+            .accessibilityValue(
+                note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
+            )
+            .accessibilityAction {  // VoiceOver's press, which a tap gesture alone does not answer
+                model.selection = note.url
+                model.openSelection()
+            }
     }
 }
 

@@ -1425,6 +1425,16 @@
         }
       }
     },
+    "Pinned": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закреплена"
+          }
+        }
+      }
+    },
     "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.": {
       "localizations": {
         "ru": {

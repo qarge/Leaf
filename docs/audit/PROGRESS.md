@@ -1,5 +1,5 @@
 # Audit progress
 
 - Branch `audit/opus-5.5`, baseline tag `pre-audit-baseline`. Statuses live in `AUDIT-2026-09-22.md`.
-- Done: all critical and high findings; medium ED-8, ED-4, ED-5, ED-6, ED-7, ED-9, DS-8, CP-3, CP-4, CP-5, CP-6, AP-1, AP-2, QA-5, CI-1. All medium findings are closed; low: DS-10.
-- Next: low findings: CP-7, CP-8, CP-9, CP-12, CP-13, CP-15, CP-16, W-1, W-2, SEC-4, SEC-5, AP-4…
+- Done: all critical and high findings; medium ED-8, ED-4, ED-5, ED-6, ED-7, ED-9, DS-8, CP-3, CP-4, CP-5, CP-6, AP-1, AP-2, QA-5, CI-1. All medium findings are closed; low: DS-10, CP-7.
+- Next: low findings: CP-8, CP-9, CP-12, CP-13, CP-15, CP-16, W-1, W-2, SEC-4, SEC-5, AP-4…

@@ -40,7 +40,16 @@ jobs:
         run: swift test
 
       - name: Generate Xcode project
-        run: brew install xcodegen && xcodegen generate
+        # A pinned XcodeGen with a checked archive, so a new release cannot change the project under us.
+        env:
+          XCODEGEN_VERSION: "2.46.0"
+          XCODEGEN_SHA256: "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Build and run app and UI tests
         run: xcodebuild -scheme Leaf -destination 'platform=macOS' test

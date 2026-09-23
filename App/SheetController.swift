@@ -319,10 +319,10 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Counts words a moment after typing stops, off the main thread.
     private func scheduleStats(after delay: Duration = .milliseconds(400)) {
         statsTask?.cancel()
-        let text = editor.text
         statsTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
+            // The text is copied once typing pauses, not on every keystroke (audit CP-16).
+            guard !Task.isCancelled, let text = self?.editor.text else { return }
             let stats = await Task.detached { TextStats(text) }.value
             guard !Task.isCancelled else { return }
             self?.noteInfo.stats = stats

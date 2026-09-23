@@ -42,8 +42,9 @@ public final class MarkdownTextView: NSTextView {
     /// shortcut keeps deleting upwards.
     public override func deleteToBeginningOfLine(_ sender: Any?) {
         let selection = selectedRange()
+        // Reads one character of the storage; `string` would copy the whole text.
         if selection.length == 0, selection.location > 0,
-            "\n\r".utf16.contains((string as NSString).character(at: selection.location - 1))
+            "\n\r".utf16.contains(textStorage!.mutableString.character(at: selection.location - 1))
         {
             return deleteBackward(sender)
         }

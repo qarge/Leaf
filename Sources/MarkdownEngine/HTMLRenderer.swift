@@ -5,7 +5,9 @@ import Foundation
 
 extension MarkdownDocument {
     /// The note as a standalone HTML page: the same document the editor shows, with a small stylesheet.
-    public func htmlPage(title: String) -> String {
+    /// - Parameter webImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which
+    ///   makes PDF and rich text, downloads pictures on the main thread and can block for a minute.
+    public func htmlPage(title: String, webImages: Bool = true) -> String {
         """
         <!DOCTYPE html>
         <html>
@@ -18,7 +20,7 @@ extension MarkdownDocument {
         </style>
         </head>
         <body>
-        \(htmlBody)</body>
+        \(HTML.body(of: self, webImages: webImages))</body>
         </html>
         """
     }
@@ -52,7 +54,7 @@ enum HTML {
         }
         """
 
-    static func body(of document: MarkdownDocument) -> String {
+    static func body(of document: MarkdownDocument, webImages: Bool = true) -> String {
         var out = ""
         var quotes = 0  // open <blockquote> elements
         var lists: [(indent: Int, ordered: Bool)] = []
@@ -129,7 +131,7 @@ enum HTML {
                     let inside = spans.filter {
                         $0.range.location >= cell.location && NSMaxRange($0.range) <= NSMaxRange(cell)
                     }
-                    let content = render(inside[...], in: cell, of: line, text: text)
+                    let content = render(inside[...], in: cell, of: line, text: text, webImages: webImages)
                     out += "<\(tag)\(Self.style(of: info.alignments, at: column))>\(content)</\(tag)>"
                 }
                 out += "</tr>\n"
@@ -143,10 +145,10 @@ enum HTML {
             case .heading(let level):
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)
-                out += "<h\(level)>\(inline(spans, of: line, in: text))</h\(level)>\n"
+                out += "<h\(level)>\(inline(spans, of: line, in: text, webImages: webImages))</h\(level)>\n"
             case .paragraph:
                 setQuotes(info.quoteDepth, callout: info.callout)
-                let content = inline(spans, of: line, in: text)
+                let content = inline(spans, of: line, in: text, webImages: webImages)
                 if let item = info.listItem {
                     closeLists(downTo: item.indent)
                     if lists.last?.indent != item.indent {
@@ -194,15 +196,18 @@ enum HTML {
     }
 
     /// One line's inline markup. Syntax and the markers of blocks are dropped, so only the text is left.
-    private static func inline(_ spans: [Span], of line: MarkdownDocument.Line, in text: NSString) -> String {
+    private static func inline(
+        _ spans: [Span], of line: MarkdownDocument.Line, in text: NSString, webImages: Bool
+    ) -> String {
         let relative = NSRange(location: 0, length: line.range.length)
-        let html = render(spans[...], in: relative, of: line, text: text)
+        let html = render(spans[...], in: relative, of: line, text: text, webImages: webImages)
         return html.trimmingCharacters(in: .whitespaces)
     }
 
     /// Spans come sorted by location, longer first, so a span is followed by the spans inside it.
     private static func render(
-        _ spans: ArraySlice<Span>, in range: NSRange, of line: MarkdownDocument.Line, text: NSString
+        _ spans: ArraySlice<Span>, in range: NSRange, of line: MarkdownDocument.Line, text: NSString,
+        webImages: Bool
     ) -> String {
         func plain(_ from: Int, _ to: Int) -> String {
             guard to > from else { return "" }
@@ -220,14 +225,16 @@ enum HTML {
             var next = index + 1
             while next < spans.endIndex, NSMaxRange(spans[next].range) <= NSMaxRange(span.range) { next += 1 }
             out += plain(cursor, span.range.location)
-            out += wrap(span, content: render(spans[(index + 1)..<next], in: span.range, of: line, text: text))
+            let content = render(
+                spans[(index + 1)..<next], in: span.range, of: line, text: text, webImages: webImages)
+            out += wrap(span, content: content, webImages: webImages)
             cursor = NSMaxRange(span.range)
             index = next
         }
         return out + plain(cursor, NSMaxRange(range))
     }
 
-    private static func wrap(_ span: Span, content: String) -> String {
+    private static func wrap(_ span: Span, content: String, webImages: Bool) -> String {
         switch span.kind {
         case .syntax, .listMarker, .taskMarker, .quoteMarker, .calloutMarker, .fence, .thematicBreak, .tableRule:
             return ""  // markup, not text
@@ -240,7 +247,9 @@ enum HTML {
         case .url(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
         case .image(let source):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
-            return "<img src=\"\(url(source))\" alt=\"\(content.replacing(/<[^>]*>/, with: ""))\">"
+            let alt = content.replacing(/<[^>]*>/, with: "")
+            if !webImages, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
+            return "<img src=\"\(url(source))\" alt=\"\(alt)\">"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name): return "<a class=\"wiki\" href=\"\(url(name + ".md"))\">\(content)</a>"
         case .heading, .codeBlock, .codeToken: return content
@@ -267,6 +276,11 @@ enum HTML {
     /// Schemes an exported link or picture may use. Anything else — `javascript:`, `data:`, `vbscript:` — would
     /// run in the browser that opens the page, so it becomes a dead link (audit ED-2).
     private static let allowedSchemes: Set<String> = ["http", "https", "mailto", "file", "ftp"]
+
+    private static func isWeb(_ source: String) -> Bool {
+        guard let scheme = URL(string: source)?.scheme?.lowercased() else { return false }
+        return scheme != "file"
+    }
 
     static func isAllowed(_ destination: String) -> Bool {
         // Browsers ignore whitespace and control characters inside a scheme ("java\tscript:"), so the check does too.

@@ -47,6 +47,17 @@ import Testing
         #expect(pdf.count > 1_000)
     }
 
+    /// Audit ED-6: a picture on the web must not stall PDF or rich-text export (it waited a minute, then failed).
+    @Test func webPicturesDoNotStallRichTextOrPDF() throws {
+        let body = "# Note\n\n![remote](http://10.255.255.1/never.png)\n\nafter"
+        let clock = ContinuousClock()
+        var text: NSAttributedString?
+        let elapsed = try clock.measure { text = try Export.attributedText(body: body, title: "Note") }
+        #expect(elapsed < .seconds(3), "took \(elapsed)")
+        #expect(text?.string.contains("remote") == true, "the picture is kept as a link")
+        #expect(text?.string.contains("after") == true)
+    }
+
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {
         let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
         try Export.copyAsRichText(body: Self.note, title: "Trip ideas", to: pasteboard)

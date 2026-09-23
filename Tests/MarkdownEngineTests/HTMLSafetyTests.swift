@@ -54,6 +54,19 @@ import Testing
         #expect(html("[[Other note]]").contains("href=\"Other%20note.md\""), "spaces are still encoded")
     }
 
+    /// Audit ED-6: AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures
+    /// they become links to them.
+    @Test func webPicturesCanBeLeftOutAsLinks() {
+        let note = "![logo](https://example.com/logo.png)\n\n![local](attachments/a.png)"
+        let offline = MarkdownDocument(note).htmlPage(title: "t", webImages: false)
+        #expect(!offline.contains("<img src=\"https:"), "\(offline)")
+        #expect(offline.contains("<a href=\"https://example.com/logo.png\">logo</a>"))
+        #expect(offline.contains("<img src=\"attachments/a.png\""), "pictures beside the notes stay")
+        #expect(
+            MarkdownDocument(note).htmlPage(title: "t").contains("<img src=\"https:"), "a page for a browser keeps them"
+        )
+    }
+
     @Test func thePageForbidsScripts() {
         #expect(MarkdownDocument("text").htmlPage(title: "t").contains("Content-Security-Policy"))
     }

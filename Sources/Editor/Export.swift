@@ -55,7 +55,9 @@ public enum Export {
         ]
         if let baseURL { options[.baseURL] = baseURL }
         return try NSAttributedString(
-            data: Data(MarkdownDocument(body).htmlPage(title: title).utf8), options: options, documentAttributes: nil)
+            // No web pictures: the import would download them on the main thread (audit ED-6).
+            data: Data(MarkdownDocument(body).htmlPage(title: title, webImages: false).utf8), options: options,
+            documentAttributes: nil)
     }
 
     /// Copies the note to the pasteboard as rich text, with the Markdown as the plain-text fallback.

@@ -990,10 +990,17 @@ final class SheetController: NSObject, NSWindowDelegate {
         return NSRange(location: location, length: 0)
     }
 
+    /// Called after every save; it writes only when something changed, because each write makes the app apply all
+    /// its appearance settings again (UserDefaults.didChangeNotification, audit CP-15).
     private func rememberCurrentNote() {
         guard let note else { return }
-        Preferences.store.set(note.id.uuidString, forKey: Preferences.lastNoteID)
-        Preferences.store.set(note.url.path, forKey: Preferences.lastNotePath)
+        let store = Preferences.store
+        if store.string(forKey: Preferences.lastNoteID) != note.id.uuidString {
+            store.set(note.id.uuidString, forKey: Preferences.lastNoteID)
+        }
+        if store.string(forKey: Preferences.lastNotePath) != note.url.path {
+            store.set(note.url.path, forKey: Preferences.lastNotePath)
+        }
     }
 
     private func saveCurrentText() async throws {

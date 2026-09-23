@@ -263,7 +263,7 @@ Entries left in the journal are replayed:
 - The show time is logged with an `OSSignposter` interval named `ShowSheet`.
 - The app never activates, so the panel forwards unhandled key equivalents (⌘C, ⌘V, ⌘Z, …) to the main menu itself.
 - Global shortcuts use KeyboardShortcuts (Carbon `RegisterEventHotKey`, which needs no Accessibility permission). They can be changed in Settings.
-- The shortcuts inside the sheet (⌘N, ⌘O, ⌘P, ⌘F, ⌘E, ⌘/) are `KeyboardShortcuts.Name`s too, bound to their menu items with `setShortcut(for:)`, so Settings can change them. They never become global: KeyboardShortcuts registers a hotkey only for names with handlers, and these have none.
+- The shortcuts inside the sheet — every menu command, listed as `KeyboardShortcuts.Name.inSheet`, `.writing` and `.finding` in `App/AppDelegate.swift` — are `KeyboardShortcuts.Name`s too, bound to their menu items with `setShortcut(for:)`, so Settings can change them. They never become global: KeyboardShortcuts registers a hotkey only for names with handlers, and these have none.
 - Other sheet settings: where it appears (where it was left, or centred on the screen with the pointer), hiding on a click outside and after opening a link or Finder, line spacing, spell checking, emoji shortcodes, how long notes stay in the trash, and the archive folder (`NoteStore(archiveFolder:)`).
   - Show or Hide Sheet: ⌥Space. What it opens is a setting: the last note (default), all notes, a new note or search.
   - New Note: ⌃⌥N. Not ⌃N: that moves down a line in every macOS text field, and a global shortcut would take it away.

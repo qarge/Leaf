@@ -130,6 +130,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false)
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.title = "Leaf"  // not shown; VoiceOver and the Window menu name the sheet by it
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true

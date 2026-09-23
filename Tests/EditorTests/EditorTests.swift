@@ -254,6 +254,15 @@ import Testing
         #expect(editor.tableColumns(forLineAt: 0).isEmpty)
     }
 
+    /// Audit ED-10: hidden markup takes no room on screen, so it does not widen a column either.
+    @Test func hiddenMarkupDoesNotWidenAColumn() {
+        editor.load("| **a** | b |\n|---|---|\n| x | y |")
+        let marked = editor.tableColumns(forLineAt: 0)
+        editor.load("| a | b |\n|---|---|\n| x | y |")
+        let plain = editor.tableColumns(forLineAt: 0)
+        #expect(marked == plain)
+    }
+
     @Test func jumpingToAHeadingPutsItAtTheTopOfTheView() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

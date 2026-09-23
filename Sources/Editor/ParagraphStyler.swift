@@ -169,7 +169,7 @@ struct ParagraphStyler {
             if table.row == .header { addTrait(.boldFontMask, range: whole, in: result) }
             if !active, !tableColumns.isEmpty {
                 quoteIndent += layOutCells(
-                    of: table, columns: tableColumns, lineLength: lineLength, in: result, add: add)
+                    of: table, columns: tableColumns, spans: spans, lineLength: lineLength, in: result, add: add)
             }
         default:
             break
@@ -306,8 +306,23 @@ struct ParagraphStyler {
     /// Lines the cells of a table row up in columns. Everything outside the cells (the pipes and the spaces
     /// around them) is hidden, and the space each column needs is added as kerning on the last hidden character
     /// before the cell, so the text itself is never touched. Returns the indent of the first cell.
+    /// The text of a cell as it shows: without the markup that is hidden off the caret line (`**`, backticks),
+    /// which takes no room on screen and must not widen its column (audit ED-10).
+    static func visibleText(of cell: NSRange, in line: NSString, spans: [Span]) -> String {
+        var hidden = IndexSet()
+        for span in spans where span.kind == .syntax {
+            let overlap = NSIntersectionRange(span.range, cell)
+            if overlap.length > 0 { hidden.insert(integersIn: overlap.location..<NSMaxRange(overlap)) }
+        }
+        guard !hidden.isEmpty else { return line.substring(with: cell) }
+        var shown = IndexSet(integersIn: cell.location..<NSMaxRange(cell))
+        shown.subtract(hidden)
+        return shown.rangeView.map { line.substring(with: NSRange(location: $0.lowerBound, length: $0.count)) }
+            .joined()
+    }
+
     private func layOutCells(
-        of table: TableInfo, columns: [CGFloat], lineLength: Int, in result: NSMutableAttributedString,
+        of table: TableInfo, columns: [CGFloat], spans: [Span], lineLength: Int, in result: NSMutableAttributedString,
         add: ([NSAttributedString.Key: Any], NSRange) -> Void
     ) -> CGFloat {
         guard table.row != .delimiter else { return 0 }
@@ -318,8 +333,9 @@ struct ParagraphStyler {
         var pending: CGFloat = 0  // space owed after the previous cell
         var gapStart = 0
         for (column, cell) in table.cells.enumerated() where column < columns.count {
-            let text = (result.string as NSString).substring(
-                with: NSIntersectionRange(cell, NSRange(location: 0, length: lineLength)))
+            let text = Self.visibleText(
+                of: NSIntersectionRange(cell, NSRange(location: 0, length: lineLength)), in: result.string as NSString,
+                spans: spans)
             let width = (text as NSString).size(withAttributes: [.font: font]).width
             let free = max(0, columns[column] - width)
             let leading: CGFloat =

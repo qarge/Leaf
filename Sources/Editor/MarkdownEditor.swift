@@ -570,9 +570,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         while row < document.lineCount, case .table(let rowInfo) = document.line(at: row).info.block {
             let line = document.line(at: row)
             let font = rowInfo.row == .header ? bold : style.baseFont
+            let lineText = text.substring(with: line.range) as NSString
+            let spans = document.spans(inLineAt: row)
             for (column, cell) in rowInfo.cells.enumerated() where column < widths.count {
-                let cellText = text.substring(
-                    with: NSRange(location: line.range.location + cell.location, length: cell.length))
+                let cellText = ParagraphStyler.visibleText(of: cell, in: lineText, spans: spans)
                 widths[column] = max(widths[column], (cellText as NSString).size(withAttributes: [.font: font]).width)
             }
             row += 1

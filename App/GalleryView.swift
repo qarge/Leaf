@@ -25,18 +25,27 @@ final class GalleryModel {
         case emptyTrash
     }
 
-    var notes: [NoteSummary] = []
+    var notes: [NoteSummary] = [] {
+        didSet { resort() }
+    }
     var source = Source.notes
     var confirmation: Confirmation?
     /// ⌘F in the gallery: a query that narrows the notes to those containing every word of it.
-    var isSearching = false
-    var query = ""
+    var isSearching = false {
+        didSet { resort() }
+    }
+    var query = "" {
+        didSet { resort() }
+    }
     var searchFocusRequest = 0
     var selection: URL?
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
     {
-        didSet { Preferences.store.set(sortOrder.rawValue, forKey: "gallerySortOrder") }
+        didSet {
+            Preferences.store.set(sortOrder.rawValue, forKey: "gallerySortOrder")
+            resort()
+        }
     }
     var layout = Layout(rawValue: Preferences.store.string(forKey: "galleryLayout") ?? "") ?? .grid {
         didSet { Preferences.store.set(layout.rawValue, forKey: "galleryLayout") }
@@ -59,9 +68,14 @@ final class GalleryModel {
     @ObservationIgnored var onDeleteForever: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
 
-    var sortedNotes: [NoteSummary] {
+    /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
+    /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
+    /// text (audit CP-5).
+    private(set) var sortedNotes: [NoteSummary] = []
+
+    private func resort() {
         let shown = isSearching && !query.isEmpty ? notes.filter { $0.matches(query) } : notes
-        return sortOrder.sorted(shown)
+        sortedNotes = sortOrder.sorted(shown)
     }
 
     /// Shows the search field, or closes it and shows every note again.

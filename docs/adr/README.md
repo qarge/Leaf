@@ -9,7 +9,7 @@ Each file records one significant decision: its context, the decision, and its c
 | [0003](0003-editor-text-engine.md) | NSTextView on TextKit 2, gated by a spike | Accepted (spike passed, refined by 0011) |
 | [0004](0004-markdown-parser.md) | Own incremental Markdown parser | Accepted |
 | [0005](0005-storage.md) | Plain `.md` files, frontmatter, journaled safe saves | Accepted |
-| [0006](0006-search.md) | System SQLite FTS5, no GRDB | Accepted |
+| [0006](0006-search.md) | System SQLite FTS5, no GRDB | Superseded (2026-09-19: search reads the note files) |
 | [0007](0007-global-hotkeys.md) | KeyboardShortcuts for global hotkeys | Accepted |
 | [0008](0008-sheet-window.md) | Non-activating NSPanel sheet | Accepted |
 | [0009](0009-distribution.md) | GitHub Releases, ad-hoc builds until a Developer ID exists | Accepted |

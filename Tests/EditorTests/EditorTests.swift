@@ -244,6 +244,16 @@ import Testing
         #expect(editor.tableColumns(forLineAt: 0).count == 3)
     }
 
+    /// Audit CP-9: widths are kept for every row, and every row of a table shares them.
+    @Test func everyRowOfATableSharesItsColumnWidths() {
+        editor.load("text\n| a | bbbbbbbb |\n|---|---|\n| 1 | 2 |\n| 333333 | 4 |\n\n| x |\n|---|")
+        let widths = editor.tableColumns(forLineAt: 4)
+        #expect(widths.count == 2)
+        for row in 1...4 { #expect(editor.tableColumns(forLineAt: row) == widths) }
+        #expect(editor.tableColumns(forLineAt: 6).count == 1, "the next table has its own")
+        #expect(editor.tableColumns(forLineAt: 0).isEmpty)
+    }
+
     @Test func jumpingToAHeadingPutsItAtTheTopOfTheView() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

@@ -548,9 +548,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// The widths the cells of this row are laid out in, or nothing when the line is not part of a table.
     func tableColumns(forLineAt index: Int) -> [CGFloat] {
         guard case .table(let info) = document.line(at: index).info.block else { return [] }
+        if let cached = tableWidths[index] { return cached }  // every row is cached, so no walk up (audit CP-9)
         var first = index
         while first > 0, case .table = document.line(at: first - 1).info.block { first -= 1 }
-        if let cached = tableWidths[first] { return cached }
         let text = storage.mutableString
         let bold = NSFontManager.shared.convert(style.baseFont, toHaveTrait: .boldFontMask)
         var widths = [CGFloat](repeating: 0, count: info.alignments.count)
@@ -566,7 +566,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             row += 1
         }
         let padded = widths.map { $0 + style.fontSize * 1.4 }
-        tableWidths[first] = padded
+        for measured in first..<row { tableWidths[measured] = padded }
         return padded
     }
 

@@ -69,6 +69,20 @@ public enum FindMatches {
         }
     }
 
+    /// The indices of the sorted, non-overlapping `matches` that overlap `range`, found by binary search, so a
+    /// paragraph laid out while a one-letter query has thousands of matches costs a few steps (audit CP-8).
+    static func indices(overlapping range: NSRange, in matches: [NSRange]) -> Range<Int> {
+        var low = 0
+        var high = matches.count
+        while low < high {  // the first match that ends after the range starts
+            let middle = (low + high) / 2
+            if NSMaxRange(matches[middle]) <= range.location { low = middle + 1 } else { high = middle }
+        }
+        var end = low
+        while end < matches.count, matches[end].location < NSMaxRange(range) { end += 1 }
+        return low..<end
+    }
+
     /// Every place `query` occurs in `text`, in order. An empty query matches nothing.
     public static func ranges(of query: String, in text: String) -> [NSRange] {
         guard !query.isEmpty else { return [] }

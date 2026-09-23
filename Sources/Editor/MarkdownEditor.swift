@@ -183,7 +183,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func goToMatch(step: Int) {
         guard let current = currentMatch else { return }
         currentMatch = FindMatches.index(current, steppedBy: step, count: matches.count)
-        showCurrentMatch()
+        // Only the two matches that change colour are redrawn, not the whole text (audit CP-8).
+        showCurrentMatch(
+            redrawing: [current, currentMatch].compactMap { $0 }.filter(matches.indices.contains).map {
+                matches[$0]
+            })
     }
 
     /// Which match is shown, counting from 1, and how many there are, for the find bar.
@@ -198,12 +202,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         invalidateDisplay(fullRange)
     }
 
-    private func showCurrentMatch() {
+    /// - Parameter redrawing: the ranges whose look changed; the whole text when the matches themselves changed.
+    private func showCurrentMatch(redrawing: [NSRange]? = nil) {
         if let index = currentMatch, matches.indices.contains(index) {
             textView.setSelectedRange(matches[index])
             textView.scrollRangeToVisible(matches[index])
         }
-        invalidateDisplay(fullRange)
+        for range in redrawing ?? [fullRange] { invalidateDisplay(range) }
     }
 
     /// Re-applies the base font to the stored text and redraws everything.
@@ -586,8 +591,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Paints the find matches that fall inside this paragraph; the one in view stands out.
     private func highlightMatches(in styled: NSMutableAttributedString, paragraph: NSRange) {
-        for (index, match) in matches.enumerated() {
-            let overlap = NSIntersectionRange(match, paragraph)
+        for index in FindMatches.indices(overlapping: paragraph, in: matches) {
+            let overlap = NSIntersectionRange(matches[index], paragraph)
             guard overlap.length > 0 else { continue }
             let color: NSColor = index == currentMatch ? .systemOrange : .systemYellow
             styled.addAttribute(

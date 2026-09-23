@@ -36,6 +36,21 @@ struct FindMatchesTests {
 }
 
 struct FindPatternTests {
+    /// Audit CP-8: a paragraph looks up its matches by binary search instead of walking all of them.
+    @Test func matchesOverlappingAParagraphAreFoundBySearching() {
+        let matches = [
+            NSRange(location: 0, length: 3), NSRange(location: 10, length: 3), NSRange(location: 20, length: 5),
+        ]
+        #expect(FindMatches.indices(overlapping: NSRange(location: 0, length: 5), in: matches) == 0..<1)
+        #expect(FindMatches.indices(overlapping: NSRange(location: 11, length: 12), in: matches) == 1..<3)
+        #expect(FindMatches.indices(overlapping: NSRange(location: 4, length: 5), in: matches).isEmpty)
+        #expect(
+            FindMatches.indices(overlapping: NSRange(location: 25, length: 5), in: matches).isEmpty,
+            "touching is not overlapping")
+        #expect(FindMatches.indices(overlapping: NSRange(location: 0, length: 100), in: matches) == 0..<3)
+        #expect(FindMatches.indices(overlapping: NSRange(location: 3, length: 0), in: []).isEmpty)
+    }
+
     /// Audit ED-4: Replace All replaces exactly what was found and counted, never the empty matches of `a*`.
     @Test func replaceAllSkipsEmptyMatchesLikeFindDoes() {
         let pattern = FindMatches.Pattern("a*", isRegularExpression: true)

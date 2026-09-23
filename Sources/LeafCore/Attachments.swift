@@ -22,7 +22,7 @@ public enum Attachments {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name(from: preferredName, now: now)
         let url = free(base: base, fileExtension: fileExtension, in: folder)
-        try data.write(to: url, options: .atomic)
+        try NoteStore.safeWrite(data, to: url)  // fsynced, like notes: a note never points at a half-written picture
         return (url, "\(folderName)/\(url.lastPathComponent)")
     }
 
@@ -32,7 +32,8 @@ public enum Attachments {
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
         if name.isEmpty { name = "Image \(stamp(now))" }
-        return String(name.prefix(80))
+        // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
+        return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
     }
 
     private static func stamp(_ date: Date) -> String {

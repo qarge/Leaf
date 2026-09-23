@@ -86,7 +86,7 @@ public enum NoteNaming {
         return formatter.string(from: date)
     }
 
-    private static func truncated(_ name: String, toBytes limit: Int) -> String {
+    static func truncated(_ name: String, toBytes limit: Int) -> String {
         guard name.utf8.count > limit else { return name }
         var result = ""
         for character in name {  // whole characters, so emoji and combining marks are never split

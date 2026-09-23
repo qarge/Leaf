@@ -44,3 +44,12 @@ jobs:
 
       - name: Build and run app and UI tests
         run: xcodebuild -scheme Leaf -destination 'platform=macOS' test
+
+      - name: Release build is universal (arm64 and x86_64)
+        run: |
+          xcodebuild -scheme Leaf -destination 'generic/platform=macOS' -configuration Release \
+            -derivedDataPath build/release build
+          archs=$(lipo -archs build/release/Build/Products/Release/Leaf.app/Contents/MacOS/Leaf)
+          echo "Architectures: $archs"
+          case "$archs" in *arm64*) ;; *) echo "arm64 missing"; exit 1 ;; esac
+          case "$archs" in *x86_64*) ;; *) echo "x86_64 missing"; exit 1 ;; esac

@@ -232,6 +232,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         images = images.filter { text.contains($0.key) }
+        failedImages.removeAll()
         isLoading = true
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))
@@ -384,7 +385,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     // MARK: Images
 
     private var images: [String: Decorations.Image] = [:]
-    private var imagesBeingLoaded: Set<String> = []
+    private(set) var imagesBeingLoaded: Set<String> = []
+    /// Sources that could not be read or decoded; tried again only when a note is loaded (audit CP-7).
+    private(set) var failedImages: Set<String> = []
 
     /// `CGImage` is immutable, so a background task may hand one back.
     private struct LoadedImage: @unchecked Sendable {
@@ -396,14 +399,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// decoded off the main thread, and the lines showing it are redrawn when it arrives.
     func image(for source: String, width: CGFloat) -> Decorations.Image? {
         if let ready = images[source] { return fitted(ready, width: width) }
-        guard !imagesBeingLoaded.contains(source), let url = imageURL(for: source) else { return nil }
+        guard !imagesBeingLoaded.contains(source), !failedImages.contains(source), let url = imageURL(for: source)
+        else { return nil }
         imagesBeingLoaded.insert(source)
         Task { [weak self] in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
             let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, scale: scale) }.value
             guard let self else { return }
             imagesBeingLoaded.remove(source)
-            guard let loaded else { return }
+            guard let loaded else {
+                failedImages.insert(source)
+                return
+            }
             images[source] = Decorations.Image(image: loaded.image, size: loaded.pixels)
             redrawLines(showing: source)
         }
@@ -446,7 +453,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     private func redrawLines(showing source: String) {
-        for index in 0..<document.lineCount where imageSource(inLineAt: index) == source {
+        let text = storage.mutableString
+        for index in 0..<document.lineCount {
+            // A plain substring check first, so only lines that mention the file are parsed (audit CP-7).
+            let range = document.line(at: index).range
+            guard text.range(of: source, options: .literal, range: range).location != NSNotFound,
+                imageSource(inLineAt: index) == source
+            else { continue }
             let line = document.line(at: index)
             invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
         }

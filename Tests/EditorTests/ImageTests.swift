@@ -101,6 +101,26 @@ import Testing
         #expect(editor.image(for: "pic.png", width: 300) == nil, "released")
     }
 
+    /// Audit CP-7: a picture that cannot be read is not read again on every layout pass.
+    @Test func aMissingPictureIsNotReadAgainAndAgain() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](missing.png)")
+        _ = editor.image(for: "missing.png", width: 300)
+        for _ in 0..<100 where !editor.failedImages.contains("missing.png") {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(editor.failedImages.contains("missing.png"))
+        #expect(editor.image(for: "missing.png", width: 300) == nil)
+        #expect(!editor.imagesBeingLoaded.contains("missing.png"), "no second read")
+
+        editor.load("![](missing.png)")  // opening the note again tries once more: the file may exist by now
+        #expect(!editor.failedImages.contains("missing.png"))
+    }
+
     @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

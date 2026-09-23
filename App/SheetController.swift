@@ -180,7 +180,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
-        // Opening another app takes the user there, so the sheet steps aside.
         gallery.onSourceChange = { [weak self] in Task { await self?.reloadGallery() } }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
@@ -188,6 +187,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onPutBack = { [weak self] summary in Task { await self?.putBack(summary) } }
         gallery.onDeleteForever = { [weak self] summary in Task { await self?.deleteForever(summary) } }
         gallery.onEmptyTrash = { [weak self] in Task { await self?.emptyTrash() } }
+        // Opening another app takes the user there, so the sheet steps aside.
         gallery.onShowInFinder = { [weak self] summary in
             NSWorkspace.shared.activateFileViewerSelecting([summary.url])
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }

@@ -83,6 +83,15 @@ import Testing
         #expect(editor.text == "todo #kites")
     }
 
+    /// Audit SEC-5: when the sheet is hidden from screen capture, so is the list of note titles and tags.
+    @Test func theSuggestionListFollowsTheScreenCaptureSetting() {
+        let editor = MarkdownEditor()
+        editor.sharingType = .none
+        #expect(editor.completionPanel.sharingType == .none)
+        editor.sharingType = .readOnly
+        #expect(editor.completionPanel.sharingType == .readOnly)
+    }
+
     @Test func aFinishedTagIsNotSuggestedBackToItself() {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

@@ -556,6 +556,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         if editor.style != style { editor.style = style }  // defaults change on every save; restyle only when needed
         // Best effort: newer macOS screen capture APIs may ignore it.
         panel.sharingType = Preferences.store.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
+        editor.sharingType = panel.sharingType  // the suggestion list too, which shows note titles and tags
         editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(Preferences.spellChecking)
         editor.emojiShortcodes = Preferences.isOn(Preferences.emojiShortcodes)
     }
@@ -816,6 +817,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func reportExportError(_ error: any Error) {
         Log.app.error("Export failed: \(error.localizedDescription, privacy: .public)")
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not export the note")
         alert.informativeText = error.localizedDescription
@@ -1062,6 +1064,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func reportError(_ title: String, _ error: any Error) {
         Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .public)")
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = error.localizedDescription
@@ -1078,6 +1081,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !isShowingSaveError else { return }
         isShowingSaveError = true
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not save your note")
         alert.informativeText = String(
@@ -1095,6 +1099,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func reportOpenError(_ error: any Error, url: URL) {
         Log.app.error("Open failed: \(error.localizedDescription, privacy: .public)")
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")
         alert.informativeText =
@@ -1108,6 +1113,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func showRecoveryFailedAlert() {
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not restore unsaved text yet")
         alert.informativeText = String(
@@ -1120,6 +1126,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func showRecoveryAlert() {
         let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.messageText = String(localized: "Leaf recovered unsaved text")
         alert.informativeText = String(
             localized:

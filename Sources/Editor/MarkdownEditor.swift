@@ -725,11 +725,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     // MARK: Suggestions
 
-    private lazy var completionPanel: CompletionPanel = {
+    private(set) lazy var completionPanel: CompletionPanel = {
         let panel = CompletionPanel()
         panel.onPick = { [weak self] suggestion in self?.accept(suggestion) }
+        panel.sharingType = sharingType
         return panel
     }()
+
+    /// Whether the editor's own floating windows (the suggestion list) may be captured by screen recording and
+    /// sharing; the app sets it together with the sheet's (audit SEC-5).
+    public var sharingType: NSWindow.SharingType = .readOnly {
+        didSet { completionPanel.sharingType = sharingType }
+    }
     /// The text being completed while suggestions are shown.
     private var completionRange: NSRange?
 

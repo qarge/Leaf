@@ -27,6 +27,31 @@ import Testing
         #expect(summary.preview(matching: "Trip") == summary.preview, "a title-only match keeps the preview")
     }
 
+    /// Audit CP-3: reading every note (the gallery, the suggestions) must not hold up a save, which writes the
+    /// recovery journal only once it runs.
+    @Test func aFolderScanDoesNotHoldUpASave() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let filler = String(repeating: "some words for the preview and the search ", count: 60)
+        for index in 0..<1_500 {
+            try Data("# Note \(index)\n\(filler)".utf8).write(to: folder.notes.appending(path: "Note \(index).md"))
+        }
+        let clock = ContinuousClock()
+        var start = clock.now
+        _ = await store.summaries()
+        let scanAlone = clock.now - start
+
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "typed right after switching notes"
+        async let scan = store.summaries()
+        try await Task.sleep(for: .milliseconds(10))  // the scan is under way
+        start = clock.now
+        note = try await store.save(note)
+        let save = clock.now - start
+        #expect(await scan.count == 1_500)
+        #expect(save < scanAlone / 2, "the save waited \(save) for a scan of \(scanAlone)")
+    }
+
     @Test func summariesOfTheNotesFolder() async throws {
         let folder = try TemporaryFolder()
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)

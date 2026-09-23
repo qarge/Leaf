@@ -301,8 +301,12 @@ public actor NoteStore {
     }
 
     /// Summaries of the notes in `folder` (the notes folder unless given; not subfolders or hidden files), unsorted.
-    // ponytail: reads every file each time; the search index could serve this for large folders.
-    public func summaries(in folder: URL? = nil) -> [NoteSummary] {
+    /// It reads files only and needs nothing of the store's state, so it runs off the store's queue: a save never
+    /// waits behind a scan of the whole folder (audit CP-3). Files are replaced atomically, so each read sees
+    /// either the old or the new version.
+    // ponytail: reads every file each time; a cache keyed by modification date would serve large folders.
+    @concurrent
+    public nonisolated func summaries(in folder: URL? = nil) async -> [NoteSummary] {
         let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
         return Self.noteFiles(in: folder ?? self.folder, prefetching: keys).compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)), let data = try? Data(contentsOf: url)

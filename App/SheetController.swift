@@ -926,15 +926,19 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// The note titles and tags offered while typing `[[` or `#`, gathered from the notes on disk.
     private func refreshSuggestionSources() {
         guard let store else { return }
-        Task { [weak self] in
+        suggestionScan?.cancel()  // switching notes quickly must not stack scans, nor let an older one win
+        suggestionScan = Task { [weak self] in
             let notes = await store.summaries()
+            guard !Task.isCancelled else { return }
             let sources = await Task.detached {
                 (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })
             }.value
+            guard !Task.isCancelled else { return }
             self?.editor.noteTitles = sources.titles
             self?.editor.knownTags = sources.tags
         }
     }
+    private var suggestionScan: Task<Void, Never>?
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.
     private func rememberCaret() {

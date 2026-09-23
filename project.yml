@@ -5,7 +5,7 @@
 name: Leaf
 
 options:
-  bundleIdPrefix: io.github.qarge  # placeholder until the owner picks a bundle ID
+  bundleIdPrefix: io.github.qarge
   deploymentTarget:
     macOS: "15.0"
   developmentLanguage: en

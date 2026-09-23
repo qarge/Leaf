@@ -94,6 +94,26 @@ import Testing
         #expect(editor.suggestions.isEmpty)
     }
 
+    /// Audit ED-9: `#work` is a tag of its own even when `#workshop` is known too; Return ends the line.
+    @Test func returnAfterAKnownTagStartsANewLine() {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.knownTags = ["work", "workshop"]
+        editor.load("")
+        for character in "#work" {
+            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
+        }
+        #expect(editor.suggestions.isEmpty, "a tag already in use is finished as typed")
+        editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(editor.text == "#work\n")
+
+        editor.load("")
+        for character in "#wor" {
+            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
+        }
+        #expect(editor.suggestions.map(\.label) == ["#work", "#workshop"], "an unfinished tag is still completed")
+    }
+
     // MARK: ⌘-click
 
     @Test func commandClickFindsTheWikiLinkOrTagUnderIt() {

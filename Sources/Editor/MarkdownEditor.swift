@@ -735,6 +735,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
         if let found = EditCommands.tagQuery(text: text, document: document, caret: caret) {
             // Only the tags the app gathered: scanning the whole note on every keystroke would be too slow.
+            // A tag already in use is finished as typed, so Return starts a new line instead of taking a
+            // longer tag that begins the same way.
+            guard !knownTags.contains(where: { $0.caseInsensitiveCompare(found.query) == .orderedSame }) else {
+                return nil
+            }
             let names = Self.names(matching: found.query, in: knownTags)
             return (
                 found.range, names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", insert: "#\($0)") }

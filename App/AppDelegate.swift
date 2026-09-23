@@ -250,6 +250,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Preferences.welcomeWasShown { sheet.showWelcome() }
     }
 
+    /// A click on the Dock icon (when it is shown) brings the sheet up: Leaf has no other window to show.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        sheet.show()
+        return false
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
             await sheet.flush(renaming: true)

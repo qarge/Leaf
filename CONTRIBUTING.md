@@ -22,7 +22,7 @@ The repository already includes the workflow [`.github/workflows/cla.yml`](.gith
 2. Go to **Settings → Actions → General → Workflow permissions** and select **Read and write permissions**.
 3. The built-in `GITHUB_TOKEN` is enough. A personal access token is only needed if you move the signatures to another repository, via the `remote-organization-name` and `remote-repository-name` inputs.
 4. Optional: go to **Settings → Branches** and make the check from the CLA workflow required for `main`.
-5. Before the first public release, fill in the owner, contact and bundle ID placeholders with `scripts/set-owner.sh "Owner Name" "contact" "bundle.id.prefix"`. CI fails on `v*` tags while placeholders remain.
+5. The owner, contact and bundle ID were filled in with `scripts/set-owner.sh` on 2026-09-21. CI fails on `v*` tags if a placeholder comes back.
 
 To re-run the check on a pull request, comment `recheck`.
 

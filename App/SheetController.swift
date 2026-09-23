@@ -501,7 +501,13 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .welcome: show(welcomeView)
             }
         }
-        if !panel.isVisible, Preferences.placement == .pointerScreen { centerOnPointerScreen() }
+        if !panel.isVisible,
+            Preferences.placement == .pointerScreen
+                // Left on a display that is gone: bring it back where it can be seen (audit AP-5).
+                || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) })
+        {
+            centerOnPointerScreen()
+        }
         panel.orderFrontRegardless()
         panel.makeKey()
         switch newMode {

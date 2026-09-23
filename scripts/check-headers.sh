@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 status=0
-for file in $(git ls-files '*.swift' '*.yml' '*.yaml' '*.sh'); do
+for file in $(git ls-files '*.swift' '*.yml' '*.yaml' '*.sh' '.gitignore'); do
     if ! head -n 4 "$file" | grep -q 'SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0'; then
         echo "missing license header: $file"
         status=1

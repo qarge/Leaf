@@ -44,7 +44,7 @@ public final class MarkdownTextView: NSTextView {
         let selection = selectedRange()
         // Reads one character of the storage; `string` would copy the whole text.
         if selection.length == 0, selection.location > 0,
-            "\n\r".utf16.contains(textStorage!.mutableString.character(at: selection.location - 1))
+            "\n\r\u{2029}".utf16.contains(textStorage!.mutableString.character(at: selection.location - 1))
         {
             return deleteBackward(sender)
         }

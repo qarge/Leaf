@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import MarkdownEngine
 import Testing
 
 @testable import Editor
@@ -140,6 +141,24 @@ import Testing
         try handle.truncate(atOffset: UInt64(MarkdownEditor.largestPicture) + 1)  // sparse: no disk used
         try handle.close()
         #expect(!MarkdownEditor.isReadablePicture(big))
+    }
+
+    /// Audit ED-14: brackets and parentheses in a pasted file's name must not break the picture's markup.
+    @Test func aFileNameWithBracketsStillMakesOnePicture() throws {
+        let folder = try Self.pngFolder(named: "a]b (1).png")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.load("")
+        editor.storeImage = { _, name, fileExtension in "attachments/\(name).\(fileExtension)" }
+        let pasteboard = NSPasteboard(name: .init("LeafImagePasteBrackets"))
+        pasteboard.clearContents()
+        pasteboard.writeObjects([folder.appending(path: "a]b (1).png") as NSURL])
+        #expect(editor.insertImage(from: pasteboard))
+        let spans = MarkdownDocument(editor.text).spans(inLineAt: 0)
+        let sources = spans.compactMap { if case .image(let source) = $0.kind { source } else { nil } }
+        #expect(sources.count == 1, "\(editor.text)")
+        #expect(sources.first?.removingPercentEncoding == "attachments/a]b (1).png", "\(editor.text)")
     }
 
     @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {

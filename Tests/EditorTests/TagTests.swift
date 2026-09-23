@@ -194,5 +194,11 @@ import Testing
                 EditCommands.insertTable(text: text, selection: selection)
             })
         #expect(afterText?.hasPrefix("note\n|") == true, "a table starts its own line")
+        let midLine = EditCommandsTests.run(
+            "abc‸def",
+            { text, _, selection in
+                EditCommands.insertTable(text: text, selection: selection)
+            })
+        #expect(midLine == "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef", "and ends it (audit ED-14)")
     }
 }

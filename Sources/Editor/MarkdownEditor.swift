@@ -511,7 +511,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard textView.isEditable, let found = Self.imageData(on: pasteboard),
             let path = storeImage(found.data, found.name, found.fileExtension)
         else { return false }
-        let markdown = "![\(found.name)](\(path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path))"
+        // Brackets in the name and parentheses in the path would end the markup early (audit ED-14).
+        let alt = found.name.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
+        let markdown = "![\(alt)](\(path.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? path))"
         return run { _, selection in
             TextEdit(
                 range: selection, replacement: markdown,

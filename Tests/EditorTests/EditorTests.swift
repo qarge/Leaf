@@ -263,6 +263,14 @@ import Testing
         #expect(marked == plain)
     }
 
+    /// Audit ED-14: U+2029 is a line break like `\n` for ⌘⌫ on an empty line.
+    @Test func commandBackspaceOnAnEmptyLineRemovesAParagraphSeparatorToo() {
+        editor.load("a\u{2029}")
+        editor.textView.setSelectedRange(NSRange(location: 2, length: 0))
+        editor.textView.deleteToBeginningOfLine(nil)
+        #expect(editor.text == "a")
+    }
+
     @Test func jumpingToAHeadingPutsItAtTheTopOfTheView() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

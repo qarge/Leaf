@@ -242,6 +242,8 @@ enum EditCommands {
         var table = ([line, delimiter] + Array(repeating: line, count: rows)).joined(separator: "\n")
         let start = selection.location
         if start > 0, text.character(at: start - 1) != 0x0A { table = "\n" + table }  // a table starts its own line
+        let end = NSMaxRange(selection)
+        if end < text.length, text.character(at: end) != 0x0A { table += "\n" }  // …and ends it (audit ED-14)
         return TextEdit(
             range: NSRange(location: start, length: selection.length), replacement: table,
             selection: NSRange(location: start + (table.hasPrefix("\n") ? 3 : 2), length: 0))

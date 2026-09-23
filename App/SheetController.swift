@@ -730,6 +730,24 @@ final class SheetController: NSObject, NSWindowDelegate {
         await reloadGallery()
     }
 
+    private var galleryReloading = false
+    private var galleryReloadAgain = false
+
+    /// A sync can bring changes in quick bursts. While one reload runs, the next ones collapse into a single
+    /// reload after it, instead of a full folder scan per burst (audit CP-12).
+    private func reloadGalleryForOutsideChanges() async {
+        guard !galleryReloading else {
+            galleryReloadAgain = true
+            return
+        }
+        galleryReloading = true
+        defer { galleryReloading = false }
+        repeat {
+            galleryReloadAgain = false
+            await reloadGallery()
+        } while galleryReloadAgain
+    }
+
     private func reloadGallery(selecting url: URL? = nil) async {
         guard let store else { return }
         let folder: URL? =
@@ -1004,7 +1022,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
-        if mode == .gallery, panel.isVisible { await reloadGallery() }
+        if mode == .gallery, panel.isVisible { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }

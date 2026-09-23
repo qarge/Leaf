@@ -40,15 +40,15 @@ final class GalleryModel {
     var searchFocusRequest = 0
     var selection: URL?
     var sortOrder =
-        NoteSortOrder(rawValue: Preferences.store.string(forKey: "gallerySortOrder") ?? "") ?? .modified
+        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
     {
         didSet {
-            Preferences.store.set(sortOrder.rawValue, forKey: "gallerySortOrder")
+            Preferences.store.set(sortOrder.rawValue, forKey: Preferences.gallerySortOrder)
             resort()
         }
     }
-    var layout = Layout(rawValue: Preferences.store.string(forKey: "galleryLayout") ?? "") ?? .grid {
-        didSet { Preferences.store.set(layout.rawValue, forKey: "galleryLayout") }
+    var layout = Layout(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
+        didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
     }
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
     var columns = 1

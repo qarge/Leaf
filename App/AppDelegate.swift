@@ -90,6 +90,8 @@ enum Preferences {
     static let caretPositions = "caretPositions"
     static let showDockIcon = "showDockIcon"
     static let welcomeShown = "welcomeShown"
+    static let gallerySortOrder = "gallerySortOrder"  // the same keys as before: no migration needed
+    static let galleryLayout = "galleryLayout"
     static let defaultsMigrated = "defaultsMigrated"
     static let theme = "theme"
     /// How much of what is behind the sheet shows through, 0…1.

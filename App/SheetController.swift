@@ -249,12 +249,21 @@ final class SheetController: NSObject, NSWindowDelegate {
             present(.editor)
             return
         }
-        await flush(renaming: true)
+        // With the notes already known, the gallery shows at once and catches up after the save and the folder
+        // scan, instead of making the shortcut wait for both (audit CP-4). The first time, it waits, so it never
+        // flashes empty or shows the archive's notes under "Notes".
+        let showAtOnce = gallery.source == .notes && !gallery.notes.isEmpty
         gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
         gallery.isSearching = false
         gallery.query = ""
+        if showAtOnce {
+            rememberCaret()  // while the note is still the thing in view
+            gallery.update(gallery.notes, selecting: note?.url)
+            present(.gallery)
+        }
+        await flush(renaming: true)
         await reloadGallery(selecting: note?.url)
-        present(.gallery)
+        if !showAtOnce { present(.gallery) }
     }
 
     // MARK: Outline and length

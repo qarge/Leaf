@@ -1771,6 +1771,16 @@
         }
       }
     },
+    "Suggestions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказки"
+          }
+        }
+      }
+    },
     "System": {
       "localizations": {
         "ru": {

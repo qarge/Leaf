@@ -75,6 +75,11 @@ final class CompletionPanel: NSPanel {
     }
 
     private let stack = NSStackView()
+
+    /// What VoiceOver calls the list; the app sets it in the user's language.
+    var listLabel = "Suggestions" {
+        didSet { stack.setAccessibilityLabel(listLabel) }
+    }
     private var rows: [Row] = []
     private(set) var entries: [Suggestion] = []
     private(set) var selectedIndex = 0
@@ -104,7 +109,7 @@ final class CompletionPanel: NSPanel {
         stack.spacing = 0
         stack.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.setAccessibilityLabel("Suggestions")
+        stack.setAccessibilityLabel(listLabel)
         background.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: background.leadingAnchor),

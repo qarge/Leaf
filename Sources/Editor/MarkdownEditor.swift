@@ -56,6 +56,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// Labels of the copy button on code blocks; set localized strings from the app.
     public var copyLabel = "Copy"
     public var copiedLabel = "Copied"
+    /// What VoiceOver calls the suggestion list; set a localized string from the app.
+    public var suggestionsLabel = "Suggestions" {
+        didSet { completionPanel.listLabel = suggestionsLabel }
+    }
     /// The pasteboard code blocks are copied to (tests use a private one).
     var pasteboard = NSPasteboard.general
     /// The start of the opening fence whose button shows `copiedLabel`.
@@ -736,6 +740,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let panel = CompletionPanel()
         panel.onPick = { [weak self] suggestion in self?.accept(suggestion) }
         panel.sharingType = sharingType
+        panel.listLabel = suggestionsLabel
         return panel
     }()
 

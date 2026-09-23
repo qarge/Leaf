@@ -93,6 +93,13 @@ import Testing
         #expect(editor.completionPanel.sharingType == .readOnly)
     }
 
+    /// Audit L10N-1: VoiceOver names the list in the user's language.
+    @Test func theSuggestionListTakesItsNameFromTheApp() {
+        let editor = MarkdownEditor()
+        editor.suggestionsLabel = "Подсказки"
+        #expect(editor.completionPanel.listLabel == "Подсказки")
+    }
+
     @Test func aFinishedTagIsNotSuggestedBackToItself() {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

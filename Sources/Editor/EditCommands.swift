@@ -370,11 +370,14 @@ enum EditCommands {
     /// The `#tag` being typed at the caret, like `#kit‸`, outside code. `range` covers the `#` and the name.
     static func tagQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (range: NSRange, query: String)? {
         let line = document.line(at: document.lineIndex(containing: caret))
+        func isName(_ index: Int) -> Bool {
+            TagSyntax.isNameCharacter(at: index, count: text.length) { text.character(at: $0) }
+        }
         var index = caret
-        while index > line.range.location, TagSyntax.isNameCharacter(text.character(at: index - 1)) { index -= 1 }
+        while index > line.range.location, isName(index - 1) { index -= 1 }
         let hash = index - 1
         guard hash >= line.range.location, text.character(at: hash) == 0x23, caret > index,
-            hash == line.range.location || !TagSyntax.isNameCharacter(text.character(at: hash - 1)),
+            hash == line.range.location || !isName(hash - 1),
             !(0x30...0x39).contains(text.character(at: index)),  // #1 is not a tag
             !isInCode(document: document, line: line, offset: hash - line.range.location)
         else { return nil }

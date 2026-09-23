@@ -39,10 +39,11 @@ enum InlineParser {
     /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
     /// starting with a digit, so `#1` and `x#y` are plain text.
     private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
-        if start > range.lowerBound, TagSyntax.isNameCharacter(c[start - 1]) { return nil }
+        func isName(_ index: Int) -> Bool { TagSyntax.isNameCharacter(at: index, count: c.count) { c[$0] } }
+        if start > range.lowerBound, isName(start - 1) { return nil }
         var i = start + 1
-        guard i < range.upperBound, TagSyntax.isNameCharacter(c[i]), !isDigit(c[i]) else { return nil }
-        while i < range.upperBound, TagSyntax.isNameCharacter(c[i]) { i += 1 }
+        guard i < range.upperBound, isName(i), !isDigit(c[i]) else { return nil }
+        while i < range.upperBound, isName(i) { i += 1 }
         return i
     }
 

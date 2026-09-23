@@ -42,6 +42,7 @@ import Testing
             ("todo #kit‸", "‸todo <kit>"),
             ("#дом/ку‸", "‸<дом/ку>"),
             ("(#a‸", "‸(<a>"),
+            ("🔥#ho‸", "‸🔥<ho>"),
             ("# heading‸", nil),
             ("#‸", nil),
             ("#1‸", nil),

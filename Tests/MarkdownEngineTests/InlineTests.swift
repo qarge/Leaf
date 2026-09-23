@@ -163,6 +163,14 @@ import Testing
         #expect(styled("issue#12 and #1 and x#y") == [], "no tag after a word, and none starting with a digit")
     }
 
+    /// Audit ED-11: emoji beyond the first 65,536 code points are symbols like ✅, not letters of a tag.
+    @Test func emojiEndATagWhereverTheyAreEncoded() {
+        #expect(styled("🔥#hot") == [Pair(.tag("hot"), "#hot")], "an emoji before # is a boundary")
+        #expect(styled("#done👍") == [Pair(.tag("done"), "#done")], "and after the name it ends the tag")
+        #expect(styled("✅#done") == [Pair(.tag("done"), "#done")], "as a BMP symbol always did")
+        #expect(styled("#𝒜lpha") == [Pair(.tag("𝒜lpha"), "#𝒜lpha")], "letters outside the BMP still count")
+    }
+
     @Test func wikiLinksTakeTheNameInsideTheBrackets() {
         #expect(
             spans("see [[Trip ideas]] later")

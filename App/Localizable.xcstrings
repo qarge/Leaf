@@ -1281,6 +1281,16 @@
         }
       }
     },
+    "Open Login Items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть «Объекты входа»"
+          }
+        }
+      }
+    },
     "Open it": {
       "localizations": {
         "ru": {
@@ -1971,6 +1981,16 @@
         }
       }
     },
+    "Waiting for your approval": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждёт вашего разрешения"
+          }
+        }
+      }
+    },
     "Welcome to Leaf": {
       "localizations": {
         "ru": {
@@ -2141,6 +2161,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать"
+          }
+        }
+      }
+    },
+    "macOS asks you to allow Leaf in System Settings, under Login Items.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS просит разрешить Leaf в Системных настройках, в разделе «Объекты входа»."
           }
         }
       }

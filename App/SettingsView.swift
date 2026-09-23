@@ -33,7 +33,9 @@ struct SettingsView: View {
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = SMAppService.mainApp.status != .notRegistered
+    /// macOS registered the login item but waits for the user's approval in System Settings.
+    @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
 
     var body: some View {
@@ -148,6 +150,16 @@ struct SettingsView: View {
                         if let loginItemError {
                             Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
                         }
+                        if loginItemNeedsApproval {
+                            row(
+                                "Waiting for your approval",
+                                detail: "macOS asks you to allow Leaf in System Settings, under Login Items."
+                            ) {
+                                GlassTextButton(title: "Open Login Items") {
+                                    SMAppService.openSystemSettingsLoginItems()
+                                }
+                            }
+                        }
                         row("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
                             SoftToggle(isOn: $showDockIcon, label: "Show icon in Dock")
                                 .onChange(of: showDockIcon) { _, show in
@@ -160,6 +172,7 @@ struct SettingsView: View {
             }
         }
         .onExitCommand(perform: onHide)
+        .onAppear(perform: readLoginItemStatus)
     }
 
     // MARK: Shortcuts
@@ -304,7 +317,8 @@ struct SettingsView: View {
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {
-        guard enabled != (SMAppService.mainApp.status == .enabled) else { return }
+        defer { readLoginItemStatus() }
+        guard enabled != (SMAppService.mainApp.status != .notRegistered) else { return }
         do {
             if enabled {
                 try SMAppService.mainApp.register()
@@ -314,7 +328,13 @@ struct SettingsView: View {
             loginItemError = nil
         } catch {
             loginItemError = String(localized: "Could not change the login item: \(error.localizedDescription)")
-            launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+
+    /// The switch follows the real status, which System Settings can change while Leaf runs (audit AP-4).
+    private func readLoginItemStatus() {
+        let status = SMAppService.mainApp.status
+        if launchAtLogin != (status != .notRegistered) { launchAtLogin = status != .notRegistered }
+        loginItemNeedsApproval = status == .requiresApproval
     }
 }

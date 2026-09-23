@@ -121,6 +121,25 @@ import Testing
         #expect(!editor.failedImages.contains("missing.png"))
     }
 
+    /// Audit SEC-4: a picture path may name a device (`/dev/zero`, whose read never ends) or a pipe. Only
+    /// regular files of a sane size are read; the check only looks at the file, it never reads it.
+    @Test func onlyRegularFilesOfASaneSizeAreReadAsPictures() throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(MarkdownEditor.isReadablePicture(folder.appending(path: "pic.png")))
+        #expect(!MarkdownEditor.isReadablePicture(URL(filePath: "/dev/zero")))
+        #expect(mkfifo(folder.appending(path: "pipe.png").path, 0o600) == 0)
+        #expect(!MarkdownEditor.isReadablePicture(folder.appending(path: "pipe.png")))
+        #expect(!MarkdownEditor.isReadablePicture(folder))
+        #expect(!MarkdownEditor.isReadablePicture(folder.appending(path: "missing.png")))
+        let big = folder.appending(path: "big.png")
+        FileManager.default.createFile(atPath: big.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: UInt64(MarkdownEditor.largestPicture) + 1)  // sparse: no disk used
+        try handle.close()
+        #expect(!MarkdownEditor.isReadablePicture(big))
+    }
+
     @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

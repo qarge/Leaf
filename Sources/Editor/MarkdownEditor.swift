@@ -441,8 +441,20 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return imageFolder?.appending(path: path)
     }
 
+    /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory.
+    nonisolated static let largestPicture = 200 * 1024 * 1024
+
+    /// Only a regular file of a sane size is read: a note can name `/dev/zero` or a pipe, whose read never ends
+    /// (audit SEC-4). Looks at the file without reading it.
+    nonisolated static func isReadablePicture(_ url: URL) -> Bool {
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+            values.isRegularFile == true
+        else { return false }
+        return (values.fileSize ?? 0) <= largestPicture
+    }
+
     private nonisolated static func load(_ url: URL, scale: CGFloat) -> LoadedImage? {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+        guard isReadablePicture(url), let data = try? Data(contentsOf: url, options: .mappedIfSafe),
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
@@ -513,7 +525,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             let url = urls.first(where: {
                 NSImage.imageTypes.contains(UTType(filenameExtension: $0.pathExtension)?.identifier ?? "")
             }),
-            let data = try? Data(contentsOf: url)
+            isReadablePicture(url), let data = try? Data(contentsOf: url)
         {
             return (data, url.deletingPathExtension().lastPathComponent, url.pathExtension.lowercased())
         }

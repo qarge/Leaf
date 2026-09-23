@@ -460,7 +460,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
             autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not create the note"), error)
         }
     }
 
@@ -617,7 +617,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             display(try await lastNote(in: store))
         } catch {
             Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .public)")
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not open the note"), error)
         }
         do {
             let days = Preferences.trashDaysKept
@@ -667,7 +667,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             await switchTo(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not create the note"), error)
         }
     }
 
@@ -725,7 +725,7 @@ final class SheetController: NSObject, NSWindowDelegate {
                 _ = try await store.setPinned(!summary.pinned, for: try await store.open(summary.url))
             }
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not pin the note"), error)
         }
         await reloadGallery()
     }
@@ -750,7 +750,7 @@ final class SheetController: NSObject, NSWindowDelegate {
                 data, preferredName: preferredName, fileExtension: fileExtension, in: store.folder
             ).relativePath
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not add the picture"), error)
             return nil
         }
     }
@@ -814,7 +814,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not archive the note"), error)
         }
     }
 
@@ -827,7 +827,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             _ = try await store.archive(try await store.open(summary.url))
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not archive the note"), error)
         }
         await reloadGallery()
     }
@@ -844,7 +844,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not move the note to the trash"), error)
         }
     }
 
@@ -856,7 +856,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             _ = try await store.moveToTrash(summary.url)
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not move the note to the trash"), error)
         }
         await reloadGallery()
     }
@@ -866,7 +866,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             _ = try await store.restoreFromTrash(summary.url, untitledPrefix: String(localized: "Untitled"))
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not put the note back"), error)
         }
         await reloadGallery()
     }
@@ -876,7 +876,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             try await store.deleteForever(summary.url)
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not delete the note"), error)
         }
         await reloadGallery()
     }
@@ -886,7 +886,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             try await store.emptyTrash()
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not empty the trash"), error)
         }
         await reloadGallery()
     }
@@ -897,7 +897,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
         } catch {
-            reportSaveError(error)
+            reportError(String(localized: "Leaf could not move the note out of the archive"), error)
         }
         await reloadGallery()
     }
@@ -1026,6 +1026,22 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     // MARK: Alerts
+
+    /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
+    /// the save alert does until a save succeeds (audit AP-2).
+    private func reportError(_ title: String, _ error: any Error) {
+        Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        alert.informativeText = error.localizedDescription
+        if panel.isVisible {
+            alert.beginSheetModal(for: panel)
+        } else {
+            NSApp.activate()
+            alert.runModal()
+        }
+    }
 
     private func reportSaveError(_ error: any Error) {
         Log.app.error("Save failed: \(error.localizedDescription, privacy: .public)")

@@ -881,6 +881,56 @@
         }
       }
     },
+    "Leaf could not add the picture": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог добавить картинку"
+          }
+        }
+      }
+    },
+    "Leaf could not archive the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог отправить заметку в архив"
+          }
+        }
+      }
+    },
+    "Leaf could not create the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог создать заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not delete the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог удалить заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not empty the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог очистить корзину"
+          }
+        }
+      }
+    },
     "Leaf could not export the note": {
       "localizations": {
         "ru": {
@@ -891,12 +941,52 @@
         }
       }
     },
+    "Leaf could not move the note out of the archive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог вернуть заметку из архива"
+          }
+        }
+      }
+    },
+    "Leaf could not move the note to the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог переместить заметку в корзину"
+          }
+        }
+      }
+    },
     "Leaf could not open the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не удалось открыть заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not pin the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог закрепить заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not put the note back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог вернуть заметку"
           }
         }
       }

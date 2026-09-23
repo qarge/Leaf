@@ -29,7 +29,8 @@ public enum ExportError: Error {
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {
-    /// - Parameter baseURL: the note's folder, so pictures stored next to the notes end up in the file.
+    /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF embeds them; RTF and rich
+    ///   text drop pictures, and HTML keeps the relative links, which work while the page sits beside the notes.
     public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {
         switch format {
         case .markdown:

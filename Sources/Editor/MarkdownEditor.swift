@@ -487,7 +487,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// An image file on the pasteboard, or raw image data (a screenshot, a copied picture).
     static func imageData(on pasteboard: NSPasteboard) -> (data: Data, name: String, fileExtension: String)? {
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
+        // Only files: a copied web link is text, and reading it would download it on the main thread.
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+            as? [URL],
             let url = urls.first(where: {
                 NSImage.imageTypes.contains(UTType(filenameExtension: $0.pathExtension)?.identifier ?? "")
             }),
@@ -495,6 +497,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         {
             return (data, url.deletingPathExtension().lastPathComponent, url.pathExtension.lowercased())
         }
+        // Copied text often carries a picture of itself (cells from Numbers or Excel): text wins.
+        guard pasteboard.availableType(from: [.string]) == nil else { return nil }
         for type in [NSPasteboard.PasteboardType.png, .tiff] {
             guard let data = pasteboard.data(forType: type) else { continue }
             if type == .png { return (data, "", "png") }

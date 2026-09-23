@@ -53,6 +53,31 @@ import Testing
         #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
     }
 
+    /// Audit ED-7: a copied web link is text, not a file to download on the main thread; copied spreadsheet
+    /// cells carry a picture of themselves as well, but they are text too.
+    @Test func webLinksAndCopiedCellsArePastedAsText() {
+        let link = NSPasteboard(name: .init("LeafImagePasteWebLink"))
+        link.clearContents()
+        link.writeObjects([URL(string: "http://10.255.255.1/picture.png")! as NSURL])  // an address that never answers
+        let clock = ContinuousClock()
+        var found: (data: Data, name: String, fileExtension: String)?
+        let elapsed = clock.measure { found = MarkdownEditor.imageData(on: link) }
+        #expect(found == nil)
+        #expect(elapsed < .seconds(1), "nothing is downloaded: took \(elapsed)")
+
+        let cells = NSPasteboard(name: .init("LeafImagePasteCells"))
+        cells.clearContents()
+        let image = NSImage(size: NSSize(width: 4, height: 4))
+        image.lockFocus()
+        NSColor.green.setFill()
+        NSRect(x: 0, y: 0, width: 4, height: 4).fill()
+        image.unlockFocus()
+        cells.declareTypes([.string, .tiff], owner: nil)
+        cells.setString("a\tb", forType: .string)
+        cells.setData(image.tiffRepresentation, forType: .tiff)
+        #expect(MarkdownEditor.imageData(on: cells) == nil)
+    }
+
     @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

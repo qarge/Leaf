@@ -74,13 +74,16 @@ struct OutlineView: View {
         .pointerStyle(.default)
     }
 
-    /// Non-breaking spaces inside each part, so "2 min read" wraps as a whole.
+    /// Three parts, each with its own plural forms ("1 word", "2 words"), and non-breaking spaces inside each, so
+    /// "2 min read" wraps as a whole.
     private var summary: String {
         let stats = model.stats
-        return String(
-            localized: "\(stats.words) words · \(stats.characters) characters · \(stats.readingMinutes) min read"
-        )
-        .replacingOccurrences(of: " ", with: "\u{00A0}")
-        .replacingOccurrences(of: "\u{00A0}·\u{00A0}", with: " · ")
+        return [
+            String(localized: "\(stats.words) words"),
+            String(localized: "\(stats.characters) characters"),
+            String(localized: "\(stats.readingMinutes) min read"),
+        ]
+        .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        .joined(separator: " · ")
     }
 }

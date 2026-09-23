@@ -33,6 +33,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: scripts/check-headers.sh --release
 
+      - name: Every string has a Russian translation
+        run: scripts/check-translations.sh
+
       - name: Lint
         run: swift format lint --strict --recursive Sources Tests App UITests Package.swift
 

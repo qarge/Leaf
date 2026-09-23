@@ -613,8 +613,12 @@ final class SheetController: NSObject, NSWindowDelegate {
         } catch {
             Log.app.error("Recovery failed: \(error.localizedDescription, privacy: .public)")
         }
+        // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
+        guard self.store === store else { return }
         do {
-            display(try await lastNote(in: store))
+            let last = try await lastNote(in: store)
+            guard self.store === store else { return }
+            display(last)
         } catch {
             Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .public)")
             reportError(String(localized: "Leaf could not open the note"), error)
@@ -627,6 +631,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         } catch {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .public)")
         }
+        guard self.store === store else { return }
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }

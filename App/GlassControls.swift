@@ -439,7 +439,7 @@ struct GlassSegments<Value: Hashable>: View {
                     }
                 }
                 .contentShape(Capsule())
-                .onGeometryChange(for: CGRect.self) {
+                .onGeometryChange(for: CGRect.self) { [space] in  // the name only: the closure is Sendable
                     $0.frame(in: .named(space))
                 } action: { frame in
                     if frames.count != segments.count { frames = Array(repeating: .zero, count: segments.count) }

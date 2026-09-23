@@ -240,7 +240,7 @@ enum EditCommands {
         let line = "|" + String(repeating: "  |", count: columns)
         let delimiter = "|" + String(repeating: " --- |", count: columns)
         var table = ([line, delimiter] + Array(repeating: line, count: rows)).joined(separator: "\n")
-        var start = selection.location
+        let start = selection.location
         if start > 0, text.character(at: start - 1) != 0x0A { table = "\n" + table }  // a table starts its own line
         return TextEdit(
             range: NSRange(location: start, length: selection.length), replacement: table,

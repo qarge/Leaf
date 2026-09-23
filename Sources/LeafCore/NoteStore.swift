@@ -223,9 +223,11 @@ public actor NoteStore {
     }
 
     static func trashStamp(of url: URL) -> Date? {
-        var buffer = [CChar](repeating: 0, count: 64)
-        let length = getxattr(url.path, trashStampAttribute, &buffer, buffer.count - 1, 0, 0)
-        guard length > 0, let seconds = Double(String(cString: buffer)) else { return nil }
+        var buffer = [UInt8](repeating: 0, count: 64)
+        let length = getxattr(url.path, trashStampAttribute, &buffer, buffer.count, 0, 0)
+        guard length > 0, let seconds = Double(String(decoding: buffer.prefix(length), as: UTF8.self)) else {
+            return nil
+        }
         return Date(timeIntervalSince1970: seconds)
     }
 

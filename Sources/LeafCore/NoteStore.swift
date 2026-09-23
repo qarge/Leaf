@@ -546,6 +546,23 @@ public actor NoteStore {
             } catch { moveError = error }
         }
         if let error = coordinationError ?? moveError { throw error }
+        retargetJournal(from: source, to: target)
+    }
+
+    /// A journal entry left behind by a failed save names the file where it was. When the file moves (rename,
+    /// archive, trash, put back), the entry moves with it, so recovery writes the text into the note where it is
+    /// now instead of bringing a copy back at the old place (audit DS-8). The folder is almost always empty.
+    private func retargetJournal(from source: URL, to target: URL) {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file),
+                var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data),
+                Self.isSameFile(entry.url, source)
+            else { continue }
+            entry.url = target
+            if let updated = try? JSONEncoder().encode(entry) { try? Self.safeWrite(updated, to: file) }
+        }
     }
 
     private static func isSameFile(_ a: URL, _ b: URL) -> Bool {

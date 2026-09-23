@@ -230,6 +230,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         // What was measured or clicked in the previous text means nothing in this one.
         tableWidths.removeAll()
         copiedFence = nil
+        // Decoded pictures are large: keep only those this text still shows (audit CP-6).
+        images = images.filter { text.contains($0.key) }
         isLoading = true
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))

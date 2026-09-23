@@ -78,6 +78,29 @@ import Testing
         #expect(MarkdownEditor.imageData(on: cells) == nil)
     }
 
+    /// Audit CP-6: decoded pictures (up to 16 MB each) are let go when a note without them is loaded, and kept
+    /// when the same note comes back, so reloading an outside edit does not make them blink.
+    @Test func picturesOfANoteThatIsGoneAreReleased() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](pic.png)")
+        _ = editor.image(for: "pic.png", width: 300)
+        var loaded = false
+        for _ in 0..<100 where !loaded {
+            try await Task.sleep(for: .milliseconds(20))
+            loaded = editor.image(for: "pic.png", width: 300) != nil
+        }
+        #expect(loaded)
+
+        editor.load("![](pic.png)\nedited outside")
+        #expect(editor.image(for: "pic.png", width: 300) != nil, "still shown: the note still has it")
+        editor.load("another note")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "released")
+    }
+
     @Test func pastingAnImageStoresItAndWritesTheMarkdown() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

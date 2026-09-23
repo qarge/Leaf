@@ -50,9 +50,10 @@ scripts/run.sh                                # build Debug into build/ and laun
 xcodegen generate                             # regenerate Leaf.xcodeproj from project.yml (never commit .xcodeproj)
 xcodebuild -scheme Leaf -destination 'platform=macOS' build
 xcodebuild -scheme Leaf -destination 'platform=macOS' test    # includes UI tests
-swift format --in-place --recursive Sources Tests App UITests
-swift format lint --strict --recursive Sources Tests App UITests
-scripts/check-headers.sh                      # verifies SPDX headers
+swift format --in-place --recursive Sources Tests App UITests Package.swift
+swift format lint --strict --recursive Sources Tests App UITests Package.swift   # the same set CI lints
+scripts/check-headers.sh                      # verifies SPDX headers (--release also fails on placeholders)
+scripts/check-translations.sh                 # every UI string has a Russian translation
 ```
 
 ## Architecture (summary)

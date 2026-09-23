@@ -498,7 +498,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
         let text = storage.mutableString.substring(with: line.range) as NSString
         for offset in 0..<text.length where !covered.contains(offset) {
-            if !CharacterSet.whitespaces.contains(Unicode.Scalar(text.character(at: offset)) ?? " ") { return nil }
+            // A surrogate half (an emoji beyond the BMP) is text, not a space (audit ED-12).
+            guard let scalar = Unicode.Scalar(text.character(at: offset)), CharacterSet.whitespaces.contains(scalar)
+            else { return nil }
         }
         return source
     }

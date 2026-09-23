@@ -31,6 +31,8 @@ import Testing
         #expect(editor.imageSource(inLineAt: 1) == "cat.png", "spaces around it are fine")
         #expect(editor.imageSource(inLineAt: 2) == nil, "text beside it keeps the markup as text")
         #expect(editor.imageSource(inLineAt: 3) == nil, "a list item is not a picture line")
+        editor.load("![cat](cat.png) 😀")
+        #expect(editor.imageSource(inLineAt: 0) == nil, "an emoji beside it is text too (audit ED-12)")
     }
 
     @Test func aPictureNextToTheNotesIsLoadedAndDrawn() async throws {

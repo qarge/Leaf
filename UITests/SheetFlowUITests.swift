@@ -9,15 +9,28 @@ import XCTest
 /// and the menu item calls the same action.
 final class SheetFlowUITests: XCTestCase {
     private var folder: URL!
+    /// The owner's clipboard, put back after each test: the tests paste through it.
+    private var savedClipboard: [[NSPasteboard.PasteboardType: Data]] = []
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        savedClipboard = (NSPasteboard.general.pasteboardItems ?? []).map { item in
+            Dictionary(
+                uniqueKeysWithValues: item.types.compactMap { type in item.data(forType: type).map { (type, $0) } })
+        }
         folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: folder)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects(
+            savedClipboard.map { saved in
+                let item = NSPasteboardItem()
+                for (type, data) in saved { item.setData(data, forType: type) }
+                return item
+            })
     }
 
     @MainActor

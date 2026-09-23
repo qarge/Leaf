@@ -410,7 +410,9 @@ final class SheetController: NSObject, NSWindowDelegate {
     func toggleMaximize() {
         if !panel.isVisible { show() }
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        if let previous = frameBeforeMaximize {
+        // Restore only while the sheet still fills the screen: once it was moved or resized by hand, the next
+        // press maximizes again instead of jumping back to an old frame (audit AP-6).
+        if let previous = frameBeforeMaximize, panel.frame == screen.visibleFrame {
             frameBeforeMaximize = nil
             panel.setFrame(previous, display: true, animate: true)
         } else {

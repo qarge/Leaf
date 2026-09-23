@@ -150,10 +150,22 @@ enum Preferences {
     /// Where Leaf keeps its settings, the last note, carets and gallery choices. UI tests and manual checks (Debug
     /// builds started with `-recoveryFolderPath`) use a separate domain, so they never touch the owner's values.
     /// The notes folder is the exception: it is read from the standard domain, where launch arguments land.
+    static let testingDomain = "io.github.qarge.Leaf.testing"
+
+    /// Debug builds started by the UI tests with `-resetTestingSettings YES` begin from the default settings.
+    static func resetTestingSettingsIfAsked() {
+        #if DEBUG
+            guard UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
+                UserDefaults.standard.bool(forKey: "resetTestingSettings")
+            else { return }
+            UserDefaults.standard.removePersistentDomain(forName: testingDomain)
+        #endif
+    }
+
     static var store: UserDefaults {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
-                let testing = UserDefaults(suiteName: "io.github.qarge.Leaf.testing")
+                let testing = UserDefaults(suiteName: testingDomain)
             {
                 return testing
             }
@@ -221,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.migrateFromPlaceholderBundleID()
+        Preferences.resetTestingSettingsIfAsked()
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)

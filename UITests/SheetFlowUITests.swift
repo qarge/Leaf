@@ -43,7 +43,7 @@ final class SheetFlowUITests: XCTestCase {
             waitUntil { (try? String(contentsOf: saved, encoding: .utf8))?.contains("Привет from XCUITest") == true })
         app.terminate()
 
-        let relaunched = launchLeaf()
+        let relaunched = launchLeaf(resettingSettings: false)  // the last note is remembered in them
         let reopened = showSheet(in: relaunched)
         XCTAssertEqual(reopened.value as? String, text)
         relaunched.terminate()
@@ -287,13 +287,16 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchLeaf() -> XCUIApplication {
+    /// - Parameter resettingSettings: starts from the default settings, so a choice left by a manual check or an
+    ///   earlier test (what the main shortcut opens, hiding on outside clicks…) cannot change this test.
+    private func launchLeaf(resettingSettings: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-notesFolderPath", folder.appending(path: "notes").path,
             "-recoveryFolderPath", folder.appending(path: "recovery").path,
             "-ApplePersistenceIgnoreState", "YES",
             "-welcomeShown", "YES",  // the first-launch tour is checked by hand
+            "-resetTestingSettings", resettingSettings ? "YES" : "NO",
         ]
         app.launch()
         return app

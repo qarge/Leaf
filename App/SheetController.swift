@@ -1079,9 +1079,16 @@ final class SheetController: NSObject, NSWindowDelegate {
         if panel.isVisible {
             alert.beginSheetModal(for: panel)
         } else {
-            NSApp.activate()
-            alert.runModal()
+            runModalWhileHidden(alert)
         }
+    }
+
+    /// An alert while the sheet is hidden needs Leaf active; afterwards Leaf steps aside again, so the keyboard
+    /// goes back to the app the user was in (audit AP-8).
+    private func runModalWhileHidden(_ alert: NSAlert) {
+        NSApp.activate()
+        alert.runModal()
+        if !panel.isVisible { NSApp.hide(nil) }
     }
 
     private func reportSaveError(_ error: any Error) {
@@ -1099,8 +1106,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         if panel.isVisible {
             alert.beginSheetModal(for: panel)
         } else {
-            NSApp.activate()
-            alert.runModal()
+            runModalWhileHidden(alert)
         }
     }
 
@@ -1128,8 +1134,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             localized:
                 "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
         )
-        NSApp.activate()
-        alert.runModal()
+        runModalWhileHidden(alert)
     }
 
     private func showRecoveryAlert() {
@@ -1140,8 +1145,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             localized:
                 "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”."
         )
-        NSApp.activate()
-        alert.runModal()
+        runModalWhileHidden(alert)
     }
 
     // MARK: NSWindowDelegate

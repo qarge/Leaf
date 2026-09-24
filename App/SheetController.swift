@@ -111,6 +111,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private var outsideClickMonitor: Any?
     /// The sheet's size before the maximize shortcut, to restore on the next press.
     private var frameBeforeMaximize: NSRect?
+    private var maximizedFrame: NSRect?
     var onNotesFolderChange: ((URL) -> Void)?
     private var store: NoteStore?
     private var note: Note?
@@ -412,14 +413,18 @@ final class SheetController: NSObject, NSWindowDelegate {
     func toggleMaximize() {
         if !panel.isVisible { show() }
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        // Restore only while the sheet still fills the screen: once it was moved or resized by hand, the next
-        // press maximizes again instead of jumping back to an old frame (audit AP-6).
-        if let previous = frameBeforeMaximize, panel.frame == screen.visibleFrame {
+        // Restore only while the sheet keeps the frame Leaf gave it: once it was moved or resized by hand, the
+        // next press maximizes again instead of jumping back to an old frame (audit AP-6). Comparing with the
+        // frame Leaf set, not with the screen, keeps this right when the Dock or the menu bar change the screen's
+        // free area in between (review RV-5).
+        if let previous = frameBeforeMaximize, panel.frame == maximizedFrame {
             frameBeforeMaximize = nil
+            maximizedFrame = nil
             panel.setFrame(previous, display: true, animate: true)
         } else {
             frameBeforeMaximize = panel.frame
             panel.setFrame(screen.visibleFrame, display: true, animate: true)
+            maximizedFrame = panel.frame  // what the window really took, after any constraining
         }
     }
 

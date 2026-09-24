@@ -113,6 +113,8 @@ Storage invariants (see ADR-0005). Never weaken them:
   - The editor's find matches are recomputed on every edit and on `load()`; per-note caches (table widths, pictures, failed pictures) are reset in `load()`.
   - UI tests launch with `-resetTestingSettings YES` (except a relaunch that checks remembered state) and restore the clipboard.
   - Clean builds have no compiler warnings; keep it so.
+  - Recovery takes a note's own entry before its parked `-unrecovered-` ones, and parked ones newest first; a note leaving the trash loses its trash-date attribute.
+  - Exported wiki links are `./Name.md`; a `%` followed by two hex digits is kept, any other is encoded.
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom UI built from `App/GlassControls.swift`, not stock pickers, forms, switches or separate windows. Buttons, segments, switches and fields are soft UI (`softSurface`/`softInset`, matte and lightly shaded); cards stay glass. Everything stays inside the sheet. A button that opens a menu stays pressed in while it is open, and the other buttons keep working.
 - **Editor rules from the spike:**

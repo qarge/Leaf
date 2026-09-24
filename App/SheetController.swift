@@ -259,13 +259,18 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
         gallery.isSearching = false
         gallery.query = ""
+        var shownSelection: URL?
         if showAtOnce {
             rememberCaret()  // while the note is still the thing in view
             gallery.update(gallery.notes, selecting: note?.url)
+            shownSelection = gallery.selection
             present(.gallery)
         }
         await flush(renaming: true)
-        await reloadGallery(selecting: note?.url)
+        // A note chosen with the arrows while the list caught up stays chosen (review RV-10); otherwise the
+        // selection follows the open note, which the rename may have given a new file name.
+        let userMoved = showAtOnce && gallery.selection != shownSelection
+        await reloadGallery(selecting: userMoved ? nil : note?.url)
         if !showAtOnce { present(.gallery) }
     }
 

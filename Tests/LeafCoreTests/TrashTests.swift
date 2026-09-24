@@ -54,6 +54,16 @@ import Testing
         #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400)) == 0)
     }
 
+    /// Review RV-6: a note put back loses its trash date, so a later trip into the trash by another way (another
+    /// Mac with an older Leaf) is not taken for an old one and deleted at once.
+    @Test func puttingANoteBackRemovesItsTrashDate() async throws {
+        let note = try await savedNote("# Back again")
+        let trashed = try await store.moveToTrash(note.url)
+        #expect(NoteStore.trashStamp(of: trashed) != nil)
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        #expect(NoteStore.trashStamp(of: back) == nil)
+    }
+
     @Test func putBackReturnsTheNoteUnderItsTitle() async throws {
         let trashed = try await store.moveToTrash(try await savedNote("Old plan\nsteps").url)
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")

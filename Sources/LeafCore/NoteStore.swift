@@ -282,6 +282,8 @@ public actor NoteStore {
             title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
         let target = NoteNaming.availableURL(for: name, in: folder)
         try coordinatedMove(url, to: target)
+        // Out of the trash, the note forgets when it went in (review RV-6).
+        removexattr(target.path, Self.trashStampAttribute, 0)
         urls[note.id] = target
         return target
     }

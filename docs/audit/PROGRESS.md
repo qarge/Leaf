@@ -2,4 +2,4 @@
 
 - Branch `audit/opus-5.5`, baseline tag `pre-audit-baseline`. Statuses live in `AUDIT-2026-09-22.md`.
 - Done: all critical and high findings; medium ED-8, ED-4, ED-5, ED-6, ED-7, ED-9, DS-8, CP-3, CP-4, CP-5, CP-6, AP-1, AP-2, QA-5, CI-1. All medium findings are closed; low: DS-10, CP-7, CP-8, CP-9, CP-12, CP-13, CP-15, CP-16, W-1, W-2, SEC-4, SEC-5, AP-4, AP-5, AP-6, AP-8, ED-10, ED-11, ED-12, ED-14, QA-1, QA-2, QA-3, QA-4, QA-6, QA-8, QA-10, QA-7, QA-9, LIC-1, L10N-1, L10N-3, A11Y-1, A11Y-2, CI-2, CI-3, CI-4, CI-5.
-- Now: final check, step 2. The code review found 8 regressions and 2 candidates (RV-1…RV-10 in the audit file). Fixing in order: RV-6, RV-3, RV-2, RV-1, RV-4, RV-8, RV-7, RV-5, RV-10. Then build and tests again, verification, docs, checklist, report; then stop.
+- Now: final check, step 2 (code review findings). RV-6 fixed. Next: RV-3, RV-2, RV-1, RV-4, RV-8, RV-7, RV-5, RV-10, then the checks again.

@@ -33,7 +33,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
-    @State private var launchAtLogin = SMAppService.mainApp.status != .notRegistered
+    @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
@@ -318,7 +318,7 @@ struct SettingsView: View {
 
     private func setLaunchAtLogin(_ enabled: Bool) {
         defer { readLoginItemStatus() }
-        guard enabled != (SMAppService.mainApp.status != .notRegistered) else { return }
+        guard enabled != Self.isLoginItemOn(SMAppService.mainApp.status) else { return }
         do {
             if enabled {
                 try SMAppService.mainApp.register()
@@ -331,10 +331,16 @@ struct SettingsView: View {
         }
     }
 
+    /// Registered, or registered and waiting for approval. `.notFound` (a fresh install, a build run from Xcode)
+    /// is off, so turning the switch on registers Leaf (review RV-1).
+    private static func isLoginItemOn(_ status: SMAppService.Status) -> Bool {
+        status == .enabled || status == .requiresApproval
+    }
+
     /// The switch follows the real status, which System Settings can change while Leaf runs (audit AP-4).
     private func readLoginItemStatus() {
         let status = SMAppService.mainApp.status
-        if launchAtLogin != (status != .notRegistered) { launchAtLogin = status != .notRegistered }
+        if launchAtLogin != Self.isLoginItemOn(status) { launchAtLogin = Self.isLoginItemOn(status) }
         loginItemNeedsApproval = status == .requiresApproval
     }
 }

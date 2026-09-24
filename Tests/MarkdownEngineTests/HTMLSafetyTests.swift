@@ -51,7 +51,7 @@ import Testing
     @Test func percentEscapesAreKeptAsWritten() {
         #expect(html("![a](attachments/A%20B.png)").contains("src=\"attachments/A%20B.png\""))
         #expect(html("[q](https://x.example/?q=a%20b)").contains("href=\"https://x.example/?q=a%20b\""))
-        #expect(html("[[Other note]]").contains("href=\"Other%20note.md\""), "spaces are still encoded")
+        #expect(html("[[Other note]]").contains("href=\"./Other%20note.md\""), "spaces are still encoded")
     }
 
     /// Audit ED-6: AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures
@@ -65,6 +65,20 @@ import Testing
         #expect(
             MarkdownDocument(note).htmlPage(title: "t").contains("<img src=\"https:"), "a page for a browser keeps them"
         )
+    }
+
+    /// Review RV-8: a wiki link is a relative path; a colon in the note's name is not a scheme.
+    @Test func aWikiLinkWithAColonStaysALink() {
+        let link = html("[[Meeting: notes]]")
+        #expect(!link.contains("href=\"#\""), "\(link)")
+        #expect(link.contains("href=\"./Meeting:%20notes.md\""), "\(link)")
+    }
+
+    /// Review RV-7: a literal `%` is encoded; an escape that is already there is kept.
+    @Test func aLiteralPercentIsEncodedAndEscapesAreKept() {
+        #expect(html("[x](100%.md)").contains("href=\"100%25.md\""))
+        #expect(html("[x](a%2x.md)").contains("href=\"a%252x.md\""))
+        #expect(html("![a](attachments/A%20B.png)").contains("src=\"attachments/A%20B.png\""))
     }
 
     @Test func thePageForbidsScripts() {

@@ -251,7 +251,9 @@ enum HTML {
             if !webImages, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
             return "<img src=\"\(url(source))\" alt=\"\(alt)\">"
         case .tag: return "<span class=\"tag\">\(content)</span>"
-        case .wikiLink(let name): return "<a class=\"wiki\" href=\"\(url(name + ".md"))\">\(content)</a>"
+        case .wikiLink(let name):
+            // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).
+            return "<a class=\"wiki\" href=\"\(url("./" + name + ".md"))\">\(content)</a>"
         case .heading, .codeBlock, .codeToken: return content
         }
     }
@@ -297,8 +299,22 @@ enum HTML {
     /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.
     private static func url(_ destination: String) -> String {
         guard isAllowed(destination) else { return "#" }
-        // `%` stays: a destination written as `A%20B.png` is already encoded, and encoding it again breaks it.
-        let allowed = CharacterSet.urlFragmentAllowed.union(CharacterSet(charactersIn: "%"))
-        return escape(destination.addingPercentEncoding(withAllowedCharacters: allowed) ?? destination)
+        // An escape already written (`A%20B.png`) stays as it is; any other `%` is a literal one and is encoded
+        // (review RV-7). Everything else outside the allowed set is encoded as usual.
+        var text = ""
+        let scalars = Array(destination.unicodeScalars)
+        for (index, scalar) in scalars.enumerated() {
+            let isEscape =
+                scalar == "%" && index + 2 < scalars.count && scalars[index + 1].properties.isASCIIHexDigit
+                && scalars[index + 2].properties.isASCIIHexDigit
+            if scalar == "%", !isEscape {
+                text += "%25"
+            } else if scalar == "%" {
+                text += "%"
+            } else {
+                text += String(scalar).addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? ""
+            }
+        }
+        return escape(text)
     }
 }

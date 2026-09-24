@@ -108,6 +108,27 @@ import os
         #expect(try copies.first.map { try String(contentsOf: $0, encoding: .utf8) }?.contains("older") == true)
     }
 
+    /// Review RV-3, continued: of several parked entries for one note, the newest wins the note; their names are
+    /// random, so their order must come from their dates.
+    @Test func theNewestOfSeveralParkedEntriesWins() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "on disk"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        func park(_ text: String, as name: String, secondsAgo: Double) async throws {
+            try await store.writeJournal(.init(id: note.id, url: note.url, text: text, base: base))
+            let parked = folder.recovery.appending(path: "\(note.id.uuidString)-unrecovered-\(name).json")
+            try FileManager.default.moveItem(at: await store.journalURL(for: note.id), to: parked)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -secondsAgo)], ofItemAtPath: parked.path)
+        }
+        try await park("newer", as: "B", secondsAgo: 10)  // "A" sorts first by name, but is older
+        try await park("older", as: "A", secondsAgo: 100)
+
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "newer")
+    }
+
     private func journaledTexts() throws -> [String] {
         try FileManager.default.contentsOfDirectory(at: folder.recovery, includingPropertiesForKeys: nil)
             .map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }

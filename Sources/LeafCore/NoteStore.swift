@@ -418,13 +418,17 @@ public actor NoteStore {
             (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil))
             ?? []
         var outcomes: [RecoveryOutcome] = []
-        // A note's current entry goes before its parked ones: it holds the newer text, which must win the note
-        // while the older one is kept as a copy beside it (review RV-3).
-        let ordered = entries.sorted {
-            let parked = (
-                $0.lastPathComponent.contains("-unrecovered-"), $1.lastPathComponent.contains("-unrecovered-")
-            )
-            return parked.0 == parked.1 ? $0.path < $1.path : !parked.0
+        // A note's current entry goes before its parked ones, and parked ones go newest first: the newest text
+        // must win the note while older ones are kept as copies beside it (review RV-3). Parked names are random,
+        // so their order comes from their dates (a move keeps the date the entry was written).
+        func parked(_ url: URL) -> Bool { url.lastPathComponent.contains("-unrecovered-") }
+        func written(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        }
+        let ordered = entries.sorted { a, b in
+            if parked(a) != parked(b) { return !parked(a) }
+            if parked(a), written(a) != written(b) { return written(a) > written(b) }
+            return a.path < b.path
         }
         for file in ordered where file.pathExtension == "json" {
             // Entries are written atomically, so an unreadable one is not ours; leave it alone.

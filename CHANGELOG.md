@@ -22,6 +22,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Audit of 2026-09-22 (details in `docs/audit/AUDIT-2026-09-22.md`). Text safety:
+  - An edit arriving from another Mac while a save was running could drop the line typed just before it.
+  - A note file that could not be read for a moment (an I/O error, an iCloud file that could not download) could be written over without a conflict copy; the save now waits and tries again.
+  - Crash recovery stopped at the first entry it could not write back, and a later save could overwrite that entry. It now goes on with the others, keeps the failed one safe, says so, and tries it again at the next launch.
+  - Renaming, pinning or merging no longer lets a late result write one note's text into another's file.
+  - Notes trashed on network or external disks are kept for the full 30 days.
+  - A leftover recovery entry follows a note that was renamed, archived or trashed, instead of bringing a copy back.
+- Find and replace: after typing or undo, Replace could change the wrong characters or crash; Replace All with an expression like `a*` changed text Find had not counted.
+- Exported HTML can no longer run script written in a note; links with `%20`, and pictures pasted into notes, survive every export; a picture from the web no longer freezes PDF or rich-text export for a minute.
+- Pasting a copied web link, or cells from Numbers or Excel, pastes text, not a picture.
+- Showing the gallery no longer waits for a save and a scan of every note, and saves never wait behind that scan.
+- Return after a tag you already use starts a new line instead of completing a longer tag; emoji end tags wherever they sit.
+- The Dock icon shows the sheet; errors say what failed instead of "could not save"; the login item switch shows macOS's real status; the sheet comes back from a disconnected display; ⌃⌥M maximizes again after a manual resize; alerts shown while the sheet is hidden give the keyboard back.
+- "Hide from screen capture" also hides the suggestion list and alerts. VoiceOver names the sheet, reads pinned notes and can open them, and names the suggestion list in Russian too. The outline says "1 word", not "1 words".
 - The pointer no longer flickers between an arrow and a text caret over the outline panel, and a click on the find bar (its magnifying glass, its padding) no longer reaches the text behind it.
 - Jumping to a heading from the outline now puts that heading at the top of the view.
 - In a search, the line under a note always shows the match, in tiles as well as in the list: the text is cut around the match instead of at the start of the note.

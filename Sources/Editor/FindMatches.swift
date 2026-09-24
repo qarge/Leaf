@@ -83,6 +83,30 @@ public enum FindMatches {
         return low..<end
     }
 
+    /// The ranges to redraw after an edit, in the edited text: matches that appeared, and the places of those that
+    /// went away or that the edit touched. A match that only moved with the text keeps its look, so a keystroke
+    /// with the find bar open does not redraw the whole note (review RV-4).
+    static func changedRanges(old: [NSRange], new: [NSRange], replaced: NSRange, delta: Int) -> [NSRange] {
+        let newSet = Set(new)
+        var moved: Set<NSRange> = []
+        var changed: [NSRange] = []
+        for range in old {
+            if NSMaxRange(range) <= replaced.location {  // before the edit
+                moved.insert(range)
+                if !newSet.contains(range) { changed.append(range) }
+            } else if range.location >= NSMaxRange(replaced) {  // after it: shifted
+                let shifted = NSRange(location: range.location + delta, length: range.length)
+                moved.insert(shifted)
+                if !newSet.contains(shifted) { changed.append(shifted) }
+            } else {  // touched by the edit: redraw where its text is now
+                changed.append(
+                    NSRange(location: min(range.location, replaced.location), length: max(0, range.length + delta)))
+            }
+        }
+        changed += new.filter { !moved.contains($0) }
+        return Array(Set(changed)).sorted { $0.location < $1.location }
+    }
+
     /// Every place `query` occurs in `text`, in order. An empty query matches nothing.
     public static func ranges(of query: String, in text: String) -> [NSRange] {
         guard !query.isEmpty else { return [] }

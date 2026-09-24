@@ -36,6 +36,23 @@ struct FindMatchesTests {
 }
 
 struct FindPatternTests {
+    /// Review RV-4: after an edit, only matches that appeared, went away or were touched by it need redrawing;
+    /// those that only moved with the text keep their look.
+    @Test func onlyMatchesTheEditChangedNeedRedrawing() {
+        let r = { NSRange(location: $0, length: $1) }
+        let old = [r(0, 3), r(10, 3), r(20, 3)]
+        #expect(
+            FindMatches.changedRanges(old: old, new: [r(0, 3), r(12, 3), r(22, 3)], replaced: r(5, 0), delta: 2)
+                .isEmpty, "typing between matches moves them, nothing more")
+        #expect(
+            FindMatches.changedRanges(
+                old: old, new: [r(0, 3), r(10, 3), r(20, 3), r(30, 3)], replaced: r(30, 0), delta: 3)
+                == [r(30, 3)], "a new match is drawn")
+        #expect(
+            FindMatches.changedRanges(old: old, new: [r(0, 3), r(19, 3)], replaced: r(10, 1), delta: -1)
+                == [r(10, 2)], "one broken by the edit is redrawn where its text now is")
+    }
+
     /// Audit CP-8: a paragraph looks up its matches by binary search instead of walking all of them.
     @Test func matchesOverlappingAParagraphAreFoundBySearching() {
         let matches = [

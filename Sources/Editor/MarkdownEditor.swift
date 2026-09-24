@@ -137,12 +137,24 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Finds the matches again after the text changed, so a range always points at a match in the current text.
     /// The selection is left alone: this runs while the text storage is still processing the edit.
-    private func refreshMatches(near location: Int) {
+    /// - Parameter edit: the replaced range (in the text before the edit) and the change in length; `nil` after
+    ///   `load()`, when the whole text is new.
+    private func refreshMatches(near location: Int, edit: (replaced: NSRange, delta: Int)? = nil) {
         guard !pattern.query.isEmpty else { return }
-        let hadMatches = !matches.isEmpty
+        let old = matches
+        let oldCurrent = currentMatch.flatMap { old.indices.contains($0) ? old[$0] : nil }
         matches = pattern.ranges(in: storage.string)
         currentMatch = matches.isEmpty ? nil : FindMatches.index(nearest: location, in: matches)
-        if hadMatches || !matches.isEmpty { invalidateDisplay(fullRange) }
+        guard let edit else {
+            if !old.isEmpty || !matches.isEmpty { invalidateDisplay(fullRange) }
+            return
+        }
+        // Only what the edit changed is redrawn; matches that merely moved keep their look (review RV-4).
+        var redraw = FindMatches.changedRanges(old: old, new: matches, replaced: edit.replaced, delta: edit.delta)
+        let newCurrent = currentMatch.map { matches[$0] }
+        let movedCurrent = oldCurrent.map { shift($0, by: edit.replaced, delta: edit.delta) }
+        if movedCurrent != newCurrent { redraw += [movedCurrent, newCurrent].compactMap { $0 } }
+        for range in redraw { invalidateDisplay(range) }
     }
 
     /// Whether the query was meant as a regular expression but could not be understood.
@@ -285,8 +297,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
         copiedFence = nil
         tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
-        refreshMatches(near: editedRange.location)
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
+        refreshMatches(near: editedRange.location, edit: (replaced, delta))
         let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)
         assert(document.length == textStorage.length, "MarkdownDocument out of sync with the text")

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import Testing
 import os
@@ -85,6 +86,26 @@ import os
         let texts = try journaledTexts()
         #expect(texts.contains { $0.contains("journaled") }, "the unrecovered text is not written over")
         #expect(texts.contains { $0.contains("typed after launch") })
+    }
+
+    /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
+    /// the parked one is kept beside it — never the other way round.
+    @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "on disk"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "older", base: base))
+        failing.withLock { $0 = true }
+        _ = try await store.recoverPendingSaves()  // parks "older"
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "newer", base: base))
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "newer", "\(outcomes)")
+        let copies = try folder.markdownFiles().filter { $0 != note.url }
+        #expect(copies.count == 1, "the older text is kept as a copy")
+        #expect(try copies.first.map { try String(contentsOf: $0, encoding: .utf8) }?.contains("older") == true)
     }
 
     private func journaledTexts() throws -> [String] {

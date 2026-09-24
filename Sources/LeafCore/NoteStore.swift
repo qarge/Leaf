@@ -418,7 +418,15 @@ public actor NoteStore {
             (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil))
             ?? []
         var outcomes: [RecoveryOutcome] = []
-        for file in entries.sorted(by: { $0.path < $1.path }) where file.pathExtension == "json" {
+        // A note's current entry goes before its parked ones: it holds the newer text, which must win the note
+        // while the older one is kept as a copy beside it (review RV-3).
+        let ordered = entries.sorted {
+            let parked = (
+                $0.lastPathComponent.contains("-unrecovered-"), $1.lastPathComponent.contains("-unrecovered-")
+            )
+            return parked.0 == parked.1 ? $0.path < $1.path : !parked.0
+        }
+        for file in ordered where file.pathExtension == "json" {
             // Entries are written atomically, so an unreadable one is not ours; leave it alone.
             guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)) else {
                 continue

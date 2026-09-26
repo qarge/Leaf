@@ -3,6 +3,10 @@
 Audit finding LIC-2. The owner runs this once, by hand, after the audit branch is merged into `main`. Nothing here
 is automatic, and nothing is pushed without these steps.
 
+**Done on 2026-09-26** with the owner's permission: 72 messages changed, 228 of 249 commit ids changed, every file tree
+identical, no session link left. Backups: `~/Leaf-backup-20260926.git` and `~/Leaf-backup-20260926.bundle`. The steps
+below are kept for reference.
+
 ## What changes
 
 - **Found:** 72 of the 98 commits on `main` (from `f8304c7`, 2026-09-17, to `8ab4ee0`, 2026-09-21) end with one line

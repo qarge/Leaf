@@ -66,7 +66,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [ ] Split the sheet controller into smaller parts: window, note session, gallery actions, export and alerts
 - [ ] Self-contained exports: pictures inside HTML and rich text, not only in PDF
 - [ ] App Sandbox with a security-scoped bookmark for the notes folder, before a Developer ID release
-- [ ] Remove the Claude session links from the Git history: the owner's step, see [docs/maintenance/strip-session-links.md](docs/maintenance/strip-session-links.md) (LIC-2)
+- [x] Remove the Claude session links from the Git history (LIC-2): done on 2026-09-26, see [docs/maintenance/strip-session-links.md](docs/maintenance/strip-session-links.md)
 
 ### Stage 4 and later
 - Clipboard-to-note and append-to-inbox shortcuts, slide-from-edge and centered window modes

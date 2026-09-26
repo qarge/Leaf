@@ -100,6 +100,16 @@ import Testing
         await FontLibrary.registerAddedFonts(in: try Self.folder().appending(path: "missing"))  // returns at once
     }
 
+    @Test func aFamilyThisMacHasNeedsNoDownload() async throws {
+        try await FontLibrary.download("Georgia", timeout: .seconds(20))
+    }
+
+    @Test func aFamilyNobodyHasIsNotAvailable() async {
+        await #expect(throws: FontLibraryError.notAvailable("No Such Family 7f3a")) {
+            try await FontLibrary.download("No Such Family 7f3a", timeout: .seconds(20))
+        }
+    }
+
     @Test func theDownloadListLeavesOutFamiliesThisMacHas() async {
         let offered = await FontLibrary.downloadableFamilies()
         #expect(Set(offered).isDisjoint(with: FontLibrary.installedFamilies()))

@@ -34,32 +34,38 @@ public enum FontLibrary {
     }
 
     /// Has the system download a family Apple offers (a few seconds). Once downloaded, it stays on the Mac for every
-    /// app, as in Font Book. For a family this Mac has, it answers at once.
-    public nonisolated static func download(_ family: String) async throws {
+    /// app, as in Font Book. For a family this Mac has, it answers at once. It gives up after `timeout`, because
+    /// without a connection the system may keep reporting a stalled download instead of an error.
+    public nonisolated static func download(_ family: String, timeout: Duration = .seconds(120)) async throws {
         let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: family] as CFDictionary)
-        let failure = OSAllocatedUnfairLock<(any Error)?>(initialState: nil)
+        let deadline = ContinuousClock.now + timeout
+        let state = OSAllocatedUnfairLock(initialState: (failure: (any Error)?.none, finished: false))
         // The system reports no percentages for most fonts (only "stalled"), so the app shows a spinner.
         let matched: Bool = try await withCheckedThrowingContinuation { continuation in
+            @Sendable func finish(_ result: Result<Bool, any Error>) {
+                let first = state.withLock { state in
+                    defer { state.finished = true }
+                    return !state.finished
+                }
+                if first { continuation.resume(with: result) }
+            }
             let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(
                 [descriptor] as CFArray, Set([kCTFontFamilyNameAttribute as String]) as CFSet
-            ) { state, info in
+            ) { phase, info in
                 let info = info as NSDictionary
-                switch state {
+                switch phase {
                 case .didFailWithError:
                     let error = info[kCTFontDescriptorMatchingError] as? any Error
-                    failure.withLock { $0 = error }
+                    state.withLock { $0.failure = error }
                 case .didFinish:
-                    if let error = failure.withLock({ $0 }) {
-                        continuation.resume(throwing: error)
-                    } else {
-                        let result = info[kCTFontDescriptorMatchingResult] as? [Any] ?? []
-                        continuation.resume(returning: !result.isEmpty)
-                    }
-                default: break
+                    let result = info[kCTFontDescriptorMatchingResult] as? [Any] ?? []
+                    finish(state.withLock { $0.failure }.map { .failure($0) } ?? .success(!result.isEmpty))
+                default:
+                    if ContinuousClock.now > deadline { finish(.failure(FontLibraryError.notAvailable(family))) }
                 }
-                return true
+                return !state.withLock { $0.finished }  // false cancels the download once it has given up
             }
-            if !started { continuation.resume(throwing: FontLibraryError.notAvailable(family)) }
+            if !started { finish(.failure(FontLibraryError.notAvailable(family))) }
         }
         guard matched else { throw FontLibraryError.notAvailable(family) }
     }

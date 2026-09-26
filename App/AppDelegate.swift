@@ -44,19 +44,19 @@ extension KeyboardShortcuts.Name {
     static let formatTable = Self("formatTable", initial: .init(.t, modifiers: [.command, .option]))
     static let copyRichText = Self("copyRichText", initial: .init(.c, modifiers: [.command, .option]))
 
-    static let global: [(name: Self, title: LocalizedStringKey)] = [
+    static let global: [(name: Self, title: LocalizedStringResource)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
         (.maximizeSheet, "Maximize the sheet"),
     ]
-    static let inSheet: [(name: Self, title: LocalizedStringKey)] = [
+    static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
         (.sheetArchive, "Archive the note"), (.sheetOutline, "Outline"), (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
     ]
-    static let finding: [(name: Self, title: LocalizedStringKey)] = [
+    static let finding: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetFind, "Find in the note or the gallery"), (.findNext, "Find Next"), (.findPrevious, "Find Previous"),
     ]
-    static let writing: [(name: Self, title: LocalizedStringKey)] = [
+    static let writing: [(name: Self, title: LocalizedStringResource)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
         (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.formatTable, "Table"),
         (.sheetSource, "Show Markdown Source"),

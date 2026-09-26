@@ -155,6 +155,16 @@
         }
       }
     },
+    "A shortcut that works in every app needs ⌘, ⌃ or ⌥.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетанию, которое работает во всех приложениях, нужен ⌘, ⌃ или ⌥."
+          }
+        }
+      }
+    },
     "After a link opens, or a note is shown in Finder.": {
       "localizations": {
         "ru": {
@@ -211,6 +221,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все сочетания"
+          }
+        }
+      }
+    },
+    "Already used for “%@”.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже занято: «%@»."
           }
         }
       }
@@ -871,6 +891,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Внутри листа"
+          }
+        }
+      }
+    },
+    "Inside the sheet, use ⌘ or ⌃ (or an F key): ⌥ or ⇧ with a key types a character.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внутри листа нужен ⌘ или ⌃ (или F-клавиша): ⌥ или ⇧ с клавишей печатают символ."
           }
         }
       }
@@ -2085,6 +2115,16 @@
         }
       }
     },
+    "Use Default": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть стандартное"
+          }
+        }
+      }
+    },
     "View": {
       "localizations": {
         "ru": {
@@ -2285,6 +2325,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS просит разрешить Leaf в Системных настройках, в разделе «Объекты входа»."
+          }
+        }
+      }
+    },
+    "macOS uses this shortcut itself, so it may not reach Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это сочетание занято самой macOS и может не доходить до Leaf."
+          }
+        }
+      }
+    },
+    "⌥ keys also type characters in other apps; Leaf takes this one everywhere.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетания с ⌥ печатают символы в других приложениях; это сочетание Leaf забирает везде."
           }
         }
       }

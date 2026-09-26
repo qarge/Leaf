@@ -256,6 +256,7 @@ struct WelcomeView: View {
             Text(title)
             Spacer()
             KeyboardShortcuts.Recorder(for: name)
+                .shortcutValidation(name.validation)
         }
     }
 

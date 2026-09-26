@@ -16,7 +16,7 @@ struct ShortcutsView: View {
         let title: LocalizedStringKey
         let icon: String
         let colors: [Color]
-        let items: [(keys: String, what: LocalizedStringKey)]
+        let items: [(keys: String, what: LocalizedStringResource)]
         var id: String { icon }
     }
 

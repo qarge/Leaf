@@ -15,3 +15,4 @@ Each file records one significant decision: its context, the decision, and its c
 | [0009](0009-distribution.md) | GitHub Releases, ad-hoc builds until a Developer ID exists | Accepted |
 | [0010](0010-licensing.md) | PolyForm Noncommercial, permissive dependencies only, CLA | Accepted |
 | [0011](0011-live-preview-rendering.md) | Live preview uses display-only attributes | Accepted |
+| [0012](0012-fonts.md) | Fonts on this Mac, from Apple, and added files; nothing bundled | Accepted |

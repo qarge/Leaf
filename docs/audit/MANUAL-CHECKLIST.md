@@ -1,0 +1,23 @@
+# Manual checklist after the audit (about 10 minutes)
+
+What unit tests cannot cover. Use an empty notes folder (Settings → Notes) for steps 6–8, not your real notes.
+
+1. `scripts/run.sh`, then ⌥Space over a full-screen app and on another Space: the sheet appears; Esc hides it and the keyboard goes back to the app you were in.
+2. **⌘Q (AP-3):** with the sheet open over another app, type something and press ⌘Q: the sheet hides and Leaf keeps running (its menu bar icon stays); ⌥Space shows the text. Menu bar icon → Quit Leaf quits. With the Dock icon on, click it (Leaf becomes active) and press ⌘Q: Leaf quits. Relaunch: the text is there.
+3. **Links (SEC-1):** in a note, ⌘-click each:
+   - `[web](https://example.com)` and `[mail](mailto:you@example.com)` open at once;
+   - `[file](file:///Applications/Calculator.app)` shows Calculator in Finder and does not start it; `[missing](file:///tmp/nope.txt)` says the file is not there;
+   - `[vnc](vnc://example.com)` asks first, shows the full address, and Return means Cancel;
+   - `[[Some note]]` and `[note](leaf://Some%20note)` open (or start) that note in the sheet.
+4. **Shortcuts (AP-7):** in Settings → Shortcuts, try to give "New note" (everywhere) the keys of "All notes": refused with a message naming it. Try ⌥B for Bold: refused (⌥ with a letter types a character). A global shortcut with ⌥ only shows a soft note but is kept. ⌥Space stays the default.
+5. "Hide from screen capture" on, type `[[` so suggestions show, and record the screen (⌘⇧5): neither the sheet nor the list is in the recording.
+6. ⌘F "a" in a long note, type above a match, press Replace: a real match is replaced, typing stays smooth.
+7. Open a note, change another line of the same file in TextEdit and save: the change shows in Leaf within a second; typing on afterwards makes no "(conflict)" copy.
+8. Trash a note, then Put Back: it is back.
+9. ⌃⌥G shows the gallery at once; choose another note with the arrows: the choice stays.
+10. ⌃⌥M, hide the Dock (⌥⌘D), ⌃⌥M again: the original size comes back.
+11. **Paste:** in Safari, Copy Image on a picture, then ⌘V in Leaf: a picture should be inserted (RV-9, unconfirmed — report the result); cells copied from Numbers paste as text; a screenshot to the clipboard (⌃⇧⌘4) pastes as a picture.
+12. A note with `[[Meeting: notes]]`, a picture of its own and a picture from the web → Export PDF: fast, no hang; in the HTML export the wiki link points at `./Meeting: notes.md`.
+13. Launch at login on: Leaf appears in System Settings → Login Items; if macOS asks for approval, Settings shows the hint with a button.
+14. VoiceOver (⌘F5): a pinned note's tile says "Pinned", VO-Space opens it.
+15. A note whose first line is `---` followed by a sentence and another `---` shows those lines as text, not hidden (DS-9).

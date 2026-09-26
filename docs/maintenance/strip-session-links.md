@@ -5,7 +5,7 @@ is automatic, and nothing is pushed without these steps.
 
 ## What changes
 
-- **Found:** 72 of the 98 commits on `main` (from `c3a90cc`, 2026-09-17, to `2848f8b`, 2026-09-21) end with one line
+- **Found:** 72 of the 98 commits on `main` (from `f8304c7`, 2026-09-17, to `8ab4ee0`, 2026-09-21) end with one line
   of exactly this form, and no other line anywhere mentions a session:
 
   ```

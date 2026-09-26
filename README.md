@@ -50,7 +50,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 
 ### Stage 3
 - [x] GFM tables with visual editing, images stored next to the note
-- [ ] Downloadable and custom fonts
+- [x] Downloadable and custom fonts: any font on the Mac, fonts Apple offers to download, and font files you add
 - [x] Trash and merging of external edits (version history was dropped at the owner's request)
 - [x] Export to Markdown, HTML, PDF and RTF, and copying a note as rich text
 - [x] Tags and wiki links (with find and replace with regular expressions, and the word count)

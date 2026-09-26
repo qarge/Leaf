@@ -86,7 +86,12 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 
 ## Live-preview editor (Editor)
 
-- **Fonts.** `EditorStyle` holds the text face (`EditorFont`: system, rounded, serif, monospaced — all system designs via `NSFontDescriptor.withDesign`, so no font files are bundled) and the size. Setting `MarkdownEditor.style` restyles the loaded text; code blocks stay monospaced. The editor draws no background, so the sheet shows through.
+- **Fonts** ([ADR-0012](adr/0012-fonts.md)).
+  - `EditorStyle` holds the text face and the size. `EditorFont` is one of four system designs (via `NSFontDescriptor.withDesign`) or `.family(name)`. The `editorFont` setting stores the design names as before and any other value as a family name. A family resolves through `NSFontManager.font(withFamily:…)` on every use (about 3 µs); its bold member draws headings. A missing family draws in the system face.
+  - Setting `MarkdownEditor.style` restyles the loaded text; code blocks stay monospaced. The editor draws no background, so the sheet shows through.
+  - `FontLibrary` lists the installed families and the ones Apple offers to download (`kCTFontDownloadableAttribute`, read off the main thread). `download` has the system fetch a family, and gives up after two minutes of stalling. Added font files are copied into `~/Library/Application Support/Leaf/Fonts/` and registered for the process only: at launch (`registerAddedFonts`) and when added.
+  - `kCTFontManagerRegisteredFontsChangedNotification` makes `SheetController.fontsDidChange()` restyle the note when a family is chosen, because the setting itself did not change.
+  - The chooser (`FontChooser`, Settings → Other fonts) is a card over Settings. Each name is drawn in its own face unless the face cannot spell it (symbol fonts, scripts without Latin letters).
 - **Plain storage.** `MarkdownEditor` wraps a TextKit 2 `MarkdownTextView`, and `NSTextStorage` only ever holds the plain Markdown.
 - **Mirroring.** Every character edit (typing, paste, undo, checkbox clicks, programmatic changes) reaches `NSTextStorageDelegate.didProcessEditing`, which mirrors it into `MarkdownDocument`. A randomized test with undo and redo checks that the mirror always equals a fresh parse. Lines whose block structure changed are refreshed after the edit completes, via `edited(.editedAttributes)`.
 - **Display.** `NSTextContentStorageDelegate` returns each paragraph styled by `ParagraphStyler` (ADR-0011). Syntax is hidden with a 0.01 pt clear font, except on lines touched by the selection. When the selection moves, only the lines that were or become revealed are refreshed.

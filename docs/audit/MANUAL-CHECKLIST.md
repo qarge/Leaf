@@ -21,3 +21,10 @@ What unit tests cannot cover. Use an empty notes folder (Settings → Notes) for
 13. Launch at login on: Leaf appears in System Settings → Login Items; if macOS asks for approval, Settings shows the hint with a button.
 14. VoiceOver (⌘F5): a pinned note's tile says "Pinned", VO-Space opens it.
 15. A note whose first line is `---` followed by a sentence and another `---` shows those lines as text, not hidden (DS-9).
+
+## Fonts (Stage 3, ADR-0012)
+
+16. Settings → Other fonts → Choose…: the list shows each font in its own face (Webdings and Arabic fonts in the plain face), and the search narrows it. Pick one: the note uses it, headings in its bold, code still monospaced.
+17. Pick a font under "From Apple": a spinner shows, and a few seconds later it is chosen and moves to "On this Mac". With Wi-Fi off, a message says it could not be downloaded within about two minutes; report it if the spinner stays longer.
+18. Add Font File… with a `.ttf` or `.otf` you have: it appears under "Added to Leaf" and is chosen. Quit and relaunch Leaf: the note still uses it. Remove it with the minus button: the note falls back to the default face (unless the Mac has the same font), and the file you picked is still where it was. A file that is not a font is refused with a message.
+19. Pick "Rounded" while a font from Apple is still downloading: Rounded stays chosen when the download ends.

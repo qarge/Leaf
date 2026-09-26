@@ -1345,6 +1345,16 @@
         }
       }
     },
+    "Open Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть ссылку"
+          }
+        }
+      }
+    },
     "Open Login Items": {
       "localizations": {
         "ru": {
@@ -1361,6 +1371,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open this link in another app?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть ссылку в другом приложении?"
           }
         }
       }
@@ -1891,6 +1911,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Панель в заметке и поиск по галерее."
+          }
+        }
+      }
+    },
+    "The file is not there": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файла нет на месте"
           }
         }
       }

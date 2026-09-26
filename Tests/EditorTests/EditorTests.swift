@@ -355,10 +355,12 @@ import Testing
     @Test func linksUnderClicks() {
         editor.load("see [site](https://example.com) or www.example.org or [rel](notes.md)")
         let spans = editor.document.spans(inLineAt: 0)
-        #expect(editor.link(in: spans, near: 6) == URL(string: "https://example.com"))
-        #expect(editor.link(in: spans, near: 9) == URL(string: "https://example.com"), "right after the last character")
-        #expect(editor.link(in: spans, near: 40) == URL(string: "http://www.example.org"))
-        #expect(editor.link(in: spans, near: 60) == nil, "no scheme: not opened")
+        #expect(editor.link(in: spans, near: 6) == .open(URL(string: "https://example.com")!))
+        #expect(
+            editor.link(in: spans, near: 9) == .open(URL(string: "https://example.com")!),
+            "right after the last character")
+        #expect(editor.link(in: spans, near: 40) == .open(URL(string: "http://www.example.org")!))
+        #expect(editor.link(in: spans, near: 60) == nil, "no scheme: not followed")
         #expect(editor.link(in: spans, near: 2) == nil)
     }
 }

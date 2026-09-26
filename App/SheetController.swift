@@ -209,14 +209,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         find.onStep = { [weak self] step in self?.stepFind(step) }
         find.onClose = { [weak self] in self?.closeFind() }
-        editor.openURL = { [weak self] url in
-            NSWorkspace.shared.open(url)
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
-        }
+        editor.openLink = { [weak self] action in self?.follow(action) }
         editor.storeImage = { [weak self] data, name, fileExtension in
             self?.storeImage(data, preferredName: name, fileExtension: fileExtension)
         }
-        editor.openWikiLink = { [weak self] name in Task { await self?.openWikiLink(name) } }
         editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
     }
@@ -449,6 +445,45 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
+    }
+
+    /// Follows a ⌘-clicked link as `LinkPolicy` decided (audit SEC-1): web and mail links open, a file is only
+    /// shown in Finder, a note opens in the sheet, and anything else asks first with Cancel as the default.
+    private func follow(_ action: LinkAction) {
+        switch action {
+        case .open(let url):
+            NSWorkspace.shared.open(url)
+            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+        case .revealInFinder(let url):
+            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+                let alert = NSAlert()
+                alert.window.sharingType = panel.sharingType
+                alert.alertStyle = .informational
+                alert.messageText = String(localized: "The file is not there")
+                alert.informativeText = url.path(percentEncoded: false)
+                alert.beginSheetModal(for: panel)
+                return
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([url])  // shown, never opened or run
+            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+        case .openNote(let name):
+            Task { await openWikiLink(name) }
+        case .confirm(let url):
+            let alert = NSAlert()
+            alert.window.sharingType = panel.sharingType
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Open this link in another app?")
+            alert.informativeText = url.absoluteString
+            alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
+            let open = alert.addButton(withTitle: String(localized: "Open Link"))
+            open.keyEquivalent = ""
+            alert.buttons[0].keyEquivalent = "\r"
+            alert.beginSheetModal(for: panel) { [weak self] response in
+                guard response == .alertSecondButtonReturn else { return }
+                NSWorkspace.shared.open(url)
+                if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
+            }
+        }
     }
 
     /// A ⌘-clicked `#tag`: the gallery searching for it.

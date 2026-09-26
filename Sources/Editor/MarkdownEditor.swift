@@ -24,10 +24,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         set { textView.onCancel = newValue }
     }
 
-    /// Opens a link that was ⌘-clicked. The app can replace it, for example to hide its window afterwards.
-    public var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
-    /// A ⌘-clicked `[[wiki link]]`: the app opens the note of that name, or starts it.
-    public var openWikiLink: (String) -> Void = { _ in }
+    /// Follows a ⌘-clicked link, a `leaf:` link or a `[[wiki link]]`, as `LinkPolicy` decided. The app shows files
+    /// in Finder, asks before other schemes and opens notes; alone, the editor opens only web and mail links.
+    public var openLink: (LinkAction) -> Void = { action in
+        if case .open(let url) = action { NSWorkspace.shared.open(url) }
+    }
     /// A ⌘-clicked `#tag`: the app searches the gallery for it.
     public var openTag: (String) -> Void = { _ in }
 
@@ -714,13 +715,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let offset = index - line.range.location
 
         if modifiers.contains(.command) {
-            if let url = link(in: spans, near: offset) {
-                openURL(url)
+            if let action = link(in: spans, near: offset) {
+                openLink(action)
                 return true
             }
             switch kind(in: spans, near: offset) {
             case .wikiLink(let name):
-                openWikiLink(name)
+                openLink(.openNote(name))
                 return true
             case .tag(let name):
                 openTag(name)
@@ -937,7 +938,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return nil
     }
 
-    func link(in spans: [Span], near offset: Int) -> URL? {
+    /// What following the link under a click does; `nil` when there is none to follow.
+    func link(in spans: [Span], near offset: Int) -> LinkAction? {
         for span in spans {
             guard NSLocationInRange(offset, span.range) || (offset > 0 && NSLocationInRange(offset - 1, span.range))
             else {
@@ -945,7 +947,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             }
             switch span.kind {
             case .link(let destination), .url(let destination):
-                if let url = URL(string: destination), url.scheme != nil { return url }
+                if let action = LinkPolicy.action(for: destination) { return action }
             default:
                 continue
             }

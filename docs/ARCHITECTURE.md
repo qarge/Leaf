@@ -101,7 +101,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - **Deleting.** ⌘⌫ clears the line; on an already empty line it removes the line break, so holding it keeps deleting upwards.
 - **Interaction:**
   - clicking a drawn checkbox toggles it as an undoable edit;
-  - ⌘-click opens links that have a scheme;
+  - ⌘-click follows links through `LinkPolicy` (the owner's rules, audit SEC-1): `http`, `https` and `mailto` open at once (any case); `file:` links are only shown in Finder, never opened or run, and a missing file is reported; `leaf://Note%20name` (or `leaf:Note name`) and `[[wiki links]]` open a note in the sheet; every other scheme asks first, showing the full address, with Cancel as the default; links without a scheme are not followed;
   - Esc is forwarded to the sheet.
 - **Undo.** Each editor has its own undo manager, cleared on `load`.
 - **Input commands.** `EditCommands` are pure functions of the text, its parse and the selection, and return one `TextEdit`. The editor applies it as a single undoable change through `shouldChangeText`/`didChangeText`. A command returns `nil` when it does not apply, and the text view then does its default thing. Commands are skipped while an input method is composing.
@@ -121,7 +121,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - **Pasting and dropping** an image (⌘V, or a file from Finder) goes through `readSelection(from:)`: `Attachments.save` writes it into `attachments` inside the notes folder under a free name, and the note gets a relative link, so a note and its pictures travel together. The PDF export passes the notes folder as the base URL, so those pictures are embedded; RTF and Copy as Rich Text drop pictures (`rtf(from:)` has no attachments), and HTML keeps the relative links. Pictures from the web become links in PDF and rich text, because AppKit's HTML import would download them on the main thread. Self-contained exports are proposed in the audit (docs/audit).
   - **Tags and wiki links.**
     - Typing `[[` suggests note titles and inserts `[[Title]]`; typing `#` plus a character suggests tags already used in the notes. Both lists come from the app (`noteTitles`, `knownTags`), refreshed from the note summaries whenever a note opens: scanning every note on each keystroke would cost too much.
-    - ⌘-click calls `openWikiLink` or `openTag`. The sheet opens the note with that title (matched ignoring case), or starts one with `# Name`; a tag opens the gallery searching for `#tag`.
+    - ⌘-click on a wiki link goes through `openLink(.openNote(name))`, on a tag through `openTag`. The sheet opens the note with that title (matched ignoring case), or starts one with `# Name`; a tag opens the gallery searching for `#tag`.
   - **Emoji & Symbols (⌃⌘Space).** The system viewer inserts into the active app, and the sheet never activates Leaf. So Edit → Emoji & Symbols activates Leaf just for the viewer (AppKit's own item is disabled), and hiding the sheet hides Leaf again so focus returns to the previous app.
   - **Screen geometry** (suggestion anchor, checkbox hit-testing) is computed from layout fragments after laying out the viewport. Right after an edit, `enumerateTextSegments` and `firstRect(forCharacterRange:)` report the line as if it were the first in the container.
   - **Code token colours** use semantic system colours (keyword pink, type teal, string red, number purple, comment secondary, function blue, key orange), so they follow light and dark appearance.

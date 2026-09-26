@@ -148,6 +148,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   # Shopping list
   ```
   Leaf reads and writes only simple `key: value` lines. Every other frontmatter line, and the body, is preserved byte for byte. A file without frontmatter gets it on its first edit in Leaf. Opening or indexing a file never modifies it.
+- **What counts as frontmatter** (the owner's decision, audit DS-9): a `---` first line, a closing `---`, and between them only `key: value` lines (the colon followed by a space or the end of the line; quoted keys allowed), with indented or `- ` lines under a key, `#` comments and blank lines. Empty frontmatter (`---` twice) counts. Anything else — a sentence, a link between two rules — is body text, so a note that starts with a horizontal rule shows it, and Leaf's own frontmatter goes above it on the first edit.
 - **File name = note title.** The title is the first non-empty line with Markdown markers stripped.
   - A note without a title is named `Untitled YYYY-MM-DD HH.mm`, localized.
   - Renames happen only when the sheet hides or the user switches notes, never while typing.

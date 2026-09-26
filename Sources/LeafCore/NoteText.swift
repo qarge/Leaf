@@ -22,13 +22,14 @@ public struct NoteText: Sendable, Equatable {
         let scalars = text.unicodeScalars
         let lines = scalars.split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count > 1, Self.isFence(lines[0], allowBOM: true),
-            let closing = lines.dropFirst().first(where: { Self.isFence($0, allowBOM: false) })
+            let closingIndex = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0], allowBOM: false) }),
+            Self.holdsKeyValuePairs(lines[1..<closingIndex])
         else {
             frontmatter = ""
             body = text
             return
         }
-        var split = closing.endIndex
+        var split = lines[closingIndex].endIndex
         if split < scalars.endIndex { split = scalars.index(after: split) }  // include the "\n"
         frontmatter = String(scalars[..<split])
         body = String(scalars[split...])
@@ -89,6 +90,41 @@ public struct NoteText: Sendable, Equatable {
         guard !frontmatter.isEmpty else { return [] }
         let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.dropFirst().prefix { !Self.isFence($0) }.map(String.init)
+    }
+
+    /// Whether the lines between the fences are frontmatter: `key: value` lines (the colon followed by a space or
+    /// the end of the line), with indented or `- ` lines under a key, `#` comments and blank lines. Anything else —
+    /// a sentence, a link — means the fences were Markdown rules around text (audit DS-9).
+    private static func holdsKeyValuePairs(_ lines: ArraySlice<Substring.UnicodeScalarView>) -> Bool {
+        var underKey = false
+        for scalars in lines {
+            var line = String(scalars)
+            if line.hasSuffix("\r") { line.removeLast() }
+            if line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") { continue }
+            if isKeyLine(line) {
+                underKey = true
+            } else if !(underKey && (line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- "))) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// `key: value`, `key:`, `"quoted key": value`.
+    private static func isKeyLine(_ line: String) -> Bool {
+        var rest = Substring(line)
+        if let quote = rest.first, quote == "\"" || quote == "'" {
+            guard let close = rest.dropFirst().firstIndex(of: quote) else { return false }
+            rest = rest[rest.index(after: close)...]
+            guard rest.first == ":" else { return false }
+        } else {
+            guard let first = rest.first, !first.isWhitespace, first != "-",
+                let colon = rest.firstIndex(of: ":"), !rest[..<colon].contains(where: \.isWhitespace)
+            else { return false }
+            rest = rest[colon...]
+        }
+        let afterColon = rest.dropFirst()
+        return afterColon.isEmpty || afterColon.first?.isWhitespace == true
     }
 
     private static func isFence(_ line: Substring.UnicodeScalarView, allowBOM: Bool = false) -> Bool {

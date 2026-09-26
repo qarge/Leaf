@@ -24,6 +24,52 @@ import Testing
         #expect(Data(NoteText(parsing: text).text.utf8) == Data(text.utf8))
     }
 
+    // MARK: What counts as frontmatter (audit DS-9, the owner's decision of 2026-09-26)
+
+    /// Fences around lines that are not `key: value` pairs are Markdown rules around text, not frontmatter.
+    @Test(arguments: [
+        "---\nIntro para\n---\nRest",
+        "---\nA thought, with a colon: here\n---\n",
+        "---\nhttps://example.com\n---\n",
+        "---\n\nJust text\n\n---\nmore",
+        "---\r\nIntro para\r\n---\r\nRest\r\n",
+    ])
+    func textBetweenRulesIsBody(_ file: String) {
+        let text = NoteText(parsing: file)
+        #expect(text.frontmatter.isEmpty, "\(file.debugDescription) is text")
+        #expect(text.body == file)
+        #expect(Data(text.text.utf8) == Data(file.utf8))
+    }
+
+    @Test func aNoteStartingWithARuleKeepsItAndGetsItsOwnFrontmatterAbove() {
+        var text = NoteText(parsing: "---\nIntro para\n---\nRest")
+        text["id"] = "x"
+        #expect(text.text == "---\nid: x\n---\n---\nIntro para\n---\nRest", "the user's rules stay text")
+        #expect(NoteText(parsing: text.text).body == "---\nIntro para\n---\nRest")
+    }
+
+    @Test(arguments: [
+        "---\nid: 1\n---\nbody",
+        "---\ntitle: \"Quoted: value\"\ntags:\n  - a\n  - b\n# a comment\n\naliases: [x, y]\n---\nbody",
+        "---\ntags:\n- flush with the key\n---\n",
+        "---\n\"quoted key\": 1\n'other': 2\n---\n",
+        "---\ndescription: |\n  line one\n  line two\nempty:\n---\nbody",
+        "---\r\nid: 1\r\ntags:\r\n  - a\r\n---\r\nCRLF body\r\n",
+        "\u{FEFF}---\nid: 1\n---\nBOM",
+        "---\n---\nempty frontmatter",
+    ])
+    func keyValueBlocksAreFrontmatterKeptByteForByte(_ file: String) {
+        let text = NoteText(parsing: file)
+        #expect(!text.frontmatter.isEmpty, "\(file.debugDescription) is frontmatter")
+        #expect(Data(text.text.utf8) == Data(file.utf8))
+    }
+
+    @Test func anUnclosedFenceIsText() {
+        let file = "---\nid: 1\nno closing fence"
+        #expect(NoteText(parsing: file).frontmatter.isEmpty)
+        #expect(NoteText(parsing: file).body == file)
+    }
+
     @Test func splitsFrontmatterFromBody() {
         let text = NoteText(parsing: "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n# Hello\n")
         #expect(text.frontmatter == "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n")

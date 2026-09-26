@@ -4,16 +4,42 @@
 import AppKit
 import MarkdownEngine
 
-/// The face of the note text. All of these ship with macOS, so no font files are bundled.
-public enum EditorFont: String, CaseIterable, Sendable {
+/// The face of the note text: one of the four system designs, or a font family by name (ADR-0012). No font files
+/// are bundled.
+public enum EditorFont: Hashable, Sendable, RawRepresentable {
     case system
     case rounded
     case serif
     case monospaced
+    /// A family on this Mac, one downloaded from Apple, or one the user added. While it is missing, the text draws
+    /// in the system face.
+    case family(String)
+
+    /// The four designs keep the values older versions stored; any other value is a family name.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "": return nil
+        case "system": self = .system
+        case "rounded": self = .rounded
+        case "serif": self = .serif
+        case "monospaced": self = .monospaced
+        default: self = .family(rawValue)
+        }
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .system: "system"
+        case .rounded: "rounded"
+        case .serif: "serif"
+        case .monospaced: "monospaced"
+        case .family(let name): name
+        }
+    }
 
     var design: NSFontDescriptor.SystemDesign {
         switch self {
-        case .system: .default
+        case .system, .family: .default
         case .rounded: .rounded
         case .serif: .serif
         case .monospaced: .monospaced
@@ -32,13 +58,26 @@ public struct EditorStyle: Equatable {
 
     public init() {}
 
-    var baseFont: NSFont { Self.font(font.design, size: fontSize) }
+    var baseFont: NSFont { face(size: fontSize) }
     /// Code always stays monospaced, whatever the text face is.
     var codeFont: NSFont { .monospacedSystemFont(ofSize: (fontSize * 0.92).rounded(), weight: .regular) }
 
     func headingFont(level: Int) -> NSFont {
         let scale: [CGFloat] = [1.6, 1.4, 1.25, 1.1, 1.0, 0.95]
-        return Self.font(font.design, size: (fontSize * scale[level - 1]).rounded(), weight: .bold)
+        return face(size: (fontSize * scale[level - 1]).rounded(), bold: true)
+    }
+
+    /// The text face at a size. A family without a bold member keeps its regular one, so headings match the text;
+    /// a missing family gives way to the system face. The lookup takes about 3 µs, so nothing is cached.
+    private func face(size: CGFloat, bold: Bool = false) -> NSFont {
+        if case .family(let name) = font {
+            let fonts = NSFontManager.shared
+            let face =
+                (bold ? fonts.font(withFamily: name, traits: .boldFontMask, weight: 9, size: size) : nil)
+                ?? fonts.font(withFamily: name, traits: [], weight: 5, size: size)
+            if let face { return face }
+        }
+        return Self.font(font.design, size: size, weight: bold ? .bold : .regular)
     }
 
     static func font(_ design: NSFontDescriptor.SystemDesign, size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont

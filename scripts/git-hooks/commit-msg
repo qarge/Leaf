@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright (c) 2026 qarge
+#
+# Refuses a commit message that links to a Claude session (audit LIC-2): such links are not wanted in Leaf's
+# history. Installed with scripts/install-git-hooks.sh.
+set -eu
+message_file="$1"
+# Comment lines (git's template) are ignored: they never reach the commit.
+if grep -v '^#' "$message_file" | grep -qiE 'claude\.ai/code/session|^Claude-Session:'; then
+    echo "commit-msg: the message links to a Claude session; remove that line (see CLAUDE.md)." >&2
+    grep -v '^#' "$message_file" | grep -niE 'claude\.ai/code/session|^Claude-Session:' | sed 's/^/  line /' >&2
+    exit 1
+fi

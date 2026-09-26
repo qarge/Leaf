@@ -31,6 +31,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 ### Workflow
 - Commit with Conventional Commits (`feat(core): …`, `fix(app): …`, `docs: …`, `test: …`, `ci: …`, `chore: …`), in small atomic steps: one finished step per commit.
 - **Never push** without the owner's explicit confirmation.
+- **No Claude session links and no Claude attribution** in commit messages or PR descriptions (the owner's rule, audit LIC-2). `.claude/settings.json` turns Claude Code's attribution off (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`), and the `commit-msg` hook in `scripts/git-hooks/` refuses messages that link to a session: run `scripts/install-git-hooks.sh` once in every clone.
 - Priorities, in order: **data safety > responsiveness > features > looks.**
 - Ask instead of guessing when a requirement is ambiguous.
 - At the end of every stage:
@@ -54,6 +55,7 @@ swift format --in-place --recursive Sources Tests App UITests Package.swift
 swift format lint --strict --recursive Sources Tests App UITests Package.swift   # the same set CI lints
 scripts/check-headers.sh                      # verifies SPDX headers (--release also fails on placeholders)
 scripts/check-translations.sh                 # every UI string has a Russian translation
+scripts/install-git-hooks.sh                  # once per clone: the commit-msg hook that refuses session links
 ```
 
 ## Architecture (summary)

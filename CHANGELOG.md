@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- ⌘-click on a link: web and mail links open; a `file:` link is only shown in Finder, never opened or run; `leaf://Note%20name` and `[[wiki links]]` open a note; any other kind of link asks first, showing the full address.
+- ⌘Q while the sheet floats over another app saves the note and hides the sheet instead of quitting Leaf. Quit from the menu bar icon, or with ⌘Q while Leaf is the active app.
+- Shortcuts: two Leaf actions can no longer share keys; a shortcut that works everywhere needs ⌘, ⌃ or ⌥ (⌥-only keys get a gentle warning); shortcuts inside the sheet need ⌘ or ⌃, or an F key. Settings flags a shortcut saved before these rules and offers the default instead of removing it.
+- A note that starts with a `---` line followed by ordinary text now shows that text; only a block of `key: value` lines counts as frontmatter.
 - Audit of 2026-09-22 (details in `docs/audit/AUDIT-2026-09-22.md`). Text safety:
   - An edit arriving from another Mac while a save was running could drop the line typed just before it.
   - A note file that could not be read for a moment (an I/O error, an iCloud file that could not download) could be written over without a conflict copy; the save now waits and tries again.

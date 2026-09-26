@@ -117,6 +117,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Clean builds have no compiler warnings; keep it so.
   - Recovery takes a note's own entry before its parked `-unrecovered-` ones, and parked ones newest first; a note leaving the trash loses its trash-date attribute.
   - Exported wiki links are `./Name.md`; a `%` followed by two hex digits is kept, any other is encoded.
+  - The owner's decisions of 2026-09-26: ⌘-click follows `LinkPolicy` only (http/https/mailto open, `file:` is shown in Finder and never opened, `leaf://` and wiki links open a note, anything else asks with Cancel as the default); ⌘Q while the sheet is open and Leaf inactive hides like Esc (`AppDelegate.quitOrHideSheet`); shortcuts follow `ShortcutRules` and old ones are flagged, never removed; frontmatter is only a `---` block of `key: value` lines (`NoteText.holdsKeyValuePairs`). Deferred items are roadmap tasks in README.
 - **Visual checks:** run them once at the end of a batch of UI work, not after every edit. The owner checks the looks themselves.
 - **UI rules (owner's request):** custom UI built from `App/GlassControls.swift`, not stock pickers, forms, switches or separate windows. Buttons, segments, switches and fields are soft UI (`softSurface`/`softInset`, matte and lightly shaded); cards stay glass. Everything stays inside the sheet. A button that opens a menu stays pressed in while it is open, and the other buttons keep working.
 - **Editor rules from the spike:**

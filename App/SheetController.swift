@@ -634,6 +634,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     /// Hides at once; saving and renaming continue in the background.
+    var isVisible: Bool { panel.isVisible }
+
     func hide() {
         guard panel.isVisible else { return }
         closeFind(returningFocus: false)

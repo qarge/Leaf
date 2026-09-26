@@ -361,6 +361,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.copyAsRichText()
     }
 
+    /// ⌘Q. While the sheet floats over another app, whose menu bar is the one on screen, it works like Esc: the
+    /// note is saved and the sheet hides, and Leaf keeps running (the owner's decision, audit AP-3). Leaf quits from
+    /// its menu bar icon (Quit Leaf), or with ⌘Q while Leaf itself is the active app.
+    @objc private func quitOrHideSheet(_ sender: Any?) {
+        if !NSApp.isActive, sheet.isVisible {
+            sheet.hide()
+        } else {
+            NSApp.terminate(sender)
+        }
+    }
+
     @objc private func showSettings() {
         sheet.showSettings()
     }
@@ -416,8 +427,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(String(localized: "Hide Sheet"), #selector(hideSheet), .sheetHide, to: appMenu)
         appMenu.addItem(.separator())
         appMenu.addItem(
-            withTitle: String(localized: "Quit Leaf"), action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q")
+            withTitle: String(localized: "Quit Leaf"), action: #selector(quitOrHideSheet), keyEquivalent: "q"
+        )
+        .target = self
 
         let editMenu = NSMenu(title: String(localized: "Edit"))
         editMenu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")

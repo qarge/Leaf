@@ -135,6 +135,16 @@
         }
       }
     },
+    "A font file you add is copied, and only Leaf uses it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf копирует добавленный файл шрифта и пользуется им только сам."
+          }
+        }
+      }
+    },
     "A new note": {
       "localizations": {
         "ru": {
@@ -161,6 +171,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сочетанию, которое работает во всех приложениях, нужен ⌘, ⌃ или ⌥."
+          }
+        }
+      }
+    },
+    "Add Font File…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить файл шрифта…"
+          }
+        }
+      }
+    },
+    "Added to Leaf": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлены в Leaf"
           }
         }
       }
@@ -241,6 +271,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Всегда в одном нажатии"
+          }
+        }
+      }
+    },
+    "Any font on this Mac, one Apple offers to download, or a font file you add.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любой шрифт с этого Mac, шрифт, который предлагает скачать Apple, или ваш файл шрифта."
           }
         }
       }
@@ -381,6 +421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать заметку"
+          }
+        }
+      }
+    },
+    "Choose font files. Leaf keeps a copy and uses it only in Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите файлы шрифтов. Leaf сохранит копию и будет пользоваться ею только сам."
           }
         }
       }
@@ -575,6 +625,26 @@
         }
       }
     },
+    "Download from Apple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать у Apple"
+          }
+        }
+      }
+    },
+    "Downloaded when you choose one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачивается, когда вы его выбираете."
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -735,12 +805,32 @@
         }
       }
     },
+    "Fonts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шрифты"
+          }
+        }
+      }
+    },
     "Format": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Формат"
+          }
+        }
+      }
+    },
+    "From Apple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От Apple"
           }
         }
       }
@@ -1285,6 +1375,16 @@
         }
       }
     },
+    "No fonts match.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подходящих шрифтов нет."
+          }
+        }
+      }
+    },
     "No headings yet. Start a line with # to add one.": {
       "localizations": {
         "ru": {
@@ -1375,6 +1475,16 @@
         }
       }
     },
+    "On this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac"
+          }
+        }
+      }
+    },
     "Open Link": {
       "localizations": {
         "ru": {
@@ -1411,6 +1521,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть ссылку в другом приложении?"
+          }
+        }
+      }
+    },
+    "Other fonts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие шрифты"
           }
         }
       }
@@ -1595,6 +1715,16 @@
         }
       }
     },
+    "Remove from Leaf": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из Leaf"
+          }
+        }
+      }
+    },
     "Replace": {
       "localizations": {
         "ru": {
@@ -1651,6 +1781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск заметок…"
+          }
+        }
+      }
+    },
+    "Search fonts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск шрифтов"
           }
         }
       }
@@ -1955,6 +2095,26 @@
         }
       }
     },
+    "The font could not be added: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось добавить шрифт: %@"
+          }
+        }
+      }
+    },
+    "The font could not be removed: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось убрать шрифт: %@"
+          }
+        }
+      }
+    },
     "The last note": {
       "localizations": {
         "ru": {
@@ -2255,6 +2415,16 @@
         }
       }
     },
+    "Writing in %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбран шрифт %@."
+          }
+        }
+      }
+    },
     "You're all set": {
       "localizations": {
         "ru": {
@@ -2335,6 +2505,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это сочетание занято самой macOS и может не доходить до Leaf."
+          }
+        }
+      }
+    },
+    "“%@” could not be downloaded. Check the internet connection and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось скачать «%@». Проверьте подключение к интернету и попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "“%@” is not a font file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» — не файл шрифта."
           }
         }
       }

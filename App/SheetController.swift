@@ -616,6 +616,13 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.emojiShortcodes = Preferences.isOn(Preferences.emojiShortcodes)
     }
 
+    /// Fonts were registered, removed or downloaded. The chosen family may draw now, or be gone: style the note
+    /// again even though the setting is the same.
+    func fontsDidChange() {
+        guard case .family = Preferences.editorStyle.font else { return }
+        editor.style = Preferences.editorStyle
+    }
+
     /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
     /// that go to other apps, so clicks in the sheet, its popovers or the menu bar icon never count.
     private func watchOutsideClicks() {

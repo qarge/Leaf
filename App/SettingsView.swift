@@ -39,6 +39,8 @@ struct SettingsView: View {
     @State private var loginItemError: String?
     /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
     @State private var shortcutsChanged = 0
+    /// The font chooser while it is open; a new one each time, so its lists are fresh.
+    @State private var fontChooser: FontChooserModel?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,6 +84,10 @@ struct SettingsView: View {
                                     .init(value: EditorFont.serif.rawValue, label: "Serif"),
                                     .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
                                 ])
+                        }
+                        row("Other fonts", detail: otherFontDetail) {
+                            GlassTextButton(title: "Choose…") { fontChooser = FontChooserModel() }
+                                .accessibilityIdentifier("otherFontsButton")
                         }
                         row("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
@@ -173,8 +179,16 @@ struct SettingsView: View {
                 .padding(12)
             }
         }
+        .overlay {
+            if let fontChooser { FontChooser(model: fontChooser) { self.fontChooser = nil } }
+        }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
+    }
+
+    private var otherFontDetail: LocalizedStringKey {
+        if case .family(let name) = EditorFont(rawValue: editorFont) { return "Writing in \(name)." }
+        return "Any font on this Mac, one Apple offers to download, or a font file you add."
     }
 
     // MARK: Shortcuts

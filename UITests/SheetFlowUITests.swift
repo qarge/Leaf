@@ -209,6 +209,32 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testFontChooserPicksAFamilyAndCloses() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.buttons["settingsButton"].click()
+        let other = app.buttons["otherFontsButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.click()
+
+        let search = app.textFields["fontSearchField"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the chooser opens over Settings")
+        search.click()
+        search.typeText("Georgia")
+        let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
+        XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
+        georgia.click()
+        XCTAssertTrue(
+            app.staticTexts["Writing in Georgia."].waitForExistence(timeout: 5), "Settings names the chosen family")
+
+        search.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitUntil { !app.buttons["closeFontsButton"].exists }, "Esc closes the chooser")
+        XCTAssertTrue(app.buttons["backButton"].exists, "and leaves Settings open")
+        app.terminate()
+    }
+
+    @MainActor
     func testCommandEArchivesTheNoteAndStartsANewOne() {
         let app = launchLeaf()
         let editor = showSheet(in: app)

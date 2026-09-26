@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import CoreText
 import Editor
 import KeyboardShortcuts
 import LeafCore
@@ -196,6 +197,9 @@ enum Preferences {
         #endif
         return URL.applicationSupportDirectory.appending(path: "Leaf/Recovery")
     }
+
+    /// Font files added in Settings, registered for Leaf alone (ADR-0012).
+    static let fontsFolder = URL.applicationSupportDirectory.appending(path: "Leaf/Fonts")
 }
 
 /// Light, dark or whatever the system uses.
@@ -260,6 +264,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.sheet.applyAppearanceSettings()
             }
         }
+        // Added fonts count for this process only, so every launch registers them again (ADR-0012). Registering,
+        // removing or downloading a font posts this notification; a family that was missing may draw now.
+        NotificationCenter.default.addObserver(
+            forName: NSNotification.Name(kCTFontManagerRegisteredFontsChangedNotification as String), object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sheet.fontsDidChange() }
+        }
+        Task { await FontLibrary.registerAddedFonts(in: Preferences.fontsFolder) }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
         if !Preferences.welcomeWasShown { sheet.showWelcome() }

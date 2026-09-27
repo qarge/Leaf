@@ -16,7 +16,7 @@ xcodebuild -scheme Leaf -configuration Release -destination "platform=macOS" -de
 built="build/Install/Build/Products/Release/Leaf.app"
 target="/Applications/Leaf.app"
 
-running() { pgrep -f "Leaf.app/Contents/MacOS/Leaf" >/dev/null; }
+running() { pgrep -x Leaf >/dev/null; }  # the process name exactly: -f would match any command line mentioning Leaf
 
 # Each quit reaches one copy; a Debug build and the installed one can run side by side.
 tries=0

@@ -185,6 +185,26 @@
         }
       }
     },
+    "Add Link…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ссылку…"
+          }
+        }
+      }
+    },
+    "Add a link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ссылку"
+          }
+        }
+      }
+    },
     "Added to Leaf": {
       "localizations": {
         "ru": {
@@ -211,16 +231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все"
-          }
-        }
-      }
-    },
-    "All Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все заметки"
           }
         }
       }
@@ -315,22 +325,12 @@
         }
       }
     },
-    "Archive Note": {
+    "Archived Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отправить в архив"
-          }
-        }
-      }
-    },
-    "Archive the note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправить заметку в архив"
+            "value": "Архивные заметки"
           }
         }
       }
@@ -485,22 +485,22 @@
         }
       }
     },
-    "Copy as Rich Text": {
+    "Copy with Formatting": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скопировать как форматированный текст"
+            "value": "Скопировать с оформлением"
           }
         }
       }
     },
-    "Copy as rich text": {
+    "Copy with formatting": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скопировать как форматированный текст"
+            "value": "Скопировать с оформлением"
           }
         }
       }
@@ -541,16 +541,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Дата создания"
-          }
-        }
-      }
-    },
-    "Date Modified": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дата изменения"
           }
         }
       }
@@ -725,6 +715,16 @@
         }
       }
     },
+    "Export Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать заметку"
+          }
+        }
+      }
+    },
     "File": {
       "localizations": {
         "ru": {
@@ -775,6 +775,16 @@
         }
       }
     },
+    "Find in Note…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти в заметке…"
+          }
+        }
+      }
+    },
     "Find in note": {
       "localizations": {
         "ru": {
@@ -791,16 +801,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск в заметке или галерее"
-          }
-        }
-      }
-    },
-    "Find…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Найти…"
           }
         }
       }
@@ -885,32 +885,12 @@
         }
       }
     },
-    "HTML…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HTML…"
-          }
-        }
-      }
-    },
     "Help": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Справка"
-          }
-        }
-      }
-    },
-    "Hide Sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрыть лист"
           }
         }
       }
@@ -941,6 +921,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скрывать при клике снаружи"
+          }
+        }
+      }
+    },
+    "Hide the Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть лист"
           }
         }
       }
@@ -991,6 +981,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сдвинуть пункт вправо"
+          }
+        }
+      }
+    },
+    "Insert Table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить таблицу"
+          }
+        }
+      }
+    },
+    "Insert a table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить таблицу"
           }
         }
       }
@@ -1061,6 +1071,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Больше"
+          }
+        }
+      }
+    },
+    "Last Edited": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последнее изменение"
           }
         }
       }
@@ -1275,16 +1295,6 @@
         }
       }
     },
-    "Link": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ссылка"
-          }
-        }
-      }
-    },
     "List": {
       "localizations": {
         "ru": {
@@ -1305,12 +1315,12 @@
         }
       }
     },
-    "Markdown…": {
+    "Markdown File…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markdown…"
+            "value": "Файл Markdown…"
           }
         }
       }
@@ -1355,12 +1365,32 @@
         }
       }
     },
+    "Move Note to Archive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить заметку в архив"
+          }
+        }
+      }
+    },
     "Move Note to Trash": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Переместить заметку в корзину"
+          }
+        }
+      }
+    },
+    "Move the note to the archive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить заметку в архив"
           }
         }
       }
@@ -1635,22 +1665,32 @@
         }
       }
     },
-    "Outline: jump to a heading": {
+    "Outline of Headings": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Структура: переход к заголовку"
+            "value": "Структура заголовков"
           }
         }
       }
     },
-    "PDF…": {
+    "Outline of headings": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF…"
+            "value": "Структура заголовков"
+          }
+        }
+      }
+    },
+    "PDF Document…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ PDF…"
           }
         }
       }
@@ -1835,12 +1875,12 @@
         }
       }
     },
-    "Rich Text…": {
+    "Rich Text (RTF)…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Форматированный текст…"
+            "value": "Форматированный текст (RTF)…"
           }
         }
       }
@@ -1865,12 +1905,12 @@
         }
       }
     },
-    "Search Notes…": {
+    "Search All Notes…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск заметок…"
+            "value": "Искать во всех заметках…"
           }
         }
       }
@@ -1985,6 +2025,16 @@
         }
       }
     },
+    "Show All Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать все заметки"
+          }
+        }
+      }
+    },
     "Show Markdown Source": {
       "localizations": {
         "ru": {
@@ -2015,12 +2065,12 @@
         }
       }
     },
-    "Show or Hide Sheet": {
+    "Show or Hide Leaf": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показать или скрыть лист"
+            "value": "Показать или скрыть Leaf"
           }
         }
       }
@@ -2095,6 +2145,16 @@
         }
       }
     },
+    "Sort notes by": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать заметки"
+          }
+        }
+      }
+    },
     "Start writing": {
       "localizations": {
         "ru": {
@@ -2151,16 +2211,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Системная"
-          }
-        }
-      }
-    },
-    "Table": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таблица"
           }
         }
       }
@@ -2275,16 +2325,6 @@
         }
       }
     },
-    "This cheat sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Эта шпаргалка"
-          }
-        }
-      }
-    },
     "This file is not UTF-8 text, so Leaf leaves it untouched.": {
       "localizations": {
         "ru": {
@@ -2295,12 +2335,12 @@
         }
       }
     },
-    "Title": {
+    "Title, A to Z": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Название"
+            "value": "По названию, А–Я"
           }
         }
       }
@@ -2401,6 +2441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ждёт вашего разрешения"
+          }
+        }
+      }
+    },
+    "Web Page (HTML)…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Веб-страница (HTML)…"
           }
         }
       }

@@ -113,6 +113,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
+    /// Settings were opened over a note, so Back goes to the gallery the way ⌃⌥G does.
+    private var settingsLeftNote = false
     private var shortcutsFromSettings = false
     private var outsideClickMonitor: Any?
     /// The sheet's size before the maximize shortcut, to restore on the next press.
@@ -189,7 +191,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
-        gallery.onSourceChange = { [weak self] in Task { await self?.reloadGallery() } }
+        gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
@@ -259,6 +261,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         // flashes empty or shows the archive's notes under "Notes".
         let showAtOnce = gallery.source == .notes && !gallery.notes.isEmpty
         gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
+        sourceSwitches += 1  // and a switch still reading its notes does not land after this
         gallery.isSearching = false
         gallery.query = ""
         var shownSelection: URL?
@@ -520,11 +523,18 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func presentOverlay(_ overlay: Mode) {
+        let fromNote = !panel.isVisible || mode == .editor
         if !panel.isVisible {
             returnMode = .editor
         } else if mode == .editor || mode == .gallery {
             if mode == .editor { rememberCaret() }
             returnMode = mode
+        }
+        // Settings belong to the gallery, where their button is: Back leads there, even when they were opened
+        // from a note through the menu bar or ⌘,.
+        if overlay == .settings, mode != .settings, mode != .shortcuts {
+            settingsLeftNote = fromNote
+            returnMode = .gallery
         }
         present(overlay)
     }
@@ -533,6 +543,11 @@ final class SheetController: NSObject, NSWindowDelegate {
         if mode == .shortcuts, shortcutsFromSettings {
             shortcutsFromSettings = false
             return present(.settings)
+        }
+        if mode == .settings, settingsLeftNote {
+            settingsLeftNote = false
+            Task { await toggleGallery() }  // saves the note first, as going to the gallery always does
+            return
         }
         Task {
             if returnMode == .gallery { await reloadGallery() }
@@ -824,15 +839,31 @@ final class SheetController: NSObject, NSWindowDelegate {
         } while galleryReloadAgain
     }
 
-    private func reloadGallery(selecting url: URL? = nil) async {
+    private var sourceSwitches = 0
+
+    /// Reads the notes of the place shown, or of `source`, into the gallery. Another place is switched to only once
+    /// its notes are read, so the gallery never shows one place's notes, or its "empty" card, under another's name
+    /// for a moment. A read that ends after the gallery moved on is dropped.
+    private func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
         guard let store else { return }
+        let wanted = source ?? gallery.source
+        if source != nil { sourceSwitches += 1 }
+        let ticket = sourceSwitches
         let folder: URL? =
-            switch gallery.source {
+            switch wanted {
             case .notes: nil
             case .archive: store.archiveFolder
             case .trash: store.trashFolder
             }
-        gallery.update(await store.summaries(in: folder), selecting: url)
+        let summaries = await store.summaries(in: folder)
+        guard self.store === store else { return }
+        if source != nil {
+            guard ticket == sourceSwitches else { return }  // a later choice wins
+            gallery.source = wanted
+        } else if gallery.source != wanted {
+            return
+        }
+        gallery.update(summaries, selecting: url)
     }
 
     /// A pasted or dropped picture: saved in the notes folder's `attachments`, written into the note as a

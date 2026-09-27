@@ -60,7 +60,8 @@ final class GalleryModel {
     @ObservationIgnored var onHide: () -> Void = {}
     @ObservationIgnored var onShowSettings: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onSourceChange: () -> Void = {}
+    /// Asks for another place's notes; `source` changes once they are read.
+    @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
     @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
@@ -281,20 +282,23 @@ struct GalleryView: View {
                 switch menu {
                 case .sort:
                     ChoiceMenu(
-                        title: "Sort by",
-                        choices: [(.modified, "Date Modified"), (.created, "Date Created"), (.title, "Title")],
+                        title: "Sort notes by",
+                        choices: [
+                            .init(value: .modified, label: "Last Edited", systemImage: "clock.arrow.circlepath"),
+                            .init(value: .created, label: "Date Created", systemImage: "calendar"),
+                            .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
+                        ],
                         selection: $model.sortOrder
                     ) { openMenu = nil }
                 case .source:
                     ChoiceMenu(
                         title: "Show",
-                        choices: [(.notes, "Notes"), (.archive, "Archive"), (.trash, "Trash")],
-                        selection: Binding(
-                            get: { model.source },
-                            set: {
-                                model.source = $0
-                                model.onSourceChange()
-                            })
+                        choices: [
+                            .init(value: .notes, label: "Notes", systemImage: "tray.full"),
+                            .init(value: .archive, label: "Archived Notes", systemImage: "archivebox"),
+                            .init(value: .trash, label: "Trash", systemImage: "trash"),
+                        ],
+                        selection: Binding(get: { model.source }, set: { model.onSourceChange($0) })
                     ) { openMenu = nil }
                 }
             }
@@ -365,7 +369,9 @@ struct GalleryView: View {
     private var query: String { model.isSearching ? model.query : "" }
 
     private func item(_ note: NoteSummary) -> NoteItem {
-        NoteItem(note: note, model: model, actions: actions(for: note)) { windowPoint in
+        NoteItem(
+            note: note, model: model, actions: actions(for: note), cornerRadius: model.layout == .grid ? 16 : 12
+        ) { windowPoint in
             guard let point = anchor.view?.convert(windowPoint, from: nil) else { return }
             openMenu = nil
             model.selection = note.url
@@ -459,35 +465,38 @@ private struct NoteItem: ViewModifier {
     let note: NoteSummary
     let model: GalleryModel
     let actions: [ActionMenu.Item]
+    /// The tile's or the row's corners, for the press.
+    let cornerRadius: CGFloat
     /// A right-click or Control-click, at this window position.
     let onMenu: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
-        content
-            .id(note.url)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                model.selection = note.url
-                model.openSelection()
+        Button {
+            model.selection = note.url
+            model.openSelection()
+        } label: {
+            content.contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+        }
+        .buttonStyle(PressInStyle(cornerRadius: cornerRadius))
+        .id(note.url)
+        .overlay { SecondaryClick(action: onMenu) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("noteTile")
+        .accessibilityLabel(Text(verbatim: note.title))
+        // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
+        .accessibilityValue(
+            note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
+        )
+        .accessibilityAction {  // VoiceOver's press, which a tap gesture alone does not answer
+            model.selection = note.url
+            model.openSelection()
+        }
+        .accessibilityActions {
+            ForEach(actions.indices, id: \.self) { index in
+                Button(actions[index].title, action: actions[index].action)
             }
-            .overlay { SecondaryClick(action: onMenu) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("noteTile")
-            .accessibilityLabel(Text(verbatim: note.title))
-            // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
-            .accessibilityValue(
-                note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
-            )
-            .accessibilityAction {  // VoiceOver's press, which a tap gesture alone does not answer
-                model.selection = note.url
-                model.openSelection()
-            }
-            .accessibilityActions {
-                ForEach(actions.indices, id: \.self) { index in
-                    Button(actions[index].title, action: actions[index].action)
-                }
-            }
+        }
     }
 }
 

@@ -120,27 +120,34 @@ extension View {
     }
 }
 
-/// Finds the scroll view around it and turns its rubber band off. SwiftUI may set the elasticity again while it
-/// updates, so it is set on every layout pass too.
+/// Finds the scroll view around it and turns its rubber band off for good. SwiftUI sets the elasticity back to
+/// "allowed" on every update of the content (checked on macOS 27), so the setting is watched and put back each time.
 private struct NoElasticScrolling: NSViewRepresentable {
     func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ view: Finder, context: Context) { view.fix() }
+    func updateNSView(_ view: Finder, context: Context) { view.attach() }
 
     final class Finder: NSView {
+        private weak var scrollView: NSScrollView?
+        private var watchers: [NSKeyValueObservation] = []
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            DispatchQueue.main.async { [weak self] in self?.fix() }
-        }
-
-        override func layout() {
-            super.layout()
-            fix()
+            DispatchQueue.main.async { [weak self] in self?.attach() }
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        func fix() {
-            guard let scrollView = enclosingScrollView else { return }
+        func attach() {
+            guard let found = enclosingScrollView, found !== scrollView else { return }
+            scrollView = found
+            Self.fix(found)
+            watchers = [
+                found.observe(\.verticalScrollElasticity) { view, _ in MainActor.assumeIsolated { Self.fix(view) } },
+                found.observe(\.horizontalScrollElasticity) { view, _ in MainActor.assumeIsolated { Self.fix(view) } },
+            ]
+        }
+
+        private static func fix(_ scrollView: NSScrollView) {
             if scrollView.verticalScrollElasticity != .none { scrollView.verticalScrollElasticity = .none }
             if scrollView.horizontalScrollElasticity != .none { scrollView.horizontalScrollElasticity = .none }
         }
@@ -272,6 +279,42 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                 .brightness(hovering && !down ? 0.012 : 0)
                 .animation(.easeOut(duration: 0.13), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A note in the gallery answering like a soft button: it lifts a little under the pointer, and a click presses it
+/// in, smaller, with its edges shaded from inside, before it opens.
+struct PressInStyle: ButtonStyle {
+    let cornerRadius: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        Pressable(configuration: configuration, shape: RoundedRectangle(cornerRadius: cornerRadius))
+    }
+
+    private struct Pressable: View {
+        let configuration: Configuration
+        let shape: RoundedRectangle
+        @State private var hovering = false
+
+        var body: some View {
+            let pressed = configuration.isPressed
+            configuration.label
+                .overlay {
+                    if pressed {
+                        // An inner shadow: a blurred rim, offset down and right, kept inside the shape.
+                        shape.stroke(Look.softShade, lineWidth: 10)
+                            .blur(radius: 6)
+                            .offset(x: 1.5, y: 2.5)
+                            .mask(shape)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .scaleEffect(pressed ? 0.965 : hovering ? 1.012 : 1)
+                .brightness(pressed ? -0.03 : 0)
+                .animation(.spring(response: 0.22, dampingFraction: 0.72), value: pressed)
+                .animation(.easeOut(duration: 0.15), value: hovering)
                 .onHover { hovering = $0 }
         }
     }
@@ -601,10 +644,17 @@ struct GlassSegments<Value: Hashable>: View {
     private var space: String { "segments" }
 }
 
-/// A custom menu of choices with a small header.
+/// A menu of choices under a small header, drawn like `ActionMenu`: an icon beside each choice, a grey highlight
+/// under the pointer that deepens while pressed, and a check at the right of the chosen one.
 struct ChoiceMenu<Value: Hashable>: View {
+    struct Choice {
+        let value: Value
+        let label: LocalizedStringKey
+        let systemImage: String
+    }
+
     let title: LocalizedStringKey
-    let choices: [(value: Value, label: LocalizedStringKey)]
+    let choices: [Choice]
     @Binding var selection: Value
     let dismiss: () -> Void
 
@@ -618,28 +668,35 @@ struct ChoiceMenu<Value: Hashable>: View {
                 .padding(.bottom, 2)
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
+                let chosen = choice.value == selection
                 Button {
                     selection = choice.value
                     dismiss()
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image(systemName: choice.systemImage)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(chosen ? AnyShapeStyle(Look.teal) : AnyShapeStyle(Look.muted))
+                            .frame(width: 18)
+                        Text(choice.label).font(.leafBody)
+                        Spacer(minLength: 12)
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(Look.teal)
-                            .opacity(choice.value == selection ? 1 : 0)
-                        Text(choice.label).font(.leafBody)
-                        Spacer(minLength: 0)
+                            .opacity(chosen ? 1 : 0)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
-                .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
+                .accessibilityLabel(Text(choice.label))
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
         .padding(6)
-        .frame(width: 210)
+        .frame(minWidth: 210)
+        .fixedSize()
         .pointerStyle(.default)
     }
 }
@@ -683,6 +740,7 @@ struct ActionMenu: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+                .accessibilityLabel(Text(item.title))
                 .accessibilityIdentifier("noteMenuItem")
             }
         }

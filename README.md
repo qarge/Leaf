@@ -96,7 +96,7 @@ scripts/run.sh
 
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
-- **Show the sheet:** press **⌥Space**, or choose *Show or Hide Sheet* from the menu bar icon. Settings decide whether it opens the last note, all notes, a new note or search.
+- **Show the sheet:** press **⌥Space**, or choose *Show or Hide Leaf* from the menu bar icon. Settings decide whether it opens the last note, all notes, a new note or search.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.

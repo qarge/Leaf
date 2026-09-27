@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Scrolling now stops hard at both ends everywhere, even after a fast flick: SwiftUI kept turning the rubber band back on, and the note's text could drift a few points sideways or past its end.
+- Notes in the gallery press in when clicked, like the buttons, and lift a little under the pointer.
+- The Sort and Show menus look like the note menu: an icon beside each choice and a check at the right of the chosen one, with clearer names (Last Edited, Date Created, Title A to Z; Notes, Archived Notes, Trash).
+- The menus in the menu bar have icons and clearer names: Show or Hide Leaf, Show All Notes, Search All Notes…, Move Note to Archive, Export Note (Markdown File, Web Page, PDF Document, Rich Text), Copy with Formatting, Find in Note…, Add Link…, Insert Table, Outline of Headings. Settings and the cheat sheet use the same names.
+- Back in Settings always leads to the gallery, also when Settings were opened from a note through the menu bar or ⌘,; the note is saved on the way.
 - Right-clicking a note in the gallery opens the sheet's own menu instead of the system one: an icon beside every action, clearer names (Open Note, Pin to Top, Move to Archive, Return to Notes, Restore Note, Delete Forever…), a grey highlight under the pointer that deepens while pressed, and Move to Trash in red below a line. Control-click opens it too, Esc closes it, and VoiceOver lists the same actions.
 - The list layout of the gallery shows each note on a white card, like the tiles.
 - Scrolling stops at the ends everywhere (notes, gallery, Settings, the cheat sheet, the outline and the font list) instead of stretching past them.
@@ -25,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Choosing Notes in the gallery's Show menu while the archive or the trash was empty no longer flashes "No notes yet" before the notes appear.
 - Settings no longer jump when you scroll quickly back up from the bottom.
 - The headings in the outline panel light up under the pointer straight away, not only after the list was scrolled.
 - The red Delete button is raised and presses in like every other button.

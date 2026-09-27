@@ -249,6 +249,21 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsFromTheMenuBarGoBackToTheGallery() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("A note")
+        chooseFromStatusMenu("settings", in: app)
+        let back = app.buttons["backButton"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Settings open over the note")
+        back.click()
+        XCTAssertTrue(app.buttons["sortButton"].waitForExistence(timeout: 5), "Back leads to the gallery")
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "A note" }, "with the note saved")
+        app.terminate()
+    }
+
+    @MainActor
     func testCommandEArchivesTheNoteAndStartsANewOne() {
         let app = launchLeaf()
         let editor = showSheet(in: app)

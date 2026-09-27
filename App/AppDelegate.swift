@@ -51,7 +51,8 @@ extension KeyboardShortcuts.Name {
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
-        (.sheetArchive, "Archive the note"), (.sheetOutline, "Outline"), (.sheetSettings, "Settings"),
+        (.sheetArchive, "Move the note to the archive"), (.sheetOutline, "Outline of headings"),
+        (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
     ]
     static let finding: [(name: Self, title: LocalizedStringResource)] = [
@@ -59,9 +60,9 @@ extension KeyboardShortcuts.Name {
     ]
     static let writing: [(name: Self, title: LocalizedStringResource)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
-        (.formatHighlight, "Highlight"), (.formatLink, "Link"), (.formatTable, "Table"),
+        (.formatHighlight, "Highlight"), (.formatLink, "Add a link"), (.formatTable, "Insert a table"),
         (.sheetSource, "Show Markdown Source"),
-        (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy as rich text"),
+        (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with formatting"),
     ]
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
@@ -398,127 +399,155 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.setAccessibilityIdentifier("leafStatusItem")
 
         let menu = NSMenu()
-        let toggle = menu.addItem(
-            withTitle: String(localized: "Show or Hide Sheet"), action: #selector(toggleSheet), keyEquivalent: "")
-        toggle.target = self
-        toggle.identifier = NSUserInterfaceItemIdentifier("toggleSheet")
-        toggle.setShortcut(for: .toggleSheet)
-        let new = menu.addItem(withTitle: String(localized: "New Note"), action: #selector(newNote), keyEquivalent: "")
-        new.target = self
-        new.identifier = NSUserInterfaceItemIdentifier("newNote")
-        new.setShortcut(for: .newNote)
-        let all = menu.addItem(
-            withTitle: String(localized: "All Notes"), action: #selector(showGallery), keyEquivalent: "")
-        all.target = self
-        all.identifier = NSUserInterfaceItemIdentifier("gallery")
-        all.setShortcut(for: .gallery)
+        for (title, symbol, action, name, identifier) in [
+            (
+                String(localized: "Show or Hide Leaf"), "macwindow", #selector(toggleSheet),
+                KeyboardShortcuts.Name.toggleSheet,
+                "toggleSheet"
+            ),
+            (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
+            (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+        ] {
+            let entry = add(title, symbol, action, name, to: menu)
+            entry.identifier = NSUserInterfaceItemIdentifier(identifier)
+        }
         menu.addItem(.separator())
-        menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
-            .target = self
-        menu.addItem(
-            withTitle: String(localized: "Quit Leaf"), action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q")
+        add(String(localized: "Settings…"), "gearshape", #selector(showSettings), key: ",", to: menu).identifier =
+            NSUserInterfaceItemIdentifier("settings")
+        menu.addItem(.separator())
+        add(String(localized: "Quit Leaf"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
+            .target = nil
         item.menu = menu
         return item
     }
 
-    /// A menu item whose key equivalent follows the shortcut recorded for `name`. `target` is nil for commands the
-    /// text view answers through the responder chain.
+    /// A menu item with an SF Symbol, whose key equivalent follows the shortcut recorded for `name`. `target` is
+    /// nil for commands the text view answers through the responder chain.
     @discardableResult
     private func add(
-        _ title: String, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
+        _ title: String, _ symbol: String, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
         viaResponder: Bool = false
     ) -> NSMenuItem {
-        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        let item = add(title, symbol, action, key: "", to: menu)
         item.target = viaResponder ? nil : self
         item.setShortcut(for: name)
         return item
     }
 
+    /// A menu item with an SF Symbol and a fixed key equivalent (or none), aimed at the app delegate.
+    @discardableResult
+    private func add(_ title: String, _ symbol: String, _ action: Selector?, key: String, to menu: NSMenu)
+        -> NSMenuItem
+    {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+        item.target = self
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return item
+    }
+
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
-        add(String(localized: "Settings…"), #selector(showSettings), .sheetSettings, to: appMenu)
-        add(String(localized: "Hide Sheet"), #selector(hideSheet), .sheetHide, to: appMenu)
+        add(String(localized: "Settings…"), "gearshape", #selector(showSettings), .sheetSettings, to: appMenu)
+        add(String(localized: "Hide the Sheet"), "eye.slash", #selector(hideSheet), .sheetHide, to: appMenu)
         appMenu.addItem(.separator())
-        appMenu.addItem(
-            withTitle: String(localized: "Quit Leaf"), action: #selector(quitOrHideSheet), keyEquivalent: "q"
-        )
-        .target = self
+        add(String(localized: "Quit Leaf"), "power", #selector(quitOrHideSheet), key: "q", to: appMenu)
 
+        // Standard editing commands go to the text view through the responder chain.
         let editMenu = NSMenu(title: String(localized: "Edit"))
-        editMenu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
+        for (title, symbol, action, key) in [
+            (String(localized: "Undo"), "arrow.uturn.backward", Selector(("undo:")), "z"),
+            (String(localized: "Redo"), "arrow.uturn.forward", Selector(("redo:")), "Z"),
+        ] {
+            add(title, symbol, action, key: key, to: editMenu).target = nil
+        }
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        add(String(localized: "Copy as Rich Text"), #selector(copyAsRichText), .copyRichText, to: editMenu)
-        editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(
-            withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        add(String(localized: "Cut"), "scissors", #selector(NSText.cut(_:)), key: "x", to: editMenu).target = nil
+        add(String(localized: "Copy"), "doc.on.doc", #selector(NSText.copy(_:)), key: "c", to: editMenu).target = nil
+        add(
+            String(localized: "Copy with Formatting"), "doc.richtext", #selector(copyAsRichText), .copyRichText,
+            to: editMenu)
+        add(String(localized: "Paste"), "doc.on.clipboard", #selector(NSText.paste(_:)), key: "v", to: editMenu)
+            .target = nil
+        add(
+            String(localized: "Select All"), "character.textbox", #selector(NSText.selectAll(_:)), key: "a",
+            to: editMenu
+        )
+        .target = nil
         editMenu.addItem(.separator())
-        add(String(localized: "Find…"), #selector(findInNote), .sheetFind, to: editMenu)
-        add(String(localized: "Find Next"), #selector(findNext), .findNext, to: editMenu)
-        add(String(localized: "Find Previous"), #selector(findPrevious), .findPrevious, to: editMenu)
+        add(String(localized: "Find in Note…"), "magnifyingglass", #selector(findInNote), .sheetFind, to: editMenu)
+        add(String(localized: "Find Next"), "chevron.down", #selector(findNext), .findNext, to: editMenu)
+        add(String(localized: "Find Previous"), "chevron.up", #selector(findPrevious), .findPrevious, to: editMenu)
         editMenu.addItem(.separator())
         // Replaces the item AppKit would add on its own (disabled at launch), which cannot reach the non-activating
         // sheet. The text view handles it through the responder chain, so it needs no target.
         add(
-            String(localized: "Emoji & Symbols"), #selector(MarkdownTextView.showEmojiPicker(_:)), .sheetEmoji,
-            to: editMenu, viaResponder: true)
+            String(localized: "Emoji & Symbols"), "face.smiling", #selector(MarkdownTextView.showEmojiPicker(_:)),
+            .sheetEmoji, to: editMenu, viaResponder: true)
 
         // Formatting commands are handled by the editor's text view through the responder chain.
         let formatMenu = NSMenu(title: String(localized: "Format"))
-        for (title, action, name) in [
-            (String(localized: "Bold"), #selector(MarkdownTextView.toggleBold(_:)), KeyboardShortcuts.Name.formatBold),
-            (String(localized: "Italic"), #selector(MarkdownTextView.toggleItalic(_:)), .formatItalic),
+        for (title, symbol, action, name) in [
             (
-                String(localized: "Strikethrough"), #selector(MarkdownTextView.toggleStrikethrough(_:)),
+                String(localized: "Bold"), "bold", #selector(MarkdownTextView.toggleBold(_:)),
+                KeyboardShortcuts.Name.formatBold
+            ),
+            (String(localized: "Italic"), "italic", #selector(MarkdownTextView.toggleItalic(_:)), .formatItalic),
+            (
+                String(localized: "Strikethrough"), "strikethrough",
+                #selector(MarkdownTextView.toggleStrikethrough(_:)),
                 .formatStrikethrough
             ),
-            (String(localized: "Highlight"), #selector(MarkdownTextView.toggleHighlight(_:)), .formatHighlight),
-            (String(localized: "Link"), #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
-            (String(localized: "Table"), #selector(MarkdownTextView.insertMarkdownTable(_:)), .formatTable),
+            (
+                String(localized: "Highlight"), "highlighter", #selector(MarkdownTextView.toggleHighlight(_:)),
+                .formatHighlight
+            ),
+            (String(localized: "Add Link…"), "link", #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
+            (
+                String(localized: "Insert Table"), "tablecells", #selector(MarkdownTextView.insertMarkdownTable(_:)),
+                .formatTable
+            ),
         ] {
-            add(title, action, name, to: formatMenu, viaResponder: true)
+            add(title, symbol, action, name, to: formatMenu, viaResponder: true)
         }
 
         let viewMenu = NSMenu(title: String(localized: "View"))
-        let outline = viewMenu.addItem(
-            withTitle: String(localized: "Outline"), action: #selector(showOutline), keyEquivalent: "")
-        outline.target = self
-        outline.setShortcut(for: .sheetOutline)
         add(
-            String(localized: "Show Markdown Source"), #selector(MarkdownTextView.toggleMarkdownSource(_:)),
-            .sheetSource, to: viewMenu, viaResponder: true)
+            String(localized: "Outline of Headings"), "list.bullet.indent", #selector(showOutline), .sheetOutline,
+            to: viewMenu)
+        add(
+            String(localized: "Show Markdown Source"), "chevron.left.forwardslash.chevron.right",
+            #selector(MarkdownTextView.toggleMarkdownSource(_:)), .sheetSource, to: viewMenu, viaResponder: true)
 
         let fileMenu = NSMenu(title: String(localized: "File"))
-        for (title, action, name) in [
-            (String(localized: "New Note"), #selector(newNote), KeyboardShortcuts.Name.sheetNewNote),
-            (String(localized: "All Notes"), #selector(showGallery), .sheetGallery),
-            (String(localized: "Search Notes…"), #selector(searchNotes), .sheetSearch),
-            (String(localized: "Archive Note"), #selector(archiveNote), .sheetArchive),
+        for (title, symbol, action, name) in [
+            (
+                String(localized: "New Note"), "square.and.pencil", #selector(newNote),
+                KeyboardShortcuts.Name.sheetNewNote
+            ),
+            (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .sheetGallery),
+            (String(localized: "Search All Notes…"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
+            (String(localized: "Move Note to Archive"), "archivebox", #selector(archiveNote), .sheetArchive),
         ] {
-            add(title, action, name, to: fileMenu)
+            add(title, symbol, action, name, to: fileMenu)
         }
-        fileMenu.addItem(
-            withTitle: String(localized: "Move Note to Trash"), action: #selector(trashNote), keyEquivalent: ""
-        )
-        .target = self
+        add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
-        for (title, tag) in [
-            (String(localized: "Markdown…"), ExportFormat.markdown), (String(localized: "HTML…"), .html),
-            (String(localized: "PDF…"), .pdf), (String(localized: "Rich Text…"), .richText),
+        for (title, symbol, tag) in [
+            (String(localized: "Markdown File…"), "doc.plaintext", ExportFormat.markdown),
+            (String(localized: "Web Page (HTML)…"), "globe", .html),
+            (String(localized: "PDF Document…"), "doc.text.image", .pdf),
+            (String(localized: "Rich Text (RTF)…"), "doc.richtext", .richText),
         ] {
-            let item = exportMenu.addItem(withTitle: title, action: #selector(exportNote), keyEquivalent: "")
-            item.target = self
-            item.representedObject = tag.rawValue
+            add(title, symbol, #selector(exportNote), key: "", to: exportMenu).representedObject = tag.rawValue
         }
-        let export = fileMenu.addItem(withTitle: String(localized: "Export"), action: nil, keyEquivalent: "")
+        let export = add(String(localized: "Export Note"), "square.and.arrow.up", nil, key: "", to: fileMenu)
         export.submenu = exportMenu
 
         let helpMenu = NSMenu(title: String(localized: "Help"))
-        add(String(localized: "Keyboard Shortcuts"), #selector(showShortcuts), .sheetShortcuts, to: helpMenu)
+        add(
+            String(localized: "Keyboard Shortcuts"), "keyboard", #selector(showShortcuts), .sheetShortcuts, to: helpMenu
+        )
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu, editMenu, formatMenu, viewMenu, helpMenu] {

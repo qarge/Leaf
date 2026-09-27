@@ -235,6 +235,20 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testOutlineColorIsChosenInSettings() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.buttons["settingsButton"].click()
+        let ocean = app.buttons["Ocean"]
+        XCTAssertTrue(ocean.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mint"].isSelected, "mint is the default")
+        ocean.click()
+        XCTAssertTrue(waitUntil { ocean.isSelected && !app.buttons["Mint"].isSelected }, "one swatch is chosen")
+        app.terminate()
+    }
+
+    @MainActor
     func testCommandEArchivesTheNoteAndStartsANewOne() {
         let app = launchLeaf()
         let editor = showSheet(in: app)

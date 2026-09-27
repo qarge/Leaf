@@ -33,12 +33,16 @@ struct SettingsView: View {
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
+    @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
+        .rawValue
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
     /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
     @State private var shortcutsChanged = 0
+    /// How many shortcut groups fit side by side, at least 250 points each.
+    @State private var shortcutColumns = 2
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
 
@@ -65,6 +69,10 @@ struct SettingsView: View {
                                     .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
                                     .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
                                 ])
+                        }
+                        row("Outline color", detail: "Marks the chosen note in the gallery, in tiles and in the list.")
+                        {
+                            GradientSwatches(selection: $outlineColor)
                         }
                         row("Transparency", detail: "How much of what is behind the sheet shows through.") {
                             GlassSlider(value: $transparency, label: "Transparency").frame(width: 150)
@@ -195,16 +203,24 @@ struct SettingsView: View {
 
     private var shortcuts: some View {
         card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), alignment: .top)], alignment: .leading, spacing: 16) {
-                column(
-                    "Everywhere", detail: "Work in any app, even when the sheet is hidden.",
-                    names: KeyboardShortcuts.Name.global)
-                column(
-                    "In the sheet", detail: "Work while the sheet is in front.", names: KeyboardShortcuts.Name.inSheet)
-                column("Writing", detail: "Work while you are in a note.", names: KeyboardShortcuts.Name.writing)
-                column(
-                    "Find and replace", detail: "The bar in a note, and the gallery's search.",
-                    names: KeyboardShortcuts.Name.finding)
+            // Not a lazy grid: one rebuilt its recorders while scrolling back up, and their changing height made the
+            // scroll view jump.
+            let groups = shortcutGroups
+            let perRow = shortcutColumns
+            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
+                ForEach(Array(stride(from: 0, to: groups.count, by: perRow)), id: \.self) { start in
+                    GridRow {
+                        ForEach(start..<min(start + perRow, groups.count), id: \.self) { index in
+                            column(groups[index].title, detail: groups[index].detail, names: groups[index].names)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
+                }
+            }
+            .onGeometryChange(for: Int.self) {
+                max(1, min(4, Int(($0.size.width + 16) / (250 + 16))))
+            } action: {
+                shortcutColumns = $0
             }
             row("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 GlassSegments(
@@ -223,6 +239,20 @@ struct SettingsView: View {
                     .accessibilityIdentifier("allShortcutsButton")
             }
         }
+    }
+
+    private var shortcutGroups:
+        [(
+            title: LocalizedStringKey, detail: LocalizedStringKey,
+            names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)]
+        )]
+    {
+        [
+            ("Everywhere", "Work in any app, even when the sheet is hidden.", KeyboardShortcuts.Name.global),
+            ("In the sheet", "Work while the sheet is in front.", KeyboardShortcuts.Name.inSheet),
+            ("Writing", "Work while you are in a note.", KeyboardShortcuts.Name.writing),
+            ("Find and replace", "The bar in a note, and the gallery's search.", KeyboardShortcuts.Name.finding),
+        ]
     }
 
     /// What the rules say about a shortcut already set (audit AP-7). One set before the rules existed is never

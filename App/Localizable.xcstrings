@@ -355,6 +355,16 @@
         }
       }
     },
+    "Berry": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ягода"
+          }
+        }
+      }
+    },
     "Bold": {
       "localizations": {
         "ru": {
@@ -855,6 +865,16 @@
         }
       }
     },
+    "Gold": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Золото"
+          }
+        }
+      }
+    },
     "Grid": {
       "localizations": {
         "ru": {
@@ -1235,6 +1255,16 @@
         }
       }
     },
+    "Lime": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лайм"
+          }
+        }
+      }
+    },
     "Line spacing": {
       "localizations": {
         "ru": {
@@ -1285,12 +1315,32 @@
         }
       }
     },
+    "Marks the chosen note in the gallery, in tiles and in the list.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выделяет выбранную заметку в галерее — и в плитках, и в списке."
+          }
+        }
+      }
+    },
     "Maximize the sheet": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Развернуть лист"
+          }
+        }
+      }
+    },
+    "Mint": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мята"
           }
         }
       }
@@ -1455,6 +1505,16 @@
         }
       }
     },
+    "Ocean": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Океан"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "ru": {
@@ -1551,6 +1611,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Структура"
+          }
+        }
+      }
+    },
+    "Outline color": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цвет обводки"
           }
         }
       }
@@ -2041,6 +2111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подсказки"
+          }
+        }
+      }
+    },
+    "Sunset": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закат"
           }
         }
       }

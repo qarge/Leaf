@@ -109,6 +109,7 @@ enum Preferences {
     static let hideAfterOpeningElsewhere = "hideAfterOpeningElsewhere"
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
+    static let outlineColor = "outlineColor"
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35

@@ -121,6 +121,8 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: Menu?
+    @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
+        .rawValue
     @State private var menuAnchors: [Menu: CGRect] = [:]
 
     private let tileWidth: CGFloat = 160
@@ -323,16 +325,22 @@ struct GalleryView: View {
         case .grid:
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: spacing)], spacing: spacing) {
                 ForEach(notes) { note in
-                    NoteTile(note: note, selected: note.url == model.selection, query: query).modifier(item(note))
+                    NoteTile(note: note, outline: outline(note), query: query).modifier(item(note))
                 }
             }
         case .list:
             LazyVStack(spacing: 2) {
                 ForEach(notes) { note in
-                    NoteRow(note: note, selected: note.url == model.selection, query: query).modifier(item(note))
+                    NoteRow(note: note, outline: outline(note), query: query).modifier(item(note))
                 }
             }
         }
+    }
+
+    /// The chosen note's outline, in the gradient picked in Settings; nil for every other note.
+    private func outline(_ note: NoteSummary) -> LinearGradient? {
+        guard note.url == model.selection else { return nil }
+        return (OutlineColor(rawValue: outlineColor) ?? .mint).gradient
     }
 
     /// The words to highlight in the notes, if the gallery is being searched.
@@ -421,7 +429,7 @@ private struct NoteItem: ViewModifier {
 
 private struct NoteTile: View {
     let note: NoteSummary
-    let selected: Bool
+    let outline: LinearGradient?
     var query = ""
 
     var body: some View {
@@ -441,14 +449,15 @@ private struct NoteTile: View {
         .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .topLeading)
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
         .overlay {
-            if selected { RoundedRectangle(cornerRadius: 16).strokeBorder(Look.brand, lineWidth: 2.5) }
+            if let outline { RoundedRectangle(cornerRadius: 16).strokeBorder(outline, lineWidth: 2.5) }
         }
     }
 }
 
 private struct NoteRow: View {
     let note: NoteSummary
-    let selected: Bool
+    /// Drawn around the row like around a tile, so both layouts mark the chosen note the same way.
+    let outline: LinearGradient?
     var query = ""
 
     var body: some View {
@@ -465,10 +474,8 @@ private struct NoteRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background {
-            if selected {
-                RoundedRectangle(cornerRadius: 10).fill(Look.brand.opacity(0.22))
-            }
+        .overlay {
+            if let outline { RoundedRectangle(cornerRadius: 10).strokeBorder(outline, lineWidth: 2.5) }
         }
     }
 }

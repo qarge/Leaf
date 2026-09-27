@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Settings no longer jump when you scroll quickly back up from the bottom.
+- The headings in the outline panel light up under the pointer straight away, not only after the list was scrolled.
+- The red Delete button is raised and presses in like every other button.
 - ⌘-click on a link: web and mail links open; a `file:` link is only shown in Finder, never opened or run; `leaf://Note%20name` and `[[wiki links]]` open a note; any other kind of link asks first, showing the full address.
 - ⌘Q while the sheet floats over another app saves the note and hides the sheet instead of quitting Leaf. Quit from the menu bar icon, or with ⌘Q while Leaf is the active app.
 - Shortcuts: two Leaf actions can no longer share keys; a shortcut that works everywhere needs ⌘, ⌃ or ⌥ (⌥-only keys get a gentle warning); shortcuts inside the sheet need ⌘ or ⌃, or an F key. Settings flags a shortcut saved before these rules and offers the default instead of removing it.
@@ -58,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- The list layout of the gallery outlines the chosen note like the tiles do, and Settings → Appearance → Outline color picks the outline from six gradients (Mint, Ocean, Sunset, Berry, Lime, Gold).
 - Fonts: Settings → Other fonts opens a list of every font on your Mac, the fonts Apple offers to download (Canela, Publico, Graphik, Proxima Nova and more; the system downloads one when you choose it), and font files you add. An added `.ttf`, `.otf` or `.ttc` file is copied into Leaf's own folder and used only in Leaf; it can be removed from the list again. Each name is shown in its own face, and a search narrows the list. Headings use the family's bold; code stays monospaced. If a chosen font goes missing, the text shows in the default face.
 - Pictures: paste or drop an image into a note and Leaf keeps it in an `attachments` folder beside your notes, writing `![](attachments/…)` into the text. A picture on a line of its own is shown in the note. PDF exports include the pictures; HTML exports link to them (the links work while the page sits beside your notes folder), and rich text leaves them out for now.
 - Tables: `| a | b |` with a `|---|---|` row under it is shown as a table, its columns lined up and its header in bold, with `:---` and `---:` for alignment. Tab and ⇧Tab move between cells, Return adds a row (an empty row ends the table), and Format → Table (⌥⌘T) inserts one. Tables are exported to HTML, PDF and rich text as real tables.

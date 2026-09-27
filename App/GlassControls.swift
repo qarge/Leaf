@@ -21,10 +21,86 @@ enum Look {
     static let softLight = dynamic(light: NSColor(white: 1, alpha: 0.95), dark: NSColor(white: 1, alpha: 0.09))
     static let softShade = dynamic(
         light: NSColor(red: 0.45, green: 0.5, blue: 0.6, alpha: 0.32), dark: NSColor(white: 0, alpha: 0.6))
+    /// Delete and other destructive buttons: the soft surface in red.
+    static let dangerTop = Color(red: 1.0, green: 0.42, blue: 0.40)
+    static let dangerBottom = Color(red: 0.86, green: 0.17, blue: 0.20)
     static let softFill = LinearGradient(colors: [softTop, softBottom], startPoint: .top, endPoint: .bottom)
 
     private static func dynamic(light: NSColor, dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
+}
+
+/// The ready-made gradients for the outline of the chosen note in the gallery, picked in Settings.
+enum OutlineColor: String, CaseIterable {
+    case mint
+    case ocean
+    case sunset
+    case berry
+    case lime
+    case gold
+
+    var gradient: LinearGradient {
+        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .mint: "Mint"
+        case .ocean: "Ocean"
+        case .sunset: "Sunset"
+        case .berry: "Berry"
+        case .lime: "Lime"
+        case .gold: "Gold"
+        }
+    }
+
+    private var colors: [Color] {
+        switch self {
+        case .mint: [Look.mint, Look.teal]
+        case .ocean: [Color(red: 0.2, green: 0.78, blue: 0.96), Color(red: 0.36, green: 0.34, blue: 0.95)]
+        case .sunset: [Color(red: 1.0, green: 0.62, blue: 0.2), Color(red: 0.96, green: 0.28, blue: 0.55)]
+        case .berry: [Color(red: 0.96, green: 0.36, blue: 0.72), Color(red: 0.55, green: 0.3, blue: 0.96)]
+        case .lime: [Color(red: 0.78, green: 0.9, blue: 0.2), Color(red: 0.18, green: 0.74, blue: 0.4)]
+        case .gold: [Color(red: 1.0, green: 0.86, blue: 0.3), Color(red: 0.95, green: 0.52, blue: 0.14)]
+        }
+    }
+}
+
+/// Round gradient swatches, one of which is chosen: raised like the other soft buttons, the chosen one ringed.
+struct GradientSwatches: View {
+    @Binding var selection: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(OutlineColor.allCases, id: \.self) { color in
+                let chosen = color.rawValue == selection
+                Button {
+                    selection = color.rawValue
+                } label: {
+                    Circle()
+                        .fill(color.gradient)
+                        .frame(width: 20, height: 20)
+                        .overlay {
+                            if chosen {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .padding(4)
+                        .overlay {
+                            if chosen { Circle().strokeBorder(color.gradient, lineWidth: 2) }
+                        }
+                        .contentShape(Circle())
+                }
+                .buttonStyle(SoftButtonStyle(shape: Circle()))
+                .pointerStyle(.default)
+                .help(Text(color.label))
+                .accessibilityLabel(Text(color.label))
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
     }
 }
 
@@ -106,9 +182,14 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     var isActive = false
     /// The label already has a colour behind it (a filled capsule), so the feedback is drawn over it.
     var tinted = false
+    /// A coloured raised surface (top, bottom) in place of the matte one, e.g. red for Delete. It lifts and presses
+    /// in exactly like the others.
+    var paint: (top: Color, bottom: Color)?
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive, tinted: tinted)
+        Surface(
+            configuration: configuration, shape: shape, raised: raised, isActive: isActive, tinted: tinted,
+            paint: paint)
     }
 
     private struct Surface: View {
@@ -117,6 +198,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let raised: Bool
         let isActive: Bool
         let tinted: Bool
+        let paint: (top: Color, bottom: Color)?
         @State private var hovering = false
 
         var body: some View {
@@ -126,14 +208,19 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                     if raised {
                         if down {
                             shape.fill(
-                                Look.softBottom
+                                (paint?.bottom ?? Look.softBottom)
                                     .shadow(.inner(color: Look.softShade, radius: 3, x: 1.5, y: 2))
                                     .shadow(.inner(color: Look.softLight, radius: 2, x: -1, y: -1)))
                         } else {
-                            shape.fill(Look.softFill)
-                                .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
-                                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
-                                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+                            shape.fill(
+                                paint.map {
+                                    LinearGradient(colors: [$0.top, $0.bottom], startPoint: .top, endPoint: .bottom)
+                                }
+                                    ?? Look.softFill
+                            )
+                            .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
+                            .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+                            .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
                         }
                     } else if down {
                         shape.fill(Color.primary.opacity(0.12))
@@ -201,16 +288,16 @@ struct GlassTextButton: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .background {
-                    if role == .destructive {
-                        Capsule().fill(
-                            LinearGradient(colors: [.red, .pink], startPoint: .leading, endPoint: .trailing))
-                    } else if prominent {
-                        Capsule().fill(Look.brand)
-                    }
+                    // A destructive button gets its red from the button style, raised like every other one.
+                    if prominent, role != .destructive { Capsule().fill(Look.brand) }
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: !filled, tinted: filled))
+        .buttonStyle(
+            SoftButtonStyle(
+                shape: Capsule(), raised: !prominent || role == .destructive, tinted: prominent && role != .destructive,
+                paint: role == .destructive ? (Look.dangerTop, Look.dangerBottom) : nil)
+        )
         .pointerStyle(.default)
     }
 }

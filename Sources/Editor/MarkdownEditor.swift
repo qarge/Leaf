@@ -100,6 +100,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         super.init()
         // The window draws the background, so the editor can sit on a translucent sheet.
         scrollView.drawsBackground = false
+        // The text stops at its ends instead of stretching past them, like every list in the sheet.
+        scrollView.verticalScrollElasticity = .none
+        scrollView.horizontalScrollElasticity = .none
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true

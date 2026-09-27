@@ -575,12 +575,12 @@
         }
       }
     },
-    "Delete Immediately…": {
+    "Delete Forever…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить сразу…"
+            "value": "Удалить навсегда…"
           }
         }
       }
@@ -1355,22 +1355,22 @@
         }
       }
     },
-    "Move Back to Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть в заметки"
-          }
-        }
-      }
-    },
     "Move Note to Trash": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Переместить заметку в корзину"
+          }
+        }
+      }
+    },
+    "Move to Archive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в архив"
           }
         }
       }
@@ -1565,6 +1565,16 @@
         }
       }
     },
+    "Open Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть заметку"
+          }
+        }
+      }
+    },
     "Open it": {
       "localizations": {
         "ru": {
@@ -1655,12 +1665,12 @@
         }
       }
     },
-    "Pin": {
+    "Pin to Top": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Закрепить"
+            "value": "Закрепить наверху"
           }
         }
       }
@@ -1721,16 +1731,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите ⌘N, чтобы написать первую."
-          }
-        }
-      }
-    },
-    "Put Back": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть"
           }
         }
       }
@@ -1811,6 +1811,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заменить на"
+          }
+        }
+      }
+    },
+    "Restore Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить заметку"
+          }
+        }
+      }
+    },
+    "Return to Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть в заметки"
           }
         }
       }
@@ -2335,7 +2355,7 @@
         }
       }
     },
-    "Unpin": {
+    "Unpin from Top": {
       "localizations": {
         "ru": {
           "stringUnit": {

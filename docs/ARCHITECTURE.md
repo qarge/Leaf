@@ -190,7 +190,7 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - The gallery's "Show" menu switches between the notes, the archive and the trash (`summaries(in:)`); archived notes offer "Move Back to Notes". The gallery always opens on the notes.
 
 ### Trash
-- Deleting a note (gallery context menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash.
+- Deleting a note (the note's right-click menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash.
 - Put Back moves it into the notes folder under its title. Notes in the trash are not opened for editing.
 - `deleteForever` refuses anything outside `.trash`: no code path deletes a note for good without passing through the trash. Delete Immediately and Empty Trash ask first, in a card inside the sheet.
 - When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
@@ -223,6 +223,8 @@ Entries left in the journal are replayed:
 ## Gallery
 
 - **Where it lives.** The sheet shows either the editor or the gallery, in the same `SheetPanel`: `SheetController` swaps the content view between them.
+- **Right-click menu.** No system menu: a `SecondaryClick` view over each note takes only right-clicks and Control-clicks (its `hitTest` answers nil for every other event), and the gallery draws `ActionMenu` at the pointer, placed by alignment guides so it opens left or up where there is no room. The same actions are the note's VoiceOver actions.
+- **Scrolling** stops at the ends everywhere: `fixedScrolling()` turns the rubber band off on the `NSScrollView` behind a SwiftUI `ScrollView`, and the editor's scroll view has no elasticity.
 - **Data.**
   - `NoteStore.summaries()` reads the notes folder (top level, no hidden files) into `NoteSummary` values: title, a Markdown-free preview, created and modified dates, pinned. It reads every file each time; the Stage 2 search index will serve large folders.
   - `NoteSortOrder` sorts with pinned notes first.

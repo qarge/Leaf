@@ -114,6 +114,40 @@ extension Font {
 }
 
 extension View {
+    /// Scrolling stops at the ends instead of stretching past them. Put it on the content inside a `ScrollView`.
+    func fixedScrolling() -> some View {
+        background(NoElasticScrolling())
+    }
+}
+
+/// Finds the scroll view around it and turns its rubber band off. SwiftUI may set the elasticity again while it
+/// updates, so it is set on every layout pass too.
+private struct NoElasticScrolling: NSViewRepresentable {
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) { view.fix() }
+
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in self?.fix() }
+        }
+
+        override func layout() {
+            super.layout()
+            fix()
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func fix() {
+            guard let scrollView = enclosingScrollView else { return }
+            if scrollView.verticalScrollElasticity != .none { scrollView.verticalScrollElasticity = .none }
+            if scrollView.horizontalScrollElasticity != .none { scrollView.horizontalScrollElasticity = .none }
+        }
+    }
+}
+
+extension View {
     /// A glass surface: Liquid Glass on macOS 26 and later, translucent material with a thin highlight before.
     @ViewBuilder
     func glassSurface<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
@@ -606,6 +640,55 @@ struct ChoiceMenu<Value: Hashable>: View {
         }
         .padding(6)
         .frame(width: 210)
+        .pointerStyle(.default)
+    }
+}
+
+/// A menu of actions, each with an icon: the right-click menu of a note. Rows light up grey under the pointer and
+/// darker while pressed, like every menu in the sheet; a destructive action is red, set apart by a line.
+struct ActionMenu: View {
+    struct Item {
+        let title: LocalizedStringKey
+        let systemImage: String
+        var destructive = false
+        /// A line above it.
+        var separated = false
+        let action: () -> Void
+    }
+
+    let items: [Item]
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                if item.separated { Divider().padding(.horizontal, 8).padding(.vertical, 3) }
+                Button {
+                    dismiss()
+                    item.action()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: item.systemImage)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(Look.muted))
+                            .frame(width: 18)
+                        Text(item.title)
+                            .font(.leafBody)
+                            .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+                .accessibilityIdentifier("noteMenuItem")
+            }
+        }
+        .padding(6)
+        .frame(minWidth: 210)
+        .fixedSize()
         .pointerStyle(.default)
     }
 }

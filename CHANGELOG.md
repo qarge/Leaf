@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Right-clicking a note in the gallery opens the sheet's own menu instead of the system one: an icon beside every action, clearer names (Open Note, Pin to Top, Move to Archive, Return to Notes, Restore Note, Delete Forever…), a grey highlight under the pointer that deepens while pressed, and Move to Trash in red below a line. Control-click opens it too, Esc closes it, and VoiceOver lists the same actions.
+- The list layout of the gallery shows each note on a white card, like the tiles.
+- Scrolling stops at the ends everywhere (notes, gallery, Settings, the cheat sheet, the outline and the font list) instead of stretching past them.
 - One search over all notes, in the gallery (⌘F there, ⌘P anywhere in the sheet): it looks through titles and the whole text, highlights the matches in both layouts, and shows the line around a match when the preview misses it. The separate ⌘P switcher and its search index are gone.
 - Buttons lift under the pointer and press in when clicked, instead of dimming. Other buttons keep working while a menu is open.
 - The word count moved from the toolbar into the outline panel. In a list, the pin keeps one place and dates are relative for a week, then a date.
@@ -72,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ⌘F in the gallery searches it: titles and the whole text, in the notes, the archive or the trash.
 - More settings: what the main shortcut opens (the last note, all notes, a new note or search), where the sheet appears, whether a click outside or opening a link hides it, line spacing, spell checking, emoji shortcodes, how long the trash keeps notes, and a folder for the archive.
 - Edits from another Mac or app are merged: if a note changes outside Leaf while you have unsaved text, the two are merged line by line. A "(conflict …)" copy appears only when both changed the same lines.
-- Trash: deleting a note (right-click → Move to Trash, ⌘⌫ in the gallery, or File → Move Note to Trash) moves it into a hidden `.trash` folder inside your notes folder, so it syncs with them. The gallery's Show menu lists the trash; Put Back restores a note, and Delete Immediately or Empty Trash remove notes for good after asking. Notes older than 30 days in the trash are deleted automatically.
+- Trash: deleting a note (right-click → Move to Trash, ⌘⌫ in the gallery, or File → Move Note to Trash) moves it into a hidden `.trash` folder inside your notes folder, so it syncs with them. The gallery's Show menu lists the trash; Restore Note brings a note back, and Delete Forever or Empty Trash remove notes for good after asking. Notes older than 30 days in the trash are deleted automatically.
 - Archive: ⌘E (File → Archive Note) moves the note into the `Archive` folder inside your notes folder, with the date in its name, and starts a new note. The gallery's Show menu lists archived notes; right-click one to move it back. Notes can also be archived from the gallery.
 - A keyboard cheat sheet: ⌘/ (Help → Keyboard Shortcuts, or "All Shortcuts…" in Settings) shows every shortcut, grouped and drawn as keys. Global shortcuts appear as you recorded them.
 - A welcome screen on first launch: what Leaf does, the shortcuts (changeable right there) and the keys that work inside the sheet.

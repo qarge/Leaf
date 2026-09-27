@@ -121,6 +121,11 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: Menu?
+    /// The note whose menu a right-click opened, and where, in the gallery's coordinates.
+    @State private var noteMenu: (note: NoteSummary, point: CGPoint)?
+    @State private var gallerySize = CGSize.zero
+    /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
+    @State private var anchor = ViewAnchor()
     @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
         .rawValue
     @State private var menuAnchors: [Menu: CGRect] = [:]
@@ -131,11 +136,11 @@ struct GalleryView: View {
     var body: some View {
         let notes = model.sortedNotes
         ZStack(alignment: .topLeading) {
-            if openMenu != nil {
+            if openMenu != nil || noteMenu != nil {
                 // Below the toolbar, so a click on another button both closes the menu and presses that button.
                 Color.clear
                     .contentShape(Rectangle())
-                    .onTapGesture { openMenu = nil }
+                    .onTapGesture { closeMenu() }
                     .padding(.top, Look.toolbarHeight)
                     .zIndex(1)
             }
@@ -147,7 +152,7 @@ struct GalleryView: View {
                     GeometryReader { geometry in
                         ScrollViewReader { proxy in
                             ScrollView {
-                                content(notes).padding(spacing)
+                                content(notes).padding(spacing).fixedScrolling()
                             }
                             .onChange(of: model.selection) { _, selection in
                                 if let selection { proxy.scrollTo(selection) }
@@ -159,16 +164,23 @@ struct GalleryView: View {
                 }
             }
             if let openMenu { menu(openMenu).zIndex(3) }
+            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
         }
         .coordinateSpace(.named("gallery"))
+        .background(AnchorView(anchor: anchor))
+        .onGeometryChange(for: CGSize.self) {
+            $0.size
+        } action: {
+            gallerySize = $0
+        }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
         .onAppear { focused = true }
         .onChange(of: model.focusRequest) {
             focused = true
-            openMenu = nil  // a menu left open before the sheet moved on does not come back with it
+            closeMenu()  // a menu left open before the sheet moved on does not come back with it
             model.confirmation = nil
         }
         .onKeyPress(keys: [.delete], phases: .down) { press in
@@ -188,11 +200,16 @@ struct GalleryView: View {
             model.openSelection()
             return .handled
         }
-        .onExitCommand { model.onHide() }
+        .onExitCommand {
+            if openMenu != nil || noteMenu != nil { closeMenu() } else { model.onHide() }
+        }
     }
 
     /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
-    private func closeMenu() { openMenu = nil }
+    private func closeMenu() {
+        openMenu = nil
+        noteMenu = nil
+    }
 
     private var toolbar: some View {
         SheetToolbar(onBackgroundTap: closeMenu) {
@@ -246,6 +263,7 @@ struct GalleryView: View {
     ) -> some View {
         // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
         GlassIconButton(systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce) {
+            noteMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
         .onGeometryChange(for: CGRect.self) {
@@ -329,7 +347,7 @@ struct GalleryView: View {
                 }
             }
         case .list:
-            LazyVStack(spacing: 2) {
+            LazyVStack(spacing: 8) {
                 ForEach(notes) { note in
                     NoteRow(note: note, outline: outline(note), query: query).modifier(item(note))
                 }
@@ -347,7 +365,60 @@ struct GalleryView: View {
     private var query: String { model.isSearching ? model.query : "" }
 
     private func item(_ note: NoteSummary) -> NoteItem {
-        NoteItem(note: note, model: model)
+        NoteItem(note: note, model: model, actions: actions(for: note)) { windowPoint in
+            guard let point = anchor.view?.convert(windowPoint, from: nil) else { return }
+            openMenu = nil
+            model.selection = note.url
+            noteMenu = (note, point)
+        }
+    }
+
+    /// What can be done with a note where it is: the same list in its menu and for VoiceOver.
+    private func actions(for note: NoteSummary) -> [ActionMenu.Item] {
+        let open = ActionMenu.Item(title: "Open Note", systemImage: "doc.text") {
+            model.selection = note.url
+            model.openSelection()
+        }
+        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "folder") { model.onShowInFinder(note) }
+        let trash = ActionMenu.Item(title: "Move to Trash", systemImage: "trash", destructive: true, separated: true) {
+            model.onTrash(note)
+        }
+        switch model.source {
+        case .notes:
+            return [
+                open,
+                note.pinned
+                    ? .init(title: "Unpin from Top", systemImage: "pin.slash") { model.onTogglePin(note) }
+                    : .init(title: "Pin to Top", systemImage: "pin") { model.onTogglePin(note) },
+                .init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) },
+                finder, trash,
+            ]
+        case .archive:
+            return [
+                open,
+                .init(title: "Return to Notes", systemImage: "arrow.uturn.backward") { model.onUnarchive(note) },
+                finder, trash,
+            ]
+        case .trash:
+            return [
+                .init(title: "Restore Note", systemImage: "arrow.uturn.backward") { model.onPutBack(note) },
+                .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
+                    model.confirmation = .deleteForever(note)
+                },
+            ]
+        }
+    }
+
+    /// A right-click menu: opens at the pointer, and to its left or above it where the gallery has no room, like
+    /// a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into place.
+    private func noteActionMenu(_ note: NoteSummary, at point: CGPoint) -> some View {
+        let room = gallerySize
+        return ActionMenu(items: actions(for: note), dismiss: closeMenu)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
+            .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
+            .offset(x: point.x, y: point.y)
     }
 
     private var emptyState: some View {
@@ -387,6 +458,9 @@ struct GalleryView: View {
 private struct NoteItem: ViewModifier {
     let note: NoteSummary
     let model: GalleryModel
+    let actions: [ActionMenu.Item]
+    /// A right-click or Control-click, at this window position.
+    let onMenu: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -396,22 +470,7 @@ private struct NoteItem: ViewModifier {
                 model.selection = note.url
                 model.openSelection()
             }
-            .contextMenu {
-                switch model.source {
-                case .notes:
-                    Button(note.pinned ? "Unpin" : "Pin") { model.onTogglePin(note) }
-                    Button("Archive") { model.onArchive(note) }
-                    Button("Move to Trash") { model.onTrash(note) }
-                    Button("Show in Finder") { model.onShowInFinder(note) }
-                case .archive:
-                    Button("Move Back to Notes") { model.onUnarchive(note) }
-                    Button("Move to Trash") { model.onTrash(note) }
-                    Button("Show in Finder") { model.onShowInFinder(note) }
-                case .trash:
-                    Button("Put Back") { model.onPutBack(note) }
-                    Button("Delete Immediately…") { model.confirmation = .deleteForever(note) }
-                }
-            }
+            .overlay { SecondaryClick(action: onMenu) }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("noteTile")
@@ -423,6 +482,11 @@ private struct NoteItem: ViewModifier {
             .accessibilityAction {  // VoiceOver's press, which a tap gesture alone does not answer
                 model.selection = note.url
                 model.openSelection()
+            }
+            .accessibilityActions {
+                ForEach(actions.indices, id: \.self) { index in
+                    Button(actions[index].title, action: actions[index].action)
+                }
             }
     }
 }
@@ -472,10 +536,11 @@ private struct NoteRow: View {
             PinMark(pinned: note.pinned)
             RelativeDateText(date: note.modified)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 12))
         .overlay {
-            if let outline { RoundedRectangle(cornerRadius: 10).strokeBorder(outline, lineWidth: 2.5) }
+            if let outline { RoundedRectangle(cornerRadius: 12).strokeBorder(outline, lineWidth: 2.5) }
         }
     }
 }
@@ -569,5 +634,52 @@ private struct GallerySearchField: View {
         .onAppear { focused = true }
         .onChange(of: model.searchFocusRequest) { focused = true }
         .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown
+    }
+}
+
+/// Holds the gallery's AppKit view, found by `AnchorView`.
+@MainActor
+private final class ViewAnchor {
+    weak var view: NSView?
+}
+
+private struct AnchorView: NSViewRepresentable {
+    let anchor: ViewAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = PassThroughView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+
+    private final class PassThroughView: NSView {
+        override var isFlipped: Bool { true }  // top-left origin, like SwiftUI
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// Answers a right-click or a Control-click and lets every other event through, so taps, hover and scrolling reach
+/// the note under it.
+private struct SecondaryClick: NSViewRepresentable {
+    let action: (CGPoint) -> Void
+
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) { view.action = action }
+
+    final class Catcher: NSView {
+        var action: (CGPoint) -> Void = { _ in }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent else { return nil }
+            let secondary =
+                event.type == .rightMouseDown
+                || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+            return secondary ? super.hitTest(point) : nil
+        }
+
+        override func rightMouseDown(with event: NSEvent) { action(event.locationInWindow) }
+        override func mouseDown(with event: NSEvent) { action(event.locationInWindow) }
     }
 }

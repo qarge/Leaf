@@ -277,8 +277,23 @@ final class SheetFlowUITests: XCTestCase {
 
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        // The sheet's own menu, not a system one: its rows are buttons.
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        func menuItem(_ title: String) -> XCUIElement {
+            menuItems.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        }
+        let keep = tiles.matching(NSPredicate(format: "label == %@", "Keep me")).firstMatch
+        keep.rightClick()
+        XCTAssertTrue(menuItem("Pin to Top").waitForExistence(timeout: 5), "a right-click opens the note's menu")
+        menuItem("Pin to Top").click()
+        let keepFile = folder.appending(path: "notes/Keep me.md")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: keepFile, encoding: .utf8))?.contains("pinned: true") == true },
+            "the note is pinned")
+        XCTAssertFalse(menuItems.firstMatch.exists, "choosing closes the menu")
+
         tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch.rightClick()
-        app.menuItems["Move to Trash"].click()
+        menuItem("Move to Trash").click()
         let trash = folder.appending(path: "notes/.trash")
         XCTAssertTrue(
             waitUntil { (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == ["Old plan.md"] },
@@ -288,6 +303,12 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons["sourceButton"].click()
         app.buttons["Trash"].click()
         XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
+        tiles.firstMatch.rightClick()
+        XCTAssertTrue(menuItem("Restore Note").waitForExistence(timeout: 5), "the trash offers its own actions")
+        XCTAssertTrue(menuItem("Delete Forever…").exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")
+        XCTAssertTrue(tiles.firstMatch.exists, "and leaves the sheet open")
         app.buttons["emptyTrashButton"].click()
         app.buttons["confirmDeleteButton"].click()
         XCTAssertTrue(

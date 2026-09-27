@@ -165,6 +165,7 @@ struct FontChooser: View {
                             Text("No fonts match.").foregroundStyle(Look.muted).padding(10)
                         }
                     }
+                    .fixedScrolling()
                 }
                 if let message = model.message {
                     Text(verbatim: message)

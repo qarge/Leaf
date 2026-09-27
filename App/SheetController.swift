@@ -19,15 +19,21 @@ final class ArrowCursorHostingView<Content: View>: NSHostingView<Content> {
         NSCursor.arrow.set()
     }
 
+    private var arrowArea: NSTrackingArea?
+
+    /// Replaces only its own area: SwiftUI's hover tracking lives in areas this view also owns, and removing those
+    /// left buttons without hover highlights until something (a scroll) made SwiftUI add them again.
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
-        addTrackingArea(
-            NSTrackingArea(
-                rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+        if let arrowArea { removeTrackingArea(arrowArea) }
+        let area = NSTrackingArea(
+            rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        arrowArea = area
     }
 
     override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)  // SwiftUI follows the pointer through it
         NSCursor.arrow.set()
     }
 

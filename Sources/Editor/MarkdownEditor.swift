@@ -100,9 +100,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         super.init()
         // The window draws the background, so the editor can sit on a translucent sheet.
         scrollView.drawsBackground = false
-        // The text stops at its ends instead of stretching past them, like every list in the sheet.
+        // The text stops at its ends instead of stretching past them, and never moves sideways.
         scrollView.verticalScrollElasticity = .none
         scrollView.horizontalScrollElasticity = .none
+        let clip = TextClipView()
+        clip.drawsBackground = false
+        scrollView.contentView = clip
+        scrollView.documentView = textView
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
@@ -987,5 +991,28 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let start = contentStorage.location(contentStorage.documentRange.location, offsetBy: range.location)!
         let end = contentStorage.location(start, offsetBy: range.length)!
         return NSTextRange(location: start, end: end)!
+    }
+}
+
+/// Keeps the view on the text whatever moves it (a flick, momentum, a layout that makes the text shorter): never
+/// sideways, since lines wrap, and never past either end. Every way of moving a clip view ends in one of these.
+final class TextClipView: NSClipView {
+    override func constrainBoundsRect(_ proposedRect: NSRect) -> NSRect {
+        var rect = super.constrainBoundsRect(proposedRect)
+        rect.origin = onText(rect.origin, height: rect.height)
+        return rect
+    }
+
+    override func scroll(to newOrigin: NSPoint) {
+        super.scroll(to: onText(newOrigin, height: bounds.height))
+    }
+
+    override func setBoundsOrigin(_ newOrigin: NSPoint) {
+        super.setBoundsOrigin(onText(newOrigin, height: bounds.height))
+    }
+
+    private func onText(_ origin: NSPoint, height: CGFloat) -> NSPoint {
+        let lastTop = max(0, (documentView?.frame.height ?? 0) - height)
+        return NSPoint(x: 0, y: min(max(origin.y, 0), lastTop))
     }
 }

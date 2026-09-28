@@ -114,47 +114,6 @@ extension Font {
 }
 
 extension View {
-    /// Scrolling stops at the ends instead of stretching past them. Put it on the content inside a `ScrollView`.
-    func fixedScrolling() -> some View {
-        background(NoElasticScrolling())
-    }
-}
-
-/// Finds the scroll view around it and turns its rubber band off for good. SwiftUI sets the elasticity back to
-/// "allowed" on every update of the content (checked on macOS 27), so the setting is watched and put back each time.
-private struct NoElasticScrolling: NSViewRepresentable {
-    func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ view: Finder, context: Context) { view.attach() }
-
-    final class Finder: NSView {
-        private weak var scrollView: NSScrollView?
-        private var watchers: [NSKeyValueObservation] = []
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            DispatchQueue.main.async { [weak self] in self?.attach() }
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        func attach() {
-            guard let found = enclosingScrollView, found !== scrollView else { return }
-            scrollView = found
-            Self.fix(found)
-            watchers = [
-                found.observe(\.verticalScrollElasticity) { view, _ in MainActor.assumeIsolated { Self.fix(view) } },
-                found.observe(\.horizontalScrollElasticity) { view, _ in MainActor.assumeIsolated { Self.fix(view) } },
-            ]
-        }
-
-        private static func fix(_ scrollView: NSScrollView) {
-            if scrollView.verticalScrollElasticity != .none { scrollView.verticalScrollElasticity = .none }
-            if scrollView.horizontalScrollElasticity != .none { scrollView.horizontalScrollElasticity = .none }
-        }
-    }
-}
-
-extension View {
     /// A glass surface: Liquid Glass on macOS 26 and later, translucent material with a thin highlight before.
     @ViewBuilder
     func glassSurface<S: Shape>(in shape: S, interactive: Bool = false) -> some View {

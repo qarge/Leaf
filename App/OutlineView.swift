@@ -55,7 +55,6 @@ struct OutlineView: View {
                             .accessibilityIdentifier("outlineHeading")
                         }
                     }
-                    .fixedScrolling()
                 }
                 .frame(maxHeight: 300)
                 .fixedSize(horizontal: false, vertical: true)

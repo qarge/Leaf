@@ -185,7 +185,6 @@ struct SettingsView: View {
                     }
                 }
                 .padding(12)
-                .fixedScrolling()
             }
         }
         .overlay {

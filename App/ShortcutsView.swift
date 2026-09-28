@@ -40,7 +40,6 @@ struct ShortcutsView: View {
                     }
                 }
                 .padding(12)
-                .fixedScrolling()
                 .id(shown)
             }
             .background {

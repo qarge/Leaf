@@ -111,6 +111,8 @@ enum Preferences {
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
     static let outlineColor = "outlineColor"
+    /// Where backups go (ADR-0013); empty until the owner chooses a folder.
+    static let backupFolderPath = "backupFolderPath"
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35

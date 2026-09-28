@@ -248,6 +248,53 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A backup by hand, a note changed outside, a restore: the backed-up text is back and the newer one waits in the
+    /// trash, with a backup made just before the restore.
+    @MainActor
+    func testARestoreBringsTheBackedUpTextBackAndKeepsTheNewer() throws {
+        let backups = folder.appending(path: "backups")
+        let app = launchLeaf(arguments: ["-backupFolderPath", backups.path])
+        let editor = showSheet(in: app)
+        editor.typeText("Plan\nfirst version")
+        chooseFromStatusMenu("gallery", in: app)
+        app.buttons["settingsButton"].click()
+        let backUp = app.buttons["backUpNowButton"]
+        XCTAssertTrue(backUp.waitForExistence(timeout: 5), "the chosen folder turns backups on")
+        let madeBackups = {
+            ((try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? [])
+                .filter { $0.hasPrefix("Leaf Backup ") }
+        }
+        XCTAssertTrue(waitUntil { madeBackups().count == 1 }, "the daily backup is made at once")
+        // The daily one may predate the note's text; one by hand holds it for sure.
+        XCTAssertTrue(waitUntil { backUp.isEnabled })
+        Thread.sleep(forTimeInterval: 1.1)  // backups are named to the second
+        backUp.click()
+        XCTAssertTrue(waitUntil { madeBackups().count == 2 }, "Back Up Now makes another: \(madeBackups())")
+
+        let note = folder.appending(path: "notes/Plan.md")
+        let original = try String(contentsOf: note, encoding: .utf8)
+        XCTAssertTrue(original.hasSuffix("Plan\nfirst version"))
+        try original.replacingOccurrences(of: "first version", with: "changed outside").write(
+            to: note, atomically: true, encoding: .utf8)
+
+        let openRestore = app.buttons["openRestoreButton"]
+        XCTAssertTrue(waitUntil { openRestore.isEnabled })
+        openRestore.click()
+        let restoreButtons = app.buttons.matching(identifier: "restoreBackupButton")
+        XCTAssertTrue(restoreButtons.firstMatch.waitForExistence(timeout: 5))
+        restoreButtons.firstMatch.click()  // the newest: the one made by hand
+        app.buttons["confirmRestoreButton"].click()
+
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: note, encoding: .utf8)) == original }, "the backed-up text is back")
+        let trashed = folder.appending(path: "notes/.trash/Plan.md")
+        XCTAssertTrue(
+            try String(contentsOf: trashed, encoding: .utf8).hasSuffix("changed outside"),
+            "the newer text waits in the trash")
+        XCTAssertEqual(madeBackups().count, 3, "a backup was made just before the restore")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()
@@ -441,15 +488,16 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     /// - Parameter resettingSettings: starts from the default settings, so a choice left by a manual check or an
     ///   earlier test (what the main shortcut opens, hiding on outside clicks…) cannot change this test.
-    private func launchLeaf(resettingSettings: Bool = true) -> XCUIApplication {
+    private func launchLeaf(resettingSettings: Bool = true, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
-            "-notesFolderPath", folder.appending(path: "notes").path,
-            "-recoveryFolderPath", folder.appending(path: "recovery").path,
-            "-ApplePersistenceIgnoreState", "YES",
-            "-welcomeShown", "YES",  // the first-launch tour is checked by hand
-            "-resetTestingSettings", resettingSettings ? "YES" : "NO",
-        ]
+        app.launchArguments =
+            [
+                "-notesFolderPath", folder.appending(path: "notes").path,
+                "-recoveryFolderPath", folder.appending(path: "recovery").path,
+                "-ApplePersistenceIgnoreState", "YES",
+                "-welcomeShown", "YES",  // the first-launch tour is checked by hand
+                "-resetTestingSettings", resettingSettings ? "YES" : "NO",
+            ] + arguments
         app.launch()
         return app
     }

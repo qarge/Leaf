@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ · %@": {
+      "shouldTranslate": false
+    },
     "%lld characters": {
       "localizations": {
         "en": {
@@ -53,6 +56,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "чтение: %lld мин"
+          }
+        }
+      }
+    },
+    "%lld notes": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld note"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld notes"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заметка"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld заметки"
+                }
+              }
+            }
           }
         }
       }
@@ -121,6 +176,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Клик в другом приложении убирает лист."
+          }
+        }
+      }
+    },
+    "A copy of every note, made once a day while Leaf runs. The 30 newest are kept.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
           }
         }
       }
@@ -345,12 +410,62 @@
         }
       }
     },
+    "Back Up Now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать копию"
+          }
+        }
+      }
+    },
+    "Backup folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка для копий"
+          }
+        }
+      }
+    },
+    "Backup made: %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия создана: %@."
+          }
+        }
+      }
+    },
+    "Backups": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервные копии"
+          }
+        }
+      }
+    },
     "Bad pattern": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Неверный шаблон"
+          }
+        }
+      }
+    },
+    "Before a restore": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед восстановлением"
           }
         }
       }
@@ -371,6 +486,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жирный"
+          }
+        }
+      }
+    },
+    "Brings notes back from a backup. Nothing is lost: newer text goes to the trash.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возвращает заметки из копии. Ничего не теряется: более новый текст уходит в корзину."
           }
         }
       }
@@ -411,6 +536,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите папку для архивных заметок"
+          }
+        }
+      }
+    },
+    "Choose a folder for backups of your notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку для резервных копий заметок"
           }
         }
       }
@@ -521,6 +656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вырезать"
+          }
+        }
+      }
+    },
+    "Daily": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ежедневная"
           }
         }
       }
@@ -1085,6 +1230,16 @@
         }
       }
     },
+    "Last backup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя копия"
+          }
+        }
+      }
+    },
     "Launch at login": {
       "localizations": {
         "ru": {
@@ -1165,6 +1320,26 @@
         }
       }
     },
+    "Leaf could not make the backup: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось создать копию: %@"
+          }
+        }
+      }
+    },
+    "Leaf could not make the daily backup: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось создать ежедневную копию: %@"
+          }
+        }
+      }
+    },
     "Leaf could not move the note out of the archive": {
       "localizations": {
         "ru": {
@@ -1215,6 +1390,16 @@
         }
       }
     },
+    "Leaf could not restore the notes: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось восстановить заметки: %@"
+          }
+        }
+      }
+    },
     "Leaf could not restore unsaved text yet": {
       "localizations": {
         "ru": {
@@ -1231,6 +1416,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не удалось сохранить заметку"
+          }
+        }
+      }
+    },
+    "Leaf first backs up your notes as they are now. Notes missing since then come back. A note changed since gets the backed-up text, and its newer text goes to the trash. Notes written since then stay as they are.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала Leaf сделает копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
           }
         }
       }
@@ -1301,6 +1496,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список"
+          }
+        }
+      }
+    },
+    "Made by hand": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Созданная вручную"
           }
         }
       }
@@ -1455,6 +1660,16 @@
         }
       }
     },
+    "No backups in this folder yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой папке пока нет копий."
+          }
+        }
+      }
+    },
     "No fonts match.": {
       "localizations": {
         "ru": {
@@ -1505,12 +1720,32 @@
         }
       }
     },
+    "None yet. The first one is made in a moment.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет. Первая появится через мгновение."
+          }
+        }
+      }
+    },
     "Normal": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Обычный"
+          }
+        }
+      }
+    },
+    "Not chosen": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не выбрана"
           }
         }
       }
@@ -1531,6 +1766,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметки"
+          }
+        }
+      }
+    },
+    "Nothing to restore: your notes already match that backup.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстанавливать нечего: заметки уже совпадают с этой копией."
           }
         }
       }
@@ -1855,12 +2100,62 @@
         }
       }
     },
+    "Restore": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить"
+          }
+        }
+      }
+    },
     "Restore Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Восстановить заметку"
+          }
+        }
+      }
+    },
+    "Restore from a Backup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление из копии"
+          }
+        }
+      }
+    },
+    "Restore the notes from %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить заметки из копии от %@?"
+          }
+        }
+      }
+    },
+    "Restored. Came back: %lld. Replaced: %lld, and their newer text is in the trash.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово. Вернулось: %lld. Заменено: %lld, их более новый текст в корзине."
+          }
+        }
+      }
+    },
+    "Restore…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить…"
           }
         }
       }
@@ -2211,6 +2506,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Системная"
+          }
+        }
+      }
+    },
+    "That folder is inside your notes. Choose one outside them, or backups would copy themselves.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта папка внутри папки заметок. Выберите папку вне её, иначе копии будут копировать сами себя."
           }
         }
       }
@@ -2655,6 +2960,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это сочетание занято самой macOS и может не доходить до Leaf."
+          }
+        }
+      }
+    },
+    "the backup folder is inside the notes folder. Choose another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "папка для копий находится внутри папки заметок. Выберите другую."
+          }
+        }
+      }
+    },
+    "the note you are writing could not be saved first. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не удалось сначала сохранить заметку, которую вы пишете. Ничего не изменено."
           }
         }
       }

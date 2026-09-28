@@ -196,6 +196,11 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
 - Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
+### Backups (ADR-0013)
+- `Backups` in LeafCore. A backup is a plain folder `Leaf Backup YYYY-MM-DD HH.mm.ss` in the folder chosen in Settings (`backupFolderPath`): `Notes/` (the notes folder without hidden files and the trash), `Archive/` (only when the archive lies outside the notes folder) and `Backup.json` (date, reason, note count). Files are read under coordination and copied with `copyItem` (a clone on APFS). It is written as a hidden `.partial` folder and renamed when complete; the 30 newest are kept, and only folders with Leaf's manifest are ever deleted. A backups folder inside the notes folder or the archive is refused.
+- `BackupModel` (App) makes the daily backup when the newest is a day old: when a notes folder opens and every 30 minutes. `SheetController` saves the note being written first.
+- Restore: the note being written is saved (and a restore never starts over unsaved text), the current notes are backed up ("before restore"), then `Backups.restore` writes back missing files, moves a differing current file into `.trash` before writing the backed-up one (safe write under coordination), and leaves the rest. A file that cannot be read stops it. The notes folder is then opened again, so the note in view reads its file anew.
+
 ### Recovery on launch
 Entries left in the journal are replayed:
 - if the file already holds the journaled text, the entry is deleted;

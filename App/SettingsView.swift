@@ -3,6 +3,7 @@
 
 import Editor
 import KeyboardShortcuts
+import LeafCore
 import ServiceManagement
 import SwiftUI
 
@@ -13,6 +14,7 @@ struct SettingsView: View {
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
+    @Bindable var backups: BackupModel
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
@@ -158,6 +160,7 @@ struct SettingsView: View {
                                 ])
                         }
                     }
+                    backupCard
                     card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
                         row("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
                             SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
@@ -189,9 +192,84 @@ struct SettingsView: View {
         }
         .overlay {
             if let fontChooser { FontChooser(model: fontChooser) { self.fontChooser = nil } }
+            if backups.isListOpen { BackupList(model: backups) }
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
+    }
+
+    // MARK: Backups
+
+    private var backupCard: some View {
+        card("Backups", icon: "clock.arrow.circlepath", colors: [.green, .teal]) {
+            row(
+                "Backup folder",
+                detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
+            ) {
+                HStack(spacing: 8) {
+                    Text(
+                        backups.folderPath.isEmpty
+                            ? String(localized: "Not chosen")
+                            : (backups.folderPath as NSString).abbreviatingWithTildeInPath
+                    )
+                    .foregroundStyle(Look.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 170, alignment: .trailing)
+                    .help(backups.folderPath)
+                    GlassTextButton(title: "Choose…", action: chooseBackupFolder)
+                        .accessibilityIdentifier("chooseBackupFolderButton")
+                }
+            }
+            if backups.folder != nil {
+                row("Last backup", detail: lastBackupDetail) {
+                    HStack(spacing: 8) {
+                        if backups.isWorking { ProgressView().controlSize(.small) }
+                        GlassTextButton(title: "Back Up Now", action: backups.backUpNow)
+                            .disabled(backups.isWorking)
+                            .accessibilityIdentifier("backUpNowButton")
+                    }
+                }
+                row(
+                    "Restore",
+                    detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
+                ) {
+                    GlassTextButton(title: "Restore…") { backups.isListOpen = true }
+                        .disabled(backups.isWorking || backups.backups.isEmpty)
+                        .accessibilityIdentifier("openRestoreButton")
+                }
+            }
+            if let message = backups.message {
+                Text(verbatim: message)
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("backupMessage")
+            }
+        }
+        .onAppear(perform: backups.reload)
+    }
+
+    private var lastBackupDetail: LocalizedStringKey {
+        guard let last = backups.backups.first else { return "None yet. The first one is made in a moment." }
+        let when = last.created.formatted(.relative(presentation: .named))
+        return LocalizedStringKey("\(when) · \(BackupModel.notes(last.noteCount))")  // already in the reader's language
+    }
+
+    private func chooseBackupFolder() {
+        let current = backups.folderPath.isEmpty ? URL.documentsDirectory.path : backups.folderPath
+        guard let url = chooseFolder(String(localized: "Choose a folder for backups of your notes"), from: current)
+        else { return }
+        let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
+        if Backups.isInside(url, URL(filePath: notesFolderPath)) || Backups.isInside(url, URL(filePath: archive)) {
+            backups.message = String(
+                localized:
+                    "That folder is inside your notes. Choose one outside them, or backups would copy themselves.")
+            return
+        }
+        backups.message = nil
+        backups.folderPath = url.path
+        backups.backUpIfDue()
     }
 
     private var otherFontDetail: LocalizedStringKey {

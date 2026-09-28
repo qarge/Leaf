@@ -90,6 +90,9 @@ final class SheetController: NSObject, NSWindowDelegate {
     private let container = NSView()
     private let editor = MarkdownEditor()
     private let gallery = GalleryModel()
+    /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.
+    private let backups = BackupModel()
+    private var backupTimer: Timer?
     private lazy var galleryView = topAligned(NSHostingView(rootView: GalleryView(model: gallery)))
     private lazy var settingsView = topAligned(
         NSHostingView(
@@ -97,7 +100,7 @@ final class SheetController: NSObject, NSWindowDelegate {
                 onBack: { [weak self] in self?.closeOverlay() },
                 onHide: { [weak self] in self?.hide() },
                 onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
-                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
+                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }, backups: backups)))
     /// The strip above the note: back to the gallery and the outline button.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
@@ -199,6 +202,14 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
+        backups.onBackUp = { [weak self] reason in
+            guard let self else { throw CancellationError() }
+            return try await self.backUp(reason)
+        }
+        backups.onRestore = { [weak self] backup in
+            guard let self else { throw CancellationError() }
+            return try await self.restore(backup)
+        }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
@@ -728,6 +739,36 @@ final class SheetController: NSObject, NSWindowDelegate {
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }
+        backups.backUpIfDue()
+        if backupTimer == nil {
+            backupTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.backups.backUpIfDue() }
+            }
+        }
+    }
+
+    // MARK: Backups
+
+    /// A backup of the notes as they are now, the note being written saved first (ADR-0013).
+    private func backUp(_ reason: Backups.Reason) async throws -> Backups.Backup {
+        guard let store, let folder = backups.folder else { throw CocoaError(.fileNoSuchFile) }
+        await flush()
+        return try await Backups.make(
+            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: reason)
+    }
+
+    /// Brings notes back from `backup` without losing anything (ADR-0013). The note being written is saved first,
+    /// and a restore never starts over text that could not be saved; the notes as they are now are backed up; then
+    /// the notes folder is opened again, so the note in view reads its file anew instead of one moved to the trash.
+    private func restore(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
+        guard let store, let folder = backups.folder else { throw CocoaError(.fileNoSuchFile) }
+        await flush(renaming: true)
+        guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }
+        try await Backups.make(
+            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: .beforeRestore)
+        let report = try await Backups.restore(backup, into: store)
+        if self.store === store { onNotesFolderChange?(store.folder) }
+        return report
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.

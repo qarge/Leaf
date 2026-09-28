@@ -264,6 +264,69 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testARightClickMovesTheMenuToAnotherNote() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Second")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
+        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        let pin = menuItems.matching(NSPredicate(format: "label == %@", "Pin to Top")).firstMatch
+
+        first.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "the first note's menu opens")
+        second.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "a right-click on another note opens that note's menu")
+        pin.click()
+        let secondFile = folder.appending(path: "notes/Second.md")
+        let firstFile = folder.appending(path: "notes/First.md")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: secondFile, encoding: .utf8))?.contains("pinned: true") == true },
+            "the menu acted on the note right-clicked last")
+        XCTAssertFalse((try? String(contentsOf: firstFile, encoding: .utf8))?.contains("pinned") ?? true)
+
+        // A plain click beside an open menu only closes it, as on the Mac: the note under it does not open.
+        first.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        second.click()
+        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "the click closes the menu")
+        XCTAssertTrue(app.buttons["sortButton"].exists, "and the gallery stays")
+        app.terminate()
+    }
+
+    /// Real scroll events, through the window server: the note moves, and pushing on at the end moves nothing.
+    @MainActor
+    func testTheNoteScrollsAndStopsAtItsEnd() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            (1...300).map { "Line \($0) of a long note" }.joined(separator: "\n"), forType: .string)
+        editor.typeKey("v", modifierFlags: .command)
+        editor.typeKey(.upArrow, modifierFlags: .command)  // to the top
+        let scroller = app.scrollBars.firstMatch
+        XCTAssertTrue(scroller.waitForExistence(timeout: 5))
+        let position = { (scroller.value as? NSNumber)?.doubleValue ?? -1 }
+        XCTAssertTrue(waitUntil { position() < 0.01 }, "starts at the top: \(position())")
+
+        editor.scroll(byDeltaX: 0, deltaY: -600)
+        XCTAssertTrue(waitUntil { position() > 0.01 }, "a scroll moves the note: \(position())")
+        // Near the end TextKit lays out the last lines and the note grows a little, so push until the true end.
+        for _ in 0..<20 where position() < 1 { editor.scroll(byDeltaX: 0, deltaY: -3000) }
+        XCTAssertEqual(position(), 1, accuracy: 0.0001, "it reaches the end")
+        for _ in 0..<3 { editor.scroll(byDeltaX: 0, deltaY: -3000) }
+        XCTAssertEqual(position(), 1, accuracy: 0.0001, "and pushing on moves nothing")
+        editor.scroll(byDeltaX: 0, deltaY: 400)
+        XCTAssertTrue(waitUntil { position() < 1 }, "it scrolls back up at once")
+        app.terminate()
+    }
+
+    @MainActor
     func testCommandEArchivesTheNoteAndStartsANewOne() {
         let app = launchLeaf()
         let editor = showSheet(in: app)

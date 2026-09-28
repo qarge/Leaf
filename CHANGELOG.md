@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Scrolling now stops hard at both ends everywhere, even after a fast flick: SwiftUI kept turning the rubber band back on, and the note's text could drift a few points sideways or past its end.
+- Scrolling is Leaf's own everywhere in the sheet: the view moves exactly as far as your fingers or the wheel, stops dead at both ends and no longer glides on after a fast swipe. The doubled, jerking text some swipes caused is gone with it.
 - Notes in the gallery press in when clicked, like the buttons, and lift a little under the pointer.
 - The Sort and Show menus look like the note menu: an icon beside each choice and a check at the right of the chosen one, with clearer names (Last Edited, Date Created, Title A to Z; Notes, Archived Notes, Trash).
 - The menus in the menu bar have icons and clearer names: Show or Hide Leaf, Show All Notes, Search All Notes…, Move Note to Archive, Export Note (Markdown File, Web Page, PDF Document, Rich Text), Copy with Formatting, Find in Note…, Add Link…, Insert Table, Outline of Headings. Settings and the cheat sheet use the same names.
@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- With a note's menu open, a right-click on another note opens that note's menu at once, and a right-click or scroll anywhere else closes it; a plain click beside the menu only closes it, as on the Mac.
 - Choosing Notes in the gallery's Show menu while the archive or the trash was empty no longer flashes "No notes yet" before the notes appear.
 - Settings no longer jump when you scroll quickly back up from the bottom.
 - The headings in the outline panel light up under the pointer straight away, not only after the list was scrolled.

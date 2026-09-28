@@ -130,6 +130,8 @@ struct GalleryView: View {
     @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
         .rawValue
     @State private var menuAnchors: [Menu: CGRect] = [:]
+    /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
+    @State private var menuEvents = MenuEvents()
 
     private let tileWidth: CGFloat = 160
     private let spacing: CGFloat = 12
@@ -137,14 +139,6 @@ struct GalleryView: View {
     var body: some View {
         let notes = model.sortedNotes
         ZStack(alignment: .topLeading) {
-            if openMenu != nil || noteMenu != nil {
-                // Below the toolbar, so a click on another button both closes the menu and presses that button.
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { closeMenu() }
-                    .padding(.top, Look.toolbarHeight)
-                    .zIndex(1)
-            }
             VStack(spacing: 0) {
                 toolbar
                 if notes.isEmpty {
@@ -153,7 +147,7 @@ struct GalleryView: View {
                     GeometryReader { geometry in
                         ScrollViewReader { proxy in
                             ScrollView {
-                                content(notes).padding(spacing).fixedScrolling()
+                                content(notes).padding(spacing)
                             }
                             .onChange(of: model.selection) { _, selection in
                                 if let selection { proxy.scrollTo(selection) }
@@ -202,8 +196,51 @@ struct GalleryView: View {
             return .handled
         }
         .onExitCommand {
-            if openMenu != nil || noteMenu != nil { closeMenu() } else { model.onHide() }
+            if isMenuOpen { closeMenu() } else { model.onHide() }
         }
+        .onChange(of: isMenuOpen) { _, open in
+            if open { menuEvents.start(menuEvent) } else { menuEvents.stop() }
+        }
+        .onDisappear { menuEvents.stop() }
+    }
+
+    private var isMenuOpen: Bool { openMenu != nil || noteMenu != nil }
+
+    /// What a click or a scroll does while a menu is open, like a Mac menu: the menu's own rows get their clicks; a
+    /// right-click or Control-click elsewhere closes it and goes on, so a note under it opens its own menu; a scroll
+    /// closes it and scrolls; a click on the notes only closes it. The toolbar closes the menu itself, or its button
+    /// toggles it. Answers whether the event goes on.
+    private func menuEvent(_ event: MenuEvents.Event) -> Bool {
+        guard let view = anchor.view, let window = view.window, event.windowNumber == window.windowNumber else {
+            return true
+        }
+        let point = view.convert(event.locationInWindow, from: nil)
+        if menuFrame.contains(point) { return true }
+        if event.type == .scrollWheel || event.isSecondary {
+            closeMenu()
+            return true
+        }
+        if point.y < Look.toolbarHeight {
+            noteMenu = nil
+            return true
+        }
+        closeMenu()
+        return false
+    }
+
+    /// Where the open menu is, in the gallery's coordinates: placed by the same rules that draw it.
+    private var menuFrame: CGRect {
+        let size = menuEvents.menuSize
+        if let noteMenu {
+            let point = noteMenu.point
+            let x = point.x + size.width + 8 > gallerySize.width ? point.x - size.width : point.x
+            let y = point.y + size.height + 8 > gallerySize.height ? point.y - size.height : point.y
+            return CGRect(origin: CGPoint(x: x, y: y), size: size)
+        }
+        if let openMenu, let anchor = menuAnchors[openMenu] {
+            return CGRect(origin: CGPoint(x: anchor.minX, y: anchor.maxY + 6), size: size)
+        }
+        return .zero
     }
 
     /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
@@ -219,7 +256,7 @@ struct GalleryView: View {
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
                 label: model.layout == .grid ? "Grid" : "List"
             ) {
-                openMenu = nil
+                closeMenu()
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
@@ -238,13 +275,13 @@ struct GalleryView: View {
             Spacer()
             if model.source == .trash, !model.notes.isEmpty {
                 GlassTextButton(title: "Empty Trash") {
-                    openMenu = nil
+                    closeMenu()
                     model.confirmation = .emptyTrash
                 }
                 .accessibilityIdentifier("emptyTrashButton")
             }
             GlassIconButton(systemImage: "gearshape", label: "Settings") {
-                openMenu = nil
+                closeMenu()
                 model.onShowSettings()
             }
             .accessibilityIdentifier("settingsButton")
@@ -304,6 +341,11 @@ struct GalleryView: View {
             }
             .glassSurface(in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                menuEvents.menuSize = $0
+            }
             .offset(x: anchor.minX, y: anchor.maxY + 6)
         }
     }
@@ -422,6 +464,11 @@ struct GalleryView: View {
         return ActionMenu(items: actions(for: note), dismiss: closeMenu)
             .glassSurface(in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                menuEvents.menuSize = $0
+            }
             .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
             .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
             .offset(x: point.x, y: point.y)
@@ -690,5 +737,41 @@ private struct SecondaryClick: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) { action(event.locationInWindow) }
         override func mouseDown(with event: NSEvent) { action(event.locationInWindow) }
+    }
+}
+
+/// Watches the sheet's clicks and scrolls while a gallery menu is open (see `GalleryView.menuEvent`). A local monitor
+/// sees each event before any view does, so a right-click can close one menu and still open the next.
+@MainActor
+private final class MenuEvents {
+    /// The facts of an event that the decision needs; the event itself stays on its own path.
+    struct Event {
+        let type: NSEvent.EventType
+        let locationInWindow: NSPoint
+        let windowNumber: Int
+        let isSecondary: Bool
+    }
+
+    /// Measured as the menu is laid out; kept out of SwiftUI's state, so it never redraws the gallery.
+    var menuSize = CGSize.zero
+    private var monitor: Any?
+
+    func start(_ decide: @escaping @MainActor (Event) -> Bool) {
+        stop()
+        monitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        ) { event in
+            let facts = Event(
+                type: event.type, locationInWindow: event.locationInWindow, windowNumber: event.windowNumber,
+                isSecondary: event.type == .rightMouseDown
+                    || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)))
+            let goesOn = MainActor.assumeIsolated { decide(facts) }
+            return goesOn ? event : nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }

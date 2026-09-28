@@ -3,35 +3,51 @@
 
 import AppKit
 
-/// Scrolling in the sheet, done by Leaf rather than by AppKit (the owner's choice, 2026-09-29). The view moves exactly
-/// as far as the fingers or the wheel say, stops dead at both ends, and never glides on after the fingers lift.
+/// Scrolling in the sheet, done by Leaf rather than by AppKit (the owner's choice, 2026-09-29). The view follows the
+/// fingers or the wheel, glides on after a swipe as the system's momentum says, and stops dead at either end, as if
+/// it hit a wall: no rubber band, nothing past the ends.
 ///
-/// AppKit's own scrolling adds momentum (the system sends more scroll events after the fingers lift) and a rubber
-/// band at the ends. No setting turns the momentum off, and fighting the band from outside made the text jerk and
-/// draw twice during AppKit's concurrent scrolling. So the sheet's window hands every scroll-wheel event here and
-/// never to its views: AppKit's scroll tracking never starts, and every event of a gesture comes through here.
+/// AppKit's own scrolling stretches past the ends and springs back, and no setting fully turns that off; fighting
+/// it from outside made the text jerk and draw twice during AppKit's concurrent scrolling. So the sheet's window
+/// hands every scroll-wheel event here and never to its views: AppKit's scroll tracking never starts, and every event
+/// of a gesture, its momentum included, comes through here.
 public enum DirectScrolling {
     /// How far one notch of a classic mouse wheel moves, per line it reports.
     static let lineStep: CGFloat = 16
 
-    /// Scrolls the innermost scroll view under `locationInWindow` that has room to move, and answers whether the
-    /// event is used up. Momentum is always used up, so nothing glides. Sideways movement is ignored: every view in
+    /// The scroll view a trackpad gesture started in. Its later events and its momentum stay with it, even when the
+    /// pointer drifts over another scroll view, and they never pass to the one around it at the wall.
+    private static weak var gestureTarget: NSScrollView?
+
+    /// Scrolls the scroll view the event belongs to, and answers whether the event is used up. Every scroll-wheel
+    /// event is used up, even where nothing can move, so nothing bounces. Sideways movement is ignored: every view in
     /// the sheet scrolls up and down, and lines wrap.
     public static func handle(_ event: NSEvent, at locationInWindow: NSPoint, in window: NSWindow) -> Bool {
         guard event.type == .scrollWheel else { return false }
-        guard event.momentumPhase.isEmpty else { return true }
-        guard let content = window.contentView else { return false }
+        let inGesture = !event.phase.isEmpty || !event.momentumPhase.isEmpty
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) { gestureTarget = nil }
+        let target: NSScrollView?
+        if inGesture, let locked = gestureTarget, locked.window === window {
+            target = locked
+        } else {
+            target = scrollView(at: locationInWindow, in: window)
+            if inGesture { gestureTarget = target }
+        }
+        if let target, let range = travel(of: target) { scroll(target, by: event, within: range) }
+        if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) { gestureTarget = nil }
+        return true
+    }
+
+    /// The innermost scroll view under the point whose document is taller than its view.
+    private static func scrollView(at locationInWindow: NSPoint, in window: NSWindow) -> NSScrollView? {
+        guard let content = window.contentView else { return nil }
         let point = content.superview?.convert(locationInWindow, from: nil) ?? locationInWindow
-        guard let hit = content.hitTest(point) else { return true }
-        var candidate = (hit as? NSScrollView) ?? hit.enclosingScrollView
+        var candidate = content.hitTest(point).flatMap { ($0 as? NSScrollView) ?? $0.enclosingScrollView }
         while let scrollView = candidate {
-            if let range = travel(of: scrollView) {
-                scroll(scrollView, by: event, within: range)
-                return true
-            }
+            if travel(of: scrollView) != nil { return scrollView }
             candidate = scrollView.enclosingScrollView
         }
-        return true  // nothing there scrolls: used up all the same, so nothing bounces
+        return nil
     }
 
     /// The clip view origins (y) the scroll view may take, or nil when its document fits and it cannot move.
@@ -46,6 +62,8 @@ public enum DirectScrolling {
         return highest > lowest + 0.5 ? lowest...highest : nil
     }
 
+    /// Moves by the event's delta, clamped to the travel: at an end the view stops where it is, and the rest of a
+    /// swipe's momentum moves nothing.
     private static func scroll(_ scrollView: NSScrollView, by event: NSEvent, within range: ClosedRange<CGFloat>) {
         var delta = event.scrollingDeltaY
         if !event.hasPreciseScrollingDeltas { delta *= lineStep }

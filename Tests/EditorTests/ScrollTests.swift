@@ -79,18 +79,53 @@ import Testing
         #expect(clip.bounds.origin.y == 25 + 3 * DirectScrolling.lineStep)
     }
 
-    @Test func nothingGlidesAfterTheFingersLift() throws {
+    @Test func aSwipeGlidesOnAndStopsDeadAtTheEnd() throws {
         let (window, scrollView) = Self.tallDocument()
         defer { window.close() }
+        let clip = scrollView.contentView
+        let lastTop = 2000 - clip.bounds.height
         _ = DirectScrolling.handle(try Self.scrollEvent(dy: -100, phase: .began), at: Self.middle, in: window)
         _ = DirectScrolling.handle(try Self.scrollEvent(dy: 0, phase: .ended), at: Self.middle, in: window)
-        for momentum: NSEvent.Phase in [.began, .changed, .changed, .ended] {
+        _ = DirectScrolling.handle(
+            try Self.scrollEvent(dy: -300, phase: [], momentum: .began), at: Self.middle, in: window)
+        #expect(clip.bounds.origin.y == 400, "the momentum after the fingers lift carries the view on")
+
+        // Far more momentum than there is text left: the view stops at the end and stays there.
+        for _ in 0..<20 {
             #expect(
                 DirectScrolling.handle(
-                    try Self.scrollEvent(dy: -300, phase: [], momentum: momentum), at: Self.middle, in: window),
+                    try Self.scrollEvent(dy: -400, phase: [], momentum: .changed), at: Self.middle, in: window),
                 "momentum is used up, never passed on")
+            #expect(clip.bounds.origin.y <= lastTop, "never past the end, not even for a moment")
         }
-        #expect(scrollView.contentView.bounds.origin.y == 100)
+        _ = DirectScrolling.handle(
+            try Self.scrollEvent(dy: 0, phase: [], momentum: .ended), at: Self.middle, in: window)
+        #expect(clip.bounds.origin.y == lastTop)
+    }
+
+    @Test func aGestureAndItsMomentumStayWithTheViewItStartedIn() throws {
+        let (window, outer) = Self.tallDocument()
+        defer { window.close() }
+        let inner = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        inner.documentView = FlippedView(frame: NSRect(x: 0, y: 0, width: 300, height: 1000))
+        outer.documentView?.addSubview(inner)
+        let overInner = inner.convert(NSPoint(x: 150, y: 100), to: nil)
+        let belowInner = NSPoint(x: 150, y: 50)  // the outer view, under the inner one
+
+        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -40, phase: .began), at: belowInner, in: window)
+        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -40), at: overInner, in: window)
+        _ = DirectScrolling.handle(
+            try Self.scrollEvent(dy: -40, phase: [], momentum: .began), at: overInner, in: window)
+        #expect(outer.contentView.bounds.origin.y == 120, "the pointer drifted over another view; the gesture stays")
+        #expect(inner.contentView.bounds.origin.y == 0)
+        _ = DirectScrolling.handle(try Self.scrollEvent(dy: 0, phase: [], momentum: .ended), at: overInner, in: window)
+
+        // The outer view has moved up by 120 points, so only the inner view's lowest 80 points still show (a scroll
+        // view is flipped: y counts from its top).
+        let pointNow = inner.convert(NSPoint(x: 150, y: 160), to: nil)
+        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -30, phase: .began), at: pointNow, in: window)
+        #expect(inner.contentView.bounds.origin.y == 30, "a new gesture scrolls the view under the pointer")
+        #expect(outer.contentView.bounds.origin.y == 120)
     }
 
     @Test func itStopsDeadAtBothEndsAndNeverMovesSideways() throws {
@@ -114,13 +149,14 @@ import Testing
         let inner = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 300))
         inner.documentView = FlippedView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
         outer.documentView?.addSubview(inner)
-        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -40), at: NSPoint(x: 150, y: 300), in: window)
+        _ = DirectScrolling.handle(
+            try Self.scrollEvent(dy: -40, phase: .began), at: NSPoint(x: 150, y: 300), in: window)
         #expect(outer.contentView.bounds.origin.y == 40, "the outer view scrolls")
 
         inner.documentView?.setFrameSize(NSSize(width: 300, height: 1000))
         let before = outer.contentView.bounds.origin.y
         let point = inner.convert(NSPoint(x: 150, y: 150), to: nil)
-        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -40), at: point, in: window)
+        _ = DirectScrolling.handle(try Self.scrollEvent(dy: -40, phase: .began), at: point, in: window)
         #expect(inner.contentView.bounds.origin.y == 40, "the inner view has room, so it scrolls")
         #expect(outer.contentView.bounds.origin.y == before)
     }

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Scrolling is Leaf's own everywhere in the sheet: the view moves exactly as far as your fingers or the wheel, stops dead at both ends and no longer glides on after a fast swipe. The doubled, jerking text some swipes caused is gone with it.
+- Scrolling is Leaf's own everywhere in the sheet: a swipe glides on as usual, but at either end it stops dead, as if it hit a wall, instead of stretching past the end and springing back. The doubled, jerking text some swipes caused is gone with it.
 - Notes in the gallery press in when clicked, like the buttons, and lift a little under the pointer.
 - The Sort and Show menus look like the note menu: an icon beside each choice and a check at the right of the chosen one, with clearer names (Last Edited, Date Created, Title A to Z; Notes, Archived Notes, Trash).
 - The menus in the menu bar have icons and clearer names: Show or Hide Leaf, Show All Notes, Search All Notes…, Move Note to Archive, Export Note (Markdown File, Web Page, PDF Document, Rich Text), Copy with Formatting, Find in Note…, Add Link…, Insert Table, Outline of Headings. Settings and the cheat sheet use the same names.

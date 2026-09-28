@@ -502,7 +502,41 @@ struct KeyCombo: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(Text(verbatim: shortcut))
+        .accessibilityLabel(Text(verbatim: Self.spoken(shortcut)))
+    }
+
+    /// What VoiceOver says: the keys by name, "Command Shift O", not the symbols (audit A11Y-4).
+    static func spoken(_ shortcut: String) -> String {
+        keys(of: shortcut).map(spokenKey).joined(separator: " ")
+    }
+
+    private static func spokenKey(_ key: String) -> String {
+        switch key {
+        case "⌘": String(localized: "key.command", defaultValue: "Command")
+        case "⌥": String(localized: "key.option", defaultValue: "Option")
+        case "⌃": String(localized: "key.control", defaultValue: "Control")
+        case "⇧": String(localized: "key.shift", defaultValue: "Shift")
+        case "⌫": String(localized: "key.delete", defaultValue: "Delete")
+        case "⌦": String(localized: "key.forward-delete", defaultValue: "Forward Delete")
+        case "↩", "⏎", "Return": String(localized: "key.return", defaultValue: "Return")
+        case "⎋", "Esc": String(localized: "key.escape", defaultValue: "Escape")
+        case "⇥", "Tab": String(localized: "key.tab", defaultValue: "Tab")
+        case "Space", "␣": String(localized: "key.space", defaultValue: "Space")
+        case "←": String(localized: "key.left", defaultValue: "Left Arrow")
+        case "→": String(localized: "key.right", defaultValue: "Right Arrow")
+        case "↑": String(localized: "key.up", defaultValue: "Up Arrow")
+        case "↓": String(localized: "key.down", defaultValue: "Down Arrow")
+        case ",": String(localized: "key.comma", defaultValue: "Comma")
+        case ".": String(localized: "key.period", defaultValue: "Period")
+        case "/": String(localized: "key.slash", defaultValue: "Slash")
+        default:
+            // "⇧Tab" and the like: a modifier glued to a named key.
+            if let first = key.first, "⌃⌥⇧⌘".contains(first), key.count > 1 {
+                spokenKey(String(first)) + " " + spokenKey(String(key.dropFirst()))
+            } else {
+                key
+            }
+        }
     }
 
     /// Modifier symbols become keys of their own; the rest is one key.
@@ -538,6 +572,8 @@ struct GlassSegments<Value: Hashable>: View {
     let segments: [Segment]
     @State private var hovered: Value?
     @State private var frames: [CGRect] = []
+    /// Tab reaches the segments when keyboard navigation is on; ← and → then choose (audit A11Y-3).
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 2) {
@@ -576,6 +612,14 @@ struct GlassSegments<Value: Hashable>: View {
         }
         .padding(3)
         .softInset(in: Capsule())
+        .overlay {
+            if focused { Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 2.5).padding(-3) }
+        }
+        .focusable(interactions: .activate)
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
         .pointerStyle(.default)
         .coordinateSpace(.named(space))
         .gesture(
@@ -601,6 +645,15 @@ struct GlassSegments<Value: Hashable>: View {
     }
 
     private var space: String { "segments" }
+
+    private func step(_ offset: Int) -> KeyPress.Result {
+        guard let index = segments.firstIndex(where: { $0.value == selection }) else {
+            if let first = segments.first { selection = first.value }
+            return .handled
+        }
+        selection = segments[min(max(index + offset, 0), segments.count - 1)].value
+        return .handled
+    }
 }
 
 /// A menu of choices under a small header, drawn like `ActionMenu`: an icon beside each choice, a grey highlight

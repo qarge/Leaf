@@ -376,3 +376,37 @@ struct SplitMix: RandomNumberGenerator {
         return z ^ (z >> 31)
     }
 }
+
+@MainActor
+@Suite struct CodeBlockCopyTests {
+    /// Audit A11Y-5: the copy button is drawn inside the text, so the keyboard (Edit → Copy Code Block) and
+    /// VoiceOver (an action of the text) copy the code block the caret is in.
+    @Test func theCodeBlockAtTheCaretCanBeCopiedWithoutTheMouse() {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        func caret(at location: Int) { editor.textView.setSelectedRange(NSRange(location: location, length: 0)) }
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.load("Intro\n```sh\nls -la\necho done\n```\nAfter")
+        let fenceNames = { (editor.textView.accessibilityCustomActions() ?? []).map(\.name) }
+
+        for location in [0, 35] {  // "Intro" at 0, "After" from 33
+            caret(at: location)
+            #expect(editor.codeBlockAtCaret == nil)
+            #expect(!editor.copyCodeBlockAtCaret())
+            #expect(!fenceNames().contains(editor.copyCodeBlockLabel))
+        }
+        for location in [8, 14, 22, 30] {  // the opening fence (6), the code (12, 19), the closing fence (29)
+            caret(at: location)
+            #expect(editor.codeBlockAtCaret == 1, "at \(location)")
+            #expect(fenceNames().contains(editor.copyCodeBlockLabel), "VoiceOver offers it at \(location)")
+        }
+        #expect(editor.copyCodeBlockAtCaret())
+        #expect(editor.pasteboard.string(forType: .string) == "ls -la\necho done")
+        #expect(editor.currentCopyLabel(forLineAt: 1) == editor.copiedLabel, "the button says Copied, as on a click")
+
+        // A block that ends the note, with the caret after its closing fence: the caret is still in it.
+        editor.load("Snippet\n```\nsecret code\n```")
+        #expect(editor.codeBlockAtCaret == 1)
+    }
+}

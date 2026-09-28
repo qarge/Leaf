@@ -59,9 +59,9 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### From the 2026-09-22 audit
 Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audit/AUDIT-2026-09-22.md).
 - [x] Write pasted and dropped pictures in the background, so a large one never stalls typing (CP-10)
-- [ ] Segmented controls in Settings reachable from the keyboard (A11Y-3)
-- [ ] VoiceOver reads shortcut keys by name, not by symbol (A11Y-4)
-- [ ] The code block's Copy button reachable by keyboard and VoiceOver (A11Y-5)
+- [x] Segmented controls in Settings reachable from the keyboard (A11Y-3)
+- [x] VoiceOver reads shortcut keys by name, not by symbol (A11Y-4)
+- [x] The code block's Copy button reachable by keyboard and VoiceOver (A11Y-5)
 - [ ] One link policy for the editor and the export (the editor's `LinkPolicy` exists; the export keeps its own list)
 - [ ] Split the sheet controller into smaller parts: window, note session, gallery actions, export and alerts
 - [ ] Self-contained exports: pictures inside HTML and rich text, not only in PDF

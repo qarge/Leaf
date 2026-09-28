@@ -224,6 +224,12 @@ Entries left in the journal are replayed:
 
 - ⌘/ (Help → Keyboard Shortcuts, or "All Shortcuts…" in Settings) shows `ShortcutsView` as a mode of the sheet: cards per group (anywhere, notes, writing, find, gallery), each shortcut drawn by `KeyCombo`. The global ones are read from KeyboardShortcuts every time the sheet shows it, so recorded changes appear.
 - Back returns to where it was opened from, Settings included.
+- VoiceOver hears each `KeyCombo` by key names (`KeyCombo.spoken`: "Command Shift O"), localized, not the symbols (audit A11Y-4).
+
+## Keyboard and VoiceOver reach
+
+- `GlassSegments` take focus when keyboard navigation is on (`.focusable(interactions: .activate)`, so a click never shows the ring), ← → choose, and a ring shows the focus (audit A11Y-3).
+- The code block's Copy button is drawn inside the text, so the editor offers the same thing two other ways: Edit → Copy Code Block (⌃⌘C, validated by `MarkdownEditor.codeBlockAtCaret`) and a VoiceOver custom action of the text view while the caret is in a block (audit A11Y-5).
 
 ## Gallery
 

@@ -203,6 +203,9 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey("/", modifierFlags: .command)
         let back = app.buttons["shortcutsBackButton"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the cheat sheet")
+        // Audit A11Y-4: VoiceOver hears the keys by name, not the symbols.
+        let spoken = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Command Slash"))
+        XCTAssertTrue(spoken.firstMatch.exists, "⌘/ is read as Command Slash")
         back.click()
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Back returns to the note")
         app.terminate()
@@ -321,6 +324,23 @@ final class SheetFlowUITests: XCTestCase {
                 .compactMap { try? Data(contentsOf: $0) }
         }
         XCTAssertTrue(waitUntil { written() == [png] }, "and the whole picture is written, once")
+        app.terminate()
+    }
+
+    /// Audit A11Y-5: the code block's Copy button is drawn in the text; Edit → Copy Code Block reaches it from the
+    /// keyboard while the caret is in the block. The shortcut itself is not pressed here: clipboard managers such as
+    /// Maccy may own global shortcuts and take it first. Copying is covered by the editor's unit tests.
+    @MainActor
+    func testCopyCodeBlockIsOfferedInsideACodeBlock() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("Snippet\n```\nsecret code\n```", forType: .string)
+        editor.typeKey("v", modifierFlags: .command)  // the caret ends on the closing fence
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("```") == true })
+        let item = app.menuItems.matching(NSPredicate(format: "title == %@", "Copy Code Block")).firstMatch
+        XCTAssertTrue(item.exists)
+        XCTAssertTrue(item.isEnabled, "offered while the caret is in a code block")
         app.terminate()
     }
 

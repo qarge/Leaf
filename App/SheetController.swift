@@ -182,6 +182,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.textView.setAccessibilityLabel(String(localized: "Note"))
         editor.copyLabel = String(localized: "code-block.copy", defaultValue: "Copy")
         editor.copiedLabel = String(localized: "code-block.copied", defaultValue: "Copied")
+        editor.copyCodeBlockLabel = String(localized: "Copy Code Block")
         editor.suggestionsLabel = String(localized: "Suggestions")
         super.init()
         show(editor.scrollView, withToolbar: true)

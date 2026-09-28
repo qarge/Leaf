@@ -117,8 +117,28 @@ public final class MarkdownTextView: NSTextView {
         NSApp.orderFrontCharacterPalette(sender)
     }
 
+    /// Edit → Copy Code Block: the code block the caret is in, as its drawn button copies it (audit A11Y-5).
+    @objc public func copyCodeBlock(_ sender: Any?) {
+        if editor?.copyCodeBlockAtCaret() != true { NSSound.beep() }
+    }
+
+    /// VoiceOver offers "Copy Code Block" among the text's actions while the caret is in one: the drawn button is
+    /// not an element it can reach (audit A11Y-5).
+    public override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        var actions = super.accessibilityCustomActions() ?? []
+        if let editor, editor.codeBlockAtCaret != nil {
+            actions.append(
+                NSAccessibilityCustomAction(name: editor.copyCodeBlockLabel) { [weak self] in
+                    self?.editor?.copyCodeBlockAtCaret() ?? false
+                })
+        }
+        return actions
+    }
+
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
+        case #selector(copyCodeBlock(_:)):
+            return editor?.codeBlockAtCaret != nil
         case #selector(toggleBold(_:)), #selector(toggleItalic(_:)), #selector(toggleStrikethrough(_:)),
             #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)), #selector(insertMarkdownTable(_:)),
             #selector(showEmojiPicker(_:)):

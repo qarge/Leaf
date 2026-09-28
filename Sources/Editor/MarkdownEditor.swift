@@ -58,6 +58,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// Labels of the copy button on code blocks; set localized strings from the app.
     public var copyLabel = "Copy"
     public var copiedLabel = "Copied"
+    /// What VoiceOver offers as the action that copies the code block at the caret; set a localized string.
+    public var copyCodeBlockLabel = "Copy Code Block"
     /// What VoiceOver calls the suggestion list; set a localized string from the app.
     public var suggestionsLabel = "Suggestions" {
         didSet { completionPanel.listLabel = suggestionsLabel }
@@ -895,6 +897,29 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     func currentCopyLabel(forLineAt index: Int) -> String {
         copiedFence == document.line(at: index).range.location ? copiedLabel : copyLabel
+    }
+
+    /// The opening fence of the code block the caret is in, its fences included; nil outside one. The copy button
+    /// is drawn inside the text, so this is how the keyboard and VoiceOver reach it (audit A11Y-5).
+    public var codeBlockAtCaret: Int? {
+        guard document.lineCount > 0 else { return nil }
+        var index = document.lineIndex(containing: min(textView.selectedRange().location, storage.length))
+        while index >= 0 {
+            switch document.line(at: index).info.block {
+            case .fence(_, isOpening: true): return index
+            case .code, .fence(_, isOpening: false): index -= 1
+            default: return nil
+            }
+        }
+        return nil
+    }
+
+    /// Copies the code block the caret is in, as its button does. Answers whether there was one.
+    @discardableResult
+    public func copyCodeBlockAtCaret() -> Bool {
+        guard let fence = codeBlockAtCaret else { return false }
+        copyCodeBlock(openingFenceAt: fence)
+        return true
     }
 
     /// Copies a code block and shows "Copied" on its button for a moment.

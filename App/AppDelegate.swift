@@ -44,6 +44,9 @@ extension KeyboardShortcuts.Name {
     static let formatLink = Self("formatLink", initial: .init(.k, modifiers: [.command]))
     static let formatTable = Self("formatTable", initial: .init(.t, modifiers: [.command, .option]))
     static let copyRichText = Self("copyRichText", initial: .init(.c, modifiers: [.command, .option]))
+    /// The code block at the caret, as its drawn Copy button does (audit A11Y-5). Not ⇧⌘C: clipboard managers such
+    /// as Maccy take it everywhere by default.
+    static let copyCodeBlock = Self("copyCodeBlock", initial: .init(.c, modifiers: [.command, .control]))
 
     static let global: [(name: Self, title: LocalizedStringResource)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
@@ -63,6 +66,7 @@ extension KeyboardShortcuts.Name {
         (.formatHighlight, "Highlight"), (.formatLink, "Add a link"), (.formatTable, "Insert a table"),
         (.sheetSource, "Show Markdown Source"),
         (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with formatting"),
+        (.copyCodeBlock, "Copy the code block"),
     ]
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
@@ -468,6 +472,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(
             String(localized: "Copy with Formatting"), "doc.richtext", #selector(copyAsRichText), .copyRichText,
             to: editMenu)
+        add(
+            String(localized: "Copy Code Block"), "curlybraces", #selector(MarkdownTextView.copyCodeBlock(_:)),
+            .copyCodeBlock, to: editMenu, viaResponder: true)
         add(String(localized: "Paste"), "doc.on.clipboard", #selector(NSText.paste(_:)), key: "v", to: editMenu)
             .target = nil
         add(

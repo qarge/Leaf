@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+
+/// Backups of the notes into a folder the owner chose, and a restore that loses nothing (ADR-0013).
+///
+/// A backup is a plain folder, `Leaf Backup YYYY-MM-DD HH.mm.ss`, holding `Notes/` (the notes folder without hidden
+/// files and the trash), `Archive/` (the archive, when it lies outside the notes folder) and `Backup.json`.
+public enum Backups {
+    public enum Reason: String, Codable, Sendable {
+        case daily
+        case manual
+        case beforeRestore
+    }
+
+    /// A finished backup found in the backups folder.
+    public struct Backup: Sendable, Equatable {
+        public let url: URL
+        public let created: Date
+        public let reason: Reason
+        public let noteCount: Int
+    }
+
+    /// What a restore did.
+    public struct RestoreReport: Sendable, Equatable {
+        /// Files the backup held that were missing, written back.
+        public var restored = 0
+        /// Files that differed: the current one went to the trash, the backed-up one took its place.
+        public var replaced = 0
+        public var unchanged = 0
+    }
+
+    public enum BackupError: Error, Equatable {
+        /// The backups folder lies inside the notes folder or the archive, so backups would copy themselves.
+        case insideNotes(URL)
+    }
+
+    /// How many backups are kept; the oldest go first.
+    public static let kept = 30
+    static let namePrefix = "Leaf Backup "
+    static let manifestName = "Backup.json"
+    static let notesName = "Notes"
+    static let archiveName = "Archive"
+
+    private struct Manifest: Codable {
+        var version = 1
+        var created: Date
+        var reason: Reason
+        var notes: Int
+    }
+
+    // MARK: Making backups
+
+    /// Copies the notes and the archive into a new backup in `backups`, then keeps only the newest `kept` ones.
+    /// Every file is read under file coordination; one that cannot be read fails the whole backup.
+    @discardableResult
+    @concurrent
+    public static func make(
+        notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date()
+    ) async throws -> Backup {
+        for folder in [notesFolder, archiveFolder] where isInside(backups, folder) {
+            throw BackupError.insideNotes(backups)
+        }
+        let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))  // as Backup.json keeps it
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: backups, withIntermediateDirectories: true)
+        removeLeftovers(in: backups)
+        let name = namePrefix + stamp(now)
+        // Hidden until complete, so a half-made backup is never listed or restored.
+        let partial = backups.appending(path: ".\(name).partial", directoryHint: .isDirectory)
+        do {
+            var notes = try copyTree(notesFolder, to: partial.appending(path: notesName))
+            if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
+                notes += try copyTree(archiveFolder, to: partial.appending(path: archiveName))
+            }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let manifest = Manifest(created: now, reason: reason, notes: notes)
+            try encoder.encode(manifest).write(to: partial.appending(path: manifestName))
+            let final = freeURL(for: name, in: backups)
+            try fileManager.moveItem(at: partial, to: final)
+            prune(in: backups, keeping: kept)
+            return Backup(url: final, created: now, reason: reason, noteCount: notes)
+        } catch {
+            try? fileManager.removeItem(at: partial)  // Leaf's own unfinished copy
+            throw error
+        }
+    }
+
+    /// The finished backups in `backups`, newest first. Only folders Leaf made count: named `Leaf Backup …` and
+    /// holding a readable `Backup.json`.
+    public static func list(in backups: URL) -> [Backup] {
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(
+                at: backups, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return
+            folders
+            .filter { $0.lastPathComponent.hasPrefix(namePrefix) }
+            .compactMap { folder in
+                guard let data = try? Data(contentsOf: folder.appending(path: manifestName)),
+                    let manifest = try? decoder.decode(Manifest.self, from: data)
+                else { return nil }
+                return Backup(
+                    url: folder, created: manifest.created, reason: manifest.reason, noteCount: manifest.notes)
+            }
+            .sorted { $0.created > $1.created }
+    }
+
+    /// Whether `child` is `parent` or lies inside it.
+    public static func isInside(_ child: URL, _ parent: URL) -> Bool {
+        let child = child.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        let parent = parent.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        return child.count >= parent.count && Array(child.prefix(parent.count)) == parent
+    }
+
+    /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted.
+    static func prune(in backups: URL, keeping count: Int) {
+        for backup in list(in: backups).dropFirst(count) {
+            try? FileManager.default.removeItem(at: backup.url)
+        }
+    }
+
+    /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders.
+    private static func removeLeftovers(in backups: URL) {
+        let items = (try? FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)) ?? []
+        for item in items where item.lastPathComponent.hasPrefix(".\(namePrefix)") && item.pathExtension == "partial" {
+            try? FileManager.default.removeItem(at: item)
+        }
+    }
+
+    /// Copies every regular file under `source` (hidden files and folders, such as the trash, left out) into
+    /// `destination`, keeping the folder structure. Answers how many notes (`.md` files) it copied.
+    private static func copyTree(_ source: URL, to destination: URL) throws -> Int {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        var notes = 0
+        for (file, relative) in files(in: source) {
+            let target = destination.appending(path: relative)
+            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: target) }  // a clone on APFS
+            if file.pathExtension.lowercased() == "md" { notes += 1 }
+        }
+        return notes
+    }
+
+    // MARK: Restoring
+
+    /// Brings the notes back from `backup` without losing anything: a note that is missing is written back; one that
+    /// differs goes to Leaf's trash first; identical files and notes written since are left alone. Make a backup of
+    /// the current state first, and open the notes folder again afterwards.
+    @concurrent
+    public static func restore(_ backup: Backup, into store: NoteStore) async throws -> RestoreReport {
+        var report = RestoreReport()
+        var sources = [(backup.url.appending(path: notesName), store.folder)]
+        let archive = backup.url.appending(path: archiveName)
+        if FileManager.default.fileExists(atPath: archive.path) { sources.append((archive, store.archiveFolder)) }
+        for (source, targetFolder) in sources {
+            for (file, relative) in files(in: source) {
+                let saved = try Data(contentsOf: file)
+                let target = targetFolder.appending(path: relative)
+                if let current = try existingData(at: target) {
+                    if current == saved {
+                        report.unchanged += 1
+                        continue
+                    }
+                    _ = try await store.moveToTrash(target)
+                    report.replaced += 1
+                } else {
+                    report.restored += 1
+                }
+                try FileManager.default.createDirectory(
+                    at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try coordinated(writing: target) { try NoteStore.safeWrite(saved, to: $0) }
+            }
+        }
+        return report
+    }
+
+    /// The bytes at `url`, or nil when there is no file. A file that is there but cannot be read throws: it must
+    /// never be taken for a missing one and written over.
+    private static func existingData(at url: URL) throws -> Data? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        var data: Data?
+        try coordinated(reading: url) { data = try Data(contentsOf: $0) }
+        return data
+    }
+
+    // MARK: Helpers
+
+    /// Regular files under `folder`, hidden ones skipped, with their paths relative to it.
+    private static func files(in folder: URL) -> [(URL, String)] {
+        let root = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
+        else { return [] }
+        var files: [(URL, String)] = []
+        for case let file as URL in enumerator
+        where (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
+            let components = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            files.append((file, components.dropFirst(root.count).joined(separator: "/")))
+        }
+        return files
+    }
+
+    private static func coordinated(reading url: URL, _ body: (URL) throws -> Void) throws {
+        var coordinationError: NSError?
+        var bodyError: Error?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { url in
+            do { try body(url) } catch { bodyError = error }
+        }
+        if let error = coordinationError ?? bodyError { throw error }
+    }
+
+    private static func coordinated(writing url: URL, _ body: (URL) throws -> Void) throws {
+        var coordinationError: NSError?
+        var bodyError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+            do { try body(url) } catch { bodyError = error }
+        }
+        if let error = coordinationError ?? bodyError { throw error }
+    }
+
+    /// `Leaf Backup 2026-09-29 14.30.05`, in local time, the same in every language.
+    private static func stamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        return formatter.string(from: date)
+    }
+
+    /// `name`, or `name 2`, `name 3`… when a folder of that name exists.
+    private static func freeURL(for name: String, in folder: URL) -> URL {
+        var candidate = folder.appending(path: name, directoryHint: .isDirectory)
+        var suffix = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appending(path: "\(name) \(suffix)", directoryHint: .isDirectory)
+            suffix += 1
+        }
+        return candidate
+    }
+}

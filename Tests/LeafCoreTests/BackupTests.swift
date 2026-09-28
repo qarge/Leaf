@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+@Suite struct BackupTests {
+    let folder: TemporaryFolder
+    var backups: URL { folder.url.appending(path: "backups") }
+    /// An archive outside the notes folder, as Settings allows.
+    var outsideArchive: URL { folder.url.appending(path: "archive") }
+
+    init() throws {
+        folder = try TemporaryFolder()
+    }
+
+    private func write(_ text: String, to relative: String, in base: URL? = nil) throws {
+        let url = (base ?? folder.notes).appending(path: relative)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    private func contents(of base: URL) -> [String: String] {
+        let root = base.resolvingSymlinksInPath().pathComponents.count
+        var result: [String: String] = [:]
+        let enumerator = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey])
+        while let file = enumerator?.nextObject() as? URL {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            let relative = file.resolvingSymlinksInPath().pathComponents.dropFirst(root).joined(separator: "/")
+            result[relative] = (try? String(contentsOf: file, encoding: .utf8)) ?? "<binary>"
+        }
+        return result
+    }
+
+    // MARK: Making backups
+
+    @Test func aBackupCopiesTheNotesTheArchiveAndPicturesButNotTheTrash() async throws {
+        try write("# One", to: "One.md")
+        try write("# Two", to: "Two.md")
+        try write("png", to: "attachments/cat.png")
+        try write("# Gone", to: ".trash/Gone.md")
+        try write("junk", to: ".DS_Store")
+        try write("# Old", to: "Old 2026-09-01.md", in: outsideArchive)
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily, now: now)
+
+        #expect(backup.noteCount == 3)
+        #expect(backup.reason == .daily)
+        #expect(backup.url.lastPathComponent.hasPrefix("Leaf Backup "))
+        let copied = contents(of: backup.url)
+        #expect(copied["Notes/One.md"] == "# One")
+        #expect(copied["Notes/Two.md"] == "# Two")
+        #expect(copied["Notes/attachments/cat.png"] == "png")
+        #expect(copied["Archive/Old 2026-09-01.md"] == "# Old")
+        #expect(!copied.keys.contains { $0.contains(".trash") || $0.contains(".DS_Store") })
+        let listed = try #require(Backups.list(in: backups).first)
+        #expect(listed.url.resolvingSymlinksInPath() == backup.url.resolvingSymlinksInPath())
+        #expect(listed.created == backup.created && listed.reason == .daily && listed.noteCount == 3)
+        #expect(try String(contentsOf: folder.notes.appending(path: "One.md"), encoding: .utf8) == "# One")
+    }
+
+    @Test func anArchiveInsideTheNotesFolderIsCopiedWithTheNotes() async throws {
+        try write("# Old", to: "Archive/Old 2026-09-01.md")
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: folder.notes.appending(path: "Archive"), into: backups,
+            reason: .manual)
+        let copied = contents(of: backup.url)
+        #expect(copied["Notes/Archive/Old 2026-09-01.md"] == "# Old")
+        #expect(!copied.keys.contains { $0.hasPrefix("Archive/") }, "copied once, not twice")
+    }
+
+    @Test func aBackupsFolderInsideTheNotesOrTheArchiveIsRefused() async throws {
+        await #expect(throws: Backups.BackupError.insideNotes(folder.notes.appending(path: "Backups"))) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: folder.notes.appending(path: "Backups"),
+                reason: .manual)
+        }
+        await #expect(throws: Backups.BackupError.self) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: outsideArchive, reason: .manual)
+        }
+        #expect(!FileManager.default.fileExists(atPath: folder.notes.appending(path: "Backups").path))
+    }
+
+    @Test func anUnfinishedBackupIsNeverListedAndIsClearedByTheNextOne() async throws {
+        try write("# One", to: "One.md")
+        let leftover = backups.appending(path: ".Leaf Backup 2026-09-01 10.00.00.partial")
+        try write("# half", to: "Notes/One.md", in: leftover)
+        let foreign = backups.appending(path: "Leaf Backup by hand")  // no manifest: not Leaf's
+        try write("mine", to: "note.md", in: foreign)
+        #expect(Backups.list(in: backups).isEmpty)
+
+        try await Backups.make(notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(!FileManager.default.fileExists(atPath: leftover.path))
+        #expect(FileManager.default.fileExists(atPath: foreign.path), "a folder Leaf did not make is never touched")
+        #expect(Backups.list(in: backups).count == 1)
+    }
+
+    @Test func onlyTheNewestBackupsAreKept() async throws {
+        try write("# One", to: "One.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        for day in 0..<(Backups.kept + 3) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+        let kept = Backups.list(in: backups)
+        #expect(kept.count == Backups.kept)
+        #expect(kept.first?.created == start.addingTimeInterval(Double(Backups.kept + 2) * 86_400), "newest first")
+        #expect(kept.last?.created == start.addingTimeInterval(3 * 86_400), "the three oldest are gone")
+    }
+
+    @Test func insideMeansInsideAndNotAPrefix() {
+        let notes = URL(filePath: "/tmp/Notes")
+        #expect(Backups.isInside(URL(filePath: "/tmp/Notes/Backups"), notes))
+        #expect(Backups.isInside(notes, notes))
+        #expect(!Backups.isInside(URL(filePath: "/tmp/Notes Backups"), notes))
+        #expect(!Backups.isInside(URL(filePath: "/tmp"), notes))
+    }
+
+    // MARK: Restoring
+
+    @Test func aRestoreBringsNotesBackAndLosesNothing() async throws {
+        try write("# Kept\nsame", to: "Kept.md")
+        try write("# Changed\nold text", to: "Changed.md")
+        try write("# Deleted\ngone later", to: "Deleted.md")
+        try write("png", to: "attachments/cat.png")
+        try write("# Old", to: "Old 2026-09-01.md", in: outsideArchive)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        // Later: one note changes, one is deleted, the picture and the archived note are gone, a new note appears.
+        try write("# Changed\nnew text", to: "Changed.md")
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "Deleted.md"))
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "attachments/cat.png"))
+        try FileManager.default.removeItem(at: outsideArchive.appending(path: "Old 2026-09-01.md"))
+        try write("# Written since", to: "Written since.md")
+
+        let report = try await Backups.restore(backup, into: store)
+
+        #expect(report == Backups.RestoreReport(restored: 3, replaced: 1, unchanged: 1))
+        let notes = contents(of: folder.notes)
+        #expect(notes["Kept.md"] == "# Kept\nsame")
+        #expect(notes["Changed.md"] == "# Changed\nold text", "the backed-up text is back")
+        #expect(notes[".trash/Changed.md"] == "# Changed\nnew text", "and the newer text waits in the trash")
+        #expect(notes["Deleted.md"] == "# Deleted\ngone later")
+        #expect(notes["attachments/cat.png"] == "png")
+        #expect(notes["Written since.md"] == "# Written since", "a note written since stays")
+        #expect(contents(of: outsideArchive)["Old 2026-09-01.md"] == "# Old")
+        #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Changed"])
+    }
+
+    @Test func aFileThatCannotBeReadStopsTheRestore() async throws {
+        try write("# Locked\nold", to: "Locked.md")
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        let locked = folder.notes.appending(path: "Locked.md")
+        try write("# Locked\nnewer", to: "Locked.md")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+
+        await #expect(throws: (any Error).self) { try await Backups.restore(backup, into: store) }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
+        #expect(try readString(locked) == "# Locked\nnewer", "never written over unseen")
+    }
+}

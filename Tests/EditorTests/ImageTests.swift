@@ -63,7 +63,7 @@ import Testing
         link.clearContents()
         link.writeObjects([URL(string: "http://10.255.255.1/picture.png")! as NSURL])  // an address that never answers
         let clock = ContinuousClock()
-        var found: (data: Data, name: String, fileExtension: String)?
+        var found: (picture: PastedPicture, name: String, fileExtension: String)?
         let elapsed = clock.measure { found = MarkdownEditor.imageData(on: link) }
         #expect(found == nil)
         #expect(elapsed < .seconds(1), "nothing is downloaded: took \(elapsed)")
@@ -166,9 +166,9 @@ import Testing
         defer { window.close() }
         editor.load("note ")
         editor.select(NSRange(location: 5, length: 0))
-        var stored: (name: String, fileExtension: String, bytes: Int)?
-        editor.storeImage = { data, name, fileExtension in
-            stored = (name, fileExtension, data.count)
+        var stored: (name: String, fileExtension: String, picture: PastedPicture)?
+        editor.storeImage = { picture, name, fileExtension in
+            stored = (name, fileExtension, picture)
             return "attachments/Shot 2.png"
         }
         let pasteboard = NSPasteboard(name: .init("LeafImagePasteTests"))
@@ -183,11 +183,48 @@ import Testing
         #expect(editor.insertImage(from: pasteboard))
         #expect(editor.text == "note ![](attachments/Shot%202.png)")
         #expect(stored?.fileExtension == "png", "a copied picture is stored as PNG")
-        #expect((stored?.bytes ?? 0) > 0)
+        guard case .tiff = stored?.picture else {
+            Issue.record("the TIFF is handed over unconverted, to be turned into PNG off the main thread")
+            return
+        }
+        let png = try #require(try stored?.picture.data())
+        #expect(NSBitmapImageRep(data: png) != nil)
+        #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]), "PNG bytes")
 
         let empty = NSPasteboard(name: .init("LeafImagePasteTestsEmpty"))
         empty.clearContents()
         empty.setString("plain", forType: .string)
         #expect(!editor.insertImage(from: empty), "text is pasted as text")
+    }
+
+    /// Audit CP-10: the note links to a picture before its file is written. A load that found it still empty is
+    /// forgotten once it is saved, and the picture shows.
+    @Test func aPictureSavedAfterItsLinkShowsOnceItIsThere() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "attachments"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "attachments/Shot 2.png")
+        try Data().write(to: file)  // claimed, not written yet
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](attachments/Shot%202.png)")
+        let source = "attachments/Shot%202.png"
+        _ = editor.image(for: source, width: 300)
+        for _ in 0..<100 where !editor.failedImages.contains(source) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(editor.failedImages.contains(source), "an empty file is no picture")
+
+        let picture = try Data(contentsOf: Self.pngFolder().appending(path: "pic.png"))
+        try picture.write(to: file)
+        editor.pictureSaved(at: "attachments/Shot 2.png")
+        #expect(!editor.failedImages.contains(source))
+        _ = editor.image(for: source, width: 300)
+        var shown: Decorations.Image?
+        for _ in 0..<100 where shown == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            shown = editor.image(for: source, width: 300)
+        }
+        #expect(shown != nil, "the picture shows once it is saved")
     }
 }

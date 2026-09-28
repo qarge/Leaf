@@ -58,7 +58,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 
 ### From the 2026-09-22 audit
 Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audit/AUDIT-2026-09-22.md).
-- [ ] Write pasted and dropped pictures in the background, so a large one never stalls typing (CP-10)
+- [x] Write pasted and dropped pictures in the background, so a large one never stalls typing (CP-10)
 - [ ] Segmented controls in Settings reachable from the keyboard (A11Y-3)
 - [ ] VoiceOver reads shortcut keys by name, not by symbol (A11Y-4)
 - [ ] The code block's Copy button reachable by keyboard and VoiceOver (A11Y-5)

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Pasting or dropping a large picture no longer holds up typing: its link is in the note at once, and the picture is read, converted and saved in the background, then shown.
 - Scrolling is Leaf's own everywhere in the sheet: a swipe glides on as usual, but at either end it stops dead, as if it hit a wall, instead of stretching past the end and springing back. The doubled, jerking text some swipes caused is gone with it.
 - Notes in the gallery press in when clicked, like the buttons, and lift a little under the pointer.
 - The Sort and Show menus look like the note menu: an icon beside each choice and a check at the right of the chosen one, with clearer names (Last Edited, Date Created, Title A to Z; Notes, Archived Notes, Trash).

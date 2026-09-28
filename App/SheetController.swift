@@ -914,18 +914,33 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.update(summaries, selecting: url)
     }
 
-    /// A pasted or dropped picture: saved in the notes folder's `attachments`, written into the note as a
-    /// relative link, so the note and its pictures travel together.
-    private func storeImage(_ data: Data, preferredName: String, fileExtension: String) -> String? {
+    /// A pasted or dropped picture: its name in the notes folder's `attachments` is claimed at once and written into
+    /// the note as a relative link, so the note and its pictures travel together. Reading, converting and writing
+    /// the picture happen off the main thread, so a large one never stalls typing (audit CP-10).
+    private func storeImage(_ picture: PastedPicture, preferredName: String, fileExtension: String) -> String? {
         guard let store else { return nil }
+        let reserved: (url: URL, relativePath: String)
         do {
-            return try Attachments.save(
-                data, preferredName: preferredName, fileExtension: fileExtension, in: store.folder
-            ).relativePath
+            reserved = try Attachments.reserve(
+                preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
         } catch {
             reportError(String(localized: "Leaf could not add the picture"), error)
             return nil
         }
+        Task {
+            do {
+                try await Self.write(picture, to: reserved.url)
+                editor.pictureSaved(at: reserved.relativePath)
+            } catch {
+                try? FileManager.default.removeItem(at: reserved.url)  // Leaf's own empty claim
+                reportError(String(localized: "Leaf could not add the picture"), error)
+            }
+        }
+        return reserved.relativePath
+    }
+
+    @concurrent private static func write(_ picture: PastedPicture, to url: URL) async throws {
+        try Attachments.write(try picture.data(), to: url)
     }
 
     // MARK: Export

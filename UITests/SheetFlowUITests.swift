@@ -295,6 +295,35 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Audit CP-10: a pasted picture's link is in the note at once, and its file is written in the background.
+    @MainActor
+    func testAPastedPictureIsLinkedAndWritten() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Photo\n")
+        let image = NSImage(size: NSSize(width: 64, height: 48))
+        image.lockFocus()
+        NSColor.systemTeal.setFill()
+        NSRect(x: 0, y: 0, width: 64, height: 48).fill()
+        image.unlockFocus()
+        let png = try XCTUnwrap(
+            NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(
+                using: .png, properties: [:]))
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setData(png, forType: .png)
+        editor.typeKey("v", modifierFlags: .command)
+
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.contains("](attachments/") == true }, "the link is in the note")
+        let attachments = folder.appending(path: "notes/attachments")
+        let written = {
+            ((try? FileManager.default.contentsOfDirectory(at: attachments, includingPropertiesForKeys: nil)) ?? [])
+                .compactMap { try? Data(contentsOf: $0) }
+        }
+        XCTAssertTrue(waitUntil { written() == [png] }, "and the whole picture is written, once")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

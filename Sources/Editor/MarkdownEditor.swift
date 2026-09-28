@@ -39,10 +39,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             invalidateDisplay(fullRange)
         }
     }
-    /// Stores a pasted or dropped image and answers with the path to write in the note, relative to the notes
-    /// folder. Returning `nil` leaves the paste to the text view.
-    public var storeImage: (_ data: Data, _ preferredName: String, _ fileExtension: String) -> String? = { _, _, _ in
-        nil
+    /// Claims a place for a pasted or dropped picture and answers at once with the path to write in the note,
+    /// relative to the notes folder. The app writes the picture in the background and calls `pictureSaved(at:)`
+    /// when it is there (audit CP-10). Returning `nil` leaves the paste to the text view.
+    public var storeImage: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? = {
+        _, _, _ in nil
     }
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
@@ -526,13 +527,12 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// is no image on it, so the text view pastes as usual.
     func insertImage(from pasteboard: NSPasteboard) -> Bool {
         guard textView.isEditable, let found = Self.imageData(on: pasteboard),
-            let path = storeImage(found.data, found.name, found.fileExtension)
+            let path = storeImage(found.picture, found.name, found.fileExtension)
         else { return false }
         // Brackets in the name and parentheses in the path would end the markup early (audit ED-14).
         let alt = found.name.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
-        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
-        let markdown = "![\(alt)](\(path.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? path))"
+        let markdown = "![\(alt)](\(Self.markdownPath(path)))"
         return run { _, selection in
             TextEdit(
                 range: selection, replacement: markdown,
@@ -540,26 +540,40 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
     }
 
-    /// An image file on the pasteboard, or raw image data (a screenshot, a copied picture).
-    static func imageData(on pasteboard: NSPasteboard) -> (data: Data, name: String, fileExtension: String)? {
+    /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
+    static func markdownPath(_ path: String) -> String {
+        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
+        return path.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? path
+    }
+
+    /// The picture at `relativePath` has been written: a load that found the file still empty is forgotten, and the
+    /// lines showing it draw it now.
+    public func pictureSaved(at relativePath: String) {
+        let source = Self.markdownPath(relativePath)
+        failedImages.remove(source)
+        images[source] = nil
+        redrawLines(showing: source)
+    }
+
+    /// An image file on the pasteboard, or raw image data (a screenshot, a copied picture). Nothing is read from a
+    /// file or converted here: that is the picture's own work, done off the main thread.
+    static func imageData(on pasteboard: NSPasteboard) -> (picture: PastedPicture, name: String, fileExtension: String)?
+    {
         // Only files: a copied web link is text, and reading it would download it on the main thread.
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
             as? [URL],
             let url = urls.first(where: {
                 NSImage.imageTypes.contains(UTType(filenameExtension: $0.pathExtension)?.identifier ?? "")
             }),
-            isReadablePicture(url), let data = try? Data(contentsOf: url)
+            isReadablePicture(url)
         {
-            return (data, url.deletingPathExtension().lastPathComponent, url.pathExtension.lowercased())
+            return (.file(url), url.deletingPathExtension().lastPathComponent, url.pathExtension.lowercased())
         }
         // Copied text often carries a picture of itself (cells from Numbers or Excel): text wins.
         guard pasteboard.availableType(from: [.string]) == nil else { return nil }
-        for type in [NSPasteboard.PasteboardType.png, .tiff] {
-            guard let data = pasteboard.data(forType: type) else { continue }
-            if type == .png { return (data, "", "png") }
-            guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else { continue }
-            return (png, "", "png")
-        }
+        // The pasteboard's bytes are taken now, while they are there; turning TIFF into PNG waits for later.
+        if let png = pasteboard.data(forType: .png) { return (.bytes(png), "", "png") }
+        if let tiff = pasteboard.data(forType: .tiff) { return (.tiff(tiff), "", "png") }
         return nil
     }
 
@@ -984,5 +998,26 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let start = contentStorage.location(contentStorage.documentRange.location, offsetBy: range.location)!
         let end = contentStorage.location(start, offsetBy: range.length)!
         return NSTextRange(location: start, end: end)!
+    }
+}
+
+/// A pasted or dropped picture, not yet read: a file, PNG bytes, or TIFF bytes to turn into PNG. Reading and
+/// converting can take a while for a large picture, so the app does it off the main thread (audit CP-10).
+public enum PastedPicture: Sendable, Equatable {
+    case file(URL)
+    case bytes(Data)
+    case tiff(Data)
+
+    /// The bytes to store. Call it off the main thread.
+    public nonisolated func data() throws -> Data {
+        switch self {
+        case .file(let url): return try Data(contentsOf: url)
+        case .bytes(let data): return data
+        case .tiff(let data):
+            guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return png
+        }
     }
 }

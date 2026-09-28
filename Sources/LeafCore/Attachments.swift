@@ -18,12 +18,39 @@ public enum Attachments {
     public static func save(
         _ data: Data, preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
     ) throws -> (url: URL, relativePath: String) {
+        let reserved = try reserve(
+            preferredName: preferredName, fileExtension: fileExtension, in: notesFolder, now: now)
+        try write(data, to: reserved.url)
+        return reserved
+    }
+
+    /// Picks a free name in the attachments folder and claims it with an empty file at once, so the note can link
+    /// to it before the picture is written in the background (audit CP-10). The claim is atomic (`O_EXCL`): a second
+    /// paste, or another app, can never be handed the same name.
+    public static func reserve(
+        preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
+    ) throws -> (url: URL, relativePath: String) {
         let folder = folder(in: notesFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name(from: preferredName, now: now)
-        let url = free(base: base, fileExtension: fileExtension, in: folder)
-        try NoteStore.safeWrite(data, to: url)  // fsynced, like notes: a note never points at a half-written picture
-        return (url, "\(folderName)/\(url.lastPathComponent)")
+        var suffix = 1
+        while true {
+            let name = suffix == 1 ? "\(base).\(fileExtension)" : "\(base) \(suffix).\(fileExtension)"
+            let url = folder.appending(path: name)
+            let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+            if descriptor >= 0 {
+                close(descriptor)
+                return (url, "\(folderName)/\(name)")
+            }
+            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            suffix += 1
+        }
+    }
+
+    /// Writes a picture into the file `reserve` claimed: fsynced, like notes, so a note never points at a
+    /// half-written picture.
+    public static func write(_ data: Data, to reserved: URL) throws {
+        try NoteStore.safeWrite(data, to: reserved)
     }
 
     /// A name safe on every disk: no separators, no leading dot, trimmed, and never empty.
@@ -44,16 +71,5 @@ public enum Attachments {
         )
         .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
         .replacingOccurrences(of: ",", with: "")
-    }
-
-    /// `name.png`, `name 2.png`, … : never overwrites a file that is already there.
-    private static func free(base: String, fileExtension: String, in folder: URL) -> URL {
-        var candidate = folder.appending(path: "\(base).\(fileExtension)")
-        var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appending(path: "\(base) \(suffix).\(fileExtension)")
-            suffix += 1
-        }
-        return candidate
     }
 }

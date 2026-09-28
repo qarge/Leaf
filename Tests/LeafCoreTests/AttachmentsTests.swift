@@ -21,6 +21,26 @@ import Testing
         #expect(try Data(contentsOf: first.url) == Data("one".utf8), "the first file is untouched")
     }
 
+    /// Audit CP-10: the note links to a picture before it is written, so its name is claimed at once and never
+    /// handed out twice, even while the first picture is still being written.
+    @Test func aReservedNameIsClaimedAtOnceAndNeverHandedOutTwice() throws {
+        let folder = try TemporaryFolder()
+        let existing = Attachments.folder(in: folder.notes).appending(path: "Shot.png")
+        try FileManager.default.createDirectory(
+            at: existing.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("someone else's".utf8).write(to: existing)
+
+        let first = try Attachments.reserve(preferredName: "Shot", fileExtension: "png", in: folder.notes)
+        let second = try Attachments.reserve(preferredName: "Shot", fileExtension: "png", in: folder.notes)
+        #expect(first.relativePath == "attachments/Shot 2.png")
+        #expect(second.relativePath == "attachments/Shot 3.png", "the first claim holds before anything is written")
+        #expect(try Data(contentsOf: first.url).isEmpty)
+        #expect(try Data(contentsOf: existing) == Data("someone else's".utf8), "never overwritten")
+
+        try Attachments.write(Data("picture".utf8), to: first.url)
+        #expect(try Data(contentsOf: first.url) == Data("picture".utf8))
+    }
+
     /// Audit DS-10: a disk allows 255 bytes per name, and an emoji can take 18 of them.
     @Test func longEmojiNamesStillFitOnDisk() throws {
         let folder = try TemporaryFolder()

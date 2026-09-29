@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+@Suite struct NotebookTests {
+    let folder: TemporaryFolder
+    let store: NoteStore
+
+    init() throws {
+        folder = try TemporaryFolder()
+        store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+    }
+
+    private func savedNote(_ body: String, in notebook: URL? = nil) async throws -> Note {
+        var note = try await store.createNote(untitledPrefix: "Untitled", in: notebook)
+        note.body = body
+        note = try await store.save(note)
+        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+    }
+
+    private func name(_ url: URL) -> String { url.resolvingSymlinksInPath().lastPathComponent }
+
+    @Test func notebooksAreTheFoldersInTheNotesFolderButNotItsOwn() async throws {
+        for name in ["Work", "home", ".trash", "attachments", "Archive"] {
+            try FileManager.default.createDirectory(
+                at: folder.notes.appending(path: name), withIntermediateDirectories: true)
+        }
+        try Data("not a folder".utf8).write(to: folder.notes.appending(path: "Plain.md"))
+        #expect(store.notebooks().map(name) == ["home", "Work"], "sorted as Finder sorts, without Leaf's own folders")
+        #expect(try await store.createNotebook(named: "Travel/2026").lastPathComponent == "Travel-2026")
+        await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "Archive") }
+        await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
+    }
+
+    @Test func aNoteMovesIntoANotebookAndBackByteForByte() async throws {
+        let note = try await savedNote("# Plans\nsea")
+        let before = try Data(contentsOf: note.url)
+        let work = try await store.createNotebook(named: "Work")
+
+        let moved = try await store.move(note.url, toNotebook: work)
+        #expect(name(moved.deletingLastPathComponent()) == "Work")
+        #expect(try Data(contentsOf: moved) == before)
+        #expect(await store.summaries().isEmpty)
+        #expect(await store.summaries(in: work).map(\.title) == ["Plans"])
+        #expect(await store.allSummaries().map(\.title) == ["Plans"])
+        #expect(await store.url(forNoteID: note.id).map(name) == "Plans.md", "found by its id in the notebook")
+
+        _ = try await savedNote("# Plans\nanother")  // the name is taken in the notes folder now
+        let back = try await store.move(moved, toNotebook: nil)
+        #expect(name(back) == "Plans 2.md")
+        #expect(try Data(contentsOf: back) == before)
+        await #expect(throws: NoteStoreError.self) { try await store.move(back, toNotebook: store.archiveFolder) }
+    }
+
+    @Test func aNoteInANotebookIsCreatedThereAndNamedAfterItsTitle() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        var note = try await savedNote("# Draft", in: work)
+        #expect(name(note.url) == "Draft.md")
+        #expect(name(note.url.deletingLastPathComponent()) == "Work")
+        note.body = "# Final report"
+        note = try await store.save(note)
+        note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        #expect(name(note.url) == "Final report.md", "renamed in place, inside the notebook")
+        #expect(name(note.url.deletingLastPathComponent()) == "Work")
+    }
+}

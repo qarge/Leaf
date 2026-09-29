@@ -25,6 +25,8 @@ public enum NoteStoreError: Error, Equatable {
     case notUTF8(URL)
     /// Only notes already in the trash can be deleted for good.
     case notInTrash(URL)
+    /// Notes move only into the notes folder or one of its notebooks, never the archive, the trash or pictures.
+    case notANotebook(URL)
 }
 
 /// What happened to a save that was still in the recovery journal at launch.
@@ -86,7 +88,9 @@ public actor NoteStore {
     // MARK: Notes
 
     /// A new, empty note. Nothing is written until the first `save`.
-    public func createNote(untitledPrefix: String, now: Date = Date()) throws -> Note {
+    /// A new note in the notes folder, or in `notebook`.
+    public func createNote(untitledPrefix: String, in notebook: URL? = nil, now: Date = Date()) throws -> Note {
+        let folder = notebook ?? self.folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var text = NoteText(body: "")
         let id = UUID()
@@ -170,7 +174,7 @@ public actor NoteStore {
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
     /// never while the user is typing. Archived notes keep their dated name.
     public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
-        guard Self.isSameFolder(note.url.deletingLastPathComponent(), folder) else { return note }
+        guard holdsNotesByTitle(note.url.deletingLastPathComponent()) else { return note }
         let created = note.created ?? Date()
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: note.body), created: created, untitledPrefix: untitledPrefix)
@@ -322,6 +326,61 @@ public actor NoteStore {
         }
     }
 
+    /// Every note outside the archive and the trash: the notes folder's own, then each notebook's.
+    @concurrent
+    public nonisolated func allSummaries() async -> [NoteSummary] {
+        var all = await summaries()
+        for notebook in notebooks() { all += await summaries(in: notebook) }
+        return all
+    }
+
+    // MARK: Notebooks
+
+    /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
+    /// pictures' `attachments` folder and the archive are not notebooks.
+    public nonisolated func notebooks() -> [URL] {
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey], options: [.skipsHiddenFiles]))
+            ?? []
+        return
+            items
+            .filter { url in
+                let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                return values?.isDirectory == true && values?.isPackage != true
+                    && url.lastPathComponent != Attachments.folderName && !Self.isSameFolder(url, archiveFolder)
+            }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    /// Makes a notebook, or answers the one of that name that is already there.
+    public func createNotebook(named name: String) throws -> URL {
+        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
+        let url = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
+        guard url.lastPathComponent != Attachments.folderName, !Self.isSameFolder(url, archiveFolder) else {
+            throw NoteStoreError.notANotebook(url)
+        }
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// Moves a note into a notebook, or back into the notes folder itself (`notebook` nil), keeping its name (with
+    /// a number when the name is taken). The file moves byte for byte, like archiving.
+    public func move(_ url: URL, toNotebook notebook: URL?) throws -> URL {
+        let target = notebook ?? folder
+        guard holdsNotesByTitle(target) else { throw NoteStoreError.notANotebook(target) }
+        if Self.isSameFolder(url.deletingLastPathComponent(), target) { return url }
+        let destination = NoteNaming.availableURL(for: url.lastPathComponent, in: target)
+        try coordinatedMove(url, to: destination)
+        if let id = urls.first(where: { Self.isSameFile($0.value, url) })?.key { urls[id] = destination }
+        return destination
+    }
+
+    /// The notes folder or one of its notebooks: the places whose notes are named after their titles.
+    nonisolated func holdsNotesByTitle(_ folder: URL) -> Bool {
+        Self.isSameFolder(folder, self.folder) || notebooks().contains { Self.isSameFolder($0, folder) }
+    }
+
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
     public static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) -> [URL] {
         let files =
@@ -411,8 +470,8 @@ public actor NoteStore {
     // ponytail: O(files) scan; the Stage 2 search index answers this instead.
     public func url(forNoteID id: UUID) -> URL? {
         if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "md" {
+        let files = ([folder] + notebooks()).flatMap { Self.noteFiles(in: $0) }
+        for file in files {
             guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
                 NoteText(parsing: string)["id"] == id.uuidString
             else { continue }

@@ -380,6 +380,39 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Today's note: started from the daily template under today's date, found again the next time, and written only
+    /// once something is typed. A new note starts from its own template.
+    @MainActor
+    func testTodaysNoteAndTemplates() throws {
+        // One line each: a launch argument ends at a line break.
+        let app = launchLeaf(arguments: [
+            "-dailyNoteTemplate", "Plans: ", "-newNoteTemplate", "Idea: ",
+        ])
+        let editor = showSheet(in: app)
+        editor.typeText("Something first")
+        let today = { () -> String in
+            let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+            return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        }()
+
+        chooseFromStatusMenu("todaysNote", in: app)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "# \(today)\n\nPlans: " },
+            "today's note: \(String(describing: editor.value))")
+        XCTAssertFalse(noteNames().contains("\(today).md"), "nothing written before anything is typed")
+        editor.typeText("call Anna")
+        chooseFromStatusMenu("newNote", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "Idea: " }, "a new note starts from its template")
+        XCTAssertTrue(waitUntil { self.noteNames().contains("\(today).md") }, "files: \(noteNames())")
+
+        chooseFromStatusMenu("todaysNote", in: app)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.hasSuffix("Plans: call Anna") == true },
+            "the same note opens again: \(String(describing: editor.value))")
+        XCTAssertEqual(noteNames().filter { $0.hasPrefix(today) }, ["\(today).md"])
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

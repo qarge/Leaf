@@ -75,8 +75,9 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - Folders, color labels, navigation history, multiple sheet windows, filters
 - Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight
 - Import from Bear and Apple Notes
-- Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes, daily notes and templates
-- Focus and typewriter modes, LaTeX math, Mermaid diagrams
+- [x] Daily notes and templates, focus and typewriter modes
+- Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes
+- LaTeX math, Mermaid diagrams
 - CLI tool and a local MCP server
 - Homebrew cask _(idea from a review of similar apps)_
 

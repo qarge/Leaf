@@ -910,6 +910,16 @@
         }
       }
     },
+    "Fades every line but the one you are writing.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглушает все строки, кроме той, которую вы пишете."
+          }
+        }
+      }
+    },
     "File": {
       "localizations": {
         "ru": {
@@ -986,6 +996,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск в заметке или галерее"
+          }
+        }
+      }
+    },
+    "Focus Mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим фокуса"
+          }
+        }
+      }
+    },
+    "Focus mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим фокуса"
           }
         }
       }
@@ -1236,6 +1266,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Оставьте их или запишите свои. Они также есть в настройках."
+          }
+        }
+      }
+    },
+    "Keeps the line you are writing in the middle of the sheet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Держит строку, которую вы пишете, посередине листа."
           }
         }
       }
@@ -1716,6 +1756,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка из буфера обмена"
+          }
+        }
+      }
+    },
+    "New notes start with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые заметки начинаются с"
           }
         }
       }
@@ -2580,6 +2630,16 @@
         }
       }
     },
+    "Templates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблоны"
+          }
+        }
+      }
+    },
     "That folder is inside your notes. Choose one outside them, or backups would copy themselves.": {
       "localizations": {
         "ru": {
@@ -2720,6 +2780,36 @@
         }
       }
     },
+    "Today's Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка на сегодня"
+          }
+        }
+      }
+    },
+    "Today's note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка на сегодня"
+          }
+        }
+      }
+    },
+    "Today's note starts with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка на сегодня начинается с"
+          }
+        }
+      }
+    },
     "Transparency": {
       "localizations": {
         "ru": {
@@ -2746,6 +2836,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Наберите :heart: — получится ❤️. Подсказки появляются после двоеточия."
+          }
+        }
+      }
+    },
+    "Typewriter Mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим печатной машинки"
+          }
+        }
+      }
+    },
+    "Typewriter mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим печатной машинки"
+          }
+        }
+      }
+    },
+    "Under its title, today's date. The Today's Note shortcut opens it, or starts it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Под заголовком с сегодняшней датой. Сочетание «Заметка на сегодня» открывает её или создаёт."
           }
         }
       }
@@ -3339,6 +3459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "не удалось сначала сохранить заметку, которую вы пишете. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "{{date}}, {{weekday}} and {{time}} are filled in when the note is made.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{{date}}, {{weekday}} и {{time}} заменяются датой, днём недели и временем, когда заметка создаётся."
           }
         }
       }

@@ -196,6 +196,11 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
 - Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
+### Writing aids
+- **Focus mode** (`MarkdownEditor.focusMode`): the paragraph delegate fades every line outside the selection (its colours keep 30 % of their alpha, clear hidden syntax stays clear) and `Decorations.dimmed` makes the layout fragment draw its bullets, boxes and pictures at the same alpha.
+- **Typewriter mode** (`typewriterMode`): half a view of `textContainerInset` above and below the text, and after every selection change (so every edit) the caret's line is scrolled to the middle, once per run of the event loop. A caret far away is shown first so its line is laid out; at the very end of the text the last line of the last fragment is used.
+- **Templates and today's note**: `NoteTemplate` in LeafCore fills in `{{date}}`, `{{weekday}}`, `{{time}}` and names today's note by the local date (`2026-09-30`). Today's note is the note with that title, so one made by hand counts. A note Leaf starts (new, today's) shows its starting text without saving it; a file is written on the first keystroke, and ⌘N reuses a note that still holds only its starting text (`pristineText`).
+
 ### Quick capture
 - ⌃⌥V (New Note from Clipboard) and ⌃⌥I (Add Clipboard to Inbox) are global shortcuts; the Services menu offers the same for selected text (`NSServices` in `Config/Info.plist`, names in `App/Services/*.lproj/ServicesMenu.strings`, `AppDelegate` is the services provider).
 - `SheetController.captureNewNote(from:)` and `captureToInbox(from:)` copy the pasteboard at once (a service's pasteboard is only valid during the call), then work through the editor like typing: a new note gets a paste; the Inbox gets `MarkdownEditor.appendBlock` with the date and a paste at the end. Saving, the journal and merging are the same as for any edit, and pictures take the paste path (`Attachments.reserve`).

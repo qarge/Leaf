@@ -18,6 +18,8 @@ extension KeyboardShortcuts.Name {
     /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
     static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
     static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
+    /// Today's note, `2026-09-30`, started from the daily template.
+    static let todaysNote = Self("todaysNote", initial: .init(.d, modifiers: [.control, .option]))
     /// A new note holding the clipboard.
     static let newNoteFromClipboard = Self("newNoteFromClipboard", initial: .init(.v, modifiers: [.control, .option]))
     /// The clipboard added to the end of the Inbox note, under the date.
@@ -38,6 +40,8 @@ extension KeyboardShortcuts.Name {
     static let sheetSettings = Self("sheetSettings", initial: .init(.comma, modifiers: [.command]))
     static let sheetHide = Self("sheetHide", initial: .init(.w, modifiers: [.command]))
     static let sheetSource = Self("sheetSource", initial: .init(.u, modifiers: [.command, .option]))
+    static let focusMode = Self("focusMode", initial: .init(.f, modifiers: [.command, .option]))
+    static let typewriterMode = Self("typewriterMode", initial: .init(.y, modifiers: [.command, .option]))
     static let sheetEmoji = Self("sheetEmoji", initial: .init(.space, modifiers: [.control, .command]))
     static let findNext = Self("findNext", initial: .init(.g, modifiers: [.command]))
     static let findPrevious = Self("findPrevious", initial: .init(.g, modifiers: [.command, .shift]))
@@ -54,7 +58,8 @@ extension KeyboardShortcuts.Name {
 
     static let global: [(name: Self, title: LocalizedStringResource)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
-        (.newNoteFromClipboard, "New note from the clipboard"), (.appendToInbox, "Add the clipboard to the Inbox"),
+        (.todaysNote, "Today's note"), (.newNoteFromClipboard, "New note from the clipboard"),
+        (.appendToInbox, "Add the clipboard to the Inbox"),
         (.maximizeSheet, "Maximize the sheet"),
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
@@ -69,7 +74,7 @@ extension KeyboardShortcuts.Name {
     static let writing: [(name: Self, title: LocalizedStringResource)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
         (.formatHighlight, "Highlight"), (.formatLink, "Add a link"), (.formatTable, "Insert a table"),
-        (.sheetSource, "Show Markdown Source"),
+        (.sheetSource, "Show Markdown Source"), (.focusMode, "Focus mode"), (.typewriterMode, "Typewriter mode"),
         (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with formatting"),
         (.copyCodeBlock, "Copy the code block"),
     ]
@@ -122,6 +127,13 @@ enum Preferences {
     static let outlineColor = "outlineColor"
     /// The id of the note Add to Inbox writes to.
     static let inboxNoteID = "inboxNoteID"
+    static let focusMode = "focusMode"
+    /// The text new notes and daily notes start with; `NoteTemplate` fills in `{{date}}` and the like.
+    static let newNoteTemplate = "newNoteTemplate"
+    static let dailyNoteTemplate = "dailyNoteTemplate"
+
+    static func template(_ key: String) -> String { store.string(forKey: key) ?? "" }
+    static let typewriterMode = "typewriterMode"
     /// Where backups go (ADR-0013); empty until the owner chooses a folder.
     static let backupFolderPath = "backupFolderPath"
 
@@ -264,6 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
         KeyboardShortcuts.onKeyDown(for: .gallery) { [weak self] in self?.showGallery() }
+        KeyboardShortcuts.onKeyDown(for: .todaysNote) { [weak self] in self?.openTodaysNote() }
         KeyboardShortcuts.onKeyDown(for: .newNoteFromClipboard) { [weak self] in self?.newNoteFromClipboard() }
         KeyboardShortcuts.onKeyDown(for: .appendToInbox) { [weak self] in self?.appendClipboardToInbox() }
         // The Services menu entries of Config/Info.plist land here.
@@ -347,6 +360,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func newNote() {
         Task { await sheet.newNote() }
+    }
+
+    /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
+    @objc private func toggleFocusMode() {
+        Preferences.store.set(!Preferences.store.bool(forKey: Preferences.focusMode), forKey: Preferences.focusMode)
+    }
+
+    @objc private func toggleTypewriterMode() {
+        let key = Preferences.typewriterMode
+        Preferences.store.set(!Preferences.store.bool(forKey: key), forKey: key)
+    }
+
+    @objc private func openTodaysNote() {
+        Task { await sheet.openTodaysNote() }
     }
 
     @objc private func newNoteFromClipboard() {
@@ -447,6 +474,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
             (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+            (
+                String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"
+            ),
             (
                 String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
                 .newNoteFromClipboard, "newNoteFromClipboard"
@@ -568,6 +598,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(
             String(localized: "Show Markdown Source"), "chevron.left.forwardslash.chevron.right",
             #selector(MarkdownTextView.toggleMarkdownSource(_:)), .sheetSource, to: viewMenu, viaResponder: true)
+        viewMenu.addItem(.separator())
+        add(String(localized: "Focus Mode"), "scope", #selector(toggleFocusMode), .focusMode, to: viewMenu)
+        add(
+            String(localized: "Typewriter Mode"), "text.line.first.and.arrowtriangle.forward",
+            #selector(toggleTypewriterMode), .typewriterMode, to: viewMenu)
 
         let fileMenu = NSMenu(title: String(localized: "File"))
         for (title, symbol, action, name) in [
@@ -582,6 +617,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             add(title, symbol, action, name, to: fileMenu)
         }
         fileMenu.addItem(.separator())
+        add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .todaysNote, to: fileMenu)
         add(
             String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
             .newNoteFromClipboard, to: fileMenu)
@@ -615,5 +651,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             mainMenu.addItem(item)
         }
         return mainMenu
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    /// The writing modes show a check while they are on.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(toggleFocusMode):
+            menuItem.state = Preferences.store.bool(forKey: Preferences.focusMode) ? .on : .off
+        case #selector(toggleTypewriterMode):
+            menuItem.state = Preferences.store.bool(forKey: Preferences.typewriterMode) ? .on : .off
+        default: break
+        }
+        return true
     }
 }

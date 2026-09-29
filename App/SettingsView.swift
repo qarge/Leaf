@@ -33,6 +33,10 @@ struct SettingsView: View {
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
+    @AppStorage(Preferences.focusMode, store: Preferences.store) private var focusMode = false
+    @AppStorage(Preferences.newNoteTemplate, store: Preferences.store) private var newNoteTemplate = ""
+    @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store) private var dailyNoteTemplate = ""
+    @AppStorage(Preferences.typewriterMode, store: Preferences.store) private var typewriterMode = false
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
     @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
@@ -110,6 +114,12 @@ struct SettingsView: View {
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
+                        row("Focus mode", detail: "Fades every line but the one you are writing.") {
+                            SoftToggle(isOn: $focusMode, label: "Focus mode")
+                        }
+                        row("Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet.") {
+                            SoftToggle(isOn: $typewriterMode, label: "Typewriter mode")
+                        }
                         row("Check spelling", detail: "Underlines words the system dictionary does not know.") {
                             SoftToggle(isOn: $spellChecking, label: "Check spelling")
                         }
@@ -160,6 +170,7 @@ struct SettingsView: View {
                                 ])
                         }
                     }
+                    templateCard
                     backupCard
                     card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
                         row("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
@@ -196,6 +207,29 @@ struct SettingsView: View {
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
+    }
+
+    // MARK: Templates
+
+    private var templateCard: some View {
+        card("Templates", icon: "doc.badge.plus", colors: [.yellow, .orange]) {
+            Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
+                .font(.leafCaption)
+                .foregroundStyle(Look.muted)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("New notes start with")
+                TextArea(text: $newNoteTemplate, label: "New notes start with")
+                    .accessibilityIdentifier("newNoteTemplateField")
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Today's note starts with")
+                Text("Under its title, today's date. The Today's Note shortcut opens it, or starts it.")
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.muted)
+                TextArea(text: $dailyNoteTemplate, label: "Today's note starts with")
+                    .accessibilityIdentifier("dailyNoteTemplateField")
+            }
+        }
     }
 
     // MARK: Backups

@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Today's note: ⌃⌥D (also in the menu bar icon's menu and File) opens the note titled with today's date, such as `2026-09-30`, or starts it.
+- Templates: Settings → Templates sets the text new notes and today's note start with; `{{date}}`, `{{weekday}}` and `{{time}}` are filled in. A note that still holds only its template is not saved, so leaving it leaves nothing behind.
+- Focus mode (View → Focus Mode, ⌥⌘F) fades every line but the one you are writing; typewriter mode (⌥⌘Y) keeps that line in the middle of the sheet. Both are also in Settings → Writing.
 - Quick capture from anywhere: ⌃⌥V makes a new note of what is on the clipboard (text or a picture), and ⌃⌥I adds it to the end of an Inbox note under the date and time. Both are in the menu bar icon's menu and File, and can be changed in Settings. Services → New Leaf Note and Add to Leaf Inbox do the same with text selected in any app.
 - Edit → Copy Code Block (⌃⌘C) copies the code block the caret is in, as its Copy button does; VoiceOver offers it among the text's actions too.
 - With keyboard navigation on (System Settings → Keyboard), Tab reaches the segmented choices in Settings and the arrow keys change them. VoiceOver reads shortcuts by their key names ("Command Slash") instead of symbols.

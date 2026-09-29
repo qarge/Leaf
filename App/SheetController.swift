@@ -654,6 +654,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.sharingType = panel.sharingType  // the suggestion list too, which shows note titles and tags
         editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(Preferences.spellChecking)
         editor.emojiShortcodes = Preferences.isOn(Preferences.emojiShortcodes)
+        editor.focusMode = Preferences.store.bool(forKey: Preferences.focusMode)
+        editor.typewriterMode = Preferences.store.bool(forKey: Preferences.typewriterMode)
     }
 
     /// Fonts were registered, removed or downloaded. The chosen family may draw now, or be gone: style the note
@@ -800,19 +802,23 @@ final class SheetController: NSObject, NSWindowDelegate {
     @discardableResult
     func newNote() async -> Bool {
         guard let store, let current = note else { return false }
+        // Nothing typed yet and no file: the note is reused, template and all.
         let untouched =
-            editor.text.allSatisfy(\.isWhitespace) && !FileManager.default.fileExists(atPath: current.url.path)
+            (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
+            && !FileManager.default.fileExists(atPath: current.url.path)
         guard !untouched else {
             present(.editor)
             return true
         }
         await flush(renaming: true)
-        guard !hasUnsavedChanges else {  // saving failed: keep the text in view
+        guard !hasUnsavedChanges, self.store === store else {  // saving failed: keep the text in view
             show()
             return false
         }
         do {
-            await switchTo(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
+            await startUntouched(fresh)
             return true
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
@@ -829,7 +835,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         let copy = Self.snapshot(of: pasteboard)
         Task {
             defer { copy.releaseGlobally() }
-            guard await newNote(), editor.text.allSatisfy(\.isWhitespace) else { return }
+            guard await newNote(), editor.text == pristineText else { return }
+            editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template
             editor.paste(from: copy)
         }
     }
@@ -847,6 +854,38 @@ final class SheetController: NSObject, NSWindowDelegate {
             editor.appendBlock("*\(Date().formatted(date: .abbreviated, time: .shortened))*\n")
             editor.paste(from: copy)
         }
+    }
+
+    /// Shows today's note (the Today's Note shortcut), starting it from the daily template when there is none. It is
+    /// the note titled with today's date, `2026-09-30`, so one made by hand counts too.
+    func openTodaysNote() async {
+        guard let store else { return }
+        let now = Date()
+        let title = NoteTemplate.dailyTitle(for: now)
+        if let today = await store.summaries().first(where: { $0.title == title }) {
+            return await open(today.url)
+        }
+        // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
+        if note != nil, NoteNaming.title(of: editor.text) == title { return present(.editor) }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, self.store === store else { return show() }
+        do {
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            fresh.body = NoteTemplate.dailyNote(template: Preferences.template(Preferences.dailyNoteTemplate), at: now)
+            await startUntouched(fresh)
+        } catch {
+            reportError(String(localized: "Leaf could not create the note"), error)
+        }
+    }
+
+    /// The text a note started with before anyone typed: empty, or its template.
+    private var pristineText = ""
+
+    /// Shows a note Leaf has just started, caret at the end. Its starting text is not saved: a file is written only
+    /// once something is typed, so a note left as it came leaves nothing behind.
+    private func startUntouched(_ fresh: Note) async {
+        await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+        pristineText = fresh.body
     }
 
     /// Shows the Inbox note, starting it when there is none. Answers whether it is the note in view.
@@ -1190,6 +1229,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Shows `note` with `selection`, or with the caret where it was last left.
     private func display(_ note: Note, selection: NSRange? = nil) {
         self.note = note
+        pristineText = ""  // a note Leaf starts sets it again once it is shown
         editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
         closeOutline()
         scheduleStats(after: .zero)

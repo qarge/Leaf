@@ -48,6 +48,7 @@ import Testing
         #expect(await store.summaries(in: work).map(\.title) == ["Plans"])
         #expect(await store.allSummaries().map(\.title) == ["Plans"])
         #expect(await store.url(forNoteID: note.id).map(name) == "Plans.md", "found by its id in the notebook")
+        #expect(await name(store.current(note).url.deletingLastPathComponent()) == "Work", "the store knows the move")
 
         _ = try await savedNote("# Plans\nanother")  // the name is taken in the notes folder now
         let back = try await store.move(moved, toNotebook: nil)

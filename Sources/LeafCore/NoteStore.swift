@@ -336,6 +336,13 @@ public actor NoteStore {
 
     // MARK: Notebooks
 
+    /// `note` at the place the store knows its file to be, after a move made through the store.
+    public func current(_ note: Note) -> Note {
+        var note = note
+        if let known = urls[note.id] { note.url = known }
+        return note
+    }
+
     /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
     /// pictures' `attachments` folder and the archive are not notebooks.
     public nonisolated func notebooks() -> [URL] {

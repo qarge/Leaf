@@ -79,6 +79,21 @@ import Testing
         #expect(Self.run(before, Self.newline) == after)
     }
 
+    /// The Inbox gets each entry a blank line apart; what is already there is never changed, and the caret ends
+    /// after the entry, wherever it was.
+    @Test func aBlockIsAppendedABlankLineApart() {
+        let append: Command = { text, _, _ in EditCommands.appendBlock("*today*\n", to: text) }
+        for (before, after) in [
+            ("‸", "*today*\n‸"),
+            ("# Inbox‸", "# Inbox\n\n*today*\n‸"),
+            ("‸# Inbox\n", "# Inbox\n\n*today*\n‸"),
+            ("# Inbox\n\n‸", "# Inbox\n\n*today*\n‸"),
+            ("# In‸box\n\nold\n\n\n", "# Inbox\n\nold\n\n\n*today*\n‸"),
+        ] {
+            #expect(Self.run(before, append) == after, "\(before)")
+        }
+    }
+
     @Test func returnInsideCodeKeepsIndentation() {
         #expect(Self.run("```\n    let x = 1‸\n```", Self.newline) == "```\n    let x = 1\n    ‸\n```")
         #expect(Self.run("```\n\tif a {‸\n```", Self.newline) == "```\n\tif a {\n\t‸\n```")

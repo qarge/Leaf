@@ -542,6 +542,22 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
     }
 
+    /// Adds `block` at the end of the note as one undoable edit, a blank line apart, with the caret after it.
+    public func appendBlock(_ block: String) {
+        _ = run { text, _ in EditCommands.appendBlock(block, to: text) }
+    }
+
+    /// Whether `pasteboard` holds something a paste would put in a note: text, or a picture.
+    public static func canPaste(from pasteboard: NSPasteboard) -> Bool {
+        pasteboard.string(forType: .string)?.isEmpty == false || imageData(on: pasteboard) != nil
+    }
+
+    /// Pastes `pasteboard` at the caret as ⌘V would: text, or a picture saved next to the notes.
+    public func paste(from pasteboard: NSPasteboard) {
+        guard textView.isEditable else { return }
+        _ = textView.readSelection(from: pasteboard)
+    }
+
     /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
     static func markdownPath(_ path: String) -> String {
         let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))

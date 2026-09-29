@@ -70,6 +70,24 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     private var copiedFence: Int?
 
     /// Shows the raw Markdown with no styling.
+    /// Focus mode: every line but the ones being written fades, so the sentence at hand stands out.
+    public var focusMode = false {
+        didSet { if focusMode != oldValue { invalidateDisplay(fullRange) } }
+    }
+    /// Typewriter mode: the line being written stays in the middle of the view, and the text moves under it.
+    public var typewriterMode = false {
+        didSet {
+            guard typewriterMode != oldValue else { return }
+            fitTypewriterInset()
+            centerCaretLineSoon()
+        }
+    }
+    static let textInset = NSSize(width: 16, height: 28)
+    private var centeringScheduled = false
+
+    /// How much of a faded line shows in focus mode.
+    nonisolated static let focusDimming: CGFloat = 0.3
+
     public var showsMarkdownSource = false {
         didSet { if showsMarkdownSource != oldValue { invalidateDisplay(fullRange) } }
     }
@@ -109,7 +127,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         textView.isAutomaticQuoteSubstitutionEnabled = false  // Markdown needs straight quotes and dashes
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
-        textView.textContainerInset = NSSize(width: 16, height: 28)
+        textView.textContainerInset = Self.textInset
+        scrollView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(viewResized), name: NSView.frameDidChangeNotification, object: scrollView)
         textView.typingAttributes = style.baseAttributes
         textView.font = style.baseFont
         textView.delegate = self
@@ -334,6 +355,53 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         flushInvalidation()
         updateRevealedLines()
         updateCompletion()
+        centerCaretLineSoon()
+    }
+
+    // MARK: Typewriter mode
+
+    /// Half a view of room above and below the text in typewriter mode, so the first and last lines can reach the
+    /// middle too; the usual margin otherwise.
+    private func fitTypewriterInset() {
+        let height =
+            typewriterMode
+            ? max(Self.textInset.height, (scrollView.contentView.bounds.height / 2).rounded()) : Self.textInset.height
+        guard textView.textContainerInset.height != height else { return }
+        textView.textContainerInset = NSSize(width: Self.textInset.width, height: height)
+    }
+
+    @objc private func viewResized() {
+        guard typewriterMode else { return }
+        fitTypewriterInset()
+        centerCaretLineSoon()
+    }
+
+    /// Once the edit or the move that changed the selection is laid out, and once per run of the event loop.
+    private func centerCaretLineSoon() {
+        guard typewriterMode, !centeringScheduled else { return }
+        centeringScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            centeringScheduled = false
+            centerCaretLine()
+        }
+    }
+
+    /// Scrolls so the caret's line sits in the middle of the view, as far as the text allows.
+    func centerCaretLine() {
+        guard typewriterMode, textView.window != nil else { return }
+        let selection = clamped(textView.selectedRange())
+        // A caret far from the view (⌘↓, a search hit) is on a line TextKit has not laid out yet.
+        textView.scrollRangeToVisible(selection)
+        guard let middle = caretLineMiddle(selection), let travel = DirectScrolling.travel(of: scrollView) else {
+            return
+        }
+        let clip = scrollView.contentView
+        let wanted = middle + textView.textContainerOrigin.y - clip.bounds.height / 2
+        let y = min(max(wanted, travel.lowerBound), travel.upperBound)
+        guard abs(y - clip.bounds.origin.y) > 0.5 else { return }
+        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
+        scrollView.reflectScrolledClipView(clip)
     }
 
     public func undoManager(for view: NSTextView) -> UndoManager? { undo }
@@ -654,7 +722,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             tableColumns: tableColumns(forLineAt: line.index),
             imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil)
         highlightMatches(in: styled, paragraph: range)
+        if focusMode, !isRevealed(line) { Self.dim(styled) }
         return NSTextParagraph(attributedString: styled)
+    }
+
+    /// Fades every colour of a paragraph for focus mode; hidden syntax, being clear, stays clear.
+    static func dim(_ styled: NSMutableAttributedString) {
+        let whole = NSRange(location: 0, length: styled.length)
+        styled.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
+            let color = value as? NSColor ?? .labelColor
+            styled.addAttribute(
+                .foregroundColor, value: color.withAlphaComponent(color.alphaComponent * focusDimming), range: range)
+        }
     }
 
     /// Paints the find matches that fall inside this paragraph; the one in view stands out.
@@ -683,6 +762,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
             appearance: textView.effectiveAppearance,
             copyLabel: currentCopyLabel(forLineAt: line.index))
+        decorations.dimmed = focusMode && !isRevealed(line)
         if let source = imageSource(inLineAt: line.index) {
             decorations.image = image(
                 for: source, width: textView.textContainer.map { $0.size.width - $0.lineFragmentPadding * 2 } ?? 400)
@@ -1013,6 +1093,23 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// The rectangle of a range on one visual line, in text container coordinates, from its layout fragment.
     /// Lays out the viewport first: right after an edit, and for ranges laid out alone with `ensureLayout(for:)`,
     /// a fragment can report its position as if it were the first one in the container.
+    /// The middle of the caret's line, in container coordinates. At the very end of the text no fragment starts
+    /// at the caret, so the last line of the last fragment is used: the last line, or the empty one after a final
+    /// line break.
+    private func caretLineMiddle(_ selection: NSRange) -> CGFloat? {
+        if let rect = containerRect(of: selection) { return rect.midY }
+        guard selection.location >= storage.length else { return nil }
+        var last: NSTextLayoutFragment?
+        layoutManager.enumerateTextLayoutFragments(
+            from: contentStorage.documentRange.endLocation, options: [.reverse, .ensuresLayout]
+        ) { fragment in
+            last = fragment
+            return false
+        }
+        guard let last, let line = last.textLineFragments.last else { return nil }
+        return last.layoutFragmentFrame.minY + line.typographicBounds.midY
+    }
+
     func containerRect(of range: NSRange) -> CGRect? {
         let start = textRange(NSRange(location: range.location, length: 0)).location
         textView.layoutSubtreeIfNeeded()

@@ -145,6 +145,8 @@ struct Decorations: Sendable, Equatable {
     var copyLabel: String?
     /// A picture drawn under the line of an `![alt](file)` that stands on its own.
     var image: Image?
+    /// Focus mode: the line is not the one being written, so what is drawn around it fades like its text.
+    var dimmed = false
 
     /// `CGImage` is immutable, so it is safe to hand to the layout fragment on another thread.
     struct Image: @unchecked Sendable, Equatable {

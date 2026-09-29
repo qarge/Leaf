@@ -56,6 +56,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: layoutFragmentFrame.height
         )
         context.saveGState()
+        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let background = decorations.background {
             context.setFillColor(background)
             context.fill(full)
@@ -76,6 +77,10 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
 
         super.draw(at: point, in: context)
 
+        // The text dims through its colours; only what is drawn here takes the alpha.
+        context.saveGState()
+        defer { context.restoreGState() }
+        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let picture = decorations.image {
             let textHeight = textLineFragments.first?.typographicBounds.height ?? 0
             let frame = CGRect(

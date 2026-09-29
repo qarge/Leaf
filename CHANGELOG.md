@@ -72,6 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Notebooks: folders inside your notes folder. The gallery's Show menu lists them under All Notes and makes new ones (New Notebook…); a note moves into one with Move to Notebook… in its menu, and ⌘N while a notebook is shown writes the new note there. The notes themselves are unchanged, and `Archive` and `attachments` are never notebooks.
+- Colour labels: a row of seven colours at the top of a note's menu, shown as a dot before its title and kept as `color: blue` in the note's frontmatter (nothing else in the file changes, not even its date).
+- A filter button in the gallery shows only pinned notes, or only notes with one colour.
+- ⌘[ and ⌘] (View → Back, Forward) go to the note opened before or after, as in a browser; a renamed or moved note is still found.
 - Today's note: ⌃⌥D (also in the menu bar icon's menu and File) opens the note titled with today's date, such as `2026-09-30`, or starts it.
 - Templates: Settings → Templates sets the text new notes and today's note start with; `{{date}}`, `{{weekday}}` and `{{time}}` are filled in. A note that still holds only its template is not saved, so leaving it leaves nothing behind.
 - Focus mode (View → Focus Mode, ⌥⌘F) fades every line but the one you are writing; typewriter mode (⌥⌘Y) keeps that line in the middle of the sheet. Both are also in Settings → Writing.

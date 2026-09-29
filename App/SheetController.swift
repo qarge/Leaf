@@ -203,6 +203,19 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
+        gallery.onSetColor = { [weak self] summary, color in
+            Task {
+                await self?.change(summary, failure: String(localized: "Leaf could not label the note")) {
+                    try await $0.setColor(color, for: $1)
+                }
+            }
+        }
+        gallery.onMoveToNotebook = { [weak self] summary, notebook in
+            Task { await self?.move(summary, toNotebook: notebook) }
+        }
+        gallery.onCreateNotebook = { [weak self] name, summary in
+            Task { await self?.createNotebook(named: name, moving: summary) }
+        }
         backups.onBackUp = { [weak self] reason in
             guard let self else { throw CancellationError() }
             return try await self.backUp(reason)
@@ -525,7 +538,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store else { return }
         let wanted = name.trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return }
-        let existing = await store.summaries().first {
+        let existing = await store.allSummaries().first {
             $0.title.localizedCaseInsensitiveCompare(wanted) == .orderedSame
         }
         if let existing { return await open(existing.url) }
@@ -816,7 +829,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             return false
         }
         do {
-            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            // From a notebook in the gallery, the new note goes into that notebook.
+            let notebook = mode == .gallery ? gallery.currentNotebook : nil
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"), in: notebook)
             fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
             await startUntouched(fresh)
             return true
@@ -862,7 +877,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store else { return }
         let now = Date()
         let title = NoteTemplate.dailyTitle(for: now)
-        if let today = await store.summaries().first(where: { $0.title == title }) {
+        if let today = await store.allSummaries().first(where: { $0.title == title }) {
             return await open(today.url)
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
@@ -876,6 +891,44 @@ final class SheetController: NSObject, NSWindowDelegate {
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
         }
+    }
+
+    // MARK: Back and forward
+
+    /// The notes opened in this session, by id (a rename or a move keeps them), and where ⌘[ and ⌘] stand.
+    private var history: [UUID] = []
+    private var historyIndex = -1
+    private var walkingHistory = false
+
+    private func record(_ id: UUID) {
+        guard history.indices.contains(historyIndex) ? history[historyIndex] != id : true else { return }
+        history.removeSubrange(min(historyIndex + 1, history.count)...)
+        history.append(id)
+        if history.count > 100 { history.removeFirst(history.count - 100) }
+        historyIndex = history.count - 1
+    }
+
+    var canGoBack: Bool { historyIndex > 0 }
+    var canGoForward: Bool { historyIndex < history.count - 1 }
+
+    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped.
+    func goInHistory(by step: Int) async {
+        guard let store else { return }
+        var index = historyIndex + step
+        while history.indices.contains(index) {
+            if let url = await store.url(forNoteID: history[index]) {
+                walkingHistory = true
+                defer { walkingHistory = false }
+                await open(url)
+                if note?.id == history[index] { historyIndex = index }
+                return
+            }
+            history.remove(at: index)
+            if index < historyIndex { historyIndex -= 1 }
+            if step > 0 { continue }
+            index -= 1
+        }
+        NSSound.beep()
     }
 
     /// The text a note started with before anyone typed: empty, or its template.
@@ -963,26 +1016,68 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func togglePin(_ summary: NoteSummary) async {
+        await change(summary, failure: String(localized: "Leaf could not pin the note")) {
+            try await $0.setPinned(!summary.pinned, for: $1)
+        }
+    }
+
+    /// Changes one of Leaf's own frontmatter keys of a note (a pin, a colour label) and reloads the gallery.
+    private func change(
+        _ summary: NoteSummary, failure: String, _ apply: (NoteStore, Note) async throws -> Note
+    ) async {
         guard let store else { return }
         do {
             if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
                 await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
                 guard var current = note, !hasUnsavedChanges else { return }
                 current.body = editor.text
-                let pinned = try await store.setPinned(!summary.pinned, for: current)
-                if note?.id == pinned.id {
-                    note = pinned
-                    // Pinning saves, and a save can merge in a change made elsewhere: show it, or the next save
+                let changed = try await apply(store, current)
+                if note?.id == changed.id {
+                    note = changed
+                    // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
                     // would write the editor's older text over it.
-                    if pinned.body != current.body { await showMerged(pinned, sent: current) }
+                    if changed.body != current.body { await showMerged(changed, sent: current) }
                 }
             } else {
-                _ = try await store.setPinned(!summary.pinned, for: try await store.open(summary.url))
+                _ = try await apply(store, try await store.open(summary.url))
             }
         } catch {
-            reportError(String(localized: "Leaf could not pin the note"), error)
+            reportError(failure, error)
         }
         await reloadGallery()
+    }
+
+    /// Moves a note into a notebook, or out of one. The open note is saved first and follows its file.
+    private func move(_ summary: NoteSummary, toNotebook notebook: URL?) async {
+        guard let store else { return }
+        let isOpen = summary.url.standardizedFileURL == note?.url.standardizedFileURL
+        if isOpen {
+            await flush(renaming: true)
+            guard !hasUnsavedChanges else { return }
+        }
+        do {
+            let source = isOpen ? note?.url ?? summary.url : summary.url
+            let moved = try await store.move(source, toNotebook: notebook)
+            if isOpen, self.store === store, let open = note { note = await store.current(open) }
+            rememberCurrentNote()
+            await reloadGallery(selecting: moved)
+        } catch {
+            reportError(String(localized: "Leaf could not move the note"), error)
+        }
+    }
+
+    private func createNotebook(named name: String, moving summary: NoteSummary?) async {
+        guard let store else { return }
+        do {
+            let notebook = try await store.createNotebook(named: name)
+            if let summary {
+                await move(summary, toNotebook: notebook)
+            } else {
+                await reloadGallery(showing: .notebook(notebook))
+            }
+        } catch {
+            reportError(String(localized: "Leaf could not make the notebook"), error)
+        }
     }
 
     private var galleryReloading = false
@@ -1013,14 +1108,15 @@ final class SheetController: NSObject, NSWindowDelegate {
         let wanted = source ?? gallery.source
         if source != nil { sourceSwitches += 1 }
         let ticket = sourceSwitches
-        let folder: URL? =
+        let summaries: [NoteSummary] =
             switch wanted {
-            case .notes: nil
-            case .archive: store.archiveFolder
-            case .trash: store.trashFolder
+            case .notes: await store.allSummaries()
+            case .notebook(let notebook): await store.summaries(in: notebook)
+            case .archive: await store.summaries(in: store.archiveFolder)
+            case .trash: await store.summaries(in: store.trashFolder)
             }
-        let summaries = await store.summaries(in: folder)
         guard self.store === store else { return }
+        gallery.notebooks = store.notebooks()
         if source != nil {
             guard ticket == sourceSwitches else { return }  // a later choice wins
             gallery.source = wanted
@@ -1228,6 +1324,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows `note` with `selection`, or with the caret where it was last left.
     private func display(_ note: Note, selection: NSRange? = nil) {
+        if !walkingHistory { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
@@ -1243,7 +1340,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store else { return }
         suggestionScan?.cancel()  // switching notes quickly must not stack scans, nor let an older one win
         suggestionScan = Task { [weak self] in
-            let notes = await store.summaries()
+            let notes = await store.allSummaries()
             guard !Task.isCancelled else { return }
             let sources = await Task.detached {
                 (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })

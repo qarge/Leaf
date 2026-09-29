@@ -196,6 +196,13 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
 - Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
+### Notebooks, labels, filters, history
+- **Notebooks** are the folders directly inside the notes folder (`NoteStore.notebooks`), leaving out hidden ones, `attachments` and the archive. `createNotebook` makes one; `move(_:toNotebook:)` moves a note with the coordinated move (never into the archive or the trash); `createNote(in:)` starts one inside; notes there are renamed after their titles; `url(forNoteID:)` and `allSummaries` look in every notebook, so wiki links, suggestions and today's note find them. The gallery's `.notes` source is every note; `.notebook(URL)` one notebook.
+- **Colour labels**: `NoteColor` (Finder's seven), the `color` key in the frontmatter, written by `NoteStore.setColor` like `setPinned` (one line, the modification date kept); a value Leaf does not know is left alone. Checked on a copy of the owner's notes: set and cleared, the files came back byte for byte.
+- **Filter**: `GalleryModel.Filter` (all, pinned, one colour) narrows the notes after the search.
+- **Back and forward**: `SheetController` records the id of every note displayed (at most 100) and ⌘[ / ⌘] open the one before or after through `url(forNoteID:)`; ids missing since are dropped.
+- **Cards over the gallery** (a confirmation, the notebook picker) take the keyboard: Return, the arrows and ⌘⌫ are theirs while they show, and Esc closes them first.
+
 ### Writing aids
 - **Focus mode** (`MarkdownEditor.focusMode`): the paragraph delegate fades every line outside the selection (its colours keep 30 % of their alpha, clear hidden syntax stays clear) and `Decorations.dimmed` makes the layout fragment draw its bullets, boxes and pictures at the same alpha.
 - **Typewriter mode** (`typewriterMode`): half a view of `textContainerInset` above and below the text, and after every selection change (so every edit) the caret's line is scrolled to the middle, once per run of the event loop. A caret far away is shown first so its line is laid out; at the very end of the text the last line of the last fragment is used.

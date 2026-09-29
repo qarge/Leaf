@@ -413,6 +413,79 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Notebooks, colour labels, the filter, moving a note, and back and forward between notes.
+    @MainActor
+    func testNotebooksLabelsFiltersAndHistory() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Plan A")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Plan B")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let notes = folder.appending(path: "notes")
+        func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: notes.appending(path: path).path) }
+
+        // A new notebook, and a note written in it.
+        app.buttons["sourceButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "New Notebook…"))
+            .firstMatch.click()
+        let name = app.textFields["notebookNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Work\r")
+        XCTAssertTrue(waitUntil { tiles.count == 0 && exists("Work") }, "the new notebook shows, empty")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Inside")
+        chooseFromStatusMenu("gallery", in: app)
+        XCTAssertTrue(waitUntil { exists("Work/Inside.md") }, "a note started from a notebook is written there")
+        XCTAssertTrue(waitUntil { tiles.count == 3 }, "All Notes shows the notebook's notes too")
+
+        // A colour label, and the filter.
+        let planA = tiles.matching(NSPredicate(format: "label == %@", "Plan A")).firstMatch
+        planA.rightClick()
+        let blue = app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 5))
+        blue.click()
+        XCTAssertTrue(
+            waitUntil {
+                (try? String(contentsOf: notes.appending(path: "Plan A.md"), encoding: .utf8))?
+                    .contains("color: blue") == true
+            }, "the label is in the note's frontmatter")
+        app.buttons["filterButton"].click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch.click()
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Plan A" }, "only the blue note")
+        app.buttons["filterButton"].click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Every Note")).firstMatch.click()
+        XCTAssertTrue(waitUntil { tiles.count == 3 })
+
+        // Moving a note into the notebook.
+        tiles.matching(NSPredicate(format: "label == %@", "Plan B")).firstMatch.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(
+            NSPredicate(format: "label == %@", "Move to Notebook…")
+        ).firstMatch.click()
+        let work = app.buttons.matching(identifier: "notebookDestination").matching(
+            NSPredicate(format: "label CONTAINS %@", "Work")
+        ).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.click()
+        XCTAssertTrue(waitUntil { exists("Work/Plan B.md") && !exists("Plan B.md") }, "moved byte for byte")
+
+        // Back and forward.
+        planA.click()
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true })
+        chooseFromStatusMenu("gallery", in: app)
+        tiles.matching(NSPredicate(format: "label == %@", "Inside")).firstMatch.click()
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true })
+        editor.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true },
+            "⌘[ goes back: \(String(describing: editor.value))")
+        editor.typeKey("]", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true }, "⌘] goes forward")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import LeafCore
 import SwiftUI
 
 /// Leaf's look in one place: the brand gradient, text tones and the toolbar height.
@@ -28,6 +29,72 @@ enum Look {
 
     private static func dynamic(light: NSColor, dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
+}
+
+extension NoteColor {
+    /// The colour a label is drawn in: the system's own, so it matches Finder and adapts to dark mode.
+    var swatch: Color {
+        switch self {
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .blue: .blue
+        case .purple: .purple
+        case .gray: .gray
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .red: "Red"
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .blue: "Blue"
+        case .purple: "Purple"
+        case .gray: "Gray"
+        }
+    }
+}
+
+/// A row of colour labels, the chosen one ringed, and a crossed-out one that takes the label away.
+struct ColorLabelRow: View {
+    let current: NoteColor?
+    let choose: (NoteColor?) -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(NoteColor.allCases, id: \.self) { color in
+                button(color.label, chosen: current == color) {
+                    Circle().fill(color.swatch).frame(width: 14, height: 14)
+                } action: {
+                    choose(current == color ? nil : color)
+                }
+            }
+            button("No Label", chosen: false) {
+                Image(systemName: "circle.slash").font(.system(size: 14)).foregroundStyle(Look.muted)
+            } action: {
+                choose(nil)
+            }
+            .opacity(current == nil ? 0.35 : 1)
+        }
+    }
+
+    private func button(
+        _ label: LocalizedStringKey, chosen: Bool, @ViewBuilder content: () -> some View, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            content()
+                .padding(4)
+                .overlay { if chosen { Circle().strokeBorder(Color.primary.opacity(0.55), lineWidth: 1.5) } }
+                .contentShape(Circle())
+        }
+        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -717,11 +784,17 @@ struct ChoiceMenu<Value: Hashable>: View {
         let value: Value
         let label: LocalizedStringKey
         let systemImage: String
+        /// A colour of its own for the icon, such as a label's; otherwise teal when chosen, muted when not.
+        var tint: Color?
+        /// A name that is not translated, such as a notebook's; `label` is then ignored.
+        var verbatim: String?
     }
 
     let title: LocalizedStringKey
     let choices: [Choice]
     @Binding var selection: Value
+    /// Actions below the choices, set apart by a line, such as New Notebook….
+    var footer: [ActionMenu.Item] = []
     let dismiss: () -> Void
 
     var body: some View {
@@ -742,9 +815,16 @@ struct ChoiceMenu<Value: Hashable>: View {
                     HStack(spacing: 10) {
                         Image(systemName: choice.systemImage)
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(chosen ? AnyShapeStyle(Look.teal) : AnyShapeStyle(Look.muted))
+                            .foregroundStyle(
+                                choice.tint.map { AnyShapeStyle($0) }
+                                    ?? (chosen ? AnyShapeStyle(Look.teal) : AnyShapeStyle(Look.muted))
+                            )
                             .frame(width: 18)
-                        Text(choice.label).font(.leafBody)
+                        Group {
+                            if let verbatim = choice.verbatim { Text(verbatim: verbatim) } else { Text(choice.label) }
+                        }
+                        .font(.leafBody)
+                        .lineLimit(1)
                         Spacer(minLength: 12)
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
@@ -756,8 +836,11 @@ struct ChoiceMenu<Value: Hashable>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
-                .accessibilityLabel(Text(choice.label))
+                .accessibilityLabel(choice.verbatim.map { Text(verbatim: $0) } ?? Text(choice.label))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+            if !footer.isEmpty {
+                ActionMenu(items: footer, dismiss: dismiss, padded: false)
             }
         }
         .padding(6)
@@ -780,10 +863,33 @@ struct ActionMenu: View {
     }
 
     let items: [Item]
+    /// A note's colour label, chosen from a row of swatches above the actions.
+    var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
     let dismiss: () -> Void
+    /// Off when the menu sits inside another one, which has its own padding.
+    var padded = true
+
+    init(
+        items: [Item], colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil,
+        dismiss: @escaping () -> Void, padded: Bool = true
+    ) {
+        self.items = items
+        self.colorLabel = colorLabel
+        self.dismiss = dismiss
+        self.padded = padded
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if let colorLabel {
+                ColorLabelRow(current: colorLabel.current) { color in
+                    dismiss()
+                    colorLabel.choose(color)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .accessibilityIdentifier("colorLabelRow")
+            }
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
                 if item.separated { Divider().padding(.horizontal, 8).padding(.vertical, 3) }
@@ -810,7 +916,7 @@ struct ActionMenu: View {
                 .accessibilityIdentifier("noteMenuItem")
             }
         }
-        .padding(6)
+        .padding(padded ? 6 : 0)
         .frame(minWidth: 210)
         .fixedSize()
         .pointerStyle(.default)

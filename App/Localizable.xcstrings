@@ -320,6 +320,16 @@
         }
       }
     },
+    "All Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все заметки"
+          }
+        }
+      }
+    },
     "All Shortcuts…": {
       "localizations": {
         "ru": {
@@ -496,6 +506,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ягода"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синий"
           }
         }
       }
@@ -690,6 +710,26 @@
         }
       }
     },
+    "Create": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
+    "Create and Move": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать и переместить"
+          }
+        }
+      }
+    },
     "Cut": {
       "localizations": {
         "ru": {
@@ -880,6 +920,16 @@
         }
       }
     },
+    "Every Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все заметки"
+          }
+        }
+      }
+    },
     "Everywhere": {
       "localizations": {
         "ru": {
@@ -1050,6 +1100,16 @@
         }
       }
     },
+    "Forward": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вперёд"
+          }
+        }
+      }
+    },
     "From Apple": {
       "localizations": {
         "ru": {
@@ -1086,6 +1146,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Золото"
+          }
+        }
+      }
+    },
+    "Gray": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Серый"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зелёный"
           }
         }
       }
@@ -1410,6 +1490,16 @@
         }
       }
     },
+    "Leaf could not label the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось поставить метку"
+          }
+        }
+      }
+    },
     "Leaf could not make the backup: %@": {
       "localizations": {
         "ru": {
@@ -1426,6 +1516,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не удалось создать ежедневную копию: %@"
+          }
+        }
+      }
+    },
+    "Leaf could not make the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось создать блокнот"
+          }
+        }
+      }
+    },
+    "Leaf could not move the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось переместить заметку"
           }
         }
       }
@@ -1700,6 +1810,26 @@
         }
       }
     },
+    "Move to Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в блокнот"
+          }
+        }
+      }
+    },
+    "Move to Notebook…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в блокнот…"
+          }
+        }
+      }
+    },
     "Move to Trash": {
       "localizations": {
         "ru": {
@@ -1740,6 +1870,26 @@
         }
       }
     },
+    "New Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый блокнот"
+          }
+        }
+      }
+    },
+    "New Notebook…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый блокнот…"
+          }
+        }
+      }
+    },
     "New note": {
       "localizations": {
         "ru": {
@@ -1760,6 +1910,16 @@
         }
       }
     },
+    "New notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый блокнот"
+          }
+        }
+      }
+    },
     "New notes start with": {
       "localizations": {
         "ru": {
@@ -1776,6 +1936,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Далее"
+          }
+        }
+      }
+    },
+    "No Label": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без метки"
+          }
+        }
+      }
+    },
+    "No Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без блокнота"
           }
         }
       }
@@ -1990,6 +2170,16 @@
         }
       }
     },
+    "Orange": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оранжевый"
+          }
+        }
+      }
+    },
     "Other fonts": {
       "localizations": {
         "ru": {
@@ -2130,12 +2320,32 @@
         }
       }
     },
+    "Press ⌘N to write a note in it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите ⌘N, чтобы написать в нём заметку."
+          }
+        }
+      }
+    },
     "Press ⌘N to write one.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите ⌘N, чтобы написать первую."
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фиолетовый"
           }
         }
       }
@@ -2156,6 +2366,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершить Leaf"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Красный"
           }
         }
       }
@@ -2480,6 +2700,16 @@
         }
       }
     },
+    "Show only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать только"
+          }
+        }
+      }
+    },
     "Show or Hide Leaf": {
       "localizations": {
         "ru": {
@@ -2720,6 +2950,26 @@
         }
       }
     },
+    "The note opened after": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующая открытая заметка"
+          }
+        }
+      }
+    },
+    "The note opened before": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущая открытая заметка"
+          }
+        }
+      }
+    },
     "The trash is empty": {
       "localizations": {
         "ru": {
@@ -2766,6 +3016,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот файл не в кодировке UTF-8, поэтому Leaf его не трогает."
+          }
+        }
+      }
+    },
+    "This notebook is empty": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот блокнот пуст"
           }
         }
       }
@@ -3066,6 +3326,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбран шрифт %@."
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жёлтый"
           }
         }
       }

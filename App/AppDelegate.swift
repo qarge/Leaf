@@ -41,6 +41,8 @@ extension KeyboardShortcuts.Name {
     static let sheetHide = Self("sheetHide", initial: .init(.w, modifiers: [.command]))
     static let sheetSource = Self("sheetSource", initial: .init(.u, modifiers: [.command, .option]))
     static let focusMode = Self("focusMode", initial: .init(.f, modifiers: [.command, .option]))
+    static let historyBack = Self("historyBack", initial: .init(.leftBracket, modifiers: [.command]))
+    static let historyForward = Self("historyForward", initial: .init(.rightBracket, modifiers: [.command]))
     static let typewriterMode = Self("typewriterMode", initial: .init(.y, modifiers: [.command, .option]))
     static let sheetEmoji = Self("sheetEmoji", initial: .init(.space, modifiers: [.control, .command]))
     static let findNext = Self("findNext", initial: .init(.g, modifiers: [.command]))
@@ -64,6 +66,7 @@ extension KeyboardShortcuts.Name {
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
+        (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
         (.sheetArchive, "Move the note to the archive"), (.sheetOutline, "Outline of headings"),
         (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
@@ -363,6 +366,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
+    @objc private func goBack() {
+        Task { await sheet.goInHistory(by: -1) }
+    }
+
+    @objc private func goForward() {
+        Task { await sheet.goInHistory(by: 1) }
+    }
+
     @objc private func toggleFocusMode() {
         Preferences.store.set(!Preferences.store.bool(forKey: Preferences.focusMode), forKey: Preferences.focusMode)
     }
@@ -599,6 +610,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             String(localized: "Show Markdown Source"), "chevron.left.forwardslash.chevron.right",
             #selector(MarkdownTextView.toggleMarkdownSource(_:)), .sheetSource, to: viewMenu, viaResponder: true)
         viewMenu.addItem(.separator())
+        add(String(localized: "Back"), "chevron.backward", #selector(goBack), .historyBack, to: viewMenu)
+        add(String(localized: "Forward"), "chevron.forward", #selector(goForward), .historyForward, to: viewMenu)
+        viewMenu.addItem(.separator())
         add(String(localized: "Focus Mode"), "scope", #selector(toggleFocusMode), .focusMode, to: viewMenu)
         add(
             String(localized: "Typewriter Mode"), "text.line.first.and.arrowtriangle.forward",
@@ -662,6 +676,10 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.state = Preferences.store.bool(forKey: Preferences.focusMode) ? .on : .off
         case #selector(toggleTypewriterMode):
             menuItem.state = Preferences.store.bool(forKey: Preferences.typewriterMode) ? .on : .off
+        case #selector(goBack):
+            return sheet.canGoBack
+        case #selector(goForward):
+            return sheet.canGoForward
         default: break
         }
         return true

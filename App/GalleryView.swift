@@ -12,11 +12,20 @@ final class GalleryModel {
         case list
     }
 
-    /// Which notes the gallery shows: the notes folder, its Archive or its trash.
+    /// Which notes the gallery shows: all of them (the notes folder and its notebooks), one notebook, the archive or
+    /// the trash.
     enum Source: Hashable {
         case notes
+        case notebook(URL)
         case archive
         case trash
+    }
+
+    /// Which of the shown notes stay in view: all, the pinned ones, or those with one colour label.
+    enum Filter: Hashable {
+        case all
+        case pinned
+        case color(NoteColor)
     }
 
     /// Something about to be deleted for good, waiting for the owner's yes.
@@ -29,7 +38,24 @@ final class GalleryModel {
         didSet { resort() }
     }
     var source = Source.notes
+    /// The notebooks, for the Show menu and for moving a note.
+    var notebooks: [URL] = []
+    var filter = Filter.all {
+        didSet { resort() }
+    }
     var confirmation: Confirmation?
+    /// Choosing a notebook to move a note to, or naming a new one (with no note).
+    var notebookPicker: NotebookPicker?
+
+    struct NotebookPicker {
+        /// The note to move; nil when the picker only makes a notebook.
+        let note: NoteSummary?
+    }
+
+    /// The notebook in view, where a new note goes.
+    var currentNotebook: URL? {
+        if case .notebook(let url) = source { url } else { nil }
+    }
     /// ⌘F in the gallery: a query that narrows the notes to those containing every word of it.
     var isSearching = false {
         didSet { resort() }
@@ -68,6 +94,11 @@ final class GalleryModel {
     @ObservationIgnored var onPutBack: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onDeleteForever: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
+    @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
+    /// Moves a note into a notebook, or out of one (nil).
+    @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
+    /// Makes a notebook with this name and moves the note into it, if there is one.
+    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) -> Void = { _, _ in }
 
     /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
     /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
@@ -75,7 +106,12 @@ final class GalleryModel {
     private(set) var sortedNotes: [NoteSummary] = []
 
     private func resort() {
-        let shown = isSearching && !query.isEmpty ? notes.filter { $0.matches(query) } : notes
+        var shown = isSearching && !query.isEmpty ? notes.filter { $0.matches(query) } : notes
+        switch filter {
+        case .all: break
+        case .pinned: shown = shown.filter(\.pinned)
+        case .color(let color): shown = shown.filter { $0.color == color }
+        }
         sortedNotes = sortOrder.sorted(shown)
     }
 
@@ -119,6 +155,7 @@ struct GalleryView: View {
     private enum Menu {
         case sort
         case source
+        case filter
     }
 
     @State private var openMenu: Menu?
@@ -161,6 +198,7 @@ struct GalleryView: View {
             if let openMenu { menu(openMenu).zIndex(3) }
             if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
+            if let picker = model.notebookPicker { NotebookPickerCard(model: model, note: picker.note).zIndex(4) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))
@@ -179,7 +217,9 @@ struct GalleryView: View {
             model.confirmation = nil
         }
         .onKeyPress(keys: [.delete], phases: .down) { press in
-            guard press.modifiers.contains(.command), let note = model.selectedNote else { return .ignored }
+            guard !isCardOpen, press.modifiers.contains(.command), let note = model.selectedNote else {
+                return .ignored
+            }
             if model.source == .trash {
                 model.confirmation = .deleteForever(note)
             } else {
@@ -192,11 +232,20 @@ struct GalleryView: View {
         .onKeyPress(.upArrow) { move(-model.columns, inList: -1) }
         .onKeyPress(.downArrow) { move(model.columns, inList: 1) }
         .onKeyPress(.return) {
+            guard !isCardOpen else { return .ignored }  // Return belongs to the card's field and buttons
             model.openSelection()
             return .handled
         }
         .onExitCommand {
-            if isMenuOpen { closeMenu() } else { model.onHide() }
+            if model.notebookPicker != nil {
+                model.notebookPicker = nil
+            } else if model.confirmation != nil {
+                model.confirmation = nil
+            } else if isMenuOpen {
+                closeMenu()
+            } else {
+                model.onHide()
+            }
         }
         .onChange(of: isMenuOpen) { _, open in
             if open { menuEvents.start(menuEvent) } else { menuEvents.stop() }
@@ -264,8 +313,16 @@ struct GalleryView: View {
                 .accessibilityIdentifier("sortButton")
             menuButton(.source, systemImage: sourceIcon, label: "Show", bounce: model.source)
                 .accessibilityIdentifier("sourceButton")
+            menuButton(
+                .filter,
+                systemImage: model.filter == .all
+                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill",
+                label: "Show only", bounce: model.filter
+            )
+            .accessibilityIdentifier("filterButton")
             switch model.source {
             case .notes: EmptyView()
+            case .notebook(let url): Text(verbatim: url.lastPathComponent).font(.leafTitle).lineLimit(1)
             case .archive: Text("Archive").font(.leafTitle)
             case .trash: Text("Trash").font(.leafTitle)
             }
@@ -291,6 +348,7 @@ struct GalleryView: View {
     private var sourceIcon: String {
         switch model.source {
         case .notes: "tray.full"
+        case .notebook: "folder"
         case .archive: "archivebox"
         case .trash: "trash"
         }
@@ -330,12 +388,34 @@ struct GalleryView: View {
                 case .source:
                     ChoiceMenu(
                         title: "Show",
+                        choices: [.init(value: .notes, label: "All Notes", systemImage: "tray.full")]
+                            + model.notebooks.map {
+                                .init(
+                                    value: .notebook($0), label: LocalizedStringKey($0.lastPathComponent),
+                                    systemImage: "folder",
+                                    verbatim: $0.lastPathComponent)
+                            } + [
+                                .init(value: .archive, label: "Archived Notes", systemImage: "archivebox"),
+                                .init(value: .trash, label: "Trash", systemImage: "trash"),
+                            ],
+                        selection: Binding(get: { model.source }, set: { model.onSourceChange($0) }),
+                        footer: [
+                            .init(title: "New Notebook…", systemImage: "folder.badge.plus", separated: true) {
+                                model.notebookPicker = .init(note: nil)
+                            }
+                        ]
+                    ) { openMenu = nil }
+                case .filter:
+                    ChoiceMenu(
+                        title: "Show only",
                         choices: [
-                            .init(value: .notes, label: "Notes", systemImage: "tray.full"),
-                            .init(value: .archive, label: "Archived Notes", systemImage: "archivebox"),
-                            .init(value: .trash, label: "Trash", systemImage: "trash"),
-                        ],
-                        selection: Binding(get: { model.source }, set: { model.onSourceChange($0) })
+                            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
+                            .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
+                        ]
+                            + NoteColor.allCases.map {
+                                .init(value: .color($0), label: $0.label, systemImage: "circle.fill", tint: $0.swatch)
+                            },
+                        selection: $model.filter
                     ) { openMenu = nil }
                 }
             }
@@ -432,12 +512,13 @@ struct GalleryView: View {
             model.onTrash(note)
         }
         switch model.source {
-        case .notes:
+        case .notes, .notebook:
             return [
                 open,
                 note.pinned
                     ? .init(title: "Unpin from Top", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin to Top", systemImage: "pin") { model.onTogglePin(note) },
+                .init(title: "Move to Notebook…", systemImage: "folder") { model.notebookPicker = .init(note: note) },
                 .init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) },
                 finder, trash,
             ]
@@ -461,17 +542,22 @@ struct GalleryView: View {
     /// a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into place.
     private func noteActionMenu(_ note: NoteSummary, at point: CGPoint) -> some View {
         let room = gallerySize
-        return ActionMenu(items: actions(for: note), dismiss: closeMenu)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-            .onGeometryChange(for: CGSize.self) {
-                $0.size
-            } action: {
-                menuEvents.menuSize = $0
-            }
-            .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
-            .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
-            .offset(x: point.x, y: point.y)
+        let labels = model.source != .trash && model.source != .archive
+        return ActionMenu(
+            items: actions(for: note),
+            colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil,
+            dismiss: closeMenu
+        )
+        .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .onGeometryChange(for: CGSize.self) {
+            $0.size
+        } action: {
+            menuEvents.menuSize = $0
+        }
+        .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
+        .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
+        .offset(x: point.x, y: point.y)
     }
 
     private var emptyState: some View {
@@ -482,6 +568,11 @@ struct GalleryView: View {
                 Text(model.isSearching && !model.query.isEmpty ? "No matching notes" : "No notes yet")
                     .font(.leafTitle)
                 Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
+            case .notebook:
+                IconTile(systemImage: "folder.fill", colors: [.cyan, .blue], size: 44)
+                Text(model.isSearching && !model.query.isEmpty ? "No matching notes" : "This notebook is empty")
+                    .font(.leafTitle)
+                Text("Press ⌘N to write a note in it.").font(.leafBody).foregroundStyle(Look.muted)
             case .archive:
                 IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
                 Text("The archive is empty").font(.leafTitle)
@@ -495,7 +586,11 @@ struct GalleryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// A card over the gallery (a confirmation, the notebook picker) has the keyboard: the gallery's own keys wait.
+    private var isCardOpen: Bool { model.notebookPicker != nil || model.confirmation != nil }
+
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
+        guard !isCardOpen else { return .ignored }
         let step = model.layout == .grid ? gridStep : listStep
         guard step != 0 else { return .ignored }
         model.moveSelection(by: step)
@@ -554,7 +649,8 @@ private struct NoteTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                LabelDot(color: note.color)
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
                 Spacer(minLength: 0)
                 PinMark(pinned: note.pinned)
@@ -582,6 +678,7 @@ private struct NoteRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            LabelDot(color: note.color)
             VStack(alignment: .leading, spacing: 3) {
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
                 if let preview = note.preview(matching: query) {
@@ -599,6 +696,117 @@ private struct NoteRow: View {
             if let outline { RoundedRectangle(cornerRadius: 12).strokeBorder(outline, lineWidth: 2.5) }
         }
     }
+}
+
+/// A note's colour label, as a small dot before its title; nothing when it has none.
+private struct LabelDot: View {
+    let color: NoteColor?
+
+    var body: some View {
+        if let color {
+            Circle()
+                .fill(color.swatch)
+                .frame(width: 9, height: 9)
+                .accessibilityLabel(Text(color.label))
+        }
+    }
+}
+
+/// Moves a note into a notebook or out of it, or names a new notebook, in a card over the gallery.
+private struct NotebookPickerCard: View {
+    let model: GalleryModel
+    /// The note to move; nil when the card only makes a notebook.
+    let note: NoteSummary?
+    @State private var name = ""
+    @FocusState private var naming: Bool
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 9) {
+                    IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
+                    Text(note == nil ? "New Notebook" : "Move to Notebook").font(.leafHeadline)
+                    Spacer()
+                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
+                }
+                if let note {
+                    let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
+                    VStack(alignment: .leading, spacing: 2) {
+                        destination(
+                            Text("No Notebook"), icon: "tray.full",
+                            isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
+                        ) { model.onMoveToNotebook(note, nil) }
+                        ForEach(model.notebooks, id: \.self) { notebook in
+                            destination(
+                                Text(verbatim: notebook.lastPathComponent), icon: "folder",
+                                isHere: notebook.resolvingSymlinksInPath().path == here
+                            ) { model.onMoveToNotebook(note, notebook) }
+                        }
+                    }
+                    Divider()
+                }
+                HStack(spacing: 8) {
+                    TextField("New notebook", text: $name)
+                        .textFieldStyle(.plain)
+                        .focused($naming)
+                        .onSubmit(create)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 30)
+                        .softInset(in: Capsule())
+                        .accessibilityIdentifier("notebookNameField")
+                    GlassTextButton(title: note == nil ? "Create" : "Create and Move", prominent: true, action: create)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("createNotebookButton")
+                }
+            }
+            .font(.leafBody)
+            .padding(16)
+            .frame(maxWidth: 360)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+            .padding(24)
+        }
+        .onExitCommand(perform: close)
+        .onAppear {
+            // The gallery holds the keyboard as the card appears; take it on the next pass.
+            guard note == nil else { return }
+            DispatchQueue.main.async { naming = true }
+        }
+    }
+
+    private func destination(_ title: Text, icon: String, isHere: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            close()
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18)
+                title.lineLimit(1)
+                Spacer(minLength: 8)
+                if isHere {
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Look.teal)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+        .disabled(isHere)
+        .accessibilityIdentifier("notebookDestination")
+    }
+
+    private func create() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        close()
+        model.onCreateNotebook(trimmed, note)
+    }
+
+    private func close() { model.notebookPicker = nil }
 }
 
 /// The pin, in the same place whether the note is pinned or not.

@@ -337,10 +337,21 @@ public actor NoteStore {
     /// Pins or unpins a note (the `pinned` frontmatter key) and saves it. The file keeps its modification date:
     /// pinning is not an edit, so "Date Modified" order does not change. (Sync and conflict checks compare content.)
     public func setPinned(_ pinned: Bool, for note: Note) throws -> Note {
+        try setOwnKey("pinned", to: pinned ? "true" : nil, for: note)
+    }
+
+    /// Gives a note a colour label (the `color` frontmatter key), or takes it away. Like pinning, not an edit: the
+    /// file keeps its modification date, and everything else in it stays as it was.
+    public func setColor(_ color: NoteColor?, for note: Note) throws -> Note {
+        try setOwnKey("color", to: color?.rawValue, for: note)
+    }
+
+    /// Sets or removes one of Leaf's own frontmatter keys and saves, keeping the file's modification date.
+    private func setOwnKey(_ key: String, to value: String?, for note: Note) throws -> Note {
         let path = (urls[note.id] ?? note.url).path
         let modified = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
         var note = note
-        note.text["pinned"] = pinned ? "true" : nil
+        note.text[key] = value
         let saved = try save(note)
         if let modified {
             try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: saved.url.path)

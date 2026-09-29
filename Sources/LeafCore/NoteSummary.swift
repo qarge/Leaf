@@ -14,13 +14,16 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public let created: Date
     public let modified: Date
     public let pinned: Bool
+    /// The colour label, if the note has one Leaf knows.
+    public let color: NoteColor?
     /// The whole body, for searching the gallery.
     public let body: String
 
     public init(
         url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool,
-        body: String = ""
+        color: NoteColor? = nil, body: String = ""
     ) {
+        self.color = color
         self.url = url
         self.noteID = noteID
         self.title = title
@@ -84,6 +87,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             created: text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) } ?? fileCreated,
             modified: fileModified,
             pinned: text["pinned"] == "true",
+            color: text["color"].flatMap(NoteColor.init(rawValue:)),
             body: text.body)
     }
 

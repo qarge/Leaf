@@ -89,6 +89,38 @@ import Testing
         #expect(unpinned.contains("\ntags: a\n") && !unpinned.contains("pinned") && unpinned.hasSuffix("---\nBody\n"))
     }
 
+    /// A colour label is one frontmatter line; the rest of the file, unknown keys and all, stays byte for byte, and
+    /// so does its modification date.
+    @Test func aColourLabelChangesOneLineAndNothingElse() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let url = folder.notes.appending(path: "Kept.md")
+        let head =
+            "---\nid: 6F9619FF-8B86-D011-B42D-00CF4FC964FF\ncreated: 2023-11-14T22:13:20Z\ntags: [a, b]  # mine\n"
+        let tail = "---\nBody\r\n  ✨\n"
+        let original = head + tail
+        try Data(original.utf8).write(to: url)
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: url.path)
+
+        let colored = try await store.setColor(.blue, for: try await store.open(url))
+        #expect(try readString(url) == head + "color: blue\n" + tail)
+        #expect(await store.summaries().first?.color == .blue)
+        let modified = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        #expect(modified == old)
+
+        _ = try await store.setColor(nil, for: colored)
+        #expect(try readString(url) == original, "taking the label away gives the file back as it was")
+    }
+
+    @Test func aColourLeafDoesNotKnowIsLeftAlone() async throws {
+        let folder = try TemporaryFolder()
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        try Data("---\ncolor: teal\n---\nBody\n".utf8).write(to: folder.notes.appending(path: "Teal.md"))
+        #expect(await store.summaries().first?.color == nil)
+        #expect(try readString(folder.notes.appending(path: "Teal.md")) == "---\ncolor: teal\n---\nBody\n")
+    }
+
     @Test func pinningKeepsTheModificationDate() async throws {
         let folder = try TemporaryFolder()
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)

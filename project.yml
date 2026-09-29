@@ -52,6 +52,7 @@ targets:
         PRODUCT_NAME: Leaf
         ENABLE_HARDENED_RUNTIME: YES  # app only: the UI test runner cannot load ad-hoc bundles with it
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Info.plist  # only what cannot be generated: the Services menu entries
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_CFBundleDisplayName: Leaf
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity

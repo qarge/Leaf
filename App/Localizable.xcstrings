@@ -240,6 +240,16 @@
         }
       }
     },
+    "Add Clipboard to Inbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить буфер во Входящие"
+          }
+        }
+      }
+    },
     "Add Font File…": {
       "localizations": {
         "ru": {
@@ -266,6 +276,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавить ссылку"
+          }
+        }
+      }
+    },
+    "Add the clipboard to the Inbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить буфер обмена во Входящие"
           }
         }
       }
@@ -1140,6 +1160,16 @@
         }
       }
     },
+    "Inbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Входящие"
+          }
+        }
+      }
+    },
     "Indent a list item": {
       "localizations": {
         "ru": {
@@ -1660,12 +1690,32 @@
         }
       }
     },
+    "New Note from Clipboard": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заметка из буфера"
+          }
+        }
+      }
+    },
     "New note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "New note from the clipboard": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заметка из буфера обмена"
           }
         }
       }

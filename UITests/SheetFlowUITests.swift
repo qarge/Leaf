@@ -344,6 +344,42 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Quick capture: the clipboard becomes a new note, and twice goes to the end of the Inbox, each time under the
+    /// date, without touching what is there.
+    @MainActor
+    func testTheClipboardBecomesANoteAndGoesToTheInbox() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Earlier note")
+
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("Captured idea\nwith a second line", forType: .string)
+        chooseFromStatusMenu("newNoteFromClipboard", in: app)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "Captured idea\nwith a second line" },
+            "a new note holds the clipboard: \(String(describing: editor.value))")
+
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("first thing", forType: .string)
+        chooseFromStatusMenu("appendToInbox", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("first thing") == true })
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("second thing", forType: .string)
+        chooseFromStatusMenu("appendToInbox", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("second thing") == true })
+
+        let inbox = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(inbox.hasPrefix("# Inbox\n\n*"), inbox)
+        XCTAssertEqual(inbox.components(separatedBy: "\n\n*").count, 3, "two dated entries: \(inbox)")
+        XCTAssertTrue(inbox.range(of: "first thing")!.lowerBound < inbox.range(of: "second thing")!.lowerBound)
+
+        chooseFromStatusMenu("gallery", in: app)
+        XCTAssertTrue(waitUntil { self.noteNames().contains("Inbox.md") }, "files: \(noteNames())")
+        XCTAssertTrue(noteNames().contains("Captured idea.md"))
+        XCTAssertTrue(noteNames().contains("Earlier note.md"), "the note written before stays")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

@@ -70,9 +70,10 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 
 ### Stage 4 and later
 - [x] Backups into a folder you choose, once a day, and a restore that loses nothing
-- Clipboard-to-note and append-to-inbox shortcuts, slide-from-edge and centered window modes
+- [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
+- Slide-from-edge and centered window modes
 - Folders, color labels, navigation history, multiple sheet windows, filters
-- macOS Services, Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight
+- Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight
 - Import from Bear and Apple Notes
 - Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes, daily notes and templates
 - Focus and typewriter modes, LaTeX math, Mermaid diagrams

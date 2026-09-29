@@ -18,6 +18,10 @@ extension KeyboardShortcuts.Name {
     /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
     static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
     static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
+    /// A new note holding the clipboard.
+    static let newNoteFromClipboard = Self("newNoteFromClipboard", initial: .init(.v, modifiers: [.control, .option]))
+    /// The clipboard added to the end of the Inbox note, under the date.
+    static let appendToInbox = Self("appendToInbox", initial: .init(.i, modifiers: [.control, .option]))
     /// Fills the screen's working area, and restores the previous size on the next press.
     static let maximizeSheet = Self("maximizeSheet", initial: .init(.m, modifiers: [.control, .option]))
 
@@ -50,6 +54,7 @@ extension KeyboardShortcuts.Name {
 
     static let global: [(name: Self, title: LocalizedStringResource)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
+        (.newNoteFromClipboard, "New note from the clipboard"), (.appendToInbox, "Add the clipboard to the Inbox"),
         (.maximizeSheet, "Maximize the sheet"),
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
@@ -115,6 +120,8 @@ enum Preferences {
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
     static let outlineColor = "outlineColor"
+    /// The id of the note Add to Inbox writes to.
+    static let inboxNoteID = "inboxNoteID"
     /// Where backups go (ADR-0013); empty until the owner chooses a folder.
     static let backupFolderPath = "backupFolderPath"
 
@@ -257,6 +264,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
         KeyboardShortcuts.onKeyDown(for: .gallery) { [weak self] in self?.showGallery() }
+        KeyboardShortcuts.onKeyDown(for: .newNoteFromClipboard) { [weak self] in self?.newNoteFromClipboard() }
+        KeyboardShortcuts.onKeyDown(for: .appendToInbox) { [weak self] in self?.appendClipboardToInbox() }
+        // The Services menu entries of Config/Info.plist land here.
+        NSApp.servicesProvider = self
+        NSUpdateDynamicServices()
         KeyboardShortcuts.onKeyDown(for: .maximizeSheet) { [weak self] in self?.sheet.toggleMaximize() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
@@ -337,6 +349,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.newNote() }
     }
 
+    @objc private func newNoteFromClipboard() {
+        sheet.captureNewNote(from: .general)
+    }
+
+    @objc private func appendClipboardToInbox() {
+        sheet.captureToInbox(from: .general)
+    }
+
+    /// The New Leaf Note service: the text selected in any app becomes a new note.
+    @objc func newNoteFromSelection(
+        _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        sheet.captureNewNote(from: pasteboard)
+    }
+
+    /// The Add to Leaf Inbox service: the text selected in any app goes to the end of the Inbox note.
+    @objc func appendSelectionToInbox(
+        _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        sheet.captureToInbox(from: pasteboard)
+    }
+
     @objc private func showGallery() {
         Task { await sheet.toggleGallery() }
     }
@@ -413,6 +447,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ),
             (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
             (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+            (
+                String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
+                .newNoteFromClipboard, "newNoteFromClipboard"
+            ),
+            (
+                String(localized: "Add Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
+                .appendToInbox, "appendToInbox"
+            ),
         ] {
             let entry = add(title, symbol, action, name, to: menu)
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
@@ -539,6 +581,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ] {
             add(title, symbol, action, name, to: fileMenu)
         }
+        fileMenu.addItem(.separator())
+        add(
+            String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
+            .newNoteFromClipboard, to: fileMenu)
+        add(
+            String(localized: "Add Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
+            .appendToInbox, to: fileMenu)
+        fileMenu.addItem(.separator())
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))

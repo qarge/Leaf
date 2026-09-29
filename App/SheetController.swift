@@ -796,19 +796,95 @@ final class SheetController: NSObject, NSWindowDelegate {
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
-    /// holds nothing anyone wrote; an untouched new note is simply reused.
-    func newNote() async {
-        guard let store, let current = note else { return }
+    /// holds nothing anyone wrote; an untouched new note is simply reused. Answers whether an empty note is in view.
+    @discardableResult
+    func newNote() async -> Bool {
+        guard let store, let current = note else { return false }
         let untouched =
             editor.text.allSatisfy(\.isWhitespace) && !FileManager.default.fileExists(atPath: current.url.path)
-        guard !untouched else { return show() }
+        guard !untouched else {
+            present(.editor)
+            return true
+        }
         await flush(renaming: true)
-        guard !hasUnsavedChanges else { return show() }  // saving failed: keep the text in view
+        guard !hasUnsavedChanges else {  // saving failed: keep the text in view
+            show()
+            return false
+        }
         do {
             await switchTo(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            return true
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
+            return false
         }
+    }
+
+    // MARK: Quick capture
+
+    /// A new note holding what `pasteboard` holds: text, or a picture (New Note from Clipboard, the New Leaf Note
+    /// service). A pasteboard lent by a service is only valid during the call, so its contents are copied at once.
+    func captureNewNote(from pasteboard: NSPasteboard) {
+        guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
+        let copy = Self.snapshot(of: pasteboard)
+        Task {
+            defer { copy.releaseGlobally() }
+            guard await newNote(), editor.text.allSatisfy(\.isWhitespace) else { return }
+            editor.paste(from: copy)
+        }
+    }
+
+    /// Adds what `pasteboard` holds to the end of the Inbox note, under the date and time, and shows it (Add to
+    /// Inbox, the Add to Leaf Inbox service). The Inbox is found by its id, so renaming it keeps it the Inbox; one
+    /// that was deleted or archived is started anew. The text goes in through the editor like typing, so it is
+    /// saved, journaled and merged like any edit.
+    func captureToInbox(from pasteboard: NSPasteboard) {
+        guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
+        let copy = Self.snapshot(of: pasteboard)
+        Task {
+            defer { copy.releaseGlobally() }
+            guard await openInbox() else { return }
+            editor.appendBlock("*\(Date().formatted(date: .abbreviated, time: .shortened))*\n")
+            editor.paste(from: copy)
+        }
+    }
+
+    /// Shows the Inbox note, starting it when there is none. Answers whether it is the note in view.
+    private func openInbox() async -> Bool {
+        guard let store else { return false }
+        let saved = Preferences.store.string(forKey: Preferences.inboxNoteID).flatMap(UUID.init(uuidString:))
+        if let saved, let url = await store.url(forNoteID: saved) {
+            await open(url)
+            return note?.id == saved && mode == .editor
+        }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, self.store === store else { return false }
+        do {
+            var inbox = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            inbox.body = "# \(String(localized: "Inbox"))\n"
+            Preferences.store.set(inbox.id.uuidString, forKey: Preferences.inboxNoteID)
+            await switchTo(inbox, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
+            autosaver.noteChanged()  // written by Leaf, not typed, so nothing else marks it unsaved
+            return note?.id == inbox.id
+        } catch {
+            reportError(String(localized: "Leaf could not create the note"), error)
+            return false
+        }
+    }
+
+    /// A private copy of every item on `pasteboard`, in every type it offers.
+    private static func snapshot(of pasteboard: NSPasteboard) -> NSPasteboard {
+        let copy = NSPasteboard(name: NSPasteboard.Name("io.github.qarge.Leaf.capture-\(UUID().uuidString)"))
+        copy.clearContents()
+        copy.writeObjects(
+            (pasteboard.pasteboardItems ?? []).map { item in
+                let duplicate = NSPasteboardItem()
+                for type in item.types {
+                    if let data = item.data(forType: type) { duplicate.setData(data, forType: type) }
+                }
+                return duplicate
+            })
+        return copy
     }
 
     /// Opens a note from the gallery.

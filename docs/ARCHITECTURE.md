@@ -196,6 +196,11 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
 - Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
+### Quick capture
+- ⌃⌥V (New Note from Clipboard) and ⌃⌥I (Add Clipboard to Inbox) are global shortcuts; the Services menu offers the same for selected text (`NSServices` in `Config/Info.plist`, names in `App/Services/*.lproj/ServicesMenu.strings`, `AppDelegate` is the services provider).
+- `SheetController.captureNewNote(from:)` and `captureToInbox(from:)` copy the pasteboard at once (a service's pasteboard is only valid during the call), then work through the editor like typing: a new note gets a paste; the Inbox gets `MarkdownEditor.appendBlock` with the date and a paste at the end. Saving, the journal and merging are the same as for any edit, and pictures take the paste path (`Attachments.reserve`).
+- The Inbox is the note whose id is `inboxNoteID` in `Preferences.store`, so renaming it keeps it; when that note is gone from the notes folder (deleted, archived) a new `# Inbox` note is started.
+
 ### Backups (ADR-0013)
 - `Backups` in LeafCore. A backup is a plain folder `Leaf Backup YYYY-MM-DD HH.mm.ss` in the folder chosen in Settings (`backupFolderPath`): `Notes/` (the notes folder without hidden files and the trash), `Archive/` (only when the archive lies outside the notes folder) and `Backup.json` (date, reason, note count). Files are read under coordination and copied with `copyItem` (a clone on APFS). It is written as a hidden `.partial` folder and renamed when complete; the 30 newest are kept, and only folders with Leaf's manifest are ever deleted. A backups folder inside the notes folder or the archive is refused.
 - `BackupModel` (App) makes the daily backup when the newest is a day old: when a notes folder opens and every 30 minutes. `SheetController` saves the note being written first.

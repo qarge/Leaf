@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Quick capture from anywhere: ⌃⌥V makes a new note of what is on the clipboard (text or a picture), and ⌃⌥I adds it to the end of an Inbox note under the date and time. Both are in the menu bar icon's menu and File, and can be changed in Settings. Services → New Leaf Note and Add to Leaf Inbox do the same with text selected in any app.
 - Edit → Copy Code Block (⌃⌘C) copies the code block the caret is in, as its Copy button does; VoiceOver offers it among the text's actions too.
 - With keyboard navigation on (System Settings → Keyboard), Tab reaches the segmented choices in Settings and the arrow keys change them. VoiceOver reads shortcuts by their key names ("Command Slash") instead of symbols.
 - Backups: choose a folder in Settings → Backups, and Leaf copies every note there once a day while it runs (Back Up Now makes one at once); the 30 newest are kept. Each backup is a plain folder of Markdown files you can open in Finder. Restore… brings notes back from a backup without losing anything: Leaf first backs up the notes as they are, brings back notes that went missing, gives a changed note its backed-up text and puts the newer text in the trash, and leaves notes written since alone.

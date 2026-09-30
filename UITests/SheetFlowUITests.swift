@@ -231,8 +231,7 @@ final class SheetFlowUITests: XCTestCase {
         let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
         XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
         georgia.click()
-        XCTAssertTrue(
-            app.staticTexts["Writing in Georgia."].waitForExistence(timeout: 5), "Settings names the chosen family")
+        XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
 
         search.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitUntil { !app.buttons["closeFontsButton"].exists }, "Esc closes the chooser")
@@ -241,7 +240,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
-    func testOutlineColorIsChosenInSettings() {
+    func testAccentColorIsChosenInSettings() {
         let app = launchLeaf()
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
@@ -469,6 +468,9 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeText("Inside")
         chooseFromStatusMenu("gallery", in: app)
         XCTAssertTrue(waitUntil { exists("Work/Inside.md") }, "a note started from a notebook is written there")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "the gallery comes back to the notebook the note is in")
+        app.buttons["sourceButton"].click()
+        app.buttons["All Notes"].click()
         XCTAssertTrue(waitUntil { tiles.count == 3 }, "All Notes shows the notebook's notes too")
 
         // A colour label, and the filter.
@@ -513,6 +515,18 @@ final class SheetFlowUITests: XCTestCase {
             "⌘[ goes back: \(String(describing: editor.value))")
         editor.typeKey("]", modifierFlags: .command)
         XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true }, "⌘] goes forward")
+
+        // Renaming the notebook from its row in the menu.
+        chooseFromStatusMenu("gallery", in: app)
+        app.buttons["sourceButton"].click()
+        app.buttons["renameNotebookButton"].click()
+        let rename = app.textFields["notebookRenameField"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the pencil turns the row into a field")
+        rename.typeKey("a", modifierFlags: .command)
+        rename.typeText("Projects\r")
+        XCTAssertTrue(
+            waitUntil { exists("Projects/Inside.md") && exists("Projects/Plan B.md") && !exists("Work") },
+            "the notebook is renamed with its notes")
         app.terminate()
     }
 

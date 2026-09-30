@@ -41,8 +41,6 @@ struct SettingsView: View {
     @AppStorage(Preferences.typewriterMode, store: Preferences.store) private var typewriterMode = false
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
-    @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
-        .rawValue
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -52,6 +50,8 @@ struct SettingsView: View {
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
     @State private var importer = ImportModel()
+    /// The menu of what the main shortcut opens is showing, over the cards below it.
+    @State private var openingMenuOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -65,7 +65,7 @@ struct SettingsView: View {
             ScrollView {
                 // Lazy: only the cards in view are built, so Settings open at once.
                 LazyVStack(spacing: 12) {
-                    shortcuts
+                    shortcuts.zIndex(openingMenuOpen ? 1 : 0)
                     card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
                         row("Theme") {
                             GlassSegments(
@@ -78,9 +78,10 @@ struct SettingsView: View {
                                     .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
                                 ])
                         }
-                        row("Outline color", detail: "Marks the chosen note in the gallery, in tiles and in the list.")
-                        {
-                            GradientSwatches(selection: $outlineColor)
+                        row(
+                            "Accent color", detail: "Buttons, switches and sliders, and the outline of the chosen note."
+                        ) {
+                            GradientSwatches()
                         }
                         row("Transparency", detail: "How much of what is behind the sheet shows through.") {
                             GlassSlider(value: $transparency, label: "Transparency").frame(width: 150)
@@ -96,18 +97,7 @@ struct SettingsView: View {
                     }
                     card("Writing", icon: "textformat", colors: [.orange, .red]) {
                         row("Font") {
-                            GlassSegments(
-                                selection: $editorFont,
-                                segments: [
-                                    .init(value: EditorFont.system.rawValue, label: "Default"),
-                                    .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
-                                    .init(value: EditorFont.serif.rawValue, label: "Serif"),
-                                    .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
-                                ])
-                        }
-                        row("Other fonts", detail: otherFontDetail) {
-                            GlassTextButton(title: "Choose…") { fontChooser = FontChooserModel() }
-                                .accessibilityIdentifier("otherFontsButton")
+                            GlassSegments(selection: $editorFont, segments: fontChoices)
                         }
                         row("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
@@ -366,9 +356,19 @@ struct SettingsView: View {
         backups.backUpIfDue()
     }
 
-    private var otherFontDetail: LocalizedStringKey {
-        if case .family(let name) = EditorFont(rawValue: editorFont) { return "Writing in \(name)." }
-        return "Any font on this Mac, one Apple offers to download, or a font file you add."
+    /// The four faces every Mac has, then Choose…, which opens the font chooser and, once a family is chosen, shows
+    /// its name, selected.
+    private var fontChoices: [GlassSegments<String>.Segment] {
+        let family: String? = if case .family(let name) = EditorFont(rawValue: editorFont) { name } else { nil }
+        return [
+            .init(value: EditorFont.system.rawValue, label: "Default"),
+            .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
+            .init(value: EditorFont.serif.rawValue, label: "Serif"),
+            .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
+            .init(
+                value: family == nil ? "choose" : editorFont, label: "Choose…", verbatim: family,
+                action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
+        ]
     }
 
     // MARK: Shortcuts
@@ -382,17 +382,12 @@ struct SettingsView: View {
                 name: .toggleSheet, title: "Show or hide the sheet", keys: KeyboardShortcuts.Name.toggleSheet.label,
                 issues: KeyboardShortcuts.Name.toggleSheet.issues()
             ) { shortcutsChanged += 1 }
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("The main shortcut opens")
-                    Text("What shows when the sheet appears.").font(.leafCaption).foregroundStyle(Look.muted)
-                }
-                // Side by side where they fit, one under another in a narrow sheet.
-                ViewThatFits(in: .horizontal) {
-                    GlassSegments(selection: $opening, segments: openingChoices, showsLabels: true)
-                    GlassSegments(selection: $opening, segments: openingChoices, showsLabels: true, axis: .vertical)
-                }
+            row("The main shortcut opens", detail: "What shows when the sheet appears.") {
+                ChoiceDropdown(
+                    label: "The main shortcut opens", choices: openingChoices, selection: $opening,
+                    isOpen: $openingMenuOpen)
             }
+            .zIndex(1)  // its menu drops over the button below
             HStack {
                 Spacer()
                 GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
@@ -401,13 +396,13 @@ struct SettingsView: View {
         }
     }
 
-    private var openingChoices: [GlassSegments<String>.Segment] {
+    private var openingChoices: [ChoiceMenu<String>.Choice] {
         [
-            .init(value: SheetOpening.lastPlace.rawValue, systemImage: "bookmark", label: "Where you left off"),
-            .init(value: SheetOpening.lastNote.rawValue, systemImage: "note.text", label: "The last note"),
-            .init(value: SheetOpening.gallery.rawValue, systemImage: "square.grid.2x2", label: "All notes"),
-            .init(value: SheetOpening.newNote.rawValue, systemImage: "square.and.pencil", label: "A new note"),
-            .init(value: SheetOpening.search.rawValue, systemImage: "magnifyingglass", label: "Search"),
+            .init(value: SheetOpening.lastPlace.rawValue, label: "Where you left off", systemImage: "bookmark"),
+            .init(value: SheetOpening.lastNote.rawValue, label: "The last note", systemImage: "note.text"),
+            .init(value: SheetOpening.gallery.rawValue, label: "All notes", systemImage: "square.grid.2x2"),
+            .init(value: SheetOpening.newNote.rawValue, label: "A new note", systemImage: "square.and.pencil"),
+            .init(value: SheetOpening.search.rawValue, label: "Search", systemImage: "magnifyingglass"),
         ]
     }
 

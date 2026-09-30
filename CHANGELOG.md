@@ -9,16 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The trash keeps a notebook's notes together as a stack. Open it to put back all of its notes or the ones you check, into the notebook (made again if it was deleted) or into All Notes, or to delete them for good; its menu restores the whole notebook. A note deleted on its own from a notebook joins that notebook's stack too.
-- Restore All in the trash puts every note back where it came from.
+- Restore All in the trash puts every note back where it came from, after asking.
+- Settings → Appearance → Accent color (was Outline color) colours the whole sheet: switches, sliders, the chosen segment, checks, the main buttons and the outline of the chosen note.
+- Back from a note opened in a notebook, or in the archive, returns there instead of to All Notes. A search still looks through all the notes.
 - Deleting a notebook asks whether only the notebook goes, its notes moving to All Notes (chosen at first), or its notes go to the trash with it.
 
 ### Changed
 - Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
-- What the main shortcut opens is chosen from buttons with an icon and a name, one under another in a narrow sheet. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
-- Gallery tiles are squares of one size; a wider or narrower sheet fits more or fewer of them in a row.
+- What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
+- Gallery tiles are squares of one size, laid out from the top left; a wider sheet adds a column once there is room for it.
+- The main buttons (Restore, Create…) are raised in the accent colour, like the red ones; neither glows under the pointer.
+- A stack opened from the trash is plainer: its name and a close button, Select All at the top of its notes, where to put them back as two segments (Its notebook, All Notes), Delete Forever… and Restore N Notes.
+- Choose… sits inside the font control, after Default, Rounded, Serif and Mono; once a family is chosen, that segment shows its name.
+- A colour filter in the gallery no longer bounces its button: the notes it hides fade and shrink away, and the others glide into place.
 - Red buttons such as Delete are shaded in red rather than grey, so they stay clean red and clearly press in.
 - The menu of the leaf in the menu bar is shorter, with an icon beside each item and plainer names: Open Leaf, New Note, Gallery, Today, Note from Clipboard, Clipboard to Inbox, Settings…, Quit. File → Show All Notes is now Gallery.
-- The gallery's Show button is a long capsule right of the filter button, with the icon and name of the place in view; its menu drops straight down from it with every place, New Notebook…, and for a notebook Rename Notebook…, Show in Finder and Delete Notebook… (its notes go to the trash).
+- The gallery's Show button is a long capsule right of the filter button, with the icon and name of the place in view; its menu drops straight down from it with every place and New Notebook…. A notebook's pencil, at the right of its row, turns the row into a field for a new name (Return renames, Esc keeps the name) with a small red bin that deletes the notebook after asking.
 - Import lists the notes it found, by folder, and brings in only the ones checked. The result shows in a coloured capsule that fades away, with the right plural ("1 note imported into “Apple Notes”").
 - Pasting or dropping a large picture no longer holds up typing: its link is in the note at once, and the picture is read, converted and saved in the background, then shown.
 - Scrolling is Leaf's own everywhere in the sheet: a swipe glides on as usual, but at either end it stops dead, as if it hit a wall, instead of stretching past the end and springing back. The doubled, jerking text some swipes caused is gone with it.
@@ -43,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- In a note's own window, the title and its two buttons sat low, over the first lines of the text; they are back in the strip above it.
+- The line above New Notebook… in the places menu spans the menu when a long notebook name widens it.
+- A notebook renamed or deleted from the menu while another place is in view leaves that place in view.
 - A notebook can be renamed by letter case alone, "Work" to "work"; the new name used to be ignored.
 - Settings open at once, also the first time after launch, and resizing the sheet over Settings, the shortcuts or the gallery no longer stutters.
 - Right-clicking a note near the right edge of the gallery no longer shifts the whole gallery sideways (with a white strip for a moment) and leaves the toolbar menus opening in the wrong place; the note menu opens to the left of the pointer there, and above it near the bottom.

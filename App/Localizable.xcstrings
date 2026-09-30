@@ -312,6 +312,16 @@
         }
       }
     },
+    "Accent color": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цвет акцента"
+          }
+        }
+      }
+    },
     "Add Clipboard to Inbox": {
       "localizations": {
         "ru": {
@@ -472,16 +482,6 @@
         }
       }
     },
-    "Any font on this Mac, one Apple offers to download, or a font file you add.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Любой шрифт с этого Mac, шрифт, который предлагает скачать Apple, или ваш файл шрифта."
-          }
-        }
-      }
-    },
     "Anywhere": {
       "localizations": {
         "ru": {
@@ -628,6 +628,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Возвращает заметки из копии. Ничего не теряется: более новый текст уходит в корзину."
+          }
+        }
+      }
+    },
+    "Buttons, switches and sliders, and the outline of the chosen note.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопки, переключатели и ползунки, а также обводка выбранной заметки."
           }
         }
       }
@@ -1090,6 +1100,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачивается, когда вы его выбираете."
+          }
+        }
+      }
+    },
+    "Each note goes back to All Notes, and a notebook's notes into their notebook.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждая заметка вернётся во «Все заметки», а заметки блокнота — в свой блокнот."
           }
         }
       }
@@ -1646,32 +1666,22 @@
         }
       }
     },
-    "Into All Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Во «Все заметки»"
-          }
-        }
-      }
-    },
-    "Into “%@”": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В «%@»"
-          }
-        }
-      }
-    },
     "Italic": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Курсив"
+          }
+        }
+      }
+    },
+    "Its notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свой блокнот"
           }
         }
       }
@@ -2146,16 +2156,6 @@
         }
       }
     },
-    "Marks the chosen note in the gallery, in tiles and in the list.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выделяет выбранную заметку в галерее — и в плитках, и в списке."
-          }
-        }
-      }
-    },
     "Maximize the sheet": {
       "localizations": {
         "ru": {
@@ -2486,6 +2486,16 @@
         }
       }
     },
+    "Notebook name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название блокнота"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "ru": {
@@ -2676,16 +2686,6 @@
         }
       }
     },
-    "Other fonts": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Другие шрифты"
-          }
-        }
-      }
-    },
     "Outdent a list item": {
       "localizations": {
         "ru": {
@@ -2702,16 +2702,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Структура"
-          }
-        }
-      }
-    },
-    "Outline color": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цвет обводки"
           }
         }
       }
@@ -2846,6 +2836,16 @@
         }
       }
     },
+    "Put everything in the trash back?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть всё из корзины?"
+          }
+        }
+      }
+    },
     "Put them back": {
       "localizations": {
         "ru": {
@@ -2942,26 +2942,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переименовать"
-          }
-        }
-      }
-    },
-    "Rename Notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переименовать блокнот"
-          }
-        }
-      }
-    },
-    "Rename Notebook…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переименовать блокнот…"
           }
         }
       }
@@ -4124,16 +4104,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Письмо"
-          }
-        }
-      }
-    },
-    "Writing in %@.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выбран шрифт %@."
           }
         }
       }

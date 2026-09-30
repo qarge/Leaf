@@ -76,7 +76,6 @@ struct StackCard: View {
         let stack = choice.stack
         let notes = stack.notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         let chosen = notes.filter { choice.chosen.contains($0.url) }
-        let everything = chosen.count == notes.count
         ZStack {
             Color.black.opacity(0.18)
                 .contentShape(Rectangle())
@@ -84,35 +83,38 @@ struct StackCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
                     IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
-                        Text("\(notes.count) notes").font(.leafCaption).foregroundStyle(Look.muted)
-                    }
+                    Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
                     Spacer()
-                    GlassTextButton(title: everything ? "Select None" : "Select All") {
-                        model.stackChoice?.chosen = everything ? [] : Set(notes.map(\.url))
-                    }
+                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
                 }
-                // A short list as it is; a long one scrolls.
-                Group {
+                VStack(alignment: .leading, spacing: 1) {
+                    RoundCheck(
+                        title: Text("Select All"),
+                        state: chosen.count == notes.count ? .all : chosen.isEmpty ? .none : .some
+                    ) {
+                        model.stackChoice?.chosen = chosen.count == notes.count ? [] : Set(notes.map(\.url))
+                    }
+                    Divider().padding(.horizontal, 8)
+                    // A short list as it is; a long one scrolls.
                     if notes.count <= 8 {
                         list(notes)
                     } else {
                         ScrollView { list(notes) }.frame(height: 240)
                     }
                 }
+                .padding(4)
                 .softInset(in: RoundedRectangle(cornerRadius: 12))
-                Text("Put them back").font(.leafBody.weight(.semibold))
-                VStack(alignment: .leading, spacing: 2) {
-                    RoundCheck(
-                        title: Text("Into “\(stack.stack.name)”"), icon: "folder",
-                        state: choice.intoNotebook ? .all : .none
-                    ) { model.stackChoice?.intoNotebook = true }
-                    .accessibilityIdentifier("intoNotebookChoice")
-                    RoundCheck(
-                        title: Text("Into All Notes"), icon: "tray.full", state: choice.intoNotebook ? .none : .all
-                    ) { model.stackChoice?.intoNotebook = false }
-                    .accessibilityIdentifier("intoAllNotesChoice")
+                HStack(spacing: 10) {
+                    Text("Put them back")
+                    Spacer()
+                    GlassSegments(
+                        selection: Binding(
+                            get: { choice.intoNotebook }, set: { model.stackChoice?.intoNotebook = $0 }),
+                        segments: [
+                            .init(value: true, systemImage: "folder", label: "Its notebook"),
+                            .init(value: false, systemImage: "tray.full", label: "All Notes"),
+                        ],
+                        showsLabels: true)
                 }
                 HStack(spacing: 10) {
                     GlassTextButton(title: "Delete Forever…", role: .destructive) {
@@ -120,7 +122,6 @@ struct StackCard: View {
                     }
                     .disabled(chosen.isEmpty)
                     Spacer()
-                    GlassTextButton(title: "Cancel", action: close)
                     GlassTextButton(title: "Restore \(chosen.count) Notes", prominent: true) {
                         close()
                         model.onRestoreNotes(chosen, choice.intoNotebook)
@@ -153,7 +154,6 @@ struct StackCard: View {
                 }
             }
         }
-        .padding(4)
     }
 
     private func close() { model.stackChoice = nil }

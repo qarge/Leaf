@@ -234,7 +234,7 @@ struct FontChooser: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Look.teal)
+                        .foregroundStyle(Look.accent)
                         .opacity(chosen == family ? 1 : 0)
                     Text(verbatim: family)
                         .font(source == .downloadable ? .leafBody : model.preview(family))

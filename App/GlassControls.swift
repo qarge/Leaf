@@ -8,8 +8,10 @@ import SwiftUI
 enum Look {
     static let mint = Color(red: 0.16, green: 0.80, blue: 0.56)
     static let teal = Color(red: 0.05, green: 0.60, blue: 0.86)
-    /// Mint to teal: selections, the slider track, the leaf mark.
-    static let brand = LinearGradient(colors: [mint, teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// The accent picked in Settings (mint to teal at first): selections, switches, the slider track, the leaf mark.
+    static var brand: LinearGradient { Accent.shared.choice.gradient }
+    /// The accent as one colour, its deeper end: checks, chosen icons, found words.
+    static var accent: Color { Accent.shared.choice.colors[1] }
     /// Text tones. The system's secondary and tertiary read washed out on glass, so these are stronger.
     static let muted = Color.primary.opacity(0.68)
     static let faint = Color.primary.opacity(0.5)
@@ -100,7 +102,21 @@ struct ColorLabelRow: View {
     }
 }
 
-/// The ready-made gradients for the outline of the chosen note in the gallery, picked in Settings.
+/// The accent colour picked in Settings. Every view that draws it reads `choice`, so a change redraws them all.
+@Observable
+final class Accent {
+    static let shared = Accent()
+
+    var choice: OutlineColor {
+        didSet { Preferences.store.set(choice.rawValue, forKey: Preferences.outlineColor) }
+    }
+
+    private init() {
+        choice = OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "") ?? .mint
+    }
+}
+
+/// The ready-made accent gradients: the outline of the chosen note in the gallery, and the coloured controls.
 enum OutlineColor: String, CaseIterable {
     case mint
     case ocean
@@ -124,7 +140,13 @@ enum OutlineColor: String, CaseIterable {
         }
     }
 
-    private var colors: [Color] {
+    /// A prominent button in this colour: lit from the top, shaded in a deeper tone of it.
+    var paint: (top: Color, bottom: Color, shade: Color) {
+        (colors[0], colors[1], colors[1].mix(with: .black, by: 0.55))
+    }
+
+    /// Two colours, the lighter first.
+    var colors: [Color] {
         switch self {
         case .mint: [Look.mint, Look.teal]
         case .ocean: [Color(red: 0.2, green: 0.78, blue: 0.96), Color(red: 0.36, green: 0.34, blue: 0.95)]
@@ -138,14 +160,12 @@ enum OutlineColor: String, CaseIterable {
 
 /// Round gradient swatches, one of which is chosen: raised like the other soft buttons, the chosen one ringed.
 struct GradientSwatches: View {
-    @Binding var selection: String
-
     var body: some View {
         HStack(spacing: 8) {
             ForEach(OutlineColor.allCases, id: \.self) { color in
-                let chosen = color.rawValue == selection
+                let chosen = color == Accent.shared.choice
                 Button {
-                    selection = color.rawValue
+                    Accent.shared.choice = color
                 } label: {
                     Circle()
                         .fill(color.gradient)
@@ -249,16 +269,12 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     var raised = true
     var isActive = false
-    /// The label already has a colour behind it (a filled capsule), so the feedback is drawn over it.
-    var tinted = false
-    /// A coloured raised surface in place of the matte one, e.g. red for Delete, with its own colour for the
-    /// shadows. It lifts and presses in like the others.
+    /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
+    /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
     var paint: (top: Color, bottom: Color, shade: Color)?
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(
-            configuration: configuration, shape: shape, raised: raised, isActive: isActive, tinted: tinted,
-            paint: paint)
+        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive, paint: paint)
     }
 
     private struct Surface: View {
@@ -266,7 +282,6 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let shape: S
         let raised: Bool
         let isActive: Bool
-        let tinted: Bool
         let paint: (top: Color, bottom: Color, shade: Color)?
         @State private var hovering = false
 
@@ -294,14 +309,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                         shape.fill(Color.primary.opacity(0.06))
                     }
                 }
-                .overlay {
-                    if tinted, down {
-                        shape.fill(.black.opacity(0.22))
-                    } else if tinted, hovering {
-                        shape.fill(.white.opacity(0.16))
-                    }
-                }
-                .brightness(hovering && !down ? 0.012 : 0)
+                .brightness(hovering && !down && paint == nil ? 0.012 : 0)
                 .animation(.easeOut(duration: 0.13), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
                 .onHover { hovering = $0 }
@@ -318,7 +326,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                         .shadow(.inner(color: .white.opacity(0.22), radius: 1, x: 0, y: -1)))
             } else {
                 shape.fill(LinearGradient(colors: [paint.top, paint.bottom], startPoint: .top, endPoint: .bottom))
-                    .shadow(color: paint.shade.opacity(hovering ? 0.45 : 0.35), radius: hovering ? 5 : 3, y: 2)
+                    .shadow(color: paint.shade.opacity(0.35), radius: 3, y: 2)
                     .overlay(
                         shape.strokeBorder(
                             LinearGradient(
@@ -394,33 +402,32 @@ struct GlassIconButton: View {
     }
 }
 
-/// A capsule button with a text label, for actions such as "Choose…" or "Next".
+/// A capsule button with a text label, for actions such as "Choose…" or "Next". Prominent, it is raised in the
+/// accent colour; destructive, in red.
 struct GlassTextButton: View {
     let title: LocalizedStringKey
     var prominent = false
     var role: ButtonRole?
     let action: () -> Void
 
-    private var filled: Bool { prominent || role == .destructive }
+    private var paint: (top: Color, bottom: Color, shade: Color)? {
+        if role == .destructive { return (Look.dangerTop, Look.dangerBottom, Look.dangerShade) }
+        return prominent ? Accent.shared.choice.paint : nil
+    }
 
     var body: some View {
+        let paint = paint
         Button(action: action) {
             Text(title)
                 .font(.leafBody.weight(.semibold))
-                .foregroundStyle(filled ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(paint != nil ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                // White on the light end of a yellow accent needs a little shade to read.
+                .shadow(color: paint.map { $0.shade.opacity(0.35) } ?? .clear, radius: 0.5, y: 0.5)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background {
-                    // A destructive button gets its red from the button style, raised like every other one.
-                    if prominent, role != .destructive { Capsule().fill(Look.brand) }
-                }
                 .contentShape(Capsule())
         }
-        .buttonStyle(
-            SoftButtonStyle(
-                shape: Capsule(), raised: !prominent || role == .destructive, tinted: prominent && role != .destructive,
-                paint: role == .destructive ? (Look.dangerTop, Look.dangerBottom, Look.dangerShade) : nil)
-        )
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), paint: paint))
         .pointerStyle(.default)
     }
 }
@@ -707,6 +714,14 @@ struct GlassSegments<Value: Hashable>: View {
         /// An SF Symbol, or nil to show the label itself.
         var systemImage: String?
         let label: LocalizedStringKey
+        /// A name that is not translated, such as a font's; `label` is then ignored.
+        var verbatim: String?
+        /// A segment that opens something, such as Choose…, instead of being chosen by a click or a drag. It shows as
+        /// selected while `value` is the selection.
+        var action: (() -> Void)?
+        var identifier: String?
+
+        var text: Text { verbatim.map { Text(verbatim: $0) } ?? Text(label) }
     }
 
     @Binding var selection: Value
@@ -731,14 +746,14 @@ struct GlassSegments<Value: Hashable>: View {
                     if let systemImage = segment.systemImage, showsLabels {
                         HStack(spacing: 6) {
                             Image(systemName: systemImage).frame(width: 18)
-                            Text(segment.label)
+                            segment.text
                         }
                         .padding(.leading, 8)
                         .padding(.trailing, 12)
                     } else if let systemImage = segment.systemImage {
                         Image(systemName: systemImage).frame(width: 28)
                     } else {
-                        Text(segment.label).padding(.horizontal, 11)
+                        segment.text.lineLimit(1).padding(.horizontal, 11)
                     }
                 }
                 .font(.system(size: 12.5, weight: .semibold))
@@ -760,9 +775,10 @@ struct GlassSegments<Value: Hashable>: View {
                     frames[index] = frame
                 }
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityLabel(Text(segment.label))
-                .accessibilityAction { selection = segment.value }
-                .help(Text(segment.label))
+                .accessibilityLabel(segment.text)
+                .accessibilityIdentifier(segment.identifier ?? "")
+                .accessibilityAction { choose(segment) }
+                .help(segment.text)
             }
         }
         .padding(3)
@@ -770,7 +786,7 @@ struct GlassSegments<Value: Hashable>: View {
         .softInset(in: RoundedRectangle(cornerRadius: 17))
         .overlay {
             if focused {
-                RoundedRectangle(cornerRadius: 20).strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 2.5)
+                RoundedRectangle(cornerRadius: 20).strokeBorder(Look.accent.opacity(0.75), lineWidth: 2.5)
                     .padding(-3)
             }
         }
@@ -786,9 +802,14 @@ struct GlassSegments<Value: Hashable>: View {
                 .onChanged { drag in
                     guard let index = segmentIndex(at: drag.location) else { return }
                     hovered = segments[index].value
-                    if selection != segments[index].value { selection = segments[index].value }
+                    if segments[index].action == nil, selection != segments[index].value {
+                        selection = segments[index].value
+                    }
                 }
-                .onEnded { _ in hovered = nil }
+                .onEnded { drag in
+                    hovered = nil
+                    if let index = segmentIndex(at: drag.location) { segments[index].action?() }
+                }
         )
         .onContinuousHover { phase in
             guard case .active(let point) = phase else {
@@ -808,13 +829,111 @@ struct GlassSegments<Value: Hashable>: View {
 
     private var space: String { "segments" }
 
+    private func choose(_ segment: Segment) {
+        if let action = segment.action { action() } else { selection = segment.value }
+    }
+
+    /// The arrow keys go through the segments that are chosen, not those that open something.
     private func step(_ offset: Int) -> KeyPress.Result {
-        guard let index = segments.firstIndex(where: { $0.value == selection }) else {
-            if let first = segments.first { selection = first.value }
+        let choices = segments.filter { $0.action == nil }
+        guard let index = choices.firstIndex(where: { $0.value == selection }) else {
+            if let first = choices.first { selection = first.value }
             return .handled
         }
-        selection = segments[min(max(index + offset, 0), segments.count - 1)].value
+        selection = choices[min(max(index + offset, 0), choices.count - 1)].value
         return .handled
+    }
+}
+
+/// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that turns over while
+/// the menu is open.
+struct DropdownLabel: View {
+    let systemImage: String
+    let title: Text
+    let isOpen: Bool
+    /// As wide as the menu under it, at least.
+    var width: CGFloat = 200
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Look.accent)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 18)
+            title.font(.leafBody.weight(.semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Look.muted)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+        }
+        .padding(.horizontal, 12)
+        .frame(minWidth: width, maxWidth: width + 38, minHeight: 30)
+        .fixedSize()
+        .contentShape(Capsule())
+        .animation(.easeOut(duration: 0.15), value: isOpen)
+    }
+}
+
+/// A capsule naming the current choice, with the menu of choices dropping from it, as the gallery's places do. The
+/// menu floats over what is below it (the view holding the dropdown lifts itself with `isOpen`) and closes like a Mac
+/// menu: on a choice, on a click anywhere else, which does nothing more, or on a scroll, which goes on.
+struct ChoiceDropdown<Value: Hashable>: View {
+    let label: LocalizedStringKey
+    let choices: [ChoiceMenu<Value>.Choice]
+    @Binding var selection: Value
+    @Binding var isOpen: Bool
+    @State private var events = MenuEvents()
+    @State private var button = ViewAnchor()
+    @State private var menu = ViewAnchor()
+
+    var body: some View {
+        let current = choices.first { $0.value == selection }
+        Button {
+            isOpen.toggle()
+        } label: {
+            DropdownLabel(
+                systemImage: current?.systemImage ?? "questionmark", title: Text(current?.label ?? ""),
+                isOpen: isOpen)
+        }
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
+        .pointerStyle(.default)
+        .background(AnchorView(anchor: button))
+        .overlay(alignment: .topTrailing) {
+            if isOpen {
+                ChoiceMenu(title: nil, choices: choices, selection: $selection) { isOpen = false }
+                    .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                    .background(AnchorView(anchor: menu))
+                    .fixedSize()
+                    .offset(y: 36)
+            }
+        }
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(current?.label ?? ""))
+        .onChange(of: isOpen) { _, open in
+            if open { events.start(escape: true, decide) } else { events.stop() }
+        }
+        .onDisappear {
+            events.stop()
+            isOpen = false
+        }
+    }
+
+    /// The menu's rows and the button get their clicks; anything else, or Esc, closes the menu.
+    private func decide(_ event: MenuEvents.Event) -> Bool {
+        if event.isEscape {
+            isOpen = false
+            return false
+        }
+        for anchor in [menu, button] {
+            guard let view = anchor.view, view.window?.windowNumber == event.windowNumber else { continue }
+            if view.bounds.contains(view.convert(event.locationInWindow, from: nil)) { return true }
+        }
+        isOpen = false
+        return event.type == .scrollWheel || event.isSecondary
     }
 }
 
@@ -825,18 +944,14 @@ struct ChoiceMenu<Value: Hashable>: View {
         let value: Value
         let label: LocalizedStringKey
         let systemImage: String
-        /// A colour of its own for the icon, such as a label's; otherwise teal when chosen, muted when not.
+        /// A colour of its own for the icon, such as a label's; otherwise the accent when chosen, muted when not.
         var tint: Color?
-        /// A name that is not translated, such as a notebook's; `label` is then ignored.
-        var verbatim: String?
     }
 
     /// A small header; none for a menu that drops from a button already naming the choice.
     let title: LocalizedStringKey?
     let choices: [Choice]
     @Binding var selection: Value
-    /// Actions below the choices, set apart by a line, such as New Notebook….
-    var footer: [ActionMenu.Item] = []
     /// At least as wide as the button it drops from.
     var minWidth: CGFloat = 210
     let dismiss: () -> Void
@@ -853,46 +968,54 @@ struct ChoiceMenu<Value: Hashable>: View {
             }
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
-                let chosen = choice.value == selection
-                Button {
+                ChoiceRow(
+                    title: Text(choice.label), systemImage: choice.systemImage, tint: choice.tint,
+                    chosen: choice.value == selection
+                ) {
                     selection = choice.value
                     dismiss()
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: choice.systemImage)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(
-                                choice.tint.map { AnyShapeStyle($0) }
-                                    ?? (chosen ? AnyShapeStyle(Look.teal) : AnyShapeStyle(Look.muted))
-                            )
-                            .frame(width: 18)
-                        Group {
-                            if let verbatim = choice.verbatim { Text(verbatim: verbatim) } else { Text(choice.label) }
-                        }
-                        .font(.leafBody)
-                        .lineLimit(1)
-                        Spacer(minLength: 12)
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(Look.teal)
-                            .opacity(chosen ? 1 : 0)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
-                .accessibilityLabel(choice.verbatim.map { Text(verbatim: $0) } ?? Text(choice.label))
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-            if !footer.isEmpty {
-                ActionMenu(items: footer, dismiss: dismiss, padded: false)
             }
         }
         .padding(6)
         .frame(minWidth: minWidth)
         .fixedSize()
         .pointerStyle(.default)
+    }
+}
+
+/// One row of a menu of choices: an icon, the name, and a check at the right when it is the chosen one.
+struct ChoiceRow: View {
+    let title: Text
+    let systemImage: String
+    var tint: Color?
+    let chosen: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(
+                        tint.map { AnyShapeStyle($0) }
+                            ?? (chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
+                    )
+                    .frame(width: 18)
+                title.font(.leafBody).lineLimit(1)
+                Spacer(minLength: 12)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Look.accent)
+                    .opacity(chosen ? 1 : 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -912,18 +1035,6 @@ struct ActionMenu: View {
     /// A note's colour label, chosen from a row of swatches above the actions.
     var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
     let dismiss: () -> Void
-    /// Off when the menu sits inside another one, which has its own padding.
-    var padded = true
-
-    init(
-        items: [Item], colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil,
-        dismiss: @escaping () -> Void, padded: Bool = true
-    ) {
-        self.items = items
-        self.colorLabel = colorLabel
-        self.dismiss = dismiss
-        self.padded = padded
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -962,7 +1073,7 @@ struct ActionMenu: View {
                 .accessibilityIdentifier("noteMenuItem")
             }
         }
-        .padding(padded ? 6 : 0)
+        .padding(6)
         .frame(minWidth: 210)
         .fixedSize()
         .pointerStyle(.default)
@@ -1031,7 +1142,7 @@ struct RoundCheck: View {
                         ? "checkmark.circle.fill" : state == .some ? "minus.circle.fill" : "circle"
                 )
                 .font(.system(size: 15))
-                .foregroundStyle(state == .none ? AnyShapeStyle(Look.faint) : AnyShapeStyle(Look.teal))
+                .foregroundStyle(state == .none ? AnyShapeStyle(Look.faint) : AnyShapeStyle(Look.accent))
                 if let icon { Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 16) }
                 VStack(alignment: .leading, spacing: 1) {
                     title.font(.leafBody).lineLimit(1)
@@ -1048,5 +1159,67 @@ struct RoundCheck: View {
         }
         .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
         .accessibilityAddTraits(state == .all ? .isSelected : [])
+    }
+}
+
+/// Holds a SwiftUI view's AppKit view, found by `AnchorView`, to turn a click's window position into its
+/// coordinates.
+final class ViewAnchor {
+    weak var view: NSView?
+}
+
+struct AnchorView: NSViewRepresentable {
+    let anchor: ViewAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = PassThroughView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+
+    private final class PassThroughView: NSView {
+        override var isFlipped: Bool { true }  // top-left origin, like SwiftUI
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// Watches the sheet's clicks and scrolls while a menu is open (see `GalleryView.menuEvent`). A local monitor sees each
+/// event before any view does, so a right-click can close one menu and still open the next.
+final class MenuEvents {
+    /// The facts of an event that the decision needs; the event itself stays on its own path.
+    struct Event {
+        let type: NSEvent.EventType
+        let locationInWindow: NSPoint
+        let windowNumber: Int
+        let isSecondary: Bool
+        /// Esc, when the monitor watches the keys too.
+        let isEscape: Bool
+    }
+
+    /// Measured as the menu is laid out; kept out of SwiftUI's state, so it never redraws the gallery.
+    var menuSize = CGSize.zero
+    private var monitor: Any?
+
+    /// `escape` also hands over Esc, for a menu whose view never holds the keyboard.
+    func start(escape: Bool = false, _ decide: @escaping @MainActor (Event) -> Bool) {
+        stop()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        monitor = NSEvent.addLocalMonitorForEvents(matching: escape ? clicks.union(.keyDown) : clicks) { event in
+            if event.type == .keyDown, event.keyCode != 53 { return event }  // only Esc
+            let facts = Event(
+                type: event.type, locationInWindow: event.locationInWindow, windowNumber: event.windowNumber,
+                isSecondary: event.type == .rightMouseDown
+                    || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)),
+                isEscape: event.type == .keyDown)
+            let goesOn = MainActor.assumeIsolated { decide(facts) }
+            return goesOn ? event : nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }

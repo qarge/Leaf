@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
+- What the main shortcut opens is chosen from buttons with an icon and a name, one under another in a narrow sheet. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
+- Gallery tiles are squares of one size; a wider or narrower sheet fits more or fewer of them in a row.
+- Red buttons such as Delete are shaded in red rather than grey, so they stay clean red and clearly press in.
 - The menu of the leaf in the menu bar is shorter, with an icon beside each item and plainer names: Open Leaf, New Note, Gallery, Today, Note from Clipboard, Clipboard to Inbox, Settings…, Quit. File → Show All Notes is now Gallery.
 - The gallery's Show button is a long capsule right of the filter button, with the icon and name of the place in view; its menu drops straight down from it with every place, New Notebook…, and for a notebook Rename Notebook…, Show in Finder and Delete Notebook… (its notes go to the trash).
 - Import lists the notes it found, by folder, and brings in only the ones checked. The result shows in a coloured capsule that fades away, with the right plural ("1 note imported into “Apple Notes”").
@@ -34,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Settings open at once, also the first time after launch, and resizing the sheet over Settings, the shortcuts or the gallery no longer stutters.
 - Right-clicking a note near the right edge of the gallery no longer shifts the whole gallery sideways (with a white strip for a moment) and leaves the toolbar menus opening in the wrong place; the note menu opens to the left of the pointer there, and above it near the bottom.
 - With a note's menu open, a right-click on another note opens that note's menu at once, and a right-click or scroll anywhere else closes it; a plain click beside the menu only closes it, as on the Mac.
 - Choosing Notes in the gallery's Show menu while the archive or the trash was empty no longer flashes "No notes yet" before the notes appear.

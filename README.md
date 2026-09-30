@@ -71,7 +71,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 ### Stage 4 and later
 - [x] Backups into a folder you choose, once a day, and a restore that loses nothing
 - [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
-- Slide-from-edge and centered window modes
+- [x] Slide-from-edge and centered window modes
 - [x] Notebooks (folders), color labels, filters, back and forward between notes
 - Multiple sheet windows
 - Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight

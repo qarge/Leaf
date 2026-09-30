@@ -267,7 +267,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// The main shortcut: hides the sheet, or shows what Settings chose for it (the last note by default).
     func toggle() {
-        guard !panel.isVisible else { return hide() }
+        guard !sheetShown else { return hide() }
         guard Preferences.welcomeWasShown else { return show() }
         switch Preferences.opening {
         case .lastNote: show()
@@ -284,7 +284,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows the gallery, or goes back to the note if the gallery is already showing.
     func toggleGallery() async {
-        if panel.isVisible, mode == .gallery {
+        if sheetShown, mode == .gallery {
             present(.editor)
             return
         }
@@ -378,7 +378,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows the find field above the note (⌘F), or closes it if it is already showing.
     func toggleFind() {
-        if mode == .gallery, panel.isVisible {
+        if mode == .gallery, sheetShown {
             gallery.toggleSearch()
             if gallery.isSearching { focusGallerySearch() }
             return
@@ -430,7 +430,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows the keyboard cheat sheet (⌘/), or goes back if it is already showing.
     func toggleShortcuts() {
-        if panel.isVisible, mode == .shortcuts { return closeOverlay() }
+        if sheetShown, mode == .shortcuts { return closeOverlay() }
         shortcutsFromSettings = false
         presentOverlay(.shortcuts)
     }
@@ -453,7 +453,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
     func toggleMaximize() {
-        if !panel.isVisible { show() }
+        if !sheetShown { show() }
         guard let screen = panel.screen ?? NSScreen.main else { return }
         // Restore only while the sheet keeps the frame Leaf gave it: once it was moved or resized by hand, the
         // next press maximizes again instead of jumping back to an old frame (audit AP-6). Comparing with the
@@ -482,7 +482,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// ⌘P and the main shortcut's "Search": the gallery with its search field on.
     func searchGallery() async {
-        if mode != .gallery || !panel.isVisible { await toggleGallery() }
+        if mode != .gallery || !sheetShown { await toggleGallery() }
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
@@ -555,8 +555,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func presentOverlay(_ overlay: Mode) {
-        let fromNote = !panel.isVisible || mode == .editor
-        if !panel.isVisible {
+        let fromNote = !sheetShown || mode == .editor
+        if !sheetShown {
             returnMode = .editor
         } else if mode == .editor || mode == .gallery {
             if mode == .editor { rememberCaret() }
@@ -603,12 +603,18 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .welcome: show(welcomeView)
             }
         }
-        if !panel.isVisible,
-            Preferences.placement == .pointerScreen
+        if !sheetShown {
+            switch Preferences.placement {
+            case .edge:
+                slideIn()
+            case .pointerScreen:
+                centerOnPointerScreen()
+            case .whereLeft:
                 // Left on a display that is gone: bring it back where it can be seen (audit AP-5).
-                || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) })
-        {
-            centerOnPointerScreen()
+                if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
+                    centerOnPointerScreen()
+                }
+            }
         }
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -627,6 +633,64 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         watchOutsideClicks()
         signposter.endInterval("ShowSheet", interval)
+    }
+
+    // MARK: Sliding from an edge
+
+    /// A slide out is under way; showing again turns it round.
+    private var slidingOut = false
+
+    private var pointerScreenArea: NSRect? {
+        let pointer = NSEvent.mouseLocation
+        return (NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main)?.visibleFrame
+    }
+
+    /// Brings the sheet in from the chosen edge of the screen with the pointer. With Reduce Motion it just appears
+    /// there.
+    private func slideIn() {
+        guard let area = pointerScreenArea else { return }
+        slidingOut = false
+        let frames = Preferences.edge.frames(for: panel.frame.size, in: area)
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.setFrame(frames.shown, display: false)
+            panel.alphaValue = 1
+            return
+        }
+        if !panel.isVisible {
+            panel.setFrame(frames.hidden, display: false)
+            panel.alphaValue = 0
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.22
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(frames.shown, display: true)
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    /// Sends the sheet back past its edge, then takes it off screen. Answers false when there is nothing to slide.
+    private func slideOut() -> Bool {
+        guard Preferences.placement == .edge, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            let screen = panel.screen?.visibleFrame
+        else { return false }
+        let frames = Preferences.edge.frames(for: panel.frame.size, in: screen)
+        slidingOut = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().setFrame(frames.hidden, display: true)
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.slidingOut else { return }  // shown again meanwhile
+                self.slidingOut = false
+                self.panel.orderOut(nil)
+                self.panel.alphaValue = 1
+                // Past the edge may be on the next display; the remembered frame stays on this one.
+                self.panel.setFrame(frames.shown, display: false)
+            }
+        }
+        return true
     }
 
     /// Centres the sheet on the screen the pointer is on, keeping its size.
@@ -687,7 +751,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
-                guard let self, self.panel.isVisible, !NSApp.isActive,
+                guard let self, self.sheetShown, !NSApp.isActive,
                     Preferences.isOn(Preferences.hideOnOutsideClick)
                 else { return }
                 self.hide()
@@ -696,14 +760,17 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     /// Hides at once; saving and renaming continue in the background.
-    var isVisible: Bool { panel.isVisible }
+    var isVisible: Bool { sheetShown }
+
+    /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
+    private var sheetShown: Bool { panel.isVisible && !slidingOut }
 
     func hide() {
-        guard panel.isVisible else { return }
+        guard sheetShown else { return }
         closeFind(returningFocus: false)
         closeOutline()
         editor.dismissCompletion()
-        panel.orderOut(nil)
+        if !slideOut() { panel.orderOut(nil) }
         if let outsideClickMonitor {
             NSEvent.removeMonitor(outsideClickMonitor)
             self.outsideClickMonitor = nil
@@ -1354,7 +1421,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.
     private func rememberCaret() {
-        guard let note, mode == .editor || !panel.isVisible else { return }
+        guard let note, mode == .editor || !sheetShown else { return }
         let id = note.id.uuidString
         var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         positions.removeAll { $0["id"] as? String == id }
@@ -1414,7 +1481,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
-        if mode == .gallery, panel.isVisible { await reloadGalleryForOutsideChanges() }
+        if mode == .gallery, sheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
@@ -1450,7 +1517,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = error.localizedDescription
-        if panel.isVisible {
+        if sheetShown {
             alert.beginSheetModal(for: panel)
         } else {
             runModalWhileHidden(alert)
@@ -1462,7 +1529,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private func runModalWhileHidden(_ alert: NSAlert) {
         NSApp.activate()
         alert.runModal()
-        if !panel.isVisible { NSApp.hide(nil) }
+        if !sheetShown { NSApp.hide(nil) }
     }
 
     private func reportSaveError(_ error: any Error) {
@@ -1477,7 +1544,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             localized:
                 "Your text is kept in the recovery journal, and Leaf will keep trying to save it. \(error.localizedDescription)"
         )
-        if panel.isVisible {
+        if sheetShown {
             alert.beginSheetModal(for: panel)
         } else {
             runModalWhileHidden(alert)

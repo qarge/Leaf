@@ -486,6 +486,27 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The sheet slides in against the right edge of the screen with the pointer, and away again.
+    @MainActor
+    func testTheSheetSlidesInFromTheEdge() {
+        let app = launchLeaf(arguments: ["-sheetPlacement", "edge", "-sheetEdge", "right"])
+        _ = showSheet(in: app)
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main!
+        let window = app.windows.firstMatch
+        let rightEdge = screen.visibleFrame.maxX - 8
+        XCTAssertTrue(
+            waitUntil { abs(window.frame.maxX - rightEdge) < 2 },
+            "against the right edge: \(window.frame) on \(screen.visibleFrame)")
+
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(waitUntil { !app.textViews["noteEditor"].exists }, "slid away")
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { abs(window.frame.maxX - rightEdge) < 2 }, "and back: \(window.frame)")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

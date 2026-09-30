@@ -870,6 +870,16 @@
         }
       }
     },
+    "Edge": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Край"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -1646,6 +1656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf запускается вместе с Mac и ждёт сочетания."
+          }
+        }
+      }
+    },
+    "Left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слева"
           }
         }
       }
@@ -2520,6 +2540,16 @@
         }
       }
     },
+    "Right": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справа"
+          }
+        }
+      }
+    },
     "Rounded": {
       "localizations": {
         "ru": {
@@ -2750,6 +2780,16 @@
         }
       }
     },
+    "Slides in from an edge of the screen": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выезжает от края экрана"
+          }
+        }
+      }
+    },
     "Smaller": {
       "localizations": {
         "ru": {
@@ -2970,6 +3010,16 @@
         }
       }
     },
+    "The side of the screen the sheet slides in from.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С какой стороны экрана выезжает лист."
+          }
+        }
+      }
+    },
     "The trash is empty": {
       "localizations": {
         "ru": {
@@ -3066,6 +3116,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметка на сегодня начинается с"
+          }
+        }
+      }
+    },
+    "Top": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверху"
           }
         }
       }
@@ -3260,12 +3320,12 @@
         }
       }
     },
-    "Where you left it, or in the middle of the screen you point at.": {
+    "Where you left it, in the middle of the screen you point at, or sliding in from its edge.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Там, где вы его оставили, или по центру экрана, на который указывает курсор."
+            "value": "Там, где вы его оставили, посередине экрана с курсором или выезжая от его края."
           }
         }
       }

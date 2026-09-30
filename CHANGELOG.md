@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- The sheet can slide in from an edge of the screen: Settings → Sheet → Where it appears → from an edge, then left, top or right. It slides back out when hidden; with Reduce Motion on it simply appears there.
 - Notebooks: folders inside your notes folder. The gallery's Show menu lists them under All Notes and makes new ones (New Notebook…); a note moves into one with Move to Notebook… in its menu, and ⌘N while a notebook is shown writes the new note there. The notes themselves are unchanged, and `Archive` and `attachments` are never notebooks.
 - Colour labels: a row of seven colours at the top of a note's menu, shown as a dot before its title and kept as `color: blue` in the note's frontmatter (nothing else in the file changes, not even its date).
 - A filter button in the gallery shows only pinned notes, or only notes with one colour.

@@ -20,6 +20,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
     @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
         .rawValue
+    @AppStorage(Preferences.sheetEdge, store: Preferences.store) private var sheetEdge = SheetEdge.right.rawValue
     @AppStorage(Preferences.sheetPlacement, store: Preferences.store) private var placement = SheetPlacement
         .whereLeft.rawValue
     @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
@@ -130,7 +131,8 @@ struct SettingsView: View {
                     card("Sheet", icon: "macwindow", colors: [.teal, .blue]) {
                         row(
                             "Where it appears",
-                            detail: "Where you left it, or in the middle of the screen you point at."
+                            detail:
+                                "Where you left it, in the middle of the screen you point at, or sliding in from its edge."
                         ) {
                             GlassSegments(
                                 selection: $placement,
@@ -142,7 +144,28 @@ struct SettingsView: View {
                                         value: SheetPlacement.pointerScreen.rawValue,
                                         systemImage: "rectangle.center.inset.filled",
                                         label: "Centred on the screen with the pointer"),
+                                    .init(
+                                        value: SheetPlacement.edge.rawValue,
+                                        systemImage: "rectangle.righthalf.inset.filled",
+                                        label: "Slides in from an edge of the screen"),
                                 ])
+                        }
+                        if placement == SheetPlacement.edge.rawValue {
+                            row("Edge", detail: "The side of the screen the sheet slides in from.") {
+                                GlassSegments(
+                                    selection: $sheetEdge,
+                                    segments: [
+                                        .init(
+                                            value: SheetEdge.left.rawValue, systemImage: "arrow.right.to.line",
+                                            label: "Left"),
+                                        .init(
+                                            value: SheetEdge.top.rawValue, systemImage: "arrow.down.to.line",
+                                            label: "Top"),
+                                        .init(
+                                            value: SheetEdge.right.rawValue, systemImage: "arrow.left.to.line",
+                                            label: "Right"),
+                                    ])
+                            }
                         }
                         row("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
                             SoftToggle(isOn: $hideOnOutsideClick, label: "Hide on a click outside")

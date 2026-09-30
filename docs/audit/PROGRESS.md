@@ -4,7 +4,8 @@
 
 - Branch `audit/2026-10-01`, baseline tag `pre-audit-2026-10-01` (797d552). Findings and statuses: `AUDIT-2026-10-01.md`.
 - Done: baseline and read-only audit (20 findings: 2 critical, 1 high, 2 medium, the rest low or info).
-- Next: fixes in order DS-11, DS-12, DS-13, DS-14, then the low ones; owner's decisions: DS-15, SEC-9, ED-15, AP-10, LIC-4.
+- Fixed: DS-11, DS-12, DS-13, DS-14 (all critical, high and fixable medium findings).
+- Next: the low ones (DS-16, SEC-6, SEC-7, SEC-8, AP-9, LIC-3, QA-11, DOC-1); owner's decisions: DS-15, SEC-9, ED-15, AP-10, LIC-4.
 
 ## Audit of 2026-09-22
 

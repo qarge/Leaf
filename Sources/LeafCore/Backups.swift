@@ -67,8 +67,9 @@ public enum Backups {
         try fileManager.createDirectory(at: backups, withIntermediateDirectories: true)
         removeLeftovers(in: backups)
         let name = namePrefix + stamp(now)
-        // Hidden until complete, so a half-made backup is never listed or restored.
-        let partial = backups.appending(path: ".\(name).partial", directoryHint: .isDirectory)
+        // Hidden until complete, so a half-made backup is never listed or restored. Each run has its own, so two
+        // runs in the same second never write into one (audit DS-14).
+        let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
         do {
             var notes = try copyTree(notesFolder, to: partial.appending(path: notesName))
             if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
@@ -125,10 +126,15 @@ public enum Backups {
         }
     }
 
-    /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders.
+    /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders, once a day old. A
+    /// younger one may still be written by another Leaf, on this Mac or on another sharing the folder (audit DS-14).
     private static func removeLeftovers(in backups: URL) {
-        let items = (try? FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)) ?? []
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: backups, includingPropertiesForKeys: [.creationDateKey])) ?? []
         for item in items where item.lastPathComponent.hasPrefix(".\(namePrefix)") && item.pathExtension == "partial" {
+            let created = (try? item.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantFuture
+            guard Date().timeIntervalSince(created) > 86_400 else { continue }
             try? FileManager.default.removeItem(at: item)
         }
     }

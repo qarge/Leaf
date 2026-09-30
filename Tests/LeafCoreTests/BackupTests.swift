@@ -90,6 +90,8 @@ import Testing
         try write("# One", to: "One.md")
         let leftover = backups.appending(path: ".Leaf Backup 2026-09-01 10.00.00.partial")
         try write("# half", to: "Notes/One.md", in: leftover)
+        try FileManager.default.setAttributes(
+            [.creationDate: Date(timeIntervalSinceNow: -2 * 86_400)], ofItemAtPath: leftover.path)
         let foreign = backups.appending(path: "Leaf Backup by hand")  // no manifest: not Leaf's
         try write("mine", to: "note.md", in: foreign)
         #expect(Backups.list(in: backups).isEmpty)
@@ -99,6 +101,18 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: leftover.path))
         #expect(FileManager.default.fileExists(atPath: foreign.path), "a folder Leaf did not make is never touched")
         #expect(Backups.list(in: backups).count == 1)
+    }
+
+    /// Audit DS-14: another Leaf (a second copy, or another Mac sharing the backups folder) may be writing its backup
+    /// right now. Its unfinished folder is not a leftover, and removing it would leave that backup incomplete.
+    @Test func anUnfinishedBackupStillBeingWrittenIsLeftAlone() async throws {
+        try write("# One", to: "One.md")
+        let other = backups.appending(path: ".Leaf Backup 2026-10-01 10.00.00.partial")
+        try write("# being copied", to: "Notes/One.md", in: other)
+
+        try await Backups.make(notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(try readString(other.appending(path: "Notes/One.md")) == "# being copied")
     }
 
     @Test func onlyTheNewestBackupsAreKept() async throws {

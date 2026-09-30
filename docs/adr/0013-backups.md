@@ -20,8 +20,8 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
 
   Every file is read under file coordination, so iCloud files are downloaded first. `FileManager.copyItem` clones
   files on APFS, so a backup on the same volume takes almost no space. A backup is written as a hidden
-  `.partial` folder and renamed once complete, so a half-made backup is never listed or restored; leftovers are
-  removed by the next backup. A file that cannot be read fails the whole backup rather than leave a gap.
+  `.partial` folder of its own and renamed once complete, so a half-made backup is never listed or restored;
+  leftovers a day old are removed by the next backup (a younger one may be another Leaf's backup in progress). A file that cannot be read fails the whole backup rather than leave a gap.
 - **Restore** (the owner's choice: nothing lost). Leaf saves the note being written, then:
   1. backs up the notes as they are now ("before restore");
   2. writes back every note the backup holds that is missing now;

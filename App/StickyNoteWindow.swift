@@ -98,6 +98,9 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             rootView: StickyStrip(
                 title: title, onOpenInSheet: { [weak self] in self.map { $0.onOpenInSheet($0) } },
                 onClose: { [weak self] in self?.close() }))
+        // The title bar is hidden under the strip; its safe area would push the title and the buttons down over the
+        // text.
+        strip.safeAreaRegions = []
         strip.frame = NSRect(x: 0, y: content.bounds.height - bar, width: content.bounds.width, height: bar)
         strip.autoresizingMask = [.width, .minYMargin]
         content.addSubview(strip)

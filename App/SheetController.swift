@@ -304,8 +304,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         Task { await reloadGallery() }
     }
 
-    /// Shows the gallery, or goes back to the note if the gallery is already showing.
-    func toggleGallery() async {
+    /// Shows the gallery, or goes back to the note if the gallery is already showing. `keepingPlace` false opens it on
+    /// all the notes even from a note in a notebook, as a search does.
+    func toggleGallery(keepingPlace: Bool = true) async {
         if sheetShown, mode == .gallery {
             present(.editor)
             return
@@ -313,8 +314,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         // With the notes already known, the gallery shows at once and catches up after the save and the folder
         // scan, instead of making the shortcut wait for both (audit CP-4). The first time, it waits, so it never
         // flashes empty or shows the archive's notes under "Notes".
-        let showAtOnce = gallery.source == .notes && !gallery.notes.isEmpty
-        gallery.source = .notes  // the gallery always opens on the notes, not the archive or the trash
+        let source = keepingPlace ? galleryPlaceOfOpenNote() : .notes
+        let showAtOnce = gallery.source == source && !gallery.notes.isEmpty
+        gallery.source = source
         sourceSwitches += 1  // and a switch still reading its notes does not land after this
         gallery.isSearching = false
         gallery.query = ""
@@ -331,6 +333,19 @@ final class SheetController: NSObject, NSWindowDelegate {
         let userMoved = showAtOnce && gallery.selection != shownSelection
         await reloadGallery(selecting: userMoved ? nil : note?.url)
         if !showAtOnce { present(.gallery) }
+    }
+
+    /// Where the gallery opens: the notebook or the archive it showed, if the open note lives there (so Back from a
+    /// note opened in a notebook returns to that notebook); otherwise all the notes, never the trash.
+    private func galleryPlaceOfOpenNote() -> GalleryModel.Source {
+        let folder: URL? =
+            switch gallery.source {
+            case .notebook(let notebook): notebook
+            case .archive: store?.archiveFolder
+            case .notes, .trash: nil
+            }
+        guard let folder, isNote(note?.url, in: folder) else { return .notes }
+        return gallery.source
     }
 
     // MARK: Outline and length
@@ -512,7 +527,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// ⌘P and the main shortcut's "Search": the gallery with its search field on.
     func searchGallery() async {
-        if mode != .gallery || !sheetShown { await toggleGallery() }
+        if mode != .gallery || !sheetShown { await toggleGallery(keepingPlace: false) }  // a search looks everywhere
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
@@ -1404,7 +1419,8 @@ final class SheetController: NSObject, NSWindowDelegate {
             let renamed = try await store.renameNotebook(notebook, to: name)
             if self.store === store, let open = note { note = await store.current(open) }
             rememberCurrentNote()
-            await reloadGallery(showing: .notebook(renamed))
+            // The notebook in view keeps showing under its new name; any other place stays as it is.
+            await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notebook(renamed) : nil)
         } catch CocoaError.fileWriteFileExists {
             reportError(
                 String(localized: "Leaf could not rename the notebook"),
@@ -1439,7 +1455,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         } catch {
             reportError(String(localized: "Leaf could not delete the notebook"), error)
         }
-        await reloadGallery(showing: .notes)
+        await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notes : nil)
     }
 
     private var galleryReloading = false

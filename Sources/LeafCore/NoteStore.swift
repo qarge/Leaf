@@ -371,6 +371,45 @@ public actor NoteStore {
         return url
     }
 
+    /// Gives a notebook a new name. Its notes move with it, so the notes open in Leaf and any journal entries
+    /// follow them. A name another folder already has is refused.
+    // ponytail: a rename that only changes letter case is refused on case-insensitive volumes (the name "exists").
+    public func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
+        guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
+            throw NoteStoreError.notANotebook(notebook)
+        }
+        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
+        let target = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
+        guard target.lastPathComponent != Attachments.folderName, !Self.isSameFolder(target, archiveFolder) else {
+            throw NoteStoreError.notANotebook(target)
+        }
+        if Self.isSameFolder(target, notebook) { return notebook }
+        try coordinatedMove(notebook, to: target)
+        for (id, url) in urls where Self.isSameFolder(url.deletingLastPathComponent(), notebook) {
+            urls[id] = target.appending(path: url.lastPathComponent)
+        }
+        return target
+    }
+
+    /// Deletes a notebook: each of its notes goes into the trash, then the folder, once nothing else is in it.
+    /// - Returns: false when other files (not notes) kept the folder.
+    @discardableResult
+    public func deleteNotebook(_ notebook: URL) throws -> Bool {
+        guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
+            throw NoteStoreError.notANotebook(notebook)
+        }
+        for note in Self.noteFiles(in: notebook) { _ = try moveToTrash(note) }
+        let left = try FileManager.default.contentsOfDirectory(at: notebook, includingPropertiesForKeys: nil)
+        guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
+        var coordinationError: NSError?
+        var deleteError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: notebook, options: .forDeleting, error: &coordinationError) {
+            do { try FileManager.default.removeItem(at: $0) } catch { deleteError = error }
+        }
+        if let error = coordinationError ?? deleteError { throw error }
+        return true
+    }
+
     /// Moves a note into a notebook, or back into the notes folder itself (`notebook` nil), keeping its name (with
     /// a number when the name is taken). The file moves byte for byte, like archiving.
     public func move(_ url: URL, toNotebook notebook: URL?) throws -> URL {
@@ -648,16 +687,22 @@ public actor NoteStore {
 
     /// A journal entry left behind by a failed save names the file where it was. When the file moves (rename,
     /// archive, trash, put back), the entry moves with it, so recovery writes the text into the note where it is
-    /// now instead of bringing a copy back at the old place (audit DS-8). The folder is almost always empty.
+    /// now instead of bringing a copy back at the old place (audit DS-8). A moved folder (a renamed notebook) takes
+    /// the entries of the notes in it along. The folder is almost always empty.
     private func retargetJournal(from source: URL, to target: URL) {
         let files =
             (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "json" {
             guard let data = try? Data(contentsOf: file),
-                var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data),
-                Self.isSameFile(entry.url, source)
+                var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data)
             else { continue }
-            entry.url = target
+            if Self.isSameFile(entry.url, source) {
+                entry.url = target
+            } else if Self.isSameFolder(entry.url.deletingLastPathComponent(), source) {
+                entry.url = target.appending(path: entry.url.lastPathComponent)
+            } else {
+                continue
+            }
             if let updated = try? JSONEncoder().encode(entry) { try? Self.safeWrite(updated, to: file) }
         }
     }

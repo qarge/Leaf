@@ -68,4 +68,39 @@ import Testing
         #expect(name(note.url) == "Final report.md", "renamed in place, inside the notebook")
         #expect(name(note.url.deletingLastPathComponent()) == "Work")
     }
+
+    @Test func aRenamedNotebookTakesItsNotesAndTheOpenNoteFollows() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        var note = try await savedNote("# Plans\nsea", in: work)
+        _ = try await store.createNotebook(named: "Home")
+        await #expect(throws: CocoaError.self) { try await store.renameNotebook(work, to: "Home") }
+
+        let renamed = try await store.renameNotebook(work, to: "Job/2026")
+        #expect(name(renamed) == "Job-2026")
+        #expect(!FileManager.default.fileExists(atPath: work.path))
+        #expect(await store.summaries(in: renamed).map(\.title) == ["Plans"])
+        note = await store.current(note)
+        #expect(name(note.url.deletingLastPathComponent()) == "Job-2026", "the store knows the new place")
+        note.body = "# Plans\nsea and sun"
+        note = try await store.save(note)
+        #expect(try String(contentsOf: renamed.appending(path: "Plans.md"), encoding: .utf8).contains("sun"))
+        await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(store.trashFolder, to: "X") }
+    }
+
+    @Test func aDeletedNotebookSendsItsNotesToTheTrash() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        _ = try await savedNote("# One", in: work)
+        _ = try await savedNote("# Two", in: work)
+        #expect(try await store.deleteNotebook(work))
+        #expect(!FileManager.default.fileExists(atPath: work.path))
+        #expect(await store.summaries(in: store.trashFolder).map(\.title).sorted() == ["One", "Two"])
+
+        let home = try await store.createNotebook(named: "Home")
+        _ = try await savedNote("# Three", in: home)
+        try Data("keep".utf8).write(to: home.appending(path: "photo.jpg"))
+        #expect(try await store.deleteNotebook(home) == false, "a folder holding other files stays")
+        #expect(FileManager.default.fileExists(atPath: home.appending(path: "photo.jpg").path))
+        #expect(await store.summaries(in: home).isEmpty)
+        await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes) }
+    }
 }

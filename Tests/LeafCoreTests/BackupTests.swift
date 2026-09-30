@@ -115,6 +115,22 @@ import Testing
         #expect(kept.last?.created == start.addingTimeInterval(3 * 86_400), "the three oldest are gone")
     }
 
+    @Test func aBackupHoldingTheNotesFolderIsNeverPruned() async throws {
+        try write("# One", to: "One.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let old = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual, now: start)
+        // The owner points Leaf at the old backup's notes to get them back by hand, and backups go on.
+        let live = old.url.appending(path: "Notes")
+        for day in 1...Backups.kept {
+            try await Backups.make(
+                notesFolder: live, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+        #expect(try readString(live.appending(path: "One.md")) == "# One", "the notes in use are never deleted")
+        #expect(Backups.list(in: backups).count == Backups.kept + 1)
+    }
+
     @Test func insideMeansInsideAndNotAPrefix() {
         let notes = URL(filePath: "/tmp/Notes")
         #expect(Backups.isInside(URL(filePath: "/tmp/Notes/Backups"), notes))

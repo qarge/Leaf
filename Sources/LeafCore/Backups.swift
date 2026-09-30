@@ -81,7 +81,7 @@ public enum Backups {
             try encoder.encode(manifest).write(to: partial.appending(path: manifestName))
             let final = freeURL(for: name, in: backups)
             try fileManager.moveItem(at: partial, to: final)
-            prune(in: backups, keeping: kept)
+            prune(in: backups, keeping: kept, sparing: [notesFolder, archiveFolder])
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
         } catch {
             try? fileManager.removeItem(at: partial)  // Leaf's own unfinished copy
@@ -117,9 +117,10 @@ public enum Backups {
         return child.count >= parent.count && Array(child.prefix(parent.count)) == parent
     }
 
-    /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted.
-    static func prune(in backups: URL, keeping count: Int) {
-        for backup in list(in: backups).dropFirst(count) {
+    /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
+    /// holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12).
+    static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
+        for backup in list(in: backups).dropFirst(count) where !live.contains(where: { isInside($0, backup.url) }) {
             try? FileManager.default.removeItem(at: backup.url)
         }
     }

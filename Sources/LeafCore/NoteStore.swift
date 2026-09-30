@@ -372,8 +372,8 @@ public actor NoteStore {
     }
 
     /// Gives a notebook a new name. Its notes move with it, so the notes open in Leaf and any journal entries
-    /// follow them. A name another folder already has is refused.
-    // ponytail: a rename that only changes letter case is refused on case-insensitive volumes (the name "exists").
+    /// follow them. A name another folder already has is refused; a new spelling of its own name ("Work" to
+    /// "work") is a rename, also on a volume that ignores letter case.
     public func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
         guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
@@ -383,7 +383,12 @@ public actor NoteStore {
         guard target.lastPathComponent != Attachments.folderName, !Self.isSameFolder(target, archiveFolder) else {
             throw NoteStoreError.notANotebook(target)
         }
-        if Self.isSameFolder(target, notebook) { return notebook }
+        // Resolving a path spells it as the disk does, so only the name itself tells a new spelling apart.
+        if Self.isSameFolder(target, notebook),
+            target.lastPathComponent == notebook.resolvingSymlinksInPath().lastPathComponent
+        {
+            return notebook
+        }
         try coordinatedMove(notebook, to: target)
         for (id, url) in urls where Self.isSameFolder(url.deletingLastPathComponent(), notebook) {
             urls[id] = target.appending(path: url.lastPathComponent)

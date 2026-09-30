@@ -87,6 +87,17 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(store.trashFolder, to: "X") }
     }
 
+    @Test func aNotebookCanBeRenamedByLetterCaseAlone() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        var note = try await savedNote("# Plans", in: work)
+        let renamed = try await store.renameNotebook(work, to: "work")
+        #expect(name(renamed) == "work")
+        #expect(store.notebooks().map(name) == ["work"], "the folder itself is spelled the new way")
+        note = await store.current(note)
+        #expect(name(note.url.deletingLastPathComponent()) == "work")
+        #expect(await store.summaries(in: renamed).map(\.title) == ["Plans"])
+    }
+
     @Test func aDeletedNotebookSendsItsNotesToTheTrash() async throws {
         let work = try await store.createNotebook(named: "Work")
         _ = try await savedNote("# One", in: work)

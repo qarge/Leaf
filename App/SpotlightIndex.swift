@@ -30,7 +30,7 @@ final class SpotlightIndex {
             do {
                 try await CSSearchableIndex.default().indexSearchableItems(items)
             } catch {
-                Log.app.error("Spotlight indexing failed: \(error.localizedDescription, privacy: .public)")
+                Log.app.error("Spotlight indexing failed: \(error.localizedDescription, privacy: .private)")
             }
         }
     }

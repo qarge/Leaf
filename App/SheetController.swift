@@ -857,7 +857,7 @@ final class SheetController: NSObject, NSWindowDelegate {
                 showRecoveryAlert()
             }
         } catch {
-            Log.app.error("Recovery failed: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("Recovery failed: \(error.localizedDescription, privacy: .private)")
         }
         // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
         guard self.store === store else { return }
@@ -871,7 +871,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             pendingLinks = []
             for link in links { await link() }
         } catch {
-            Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .private)")
             reportError(String(localized: "Leaf could not open the note"), error)
         }
         do {
@@ -880,7 +880,7 @@ final class SheetController: NSObject, NSWindowDelegate {
                 try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * 86_400))
             }
         } catch {
-            Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .public)")
+            Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
         }
         guard self.store === store else { return }
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
@@ -935,7 +935,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             self.note = renamed
             rememberCurrentNote()
         } catch {
-            Log.app.error("Rename failed: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("Rename failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -1332,7 +1332,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             try await store.deleteIfBlank(previous)
         } catch {
-            Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .private)")
         }
         return true
     }
@@ -1600,7 +1600,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func reportExportError(_ error: any Error) {
-        Log.app.error("Export failed: \(error.localizedDescription, privacy: .public)")
+        Log.app.error("Export failed: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
@@ -1898,7 +1898,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func reportError(_ title: String, _ error: any Error) {
-        Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
@@ -1920,7 +1920,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func reportSaveError(_ error: any Error) {
-        Log.app.error("Save failed: \(error.localizedDescription, privacy: .public)")
+        Log.app.error("Save failed: \(error.localizedDescription, privacy: .private)")
         guard !isShowingSaveError else { return }
         isShowingSaveError = true
         let alert = NSAlert()
@@ -1939,7 +1939,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func reportOpenError(_ error: any Error, url: URL) {
-        Log.app.error("Open failed: \(error.localizedDescription, privacy: .public)")
+        Log.app.error("Open failed: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning

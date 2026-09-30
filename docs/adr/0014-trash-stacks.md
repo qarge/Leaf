@@ -1,6 +1,6 @@
 # ADR-0014: The trash remembers notebooks: notes from one lie together as a stack
 
-**Status:** Proposed, 2026-09-30. The owner asked for it after a note put back from a deleted notebook landed in
+**Status:** Accepted, 2026-09-30. The owner asked for it after a note put back from a deleted notebook landed in
 All Notes; the choices below marked "owner" are theirs.
 
 ## Context

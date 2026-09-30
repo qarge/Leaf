@@ -73,6 +73,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
 - [x] Slide-from-edge and centered window modes
 - [x] Notebooks (folders you can rename and delete), color labels, filters, back and forward between notes
+- [x] A trash that keeps each notebook's notes together and puts them back, all at once or the ones you choose
 - [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - [x] `leaf://` links, Shortcuts actions and notes in Spotlight
 - Share Extension (needs a Developer ID signature to load reliably)
@@ -101,11 +102,11 @@ scripts/run.sh
 
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
-- **Show the sheet:** press **⌥Space**, or choose *Show or Hide Leaf* from the menu bar icon. Settings decide whether it opens the last note, all notes, a new note or search.
+- **Show the sheet:** press **⌥Space**, or choose *Show or Hide Leaf* from the menu bar icon. Settings decide whether it opens where you left off, the last note, all notes, a new note or search.
 - **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
 - **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
-- **All shortcuts:** press **⌘/** in the sheet.
+- **All shortcuts:** press **⌘/** in the sheet, and change them there.
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
 - **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.

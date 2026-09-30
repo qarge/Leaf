@@ -190,10 +190,11 @@ A note that was never saved has no file, so the sheet simply reuses it.
 - The gallery's "Show" menu switches between the notes, the archive and the trash (`summaries(in:)`); archived notes offer "Move Back to Notes". The gallery always opens on the notes.
 
 ### Trash
-- Deleting a note (the note's right-click menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash.
-- Put Back moves it into the notes folder under its title. Notes in the trash are not opened for editing.
-- `deleteForever` refuses anything outside `.trash`: no code path deletes a note for good without passing through the trash. Delete Immediately and Empty Trash ask first, in a card inside the sheet.
-- When a notes folder opens, notes that have been in the trash for 30 days are deleted (`emptyTrash(trashedBefore:)`, by the date the file was added to `.trash`, or its modification date where the volume does not keep it).
+- Deleting a note (the note's right-click menu, ⌘⌫ in the gallery, File → Move Note to Trash) moves it into the hidden `.trash` folder inside the notes folder, so it syncs with the notes (ADR-0005). The name stays, with a number on a clash. A note from a notebook goes into `.trash/<Notebook>/`, its **stack** (ADR-0014); any other note lies loose in `.trash`.
+- Restore moves a loose note into the notes folder under its title. A stacked note goes back into its notebook, made again when it is gone, or into the notes folder (`restoreFromTrash(_:intoNotebook:untitledPrefix:)`); `restoreStack` and `restoreAll` build on it, and a stack left empty is removed. Notes in the trash are not opened for editing.
+- The gallery shows stacks first (`GalleryModel.Stack`, `StackTile`/`StackRow` in `TrashViews.swift`); a click opens `StackCard`, which puts back or deletes the checked notes. Deleting a notebook asks whether its notes move to All Notes or go to the trash with it (`deleteNotebook(_:keepingNotes:)`).
+- `deleteForever` refuses anything outside `.trash` and its stacks: no code path deletes a note for good without passing through the trash. Delete Forever, a stack's deletion and Empty Trash ask first, in a card inside the sheet.
+- When a notes folder opens, notes that have been in the trash for the chosen number of days are deleted, in stacks too (`emptyTrash(trashedBefore:)`, by the stamped trash date, else the date the file was added to the folder, or its modification date where the volume keeps neither).
 - Emptied notes are still deleted directly, not trashed: they hold nothing anyone wrote (storage invariant 5).
 
 ### Where the sheet appears

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The trash keeps a notebook's notes together as a stack. Open it to put back all of its notes or the ones you check, into the notebook (made again if it was deleted) or into All Notes, or to delete them for good; its menu restores the whole notebook. A note deleted on its own from a notebook joins that notebook's stack too.
+- Restore All in the trash puts every note back where it came from.
+- Deleting a notebook asks whether only the notebook goes, its notes moving to All Notes (chosen at first), or its notes go to the trash with it.
+
 ### Changed
 - Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
 - What the main shortcut opens is chosen from buttons with an icon and a name, one under another in a narrow sheet. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
@@ -38,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- A notebook can be renamed by letter case alone, "Work" to "work"; the new name used to be ignored.
 - Settings open at once, also the first time after launch, and resizing the sheet over Settings, the shortcuts or the gallery no longer stutters.
 - Right-clicking a note near the right edge of the gallery no longer shifts the whole gallery sideways (with a white strip for a moment) and leaves the toolbar menus opening in the wrong place; the note menu opens to the left of the pointer there, and above it near the bottom.
 - With a note's menu open, a right-click on another note opens that note's menu at once, and a right-click or scroll anywhere else closes it; a plain click beside the menu only closes it, as on the Mac.

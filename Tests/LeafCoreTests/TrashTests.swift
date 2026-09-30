@@ -54,6 +54,24 @@ import Testing
         #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400)) == 0)
     }
 
+    /// Audit DS-13: a note in another encoding has no title Leaf can read, but it must still come out of the trash
+    /// (and the archive), under its own name and byte for byte, instead of waiting there until the trash is emptied.
+    @Test func aFileThatIsNotUTF8TextComesBackUnderItsOwnName() async throws {
+        let latin1 = Data([0x23, 0x20, 0x43, 0x61, 0x66, 0xE9, 0x0A])  // "# Café" in Latin-1
+        let file = folder.notes.appending(path: "Café notes.md")
+        try latin1.write(to: file)
+        let other = try await savedNote("# Other\ntext")
+        let trashed = try await store.moveToTrash(file)
+        _ = try await store.moveToTrash(other.url)
+
+        #expect(try await store.restoreAll(untitledPrefix: "Untitled") == 2, "every note goes back")
+
+        let back = folder.notes.appending(path: "Café notes.md")
+        #expect(try Data(contentsOf: back) == latin1)
+        #expect(!FileManager.default.fileExists(atPath: trashed.path))
+        #expect(try folder.markdownFiles().map(\.lastPathComponent) == ["Café notes.md", "Other.md"])
+    }
+
     /// Review RV-6: a note put back loses its trash date, so a later trip into the trash by another way (another
     /// Mac with an older Leaf) is not taken for an old one and deleted at once.
     @Test func puttingANoteBackRemovesItsTrashDate() async throws {

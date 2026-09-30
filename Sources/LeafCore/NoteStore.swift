@@ -366,14 +366,21 @@ public actor NoteStore {
 
     /// Moves a note out of the archive or the trash into `place`, named after its title again.
     private func moveOut(_ url: URL, into place: URL, untitledPrefix: String) throws -> URL {
-        let note = try open(url)
-        let name = NoteNaming.fileName(
-            title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
+        let name: String
+        var id: UUID?
+        do {
+            let note = try open(url)
+            name = NoteNaming.fileName(
+                title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
+            id = note.id
+        } catch NoteStoreError.notUTF8 {
+            name = url.lastPathComponent  // no title Leaf can read: it keeps its own name (audit DS-13)
+        }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
-        urls[note.id] = target
+        if let id { urls[id] = target }
         return target
     }
 

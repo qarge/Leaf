@@ -139,7 +139,8 @@ public enum Importer {
             let original = String(match.0)
             guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return original }
             let file = folder.appending(path: path).standardizedFileURL
-            guard file.path.hasPrefix(folder.standardizedFileURL.path), let data = try? Data(contentsOf: file),
+            // Inside by whole path components, links followed: never a file from beside or outside it (audit SEC-7).
+            guard Backups.isInside(file, folder), let data = try? Data(contentsOf: file),
                 let reserved = try? Attachments.reserve(
                     preferredName: file.deletingPathExtension().lastPathComponent,
                     fileExtension: file.pathExtension, in: notesFolder),

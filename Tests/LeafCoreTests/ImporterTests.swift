@@ -92,6 +92,29 @@ struct ImporterTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
 
+    /// Audit SEC-7: only pictures inside the imported folder are copied. A folder beside it whose name merely starts
+    /// the same way, or a link that leads out of it, stays where it is.
+    @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "Export")
+        let notes = root.appending(path: "notes")
+        for folder in [source, notes, root.appending(path: "Export-private")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: root.appending(path: "Export-private/key.png"))
+        try Data([2]).write(to: root.appending(path: "outside.png"))
+        try FileManager.default.createSymbolicLink(
+            at: source.appending(path: "link.png"), withDestinationURL: root.appending(path: "outside.png"))
+        let text = "# Note\n![a](../Export-private/key.png) ![b](link.png)"
+        try Data(text.utf8).write(to: source.appending(path: "Note.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        #expect(try String(contentsOf: report.notebook.appending(path: "Note.md"), encoding: .utf8) == text)
+        #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
+    }
+
     @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
         let notes = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: notes) }

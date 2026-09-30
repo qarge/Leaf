@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The menu of the leaf in the menu bar is shorter, with an icon beside each item and plainer names: Open Leaf, New Note, Gallery, Today, Note from Clipboard, Clipboard to Inbox, Settings…, Quit. File → Show All Notes is now Gallery.
+- The gallery's Show button is a long capsule right of the filter button, with the icon and name of the place in view; its menu drops straight down from it with every place, New Notebook…, and for a notebook Rename Notebook…, Show in Finder and Delete Notebook… (its notes go to the trash).
+- Import lists the notes it found, by folder, and brings in only the ones checked. The result shows in a coloured capsule that fades away, with the right plural ("1 note imported into “Apple Notes”").
 - Pasting or dropping a large picture no longer holds up typing: its link is in the note at once, and the picture is read, converted and saved in the background, then shown.
 - Scrolling is Leaf's own everywhere in the sheet: a swipe glides on as usual, but at either end it stops dead, as if it hit a wall, instead of stretching past the end and springing back. The doubled, jerking text some swipes caused is gone with it.
 - Notes in the gallery press in when clicked, like the buttons, and lift a little under the pointer.
@@ -31,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Right-clicking a note near the right edge of the gallery no longer shifts the whole gallery sideways (with a white strip for a moment) and leaves the toolbar menus opening in the wrong place; the note menu opens to the left of the pointer there, and above it near the bottom.
 - With a note's menu open, a right-click on another note opens that note's menu at once, and a right-click or scroll anywhere else closes it; a plain click beside the menu only closes it, as on the Mac.
 - Choosing Notes in the gallery's Show menu while the archive or the trash was empty no longer flashes "No notes yet" before the notes appear.
 - Settings no longer jump when you scroll quickly back up from the bottom.

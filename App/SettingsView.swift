@@ -275,7 +275,8 @@ struct SettingsView: View {
             }
             row(
                 "Apple Notes",
-                detail: "Every note, turned into Markdown with its pictures. macOS asks once to let Leaf read them."
+                detail:
+                    "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them."
             ) {
                 GlassTextButton(title: "Import", action: importer.importAppleNotes)
                     .accessibilityIdentifier("importAppleNotesButton")
@@ -284,10 +285,12 @@ struct SettingsView: View {
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
             if importer.isWorking { ProgressView().controlSize(.small) }
+            ImportChooser(model: importer)
             if let message = importer.message {
-                Text(verbatim: message).font(.leafCaption).accessibilityIdentifier("importMessage")
+                ImportMessageCapsule(message: message).transition(.opacity.combined(with: .scale(scale: 0.95)))
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: importer.message)
     }
 
     // MARK: Backups

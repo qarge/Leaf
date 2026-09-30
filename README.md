@@ -72,11 +72,11 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Backups into a folder you choose, once a day, and a restore that loses nothing
 - [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
 - [x] Slide-from-edge and centered window modes
-- [x] Notebooks (folders), color labels, filters, back and forward between notes
+- [x] Notebooks (folders you can rename and delete), color labels, filters, back and forward between notes
 - [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - [x] `leaf://` links, Shortcuts actions and notes in Spotlight
 - Share Extension (needs a Developer ID signature to load reliably)
-- [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export)
+- [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export), choosing which notes come in
 - [x] Daily notes and templates, focus and typewriter modes
 - Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes
 - LaTeX math, Mermaid diagrams

@@ -32,6 +32,8 @@ final class GalleryModel {
     enum Confirmation {
         case deleteForever(NoteSummary)
         case emptyTrash
+        /// Its notes go to the trash, so this one can be undone note by note.
+        case deleteNotebook(URL)
     }
 
     var notes: [NoteSummary] = [] {
@@ -50,6 +52,8 @@ final class GalleryModel {
     struct NotebookPicker {
         /// The note to move; nil when the picker only makes a notebook.
         let note: NoteSummary?
+        /// A notebook to give a new name, instead.
+        var renaming: URL?
     }
 
     /// The notebook in view, where a new note goes.
@@ -101,6 +105,8 @@ final class GalleryModel {
     @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
     /// Makes a notebook with this name and moves the note into it, if there is one.
     @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) -> Void = { _, _ in }
+    @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
+    @ObservationIgnored var onDeleteNotebook: (URL) -> Void = { _ in }
 
     /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
     /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
@@ -151,6 +157,33 @@ final class GalleryModel {
     }
 }
 
+extension GalleryModel.Source {
+    var systemImage: String {
+        switch self {
+        case .notes: "tray.full"
+        case .notebook: "folder"
+        case .archive: "archivebox"
+        case .trash: "trash"
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .notes: "All Notes"
+        case .notebook: ""
+        case .archive: "Archive"
+        case .trash: "Trash"
+        }
+    }
+
+    /// A notebook's own name, never translated.
+    var verbatimName: String? {
+        if case .notebook(let url) = self { url.lastPathComponent } else { nil }
+    }
+
+    var name: Text { verbatimName.map { Text(verbatim: $0) } ?? Text(label) }
+}
+
 struct GalleryView: View {
     @Bindable var model: GalleryModel
     @FocusState private var focused: Bool
@@ -197,10 +230,16 @@ struct GalleryView: View {
                     }
                 }
             }
-            if let openMenu { menu(openMenu).zIndex(3) }
-            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
-            if let picker = model.notebookPicker { NotebookPickerCard(model: model, note: picker.note).zIndex(4) }
+            if let picker = model.notebookPicker {
+                NotebookPickerCard(model: model, note: picker.note, renaming: picker.renaming).zIndex(4)
+            }
+        }
+        // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
+        // of the pointer widened the whole gallery and shifted it sideways.
+        .overlay(alignment: .topLeading) {
+            if let openMenu { menu(openMenu) }
+            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))
@@ -313,8 +352,6 @@ struct GalleryView: View {
             .accessibilityIdentifier("layoutButton")
             menuButton(.sort, systemImage: "arrow.up.arrow.down", label: "Sort by", bounce: model.sortOrder)
                 .accessibilityIdentifier("sortButton")
-            menuButton(.source, systemImage: sourceIcon, label: "Show", bounce: model.source)
-                .accessibilityIdentifier("sourceButton")
             menuButton(
                 .filter,
                 systemImage: model.filter == .all
@@ -322,12 +359,7 @@ struct GalleryView: View {
                 label: "Show only", bounce: model.filter
             )
             .accessibilityIdentifier("filterButton")
-            switch model.source {
-            case .notes: EmptyView()
-            case .notebook(let url): Text(verbatim: url.lastPathComponent).font(.leafTitle).lineLimit(1)
-            case .archive: Text("Archive").font(.leafTitle)
-            case .trash: Text("Trash").font(.leafTitle)
-            }
+            sourceButton
             if model.isSearching {
                 GallerySearchField(model: model)
             }
@@ -347,12 +379,42 @@ struct GalleryView: View {
         }
     }
 
-    private var sourceIcon: String {
-        switch model.source {
-        case .notes: "tray.full"
-        case .notebook: "folder"
-        case .archive: "archivebox"
-        case .trash: "trash"
+    /// The place in view, as a long capsule: its icon and its name. Its menu drops straight down from it, the
+    /// same rows of icon and name.
+    private var sourceButton: some View {
+        Button {
+            noteMenu = nil
+            openMenu = openMenu == .source ? nil : .source
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: model.source.systemImage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Look.teal)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 18)
+                model.source.name.font(.leafBody.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Look.muted)
+                    .rotationEffect(.degrees(openMenu == .source ? 180 : 0))
+            }
+            .padding(.horizontal, 12)
+            .frame(minWidth: 222, maxWidth: 260, minHeight: 30)  // as wide as its menu, which drops straight down
+            .fixedSize()
+            .contentShape(Capsule())
+        }
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
+        .pointerStyle(.default)
+        .animation(.easeOut(duration: 0.15), value: openMenu == .source)
+        .help(Text("Show"))
+        .accessibilityLabel(Text("Show"))
+        .accessibilityValue(model.source.name)
+        .accessibilityIdentifier("sourceButton")
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("gallery"))
+        } action: {
+            menuAnchors[.source] = $0
         }
     }
 
@@ -389,23 +451,13 @@ struct GalleryView: View {
                     ) { openMenu = nil }
                 case .source:
                     ChoiceMenu(
-                        title: "Show",
-                        choices: [.init(value: .notes, label: "All Notes", systemImage: "tray.full")]
-                            + model.notebooks.map {
-                                .init(
-                                    value: .notebook($0), label: LocalizedStringKey($0.lastPathComponent),
-                                    systemImage: "folder",
-                                    verbatim: $0.lastPathComponent)
-                            } + [
-                                .init(value: .archive, label: "Archived Notes", systemImage: "archivebox"),
-                                .init(value: .trash, label: "Trash", systemImage: "trash"),
-                            ],
+                        title: nil,
+                        choices: ([.notes] + model.notebooks.map { .notebook($0) } + [.archive, .trash]).map {
+                            .init(value: $0, label: $0.label, systemImage: $0.systemImage, verbatim: $0.verbatimName)
+                        },
                         selection: Binding(get: { model.source }, set: { model.onSourceChange($0) }),
-                        footer: [
-                            .init(title: "New Notebook…", systemImage: "folder.badge.plus", separated: true) {
-                                model.notebookPicker = .init(note: nil)
-                            }
-                        ]
+                        footer: sourceActions,
+                        minWidth: anchor.width
                     ) { openMenu = nil }
                 case .filter:
                     ChoiceMenu(
@@ -432,12 +484,43 @@ struct GalleryView: View {
         }
     }
 
+    /// Below the places: a new notebook, and for the notebook in view, renaming and deleting it.
+    private var sourceActions: [ActionMenu.Item] {
+        var items: [ActionMenu.Item] = [
+            .init(title: "New Notebook…", systemImage: "folder.badge.plus", separated: true) {
+                model.notebookPicker = .init(note: nil)
+            }
+        ]
+        if let notebook = model.currentNotebook {
+            items += [
+                .init(title: "Rename Notebook…", systemImage: "pencil") {
+                    model.notebookPicker = .init(note: nil, renaming: notebook)
+                },
+                .init(title: "Show in Finder", systemImage: "folder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([notebook])
+                },
+                .init(title: "Delete Notebook…", systemImage: "trash", destructive: true, separated: true) {
+                    model.confirmation = .deleteNotebook(notebook)
+                },
+            ]
+        }
+        return items
+    }
+
     /// Asks before anything is deleted for good.
     private func confirmationCard(_ confirmation: GalleryModel.Confirmation) -> some View {
-        let (title, action): (LocalizedStringKey, () -> Void) =
+        let (title, detail, action): (Text, Text, () -> Void) =
             switch confirmation {
-            case .deleteForever(let note): ("Delete this note forever?", { model.onDeleteForever(note) })
-            case .emptyTrash: ("Delete everything in the trash forever?", model.onEmptyTrash)
+            case .deleteForever(let note):
+                (Text("Delete this note forever?"), Text("This can't be undone."), { model.onDeleteForever(note) })
+            case .emptyTrash:
+                (Text("Delete everything in the trash forever?"), Text("This can't be undone."), model.onEmptyTrash)
+            case .deleteNotebook(let notebook):
+                (
+                    Text("Delete the notebook “\(notebook.lastPathComponent)”?"),
+                    Text("Its notes go to the trash, where they wait for 30 days."),
+                    { model.onDeleteNotebook(notebook) }
+                )
             }
         return ZStack {
             Color.black.opacity(0.18)
@@ -445,8 +528,8 @@ struct GalleryView: View {
                 .onTapGesture { model.confirmation = nil }
             VStack(spacing: 12) {
                 IconTile(systemImage: "trash.fill", colors: [.red, .pink], size: 40)
-                Text(title).font(.leafTitle).multilineTextAlignment(.center)
-                Text("This can't be undone.").font(.leafBody).foregroundStyle(Look.muted)
+                title.font(.leafTitle).multilineTextAlignment(.center)
+                detail.font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     GlassTextButton(title: "Cancel") { model.confirmation = nil }
                         .keyboardShortcut(.cancelAction)
@@ -561,6 +644,8 @@ struct GalleryView: View {
         .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
         .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
         .offset(x: point.x, y: point.y)
+        // A frame the gallery's size places the menu by the guides above, so it opens left of or above the pointer.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var emptyState: some View {
@@ -720,6 +805,8 @@ private struct NotebookPickerCard: View {
     let model: GalleryModel
     /// The note to move; nil when the card only makes a notebook.
     let note: NoteSummary?
+    /// The notebook being renamed, when the card names one that exists.
+    let renaming: URL?
     @State private var name = ""
     @FocusState private var naming: Bool
 
@@ -731,7 +818,8 @@ private struct NotebookPickerCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
                     IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
-                    Text(note == nil ? "New Notebook" : "Move to Notebook").font(.leafHeadline)
+                    Text(renaming != nil ? "Rename Notebook" : note == nil ? "New Notebook" : "Move to Notebook")
+                        .font(.leafHeadline)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
                 }
@@ -760,9 +848,12 @@ private struct NotebookPickerCard: View {
                         .frame(minHeight: 30)
                         .softInset(in: Capsule())
                         .accessibilityIdentifier("notebookNameField")
-                    GlassTextButton(title: note == nil ? "Create" : "Create and Move", prominent: true, action: create)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("createNotebookButton")
+                    GlassTextButton(
+                        title: renaming != nil ? "Rename" : note == nil ? "Create" : "Create and Move", prominent: true,
+                        action: create
+                    )
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("createNotebookButton")
                 }
             }
             .font(.leafBody)
@@ -776,6 +867,7 @@ private struct NotebookPickerCard: View {
         .onAppear {
             // The gallery holds the keyboard as the card appears; take it on the next pass.
             guard note == nil else { return }
+            name = renaming?.lastPathComponent ?? ""
             DispatchQueue.main.async { naming = true }
         }
     }
@@ -806,7 +898,11 @@ private struct NotebookPickerCard: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         close()
-        model.onCreateNotebook(trimmed, note)
+        if let renaming {
+            if trimmed != renaming.lastPathComponent { model.onRenameNotebook(renaming, trimmed) }
+        } else {
+            model.onCreateNotebook(trimmed, note)
+        }
     }
 
     private func close() { model.notebookPicker = nil }

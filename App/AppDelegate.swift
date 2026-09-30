@@ -426,6 +426,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.toggle()
     }
 
+    /// The status menu's Open Leaf: like the main shortcut, but it never hides a sheet that is already up.
+    @objc private func openSheet() {
+        if !sheet.sheetShown { sheet.toggle() }
+    }
+
     @objc private func hideSheet() {
         sheet.hide()
     }
@@ -549,36 +554,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "leaf", accessibilityDescription: "Leaf")
         item.button?.setAccessibilityIdentifier("leafStatusItem")
 
+        // Short, in three groups: open, capture, the app. The status menu hides item images, so each icon goes
+        // into the title itself.
         let menu = NSMenu()
-        for (title, symbol, action, name, identifier) in [
+        for command in [
             (
-                String(localized: "Show or Hide Leaf"), "macwindow", #selector(toggleSheet),
-                KeyboardShortcuts.Name.toggleSheet,
+                String(localized: "Open Leaf"), "leaf", #selector(openSheet), KeyboardShortcuts.Name.toggleSheet,
                 "toggleSheet"
             ),
             (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
-            (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+            (String(localized: "Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+            (String(localized: "Today"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"),
+            nil,
             (
-                String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"
-            ),
-            (
-                String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
+                String(localized: "Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
                 .newNoteFromClipboard, "newNoteFromClipboard"
             ),
             (
-                String(localized: "Add Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
+                String(localized: "Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
                 .appendToInbox, "appendToInbox"
             ),
         ] {
+            guard let (title, symbol, action, name, identifier) = command else {
+                menu.addItem(.separator())
+                continue
+            }
             let entry = add(title, symbol, action, name, to: menu)
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
         }
         menu.addItem(.separator())
         add(String(localized: "Settings…"), "gearshape", #selector(showSettings), key: ",", to: menu).identifier =
             NSUserInterfaceItemIdentifier("settings")
-        menu.addItem(.separator())
-        add(String(localized: "Quit Leaf"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
+        add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
             .target = nil
+        for entry in menu.items where !entry.isSeparatorItem { entry.showImageInTitle() }
         item.menu = menu
         return item
     }
@@ -697,7 +706,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 String(localized: "New Note"), "square.and.pencil", #selector(newNote),
                 KeyboardShortcuts.Name.sheetNewNote
             ),
-            (String(localized: "Show All Notes"), "square.grid.2x2", #selector(showGallery), .sheetGallery),
+            (String(localized: "Gallery"), "square.grid.2x2", #selector(showGallery), .sheetGallery),
             (String(localized: "Search All Notes…"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
             (String(localized: "Move Note to Archive"), "archivebox", #selector(archiveNote), .sheetArchive),
         ] {
@@ -741,6 +750,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             mainMenu.addItem(item)
         }
         return mainMenu
+    }
+}
+
+extension NSMenuItem {
+    /// Puts the item's image before its title as text: the status menu does not draw item images.
+    fileprivate func showImageInTitle() {
+        guard let image else { return }
+        // Each symbol is centred in a box of one size, so every title starts at the same place.
+        let symbol = image.withSymbolConfiguration(.init(pointSize: 13, weight: .regular)) ?? image
+        let box = NSSize(width: 20, height: 16)
+        let boxed = NSImage(size: box, flipped: false) { _ in
+            let size = symbol.size
+            symbol.draw(
+                in: NSRect(
+                    x: (box.width - size.width) / 2, y: (box.height - size.height) / 2, width: size.width,
+                    height: size.height))
+            return true
+        }
+        boxed.isTemplate = true
+        let attachment = NSTextAttachment()
+        attachment.image = boxed
+        attachment.bounds = NSRect(x: 0, y: -3, width: box.width, height: box.height)
+        let text = NSMutableAttributedString(attachment: attachment)
+        text.append(NSAttributedString(string: "  " + title, attributes: [.font: NSFont.menuFont(ofSize: 0)]))
+        attributedTitle = text
     }
 }
 

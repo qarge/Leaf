@@ -112,6 +112,58 @@
         }
       }
     },
+    "%lld notes imported": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld note imported"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld notes imported"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортированы %lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировано %lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортирована %lld заметка"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировано %lld заметки"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld words": {
       "localizations": {
         "en": {
@@ -226,6 +278,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "A notebook or folder with that name already exists.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокнот или папка с таким именем уже есть."
           }
         }
       }
@@ -460,16 +522,6 @@
         }
       }
     },
-    "Archived Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Архивные заметки"
-          }
-        }
-      }
-    },
     "Back": {
       "localizations": {
         "ru": {
@@ -680,12 +732,32 @@
         }
       }
     },
+    "Choose what to import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите, что импортировать"
+          }
+        }
+      }
+    },
     "Choose…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать…"
+          }
+        }
+      }
+    },
+    "Clipboard to Inbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Буфер во Входящие"
           }
         }
       }
@@ -860,12 +932,32 @@
         }
       }
     },
+    "Delete Notebook…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить блокнот…"
+          }
+        }
+      }
+    },
     "Delete everything in the trash forever?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить всё из корзины навсегда?"
+          }
+        }
+      }
+    },
+    "Delete the notebook “%@”?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить блокнот «%@»?"
           }
         }
       }
@@ -996,16 +1088,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все заметки"
-          }
-        }
-      }
-    },
-    "Every note, turned into Markdown with its pictures. macOS asks once to let Leaf read them.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все заметки, переведённые в Markdown вместе с картинками. macOS один раз спросит разрешение на чтение."
           }
         }
       }
@@ -1360,12 +1442,54 @@
         }
       }
     },
-    "Imported %lld notes into the notebook “%@”.": {
+    "Import %lld Notes": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Import %lld Note"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Import %lld Notes"
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Импортировано заметок: %lld, в блокнот «%@»."
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировать %lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировать %lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировать %lld заметку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Импортировать %lld заметки"
+                }
+              }
+            }
           }
         }
       }
@@ -1456,6 +1580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Курсив"
+          }
+        }
+      }
+    },
+    "Its notes go to the trash, where they wait for 30 days.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Его заметки попадут в корзину и пролежат там 30 дней."
           }
         }
       }
@@ -1590,6 +1724,16 @@
         }
       }
     },
+    "Leaf could not delete the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог удалить блокнот"
+          }
+        }
+      }
+    },
     "Leaf could not empty the trash": {
       "localizations": {
         "ru": {
@@ -1716,6 +1860,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не смог вернуть заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not rename the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог переименовать блокнот"
           }
         }
       }
@@ -2230,12 +2384,32 @@
         }
       }
     },
+    "Note from Clipboard": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка из буфера"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Заметки"
+          }
+        }
+      }
+    },
+    "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранные заметки превращаются в Markdown вместе с картинками. macOS один раз спросит разрешение на чтение."
           }
         }
       }
@@ -2286,6 +2460,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "На этом Mac"
+          }
+        }
+      }
+    },
+    "Open Leaf": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Leaf"
           }
         }
       }
@@ -2560,6 +2744,16 @@
         }
       }
     },
+    "Quit": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти"
+          }
+        }
+      }
+    },
     "Quit Anyway": {
       "localizations": {
         "ru": {
@@ -2626,6 +2820,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Убрать из Leaf"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать"
+          }
+        }
+      }
+    },
+    "Rename Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать блокнот"
+          }
+        }
+      }
+    },
+    "Rename Notebook…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать блокнот…"
           }
         }
       }
@@ -2820,6 +3044,16 @@
         }
       }
     },
+    "Select None": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять все"
+          }
+        }
+      }
+    },
     "Serif": {
       "localizations": {
         "ru": {
@@ -2890,16 +3124,6 @@
         }
       }
     },
-    "Show All Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать все заметки"
-          }
-        }
-      }
-    },
     "Show Markdown Source": {
       "localizations": {
         "ru": {
@@ -2946,16 +3170,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показывать только"
-          }
-        }
-      }
-    },
-    "Show or Hide Leaf": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать или скрыть Leaf"
           }
         }
       }
@@ -3200,6 +3414,16 @@
         }
       }
     },
+    "The folder stays in the notes folder, because it holds other files.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка осталась в папке заметок: в ней есть другие файлы."
+          }
+        }
+      }
+    },
     "The font could not be added: %@": {
       "localizations": {
         "ru": {
@@ -3260,6 +3484,16 @@
         }
       }
     },
+    "The notes are in the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки в корзине"
+          }
+        }
+      }
+    },
     "The side of the screen the sheet slides in from.": {
       "localizations": {
         "ru": {
@@ -3296,6 +3530,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тема"
+          }
+        }
+      }
+    },
+    "There are no notes to import there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Там нет заметок для импорта."
           }
         }
       }
@@ -3346,6 +3590,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "По названию, А–Я"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сегодня"
           }
         }
       }
@@ -3720,6 +3974,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать"
+          }
+        }
+      }
+    },
+    "into “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "в «%@»"
           }
         }
       }

@@ -218,6 +218,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onCreateNotebook = { [weak self] name, summary in
             Task { await self?.createNotebook(named: name, moving: summary) }
         }
+        gallery.onRenameNotebook = { [weak self] notebook, name in
+            Task { await self?.renameNotebook(notebook, to: name) }
+        }
+        gallery.onDeleteNotebook = { [weak self] notebook in Task { await self?.deleteNotebook(notebook) } }
         backups.onBackUp = { [weak self] reason in
             guard let self else { throw CancellationError() }
             return try await self.backUp(reason)
@@ -774,7 +778,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     var isVisible: Bool { sheetShown }
 
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
-    private var sheetShown: Bool { panel.isVisible && !slidingOut }
+    var sheetShown: Bool { panel.isVisible && !slidingOut }
 
     func hide() {
         guard sheetShown else { return }
@@ -1351,6 +1355,62 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Whether `url` is a note directly inside `notebook`.
+    private func isNote(_ url: URL?, in notebook: URL) -> Bool {
+        url?.deletingLastPathComponent().resolvingSymlinksInPath().path == notebook.resolvingSymlinksInPath().path
+    }
+
+    /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. False when
+    /// some text could not be saved: then the notebook stays as it is.
+    private func settleNotes(in notebook: URL) async -> Bool {
+        for sticky in stickies where isNote(sticky.note.url, in: notebook) {
+            guard await closeSticky(showing: sticky.note.url) else { return false }
+        }
+        if isNote(note?.url, in: notebook) {
+            await flush(renaming: true)
+            guard !hasUnsavedChanges else { return false }
+        }
+        return true
+    }
+
+    /// Renames a notebook; the open note follows its file.
+    private func renameNotebook(_ notebook: URL, to name: String) async {
+        guard let store, await settleNotes(in: notebook) else { return }
+        do {
+            let renamed = try await store.renameNotebook(notebook, to: name)
+            if self.store === store, let open = note { note = await store.current(open) }
+            rememberCurrentNote()
+            await reloadGallery(showing: .notebook(renamed))
+        } catch CocoaError.fileWriteFileExists {
+            reportError(
+                String(localized: "Leaf could not rename the notebook"),
+                Explanation(String(localized: "A notebook or folder with that name already exists.")))
+        } catch {
+            reportError(String(localized: "Leaf could not rename the notebook"), error)
+        }
+    }
+
+    /// Deletes a notebook: its notes go to the trash. The open note, if it is one of them, goes first, and the sheet
+    /// starts a new note in its place.
+    private func deleteNotebook(_ notebook: URL) async {
+        guard let store, await settleNotes(in: notebook) else { return }
+        if isNote(note?.url, in: notebook) {
+            await trashNote()
+            guard !isNote(note?.url, in: notebook) else { return }
+        }
+        do {
+            if try await !store.deleteNotebook(notebook) {
+                reportError(
+                    String(localized: "The notes are in the trash"),
+                    Explanation(
+                        String(localized: "The folder stays in the notes folder, because it holds other files.")))
+            }
+        } catch {
+            reportError(String(localized: "Leaf could not delete the notebook"), error)
+        }
+        await reloadGallery(showing: .notes)
+    }
+
     private var galleryReloading = false
     private var galleryReloadAgain = false
 
@@ -1718,6 +1778,12 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
     /// the save alert does until a save succeeds (audit AP-2).
+    /// A reason Leaf gives in words of its own, shown by `reportError`.
+    private struct Explanation: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
     private func reportError(_ title: String, _ error: any Error) {
         Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .public)")
         let alert = NSAlert()

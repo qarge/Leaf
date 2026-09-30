@@ -790,21 +790,26 @@ struct ChoiceMenu<Value: Hashable>: View {
         var verbatim: String?
     }
 
-    let title: LocalizedStringKey
+    /// A small header; none for a menu that drops from a button already naming the choice.
+    let title: LocalizedStringKey?
     let choices: [Choice]
     @Binding var selection: Value
     /// Actions below the choices, set apart by a line, such as New Notebook….
     var footer: [ActionMenu.Item] = []
+    /// At least as wide as the button it drops from.
+    var minWidth: CGFloat = 210
     let dismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.leafCaption)
-                .foregroundStyle(Look.faint)
-                .padding(.horizontal, 10)
-                .padding(.top, 6)
-                .padding(.bottom, 2)
+            if let title {
+                Text(title)
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.faint)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
+            }
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
                 let chosen = choice.value == selection
@@ -844,7 +849,7 @@ struct ChoiceMenu<Value: Hashable>: View {
             }
         }
         .padding(6)
-        .frame(minWidth: 210)
+        .frame(minWidth: minWidth)
         .fixedSize()
         .pointerStyle(.default)
     }

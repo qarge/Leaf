@@ -1,5 +1,13 @@
 # Audit progress
 
+## Audit of 2026-10-01
+
+- Branch `audit/2026-10-01`, baseline tag `pre-audit-2026-10-01` (797d552). Findings and statuses: `AUDIT-2026-10-01.md`.
+- Done: baseline and read-only audit (20 findings: 2 critical, 1 high, 2 medium, the rest low or info).
+- Next: fixes in order DS-11, DS-12, DS-13, DS-14, then the low ones; owner's decisions: DS-15, SEC-9, ED-15, AP-10, LIC-4.
+
+## Audit of 2026-09-22
+
 - Branch `audit/opus-5.5`, baseline tag `pre-audit-baseline`. Statuses live in `AUDIT-2026-09-22.md`.
 - Done: all critical and high findings; medium ED-8, ED-4, ED-5, ED-6, ED-7, ED-9, DS-8, CP-3, CP-4, CP-5, CP-6, AP-1, AP-2, QA-5, CI-1. All medium findings are closed; low: DS-10, CP-7, CP-8, CP-9, CP-12, CP-13, CP-15, CP-16, W-1, W-2, SEC-4, SEC-5, AP-4, AP-5, AP-6, AP-8, ED-10, ED-11, ED-12, ED-14, QA-1, QA-2, QA-3, QA-4, QA-6, QA-8, QA-10, QA-7, QA-9, LIC-1, L10N-1, L10N-3, A11Y-1, A11Y-2, CI-2, CI-3, CI-4, CI-5.
 - Final check done (2026-09-24). Owner's decisions received on 2026-09-26: SEC-1 (link policy), AP-3 (⌘Q hides while Leaf is inactive), AP-7 (shortcut rules), DS-9 (strict frontmatter, checked on a copy of the real notes), LIC-2 (prepare, do not rewrite history).

@@ -290,12 +290,32 @@
         }
       }
     },
+    "Add to Inbox": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить во Входящие"
+          }
+        }
+      }
+    },
     "Added to Leaf": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавлены в Leaf"
+          }
+        }
+      }
+    },
+    "Adds the text to the end of Leaf's Inbox note, under the date and time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавляет текст в конец заметки «Входящие» в Leaf, под датой и временем."
           }
         }
       }
@@ -1056,6 +1076,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск в заметке или галерее"
+          }
+        }
+      }
+    },
+    "Finds notes by their titles and text in macOS Spotlight. Off takes them out.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotlight в macOS находит заметки по заголовкам и тексту. Если выключить, они оттуда убираются."
           }
         }
       }
@@ -2620,6 +2650,16 @@
         }
       }
     },
+    "Search Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать в заметках"
+          }
+        }
+      }
+    },
     "Search fonts": {
       "localizations": {
         "ru": {
@@ -2770,6 +2810,16 @@
         }
       }
     },
+    "Show notes in Spotlight": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать заметки в Spotlight"
+          }
+        }
+      }
+    },
     "Show only": {
       "localizations": {
         "ru": {
@@ -2796,6 +2846,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показать или скрыть лист"
+          }
+        }
+      }
+    },
+    "Shows Leaf's gallery searching for this text.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает галерею Leaf с поиском этого текста."
+          }
+        }
+      }
+    },
+    "Shows the note with this title in Leaf, or searches for it when there is none.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает в Leaf заметку с этим заголовком, а если её нет — ищет его."
           }
         }
       }
@@ -2890,6 +2960,16 @@
         }
       }
     },
+    "Starts a note in Leaf, with this text if there is any.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начинает заметку в Leaf, с этим текстом, если он задан."
+          }
+        }
+      }
+    },
     "Storage": {
       "localizations": {
         "ru": {
@@ -2946,6 +3026,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Шаблоны"
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст"
           }
         }
       }
@@ -3116,6 +3206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот блокнот пуст"
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок"
           }
         }
       }

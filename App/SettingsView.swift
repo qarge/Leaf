@@ -30,6 +30,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
         .defaultTransparency
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
+    @AppStorage(Preferences.showInSpotlight, store: Preferences.store) private var showInSpotlight = true
     @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
@@ -88,6 +89,10 @@ struct SettingsView: View {
                             "Hide from screen capture",
                             detail: "Keeps the sheet out of screenshots and screen sharing, where macOS allows it."
                         ) { SoftToggle(isOn: $hideFromScreenCapture, label: "Hide from screen capture") }
+                        row(
+                            "Show notes in Spotlight",
+                            detail: "Finds notes by their titles and text in macOS Spotlight. Off takes them out."
+                        ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
                     }
                     card("Writing", icon: "textformat", colors: [.orange, .red]) {
                         row("Font") {

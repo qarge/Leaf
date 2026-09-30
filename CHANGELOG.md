@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- `leaf://` links from other apps, web pages and scripts: `leaf://new?text=…` starts a note, `leaf://append?text=…` adds to the Inbox, `leaf://open?title=…` (or `?id=`) opens a note, `leaf://search?q=…` searches. None of them deletes or overwrites anything, and links that arrive together run one after another.
+- Shortcuts actions: New Note, Add to Inbox, Open Note and Search Notes.
+- Notes show up in macOS Spotlight by title and text; choosing one opens it in the sheet. Settings → Appearance → Show notes in Spotlight turns it off and takes them out.
 - A note can have its own small floating window beside the sheet: File → Open Note in Its Own Window (⌥⌘O) or Open in Window in the gallery's note menu. Several can be open; each saves like the sheet, and they come back where they were after a relaunch. A note is open in one place only: clicking it in the gallery brings its window forward. The arrows in the window's corner bring the note back into the sheet; ⌘W or the cross closes the window.
 - The sheet can slide in from an edge of the screen: Settings → Sheet → Where it appears → from an edge, then left, top or right. It slides back out when hidden; with Reduce Motion on it simply appears there.
 - Notebooks: folders inside your notes folder. The gallery's Show menu lists them under All Notes and makes new ones (New Notebook…); a note moves into one with Move to Notebook… in its menu, and ⌘N while a notebook is shown writes the new note there. The notes themselves are unchanged, and `Archive` and `attachments` are never notebooks.

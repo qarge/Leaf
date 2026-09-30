@@ -380,6 +380,33 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// `leaf:` links from outside, in the order they came: a new note with text, a line added to the Inbox, a note
+    /// opened by its title, a search. They arrive before the notes folder is open, so they wait for it. They are
+    /// handed over as a launch argument: opening a URL through LaunchServices starts more copies of Leaf.
+    @MainActor
+    func testLeafLinksStartOpenAndAddToNotes() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        try "Plans for today".write(to: notes.appending(path: "Plans for today.md"), atomically: true, encoding: .utf8)
+        let app = launchLeaf(arguments: [
+            "-testingLinks",
+            "leaf://new?text=From%20a%20link leaf://append?text=Call%20back leaf://open?title=plans%20for%20today"
+                + " leaf://search?q=link",
+        ])
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(
+            waitUntil { tiles.count == 1 && tiles.firstMatch.label == "From a link" },
+            "the search shows last: \(tiles.count)")
+        func saved(_ name: String) -> String {
+            (try? String(contentsOf: notes.appending(path: name), encoding: .utf8)) ?? ""
+        }
+        XCTAssertTrue(waitUntil { saved("From a link.md").hasSuffix("From a link") }, "files: \(noteNames())")
+        XCTAssertTrue(waitUntil { self.noteNames().contains("Inbox.md") }, "files: \(noteNames())")
+        XCTAssertTrue(saved("Inbox.md").contains("# Inbox") && saved("Inbox.md").hasSuffix("Call back"))
+        XCTAssertTrue(saved("Plans for today.md").hasSuffix("Plans for today"), "the note opened by title stays")
+        app.terminate()
+    }
+
     /// Today's note: started from the daily template under today's date, found again the next time, and written only
     /// once something is typed. A new note starts from its own template.
     @MainActor

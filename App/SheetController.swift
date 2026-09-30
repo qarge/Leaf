@@ -93,6 +93,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.
     private let backups = BackupModel()
     private var backupTimer: Timer?
+    private let spotlight = SpotlightIndex()
     private lazy var galleryView = topAligned(NSHostingView(rootView: GalleryView(model: gallery)))
     private lazy var settingsView = topAligned(
         NSHostingView(
@@ -735,7 +736,14 @@ final class SheetController: NSObject, NSWindowDelegate {
         for sticky in stickies { applyAppearance(to: sticky) }
         editor.focusMode = Preferences.store.bool(forKey: Preferences.focusMode)
         editor.typewriterMode = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        let inSpotlight = Preferences.isOn(Preferences.showInSpotlight)
+        if inSpotlight != spotlightWasOn, let store {
+            spotlightWasOn = inSpotlight
+            spotlight.refresh(from: store)  // adds the notes, or takes them out
+        }
     }
+
+    private var spotlightWasOn = Preferences.isOn(Preferences.showInSpotlight)
 
     /// Fonts were registered, removed or downloaded. The chosen family may draw now, or be gone: style the note
     /// again even though the setting is the same.
@@ -814,6 +822,10 @@ final class SheetController: NSObject, NSWindowDelegate {
             guard self.store === store else { return }
             display(last)
             await restoreStickies()
+            spotlight.refresh(from: store)
+            let links = pendingLinks
+            pendingLinks = []
+            for link in links { await link() }
         } catch {
             Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .public)")
             reportError(String(localized: "Leaf could not open the note"), error)
@@ -923,12 +935,15 @@ final class SheetController: NSObject, NSWindowDelegate {
     func captureNewNote(from pasteboard: NSPasteboard) {
         guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
         let copy = Self.snapshot(of: pasteboard)
-        Task {
-            defer { copy.releaseGlobally() }
-            guard await newNote(), editor.text == pristineText else { return }
-            editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template
-            editor.paste(from: copy)
-        }
+        Task { await captureNewNote(copy: copy) }
+    }
+
+    /// Takes `copy` over and releases it.
+    private func captureNewNote(copy: NSPasteboard) async {
+        defer { copy.releaseGlobally() }
+        guard await newNote(), editor.text == pristineText else { return }
+        editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template
+        editor.paste(from: copy)
     }
 
     /// Adds what `pasteboard` holds to the end of the Inbox note, under the date and time, and shows it (Add to
@@ -938,12 +953,15 @@ final class SheetController: NSObject, NSWindowDelegate {
     func captureToInbox(from pasteboard: NSPasteboard) {
         guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
         let copy = Self.snapshot(of: pasteboard)
-        Task {
-            defer { copy.releaseGlobally() }
-            guard await openInbox() else { return }
-            editor.appendBlock("*\(Date().formatted(date: .abbreviated, time: .shortened))*\n")
-            editor.paste(from: copy)
-        }
+        Task { await captureToInbox(copy: copy) }
+    }
+
+    /// Takes `copy` over and releases it.
+    private func captureToInbox(copy: NSPasteboard) async {
+        defer { copy.releaseGlobally() }
+        guard await openInbox() else { return }
+        editor.appendBlock("*\(Date().formatted(date: .abbreviated, time: .shortened))*\n")
+        editor.paste(from: copy)
     }
 
     /// Shows today's note (the Today's Note shortcut), starting it from the daily template when there is none. It is
@@ -966,6 +984,63 @@ final class SheetController: NSObject, NSWindowDelegate {
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
         }
+    }
+
+    // MARK: leaf: links, Shortcuts and Spotlight
+
+    /// Links, Shortcuts actions and Spotlight choices that arrived before the notes folder was open (Leaf launched
+    /// to run them).
+    private var pendingLinks: [@MainActor () async -> Void] = []
+    /// The link being carried out: the next waits for it, so two links in a row never interleave their notes.
+    private var linkInProgress: Task<Void, Never>?
+
+    /// Carries out a `leaf:` link or a Shortcuts action, after the ones before it. Text goes in through the editor,
+    /// like pasting, so it is journaled and saved like typing.
+    func perform(_ link: LeafLink) async {
+        guard store != nil, note != nil else { return pendingLinks.append { await self.perform(link) } }
+        let previous = linkInProgress
+        let current = Task {
+            await previous?.value
+            await carryOut(link)
+        }
+        linkInProgress = current
+        await current.value
+    }
+
+    private func carryOut(_ link: LeafLink) async {
+        guard let store else { return }
+        switch link {
+        case .openNote(let title):
+            let wanted = await store.allSummaries().first {
+                $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame
+            }
+            if let wanted { await open(wanted.url) } else { await searchGallery(for: title) }
+        case .openNoteID(let id):
+            guard let url = await store.url(forNoteID: id) else { return NSSound.beep() }
+            await open(url)
+        case .newNote(let text):
+            if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
+        case .appendToInbox(let text):
+            await captureToInbox(copy: Self.pasteboard(holding: text))
+        case .search(let query):
+            await searchGallery(for: query)
+        }
+    }
+
+    /// A private pasteboard holding only `text`; the capture that takes it releases it.
+    private static func pasteboard(holding text: String) -> NSPasteboard {
+        let pasteboard = NSPasteboard.withUniqueName()
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        return pasteboard
+    }
+
+    /// A note chosen in Spotlight: its file, if it is still one of this folder's notes.
+    func openFromSpotlight(_ path: String) async {
+        guard let store, note != nil else { return pendingLinks.append { await self.openFromSpotlight(path) } }
+        let url = URL(filePath: path)
+        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else { return NSSound.beep() }
+        await open(url)
     }
 
     // MARK: Notes in their own windows
@@ -1613,6 +1688,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
+        if let store { spotlight.refresh(from: store) }
         if mode == .gallery, sheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path

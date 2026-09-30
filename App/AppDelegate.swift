@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import CoreSpotlight
 import CoreText
 import Editor
 import KeyboardShortcuts
@@ -166,6 +167,8 @@ enum Preferences {
     static let inboxNoteID = "inboxNoteID"
     /// The notes open in their own windows, as `[["id": UUID, "frame": NSRect string]]`.
     static let stickyNotes = "stickyNotes"
+    /// Whether the notes are in macOS Spotlight (on by default).
+    static let showInSpotlight = "showInSpotlight"
     static let focusMode = "focusMode"
     /// The text new notes and daily notes start with; `NoteTemplate` fills in `{{date}}` and the like.
     static let newNoteTemplate = "newNoteTemplate"
@@ -349,12 +352,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
         if !Preferences.welcomeWasShown { sheet.showWelcome() }
+        #if DEBUG
+            // UI tests hand links over here: opening a URL through LaunchServices starts more copies of Leaf.
+            if UserDefaults.standard.string(forKey: Preferences.recoveryFolderPath) != nil {
+                let links = UserDefaults.standard.string(forKey: "testingLinks") ?? ""
+                application(NSApp, open: links.split(separator: " ").compactMap { URL(string: String($0)) })
+            }
+        #endif
     }
 
     /// A click on the Dock icon (when it is shown) brings the sheet up: Leaf has no other window to show.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         sheet.show()
         return false
+    }
+
+    /// `leaf:` links from other apps, web pages and scripts (`LeafLink`: open, search, new note, add to the Inbox).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for link in urls.compactMap(LeafLink.init) { perform(link) }
+    }
+
+    /// A note chosen in Spotlight (`SpotlightIndex` keys each by its path).
+    func application(
+        _ application: NSApplication, continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+            let path = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String
+        else { return false }
+        Task { await sheet.openFromSpotlight(path) }
+        return true
+    }
+
+    /// Links and the Shortcuts actions (`LeafIntents`) come here.
+    func perform(_ link: LeafLink) {
+        Task { await sheet.perform(link) }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

@@ -1950,7 +1950,12 @@ final class SheetController: NSObject, NSWindowDelegate {
             } else {
                 error.localizedDescription
             }
-        alert.beginSheetModal(for: panel)
+        // A window restored at launch or a Spotlight result can fail while the sheet is away (audit AP-9).
+        if sheetShown {
+            alert.beginSheetModal(for: panel)
+        } else {
+            runModalWhileHidden(alert)
+        }
     }
 
     private func showRecoveryFailedAlert() {

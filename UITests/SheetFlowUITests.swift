@@ -490,20 +490,20 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     func testTheSheetSlidesInFromTheEdge() {
         let app = launchLeaf(arguments: ["-sheetPlacement", "edge", "-sheetEdge", "right"])
-        _ = showSheet(in: app)
+        let editor = showSheet(in: app)
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main!
-        let window = app.windows.firstMatch
+        // The note fills the sheet from side to side; the panel itself is no Window to XCUITest.
         let rightEdge = screen.visibleFrame.maxX - 8
         XCTAssertTrue(
-            waitUntil { abs(window.frame.maxX - rightEdge) < 2 },
-            "against the right edge: \(window.frame) on \(screen.visibleFrame)")
+            waitUntil { abs(editor.frame.maxX - rightEdge) < 2 },
+            "against the right edge: \(editor.frame) on \(screen.visibleFrame)")
 
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "slid away")
         chooseFromStatusMenu("toggleSheet", in: app)
-        XCTAssertTrue(waitUntil { !app.textViews["noteEditor"].exists }, "slid away")
-        chooseFromStatusMenu("toggleSheet", in: app)
-        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntil { abs(window.frame.maxX - rightEdge) < 2 }, "and back: \(window.frame)")
+        XCTAssertTrue(waitUntil { editor.isHittable }, "shown again")
+        XCTAssertTrue(waitUntil { abs(editor.frame.maxX - rightEdge) < 2 }, "and back: \(editor.frame)")
         app.terminate()
     }
 

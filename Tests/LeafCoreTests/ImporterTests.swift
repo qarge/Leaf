@@ -86,6 +86,10 @@ struct ImporterTests {
         #expect(try Data(contentsOf: notes.appending(path: "attachments/view 1.png")) == Data([9, 9]))
         #expect(try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted() == before)
         #expect(try Data(contentsOf: source.appending(path: "Odd.md")) == Data(odd.utf8))
+
+        let chosen = try Importer.importFolder(source, files: [source.appending(path: "Odd.md")], into: notes)
+        #expect(chosen.imported == 1, "only the chosen files")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
 
     @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {

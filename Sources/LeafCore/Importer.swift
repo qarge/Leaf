@@ -57,12 +57,12 @@ public enum Importer {
             .sorted { $0.path < $1.path }
     }
 
-    /// Copies the text files of `source` into a new notebook, byte for byte but for links to local pictures, which
-    /// are copied into `attachments` and linked there. Each keeps its file dates.
-    public static func importFolder(_ source: URL, into notesFolder: URL, untitledPrefix: String = "Untitled") throws
-        -> Report
-    {
-        let files = textFiles(in: source)
+    /// Copies the text files of `source` (or only `files` of them) into a new notebook, byte for byte but for links
+    /// to local pictures, which are copied into `attachments` and linked there. Each keeps its file dates.
+    public static func importFolder(
+        _ source: URL, files: [URL]? = nil, into notesFolder: URL, untitledPrefix: String = "Untitled"
+    ) throws -> Report {
+        let files = files ?? textFiles(in: source)
         var report = Report(notebook: try newNotebook(named: source.lastPathComponent, in: notesFolder))
         for file in files {
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {

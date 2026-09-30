@@ -53,6 +53,7 @@ struct SettingsView: View {
     @State private var shortcutColumns = 2
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
+    @State private var importer = ImportModel()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -200,6 +201,7 @@ struct SettingsView: View {
                     }
                     templateCard
                     backupCard
+                    importCard
                     card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
                         row("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
                             SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
@@ -256,6 +258,34 @@ struct SettingsView: View {
                     .foregroundStyle(Look.muted)
                 TextArea(text: $dailyNoteTemplate, label: "Today's note starts with")
                     .accessibilityIdentifier("dailyNoteTemplateField")
+            }
+        }
+    }
+
+    // MARK: Import
+
+    private var importCard: some View {
+        card("Import", icon: "square.and.arrow.down.fill", colors: [.indigo, .blue]) {
+            row(
+                "A folder of notes",
+                detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
+            ) {
+                GlassTextButton(title: "Choose…", action: importer.importFolder)
+                    .accessibilityIdentifier("importFolderButton")
+            }
+            row(
+                "Apple Notes",
+                detail: "Every note, turned into Markdown with its pictures. macOS asks once to let Leaf read them."
+            ) {
+                GlassTextButton(title: "Import", action: importer.importAppleNotes)
+                    .accessibilityIdentifier("importAppleNotesButton")
+            }
+            Text("Imported notes go into a new notebook; nothing is changed where they come from.")
+                .font(.leafCaption)
+                .foregroundStyle(Look.muted)
+            if importer.isWorking { ProgressView().controlSize(.small) }
+            if let message = importer.message {
+                Text(verbatim: message).font(.leafCaption).accessibilityIdentifier("importMessage")
             }
         }
     }

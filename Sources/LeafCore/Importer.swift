@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+
+/// Brings notes in from elsewhere. It only ever adds: each note becomes a new file in a new notebook, under a name
+/// no file had, and the source is only read. A file is written in full or not at all (claimed empty with
+/// `O_EXCL`, then replaced by the safe write), so a crash leaves at most an empty note behind.
+public enum Importer {
+    /// A note from another app: Markdown and its dates.
+    public struct Incoming: Sendable {
+        public var markdown: String
+        public var created: Date?
+        public var modified: Date?
+
+        public init(markdown: String, created: Date? = nil, modified: Date? = nil) {
+            self.markdown = markdown
+            self.created = created
+            self.modified = modified
+        }
+    }
+
+    public struct Report: Sendable, Equatable {
+        public var notebook: URL
+        public var imported = 0
+        /// Files left out: not UTF-8 text, or unreadable.
+        public var skipped: [URL] = []
+    }
+
+    static let textExtensions: Set<String> = ["md", "markdown", "txt"]
+
+    /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
+    /// notes already there.
+    public static func newNotebook(named name: String, in notesFolder: URL) throws -> URL {
+        let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Imported")
+        let stem = (base as NSString).deletingPathExtension
+        var suffix = 1
+        while true {
+            let candidate = notesFolder.appending(
+                path: suffix == 1 ? stem : "\(stem) \(suffix)", directoryHint: .isDirectory)
+            do {
+                try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: false)
+                return candidate
+            } catch CocoaError.fileWriteFileExists {
+                suffix += 1
+            }
+        }
+    }
+
+    /// Every Markdown or text file in `source` and its subfolders, hidden ones left out, in a stable order.
+    public static func textFiles(in source: URL) -> [URL] {
+        let files = FileManager.default.enumerator(
+            at: source, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
+        return (files?.allObjects as? [URL] ?? [])
+            .filter { textExtensions.contains($0.pathExtension.lowercased()) }
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+            .sorted { $0.path < $1.path }
+    }
+
+    /// Copies the text files of `source` into a new notebook, byte for byte but for links to local pictures, which
+    /// are copied into `attachments` and linked there. Each keeps its file dates.
+    public static func importFolder(_ source: URL, into notesFolder: URL, untitledPrefix: String = "Untitled") throws
+        -> Report
+    {
+        let files = textFiles(in: source)
+        var report = Report(notebook: try newNotebook(named: source.lastPathComponent, in: notesFolder))
+        for file in files {
+            guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
+                report.skipped.append(file)
+                continue
+            }
+            let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+            let markdown = relinkPictures(in: text, from: file.deletingLastPathComponent(), notesFolder: notesFolder)
+            try write(
+                Incoming(markdown: markdown, created: dates?.creationDate, modified: dates?.contentModificationDate),
+                into: report.notebook, untitledPrefix: untitledPrefix)
+            report.imported += 1
+        }
+        return report
+    }
+
+    /// Writes notes from another app into a new notebook.
+    public static func importNotes(
+        _ notes: [Incoming], notebookName: String, into notesFolder: URL, untitledPrefix: String = "Untitled"
+    ) throws -> Report {
+        var report = Report(notebook: try newNotebook(named: notebookName, in: notesFolder))
+        for note in notes {
+            try write(note, into: report.notebook, untitledPrefix: untitledPrefix)
+            report.imported += 1
+        }
+        return report
+    }
+
+    /// A picture for a note being imported, saved in `attachments`; the path to link.
+    public static func savePicture(_ data: Data, fileExtension: String, in notesFolder: URL) -> String? {
+        guard
+            let reserved = try? Attachments.reserve(
+                preferredName: "Imported", fileExtension: fileExtension, in: notesFolder),
+            (try? Attachments.write(data, to: reserved.url)) != nil
+        else { return nil }
+        return reserved.relativePath
+    }
+
+    /// One note as a new file named after its title, with the note's own dates.
+    static func write(_ note: Incoming, into notebook: URL, untitledPrefix: String) throws {
+        let created = note.created ?? Date()
+        let name = NoteNaming.fileName(
+            title: NoteNaming.title(of: NoteText(parsing: note.markdown).body), created: created,
+            untitledPrefix: untitledPrefix)
+        let url = try claim(name, in: notebook)
+        try NoteStore.safeWrite(Data(note.markdown.utf8), to: url)
+        var dates: [FileAttributeKey: Any] = [.creationDate: created]
+        if let modified = note.modified { dates[.modificationDate] = modified }
+        try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)
+    }
+
+    /// Creates an empty file under `name`, or the first free `name 2`, `name 3`…, and never over an existing one.
+    static func claim(_ name: String, in folder: URL) throws -> URL {
+        var candidate = NoteNaming.availableURL(for: name, in: folder)
+        while true {
+            let descriptor = open(candidate.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+            if descriptor >= 0 {
+                close(descriptor)
+                return candidate
+            }
+            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            candidate = NoteNaming.availableURL(for: name, in: folder)
+        }
+    }
+
+    /// `![alt](path)` links to picture files beside the source note, copied into `attachments` and linked there, as
+    /// Leaf links pasted pictures. Web addresses and missing files stay as they were.
+    static func relinkPictures(in text: String, from folder: URL, notesFolder: URL) -> String {
+        guard text.contains("![") else { return text }
+        let pattern = /!\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"\n]*")?)\)/
+        return text.replacing(pattern) { match in
+            let written = String(match.2)
+            let path = written.removingPercentEncoding ?? written
+            let original = String(match.0)
+            guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return original }
+            let file = folder.appending(path: path).standardizedFileURL
+            guard file.path.hasPrefix(folder.standardizedFileURL.path), let data = try? Data(contentsOf: file),
+                let reserved = try? Attachments.reserve(
+                    preferredName: file.deletingPathExtension().lastPathComponent,
+                    fileExtension: file.pathExtension, in: notesFolder),
+                (try? Attachments.write(data, to: reserved.url)) != nil
+            else { return original }
+            return "![\(match.1)](\(reserved.relativePath)\(match.3))"
+        }
+    }
+}

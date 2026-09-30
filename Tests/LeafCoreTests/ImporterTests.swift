@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+struct HTMLToMarkdownTests {
+    @Test func linesHeadingsAndInlineStyles() {
+        let html = """
+            <div><h1>Trip &amp; plans</h1></div>
+            <div>Take <b>boots</b>, <i>maps</i> and <strike>tent</strike>&nbsp;<tt>v2</tt></div>
+            <div><br></div>
+            <div><a href="https://example.com/?a=1&amp;b=2">site</a> &#x1F33F;&#1087;</div>
+            """
+        #expect(
+            HTMLToMarkdown.convert(html)
+                == "# Trip & plans\nTake **boots**, *maps* and ~~tent~~ `v2`\n\n[site](https://example.com/?a=1&b=2) 🌿п"
+        )
+    }
+
+    @Test func nestedListsAndTables() {
+        let html = """
+            <ul><li>One</li><li><div>Two</div><ul><li>Inner</li></ul></li></ul>
+            <ol><li>First</li><li>Second</li></ol>
+            <table><tbody><tr><td><div>A</div></td><td>B</td></tr><tr><td>1</td><td>2</td></tr></tbody></table>
+            <div>After</div>
+            """
+        #expect(
+            HTMLToMarkdown.convert(html)
+                == "- One\n- Two\n\t- Inner\n1. First\n2. Second\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nAfter")
+    }
+
+    @Test func picturesInDataAddressesAreHandedOver() {
+        let bytes = Data([1, 2, 3])
+        let html = "<div><img src=\"data:image/jpeg;base64,\(bytes.base64EncodedString())\"><br></div><div>x</div>"
+        var received: [(Data, String)] = []
+        let markdown = HTMLToMarkdown.convert(html) { data, fileExtension in
+            received.append((data, fileExtension))
+            return "attachments/a.jpg"
+        }
+        #expect(markdown == "![](attachments/a.jpg)\nx")
+        #expect(received.count == 1 && received[0].0 == bytes && received[0].1 == "jpg")
+        #expect(HTMLToMarkdown.convert("<style>div{}</style><div>Only text</div>") == "Only text")
+    }
+}
+
+struct ImporterTests {
+    private func temporaryFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: "ImporterTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @Test func aFolderIsCopiedByteForByteIntoANewNotebookAndTheSourceStaysUntouched() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "Bear Export")
+        let notes = root.appending(path: "notes")
+        try FileManager.default.createDirectory(at: source.appending(path: "Trip"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: notes.appending(path: "Bear Export"), withIntermediateDirectories: true)
+        let odd = "---\ntags: [a, b]\n---\r\n# Odd 🌿\r\nkeep\u{00A0}this"
+        try Data(odd.utf8).write(to: source.appending(path: "Odd.md"))
+        try Data("# Trip\n![view](Trip/view%201.png \"t\") ![web](https://x.org/a.png)".utf8)
+            .write(to: source.appending(path: "Trip.markdown"))
+        try Data([9, 9]).write(to: source.appending(path: "Trip/view 1.png"))
+        try Data([0xFF, 0xFE, 0x00]).write(to: source.appending(path: "Broken.txt"))
+        try Data("hidden".utf8).write(to: source.appending(path: ".secret.md"))
+        let old = Date(timeIntervalSince1970: 1_600_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: old], ofItemAtPath: source.appending(path: "Odd.md").path)
+        let before = try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted()
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        #expect(report.notebook.lastPathComponent == "Bear Export 2", "a notebook of that name was there")
+        #expect(report.imported == 2)
+        #expect(report.skipped.map(\.lastPathComponent) == ["Broken.txt"])
+        let odd2 = report.notebook.appending(path: "Odd 🌿.md")
+        #expect(try Data(contentsOf: odd2) == Data(odd.utf8))
+        #expect(try odd2.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate == old)
+        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
+        #expect(trip == "# Trip\n![view](attachments/view 1.png \"t\") ![web](https://x.org/a.png)")
+        #expect(try Data(contentsOf: notes.appending(path: "attachments/view 1.png")) == Data([9, 9]))
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted() == before)
+        #expect(try Data(contentsOf: source.appending(path: "Odd.md")) == Data(odd.utf8))
+    }
+
+    @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
+        let notes = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: notes) }
+        let created = Date(timeIntervalSince1970: 1_500_000_000)
+        let report = try Importer.importNotes(
+            [
+                .init(markdown: "Same", created: created), .init(markdown: "Same"),
+                .init(markdown: "Same\nother"),
+            ], notebookName: "Apple Notes", into: notes)
+        let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
+        #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
+        #expect(try String(contentsOf: report.notebook.appending(path: "Same 3.md"), encoding: .utf8) == "Same\nother")
+        let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
+        #expect(first.creationDate == created)
+    }
+}

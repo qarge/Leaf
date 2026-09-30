@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
 ### Added
+- Settings → Import: every note in Apple Notes, turned into Markdown with its pictures (headings, bold, italic, strikethrough, links, lists, tables), or a folder of Markdown or text files such as an export from Bear or Obsidian, copied as they are, with the pictures they link to. Each import goes into a new notebook, keeps the notes' dates, and never changes the source. Locked notes and Recently Deleted are left out.
 - `leaf://` links from other apps, web pages and scripts: `leaf://new?text=…` starts a note, `leaf://append?text=…` adds to the Inbox, `leaf://open?title=…` (or `?id=`) opens a note, `leaf://search?q=…` searches. None of them deletes or overwrites anything, and links that arrive together run one after another.
 - Shortcuts actions: New Note, Add to Inbox, Open Note and Search Notes.
 - Notes show up in macOS Spotlight by title and text; choosing one opens it in the sheet. Settings → Appearance → Show notes in Spotlight turns it off and takes them out.

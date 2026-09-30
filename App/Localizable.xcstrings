@@ -200,6 +200,16 @@
         }
       }
     },
+    "A folder of notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка с заметками"
+          }
+        }
+      }
+    },
     "A font file you add is copied, and only Leaf uses it.": {
       "localizations": {
         "ru": {
@@ -430,6 +440,16 @@
         }
       }
     },
+    "Apple Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        }
+      }
+    },
     "Archive": {
       "localizations": {
         "ru": {
@@ -616,6 +636,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите папку для заметок"
+          }
+        }
+      }
+    },
+    "Choose a folder of Markdown or text files to copy into Leaf": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку с файлами Markdown или текстом, чтобы скопировать их в Leaf"
+          }
+        }
+      }
+    },
+    "Choose a folder outside the notes folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку вне папки заметок."
           }
         }
       }
@@ -960,6 +1000,16 @@
         }
       }
     },
+    "Every note, turned into Markdown with its pictures. macOS asks once to let Leaf read them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все заметки, переведённые в Markdown вместе с картинками. macOS один раз спросит разрешение на чтение."
+          }
+        }
+      }
+    },
     "Everywhere": {
       "localizations": {
         "ru": {
@@ -1300,6 +1350,36 @@
         }
       }
     },
+    "Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт"
+          }
+        }
+      }
+    },
+    "Imported %lld notes into the notebook “%@”.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировано заметок: %lld, в блокнот «%@»."
+          }
+        }
+      }
+    },
+    "Imported notes go into a new notebook; nothing is changed where they come from.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортированные заметки попадают в новый блокнот; в источнике ничего не меняется."
+          }
+        }
+      }
+    },
     "In the sheet": {
       "localizations": {
         "ru": {
@@ -1530,6 +1610,16 @@
         }
       }
     },
+    "Leaf could not import the notes: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог импортировать заметки: %@"
+          }
+        }
+      }
+    },
     "Leaf could not label the note": {
       "localizations": {
         "ru": {
@@ -1670,6 +1760,16 @@
         }
       }
     },
+    "Leaf may not read Apple Notes. Allow it in System Settings → Privacy & Security → Automation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не разрешено читать Apple Notes. Разрешите это в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
+          }
+        }
+      }
+    },
     "Leaf recovered unsaved text": {
       "localizations": {
         "ru": {
@@ -1696,6 +1796,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Слева"
+          }
+        }
+      }
+    },
+    "Left out, not text: %lld.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено (не текст): %lld."
           }
         }
       }
@@ -1776,6 +1886,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл Markdown…"
+          }
+        }
+      }
+    },
+    "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы Markdown или текст, например экспорт из Bear или Obsidian. Они копируются как есть."
           }
         }
       }

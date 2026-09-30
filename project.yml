@@ -51,6 +51,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.qarge.Leaf
         PRODUCT_NAME: Leaf
         ENABLE_HARDENED_RUNTIME: YES  # app only: the UI test runner cannot load ad-hoc bundles with it
+        CODE_SIGN_ENTITLEMENTS: Config/Leaf.entitlements  # Apple Events, to import from Apple Notes
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: "Leaf reads your notes from Apple Notes when you import them. It never changes them."
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Info.plist  # only what cannot be generated: the Services menu entries
         INFOPLIST_KEY_LSUIElement: YES

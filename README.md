@@ -76,7 +76,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - [x] `leaf://` links, Shortcuts actions and notes in Spotlight
 - Share Extension (needs a Developer ID signature to load reliably)
-- Import from Bear and Apple Notes
+- [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export)
 - [x] Daily notes and templates, focus and typewriter modes
 - Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes
 - LaTeX math, Mermaid diagrams

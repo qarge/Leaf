@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+
+/// The HTML Apple Notes gives for a note, as Markdown: lines (`div`, `br`), headings, bold, italic, strikethrough,
+/// monospaced text, links, nested lists, tables and pictures. Anything else keeps its text and loses its tag.
+/// Pictures embedded as `data:` addresses go to `picture`, which returns the path to link, or nil to drop them.
+public enum HTMLToMarkdown {
+    public static func convert(_ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil })
+        -> String
+    {
+        var writer = Writer()
+        var rest = Substring(html)
+        while !rest.isEmpty {
+            if rest.first == "<", let close = rest.firstIndex(of: ">") {
+                writer.tag(Tag(rest[rest.index(after: rest.startIndex)..<close]), picture: picture)
+                rest = rest[rest.index(after: close)...]
+            } else {
+                let end = rest.dropFirst().firstIndex(of: "<") ?? rest.endIndex
+                writer.text(decodeEntities(String(rest[..<end])))
+                rest = rest[end...]
+            }
+        }
+        return writer.finished()
+    }
+
+    /// `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references.
+    static func decodeEntities(_ text: String) -> String {
+        guard text.contains("&") else { return text }
+        var result = ""
+        var rest = Substring(text)
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[..<amp]
+            let tail = rest[amp...]
+            guard let semi = tail.prefix(12).firstIndex(of: ";") else {
+                result += "&"
+                rest = rest[rest.index(after: amp)...]
+                continue
+            }
+            let name = tail[tail.index(after: tail.startIndex)..<semi]
+            let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
+            var decoded: String? = named[String(name)]
+            if decoded == nil, name.hasPrefix("#") {
+                let digits = name.dropFirst()
+                let value =
+                    digits.lowercased().hasPrefix("x") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+                decoded = value.flatMap(Unicode.Scalar.init).map { $0 == "\u{A0}" ? " " : String($0) }
+            }
+            if let decoded {
+                result += decoded
+                rest = rest[rest.index(after: semi)...]
+            } else {
+                result += "&"
+                rest = rest[rest.index(after: amp)...]
+            }
+        }
+        return result + rest
+    }
+
+    struct Tag {
+        let name: String
+        let closing: Bool
+        let source: Substring
+
+        init(_ inside: Substring) {
+            closing = inside.first == "/"
+            let body = closing ? inside.dropFirst() : inside
+            name = String(body.prefix { $0.isLetter || $0.isNumber }).lowercased()
+            source = body
+        }
+
+        /// An attribute's value, quoted with `"` or `'`.
+        func attribute(_ wanted: String) -> String? {
+            guard let range = source.range(of: wanted + "=", options: .caseInsensitive) else { return nil }
+            let after = source[range.upperBound...]
+            guard let quote = after.first, quote == "\"" || quote == "'" else {
+                return String(after.prefix { !$0.isWhitespace && $0 != ">" })
+            }
+            let value = after.dropFirst().prefix { $0 != quote }
+            return decodeEntities(String(value))
+        }
+    }
+
+    private struct Writer {
+        var output = ""
+        /// Anything on the current line, a list marker included.
+        var lineDirty = false
+        /// Text on the current line, beyond a list marker or a heading's hashes.
+        var lineText = false
+        var lists: [(ordered: Bool, count: Int)] = []
+        var links: [String?] = []
+        var inCell = false
+        var rowCells = 0
+        var rowsInTable = 0
+        var skipping = 0  // inside <style>, <script>, <head>
+
+        mutating func finished() -> String {
+            var text = output
+            while text.hasSuffix("\n\n") { text.removeLast() }
+            return text.hasSuffix("\n") ? String(text.dropLast()) : text
+        }
+
+        mutating func emit(_ text: String, marker: Bool = false) {
+            output += text
+            lineDirty = true
+            if !marker { lineText = true }
+        }
+
+        /// An opening block tag starts a line, but not right after a list marker.
+        mutating func startBlock() {
+            if lineText { newline() }
+        }
+
+        mutating func newline(force: Bool = false) {
+            guard !inCell else { return }  // a cell stays on its row
+            guard force || lineDirty else { return }
+            output += "\n"
+            lineDirty = false
+            lineText = false
+        }
+
+        mutating func text(_ raw: String) {
+            guard skipping == 0 else { return }
+            let flat = raw.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+            if !lineDirty, flat.allSatisfy(\.isWhitespace) { return }  // layout between tags
+            emit(flat)
+        }
+
+        mutating func tag(_ tag: Tag, picture: (Data, String) -> String?) {
+            if ["style", "script", "head", "title"].contains(tag.name) {
+                skipping = max(0, skipping + (tag.closing ? -1 : 1))
+                return
+            }
+            guard skipping == 0 else { return }
+            switch (tag.name, tag.closing) {
+            case ("br", _): if inCell { emit(" ") } else { newline(force: true) }
+            case ("div", false), ("p", false), ("blockquote", false), ("pre", false): startBlock()
+            case ("div", true), ("p", true), ("blockquote", true), ("pre", true): newline()
+            case (let name, false) where name.count == 2 && name.hasPrefix("h") && name.last!.isNumber:
+                newline()
+                emit(String(repeating: "#", count: min(Int(String(name.last!)) ?? 1, 6)) + " ", marker: true)
+            case (let name, true) where name.count == 2 && name.hasPrefix("h") && name.last!.isNumber: newline()
+            case ("ul", false), ("ol", false):
+                startBlock()
+                lists.append((tag.name == "ol", 0))
+            case ("ul", true), ("ol", true):
+                newline()
+                _ = lists.popLast()
+            case ("li", false):
+                newline()
+                let depth = max(lists.count, 1)
+                var marker = "- "
+                if var list = lists.last, list.ordered {
+                    list.count += 1
+                    lists[lists.count - 1] = list
+                    marker = "\(list.count). "
+                }
+                emit(String(repeating: "\t", count: depth - 1) + marker, marker: true)
+            case ("li", true): newline()
+            case ("b", _), ("strong", _): emit("**")
+            case ("i", _), ("em", _): emit("*")
+            case ("strike", _), ("s", _), ("del", _): emit("~~")
+            case ("tt", _), ("code", _): emit("`")
+            case ("a", false):
+                let href = tag.attribute("href")
+                links.append(href)
+                if href != nil { emit("[") }
+            case ("a", true):
+                if let href = links.popLast() ?? nil { emit("](\(href))") }
+            case ("img", false):
+                guard let source = tag.attribute("src"), let (data, fileExtension) = Self.dataURL(source),
+                    let path = picture(data, fileExtension)
+                else { return }
+                emit("![](\(path))")
+            case ("table", false):
+                newline()
+                rowsInTable = 0
+            case ("tr", false):
+                newline()
+                rowCells = 0
+            case ("td", false), ("th", false):
+                emit(rowCells == 0 ? "| " : " ")
+                inCell = true
+                rowCells += 1
+            case ("td", true), ("th", true):
+                inCell = false
+                emit(" |")
+            case ("tr", true):
+                newline()
+                rowsInTable += 1
+                if rowsInTable == 1, rowCells > 0 {
+                    emit("|" + String(repeating: " --- |", count: rowCells))
+                    newline()
+                }
+            case ("table", true): newline(force: true)
+            default: break
+            }
+        }
+
+        /// The bytes and a file extension of a base64 `data:image/…` address.
+        static func dataURL(_ source: String) -> (Data, String)? {
+            guard source.hasPrefix("data:image/"), let comma = source.firstIndex(of: ","),
+                source[..<comma].hasSuffix(";base64"),
+                let data = Data(
+                    base64Encoded: String(source[source.index(after: comma)...]), options: .ignoreUnknownCharacters)
+            else { return nil }
+            let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }
+            return (data, type == "jpeg" ? "jpg" : String(type))
+        }
+    }
+}

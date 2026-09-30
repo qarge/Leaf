@@ -592,7 +592,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             fresh.body = "# \(wanted)\n\n"
-            await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+            guard await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+            else { return }
             autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
@@ -963,8 +964,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             let notebook = mode == .gallery ? gallery.currentNotebook : nil
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"), in: notebook)
             fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
-            await startUntouched(fresh)
-            return true
+            return await startUntouched(fresh)
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
             return false
@@ -1247,9 +1247,13 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// Shows a note Leaf has just started, caret at the end. Its starting text is not saved: a file is written only
     /// once something is typed, so a note left as it came leaves nothing behind.
-    private func startUntouched(_ fresh: Note) async {
-        await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+    @discardableResult
+    private func startUntouched(_ fresh: Note) async -> Bool {
+        guard await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0)) else {
+            return false
+        }
         pristineText = fresh.body
+        return true
     }
 
     /// Shows the Inbox note, starting it when there is none. Answers whether it is the note in view.
@@ -1266,7 +1270,8 @@ final class SheetController: NSObject, NSWindowDelegate {
             var inbox = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             inbox.body = "# \(String(localized: "Inbox"))\n"
             Preferences.store.set(inbox.id.uuidString, forKey: Preferences.inboxNoteID)
-            await switchTo(inbox, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
+            guard await switchTo(inbox, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
+            else { return false }
             autosaver.noteChanged()  // written by Leaf, not typed, so nothing else marks it unsaved
             return note?.id == inbox.id
         } catch {
@@ -1315,17 +1320,32 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Shows `next` in the editor. The note left behind is deleted if it holds nothing anyone wrote.
-    private func switchTo(_ next: Note, selection: NSRange? = nil) async {
+    /// Shows `next` in the editor. The note left behind is deleted if it holds nothing anyone wrote. Answers false
+    /// when what was typed into the note in view could not be saved first: then it stays in view.
+    @discardableResult
+    private func switchTo(_ next: Note, selection: NSRange? = nil) async -> Bool {
+        guard await settleEdits() else { return false }
         let previous = note
         display(next, selection: selection)
         present(.editor)
-        guard let store, let previous, previous.id != next.id else { return }
+        guard let store, let previous, previous.id != next.id else { return true }
         do {
             try await store.deleteIfBlank(previous)
         } catch {
             Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .public)")
         }
+        return true
+    }
+
+    /// Saves what was typed while an await ran, right before another note takes the editor: a key pressed in that
+    /// gap went into the text being replaced and was lost with it (audit DS-11). Nothing may be awaited between this
+    /// and loading the next note. False when the text could not be saved.
+    private func settleEdits() async -> Bool {
+        while !autosaver.isIdle {
+            do { try await autosaver.flush() } catch { return false }
+            await Task.yield()  // lets the finished save count itself done before the next look
+        }
+        return true
     }
 
     private func togglePin(_ summary: NoteSummary) async {
@@ -1600,7 +1620,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         else { return NSSound.beep() }
         do {
             _ = try await store.archive(current)
-            display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            guard await settleEdits() else { return }  // typed meanwhile: saved into the archived note first
+            display(fresh)
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not archive the note"), error)
@@ -1630,7 +1652,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !hasUnsavedChanges, let current = note else { return }
         do {
             if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
-            display(try await store.createNote(untitledPrefix: String(localized: "Untitled")))
+            let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            guard await settleEdits() else { return }  // typed meanwhile: saved into the trashed note first
+            display(fresh)
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not move the note to the trash"), error)

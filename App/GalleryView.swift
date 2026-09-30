@@ -194,9 +194,10 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: Menu?
-    /// The note whose menu a right-click opened, and where, in the gallery's coordinates.
-    @State private var noteMenu: (note: NoteSummary, point: CGPoint)?
-    @State private var gallerySize = CGSize.zero
+    /// The note whose menu a right-click opened, where, in the gallery's coordinates, and the gallery's size then.
+    /// The size is taken at the click rather than kept up to date: state that changed with every point of a resize
+    /// made the whole gallery draw itself again each time.
+    @State private var noteMenu: (note: NoteSummary, point: CGPoint, room: CGSize)?
     /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
     @State private var anchor = ViewAnchor()
     @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
@@ -205,7 +206,8 @@ struct GalleryView: View {
     /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
     @State private var menuEvents = MenuEvents()
 
-    private let tileWidth: CGFloat = 160
+    /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
+    nonisolated static let tileSide: CGFloat = 160
     private let spacing: CGFloat = 12
 
     var body: some View {
@@ -216,17 +218,18 @@ struct GalleryView: View {
                 if notes.isEmpty {
                     emptyState
                 } else {
-                    GeometryReader { geometry in
-                        ScrollViewReader { proxy in
-                            ScrollView {
-                                content(notes).padding(spacing)
-                            }
-                            .onChange(of: model.selection) { _, selection in
-                                if let selection { proxy.scrollTo(selection) }
-                            }
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            content(notes).padding(spacing)
                         }
-                        .onAppear { model.columns = columns(for: geometry.size.width) }
-                        .onChange(of: geometry.size.width) { _, width in model.columns = columns(for: width) }
+                        .onChange(of: model.selection) { _, selection in
+                            if let selection { proxy.scrollTo(selection) }
+                        }
+                    }
+                    .onGeometryChange(for: Int.self) { [spacing] in
+                        max(1, Int(($0.size.width - spacing) / (Self.tileSide + spacing)))
+                    } action: {
+                        model.columns = $0
                     }
                 }
             }
@@ -239,15 +242,10 @@ struct GalleryView: View {
         // of the pointer widened the whole gallery and shifted it sideways.
         .overlay(alignment: .topLeading) {
             if let openMenu { menu(openMenu) }
-            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point) }
+            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point, in: noteMenu.room) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))
-        .onGeometryChange(for: CGSize.self) {
-            $0.size
-        } action: {
-            gallerySize = $0
-        }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -323,8 +321,8 @@ struct GalleryView: View {
         let size = menuEvents.menuSize
         if let noteMenu {
             let point = noteMenu.point
-            let x = point.x + size.width + 8 > gallerySize.width ? point.x - size.width : point.x
-            let y = point.y + size.height + 8 > gallerySize.height ? point.y - size.height : point.y
+            let x = point.x + size.width + 8 > noteMenu.room.width ? point.x - size.width : point.x
+            let y = point.y + size.height + 8 > noteMenu.room.height ? point.y - size.height : point.y
             return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
         if let openMenu, let anchor = menuAnchors[openMenu] {
@@ -552,7 +550,10 @@ struct GalleryView: View {
     private func content(_ notes: [NoteSummary]) -> some View {
         switch model.layout {
         case .grid:
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: spacing)], spacing: spacing) {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: Self.tileSide, maximum: Self.tileSide), spacing: spacing)],
+                spacing: spacing
+            ) {
                 ForEach(notes) { note in
                     NoteTile(note: note, outline: outline(note), query: query).modifier(item(note))
                 }
@@ -579,10 +580,10 @@ struct GalleryView: View {
         NoteItem(
             note: note, model: model, actions: actions(for: note), cornerRadius: model.layout == .grid ? 16 : 12
         ) { windowPoint in
-            guard let point = anchor.view?.convert(windowPoint, from: nil) else { return }
+            guard let view = anchor.view else { return }
             openMenu = nil
             model.selection = note.url
-            noteMenu = (note, point)
+            noteMenu = (note, view.convert(windowPoint, from: nil), view.bounds.size)
         }
     }
 
@@ -626,8 +627,7 @@ struct GalleryView: View {
 
     /// A right-click menu: opens at the pointer, and to its left or above it where the gallery has no room, like
     /// a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into place.
-    private func noteActionMenu(_ note: NoteSummary, at point: CGPoint) -> some View {
-        let room = gallerySize
+    private func noteActionMenu(_ note: NoteSummary, at point: CGPoint, in room: CGSize) -> some View {
         let labels = model.source != .trash && model.source != .archive
         return ActionMenu(
             items: actions(for: note),
@@ -683,10 +683,6 @@ struct GalleryView: View {
         guard step != 0 else { return .ignored }
         model.moveSelection(by: step)
         return .handled
-    }
-
-    private func columns(for width: CGFloat) -> Int {
-        max(1, Int((width - spacing) / (tileWidth + spacing)))
     }
 }
 
@@ -750,7 +746,7 @@ private struct NoteTile: View {
             RelativeDateText(date: note.modified)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150, alignment: .topLeading)
+        .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
         .overlay {
             if let outline { RoundedRectangle(cornerRadius: 16).strokeBorder(outline, lineWidth: 2.5) }

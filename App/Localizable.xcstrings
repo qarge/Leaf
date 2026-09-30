@@ -662,6 +662,16 @@
         }
       }
     },
+    "Choose Notes…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать заметки…"
+          }
+        }
+      }
+    },
     "Choose a folder for archived notes": {
       "localizations": {
         "ru": {
@@ -922,6 +932,58 @@
         }
       }
     },
+    "Delete %lld notes forever?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld note forever?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld notes forever?"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld заметки навсегда?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld заметок навсегда?"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld заметку навсегда?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld заметки навсегда?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Delete Forever…": {
       "localizations": {
         "ru": {
@@ -978,6 +1040,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить до начала строки"
+          }
+        }
+      }
+    },
+    "Delete “%@” and its notes forever?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@» и его заметки навсегда?"
           }
         }
       }
@@ -1574,6 +1646,26 @@
         }
       }
     },
+    "Into All Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Во «Все заметки»"
+          }
+        }
+      }
+    },
+    "Into “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В «%@»"
+          }
+        }
+      }
+    },
     "Italic": {
       "localizations": {
         "ru": {
@@ -1584,12 +1676,12 @@
         }
       }
     },
-    "Its notes go to the trash, where they wait for 30 days.": {
+    "Its notes move to All Notes.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Его заметки попадут в корзину и пролежат там 30 дней."
+            "value": "Его заметки перейдут во «Все заметки»."
           }
         }
       }
@@ -2464,6 +2556,16 @@
         }
       }
     },
+    "Only the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только блокнот"
+          }
+        }
+      }
+    },
     "Open Leaf": {
       "localizations": {
         "ru": {
@@ -2744,6 +2846,16 @@
         }
       }
     },
+    "Put them back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Куда вернуть"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ru": {
@@ -2884,12 +2996,84 @@
         }
       }
     },
+    "Restore %lld Notes": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Restore %lld Note"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Restore %lld Notes"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Восстановить %lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Восстановить %lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Восстановить %lld заметку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Восстановить %lld заметки"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Restore All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить всё"
+          }
+        }
+      }
+    },
     "Restore Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Восстановить заметку"
+          }
+        }
+      }
+    },
+    "Restore Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить блокнот"
           }
         }
       }
@@ -3484,6 +3668,26 @@
         }
       }
     },
+    "The notebook and its notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокнот и его заметки"
+          }
+        }
+      }
+    },
+    "The notes are in All Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки во «Всех заметках»"
+          }
+        }
+      }
+    },
     "The notes are in the trash": {
       "localizations": {
         "ru": {
@@ -3540,6 +3744,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Там нет заметок для импорта."
+          }
+        }
+      }
+    },
+    "They go to the trash together, and can be put back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они вместе уйдут в корзину, откуда их можно вернуть."
           }
         }
       }

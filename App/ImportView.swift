@@ -258,8 +258,8 @@ struct ImportChooser: View {
                         ForEach(choice.folders, id: \.name) { folder in
                             let ids = Set(folder.notes.map(\.id))
                             let chosen = ids.intersection(choice.chosen).count
-                            check(
-                                Text(verbatim: folder.name).fontWeight(.semibold),
+                            RoundCheck(
+                                title: Text(verbatim: folder.name).fontWeight(.semibold),
                                 icon: "folder",
                                 state: chosen == ids.count ? .all : chosen == 0 ? .none : .some
                             ) {
@@ -270,8 +270,8 @@ struct ImportChooser: View {
                                 }
                             }
                             ForEach(folder.notes) { note in
-                                check(
-                                    Text(verbatim: note.title), icon: "doc.text",
+                                RoundCheck(
+                                    title: Text(verbatim: note.title), icon: "doc.text",
                                     state: choice.chosen.contains(note.id) ? .all : .none
                                 ) {
                                     if choice.chosen.contains(note.id) {
@@ -298,29 +298,6 @@ struct ImportChooser: View {
             }
             .accessibilityIdentifier("importChooser")
         }
-    }
-
-    private enum CheckState { case all, some, none }
-
-    private func check(_ title: Text, icon: String, state: CheckState, toggle: @escaping () -> Void) -> some View {
-        Button(action: toggle) {
-            HStack(spacing: 8) {
-                Image(
-                    systemName: state == .all
-                        ? "checkmark.circle.fill" : state == .some ? "minus.circle.fill" : "circle"
-                )
-                .font(.system(size: 15))
-                .foregroundStyle(state == .none ? AnyShapeStyle(Look.faint) : AnyShapeStyle(Look.teal))
-                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 16)
-                title.font(.leafBody).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
-        .accessibilityAddTraits(state == .all ? .isSelected : [])
     }
 }
 

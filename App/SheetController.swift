@@ -221,7 +221,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onRenameNotebook = { [weak self] notebook, name in
             Task { await self?.renameNotebook(notebook, to: name) }
         }
-        gallery.onDeleteNotebook = { [weak self] notebook in Task { await self?.deleteNotebook(notebook) } }
+        gallery.onDeleteNotebook = { [weak self] notebook, keepingNotes in
+            Task { await self?.deleteNotebook(notebook, keepingNotes: keepingNotes) }
+        }
         backups.onBackUp = { [weak self] reason in
             guard let self else { throw CancellationError() }
             return try await self.backUp(reason)
@@ -233,8 +235,13 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
-        gallery.onPutBack = { [weak self] summary in Task { await self?.putBack(summary) } }
-        gallery.onDeleteForever = { [weak self] summary in Task { await self?.deleteForever(summary) } }
+        gallery.onRestoreNotes = { [weak self] notes, intoNotebook in
+            Task { await self?.restore(notes, intoNotebook: intoNotebook) }
+        }
+        gallery.onRestoreStack = { [weak self] stack in Task { await self?.restoreStack(stack) } }
+        gallery.onRestoreAll = { [weak self] in Task { await self?.restoreAll() } }
+        gallery.onDeleteForever = { [weak self] notes in Task { await self?.deleteForever(notes) } }
+        gallery.onDeleteStack = { [weak self] stack in Task { await self?.deleteStack(stack) } }
         gallery.onEmptyTrash = { [weak self] in Task { await self?.emptyTrash() } }
         // Opening another app takes the user there, so the sheet steps aside.
         gallery.onShowInFinder = { [weak self] summary in
@@ -1407,18 +1414,25 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Deletes a notebook: its notes go to the trash. The open note, if it is one of them, goes first, and the sheet
-    /// starts a new note in its place.
-    private func deleteNotebook(_ notebook: URL) async {
+    /// Deletes a notebook: its notes move into All Notes, or go to the trash as its stack. There, the open note, if
+    /// it is one of them, goes first, and the sheet starts a new note in its place; kept, it follows its file.
+    private func deleteNotebook(_ notebook: URL, keepingNotes: Bool) async {
         guard let store, await settleNotes(in: notebook) else { return }
-        if isNote(note?.url, in: notebook) {
+        if !keepingNotes, isNote(note?.url, in: notebook) {
             await trashNote()
             guard !isNote(note?.url, in: notebook) else { return }
         }
         do {
-            if try await !store.deleteNotebook(notebook, keepingNotes: false) {
+            let folderGone = try await store.deleteNotebook(notebook, keepingNotes: keepingNotes)
+            if keepingNotes, self.store === store, let open = note {
+                note = await store.current(open)
+                rememberCurrentNote()
+            }
+            if !folderGone {
                 reportError(
-                    String(localized: "The notes are in the trash"),
+                    keepingNotes
+                        ? String(localized: "The notes are in All Notes")
+                        : String(localized: "The notes are in the trash"),
                     Explanation(
                         String(localized: "The folder stays in the notes folder, because it holds other files.")))
             }
@@ -1463,6 +1477,12 @@ final class SheetController: NSObject, NSWindowDelegate {
             case .archive: await store.summaries(in: store.archiveFolder)
             case .trash: await store.summaries(in: store.trashFolder)
             }
+        var stacks: [GalleryModel.Stack] = []
+        if wanted == .trash {
+            for stack in store.trashStacks() {
+                stacks.append(GalleryModel.Stack(stack: stack, notes: await store.summaries(in: stack.url)))
+            }
+        }
         guard self.store === store else { return }
         gallery.notebooks = store.notebooks()
         if source != nil {
@@ -1471,6 +1491,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         } else if gallery.source != wanted {
             return
         }
+        gallery.stacks = stacks
         gallery.update(summaries, selecting: url)
     }
 
@@ -1613,20 +1634,54 @@ final class SheetController: NSObject, NSWindowDelegate {
         await reloadGallery()
     }
 
-    private func putBack(_ summary: NoteSummary) async {
+    /// Puts notes back from the trash: a stack's into their notebook (made again when it is gone) or into All Notes.
+    private func restore(_ notes: [NoteSummary], intoNotebook: Bool) async {
         guard let store else { return }
         do {
-            _ = try await store.restoreFromTrash(summary.url, untitledPrefix: String(localized: "Untitled"))
+            for summary in notes {
+                _ = try await store.restoreFromTrash(
+                    summary.url, intoNotebook: intoNotebook, untitledPrefix: String(localized: "Untitled"))
+            }
         } catch {
             reportError(String(localized: "Leaf could not put the note back"), error)
         }
         await reloadGallery()
     }
 
-    private func deleteForever(_ summary: NoteSummary) async {
+    private func restoreStack(_ stack: TrashStack) async {
         guard let store else { return }
         do {
-            try await store.deleteForever(summary.url)
+            _ = try await store.restoreStack(stack.url, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportError(String(localized: "Leaf could not put the note back"), error)
+        }
+        await reloadGallery()
+    }
+
+    private func restoreAll() async {
+        guard let store else { return }
+        do {
+            try await store.restoreAll(untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportError(String(localized: "Leaf could not put the note back"), error)
+        }
+        await reloadGallery()
+    }
+
+    private func deleteForever(_ notes: [NoteSummary]) async {
+        guard let store else { return }
+        do {
+            for summary in notes { try await store.deleteForever(summary.url) }
+        } catch {
+            reportError(String(localized: "Leaf could not delete the note"), error)
+        }
+        await reloadGallery()
+    }
+
+    private func deleteStack(_ stack: TrashStack) async {
+        guard let store else { return }
+        do {
+            try await store.deleteStack(stack.url)
         } catch {
             reportError(String(localized: "Leaf could not delete the note"), error)
         }

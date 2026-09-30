@@ -28,18 +28,41 @@ final class GalleryModel {
         case color(NoteColor)
     }
 
-    /// Something about to be deleted for good, waiting for the owner's yes.
+    /// Something about to be deleted, waiting for the owner's yes.
     enum Confirmation {
-        case deleteForever(NoteSummary)
+        case deleteForever([NoteSummary])
+        case deleteStack(TrashStack)
         case emptyTrash
-        /// Its notes go to the trash, so this one can be undone note by note.
+        /// The card asks whether the notes stay (in All Notes) or go to the trash with it.
         case deleteNotebook(URL)
+    }
+
+    /// A notebook's notes in the trash, shown as one stack (ADR-0014).
+    struct Stack: Identifiable {
+        let stack: TrashStack
+        let notes: [NoteSummary]
+        var id: URL { stack.url }
+    }
+
+    /// A stack opened to choose which of its notes go back, and where.
+    struct StackChoice {
+        let stack: Stack
+        var chosen: Set<URL>
+        /// Back into the notebook they came from, or into All Notes.
+        var intoNotebook = true
     }
 
     var notes: [NoteSummary] = [] {
         didSet { resort() }
     }
-    var source = Source.notes
+    /// The stacks in the trash; none anywhere else.
+    var stacks: [Stack] = [] {
+        didSet { resort() }
+    }
+    var stackChoice: StackChoice?
+    var source = Source.notes {
+        didSet { if source != .trash { stacks = [] } }
+    }
     /// The notebooks, for the Show menu and for moving a note.
     var notebooks: [URL] = []
     var filter = Filter.all {
@@ -97,8 +120,12 @@ final class GalleryModel {
     @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onPutBack: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onDeleteForever: (NoteSummary) -> Void = { _ in }
+    /// Puts notes back from the trash: a stack's into their notebook (true) or into All Notes.
+    @ObservationIgnored var onRestoreNotes: ([NoteSummary], Bool) -> Void = { _, _ in }
+    @ObservationIgnored var onRestoreStack: (TrashStack) -> Void = { _ in }
+    @ObservationIgnored var onRestoreAll: () -> Void = {}
+    @ObservationIgnored var onDeleteForever: ([NoteSummary]) -> Void = { _ in }
+    @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
     @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
     /// Moves a note into a notebook, or out of one (nil).
@@ -106,22 +133,32 @@ final class GalleryModel {
     /// Makes a notebook with this name and moves the note into it, if there is one.
     @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) -> Void = { _, _ in }
     @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
-    @ObservationIgnored var onDeleteNotebook: (URL) -> Void = { _ in }
+    /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
+    @ObservationIgnored var onDeleteNotebook: (URL, Bool) -> Void = { _, _ in }
 
     /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
     /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
     /// text (audit CP-5).
     private(set) var sortedNotes: [NoteSummary] = []
+    /// The stacks as shown: those holding a note the search and the filter let through.
+    private(set) var shownStacks: [Stack] = []
 
     private func resort() {
-        var shown = isSearching && !query.isEmpty ? notes.filter { $0.matches(query) } : notes
-        switch filter {
-        case .all: break
-        case .pinned: shown = shown.filter(\.pinned)
-        case .color(let color): shown = shown.filter { $0.color == color }
-        }
-        sortedNotes = sortOrder.sorted(shown)
+        sortedNotes = sortOrder.sorted(notes.filter(isShown))
+        shownStacks = stacks.filter { $0.notes.contains(where: isShown) }
     }
+
+    private func isShown(_ note: NoteSummary) -> Bool {
+        if isSearching, !query.isEmpty, !note.matches(query) { return false }
+        return switch filter {
+        case .all: true
+        case .pinned: note.pinned
+        case .color(let color): note.color == color
+        }
+    }
+
+    /// What the arrow keys go through: the stacks, then the notes.
+    private var selectable: [URL] { shownStacks.map(\.id) + sortedNotes.map(\.url) }
 
     /// Shows the search field, or closes it and shows every note again.
     func toggleSearch() {
@@ -137,23 +174,35 @@ final class GalleryModel {
     /// Replaces the notes and keeps the selection on `preferred` (or the previous selection) if it still exists.
     func update(_ notes: [NoteSummary], selecting preferred: URL? = nil) {
         self.notes = notes
-        let sorted = sortedNotes
+        let items = selectable
         let wanted = preferred ?? selection
-        selection = sorted.contains { $0.url == wanted } ? wanted : sorted.first?.url
+        selection = items.contains { $0 == wanted } ? wanted : items.first
     }
 
     func moveSelection(by step: Int) {
-        let sorted = sortedNotes
-        guard !sorted.isEmpty else { return }
-        let index = sorted.firstIndex { $0.url == selection } ?? 0
-        selection = sorted[min(max(index + step, 0), sorted.count - 1)].url
+        let items = selectable
+        guard !items.isEmpty else { return }
+        let index = items.firstIndex { $0 == selection } ?? 0
+        selection = items[min(max(index + step, 0), items.count - 1)]
     }
 
     var selectedNote: NoteSummary? { sortedNotes.first { $0.url == selection } }
+    var selectedStack: Stack? { shownStacks.first { $0.id == selection } }
 
-    /// Opens the selected note. Notes in the trash are only looked at; Put Back makes them notes again.
+    /// Opens the selected note, or the selected stack's card. Notes in the trash are only looked at; Restore makes
+    /// them notes again.
     func openSelection() {
-        if source != .trash, let note = selectedNote { onOpen(note) }
+        if let stack = selectedStack {
+            openStack(stack)
+        } else if source != .trash, let note = selectedNote {
+            onOpen(note)
+        }
+    }
+
+    /// Opens a stack's card with all of its notes chosen.
+    func openStack(_ stack: Stack) {
+        selection = stack.id
+        stackChoice = StackChoice(stack: stack, chosen: Set(stack.notes.map(\.url)))
     }
 }
 
@@ -194,10 +243,20 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: Menu?
-    /// The note whose menu a right-click opened, where, in the gallery's coordinates, and the gallery's size then.
-    /// The size is taken at the click rather than kept up to date: state that changed with every point of a resize
-    /// made the whole gallery draw itself again each time.
-    @State private var noteMenu: (note: NoteSummary, point: CGPoint, room: CGSize)?
+    /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
+    /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
+    /// every point of a resize made the whole gallery draw itself again each time.
+    @State private var itemMenu: ItemMenu?
+    /// Whether deleting a notebook keeps its notes, in All Notes; the card's first choice.
+    @State private var keepNotebookNotes = true
+
+    private struct ItemMenu {
+        let items: [ActionMenu.Item]
+        /// A note's colour label, chosen above the actions.
+        var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
+        let point: CGPoint
+        let room: CGSize
+    }
     /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
     @State private var anchor = ViewAnchor()
     @AppStorage(Preferences.outlineColor, store: Preferences.store) private var outlineColor = OutlineColor.mint
@@ -215,7 +274,7 @@ struct GalleryView: View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 toolbar
-                if notes.isEmpty {
+                if notes.isEmpty, model.shownStacks.isEmpty {
                     emptyState
                 } else {
                     ScrollViewReader { proxy in
@@ -233,6 +292,7 @@ struct GalleryView: View {
                     }
                 }
             }
+            if let choice = model.stackChoice { StackCard(model: model, choice: choice).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
             if let picker = model.notebookPicker {
                 NotebookPickerCard(model: model, note: picker.note, renaming: picker.renaming).zIndex(4)
@@ -242,7 +302,7 @@ struct GalleryView: View {
         // of the pointer widened the whole gallery and shifted it sideways.
         .overlay(alignment: .topLeading) {
             if let openMenu { menu(openMenu) }
-            if let noteMenu { noteActionMenu(noteMenu.note, at: noteMenu.point, in: noteMenu.room) }
+            if let itemMenu { contextMenu(itemMenu) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))
@@ -254,13 +314,17 @@ struct GalleryView: View {
             focused = true
             closeMenu()  // a menu left open before the sheet moved on does not come back with it
             model.confirmation = nil
+            model.stackChoice = nil
         }
         .onKeyPress(keys: [.delete], phases: .down) { press in
-            guard !isCardOpen, press.modifiers.contains(.command), let note = model.selectedNote else {
-                return .ignored
+            guard !isCardOpen, press.modifiers.contains(.command) else { return .ignored }
+            if let stack = model.selectedStack {
+                model.confirmation = .deleteStack(stack.stack)
+                return .handled
             }
+            guard let note = model.selectedNote else { return .ignored }
             if model.source == .trash {
-                model.confirmation = .deleteForever(note)
+                model.confirmation = .deleteForever([note])
             } else {
                 model.onTrash(note)
             }
@@ -280,6 +344,8 @@ struct GalleryView: View {
                 model.notebookPicker = nil
             } else if model.confirmation != nil {
                 model.confirmation = nil
+            } else if model.stackChoice != nil {
+                model.stackChoice = nil
             } else if isMenuOpen {
                 closeMenu()
             } else {
@@ -292,7 +358,7 @@ struct GalleryView: View {
         .onDisappear { menuEvents.stop() }
     }
 
-    private var isMenuOpen: Bool { openMenu != nil || noteMenu != nil }
+    private var isMenuOpen: Bool { openMenu != nil || itemMenu != nil }
 
     /// What a click or a scroll does while a menu is open, like a Mac menu: the menu's own rows get their clicks; a
     /// right-click or Control-click elsewhere closes it and goes on, so a note under it opens its own menu; a scroll
@@ -309,7 +375,7 @@ struct GalleryView: View {
             return true
         }
         if point.y < Look.toolbarHeight {
-            noteMenu = nil
+            itemMenu = nil
             return true
         }
         closeMenu()
@@ -319,10 +385,10 @@ struct GalleryView: View {
     /// Where the open menu is, in the gallery's coordinates: placed by the same rules that draw it.
     private var menuFrame: CGRect {
         let size = menuEvents.menuSize
-        if let noteMenu {
-            let point = noteMenu.point
-            let x = point.x + size.width + 8 > noteMenu.room.width ? point.x - size.width : point.x
-            let y = point.y + size.height + 8 > noteMenu.room.height ? point.y - size.height : point.y
+        if let itemMenu {
+            let point = itemMenu.point
+            let x = point.x + size.width + 8 > itemMenu.room.width ? point.x - size.width : point.x
+            let y = point.y + size.height + 8 > itemMenu.room.height ? point.y - size.height : point.y
             return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
         if let openMenu, let anchor = menuAnchors[openMenu] {
@@ -334,7 +400,7 @@ struct GalleryView: View {
     /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
     private func closeMenu() {
         openMenu = nil
-        noteMenu = nil
+        itemMenu = nil
     }
 
     private var toolbar: some View {
@@ -362,7 +428,12 @@ struct GalleryView: View {
                 GallerySearchField(model: model)
             }
             Spacer()
-            if model.source == .trash, !model.notes.isEmpty {
+            if model.source == .trash, !model.notes.isEmpty || !model.stacks.isEmpty {
+                GlassTextButton(title: "Restore All") {
+                    closeMenu()
+                    model.onRestoreAll()
+                }
+                .accessibilityIdentifier("restoreAllButton")
                 GlassTextButton(title: "Empty Trash") {
                     closeMenu()
                     model.confirmation = .emptyTrash
@@ -381,7 +452,7 @@ struct GalleryView: View {
     /// same rows of icon and name.
     private var sourceButton: some View {
         Button {
-            noteMenu = nil
+            itemMenu = nil
             openMenu = openMenu == .source ? nil : .source
         } label: {
             HStack(spacing: 8) {
@@ -421,7 +492,7 @@ struct GalleryView: View {
     ) -> some View {
         // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
         GlassIconButton(systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce) {
-            noteMenu = nil
+            itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
         .onGeometryChange(for: CGRect.self) {
@@ -498,6 +569,7 @@ struct GalleryView: View {
                     NSWorkspace.shared.activateFileViewerSelecting([notebook])
                 },
                 .init(title: "Delete Notebook…", systemImage: "trash", destructive: true, separated: true) {
+                    keepNotebookNotes = true
                     model.confirmation = .deleteNotebook(notebook)
                 },
             ]
@@ -505,19 +577,30 @@ struct GalleryView: View {
         return items
     }
 
-    /// Asks before anything is deleted for good.
+    /// Asks before anything is deleted. A notebook's card also asks what becomes of its notes.
     private func confirmationCard(_ confirmation: GalleryModel.Confirmation) -> some View {
-        let (title, detail, action): (Text, Text, () -> Void) =
+        let (title, detail, action): (Text, Text?, () -> Void) =
             switch confirmation {
-            case .deleteForever(let note):
-                (Text("Delete this note forever?"), Text("This can't be undone."), { model.onDeleteForever(note) })
+            case .deleteForever(let notes):
+                (
+                    notes.count == 1 ? Text("Delete this note forever?") : Text("Delete \(notes.count) notes forever?"),
+                    Text("This can't be undone."),
+                    {
+                        model.stackChoice = nil
+                        model.onDeleteForever(notes)
+                    }
+                )
+            case .deleteStack(let stack):
+                (
+                    Text("Delete “\(stack.name)” and its notes forever?"), Text("This can't be undone."),
+                    { model.onDeleteStack(stack) }
+                )
             case .emptyTrash:
                 (Text("Delete everything in the trash forever?"), Text("This can't be undone."), model.onEmptyTrash)
             case .deleteNotebook(let notebook):
                 (
-                    Text("Delete the notebook “\(notebook.lastPathComponent)”?"),
-                    Text("Its notes go to the trash, where they wait for 30 days."),
-                    { model.onDeleteNotebook(notebook) }
+                    Text("Delete the notebook “\(notebook.lastPathComponent)”?"), nil,
+                    { model.onDeleteNotebook(notebook, keepNotebookNotes) }
                 )
             }
         return ZStack {
@@ -527,7 +610,17 @@ struct GalleryView: View {
             VStack(spacing: 12) {
                 IconTile(systemImage: "trash.fill", colors: [.red, .pink], size: 40)
                 title.font(.leafTitle).multilineTextAlignment(.center)
-                detail.font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+                if let detail {
+                    detail.font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+                }
+                if case .deleteNotebook = confirmation {
+                    VStack(alignment: .leading, spacing: 2) {
+                        notebookChoice(keep: true, title: "Only the notebook", detail: "Its notes move to All Notes.")
+                        notebookChoice(
+                            keep: false, title: "The notebook and its notes",
+                            detail: "They go to the trash together, and can be put back.")
+                    }
+                }
                 HStack(spacing: 10) {
                     GlassTextButton(title: "Cancel") { model.confirmation = nil }
                         .keyboardShortcut(.cancelAction)
@@ -540,10 +633,18 @@ struct GalleryView: View {
                 .padding(.top, 4)
             }
             .padding(22)
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 340)
             .glassSurface(in: RoundedRectangle(cornerRadius: 20))
             .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
         }
+    }
+
+    /// One of the two answers when a notebook is deleted, with a round check.
+    private func notebookChoice(keep: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        RoundCheck(title: Text(title), detail: Text(detail), state: keepNotebookNotes == keep ? .all : .none) {
+            keepNotebookNotes = keep
+        }
+        .accessibilityIdentifier(keep ? "keepNotesChoice" : "trashNotesChoice")
     }
 
     @ViewBuilder
@@ -554,37 +655,80 @@ struct GalleryView: View {
                 columns: [GridItem(.adaptive(minimum: Self.tileSide, maximum: Self.tileSide), spacing: spacing)],
                 spacing: spacing
             ) {
+                ForEach(model.shownStacks) { stack in
+                    StackTile(stack: stack, outline: outline(stack.id)).modifier(item(stack))
+                }
                 ForEach(notes) { note in
-                    NoteTile(note: note, outline: outline(note), query: query).modifier(item(note))
+                    NoteTile(note: note, outline: outline(note.url), query: query).modifier(item(note))
                 }
             }
         case .list:
             LazyVStack(spacing: 8) {
+                ForEach(model.shownStacks) { stack in
+                    StackRow(stack: stack, outline: outline(stack.id)).modifier(item(stack))
+                }
                 ForEach(notes) { note in
-                    NoteRow(note: note, outline: outline(note), query: query).modifier(item(note))
+                    NoteRow(note: note, outline: outline(note.url), query: query).modifier(item(note))
                 }
             }
         }
     }
 
-    /// The chosen note's outline, in the gradient picked in Settings; nil for every other note.
-    private func outline(_ note: NoteSummary) -> LinearGradient? {
-        guard note.url == model.selection else { return nil }
+    /// The chosen note's or stack's outline, in the gradient picked in Settings; nil for every other one.
+    private func outline(_ url: URL) -> LinearGradient? {
+        guard url == model.selection else { return nil }
         return (OutlineColor(rawValue: outlineColor) ?? .mint).gradient
     }
 
     /// The words to highlight in the notes, if the gallery is being searched.
     private var query: String { model.isSearching ? model.query : "" }
 
-    private func item(_ note: NoteSummary) -> NoteItem {
-        NoteItem(
-            note: note, model: model, actions: actions(for: note), cornerRadius: model.layout == .grid ? 16 : 12
+    private func item(_ note: NoteSummary) -> GalleryItem {
+        let actions = actions(for: note)
+        let labels = model.source != .trash && model.source != .archive
+        return GalleryItem(
+            url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
+            identifier: "noteTile", label: Text(verbatim: note.title),
+            // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
+            value: note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
         ) { windowPoint in
-            guard let view = anchor.view else { return }
-            openMenu = nil
-            model.selection = note.url
-            noteMenu = (note, view.convert(windowPoint, from: nil), view.bounds.size)
+            openItemMenu(
+                at: windowPoint, selecting: note.url, actions: actions,
+                colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
+    }
+
+    private func item(_ stack: GalleryModel.Stack) -> GalleryItem {
+        let actions = actions(for: stack)
+        return GalleryItem(
+            url: stack.id, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
+            identifier: "stackTile", label: Text(verbatim: stack.stack.name), value: Text("\(stack.notes.count) notes")
+        ) { windowPoint in
+            openItemMenu(at: windowPoint, selecting: stack.id, actions: actions)
+        }
+    }
+
+    private func openItemMenu(
+        at windowPoint: CGPoint, selecting url: URL, actions: [ActionMenu.Item],
+        colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
+    ) {
+        guard let view = anchor.view else { return }
+        openMenu = nil
+        model.selection = url
+        itemMenu = ItemMenu(
+            items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
+            room: view.bounds.size)
+    }
+
+    /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
+    private func actions(for stack: GalleryModel.Stack) -> [ActionMenu.Item] {
+        [
+            .init(title: "Restore Notebook", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
+            .init(title: "Choose Notes…", systemImage: "checklist") { model.openStack(stack) },
+            .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
+                model.confirmation = .deleteStack(stack.stack)
+            },
+        ]
     }
 
     /// What can be done with a note where it is: the same list in its menu and for VoiceOver.
@@ -617,9 +761,11 @@ struct GalleryView: View {
             ]
         case .trash:
             return [
-                .init(title: "Restore Note", systemImage: "arrow.uturn.backward") { model.onPutBack(note) },
+                .init(title: "Restore Note", systemImage: "arrow.uturn.backward") {
+                    model.onRestoreNotes([note], true)
+                },
                 .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
-                    model.confirmation = .deleteForever(note)
+                    model.confirmation = .deleteForever([note])
                 },
             ]
         }
@@ -627,25 +773,21 @@ struct GalleryView: View {
 
     /// A right-click menu: opens at the pointer, and to its left or above it where the gallery has no room, like
     /// a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into place.
-    private func noteActionMenu(_ note: NoteSummary, at point: CGPoint, in room: CGSize) -> some View {
-        let labels = model.source != .trash && model.source != .archive
-        return ActionMenu(
-            items: actions(for: note),
-            colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil,
-            dismiss: closeMenu
-        )
-        .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-        .onGeometryChange(for: CGSize.self) {
-            $0.size
-        } action: {
-            menuEvents.menuSize = $0
-        }
-        .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
-        .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
-        .offset(x: point.x, y: point.y)
-        // A frame the gallery's size places the menu by the guides above, so it opens left of or above the pointer.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    private func contextMenu(_ menu: ItemMenu) -> some View {
+        let (point, room) = (menu.point, menu.room)
+        return ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                menuEvents.menuSize = $0
+            }
+            .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
+            .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
+            .offset(x: point.x, y: point.y)
+            // A frame the gallery's size places the menu by the guides above, so it opens left of or above the pointer.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var emptyState: some View {
@@ -674,8 +816,11 @@ struct GalleryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// A card over the gallery (a confirmation, the notebook picker) has the keyboard: the gallery's own keys wait.
-    private var isCardOpen: Bool { model.notebookPicker != nil || model.confirmation != nil }
+    /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys
+    /// wait.
+    private var isCardOpen: Bool {
+        model.notebookPicker != nil || model.confirmation != nil || model.stackChoice != nil
+    }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
         guard !isCardOpen else { return .ignored }
@@ -686,43 +831,42 @@ struct GalleryView: View {
     }
 }
 
-/// Click, context menu and accessibility shared by tiles and rows.
-private struct NoteItem: ViewModifier {
-    let note: NoteSummary
+/// Click, context menu and accessibility shared by tiles and rows, of notes and of stacks.
+private struct GalleryItem: ViewModifier {
+    let url: URL
     let model: GalleryModel
     let actions: [ActionMenu.Item]
     /// The tile's or the row's corners, for the press.
     let cornerRadius: CGFloat
+    let identifier: String
+    let label: Text
+    let value: Text
     /// A right-click or Control-click, at this window position.
     let onMenu: (CGPoint) -> Void
 
     func body(content: Content) -> some View {
-        Button {
-            model.selection = note.url
-            model.openSelection()
-        } label: {
+        Button(action: open) {
             content.contentShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
         .buttonStyle(PressInStyle(cornerRadius: cornerRadius))
-        .id(note.url)
+        .id(url)
         .overlay { SecondaryClick(action: onMenu) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("noteTile")
-        .accessibilityLabel(Text(verbatim: note.title))
-        // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
-        .accessibilityValue(
-            note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
-        )
-        .accessibilityAction {  // VoiceOver's press, which a tap gesture alone does not answer
-            model.selection = note.url
-            model.openSelection()
-        }
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityAction { open() }  // VoiceOver's press, which a tap gesture alone does not answer
         .accessibilityActions {
             ForEach(actions.indices, id: \.self) { index in
                 Button(actions[index].title, action: actions[index].action)
             }
         }
+    }
+
+    private func open() {
+        model.selection = url
+        model.openSelection()
     }
 }
 

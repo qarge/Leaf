@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import SwiftUI
+
+/// The panel of a note in its own window: ⌘W closes it; every other key goes where it goes in the sheet.
+final class StickyPanel: SheetPanel {
+    var onClose: () -> Void = {}
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let keys = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if keys == .command, event.charactersIgnoringModifiers == "w" {
+            onClose()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// A note pinned to its own small floating window, beside the sheet. It has its own editor and saves like the sheet:
+/// through the recovery journal, merging edits made elsewhere, never loading over text not yet saved. A note is open
+/// in one place at a time; the sheet brings this window forward instead of opening the note again.
+final class StickyNoteWindow: NSObject, NSWindowDelegate {
+    let panel: StickyPanel
+    let editor = MarkdownEditor()
+    private(set) var note: Note
+    private let store: NoteStore
+    private let title = StickyTitle()
+    private var watcher: FolderWatcher?
+    private lazy var autosaver: Autosaver<ContinuousClock> = {
+        let autosaver = Autosaver { [weak self] in try await self?.save() }
+        autosaver.onError = { [weak self] error in self?.onError(error) }
+        return autosaver
+    }()
+
+    /// Called once the window has closed and its note is saved.
+    var onClosed: (StickyNoteWindow) -> Void = { _ in }
+    /// The window moved, was resized or changed note: time to remember the windows again.
+    var onChange: () -> Void = {}
+    var onError: (any Error) -> Void = { _ in }
+    /// Brings the note back into the sheet (and closes this window).
+    var onOpenInSheet: (StickyNoteWindow) -> Void = { _ in }
+
+    init(note: Note, store: NoteStore, frame: NSRect?) {
+        self.note = note
+        self.store = store
+        panel = StickyPanel(
+            contentRect: frame ?? NSRect(x: 0, y: 0, width: 340, height: 300),
+            styleMask: [.nonactivatingPanel, .titled, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        super.init()
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.minSize = NSSize(width: 220, height: 160)
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            panel.standardWindowButton(button)?.isHidden = true
+        }
+        panel.delegate = self
+        panel.onClose = { [weak self] in self?.close() }
+        if frame == nil { panel.center() }
+        buildContent()
+
+        editor.imageFolder = store.folder
+        editor.textView.setAccessibilityIdentifier("stickyEditor")
+        editor.onTextChange = { [weak self] in
+            guard let self else { return }
+            autosaver.noteChanged()
+            title.text = NoteNaming.title(of: editor.text) ?? ""
+        }
+        editor.load(note.body, selection: NSRange(location: (note.body as NSString).length, length: 0))
+        title.text = NoteNaming.title(of: note.body) ?? ""
+        watchFolder()
+    }
+
+    private func buildContent() {
+        let backdrop = NSVisualEffectView()
+        backdrop.material = .popover
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .active
+        backdrop.autoresizingMask = [.width, .height]
+        let bar: CGFloat = 34
+        let content = NSView(frame: panel.contentLayoutRect)
+        backdrop.frame = content.bounds
+        content.addSubview(backdrop)
+        editor.scrollView.frame = NSRect(
+            x: 0, y: 0, width: content.bounds.width, height: content.bounds.height - bar)
+        editor.scrollView.autoresizingMask = [.width, .height]
+        content.addSubview(editor.scrollView)
+        let strip = NSHostingView(
+            rootView: StickyStrip(
+                title: title, onOpenInSheet: { [weak self] in self.map { $0.onOpenInSheet($0) } },
+                onClose: { [weak self] in self?.close() }))
+        strip.frame = NSRect(x: 0, y: content.bounds.height - bar, width: content.bounds.width, height: bar)
+        strip.autoresizingMask = [.width, .minYMargin]
+        content.addSubview(strip)
+        panel.contentView = content
+    }
+
+    func show() {
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        panel.makeFirstResponder(editor.textView)
+    }
+
+    var isIdle: Bool { autosaver.isIdle }
+    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
+
+    /// Saves what was typed, and renames the file after the title.
+    func flush() async {
+        do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
+        guard FileManager.default.fileExists(atPath: note.url.path) else { return }
+        note.body = editor.text
+        if let renamed = try? await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled")) {
+            note = renamed
+            onChange()
+        }
+    }
+
+    /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
+    func close() {
+        Task {
+            await flush()
+            guard autosaver.isIdle else { return }
+            watcher = nil
+            panel.orderOut(nil)
+            onClosed(self)
+        }
+    }
+
+    func apply(style: EditorStyle, sharingType: NSWindow.SharingType, spellChecking: Bool, shortcodes: Bool) {
+        if editor.style != style { editor.style = style }
+        panel.sharingType = sharingType
+        editor.sharingType = sharingType
+        editor.textView.isContinuousSpellCheckingEnabled = spellChecking
+        editor.emojiShortcodes = shortcodes
+    }
+
+    /// Restyles after fonts changed, although the setting did not.
+    func restyle(_ style: EditorStyle) { editor.style = style }
+
+    // MARK: Saving
+
+    private func save() async throws {
+        var sent = note
+        sent.body = editor.text
+        let saved = try await store.save(sent)
+        guard saved.id == note.id else { return }
+        note = saved
+        if saved.body != sent.body { await showMerged(saved, sent: sent) }
+    }
+
+    /// A save merged in an edit made elsewhere: show it, keeping whatever was typed while the save ran.
+    private func showMerged(_ saved: Note, sent: Note) async {
+        let current = editor.text
+        guard
+            let text = current == sent.body
+                ? saved.body : TextMerge.merge(base: sent.body, ours: current, theirs: saved.body)
+        else {
+            await store.setBase(sent)  // the next save keeps the file as a conflict copy
+            return
+        }
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
+        editor.load(text, selection: NSRange(location: caret, length: 0))
+        if text != saved.body { autosaver.noteChanged() }
+    }
+
+    // MARK: Changes made elsewhere
+
+    private func watchFolder() {
+        watcher = FolderWatcher(folder: note.url.deletingLastPathComponent()) { [weak self] urls in
+            Task { @MainActor in await self?.reloadIfChanged(urls) }
+        }
+    }
+
+    /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
+    private func reloadIfChanged(_ urls: [URL]) async {
+        let path = note.url.resolvingSymlinksInPath().path
+        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        if !autosaver.isIdle {
+            await flush()
+            guard autosaver.isIdle else { return }
+        }
+        let current = note
+        guard let reloaded = try? await store.reloadIfChanged(current), note.id == reloaded.id else { return }
+        if !autosaver.isIdle {  // typed while the file was read: the next save merges
+            await flush()
+            return
+        }
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
+        note = reloaded
+        editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        await store.acceptDiskVersion(of: reloaded.id)
+    }
+
+    // MARK: Window
+
+    func windowDidMove(_ notification: Notification) { onChange() }
+    func windowDidEndLiveResize(_ notification: Notification) { onChange() }
+}
+
+/// The note's title, shown in the window's strip.
+@MainActor @Observable
+final class StickyTitle {
+    var text = ""
+}
+
+/// The strip at the top of a note's window: its title, back to the sheet, and close. It moves the window.
+private struct StickyStrip: View {
+    let title: StickyTitle
+    let onOpenInSheet: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: title.text)
+                .font(.leafCaption)
+                .foregroundStyle(Look.muted)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            GlassIconButton(
+                systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet", size: 22,
+                bordered: false, action: onOpenInSheet)
+            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: onClose)
+                .accessibilityIdentifier("closeStickyButton")
+        }
+        .padding(.horizontal, 10)
+        .frame(maxHeight: .infinity)
+    }
+}

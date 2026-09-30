@@ -83,6 +83,8 @@ final class GalleryModel {
 
     @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
+    /// Pins the note into its own small window beside the sheet.
+    @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onHide: () -> Void = {}
     @ObservationIgnored var onShowSettings: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
@@ -515,6 +517,7 @@ struct GalleryView: View {
         case .notes, .notebook:
             return [
                 open,
+                .init(title: "Open in Window", systemImage: "macwindow.badge.plus") { model.onOpenInWindow(note) },
                 note.pinned
                     ? .init(title: "Unpin from Top", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin to Top", systemImage: "pin") { model.onTogglePin(note) },

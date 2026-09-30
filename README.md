@@ -73,7 +73,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
 - [x] Slide-from-edge and centered window modes
 - [x] Notebooks (folders), color labels, filters, back and forward between notes
-- Multiple sheet windows
+- [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - Share Extension, `leaf://` URL scheme, Shortcuts (App Intents), Spotlight
 - Import from Bear and Apple Notes
 - [x] Daily notes and templates, focus and typewriter modes

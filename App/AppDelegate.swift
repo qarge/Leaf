@@ -43,6 +43,7 @@ extension KeyboardShortcuts.Name {
     static let focusMode = Self("focusMode", initial: .init(.f, modifiers: [.command, .option]))
     static let historyBack = Self("historyBack", initial: .init(.leftBracket, modifiers: [.command]))
     static let historyForward = Self("historyForward", initial: .init(.rightBracket, modifiers: [.command]))
+    static let openInWindow = Self("openInWindow", initial: .init(.o, modifiers: [.command, .option]))
     static let typewriterMode = Self("typewriterMode", initial: .init(.y, modifiers: [.command, .option]))
     static let sheetEmoji = Self("sheetEmoji", initial: .init(.space, modifiers: [.control, .command]))
     static let findNext = Self("findNext", initial: .init(.g, modifiers: [.command]))
@@ -67,7 +68,8 @@ extension KeyboardShortcuts.Name {
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
         (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
-        (.sheetArchive, "Move the note to the archive"), (.sheetOutline, "Outline of headings"),
+        (.sheetArchive, "Move the note to the archive"), (.openInWindow, "Open the note in its own window"),
+        (.sheetOutline, "Outline of headings"),
         (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
     ]
@@ -162,6 +164,8 @@ enum Preferences {
     static let outlineColor = "outlineColor"
     /// The id of the note Add to Inbox writes to.
     static let inboxNoteID = "inboxNoteID"
+    /// The notes open in their own windows, as `[["id": UUID, "frame": NSRect string]]`.
+    static let stickyNotes = "stickyNotes"
     static let focusMode = "focusMode"
     /// The text new notes and daily notes start with; `NoteTemplate` fills in `{{date}}` and the like.
     static let newNoteTemplate = "newNoteTemplate"
@@ -355,8 +359,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await sheet.flush(renaming: true)
-            guard sheet.hasUnsavedChanges else {
+            await sheet.flushEverything(renaming: true)
+            guard sheet.hasUnsavedChangesAnywhere else {
                 sender.reply(toApplicationShouldTerminate: true)
                 return
             }
@@ -381,7 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func saveNow() {
-        Task { await sheet.flush() }
+        Task { await sheet.flushEverything(renaming: false) }
     }
 
     // MARK: Actions
@@ -399,6 +403,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
+    @objc private func openInWindow() {
+        Task { await sheet.openCurrentNoteInWindow() }
+    }
+
     @objc private func goBack() {
         Task { await sheet.goInHistory(by: -1) }
     }
@@ -663,6 +671,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ] {
             add(title, symbol, action, name, to: fileMenu)
         }
+        add(
+            String(localized: "Open Note in Its Own Window"), "macwindow.badge.plus", #selector(openInWindow),
+            .openInWindow, to: fileMenu)
         fileMenu.addItem(.separator())
         add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .todaysNote, to: fileMenu)
         add(
@@ -704,6 +715,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSMenuItemValidation {
     /// The writing modes show a check while they are on.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        // A note's own window routes its keys through this menu too; the sheet's commands would act on the sheet's
+        // note, out of sight, so only the editing commands (sent along the responder chain) work there.
+        if NSApp.keyWindow is StickyPanel, menuItem.target === self { return false }
         switch menuItem.action {
         case #selector(toggleFocusMode):
             menuItem.state = Preferences.store.bool(forKey: Preferences.focusMode) ? .on : .off

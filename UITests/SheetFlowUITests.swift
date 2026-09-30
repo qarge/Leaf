@@ -486,6 +486,44 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A note pinned into its own window: typing there saves the file, the gallery brings the window forward instead
+    /// of opening the note twice, and the window comes back after a relaunch.
+    @MainActor
+    func testANoteOpensInItsOwnWindowAndComesBack() throws {
+        var app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Pinned")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Open in Window"))
+            .firstMatch.click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
+        sticky.typeText(" note")
+        let file = folder.appending(path: "notes/Pinned.md")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Pinned note") == true },
+            "typing in the window saves the note")
+
+        // The gallery brings the window forward: the sheet does not open the note a second time.
+        chooseFromStatusMenu("gallery", in: app)
+        tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch.click()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(tiles.count == 2 && sticky.exists, "the sheet stays in the gallery, the window stays open")
+        app.terminate()
+
+        app = launchLeaf(resettingSettings: false)
+        XCTAssertTrue(app.textViews["stickyEditor"].waitForExistence(timeout: 10), "the window is back")
+        XCTAssertEqual((app.textViews["stickyEditor"].value as? String)?.hasSuffix("Pinned note"), true)
+        app.buttons["closeStickyButton"].click()
+        XCTAssertTrue(waitUntil { !app.textViews["stickyEditor"].exists }, "the close button closes it")
+        app.terminate()
+    }
+
     /// The sheet slides in against the right edge of the screen with the pointer, and away again.
     @MainActor
     func testTheSheetSlidesInFromTheEdge() {

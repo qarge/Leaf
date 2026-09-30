@@ -2170,12 +2170,52 @@
         }
       }
     },
+    "Open Note in Its Own Window": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть заметку в отдельном окне"
+          }
+        }
+      }
+    },
+    "Open in Window": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в окне"
+          }
+        }
+      }
+    },
+    "Open in the Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в листе"
+          }
+        }
+      }
+    },
     "Open it": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open the note in its own window": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть заметку в отдельном окне"
           }
         }
       }

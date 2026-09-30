@@ -202,10 +202,13 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeKey("/", modifierFlags: .command)
         let back = app.buttons["shortcutsBackButton"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the cheat sheet")
-        // Audit A11Y-4: VoiceOver hears the keys by name, not the symbols.
-        let spoken = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Command Slash"))
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the shortcuts")
+        // Audit A11Y-4: VoiceOver hears the keys by name, not the symbols, with the action they belong to.
+        let spoken = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label ENDSWITH %@", ", Command Slash"))
         XCTAssertTrue(spoken.firstMatch.exists, "⌘/ is read as Command Slash")
+        let fixed = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Shift Tab"))
+        XCTAssertTrue(fixed.firstMatch.exists, "fixed keys are read by name too")
         back.click()
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Back returns to the note")
         app.terminate()

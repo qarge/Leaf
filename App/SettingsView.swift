@@ -47,10 +47,8 @@ struct SettingsView: View {
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
-    /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
+    /// Bumped by the recorder, so the warnings under the shortcut are worked out again.
     @State private var shortcutsChanged = 0
-    /// How many shortcut groups fit side by side, at least 250 points each.
-    @State private var shortcutColumns = 2
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
     @State private var importer = ImportModel()
@@ -65,7 +63,8 @@ struct SettingsView: View {
             }
 
             ScrollView {
-                VStack(spacing: 12) {
+                // Lazy: only the cards in view are built, so Settings open at once.
+                LazyVStack(spacing: 12) {
                     shortcuts
                     card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
                         row("Theme") {
@@ -374,37 +373,25 @@ struct SettingsView: View {
 
     // MARK: Shortcuts
 
+    /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts…: dozens of recorders
+    /// made Settings slow to open and to resize.
     private var shortcuts: some View {
         card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
-            // Not a lazy grid: one rebuilt its recorders while scrolling back up, and their changing height made the
-            // scroll view jump.
-            let groups = shortcutGroups
-            let perRow = shortcutColumns
-            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
-                ForEach(Array(stride(from: 0, to: groups.count, by: perRow)), id: \.self) { start in
-                    GridRow {
-                        ForEach(start..<min(start + perRow, groups.count), id: \.self) { index in
-                            column(groups[index].title, detail: groups[index].detail, names: groups[index].names)
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                        }
-                    }
+            let _ = shortcutsChanged  // read so the warnings follow every change
+            ShortcutRecorderRow(
+                name: .toggleSheet, title: "Show or hide the sheet", keys: KeyboardShortcuts.Name.toggleSheet.label,
+                issues: KeyboardShortcuts.Name.toggleSheet.issues()
+            ) { shortcutsChanged += 1 }
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("The main shortcut opens")
+                    Text("What shows when the sheet appears.").font(.leafCaption).foregroundStyle(Look.muted)
                 }
-            }
-            .onGeometryChange(for: Int.self) {
-                max(1, min(4, Int(($0.size.width + 16) / (250 + 16))))
-            } action: {
-                shortcutColumns = $0
-            }
-            row("The main shortcut opens", detail: "What shows when the sheet appears.") {
-                GlassSegments(
-                    selection: $opening,
-                    segments: [
-                        .init(value: SheetOpening.lastNote.rawValue, systemImage: "note.text", label: "The last note"),
-                        .init(value: SheetOpening.gallery.rawValue, systemImage: "square.grid.2x2", label: "All notes"),
-                        .init(
-                            value: SheetOpening.newNote.rawValue, systemImage: "square.and.pencil", label: "A new note"),
-                        .init(value: SheetOpening.search.rawValue, systemImage: "magnifyingglass", label: "Search"),
-                    ])
+                // Side by side where they fit, one under another in a narrow sheet.
+                ViewThatFits(in: .horizontal) {
+                    GlassSegments(selection: $opening, segments: openingChoices, showsLabels: true)
+                    GlassSegments(selection: $opening, segments: openingChoices, showsLabels: true, axis: .vertical)
+                }
             }
             HStack {
                 Spacer()
@@ -414,64 +401,14 @@ struct SettingsView: View {
         }
     }
 
-    private var shortcutGroups:
-        [(
-            title: LocalizedStringKey, detail: LocalizedStringKey,
-            names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)]
-        )]
-    {
+    private var openingChoices: [GlassSegments<String>.Segment] {
         [
-            ("Everywhere", "Work in any app, even when the sheet is hidden.", KeyboardShortcuts.Name.global),
-            ("In the sheet", "Work while the sheet is in front.", KeyboardShortcuts.Name.inSheet),
-            ("Writing", "Work while you are in a note.", KeyboardShortcuts.Name.writing),
-            ("Find and replace", "The bar in a note, and the gallery's search.", KeyboardShortcuts.Name.finding),
+            .init(value: SheetOpening.lastPlace.rawValue, systemImage: "bookmark", label: "Where you left off"),
+            .init(value: SheetOpening.lastNote.rawValue, systemImage: "note.text", label: "The last note"),
+            .init(value: SheetOpening.gallery.rawValue, systemImage: "square.grid.2x2", label: "All notes"),
+            .init(value: SheetOpening.newNote.rawValue, systemImage: "square.and.pencil", label: "A new note"),
+            .init(value: SheetOpening.search.rawValue, systemImage: "magnifyingglass", label: "Search"),
         ]
-    }
-
-    /// What the rules say about a shortcut already set (audit AP-7). One set before the rules existed is never
-    /// removed behind the user's back: it is flagged, with a way back to the default, and the recorder beside it
-    /// takes a new one.
-    @ViewBuilder
-    private func shortcutWarnings(for name: KeyboardShortcuts.Name) -> some View {
-        let issues = name.issues()
-        let _ = shortcutsChanged  // read so the warnings follow every change
-        if let blocking = issues.first(where: \.blocks) {
-            HStack(spacing: 8) {
-                Text(verbatim: blocking.message).font(.leafCaption).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                GlassTextButton(title: "Use Default") {
-                    KeyboardShortcuts.reset(name)
-                    shortcutsChanged += 1
-                }
-            }
-        }
-        ForEach(issues.filter { !$0.blocks }, id: \.message) { warning in
-            Text(verbatim: warning.message).font(.leafCaption).foregroundStyle(Look.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func column(
-        _ title: LocalizedStringKey, detail: LocalizedStringKey,
-        names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)]
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.leafBody.weight(.semibold))
-                Text(detail).font(.leafCaption).foregroundStyle(Look.muted)
-            }
-            ForEach(names, id: \.name.rawValue) { item in
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack {
-                        Text(item.title)
-                        Spacer(minLength: 8)
-                        KeyboardShortcuts.Recorder(for: item.name) { _ in shortcutsChanged += 1 }
-                            .shortcutValidation(item.name.validation)
-                    }
-                    shortcutWarnings(for: item.name)
-                }
-            }
-        }
     }
 
     // MARK: Pieces

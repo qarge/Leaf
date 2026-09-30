@@ -3844,12 +3844,32 @@
         }
       }
     },
+    "Where you left off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Там, где вы остановились"
+          }
+        }
+      }
+    },
     "Where ⌘E puts a note. Notes already archived stay where they are.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сюда ⌘E отправляет заметку. Уже заархивированные остаются на месте."
+          }
+        }
+      }
+    },
+    "While the notes are shown.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока показаны заметки."
           }
         }
       }

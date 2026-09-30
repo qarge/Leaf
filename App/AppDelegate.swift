@@ -91,6 +91,8 @@ extension KeyboardShortcuts.Name {
 
 /// What the main shortcut shows when the sheet is hidden.
 enum SheetOpening: String {
+    /// Wherever the sheet was when it was hidden: a note, the gallery (the trash, a notebook…), Settings.
+    case lastPlace
     case lastNote
     case gallery
     case newNote
@@ -352,6 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
         if !Preferences.welcomeWasShown { sheet.showWelcome() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.sheet.prepareSettings() }
         #if DEBUG
             // UI tests hand links over here: opening a URL through LaunchServices starts more copies of Leaf.
             if UserDefaults.standard.string(forKey: Preferences.recoveryFolderPath) != nil {

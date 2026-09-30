@@ -276,6 +276,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !sheetShown else { return hide() }
         guard Preferences.welcomeWasShown else { return show() }
         switch Preferences.opening {
+        case .lastPlace: showLastPlace()
         case .lastNote: show()
         case .gallery: Task { await toggleGallery() }
         case .newNote: Task { await newNote() }
@@ -286,6 +287,14 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Shows the sheet: the note, or the first-launch tour until it is done.
     func show() {
         present(Preferences.welcomeWasShown ? .editor : .welcome)
+    }
+
+    /// Shows the sheet as it was when it was hidden. The gallery keeps what it showed (the trash, a notebook, a
+    /// search) and catches up with changes made meanwhile.
+    private func showLastPlace() {
+        guard mode == .gallery else { return present(mode) }
+        present(.gallery)
+        Task { await reloadGallery() }
     }
 
     /// Shows the gallery, or goes back to the note if the gallery is already showing.
@@ -474,6 +483,14 @@ final class SheetController: NSObject, NSWindowDelegate {
             panel.setFrame(screen.visibleFrame, display: true, animate: true)
             maximizedFrame = panel.frame  // what the window really took, after any constraining
         }
+    }
+
+    /// SwiftUI makes Settings the first time they show, which took a noticeable moment on the first ⌘, after
+    /// launch. Made ahead, offscreen, while the sheet is away, they open at once.
+    func prepareSettings() {
+        guard !sheetShown, settingsView.superview == nil else { return }
+        settingsView.frame = container.bounds
+        settingsView.layoutSubtreeIfNeeded()
     }
 
     /// Shows Settings in the sheet; Back returns to the editor or the gallery.

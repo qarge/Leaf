@@ -700,7 +700,7 @@ struct KeyCombo: View {
 }
 
 /// A capsule of segments, one of which is selected. The selection follows the pointer while it is dragged across,
-/// like a native segmented control.
+/// like a native segmented control. Vertical, the segments stand one under another, for choices with long labels.
 struct GlassSegments<Value: Hashable>: View {
     struct Segment {
         let value: Value
@@ -711,18 +711,31 @@ struct GlassSegments<Value: Hashable>: View {
 
     @Binding var selection: Value
     let segments: [Segment]
+    /// The label beside each symbol, not only in the tooltip.
+    var showsLabels = false
+    var axis = Axis.horizontal
     @State private var hovered: Value?
     @State private var frames: [CGRect] = []
-    /// Tab reaches the segments when keyboard navigation is on; ← and → then choose (audit A11Y-3).
+    /// Tab reaches the segments when keyboard navigation is on; the arrow keys then choose (audit A11Y-3).
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 2) {
+        let layout =
+            axis == .horizontal
+            ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        layout {
             ForEach(segments.indices, id: \.self) { index in
                 let segment = segments[index]
                 let selected = segment.value == selection
                 Group {
-                    if let systemImage = segment.systemImage {
+                    if let systemImage = segment.systemImage, showsLabels {
+                        HStack(spacing: 6) {
+                            Image(systemName: systemImage).frame(width: 18)
+                            Text(segment.label)
+                        }
+                        .padding(.leading, 8)
+                        .padding(.trailing, 12)
+                    } else if let systemImage = segment.systemImage {
                         Image(systemName: systemImage).frame(width: 28)
                     } else {
                         Text(segment.label).padding(.horizontal, 11)
@@ -730,6 +743,7 @@ struct GlassSegments<Value: Hashable>: View {
                 }
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(selected ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted))
+                .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                 .frame(height: 28)
                 .background {
                     if selected {
@@ -752,25 +766,25 @@ struct GlassSegments<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .softInset(in: Capsule())
+        // A capsule while the segments are side by side (34 points high), a rounded box when they are stacked.
+        .softInset(in: RoundedRectangle(cornerRadius: 17))
         .overlay {
-            if focused { Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 2.5).padding(-3) }
+            if focused {
+                RoundedRectangle(cornerRadius: 20).strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 2.5)
+                    .padding(-3)
+            }
         }
         .focusable(interactions: .activate)
         .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(.leftArrow) { step(-1) }
-        .onKeyPress(.rightArrow) { step(1) }
+        .onKeyPress(axis == .horizontal ? .leftArrow : .upArrow) { step(-1) }
+        .onKeyPress(axis == .horizontal ? .rightArrow : .downArrow) { step(1) }
         .pointerStyle(.default)
         .coordinateSpace(.named(space))
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { drag in
-                    guard
-                        let index = frames.firstIndex(where: {
-                            $0.minX <= drag.location.x && drag.location.x <= $0.maxX
-                        })
-                    else { return }
+                    guard let index = segmentIndex(at: drag.location) else { return }
                     hovered = segments[index].value
                     if selection != segments[index].value { selection = segments[index].value }
                 }
@@ -781,7 +795,14 @@ struct GlassSegments<Value: Hashable>: View {
                 hovered = nil
                 return
             }
-            hovered = frames.firstIndex { $0.minX <= point.x && point.x <= $0.maxX }.map { segments[$0].value }
+            hovered = segmentIndex(at: point).map { segments[$0].value }
+        }
+    }
+
+    /// The segment under a point, along the axis only: a drag that strays above or beside the capsule still chooses.
+    private func segmentIndex(at point: CGPoint) -> Int? {
+        frames.firstIndex {
+            axis == .horizontal ? $0.minX <= point.x && point.x <= $0.maxX : $0.minY <= point.y && point.y <= $0.maxY
         }
     }
 

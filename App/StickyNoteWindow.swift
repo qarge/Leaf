@@ -149,6 +149,19 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     /// Restyles after fonts changed, although the setting did not.
     func restyle(_ style: EditorStyle) { editor.style = style }
 
+    /// Sets one of Leaf's own frontmatter keys (a pin, a colour) through this window's note, so the window's next save
+    /// keeps it instead of writing its older copy over it (audit DS-16).
+    func change(_ apply: (Note) async throws -> Note) async throws {
+        await flush()
+        guard autosaver.isIdle else { return }
+        var current = note
+        current.body = editor.text
+        let changed = try await apply(current)
+        guard changed.id == note.id else { return }
+        note = changed
+        if changed.body != current.body { await showMerged(changed, sent: current) }
+    }
+
     // MARK: Saving
 
     private func save() async throws {

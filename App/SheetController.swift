@@ -1359,9 +1359,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         _ summary: NoteSummary, failure: String, _ apply: (NoteStore, Note) async throws -> Note
     ) async {
         guard let store else { return }
-        await sticky(showing: summary.url)?.flush()  // its window then reads the change back from the file
         do {
-            if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
+            if let sticky = sticky(showing: summary.url) {
+                try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
+            } else if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
                 await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
                 guard var current = note, !hasUnsavedChanges else { return }
                 current.body = editor.text

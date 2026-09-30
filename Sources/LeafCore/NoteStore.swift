@@ -29,6 +29,15 @@ public enum NoteStoreError: Error, Equatable {
     case notANotebook(URL)
 }
 
+/// A notebook's notes in the trash: a folder of the notebook's name inside it (ADR-0014).
+public struct TrashStack: Sendable, Equatable {
+    public let url: URL
+    /// When the newest of its notes went into the trash.
+    public let trashed: Date
+    /// The notebook its notes came from, and go back to.
+    public var name: String { url.lastPathComponent }
+}
+
 /// What happened to a save that was still in the recovery journal at launch.
 public enum RecoveryOutcome: Sendable, Equatable {
     /// The save had completed; only the journal entry was left behind.
@@ -205,13 +214,20 @@ public actor NoteStore {
         return target
     }
 
-    /// Moves a note file into the trash, keeping its name (with a number if the trash has one already).
+    /// Moves a note file into the trash, keeping its name (with a number if the name is taken there). A note from a
+    /// notebook goes into the notebook's stack, a folder of the same name in the trash, so it can go back there
+    /// (ADR-0014); any other note lies loose in the trash.
     public func moveToTrash(_ url: URL) throws -> URL {
-        try FileManager.default.createDirectory(at: trashFolder, withIntermediateDirectories: true)
-        let target = NoteNaming.availableURL(for: url.lastPathComponent, in: trashFolder)
+        let from = url.deletingLastPathComponent()
+        let place =
+            notebooks().first { Self.isSameFolder($0, from) }
+            .map { trashFolder.appending(path: $0.lastPathComponent, directoryHint: .isDirectory) } ?? trashFolder
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        let target = NoteNaming.availableURL(for: url.lastPathComponent, in: place)
+        let id = id(of: url)
         try coordinatedMove(url, to: target)
         Self.stampTrashDate(on: target)
-        if let id = urls.first(where: { Self.isSameFile($0.value, url) })?.key { urls[id] = target }
+        if let id { urls[id] = target }
         return target
     }
 
@@ -219,7 +235,7 @@ public actor NoteStore {
     /// so a note put back keeps its modification date.
     static let trashStampAttribute = "io.github.qarge.Leaf.trashed"
 
-    private static func stampTrashDate(on url: URL, now: Date = Date()) {
+    static func stampTrashDate(on url: URL, now: Date = Date()) {
         let value = String(now.timeIntervalSince1970)
         _ = value.withCString { pointer in
             setxattr(url.path, trashStampAttribute, pointer, strlen(pointer), 0, 0)
@@ -241,38 +257,102 @@ public actor NoteStore {
         stamp ?? added ?? modified
     }
 
-    /// Puts a note from the trash back into the notes folder, named after its title.
-    public func restoreFromTrash(_ url: URL, untitledPrefix: String) throws -> URL {
-        try unarchive(url, untitledPrefix: untitledPrefix)
+    private static let trashDateKeys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
+
+    private static func trashedDate(of url: URL) -> Date? {
+        let values = try? url.resourceValues(forKeys: Set(trashDateKeys))
+        return trashedDate(
+            stamp: trashStamp(of: url), added: values?.addedToDirectoryDate, modified: values?.contentModificationDate)
     }
 
-    /// Deletes a note in the trash for good. Anything outside the trash is refused.
-    public func deleteForever(_ url: URL) throws {
-        guard Self.isSameFolder(url.deletingLastPathComponent(), trashFolder) else {
-            throw NoteStoreError.notInTrash(url)
+    /// The stacks in the trash, the one trashed into last first.
+    public nonisolated func trashStacks() -> [TrashStack] {
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: trashFolder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        return
+            items
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+            .map { stack in
+                let dates = Self.noteFiles(in: stack, prefetching: Self.trashDateKeys).compactMap(Self.trashedDate(of:))
+                return TrashStack(url: stack, trashed: dates.max() ?? .distantPast)
+            }
+            .sorted { $0.trashed > $1.trashed }
+    }
+
+    /// A folder directly inside the trash.
+    private nonisolated func isStack(_ url: URL) -> Bool {
+        Self.isSameFolder(url.deletingLastPathComponent(), trashFolder)
+    }
+
+    /// Puts a note from the trash back, named after its title. A note from a stack goes into its notebook, made
+    /// again when it is gone, or into the notes folder when `intoNotebook` is false; a loose note always goes into
+    /// the notes folder. A stack left empty is removed.
+    public func restoreFromTrash(_ url: URL, intoNotebook: Bool = true, untitledPrefix: String) throws -> URL {
+        let stack = url.deletingLastPathComponent()
+        let stacked = isStack(stack)
+        let place = stacked && intoNotebook ? try createNotebook(named: stack.lastPathComponent) : folder
+        let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
+        if stacked { _ = try? removeIfEmpty(stack) }
+        return back
+    }
+
+    /// Puts every note of a stack back into its notebook, made again when it is gone.
+    /// - Returns: the notebook.
+    public func restoreStack(_ stack: URL, untitledPrefix: String) throws -> URL {
+        guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
+        let notebook = try createNotebook(named: stack.lastPathComponent)
+        for note in Self.noteFiles(in: stack) { _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix) }
+        _ = try? removeIfEmpty(stack)
+        return notebook
+    }
+
+    /// Puts everything in the trash back: loose notes into the notes folder, each stack into its notebook.
+    /// - Returns: how many notes went back.
+    @discardableResult
+    public func restoreAll(untitledPrefix: String) throws -> Int {
+        var restored = 0
+        for note in Self.noteFiles(in: trashFolder) {
+            _ = try moveOut(note, into: folder, untitledPrefix: untitledPrefix)
+            restored += 1
         }
+        for stack in trashStacks() {
+            restored += Self.noteFiles(in: stack.url).count
+            _ = try restoreStack(stack.url, untitledPrefix: untitledPrefix)
+        }
+        return restored
+    }
+
+    /// Deletes a note in the trash (loose or in a stack) for good; a stack left empty goes too. Anything outside the
+    /// trash is refused.
+    public func deleteForever(_ url: URL) throws {
+        let from = url.deletingLastPathComponent()
+        guard Self.isSameFolder(from, trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
         var coordinationError: NSError?
         var deleteError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
             do { try FileManager.default.removeItem(at: url) } catch { deleteError = error }
         }
         if let error = coordinationError ?? deleteError { throw error }
+        if isStack(from) { _ = try? removeIfEmpty(from) }
     }
 
-    /// Deletes for good the notes that went into the trash before `date` (all of them by default).
+    /// Deletes every note of a stack for good, then the stack, once nothing else is in it.
+    public func deleteStack(_ stack: URL) throws {
+        guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
+        for note in Self.noteFiles(in: stack) { try deleteForever(note) }
+    }
+
+    /// Deletes for good the notes that went into the trash before `date` (all of them by default), in stacks too.
     /// - Returns: how many were deleted.
     @discardableResult
     public func emptyTrash(trashedBefore date: Date = .distantFuture) throws -> Int {
-        let keys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
         var deleted = 0
-        for url in Self.noteFiles(in: trashFolder, prefetching: keys) {
-            let values = try? url.resourceValues(forKeys: Set(keys))
-            guard
-                let trashed = Self.trashedDate(
-                    stamp: Self.trashStamp(of: url), added: values?.addedToDirectoryDate,
-                    modified: values?.contentModificationDate),
-                trashed < date
-            else { continue }
+        let notes =
+            Self.noteFiles(in: trashFolder, prefetching: Self.trashDateKeys)
+            + trashStacks().flatMap { Self.noteFiles(in: $0.url, prefetching: Self.trashDateKeys) }
+        for url in notes {
+            guard let trashed = Self.trashedDate(of: url), trashed < date else { continue }
             try deleteForever(url)
             deleted += 1
         }
@@ -281,15 +361,35 @@ public actor NoteStore {
 
     /// Moves an archived note back to the notes folder, named after its title again.
     public func unarchive(_ url: URL, untitledPrefix: String) throws -> URL {
+        try moveOut(url, into: folder, untitledPrefix: untitledPrefix)
+    }
+
+    /// Moves a note out of the archive or the trash into `place`, named after its title again.
+    private func moveOut(_ url: URL, into place: URL, untitledPrefix: String) throws -> URL {
         let note = try open(url)
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
-        let target = NoteNaming.availableURL(for: name, in: folder)
+        let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
         urls[note.id] = target
         return target
+    }
+
+    /// Removes a folder once nothing but Finder's `.DS_Store` is left in it.
+    /// - Returns: false when something else kept it.
+    @discardableResult
+    private func removeIfEmpty(_ folder: URL) throws -> Bool {
+        let left = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
+        var coordinationError: NSError?
+        var deleteError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: folder, options: .forDeleting, error: &coordinationError) {
+            do { try FileManager.default.removeItem(at: $0) } catch { deleteError = error }
+        }
+        if let error = coordinationError ?? deleteError { throw error }
+        return true
     }
 
     /// The note as it is now on disk, if the file changed since we last read or wrote it.
@@ -396,23 +496,18 @@ public actor NoteStore {
         return target
     }
 
-    /// Deletes a notebook: each of its notes goes into the trash, then the folder, once nothing else is in it.
+    /// Deletes a notebook: its notes move into the notes folder (`keepingNotes`) or go to the trash as its stack,
+    /// then the folder goes, once nothing else is in it.
     /// - Returns: false when other files (not notes) kept the folder.
     @discardableResult
-    public func deleteNotebook(_ notebook: URL) throws -> Bool {
+    public func deleteNotebook(_ notebook: URL, keepingNotes: Bool) throws -> Bool {
         guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
-        for note in Self.noteFiles(in: notebook) { _ = try moveToTrash(note) }
-        let left = try FileManager.default.contentsOfDirectory(at: notebook, includingPropertiesForKeys: nil)
-        guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
-        var coordinationError: NSError?
-        var deleteError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: notebook, options: .forDeleting, error: &coordinationError) {
-            do { try FileManager.default.removeItem(at: $0) } catch { deleteError = error }
+        for note in Self.noteFiles(in: notebook) {
+            _ = keepingNotes ? try move(note, toNotebook: nil) : try moveToTrash(note)
         }
-        if let error = coordinationError ?? deleteError { throw error }
-        return true
+        return try removeIfEmpty(notebook)
     }
 
     /// Moves a note into a notebook, or back into the notes folder itself (`notebook` nil), keeping its name (with
@@ -422,9 +517,16 @@ public actor NoteStore {
         guard holdsNotesByTitle(target) else { throw NoteStoreError.notANotebook(target) }
         if Self.isSameFolder(url.deletingLastPathComponent(), target) { return url }
         let destination = NoteNaming.availableURL(for: url.lastPathComponent, in: target)
+        let id = id(of: url)
         try coordinatedMove(url, to: destination)
-        if let id = urls.first(where: { Self.isSameFile($0.value, url) })?.key { urls[id] = destination }
+        if let id { urls[id] = destination }
         return destination
+    }
+
+    /// The id of the note the store knows at `url`. Asked before a move: once the file is gone, its path no longer
+    /// resolves, and `/var/…` and `/private/var/…` would not be taken for the same place.
+    private func id(of url: URL) -> UUID? {
+        urls.first { Self.isSameFile($0.value, url) }?.key
     }
 
     /// The notes folder or one of its notebooks: the places whose notes are named after their titles.

@@ -1416,7 +1416,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             guard !isNote(note?.url, in: notebook) else { return }
         }
         do {
-            if try await !store.deleteNotebook(notebook) {
+            if try await !store.deleteNotebook(notebook, keepingNotes: false) {
                 reportError(
                     String(localized: "The notes are in the trash"),
                     Explanation(

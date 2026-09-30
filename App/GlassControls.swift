@@ -22,9 +22,11 @@ enum Look {
     static let softLight = dynamic(light: NSColor(white: 1, alpha: 0.95), dark: NSColor(white: 1, alpha: 0.09))
     static let softShade = dynamic(
         light: NSColor(red: 0.45, green: 0.5, blue: 0.6, alpha: 0.32), dark: NSColor(white: 0, alpha: 0.6))
-    /// Delete and other destructive buttons: the soft surface in red.
-    static let dangerTop = Color(red: 1.0, green: 0.42, blue: 0.40)
-    static let dangerBottom = Color(red: 0.86, green: 0.17, blue: 0.20)
+    /// Delete and other destructive buttons: the soft surface in red, shaded in a deeper red rather than grey, so
+    /// it stays clean red when pressed in.
+    static let dangerTop = Color(red: 0.95, green: 0.33, blue: 0.32)
+    static let dangerBottom = Color(red: 0.84, green: 0.19, blue: 0.21)
+    static let dangerShade = Color(red: 0.45, green: 0.03, blue: 0.07)
     static let softFill = LinearGradient(colors: [softTop, softBottom], startPoint: .top, endPoint: .bottom)
 
     private static func dynamic(light: NSColor, dark: NSColor) -> Color {
@@ -249,9 +251,9 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     var isActive = false
     /// The label already has a colour behind it (a filled capsule), so the feedback is drawn over it.
     var tinted = false
-    /// A coloured raised surface (top, bottom) in place of the matte one, e.g. red for Delete. It lifts and presses
-    /// in exactly like the others.
-    var paint: (top: Color, bottom: Color)?
+    /// A coloured raised surface in place of the matte one, e.g. red for Delete, with its own colour for the
+    /// shadows. It lifts and presses in like the others.
+    var paint: (top: Color, bottom: Color, shade: Color)?
 
     func makeBody(configuration: Configuration) -> some View {
         Surface(
@@ -265,29 +267,26 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let raised: Bool
         let isActive: Bool
         let tinted: Bool
-        let paint: (top: Color, bottom: Color)?
+        let paint: (top: Color, bottom: Color, shade: Color)?
         @State private var hovering = false
 
         var body: some View {
             let down = configuration.isPressed || isActive
             configuration.label
                 .background {
-                    if raised {
+                    if raised, let paint {
+                        painted(paint, down: down)
+                    } else if raised {
                         if down {
                             shape.fill(
-                                (paint?.bottom ?? Look.softBottom)
+                                Look.softBottom
                                     .shadow(.inner(color: Look.softShade, radius: 3, x: 1.5, y: 2))
                                     .shadow(.inner(color: Look.softLight, radius: 2, x: -1, y: -1)))
                         } else {
-                            shape.fill(
-                                paint.map {
-                                    LinearGradient(colors: [$0.top, $0.bottom], startPoint: .top, endPoint: .bottom)
-                                }
-                                    ?? Look.softFill
-                            )
-                            .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
-                            .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
-                            .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+                            shape.fill(Look.softFill)
+                                .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
+                                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+                                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
                         }
                     } else if down {
                         shape.fill(Color.primary.opacity(0.12))
@@ -306,6 +305,27 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                 .animation(.easeOut(duration: 0.13), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
                 .onHover { hovering = $0 }
+        }
+
+        /// Raised, the colour is lit from the top with a glossy edge and casts a shadow of its own hue. Pressed in,
+        /// the light turns round: a darker top shaded from inside, the lit edge at the bottom, no shadow outside.
+        @ViewBuilder
+        private func painted(_ paint: (top: Color, bottom: Color, shade: Color), down: Bool) -> some View {
+            if down {
+                shape.fill(
+                    LinearGradient(colors: [paint.bottom, paint.top], startPoint: .top, endPoint: .bottom)
+                        .shadow(.inner(color: paint.shade.opacity(0.75), radius: 3.5, x: 0, y: 2.5))
+                        .shadow(.inner(color: .white.opacity(0.22), radius: 1, x: 0, y: -1)))
+            } else {
+                shape.fill(LinearGradient(colors: [paint.top, paint.bottom], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: paint.shade.opacity(hovering ? 0.45 : 0.35), radius: hovering ? 5 : 3, y: 2)
+                    .overlay(
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top,
+                                endPoint: .center),
+                            lineWidth: 1))
+            }
         }
     }
 }
@@ -399,7 +419,7 @@ struct GlassTextButton: View {
         .buttonStyle(
             SoftButtonStyle(
                 shape: Capsule(), raised: !prominent || role == .destructive, tinted: prominent && role != .destructive,
-                paint: role == .destructive ? (Look.dangerTop, Look.dangerBottom) : nil)
+                paint: role == .destructive ? (Look.dangerTop, Look.dangerBottom, Look.dangerShade) : nil)
         )
         .pointerStyle(.default)
     }

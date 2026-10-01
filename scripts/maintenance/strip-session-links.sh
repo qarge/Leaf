@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (c) 2026 qarge
 #
-# Removes Claude session links from commit messages (audit LIC-2), in a NEW mirror clone, never in place.
+# Removes Claude session links (audit LIC-2) and Claude co-author lines (audit LIC-4) from commit messages, in a NEW
+# mirror clone, never in place.
 #
 #   scripts/maintenance/strip-session-links.sh SOURCE NEW_DIR
 #
@@ -10,6 +11,7 @@
 # cloned, never changed. NEW_DIR must not exist: the script makes a fresh mirror clone there and rewrites that.
 # Only message lines exactly like
 #   Claude-Session: https://claude.ai/code/session_<letters and digits>
+#   Co-Authored-By: Claude <model name> <noreply@anthropic.com>
 # are removed (and blank lines this leaves at the very end of a message). Files, trees, authors, dates and tag
 # names stay as they are. At the end the script proves it: no such line is left, and every branch and tag points
 # at the same file tree as before. Nothing is pushed.
@@ -33,6 +35,7 @@ if ! command -v git-filter-repo >/dev/null 2>&1; then
 fi
 
 line_pattern='^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]+$'
+coauthor_pattern='^Co-Authored-By: Claude[^<]*<noreply@anthropic\.com>$'
 checks=$(mktemp -d)
 
 # A real copy (--no-local makes no hard links into SOURCE), with every branch and tag as its own ref.
@@ -41,8 +44,9 @@ cd "$target"
 
 echo "== before"
 total=$(git rev-list --all | wc -l | tr -d ' ')
-with_links=$(git log --all --format=%H --extended-regexp --grep="$line_pattern" | sort -u | wc -l | tr -d ' ')
-echo "commits: $total, with a session link: $with_links"
+with_links=$(git log --all --format=%H --extended-regexp --grep="$line_pattern" --grep="$coauthor_pattern" |
+    sort -u | wc -l | tr -d ' ')
+echo "commits: $total, with a session link or a Claude co-author line: $with_links"
 git for-each-ref --format='%(refname)' refs/heads refs/tags | while read -r ref; do
     printf '%s %s\n' "$ref" "$(git rev-parse "$ref^{tree}")"
 done | sort >"$checks/trees-before"
@@ -50,7 +54,10 @@ git for-each-ref --format='%(refname)' refs/tags | sort >"$checks/tags-before"
 
 git filter-repo --quiet --message-callback '
 import re
-line = re.compile(rb"^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]+[ \t]*\r?(\n|$)", re.MULTILINE)
+line = re.compile(
+    rb"^(Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]+"
+    rb"|Co-Authored-By: Claude[^<\n]*<noreply@anthropic\.com>)[ \t]*\r?(\n|$)",
+    re.MULTILINE)
 cleaned = line.sub(b"", message)
 if cleaned != message:
     cleaned = cleaned.rstrip(b"\r\n") + b"\n"
@@ -58,10 +65,10 @@ return cleaned
 '
 
 echo "== after"
-left=$(git log --all --format=%H --extended-regexp --grep="$line_pattern" | wc -l | tr -d ' ')
-loose=$(git log --all --format=%H --grep='claude.ai/code/session' | wc -l | tr -d ' ')
+left=$(git log --all --format=%H --extended-regexp --grep="$line_pattern" --grep="$coauthor_pattern" | wc -l | tr -d ' ')
+loose=$(git log --all --format=%H --grep='claude.ai/code/session' --grep='^Co-Authored-By: Claude' | wc -l | tr -d ' ')
 rewritten=$(awk 'NR > 1 && $1 != $2' filter-repo/commit-map | wc -l | tr -d ' ')
-echo "session-link lines left: $left (any mention of claude.ai/code/session: $loose)"
+echo "lines left: $left (any session link or Claude co-author line: $loose)"
 echo "commit messages changed: $with_links; commit ids changed (they and every descendant): $rewritten of $total"
 git for-each-ref --format='%(refname)' refs/heads refs/tags | while read -r ref; do
     printf '%s %s\n' "$ref" "$(git rev-parse "$ref^{tree}")"
@@ -70,7 +77,7 @@ git for-each-ref --format='%(refname)' refs/tags | sort >"$checks/tags-after"
 
 status=0
 if [ "$left" -ne 0 ] || [ "$loose" -ne 0 ]; then
-    echo "FAIL: session links remain" >&2
+    echo "FAIL: session links or co-author lines remain" >&2
     status=1
 fi
 if cmp -s "$checks/trees-before" "$checks/trees-after"; then

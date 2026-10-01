@@ -814,12 +814,12 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Hides at once; saving and renaming continue in the background.
     var isVisible: Bool { sheetShown }
 
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
     var sheetShown: Bool { panel.isVisible && !slidingOut }
 
+    /// Hides at once; saving and renaming continue in the background.
     func hide() {
         guard sheetShown else { return }
         closeFind(returningFocus: false)
@@ -1889,14 +1889,14 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Alerts
 
-    /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
-    /// the save alert does until a save succeeds (audit AP-2).
     /// A reason Leaf gives in words of its own, shown by `reportError`.
     private struct Explanation: LocalizedError {
         let errorDescription: String?
         init(_ text: String) { errorDescription = text }
     }
 
+    /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
+    /// the save alert does until a save succeeds (audit AP-2).
     private func reportError(_ title: String, _ error: any Error) {
         Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()

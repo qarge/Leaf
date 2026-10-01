@@ -96,8 +96,7 @@ public actor NoteStore {
 
     // MARK: Notes
 
-    /// A new, empty note. Nothing is written until the first `save`.
-    /// A new note in the notes folder, or in `notebook`.
+    /// A new, empty note in the notes folder, or in `notebook`. Nothing is written until the first `save`.
     public func createNote(untitledPrefix: String, in notebook: URL? = nil, now: Date = Date()) throws -> Note {
         let folder = notebook ?? self.folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -626,8 +625,9 @@ public actor NoteStore {
         baseTexts[id] = disk.text
     }
 
-    /// Finds the file of a note by its `id` (a linear scan of the notes folder).
-    // ponytail: O(files) scan; the Stage 2 search index answers this instead.
+    /// Finds the file of a note by its `id`: where the store last put it, else by reading the notes folder and its
+    /// notebooks.
+    // ponytail: reads every note file when the id is not known yet; an id → path cache if large folders make it slow.
     public func url(forNoteID id: UUID) -> URL? {
         if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
         let files = ([folder] + notebooks()).flatMap { Self.noteFiles(in: $0) }

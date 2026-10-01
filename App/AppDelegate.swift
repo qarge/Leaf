@@ -442,7 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.newNote() }
     }
 
-    /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
+    /// File → Open Note in Its Own Window.
     @objc private func openInWindow() {
         Task { await sheet.openCurrentNoteInWindow() }
     }
@@ -455,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.goInHistory(by: 1) }
     }
 
+    /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
     @objc private func toggleFocusMode() {
         Preferences.store.set(!Preferences.store.bool(forKey: Preferences.focusMode), forKey: Preferences.focusMode)
     }

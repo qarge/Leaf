@@ -410,7 +410,9 @@ struct GlassIconButton: View {
             Image(systemName: systemImage)
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.8))
-                .contentTransition(.symbolEffect(.replace))
+                // A symbol and its filled form (the filter on and off) morph, the circle filling in under lines that
+                // stay put; unrelated symbols (grid and list) swap as before.
+                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
                 .symbolEffect(.bounce, value: bounce)
                 .frame(width: size, height: size)
                 .contentShape(Circle())

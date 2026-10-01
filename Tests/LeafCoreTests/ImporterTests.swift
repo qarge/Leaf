@@ -92,9 +92,9 @@ struct ImporterTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
 
-    /// Audit SEC-7: only pictures in the note's own folder or below it are copied. A folder beside it whose name merely
-    /// starts the same way, or a link that leads out of it, stays where it is.
-    @Test func picturesOutsideTheNotesFolderAreLeftAlone() throws {
+    /// Audit SEC-7: only pictures inside the imported folder are copied. A folder beside it whose name merely starts
+    /// the same way, or a link that leads out of it, stays where it is.
+    @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
         let root = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Export")
@@ -113,6 +113,26 @@ struct ImporterTests {
 
         #expect(try String(contentsOf: report.notebook.appending(path: "Note.md"), encoding: .utf8) == text)
         #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
+    }
+
+    /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
+    /// vault's `attachments` beside the folder of notes.
+    @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "Vault")
+        let notes = root.appending(path: "notes")
+        for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([7]).write(to: source.appending(path: "attachments/photo.png"))
+        try Data("# Trip\n![p](../attachments/photo.png)".utf8).write(to: source.appending(path: "Notes/Trip.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
+        #expect(trip == "# Trip\n![p](attachments/photo.png)")
+        #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
     }
 
     @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {

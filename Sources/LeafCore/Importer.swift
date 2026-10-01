@@ -70,7 +70,8 @@ public enum Importer {
                 continue
             }
             let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-            let markdown = relinkPictures(in: text, from: file.deletingLastPathComponent(), notesFolder: notesFolder)
+            let markdown = relinkPictures(
+                in: text, from: file.deletingLastPathComponent(), within: source, notesFolder: notesFolder)
             try write(
                 Incoming(markdown: markdown, created: dates?.creationDate, modified: dates?.contentModificationDate),
                 into: report.notebook, untitledPrefix: untitledPrefix)
@@ -128,9 +129,10 @@ public enum Importer {
         }
     }
 
-    /// `![alt](path)` links to picture files beside the source note, copied into `attachments` and linked there, as
-    /// Leaf links pasted pictures. Web addresses and missing files stay as they were.
-    static func relinkPictures(in text: String, from folder: URL, notesFolder: URL) -> String {
+    /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,
+    /// copied into `attachments` and linked there, as Leaf links pasted pictures. Web addresses, missing files and
+    /// files outside `root` stay as they were.
+    static func relinkPictures(in text: String, from folder: URL, within root: URL, notesFolder: URL) -> String {
         guard text.contains("![") else { return text }
         let pattern = /!\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"\n]*")?)\)/
         return text.replacing(pattern) { match in
@@ -139,8 +141,9 @@ public enum Importer {
             let original = String(match.0)
             guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return original }
             let file = folder.appending(path: path).standardizedFileURL
-            // Inside by whole path components, links followed: never a file from beside or outside it (audit SEC-7).
-            guard Backups.isInside(file, folder), let data = try? Data(contentsOf: file),
+            // Inside the imported folder by whole path components, links followed: never a file from beside or
+            // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18).
+            guard Backups.isInside(file, root), let data = try? Data(contentsOf: file),
                 let reserved = try? Attachments.reserve(
                     preferredName: file.deletingPathExtension().lastPathComponent,
                     fileExtension: file.pathExtension, in: notesFolder),

@@ -1153,13 +1153,27 @@ private struct PlacesMenu: View {
         }
         .overlay(alignment: .trailing) {
             if let notebook {
-                GlassIconButton(systemImage: "square.and.pencil", label: "Rename", size: 24, bordered: false) {
+                // Built like the bin that takes its place, so the two sit centre on centre. A pencil in a circle (the
+                // owner's choice), composed: SF's pencil.circle draws the pencil so thin that it reads as "no entry".
+                Button {
                     name = notebook.lastPathComponent
                     namingNew = false
                     renaming = notebook
                     pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async { naming = true }  // once the field is there
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 9, weight: .bold))
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(lineWidth: 1.4))
+                        .foregroundStyle(.primary.opacity(0.8))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+                .pointerStyle(.default)
+                .help(Text("Rename"))
+                .accessibilityLabel(Text("Rename"))
                 .padding(.trailing, 4)
                 .onHover { pencilHovered = $0 ? notebook : nil }
                 .accessibilityIdentifier("renameNotebookButton")
@@ -1190,6 +1204,7 @@ private struct PlacesMenu: View {
             .help(Text("Delete Notebook…"))
             .accessibilityLabel(Text("Delete Notebook…"))
             .accessibilityIdentifier("deleteNotebookButton")
+            .padding(.trailing, 4)  // where the pencil was, centre on centre
         }
     }
 

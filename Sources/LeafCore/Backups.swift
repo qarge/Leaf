@@ -80,8 +80,15 @@ public enum Backups {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let manifest = Manifest(created: now, reason: reason, notes: notes)
             try encoder.encode(manifest).write(to: partial.appending(path: manifestName))
-            let final = freeURL(for: name, in: backups)
-            try fileManager.moveItem(at: partial, to: final)
+            var final = freeURL(for: name, in: backups)
+            while true {  // another run may take the free name first: then the next one
+                do {
+                    try fileManager.moveItem(at: partial, to: final)
+                    break
+                } catch CocoaError.fileWriteFileExists {
+                    final = freeURL(for: name, in: backups)
+                }
+            }
             prune(in: backups, keeping: kept, sparing: [notesFolder, archiveFolder])
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
         } catch {
@@ -131,9 +138,11 @@ public enum Backups {
     private static func removeLeftovers(in backups: URL) {
         let items =
             (try? FileManager.default.contentsOfDirectory(
-                at: backups, includingPropertiesForKeys: [.creationDateKey])) ?? []
+                at: backups, includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey])) ?? []
         for item in items where item.lastPathComponent.hasPrefix(".\(namePrefix)") && item.pathExtension == "partial" {
-            let created = (try? item.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantFuture
+            // Shares that keep no creation date have a modification date (or neither: then it is old).
+            let values = try? item.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+            let created = values?.creationDate ?? values?.contentModificationDate ?? .distantPast
             guard Date().timeIntervalSince(created) > 86_400 else { continue }
             try? FileManager.default.removeItem(at: item)
         }

@@ -3968,12 +3968,12 @@
         }
       }
     },
-    "Use Default": {
+    "Use the default, %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вернуть стандартное"
+            "value": "Вернуть стандартное, %@"
           }
         }
       }

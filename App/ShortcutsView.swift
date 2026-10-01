@@ -120,16 +120,22 @@ struct ShortcutRecorderRow: View {
                 Spacer(minLength: 8)
                 KeyboardShortcuts.Recorder(for: name) { _ in onChange() }
                     .shortcutValidation(name.validation)
+                // Beside the recorder's own ×: back to the shortcut Leaf comes with, which follows the rules.
+                let atDefault = KeyboardShortcuts.getShortcut(for: name) == name.initialShortcut
+                GlassIconButton(
+                    systemImage: "arrow.counterclockwise",
+                    label: "Use the default, \(name.initialShortcut?.description ?? "—")", size: 22, bordered: false
+                ) {
+                    KeyboardShortcuts.reset(name)
+                    onChange()
+                }
+                .disabled(atDefault)
+                .opacity(atDefault ? 0.35 : 1)
+                .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
             }
             if let blocking = issues.first(where: \.blocks) {
-                HStack(spacing: 8) {
-                    Text(verbatim: blocking.message).font(.leafCaption).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                    GlassTextButton(title: "Use Default") {
-                        KeyboardShortcuts.reset(name)
-                        onChange()
-                    }
-                }
+                Text(verbatim: blocking.message).font(.leafCaption).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(issues.filter { !$0.blocks }, id: \.message) { warning in
                 Text(verbatim: warning.message).font(.leafCaption).foregroundStyle(Look.muted)

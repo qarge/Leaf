@@ -2,13 +2,13 @@
 
 A native macOS notepad that is always one keystroke away. Press a global shortcut and a sheet of paper slides over whatever you are doing, including full-screen apps. Write in Markdown and see it rendered as you type. Press Esc and the sheet disappears. Your notes stay saved even after a crash or a reboot, and everything works offline.
 
-> **Status:** early development. Stages 1 (foundation) and 2 (MVP) are done; Stage 3 is in progress. The sheet already has a live Markdown editor (list helpers, formatting shortcuts, code highlighting, emoji), multiple notes, a gallery of all notes with search, and find and replace inside a note.
+> **Status:** early development. Stages 1 to 3 are done and Stage 4 is under way: a live Markdown editor, notebooks, a gallery with search, a trash, backups, import, `leaf://` links, Shortcuts actions and Spotlight. There is no release yet.
 
-<!-- Screenshots are added once the live editor lands (Stage 2):
+<!-- Screenshots go here:
 ![The Leaf sheet over a full-screen app](docs/images/sheet.png)
 ![Notes gallery](docs/images/gallery.png)
 -->
-_Screenshots: coming with the Stage 2 MVP._
+_No screenshots yet._
 
 ## License: source-available, not open source
 
@@ -129,9 +129,26 @@ Run the tests and the linter:
 ```sh
 swift test                                         # core logic (no Xcode project needed)
 xcodebuild -scheme Leaf -destination 'platform=macOS' test   # app and UI tests
-swift format lint --strict --recursive Sources Tests App UITests
+swift format lint --strict --recursive Sources Tests App UITests Package.swift
 scripts/check-headers.sh                           # license headers
 ```
+
+## Getting text back
+
+Leaf is built never to lose what you write. If something still went wrong, this is where to look:
+
+- **Unsaved text after a crash** comes back by itself at the next launch, from the recovery journal in `~/Library/Application Support/Leaf/Recovery`. Text Leaf could not write back yet stays there as `.json` files (the note is in the `text` field), and Leaf tries again at every launch.
+- **A note changed in two places** (another Mac, another app) is merged line by line. When both changed the same lines, the other version is kept beside the note as `<name> (conflict YYYY-MM-DD HH.mm).md`.
+- **Deleted notes** wait in the trash (the gallery's Show menu) for the time chosen in Settings → Empty the trash after (30 days by default). On disk the trash is the hidden `.trash` folder inside the notes folder.
+- **Backups** (Settings → Backups) are plain folders of Markdown files in the folder you choose, made once a day. Restore… puts every note from the backup back; a note that changed since goes to the trash first, so nothing is lost.
+
+## Removing Leaf
+
+1. In Settings, turn off *Launch at login* and *Show notes in Spotlight* (that takes the notes out of Spotlight).
+2. Quit Leaf from its menu bar icon, then delete `/Applications/Leaf.app`.
+3. Optionally delete `~/Library/Application Support/Leaf` (the recovery journal and the fonts you added; look in `Recovery` first, see above) and Leaf's settings with `defaults delete io.github.qarge.Leaf`.
+
+Your notes stay where they are, in `~/Documents/Leaf` or the folder you chose, and so do your backups.
 
 ## Installing a development build
 

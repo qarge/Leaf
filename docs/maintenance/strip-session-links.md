@@ -10,12 +10,12 @@ below are kept for reference.
 **Audit LIC-4 (2026-10-02):** the script now also removes `Co-Authored-By: Claude <model> <noreply@anthropic.com>`
 lines, which the first rewrite kept. A dry run on a mirror of the repository changed 242 messages, every commit id
 (the first commit carries such a line), and nothing else: every message equals the original without those lines, with
-authors, dates and trees unchanged; git filter-repo also pointed one "This reverts commit 203bb89" at the commit's new
-id. The steps are the same as below; the rewrite and force-push wait for the owner's go-ahead.
+authors, dates and trees unchanged; git filter-repo also pointed the one commit id quoted in a message ("This reverts
+commit …") at that commit's new id. The steps are the same as below; the rewrite and force-push wait for the owner's go-ahead.
 
 ## What changes
 
-- **Found:** 72 of the 98 commits on `main` (from `f8304c7`, 2026-09-17, to `8ab4ee0`, 2026-09-21) end with one line
+- **Found:** 72 of the 98 commits on `main` (from `d80363f`, 2026-09-17, to `4041f08`, 2026-09-21) end with one line
   of exactly this form, and no other line anywhere mentions a session:
 
   ```

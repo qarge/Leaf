@@ -822,27 +822,22 @@ struct GalleryView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
+        // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
+        let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
+        let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
             switch model.source {
-            case .notes:
-                IconTile(systemImage: "note.text", colors: [Look.mint, Look.teal], size: 44)
-                Text(model.isSearching && !model.query.isEmpty ? "No matching notes" : "No notes yet")
-                    .font(.leafTitle)
-                Text("Press ⌘N to write one.").font(.leafBody).foregroundStyle(Look.muted)
+            case .notes: ("note.text", [Look.mint, Look.teal], "No notes yet", "Press ⌘N to write one.")
             case .notebook:
-                IconTile(systemImage: "folder.fill", colors: [.cyan, .blue], size: 44)
-                Text(model.isSearching && !model.query.isEmpty ? "No matching notes" : "This notebook is empty")
-                    .font(.leafTitle)
-                Text("Press ⌘N to write a note in it.").font(.leafBody).foregroundStyle(Look.muted)
+                ("folder.fill", [.cyan, .blue], "This notebook is empty", "Press ⌘N to write a note in it.")
             case .archive:
-                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 44)
-                Text("The archive is empty").font(.leafTitle)
-                Text("Press ⌘E in a note to archive it.").font(.leafBody).foregroundStyle(Look.muted)
+                ("archivebox.fill", [.orange, .brown], "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
-                IconTile(systemImage: "trash.fill", colors: [.gray, .secondary], size: 44)
-                Text("The trash is empty").font(.leafTitle)
-                Text("Deleted notes wait here for 30 days.").font(.leafBody).foregroundStyle(Look.muted)
+                ("trash.fill", [.gray, .secondary], "The trash is empty", "Deleted notes wait here for 30 days.")
             }
+        return VStack(spacing: 8) {
+            IconTile(systemImage: icon, colors: colors, size: 44)
+            Text(hidden ? "No matching notes" : title).font(.leafTitle)
+            if !hidden { Text(hint).font(.leafBody).foregroundStyle(Look.muted) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

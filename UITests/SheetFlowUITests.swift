@@ -761,6 +761,25 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A search that hides every note in the trash says so; it used to call the trash empty.
+    @MainActor
+    func testASearchThatHidesTheTrashSaysNothingMatches() throws {
+        let trash = folder.appending(path: "notes/.trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try Data("Old\n".utf8).write(to: trash.appending(path: "Old.md"))
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://search?q=zzz"])
+        let source = app.buttons["sourceButton"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        source.click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Trash")).firstMatch.click()
+        let text = { (words: String) in
+            app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
+        }
+        XCTAssertTrue(text("No matching notes").waitForExistence(timeout: 5))
+        XCTAssertFalse(text("The trash is empty").exists)
+        app.terminate()
+    }
+
     @MainActor
     func testTrashKeepsANoteUntilItIsEmptied() {
         let app = launchLeaf()

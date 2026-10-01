@@ -28,3 +28,14 @@ What unit tests cannot cover. Use an empty notes folder (Settings → Notes) for
 17. Pick a font under "From Apple": a spinner shows, and a few seconds later it is chosen and moves to "On this Mac". With Wi-Fi off, a message says it could not be downloaded within about two minutes; report it if the spinner stays longer.
 18. Add Font File… with a `.ttf` or `.otf` you have: it appears under "Added to Leaf" and is chosen. Quit and relaunch Leaf: the note still uses it. Remove it with the minus button: the note falls back to the default face (unless the Mac has the same font), and the file you picked is still where it was. A file that is not a font is refused with a message.
 19. Pick "Rounded" while a font from Apple is still downloading: Rounded stays chosen when the download ends.
+
+## Audit of 2026-10-01 (about 10 minutes)
+
+Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), then switch back to your own at the end.
+
+20. **DS-11, typing while another note opens.** Write a few lines in a note, press ⌘E and at once type `abc`: each letter is either in the new note or at the end of the archived one (gallery → Show → Archived Notes), never gone. The same with ⌘N, and with ⌘[ / ⌘] between two notes.
+21. **DS-16, pin in a note's own window.** Open a note in its own window (⌥⌘O). In the gallery, pin it and give it a colour, then type a word in the window and close it: the gallery still shows the pin and the colour.
+22. **DS-13 and AP-9, a note in another encoding.** In Terminal: `printf '# Caf\xe9\n' > "<scratch folder>/Latin.md"`. In the gallery the note shows; move it to the trash, then Put Back: it is back as `Latin.md`, byte for byte (`xxd` shows `e9`). Open it in its own window, quit Leaf from the menu bar, launch Leaf again: an alert says at once that the note could not be opened (it is not UTF-8).
+23. **SEC-6, Spotlight.** After a UI test run (or `scripts/run.sh` with `-recoveryFolderPath`), search Spotlight for the title of one of your real notes: it is still found, and no `LeafUITests-…` note is.
+24. **LIC-3, commit hook.** `git commit --allow-empty -m "test" -m "Co-Authored-By: Claude <noreply@anthropic.com>"` is refused with a message; without that line it would go through (then `git reset HEAD~` if you tried that).
+25. **DOC-1.** Read README → Getting text back and Removing Leaf: every path and setting named there exists.

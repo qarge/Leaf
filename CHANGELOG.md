@@ -49,6 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- Characters typed just as another note opens (right after ⌘N, ⌘E, moving a note to the trash, or opening one) are saved into the note they were typed in; they could be lost before (audit 2026-10-01, DS-11).
+- Backups never delete the notes in use: when the notes folder (or the archive) lies inside an old backup, that backup is kept however many newer ones there are (DS-12).
+- A note in an older text encoding (not UTF-8) can be put back from the trash and taken out of the archive, under its own name; Put Back All no longer stops at it (DS-13).
+- Two backups made at once (two copies of Leaf, or two Macs sharing the backups folder) no longer remove each other's unfinished copy, which could leave a backup that looked complete but missed notes (DS-14).
+- Pinning a note or giving it a colour label while it is open in its own window lasts; the window's next save used to undo it (DS-16).
+- UI tests and manual checks of Debug builds leave the installed Leaf's notes in Spotlight alone (SEC-6).
+- An import copies only pictures inside the imported folder, never from a folder beside it or through a link out of it (SEC-7).
+- Error details, which can name a note, are no longer written to the public system log (SEC-8).
+- A note that cannot be opened while the sheet is hidden (a window restored at launch, a Spotlight result) is reported at once (AP-9).
 - In a note's own window, the title and its two buttons sat low, over the first lines of the text; they are back in the strip above it.
 - The line above New Notebook… in the places menu spans the menu when a long notebook name widens it.
 - A notebook renamed or deleted from the menu while another place is in view leaves that place in view.

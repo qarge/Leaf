@@ -158,7 +158,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width: 280, height: 200)
         panel.center()
-        panel.setFrameAutosaveName("Sheet")
+        // AppKit keeps the frame in the standard defaults, which testing runs share with the owner's Leaf.
+        if !Preferences.isTestingRun { panel.setFrameAutosaveName("Sheet") }
 
         // No traffic lights: Esc, a click outside or the shortcut hide the sheet.
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {

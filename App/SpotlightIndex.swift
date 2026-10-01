@@ -14,11 +14,9 @@ final class SpotlightIndex {
 
     // ponytail: rebuilds the whole index on every change; per-file updates if large folders make it slow.
     func refresh(from store: NoteStore) {
-        #if DEBUG
-            // UI tests and manual checks share the bundle ID, and so the index, with the installed Leaf: they must
-            // not replace the owner's notes in Spotlight with their temporary ones (audit SEC-6).
-            if UserDefaults.standard.string(forKey: Preferences.recoveryFolderPath) != nil { return }
-        #endif
+        // UI tests and manual checks share the index with the installed Leaf: they must not replace the owner's notes
+        // in Spotlight with their temporary ones (audit SEC-6).
+        guard !Preferences.isTestingRun else { return }
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(3))

@@ -227,6 +227,17 @@ enum Preferences {
     /// The notes folder is the exception: it is read from the standard domain, where launch arguments land.
     static let testingDomain = "io.github.qarge.Leaf.testing"
 
+    /// A Debug build started by the UI tests or a manual check (`-recoveryFolderPath`). It shares the bundle ID with
+    /// the installed Leaf, so it leaves alone what is kept under it outside its own folders and settings: Spotlight,
+    /// the sheet's saved frame (audit SEC-6).
+    static var isTestingRun: Bool {
+        #if DEBUG
+            UserDefaults.standard.string(forKey: recoveryFolderPath) != nil
+        #else
+            false
+        #endif
+    }
+
     /// Debug builds started by the UI tests with `-resetTestingSettings YES` begin from the default settings.
     static func resetTestingSettingsIfAsked() {
         #if DEBUG

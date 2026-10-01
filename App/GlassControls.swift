@@ -760,6 +760,7 @@ struct GlassSegments<Value: Hashable>: View {
                     } else if segment.verbatim != nil {
                         // A name of the user's, such as a font's, gives way first, cut short in the middle.
                         segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, 11)
+                            .frame(idealWidth: 110, maxWidth: 170)  // what it asks for, so a narrow row can tell
                     } else {
                         // The fixed choices keep their names: squeezed by a long font name beside them, they vanished
                         // until clicked (the owner's report of 2026-10-01).

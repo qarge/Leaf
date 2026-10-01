@@ -85,15 +85,17 @@ final class TestClock: Clock, @unchecked Sendable {
     }
 }
 
-/// Polls `condition` until it holds or `timeout` passes, letting other tasks run in between.
+/// Polls `condition` until it holds, letting other tasks run in between, for `timeout` counted in polls a
+/// millisecond apart. Time the main actor spends on other suites does not count: on a busy runner they held it for
+/// seconds, a deadline on the clock ran out while the awaited save still waited for its turn, and CI failed
+/// (2026-09-21 to 2026-10-01).
 @MainActor
 func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + timeout
-    while !condition() {
-        guard ContinuousClock.now < deadline else { return false }
+    for _ in 0..<Int(timeout / .milliseconds(1)) {
+        if condition() { return true }
         try? await Task.sleep(for: .milliseconds(1))
     }
-    return true
+    return condition()
 }
 
 /// Gives already-woken tasks time to run, for checks that something did *not* happen.

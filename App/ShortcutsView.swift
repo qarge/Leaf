@@ -118,20 +118,8 @@ struct ShortcutRecorderRow: View {
                     .accessibilityLabel(
                         keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
                 Spacer(minLength: 8)
-                KeyboardShortcuts.Recorder(for: name) { _ in onChange() }
-                    .shortcutValidation(name.validation)
-                // Beside the recorder's own ×: back to the shortcut Leaf comes with, which follows the rules.
-                let atDefault = KeyboardShortcuts.getShortcut(for: name) == name.initialShortcut
-                GlassIconButton(
-                    systemImage: "arrow.counterclockwise",
-                    label: "Use the default, \(name.initialShortcut?.description ?? "—")", size: 22, bordered: false
-                ) {
-                    KeyboardShortcuts.reset(name)
-                    onChange()
-                }
-                .disabled(atDefault)
-                .opacity(atDefault ? 0.35 : 1)
-                .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
+                WideRecorder(name: name, onChange: onChange)
+                    .overlay(alignment: .trailing) { resetButton }
             }
             if let blocking = issues.first(where: \.blocks) {
                 Text(verbatim: blocking.message).font(.leafCaption).foregroundStyle(.orange)
@@ -142,6 +130,62 @@ struct ShortcutRecorderRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// Back to the shortcut Leaf comes with, which follows the rules: inside the recorder, drawn like its ×, left of
+    /// it, or in its place while there is no shortcut and so no × (the owner's request of 2026-10-02). Shown only
+    /// while the shortcut is another one, as the × is only while there is one.
+    @ViewBuilder private var resetButton: some View {
+        let shortcut = KeyboardShortcuts.getShortcut(for: name)
+        if shortcut != name.initialShortcut {
+            Button {
+                KeyboardShortcuts.reset(name)
+                onChange()
+            } label: {
+                Image(systemName: "arrow.counterclockwise.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .pointerStyle(.default)
+            // The ×'s centre is 12.5 points in from the end; this one's is 17 points further in.
+            .padding(.trailing, shortcut == nil ? 4.5 : 21.5)
+            .help(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
+            .accessibilityLabel(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
+            .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
+        }
+    }
+}
+
+/// KeyboardShortcuts' recorder, 30 points wider than the 130 its own SwiftUI view keeps to, so the shortcut, centred,
+/// stays clear of the reset button laid inside it.
+private struct WideRecorder: NSViewRepresentable {
+    let name: KeyboardShortcuts.Name
+    let onChange: () -> Void
+
+    final class Coordinator {
+        var onChange: () -> Void = {}
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
+        let coordinator = context.coordinator
+        return KeyboardShortcuts.RecorderCocoa(for: name) { _ in coordinator.onChange() }
+    }
+
+    func updateNSView(_ recorder: KeyboardShortcuts.RecorderCocoa, context: Context) {
+        context.coordinator.onChange = onChange
+        recorder.shortcutName = name
+        recorder.validateShortcut = name.validation
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, nsView recorder: KeyboardShortcuts.RecorderCocoa, context: Context
+    ) -> CGSize? {
+        CGSize(width: 160, height: recorder.intrinsicContentSize.height)
     }
 }
 

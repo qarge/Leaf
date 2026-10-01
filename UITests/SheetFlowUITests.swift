@@ -861,11 +861,18 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     @MainActor
+    /// Opens the leaf's menu in the menu bar, again if it did not open, and clicks the item where it stands, as a
+    /// person would. XCUITest's own click on a menu item first waits to see the menu open, and in a full run that wait
+    /// timed out now and then with the menu open in front of it (CI-7).
     private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
         let statusItem = app.statusItems["leafStatusItem"]
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
-        statusItem.click()
-        statusItem.menuItems[identifier].click()  // scoped: main menu items may share an identifier
+        let item = statusItem.menuItems[identifier]  // scoped: main menu items may share an identifier
+        for _ in 0..<3 where !item.isHittable {  // the items exist while the menu is closed too
+            statusItem.click()
+            _ = waitUntil(timeout: 3) { item.isHittable }
+        }
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
     private func noteNames() -> [String] {
@@ -898,10 +905,7 @@ final class SheetFlowUITests: XCTestCase {
 
     @MainActor
     private func showSheet(in app: XCUIApplication) -> XCUIElement {
-        let statusItem = app.statusItems["leafStatusItem"]
-        XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
-        statusItem.click()
-        app.menuItems["toggleSheet"].click()
+        chooseFromStatusMenu("toggleSheet", in: app)
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         return editor

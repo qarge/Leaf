@@ -61,6 +61,11 @@ targets:
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright (c) 2026 qarge"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
+      configs:
+        Release:
+          # No get-task-allow, which Xcode adds by default: other processes may not attach to Leaf (audit SEC-9).
+          # To profile a Release build with `xctrace --attach`, build it with CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 
   LeafUITests:
     type: bundle.ui-testing

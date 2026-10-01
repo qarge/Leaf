@@ -647,21 +647,26 @@ final class SheetFlowUITests: XCTestCase {
     /// The sheet slides in against the right edge of the screen with the pointer, and away again.
     @MainActor
     func testTheSheetSlidesInFromTheEdge() {
-        let app = launchLeaf(arguments: ["-sheetPlacement", "edge", "-sheetEdge", "right"])
+        // Scroll bars that always show, as on GitHub's runners, where they made the note narrower than the sheet.
+        let app = launchLeaf(arguments: [
+            "-sheetPlacement", "edge", "-sheetEdge", "right", "-AppleShowScrollBars", "Always",
+        ])
         let editor = showSheet(in: app)
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main!
-        // The note fills the sheet from side to side; the panel itself is no Window to XCUITest.
+        // The sheet's own frame (a Dialog to XCUITest): the note inside is narrower where scroll bars always show,
+        // as on GitHub's runners.
+        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
         let rightEdge = screen.visibleFrame.maxX - 8
         XCTAssertTrue(
-            waitUntil { abs(editor.frame.maxX - rightEdge) < 2 },
-            "against the right edge: \(editor.frame) on \(screen.visibleFrame)")
+            waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 },
+            "against the right edge: \(sheet.frame) on \(screen.visibleFrame)")
 
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "slid away")
         chooseFromStatusMenu("toggleSheet", in: app)
         XCTAssertTrue(waitUntil { editor.isHittable }, "shown again")
-        XCTAssertTrue(waitUntil { abs(editor.frame.maxX - rightEdge) < 2 }, "and back: \(editor.frame)")
+        XCTAssertTrue(waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 }, "and back: \(sheet.frame)")
         app.terminate()
     }
 

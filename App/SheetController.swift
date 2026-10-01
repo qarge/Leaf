@@ -592,7 +592,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             fresh.body = "# \(wanted)\n\n"
-            guard await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+            guard
+                await switchTo(
+                    fresh, in: store, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
             else { return }
             autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
         } catch {
@@ -964,7 +966,11 @@ final class SheetController: NSObject, NSWindowDelegate {
             let notebook = mode == .gallery ? gallery.currentNotebook : nil
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"), in: notebook)
             fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
-            return await startUntouched(fresh)
+            guard await startUntouched(fresh, in: store) else {
+                show()  // what was typed could not be saved, or another folder opened: keep it in view
+                return false
+            }
+            return true
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
             return false
@@ -1023,7 +1029,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             fresh.body = NoteTemplate.dailyNote(template: Preferences.template(Preferences.dailyNoteTemplate), at: now)
-            await startUntouched(fresh)
+            guard await startUntouched(fresh, in: store) else { return show() }
         } catch {
             reportError(String(localized: "Leaf could not create the note"), error)
         }
@@ -1248,10 +1254,9 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Shows a note Leaf has just started, caret at the end. Its starting text is not saved: a file is written only
     /// once something is typed, so a note left as it came leaves nothing behind.
     @discardableResult
-    private func startUntouched(_ fresh: Note) async -> Bool {
-        guard await switchTo(fresh, selection: NSRange(location: (fresh.body as NSString).length, length: 0)) else {
-            return false
-        }
+    private func startUntouched(_ fresh: Note, in store: NoteStore) async -> Bool {
+        guard await switchTo(fresh, in: store, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+        else { return false }
         pristineText = fresh.body
         return true
     }
@@ -1270,7 +1275,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             var inbox = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             inbox.body = "# \(String(localized: "Inbox"))\n"
             Preferences.store.set(inbox.id.uuidString, forKey: Preferences.inboxNoteID)
-            guard await switchTo(inbox, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
+            guard
+                await switchTo(
+                    inbox, in: store, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
             else { return false }
             autosaver.noteChanged()  // written by Leaf, not typed, so nothing else marks it unsaved
             return note?.id == inbox.id
@@ -1314,21 +1321,22 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
-            await switchTo(next, selection: query.flatMap { FindMatches.first(of: $0, in: next.body) })
+            await switchTo(next, in: store, selection: query.flatMap { FindMatches.first(of: $0, in: next.body) })
         } catch {
             reportOpenError(error, url: url)
         }
     }
 
-    /// Shows `next` in the editor. The note left behind is deleted if it holds nothing anyone wrote. Answers false
-    /// when what was typed into the note in view could not be saved first: then it stays in view.
+    /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
+    /// when another notes folder opened meanwhile.
     @discardableResult
-    private func switchTo(_ next: Note, selection: NSRange? = nil) async -> Bool {
-        guard await settleEdits() else { return false }
+    private func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
+        guard await settleEdits(), self.store === store else { return false }
         let previous = note
         display(next, selection: selection)
         present(.editor)
-        guard let store, let previous, previous.id != next.id else { return true }
+        guard let previous, previous.id != next.id else { return true }
         do {
             try await store.deleteIfBlank(previous)
         } catch {
@@ -1622,7 +1630,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             _ = try await store.archive(current)
             let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
-            guard await settleEdits() else { return }  // typed meanwhile: saved into the archived note first
+            // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
+            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
@@ -1654,7 +1663,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         do {
             if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
             let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
-            guard await settleEdits() else { return }  // typed meanwhile: saved into the trashed note first
+            // Typed meanwhile: saved first, into the trashed note (or a new file, when the note had none yet).
+            // Another note or folder in view by now stays.
+            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {

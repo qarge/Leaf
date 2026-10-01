@@ -375,9 +375,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// A click on the Dock icon (when it is shown) brings the sheet up: Leaf has no other window to show.
+    /// A click on the Dock icon (when it is shown) brings the sheet up, as Open Leaf does: Leaf has no other window to
+    /// show. A sheet already up stays as it is; showing the note there would close Settings or the gallery.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        sheet.show()
+        openSheet()
         return false
     }
 

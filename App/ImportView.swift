@@ -210,20 +210,22 @@ enum AppleNotes {
         JSON.stringify(out);
         """
 
+    /// Notes that stops answering would otherwise leave the import working until Leaf quits (audit PERF-2).
+    private static let patience = Duration.seconds(300)
+
     @concurrent static func read() async throws -> [Note] {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", script]
-        let output = Pipe()
-        let errors = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()  // before waiting: a full pipe would block it
-        let problem = errors.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let text = String(decoding: problem, as: UTF8.self)
+        let result: ExternalProgram.Result
+        do {
+            result = try await ExternalProgram.run(
+                URL(filePath: "/usr/bin/osascript"), arguments: ["-l", "JavaScript", "-e", script], timeout: patience)
+        } catch is ExternalProgram.TimedOut {
+            throw ScriptFailed(
+                errorDescription: String(
+                    localized: "Apple Notes did not answer for 5 minutes, so Leaf stopped asking. Try again later."))
+        }
+        let data = result.output
+        guard result.status == 0 else {
+            let text = String(decoding: result.errors, as: UTF8.self)
             throw ScriptFailed(
                 errorDescription: text.contains("-1743")
                     ? String(

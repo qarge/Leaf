@@ -522,6 +522,16 @@
         }
       }
     },
+    "Apple Notes did not answer for 5 minutes, so Leaf stopped asking. Try again later.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки Apple не отвечали 5 минут, и Leaf перестал ждать. Попробуйте позже."
+          }
+        }
+      }
+    },
     "Archive": {
       "localizations": {
         "ru": {

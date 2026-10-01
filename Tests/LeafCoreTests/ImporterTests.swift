@@ -151,3 +151,24 @@ struct ImporterTests {
         #expect(first.creationDate == created)
     }
 }
+
+struct ExternalProgramTests {
+    private let shell = URL(filePath: "/bin/sh")
+
+    /// More than a pipe holds on both streams: read one after the other, the program would stall on the second.
+    @Test func readsOutputAndErrorsTogether() async throws {
+        let script = "yes e | head -c 200000 >&2; yes o | head -c 200000; exit 3"
+        let result = try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .seconds(20))
+        #expect(result.status == 3)
+        #expect(result.output.count == 200_000 && result.output.prefix(2) == Data("o\n".utf8))
+        #expect(result.errors.count == 200_000 && result.errors.prefix(2) == Data("e\n".utf8))
+    }
+
+    @Test func endsAProgramThatRunsPastItsTime() async throws {
+        let started = ContinuousClock.now
+        await #expect(throws: ExternalProgram.TimedOut()) {
+            try await ExternalProgram.run(shell, arguments: ["-c", "sleep 30"], timeout: .milliseconds(300))
+        }
+        #expect(ContinuousClock.now - started < .seconds(10))
+    }
+}

@@ -205,7 +205,10 @@ struct FontChooser: View {
         .padding(.horizontal, 10)
         .frame(minHeight: 30)
         .softInset(in: Capsule())
-        .onAppear { searching = true }
+        // On the next pass, as the gallery's naming card does: asked at once, the field was not ready, and AppKit gave
+        // the keyboard to the first field in the window instead, the main shortcut's recorder, which then recorded
+        // the next keys pressed and held every Leaf shortcut off.
+        .onAppear { DispatchQueue.main.async { searching = true } }
     }
 
     @ViewBuilder

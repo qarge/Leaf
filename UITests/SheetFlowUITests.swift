@@ -227,8 +227,13 @@ final class SheetFlowUITests: XCTestCase {
 
         let search = app.textFields["fontSearchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the chooser opens over Settings")
-        search.click()
-        search.typeText("Georgia")
+        // Typed straight away, with no click: the search has the keyboard, not the main shortcut's recorder, which
+        // took it before and would have recorded the keys (found 2026-10-01).
+        guard waitUntil(timeout: 5, { (search.value(forKey: "hasKeyboardFocus") as? Bool) == true }) else {
+            XCTFail("the search takes the keyboard as the chooser opens")
+            return
+        }
+        app.typeText("Georgia")
         let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
         XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
         georgia.click()

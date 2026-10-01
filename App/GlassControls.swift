@@ -888,7 +888,7 @@ struct DropdownLabel: View {
 }
 
 /// A capsule naming the current choice, with the menu of choices dropping from it, as the gallery's places do. The
-/// menu floats over what is below it (the view holding the dropdown lifts itself with `isOpen`) and closes like a Mac
+/// menu is drawn by `dropdownMenus()` on the view that holds the dropdown, over everything in it, and closes like a Mac
 /// menu: on a choice, on a click anywhere else, which does nothing more, or on a scroll, which goes on.
 struct ChoiceDropdown<Value: Hashable>: View {
     let label: LocalizedStringKey
@@ -911,15 +911,10 @@ struct ChoiceDropdown<Value: Hashable>: View {
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
-        .overlay(alignment: .topTrailing) {
-            if isOpen {
-                ChoiceMenu(title: nil, choices: choices, selection: $selection) { isOpen = false }
-                    .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-                    .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-                    .background(AnchorView(anchor: menu))
-                    .fixedSize()
-                    .offset(y: 36)
-            }
+        // Not an overlay of the button: the rows and cards after it were drawn over such a menu and took its clicks,
+        // and its rows took the button's name for their own (the owner's report of 2026-10-01).
+        .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
+            isOpen ? [DropdownMenus.Menu(button: bounds, content: AnyView(menuView))] : []
         }
         .help(Text(label))
         .accessibilityLabel(Text(label))
@@ -931,6 +926,13 @@ struct ChoiceDropdown<Value: Hashable>: View {
             events.stop()
             isOpen = false
         }
+    }
+
+    private var menuView: some View {
+        ChoiceMenu(title: nil, choices: choices, selection: $selection) { isOpen = false }
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .background(AnchorView(anchor: menu))
     }
 
     /// The menu's rows and the button get their clicks; anything else, or Esc, closes the menu.
@@ -945,6 +947,35 @@ struct ChoiceDropdown<Value: Hashable>: View {
         }
         isOpen = false
         return event.type == .scrollWheel || event.isSecondary
+    }
+}
+
+/// The open dropdowns' menus, handed up to the view that draws them with `dropdownMenus()`.
+struct DropdownMenus: PreferenceKey {
+    struct Menu {
+        let button: Anchor<CGRect>
+        let content: AnyView
+    }
+
+    static let defaultValue: [Menu] = []
+    static func reduce(value: inout [Menu], nextValue: () -> [Menu]) { value += nextValue() }
+}
+
+extension View {
+    /// Draws the menus of the dropdowns inside this view over all of it, each under its button, its right edge
+    /// lined up with the button's.
+    func dropdownMenus() -> some View {
+        overlayPreferenceValue(DropdownMenus.self, alignment: .topLeading) { menus in
+            GeometryReader { proxy in
+                ForEach(menus.indices, id: \.self) { index in
+                    let button = proxy[menus[index].button]
+                    menus[index].content
+                        .fixedSize()
+                        .frame(width: button.maxX, alignment: .topTrailing)
+                        .offset(y: button.minY + 36)
+                }
+            }
+        }
     }
 }
 

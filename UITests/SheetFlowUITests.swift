@@ -240,6 +240,48 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The owner's report of 2026-10-01: the menu of what the main shortcut opens drops over the cards below its own,
+    /// and every choice in it takes a click, not only the first two.
+    @MainActor
+    func testEveryChoiceOfWhatTheMainShortcutOpensTakesAClick() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])  // the sheet without the menu bar
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        app.buttons["galleryButton"].click()
+        app.buttons["settingsButton"].click()
+        let dropdown = app.buttons["mainShortcutOpensButton"]
+        XCTAssertTrue(dropdown.waitForExistence(timeout: 5))
+        dropdown.click()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label == %@", "The last note")).firstMatch.waitForExistence(
+                timeout: 5), "the menu opens")
+        dropdown.click()
+        for choice in ["Search", "A new note", "Where you left off"] {
+            dropdown.click()
+            let row = app.buttons.matching(NSPredicate(format: "label == %@", choice)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(choice) is in the menu")
+            row.click()
+            XCTAssertTrue(
+                waitUntil { dropdown.value as? String == choice }, "\(choice) is chosen: \(dropdown.value ?? "")")
+        }
+        app.terminate()
+    }
+
+    /// The owner's report of 2026-10-01: tiles stand in fixed columns from the top left of the gallery, not centred.
+    @MainActor
+    func testGridTilesStartAtTheLeftOfTheGallery() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new?text=First%20tile leaf://new?text=Second%20tile"])
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String)?.contains("Second tile") == true })
+        app.buttons["galleryButton"].click()
+        let tiles = app.descendants(matching: .any).matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
+        let left = tiles.allElementsBoundByIndex.map(\.frame.minX).min() ?? .infinity
+        XCTAssertEqual(left - sheet.frame.minX, 12, accuracy: 4, "the first tile is at the left edge, one gap in")
+        app.terminate()
+    }
+
     @MainActor
     func testAccentColorIsChosenInSettings() {
         let app = launchLeaf()

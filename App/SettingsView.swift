@@ -65,7 +65,7 @@ struct SettingsView: View {
             ScrollView {
                 // Lazy: only the cards in view are built, so Settings open at once.
                 LazyVStack(spacing: 12) {
-                    shortcuts.zIndex(openingMenuOpen ? 1 : 0)
+                    shortcuts
                     card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
                         row("Theme") {
                             GlassSegments(
@@ -218,6 +218,7 @@ struct SettingsView: View {
                     }
                 }
                 .padding(12)
+                .dropdownMenus()  // over every card, not under the ones after the dropdown's
             }
         }
         .overlay {
@@ -385,9 +386,10 @@ struct SettingsView: View {
             row("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,
-                    isOpen: $openingMenuOpen)
+                    isOpen: $openingMenuOpen
+                )
+                .accessibilityIdentifier("mainShortcutOpensButton")
             }
-            .zIndex(1)  // its menu drops over the button below
             HStack {
                 Spacer()
                 GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)

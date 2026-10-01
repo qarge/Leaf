@@ -639,6 +639,10 @@ struct GalleryView: View {
                         .transition(filtered)
                 }
             }
+            // As wide as its columns, not the gallery: a grid fills the width it is offered and centres fixed columns
+            // in it, so the tiles moved with every resize, and a column count one step behind a shrinking sheet
+            // pushed past both edges. Now the frame around it keeps it at the left.
+            .fixedSize(horizontal: true, vertical: false)
         case .list:
             LazyVStack(spacing: 8) {
                 ForEach(model.shownStacks) { stack in

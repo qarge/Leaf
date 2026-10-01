@@ -11,7 +11,9 @@ below are kept for reference.
 lines, which the first rewrite kept. A dry run on a mirror of the repository changed 242 messages, every commit id
 (the first commit carries such a line), and nothing else: every message equals the original without those lines, with
 authors, dates and trees unchanged; git filter-repo also pointed the one commit id quoted in a message ("This reverts
-commit …") at that commit's new id. The steps are the same as below; the rewrite and force-push wait for the owner's go-ahead.
+commit …") at that commit's new id. **Done on 2026-10-02** with the owner's permission, from this clone (with `main` and the branch merged into it):
+242 messages, 365 of 365 commit ids, every file tree identical; `main` and `pre-audit-baseline` force-pushed with
+`--force-with-lease`. Backups: `~/Leaf-backup-20261002.git` and `.bundle` (GitHub before the push), `~/Leaf-local-20261002.bundle` (this clone before the rewrite), old → new ids in `~/Leaf-backup-20261002.commit-map`.
 
 ## What changes
 

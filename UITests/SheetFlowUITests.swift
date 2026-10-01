@@ -264,6 +264,10 @@ final class SheetFlowUITests: XCTestCase {
         chooseFromStatusMenu("gallery", in: app)
         app.buttons["settingsButton"].click()
         let backUp = app.buttons["backUpNowButton"]
+        // Settings are a lazy stack: the backups card exists once it is scrolled into view.
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        for _ in 0..<10 where !backUp.exists { settings.scroll(byDeltaX: 0, deltaY: -600) }
         XCTAssertTrue(backUp.waitForExistence(timeout: 5), "the chosen folder turns backups on")
         let madeBackups = {
             ((try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? [])

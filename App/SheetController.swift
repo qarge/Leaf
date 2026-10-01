@@ -554,6 +554,30 @@ final class SheetController: NSObject, NSWindowDelegate {
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
         case .openNote(let name):
             Task { await openWikiLink(name) }
+        case .leafCommand(let url, let asksFirst):
+            guard let link = LeafLink(url) else { return NSSound.beep() }
+            guard asksFirst else {
+                Task { await perform(link) }
+                return
+            }
+            // Starting a note or adding to the Inbox writes, so it asks first, like other schemes (audit ED-15).
+            let alert = NSAlert()
+            alert.window.sharingType = panel.sharingType
+            alert.alertStyle = .warning
+            alert.messageText =
+                if case .appendToInbox = link {
+                    String(localized: "Add this link's text to the Inbox?")
+                } else {
+                    String(localized: "Start a note with this link's text?")
+                }
+            alert.informativeText = url.absoluteString
+            alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
+            alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""
+            alert.buttons[0].keyEquivalent = "\r"
+            alert.beginSheetModal(for: panel) { [weak self] response in
+                guard response == .alertSecondButtonReturn else { return }
+                Task { await self?.perform(link) }
+            }
         case .confirm(let url):
             let alert = NSAlert()
             alert.window.sharingType = panel.sharingType

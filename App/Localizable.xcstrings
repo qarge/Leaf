@@ -372,6 +372,16 @@
         }
       }
     },
+    "Add this link's text to the Inbox?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить текст этой ссылки во «Входящие»?"
+          }
+        }
+      }
+    },
     "Add to Inbox": {
       "localizations": {
         "ru": {
@@ -1330,6 +1340,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Режим фокуса"
+          }
+        }
+      }
+    },
+    "Follow Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнить ссылку"
           }
         }
       }
@@ -3444,6 +3464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сортировать заметки"
+          }
+        }
+      }
+    },
+    "Start a note with this link's text?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать заметку с текстом этой ссылки?"
           }
         }
       }

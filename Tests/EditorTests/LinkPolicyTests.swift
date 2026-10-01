@@ -41,6 +41,22 @@ import Testing
         #expect(action("leaf://") == nil, "no note named: nothing to open")
     }
 
+    /// Audit ED-15 (the owner's choice): the commands of the `leaf:` scheme do in a note what they do from another
+    /// app; the ones that only look go at once, the ones that write (`new`, `append`) ask first.
+    @Test func leafCommandsAreCarriedOutAndTheOnesThatWriteAskFirst() {
+        let id = "D6F3A1B2-0000-4000-8000-000000000001"
+        #expect(action("leaf://open?id=\(id)") == .leafCommand(URL(string: "leaf://open?id=\(id)")!, asksFirst: false))
+        #expect(
+            action("leaf://open?title=Plans") == .leafCommand(URL(string: "leaf://open?title=Plans")!, asksFirst: false)
+        )
+        #expect(
+            action("leaf://search?q=%23work") == .leafCommand(URL(string: "leaf://search?q=%23work")!, asksFirst: false)
+        )
+        #expect(action("leaf://new?text=Hi") == .leafCommand(URL(string: "leaf://new?text=Hi")!, asksFirst: true))
+        #expect(action("LEAF://Append?text=x") == .leafCommand(URL(string: "LEAF://Append?text=x")!, asksFirst: true))
+        #expect(action("leaf://open") == .openNote("open"), "a note's name without a query stays a name")
+    }
+
     @Test(arguments: [
         "javascript:alert(1)", "JavaScript:alert(1)", "smb://server/share", "vnc://host",
         "x-apple.systempreferences:com.apple.preference.security", "ftp://example.com/file", "data:text/html,hi",

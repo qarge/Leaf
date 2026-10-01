@@ -882,26 +882,30 @@ struct DropdownLabel: View {
     let systemImage: String
     let title: Text
     let isOpen: Bool
-    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way, its name cut short.
+    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
+    /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
     var width: CGFloat = 200
 
     var body: some View {
+        // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
+        // there showed one clipped letter.
         ViewThatFits(in: .horizontal) {
-            label.frame(minWidth: width, maxWidth: width + 38).fixedSize()
-            label.frame(minWidth: width / 3, maxWidth: width)  // a narrow sheet: the name is cut short
+            label(named: true).frame(minWidth: width, maxWidth: width + 38).fixedSize()
+            label(named: true).fixedSize()
+            label(named: false).fixedSize()
         }
         .contentShape(Capsule())
         .animation(.easeOut(duration: 0.15), value: isOpen)
     }
 
-    private var label: some View {
+    private func label(named: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Look.accent)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 18)
-            title.font(.leafBody.weight(.semibold)).lineLimit(1)
+            if named { title.font(.leafBody.weight(.semibold)).lineLimit(1) }
             Spacer(minLength: 4)
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .bold))

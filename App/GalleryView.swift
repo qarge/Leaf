@@ -255,6 +255,16 @@ struct GalleryView: View {
     @State private var menuAnchors: [Menu: CGRect] = [:]
     /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
     @State private var menuEvents = MenuEvents()
+    /// The search field and the trash's buttons stand in a row under the strip when the sheet is too narrow for them
+    /// beside its buttons. Squeezed in, they lost their text and pushed Settings past the edge.
+    @State private var extrasBelow = false
+    /// The trash's two buttons side by side, as wide as their names make them.
+    @State private var trashButtonsWidth: CGFloat = 0
+
+    /// The strip at its narrowest: its padding, four round buttons, the place capsule down to its icon and the gaps,
+    /// with a little to spare. The search field needs 150 more to show what is typed.
+    private static let toolbarMinimum: CGFloat = 270
+    private static let searchMinimum: CGFloat = 158
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
     nonisolated static let tileSide: CGFloat = 160
@@ -262,9 +272,20 @@ struct GalleryView: View {
 
     var body: some View {
         let notes = model.sortedNotes
+        let needed =
+            Self.toolbarMinimum + (model.isSearching ? Self.searchMinimum : 0)
+            + (showsTrashButtons ? trashButtonsWidth + 8 : 0)
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 toolbar
+                if extrasBelow, model.isSearching || showsTrashButtons {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if model.isSearching { GallerySearchField(model: model, maxWidth: .infinity) }
+                        if showsTrashButtons { trashButtons }
+                    }
+                    .padding(.horizontal, spacing)
+                    .padding(.top, 8)
+                }
                 if notes.isEmpty, model.shownStacks.isEmpty {
                     emptyState
                 } else {
@@ -292,6 +313,12 @@ struct GalleryView: View {
             if let choice = model.stackChoice { StackCard(model: model, choice: choice).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
             if let picker = model.notebookPicker { NotebookPickerCard(model: model, note: picker.note).zIndex(4) }
+        }
+        // A yes or no, not the width itself: state that changed with every point of a resize redrew the gallery.
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < needed
+        } action: {
+            extrasBelow = $0
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
@@ -421,27 +448,42 @@ struct GalleryView: View {
             )
             .accessibilityIdentifier("filterButton")
             sourceButton
-            if model.isSearching {
+            if model.isSearching, !extrasBelow {
                 GallerySearchField(model: model)
             }
             Spacer()
-            if model.source == .trash, !model.notes.isEmpty || !model.stacks.isEmpty {
-                GlassTextButton(title: "Restore All") {
-                    closeMenu()
-                    model.confirmation = .restoreAll
-                }
-                .accessibilityIdentifier("restoreAllButton")
-                GlassTextButton(title: "Empty Trash") {
-                    closeMenu()
-                    model.confirmation = .emptyTrash
-                }
-                .accessibilityIdentifier("emptyTrashButton")
-            }
+            if showsTrashButtons, !extrasBelow { trashButtons }
             GlassIconButton(systemImage: "gearshape", label: "Settings") {
                 closeMenu()
                 model.onShowSettings()
             }
             .accessibilityIdentifier("settingsButton")
+        }
+    }
+
+    private var showsTrashButtons: Bool {
+        model.source == .trash && (!model.notes.isEmpty || !model.stacks.isEmpty)
+    }
+
+    /// Restore All and Empty Trash, never squeezed: the row under the strip takes them when the strip has no room.
+    private var trashButtons: some View {
+        HStack(spacing: 8) {
+            GlassTextButton(title: "Restore All") {
+                closeMenu()
+                model.confirmation = .restoreAll
+            }
+            .accessibilityIdentifier("restoreAllButton")
+            GlassTextButton(title: "Empty Trash") {
+                closeMenu()
+                model.confirmation = .emptyTrash
+            }
+            .accessibilityIdentifier("emptyTrashButton")
+        }
+        .fixedSize()
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            trashButtonsWidth = $0
         }
     }
 
@@ -1209,6 +1251,8 @@ private func highlighted(_ text: String, _ query: String) -> AttributedString {
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.
 private struct GallerySearchField: View {
     @Bindable var model: GalleryModel
+    /// 240 in the strip; the whole width in the row under it.
+    var maxWidth: CGFloat = 240
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -1233,7 +1277,7 @@ private struct GallerySearchField: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
-        .frame(maxWidth: 240, minHeight: 30)
+        .frame(maxWidth: maxWidth, minHeight: 30)
         .softInset(in: Capsule())
         .onAppear { focused = true }
         .onChange(of: model.searchFocusRequest) { focused = true }

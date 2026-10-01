@@ -156,6 +156,9 @@ public actor NoteStore {
 
         let ancestor = baseTexts[note.id]
         var written = data
+        // A folder removed outside Leaf comes back with the note, so nothing typed is left out of reach (audit DS-15).
+        try FileManager.default.createDirectory(
+            at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try coordinatedWrite(note.url) { url in
             if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
                 if let ancestor, let theirs = String(validating: disk, as: UTF8.self),
@@ -688,6 +691,9 @@ public actor NoteStore {
         let disk = try existingData(at: entry.url)
         if disk == data { return .alreadySaved(entry.url) }
         if disk == nil || (entry.base != nil && entry.base == disk.map({ SHA256.hash(data: $0).hex })) {
+            // Its folder may be gone: made again, the text is back where it was (audit DS-15).
+            try FileManager.default.createDirectory(
+                at: entry.url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try coordinatedWrite(entry.url) { try Self.safeWrite(data, to: $0) }
             return .restored(entry.url)
         }

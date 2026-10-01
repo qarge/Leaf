@@ -408,6 +408,39 @@ import os
         #expect(folder.journalFiles().isEmpty)
     }
 
+    /// Audit DS-15 (the owner's choice): a notebook deleted or renamed outside Leaf while a note in it is open comes
+    /// back with the note at the next save, instead of every save failing.
+    @Test func aSaveMakesTheNotesFolderAgainWhenItWasRemoved() async throws {
+        let notebook = try await store.createNotebook(named: "Work")
+        var note = try await store.createNote(untitledPrefix: "Untitled", in: notebook)
+        note.body = "first"
+        note = try await store.save(note)
+        try FileManager.default.removeItem(at: notebook)
+
+        note.body = "typed after the folder went"
+        note = try await store.save(note)
+
+        #expect(NoteText(parsing: try readString(note.url)).body == "typed after the folder went")
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    /// Audit DS-15: recovery writes text whose folder is gone into that folder made again, instead of parking it at
+    /// every launch where no screen shows it.
+    @Test func recoveryMakesTheFolderAgainForTextWhoseFolderIsGone() async throws {
+        let gone = folder.notes.appending(path: "Gone notebook")
+        var text = NoteText(body: "kept safe")
+        let id = UUID()
+        text["id"] = id.uuidString
+        let url = gone.appending(path: "Kept.md")
+        try await store.writeJournal(.init(id: id, url: url, text: text.text, base: nil))
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+
+        #expect(outcomes == [.restored(url)])
+        #expect(NoteText(parsing: try readString(url)).body == "kept safe")
+        #expect(folder.journalFiles().isEmpty)
+    }
+
     @Test func recoveryOfACompletedSaveOnlyDropsTheEntry() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.body = "done"

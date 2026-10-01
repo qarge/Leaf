@@ -7,7 +7,7 @@
 - Fixed: DS-11, DS-12, DS-13, DS-14, DS-16, SEC-6, SEC-7, SEC-8, AP-9, LIC-3, QA-11, DOC-1: every finding that needs no decision.
 - Deferred: PERF-1, PERF-2, AP-9 (reverted after the review), AP-11 (found by the review). Accepted: CI-6. Waiting for the owner: DS-15, SEC-9, ED-15, AP-10, LIC-4, RV-18.
 - Final check: clean Debug and Release builds with 0 warnings, all package tests green, lint clean, performance in the baseline's band. Code review of the diff done; RV-11 to RV-20 handled (see the audit).
-- Final check after the review fixes (2026-10-01): clean builds 0 warnings, 319 tests green, lint clean; UI tests timed out enabling Automation Mode (owner away), a smoke run of a Debug build passed; the branch's Release build is installed. Waiting for the owner: the six decisions, the manual checklist (items 20–25), merge and push.
+- Final check after the review fixes (2026-10-01): clean builds 0 warnings, 319 tests green, lint clean; UI tests run once the owner authenticated Automation Mode: two tests broken since 2026-09-30 fixed (QA-12), the rest pass, with a status-menu flake (CI-7); the owner's stored Copy Code Block shortcut is ⇧⌘C (AP-12). The branch's Release build is installed. Waiting for the owner: the decisions, the manual checklist (items 20–25), merge and push.
 
 ## Audit of 2026-09-22
 

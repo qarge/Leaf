@@ -762,13 +762,15 @@ struct GlassSegments<Value: Hashable>: View {
                         segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, 11)
                             .frame(idealWidth: 110, maxWidth: 170)  // what it asks for, so a narrow row can tell
                     } else {
-                        // The fixed choices keep their names: squeezed by a long font name beside them, they vanished
-                        // until clicked (the owner's report of 2026-10-01).
-                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, 11)
+                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, 11)  // the fixed choices stay whole
                     }
                 }
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(selected ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted))
+                // A new view each time the gradient comes or goes. With one view throughout, SwiftUI lost the text of
+                // a segment once drawn in the gradient when another took it as the font's segment changed its name,
+                // and the segment stayed blank until clicked (the owner's report of 2026-10-01).
+                .id(selected)
                 .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                 .frame(height: 28)
                 .background {

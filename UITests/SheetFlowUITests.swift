@@ -240,6 +240,30 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The owner's report of 2026-10-01: once a family is chosen, the four built-in faces still show their names. The
+    /// name of a choice once drawn in the accent gradient vanished when another took the gradient as the family's
+    /// segment changed.
+    @MainActor
+    func testFontChoicesKeepTheirNamesAfterAFamilyIsChosen() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])
+        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 10))
+        app.buttons["galleryButton"].click()
+        app.buttons["settingsButton"].click()
+        let other = app.buttons["otherFontsButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        app.buttons["Serif"].click()
+        other.click()
+        let family = app.buttons["American Typewriter"]
+        XCTAssertTrue(family.waitForExistence(timeout: 5), "the chooser lists a font every Mac has")
+        family.click()
+        app.buttons["closeFontsButton"].click()
+        app.buttons["Default"].click()
+        for name in ["Default", "Rounded", "Serif", "Mono"] {
+            XCTAssertTrue(hasInk(app.buttons[name]), "\(name) is still written on its segment")
+        }
+        app.terminate()
+    }
+
     /// The owner's report of 2026-10-01: the menu of what the main shortcut opens drops over the cards below its own,
     /// and every choice in it takes a click, not only the first two.
     @MainActor
@@ -861,5 +885,28 @@ final class SheetFlowUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.1)
         }
         return true
+    }
+
+    /// Whether an element shows something on its background, such as its name: enough pixels far from its median
+    /// brightness. A blank segment has only its fill and soft edges.
+    @MainActor
+    private func hasInk(_ element: XCUIElement) -> Bool {
+        guard let image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return false
+        }
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                    bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        guard drawn else { return false }
+        let median = Int(pixels.sorted()[pixels.count / 2])
+        return pixels.count { abs(Int($0) - median) > 60 } > 30
     }
 }

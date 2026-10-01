@@ -8,8 +8,9 @@ import MarkdownEngine
 import SwiftUI
 import os
 
-/// A hosting view that keeps the arrow cursor, even where it floats over the text view.
-final class ArrowCursorHostingView<Content: View>: NSHostingView<Content> {
+/// A hosting view that keeps the arrow cursor, even where it floats over the text view. Not generic: Xcode 26.6's
+/// optimizer crashed on the deinit of the generic form in Release builds for Intel (CI, 2026-10-01).
+final class ArrowCursorHostingView: NSHostingView<AnyView> {
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }
@@ -109,9 +110,9 @@ final class SheetController: NSObject, NSWindowDelegate {
                 info: noteInfo, onBack: { [weak self] in Task { await self?.toggleGallery() } },
                 onOutline: { [weak self] in self?.toggleOutline() })))
     /// Find and replace, floating under the toolbar while ⌘F is on.
-    private lazy var findBar = ArrowCursorHostingView(rootView: FindBarView(model: find))
+    private lazy var findBar = ArrowCursorHostingView(rootView: AnyView(FindBarView(model: find)))
     private let noteInfo = NoteInfoModel()
-    private lazy var outlineView = ArrowCursorHostingView(rootView: OutlineView(model: noteInfo))
+    private lazy var outlineView = ArrowCursorHostingView(rootView: AnyView(OutlineView(model: noteInfo)))
     private var outlineClickMonitor: Any?
     private var statsTask: Task<Void, Never>?
     private let find = FindModel()

@@ -6,13 +6,16 @@ import Editor
 import LeafCore
 import SwiftUI
 
-/// The panel of a note in its own window: ⌘W closes it; every other key goes where it goes in the sheet.
+/// The panel of a note in its own window: ⌘W closes it, and so does ⌘Q while Leaf is not the active app, as ⌘Q hides
+/// the sheet then (audit AP-10); every other key goes where it goes in the sheet.
 final class StickyPanel: SheetPanel {
     var onClose: () -> Void = {}
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let keys = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if keys == .command, event.charactersIgnoringModifiers == "w" {
+        if keys == .command,
+            event.charactersIgnoringModifiers == "w" || (event.charactersIgnoringModifiers == "q" && !NSApp.isActive)
+        {
             onClose()
             return true
         }

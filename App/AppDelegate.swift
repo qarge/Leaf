@@ -786,8 +786,10 @@ extension AppDelegate: NSMenuItemValidation {
     /// The writing modes show a check while they are on.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         // A note's own window routes its keys through this menu too; the sheet's commands would act on the sheet's
-        // note, out of sight, so only the editing commands (sent along the responder chain) work there.
-        if NSApp.keyWindow is StickyPanel, menuItem.target === self { return false }
+        // note, out of sight, so only the editing commands (sent along the responder chain) and Quit work there.
+        if NSApp.keyWindow is StickyPanel, menuItem.target === self, menuItem.action != #selector(quitOrHideSheet) {
+            return false
+        }
         switch menuItem.action {
         case #selector(toggleFocusMode):
             menuItem.state = Preferences.store.bool(forKey: Preferences.focusMode) ? .on : .off

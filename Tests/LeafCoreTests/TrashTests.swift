@@ -72,6 +72,22 @@ import Testing
         #expect(try folder.markdownFiles().map(\.lastPathComponent) == ["Café notes.md", "Other.md"])
     }
 
+    /// Review of 2026-10-01: naming a note after its title must not stop it from moving. A file that cannot be read at
+    /// all (no permission, an iCloud file that will not download) comes back too, under its own name.
+    @Test func aFileThatCannotBeReadComesBackUnderItsOwnName() async throws {
+        let file = folder.notes.appending(path: "Locked.md")
+        try Data("# Locked".utf8).write(to: file)
+        let trashed = try await store.moveToTrash(file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: trashed.path)
+        let back = folder.notes.appending(path: "Locked.md")
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: back.path) }
+
+        _ = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: back.path)
+        #expect(try readString(back) == "# Locked")
+    }
+
     /// Review RV-6: a note put back loses its trash date, so a later trip into the trash by another way (another
     /// Mac with an older Leaf) is not taken for an old one and deleted at once.
     @Test func puttingANoteBackRemovesItsTrashDate() async throws {

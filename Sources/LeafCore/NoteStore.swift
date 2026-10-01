@@ -372,8 +372,9 @@ public actor NoteStore {
             name = NoteNaming.fileName(
                 title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
             id = note.id
-        } catch NoteStoreError.notUTF8 {
-            name = url.lastPathComponent  // no title Leaf can read: it keeps its own name (audit DS-13)
+        } catch {
+            // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
+            name = url.lastPathComponent
         }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)

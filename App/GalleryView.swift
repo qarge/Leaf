@@ -70,12 +70,11 @@ final class GalleryModel {
         didSet { resort() }
     }
     var confirmation: Confirmation?
-    /// Choosing a notebook to move a note to, or naming a new one (with no note).
+    /// Choosing a notebook to move a note to, or naming a new one for it.
     var notebookPicker: NotebookPicker?
 
     struct NotebookPicker {
-        /// The note to move; nil when the picker only makes a notebook.
-        let note: NoteSummary?
+        let note: NoteSummary
     }
 
     /// The notebook in view, where a new note goes.
@@ -129,8 +128,9 @@ final class GalleryModel {
     @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
     /// Moves a note into a notebook, or out of one (nil).
     @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
-    /// Makes a notebook with this name and moves the note into it, if there is one.
-    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) -> Void = { _, _ in }
+    /// Makes a notebook with this name and moves the note into it, if there is one; returns once the list of
+    /// notebooks has it.
+    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) async -> Void = { _, _ in }
     @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
     /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
     @ObservationIgnored var onDeleteNotebook: (URL, Bool) -> Void = { _, _ in }
@@ -966,13 +966,11 @@ private struct LabelDot: View {
     }
 }
 
-/// Moves a note into a notebook or out of it, or names a new notebook, in a card over the gallery.
+/// Moves a note into a notebook or out of it, or into a new notebook, in a card over the gallery.
 private struct NotebookPickerCard: View {
     let model: GalleryModel
-    /// The note to move; nil when the card only makes a notebook.
-    let note: NoteSummary?
+    let note: NoteSummary
     @State private var name = ""
-    @FocusState private var naming: Bool
 
     var body: some View {
         ZStack {
@@ -982,42 +980,35 @@ private struct NotebookPickerCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
                     IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
-                    Text(note == nil ? "New Notebook" : "Move to Notebook")
-                        .font(.leafHeadline)
+                    Text("Move to Notebook").font(.leafHeadline)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
                 }
-                if let note {
-                    let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
-                    VStack(alignment: .leading, spacing: 2) {
+                let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
+                VStack(alignment: .leading, spacing: 2) {
+                    destination(
+                        Text("No Notebook"), icon: "tray.full",
+                        isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
+                    ) { model.onMoveToNotebook(note, nil) }
+                    ForEach(model.notebooks, id: \.self) { notebook in
                         destination(
-                            Text("No Notebook"), icon: "tray.full",
-                            isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
-                        ) { model.onMoveToNotebook(note, nil) }
-                        ForEach(model.notebooks, id: \.self) { notebook in
-                            destination(
-                                Text(verbatim: notebook.lastPathComponent), icon: "folder",
-                                isHere: notebook.resolvingSymlinksInPath().path == here
-                            ) { model.onMoveToNotebook(note, notebook) }
-                        }
+                            Text(verbatim: notebook.lastPathComponent), icon: "folder",
+                            isHere: notebook.resolvingSymlinksInPath().path == here
+                        ) { model.onMoveToNotebook(note, notebook) }
                     }
-                    Divider()
                 }
+                Divider()
                 HStack(spacing: 8) {
                     TextField("New notebook", text: $name)
                         .textFieldStyle(.plain)
-                        .focused($naming)
                         .onSubmit(create)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
                         .softInset(in: Capsule())
                         .accessibilityIdentifier("notebookNameField")
-                    GlassTextButton(
-                        title: note == nil ? "Create" : "Create and Move", prominent: true,
-                        action: create
-                    )
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityIdentifier("createNotebookButton")
+                    GlassTextButton(title: "Create and Move", prominent: true, action: create)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("createNotebookButton")
                 }
             }
             .font(.leafBody)
@@ -1028,11 +1019,6 @@ private struct NotebookPickerCard: View {
             .padding(24)
         }
         .onExitCommand(perform: close)
-        .onAppear {
-            // The gallery holds the keyboard as the card appears; take it on the next pass.
-            guard note == nil else { return }
-            DispatchQueue.main.async { naming = true }
-        }
     }
 
     private func destination(_ title: Text, icon: String, isHere: Bool, action: @escaping () -> Void) -> some View {
@@ -1061,7 +1047,7 @@ private struct NotebookPickerCard: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         close()
-        model.onCreateNotebook(trimmed, note)
+        Task { await model.onCreateNotebook(trimmed, note) }
     }
 
     private func close() { model.notebookPicker = nil }
@@ -1069,6 +1055,8 @@ private struct NotebookPickerCard: View {
 
 /// The places the gallery shows, dropping from its button: All Notes, the notebooks, the archive and the trash, then
 /// New Notebook…. A notebook's pencil turns its row into a field for a new name, with a small button that deletes it.
+/// New Notebook… turns into such a field, empty; once named, the field flies up to the notebook's place in the list
+/// and New Notebook… shows again under it (the owner's request of 2026-10-02).
 private struct PlacesMenu: View {
     let model: GalleryModel
     /// At least as wide as the button it drops from.
@@ -1085,30 +1073,61 @@ private struct PlacesMenu: View {
     @State private var width: CGFloat = 0
     /// The notebook whose pencil is under the pointer: its row stays lit around the pencil.
     @State private var pencilHovered: URL?
+    /// While New Notebook… is a field, and what is typed there.
+    @State private var namingNew = false
+    @State private var newName = ""
+    /// The notebooks there were as a new one was named, while it is being made: one that appears meanwhile stays out
+    /// of the list until the field can fly to it, so it never shows twice.
+    @State private var listedBefore: Set<URL>?
+    /// The notebook just made, which takes the field's place in the flight.
+    @State private var made: URL?
+    @Namespace private var rows
+
+    private var editing: Bool { renaming != nil || namingNew }
+    private static let flying: AnyHashable = "new"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             place(.notes)
-            ForEach(model.notebooks, id: \.self) { notebook in
-                if notebook == renaming { renameRow(notebook) } else { place(.notebook(notebook)) }
+            ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
+                Group {
+                    if notebook == renaming { renameRow(notebook) } else { place(.notebook(notebook)) }
+                }
+                .matchedGeometryEffect(id: notebook == made ? Self.flying : AnyHashable(notebook), in: rows)
+                .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
+                .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
             place(.archive)
             place(.trash)
             // In the same stack as the rows, so the line is as wide as the widest of them.
             Divider().padding(.horizontal, 8).padding(.vertical, 3)
-            ChoiceRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus", chosen: false) {
-                dismiss()
-                model.notebookPicker = .init(note: nil)
+            // The button stays under the field, unseen, so it is back in its place the moment the field flies off.
+            ZStack {
+                ChoiceRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus", chosen: false) {
+                    renaming = nil
+                    made = nil
+                    newName = ""
+                    withAnimation(.easeOut(duration: 0.15)) { namingNew = true }
+                    DispatchQueue.main.async { naming = true }  // once the field is there
+                }
+                .opacity(namingNew ? 0 : 1)
+                .allowsHitTesting(!namingNew)
+                .accessibilityHidden(namingNew)
+                .accessibilityIdentifier("noteMenuItem")
+                if namingNew {
+                    newRow
+                        .matchedGeometryEffect(id: Self.flying, in: rows)
+                        .transition(.opacity.animation(.easeOut(duration: 0.12)))
+                }
             }
-            .accessibilityIdentifier("noteMenuItem")
         }
         .padding(6)
-        .frame(minWidth: renaming == nil ? minWidth : max(minWidth, width))
+        .frame(minWidth: editing ? max(minWidth, width) : minWidth)
         .fixedSize()
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
-            if renaming == nil { width = $0 }
+            if !editing { width = $0 }
         }
         .pointerStyle(.default)
     }
@@ -1124,10 +1143,19 @@ private struct PlacesMenu: View {
             dismiss()
             model.onSourceChange(source)
         }
+        .background {
+            // In flight it is a raised tile over the rows it passes, and settles into the menu as it lands.
+            if notebook != nil, notebook == made {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Look.softFill)
+                    .shadow(color: Look.softShade, radius: 5, x: 1.5, y: 3)
+            }
+        }
         .overlay(alignment: .trailing) {
             if let notebook {
-                GlassIconButton(systemImage: "pencil", label: "Rename", size: 24, bordered: false) {
+                GlassIconButton(systemImage: "square.and.pencil", label: "Rename", size: 24, bordered: false) {
                     name = notebook.lastPathComponent
+                    namingNew = false
                     renaming = notebook
                     pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async { naming = true }  // once the field is there
@@ -1142,23 +1170,12 @@ private struct PlacesMenu: View {
     /// Return renames, Esc leaves the name as it was; the red bin asks whether to delete the notebook.
     private func renameRow(_ notebook: URL) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "folder")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Look.muted)
-                .frame(width: 18)
-            TextField("Notebook name", text: $name)
-                .textFieldStyle(.plain)
-                .font(.leafBody)
-                .focused($naming)
-                .onSubmit { rename(notebook) }
-                .onExitCommand {
-                    renaming = nil
-                    onDone()
-                }
-                .padding(.horizontal, 8)
-                .frame(minWidth: 120, minHeight: 26)
-                .softInset(in: Capsule())
-                .accessibilityIdentifier("notebookRenameField")
+            nameField(text: $name, identifier: "notebookRenameField") {
+                rename(notebook)
+            } cancel: {
+                renaming = nil
+                onDone()
+            }
             Button {
                 onDelete(notebook)
             } label: {
@@ -1173,6 +1190,59 @@ private struct PlacesMenu: View {
             .help(Text("Delete Notebook…"))
             .accessibilityLabel(Text("Delete Notebook…"))
             .accessibilityIdentifier("deleteNotebookButton")
+        }
+    }
+
+    /// New Notebook… as a field: Return makes the notebook, Esc or an empty name turns the field back into the button.
+    private var newRow: some View {
+        nameField(text: $newName, identifier: "newNotebookField") {
+            let trimmed = newName.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return endNewNotebook() }
+            guard listedBefore == nil else { return }  // already being made
+            listedBefore = Set(model.notebooks)
+            Task {
+                await model.onCreateNotebook(trimmed, nil)
+                // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
+                let notebook = model.notebooks.first { !(listedBefore?.contains($0) ?? true) }
+                withAnimation(.spring(duration: 0.5, bounce: 0.15)) {
+                    listedBefore = nil
+                    namingNew = false
+                    made = notebook
+                } completion: {
+                    withAnimation(.easeOut(duration: 0.25)) { made = nil }
+                }
+                onDone()
+            }
+        } cancel: {
+            endNewNotebook()
+        }
+        .padding(.trailing, 10)
+    }
+
+    private func endNewNotebook() {
+        withAnimation(.easeOut(duration: 0.15)) { namingNew = false }
+        onDone()
+    }
+
+    /// A folder and a field for its name, where the row's icon and name are.
+    private func nameField(
+        text: Binding<String>, identifier: String, submit: @escaping () -> Void, cancel: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "folder")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Look.muted)
+                .frame(width: 18)
+            TextField("Notebook name", text: text)
+                .textFieldStyle(.plain)
+                .font(.leafBody)
+                .focused($naming)
+                .onSubmit(submit)
+                .onExitCommand(perform: cancel)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 120, minHeight: 26)
+                .softInset(in: Capsule())
+                .accessibilityIdentifier(identifier)
         }
         .padding(.leading, 10)
         .padding(.vertical, 2)

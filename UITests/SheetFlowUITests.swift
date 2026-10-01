@@ -532,14 +532,19 @@ final class SheetFlowUITests: XCTestCase {
         let notes = folder.appending(path: "notes")
         func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: notes.appending(path: path).path) }
 
-        // A new notebook, and a note written in it.
+        // A new notebook, named in the menu, which stays open with it in its place; and a note written in it.
         app.buttons["sourceButton"].click()
         app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "New Notebook…"))
             .firstMatch.click()
-        let name = app.textFields["notebookNameField"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        let name = app.textFields["newNotebookField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "New Notebook… turns into a field")
         name.typeText("Work\r")
-        XCTAssertTrue(waitUntil { tiles.count == 0 && exists("Work") }, "the new notebook shows, empty")
+        let workRow = app.buttons["Work"]
+        XCTAssertTrue(waitUntil { exists("Work") && workRow.isHittable }, "the notebook is made and listed")
+        XCTAssertTrue(waitUntil { !name.exists }, "the field is New Notebook… again")
+        XCTAssertEqual(tiles.count, 2, "the gallery stays where it was")
+        workRow.click()
+        XCTAssertTrue(waitUntil { tiles.count == 0 }, "the new notebook shows, empty")
         chooseFromStatusMenu("newNote", in: app)
         editor.typeText("Inside")
         chooseFromStatusMenu("gallery", in: app)

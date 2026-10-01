@@ -218,7 +218,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             Task { await self?.move(summary, toNotebook: notebook) }
         }
         gallery.onCreateNotebook = { [weak self] name, summary in
-            Task { await self?.createNotebook(named: name, moving: summary) }
+            await self?.createNotebook(named: name, moving: summary)
         }
         gallery.onRenameNotebook = { [weak self] notebook, name in
             Task { await self?.renameNotebook(notebook, to: name) }
@@ -1435,6 +1435,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Makes a notebook and moves the note into it; with no note (named in the places menu), the gallery stays where
+    /// it is and only its list of notebooks takes the new one.
     private func createNotebook(named name: String, moving summary: NoteSummary?) async {
         guard let store else { return }
         do {
@@ -1442,7 +1444,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             if let summary {
                 await move(summary, toNotebook: notebook)
             } else {
-                await reloadGallery(showing: .notebook(notebook))
+                await reloadGallery()
             }
         } catch {
             reportError(String(localized: "Leaf could not make the notebook"), error)

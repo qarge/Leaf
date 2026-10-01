@@ -872,16 +872,6 @@
         }
       }
     },
-    "Create": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Создать"
-          }
-        }
-      }
-    },
     "Create and Move": {
       "localizations": {
         "ru": {
@@ -2302,16 +2292,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка из буфера"
-          }
-        }
-      }
-    },
-    "New Notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый блокнот"
           }
         }
       }

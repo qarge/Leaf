@@ -540,11 +540,19 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5), "New Notebook… turns into a field")
         name.typeText("Work\r")
         let workRow = app.buttons["Work"]
-        XCTAssertTrue(waitUntil { exists("Work") && workRow.isHittable }, "the notebook is made and listed")
+        // The row flies to its place: a click while it moves lands on whatever row is under that point by then.
+        var lastFrame = CGRect.null
+        XCTAssertTrue(
+            waitUntil {
+                defer { lastFrame = workRow.frame }
+                return exists("Work") && workRow.isHittable && workRow.frame == lastFrame
+            }, "the notebook is made and listed, in its place")
         XCTAssertTrue(waitUntil { !name.exists }, "the field is New Notebook… again")
         XCTAssertEqual(tiles.count, 2, "the gallery stays where it was")
         workRow.click()
-        XCTAssertTrue(waitUntil { tiles.count == 0 }, "the new notebook shows, empty")
+        XCTAssertTrue(
+            waitUntil { tiles.count == 0 && app.buttons["sourceButton"].value as? String == "Work" },
+            "the new notebook shows, empty")
         chooseFromStatusMenu("newNote", in: app)
         editor.typeText("Inside")
         chooseFromStatusMenu("gallery", in: app)

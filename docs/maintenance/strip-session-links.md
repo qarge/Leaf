@@ -7,6 +7,12 @@ is automatic, and nothing is pushed without these steps.
 identical, no session link left. Backups: `~/Leaf-backup-20260926.git` and `~/Leaf-backup-20260926.bundle`. The steps
 below are kept for reference.
 
+**Audit LIC-4 (2026-10-02):** the script now also removes `Co-Authored-By: Claude <model> <noreply@anthropic.com>`
+lines, which the first rewrite kept. A dry run on a mirror of the repository changed 242 messages, every commit id
+(the first commit carries such a line), and nothing else: every message equals the original without those lines, with
+authors, dates and trees unchanged; git filter-repo also pointed one "This reverts commit 203bb89" at the commit's new
+id. The steps are the same as below; the rewrite and force-push wait for the owner's go-ahead.
+
 ## What changes
 
 - **Found:** 72 of the 98 commits on `main` (from `f8304c7`, 2026-09-17, to `8ab4ee0`, 2026-09-21) end with one line
@@ -18,8 +24,8 @@ below are kept for reference.
 
   Commits made since then carry no such line: `.claude/settings.json` turns the attribution off, and the
   `commit-msg` hook refuses it (`scripts/install-git-hooks.sh`).
-- **Removed:** only that line, and blank lines it leaves at the very end of a message. `Co-Authored-By` lines, files,
-  authors, dates, branch names and tag names stay.
+- **Removed:** only that line, and blank lines it leaves at the very end of a message (since LIC-4, Claude's
+  `Co-Authored-By` lines too). Files, authors, dates, branch names and tag names stay.
 - **Commit ids:** every rewritten commit and every commit after it gets a new id. In the dry run on 2026-09-26, 72
   messages changed and 222 of 243 commit ids changed.
 

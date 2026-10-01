@@ -41,6 +41,12 @@ Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), 
 25. **DOC-1.** Read README → Getting text back and Removing Leaf: every path and setting named there exists.
 26. **UI-4, font names.** Settings → Font: pick Serif, then Choose… → American Typewriter, close, then pick Default: Rounded, Serif and Mono still show their names. Do it again in a sheet as wide as your screen.
 27. **UI-8, the font search.** Choose… and type a font's name at once, without clicking: it goes into the search. ⌥Space still hides the sheet while the chooser is open.
-28. **Shortcut defaults.** All Shortcuts…: beside each recorder's × a small round arrow, dimmed. Copy the code block shows ⇧⌘C on your Mac: its arrow is lit, its tooltip names ⌃⌘C, and a click sets ⌃⌘C (AP-12).
+28. **Shortcut defaults.** All Shortcuts…: a shortcut that is not the default has a small round arrow inside its recorder, left of the ×, drawn like it; its tooltip names the default, and a click sets it and the arrow goes. Clear a shortcut with its ×: the arrow takes the ×'s place. Defaults show no arrow.
 29. **Places menu.** Gallery → the place capsule: no checks; the chosen place's icon is coloured; a notebook's pencil is inside its row's grey highlight, which stays while the pointer is on the pencil; the pencil renames, a click elsewhere on the row opens the notebook.
 30. **Narrow gallery.** Drag the sheet to its narrowest with the search open (⌘F in the gallery), then in the trash: the search and Restore All, Empty Trash stand under the toolbar, the gear stays at the right; widen again and they go back into the strip.
+
+## The owner's requests of 2026-10-02
+
+31. **New Notebook in the menu.** Gallery → the place capsule → New Notebook…: the row turns into an empty field with the cursor in it. Type a name and press Return: the row rises as a tile to its place in the list while the rows make room, and New Notebook… is back at the bottom, with no blink. The menu stays open and the gallery shows what it did. Esc, or Return on an empty field, gives the button back; a name a notebook already has makes nothing new. The pencil in a square still renames.
+32. **Filter icon.** Show only → Pinned: the icon's circle fills from its centre outwards like ink; Every Note: it drains back to the centre.
+33. **Apple Notes import (PERF-2).** Settings → Import → Apple Notes still lists your notes as before (do not import if you only check this). Nothing to wait five minutes for.

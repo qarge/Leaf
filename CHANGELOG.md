@@ -13,11 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Appearance → Accent color (was Outline color) colours the whole sheet: switches, sliders, the chosen segment, checks, the main buttons and the outline of the chosen note.
 - Back from a note opened in a notebook, or in the archive, returns there instead of to All Notes. A search still looks through all the notes.
 - Deleting a notebook asks whether only the notebook goes, its notes moving to All Notes (chosen at first), or its notes go to the trash with it.
-- A small button beside every shortcut's recorder, next to its ×, puts back the shortcut Leaf comes with (shown in its tooltip). It is dimmed while the shortcut is the default, and it replaces the Use Default button under a refused shortcut.
+- A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
-- In the places menu a notebook's pencil sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
-- The filter button's icon fills in smoothly when a filter comes on, and empties when it goes, instead of shrinking away as the other grows.
+- In the places menu a notebook's pencil, now a pencil in a square, sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
+- New Notebook… in the places menu turns into a field for the name, like a notebook's rename. Return makes the notebook: its row flies up as a raised tile to its place in the list while the others make room, and New Notebook… is back below. The menu stays open and the gallery stays where it was; Esc or an empty name gives the button back. The card over the gallery is now only for moving a note.
+- The filter button's icon fills like ink spreading from its centre when a filter comes on, and drains back into it when it goes, its lines staying put.
 - Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
 - What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
 - Gallery tiles are squares of one size, laid out from the top left; a wider sheet adds a column once there is room for it.
@@ -58,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Once a font family is chosen, Default, Rounded, Serif and Mono keep their names; a choice that had been selected before could go blank until clicked. A font's long name is cut short in the middle.
 - Choose… in the font control gives the keyboard to the font search. It used to go to the main shortcut's recorder, which held every Leaf shortcut off while the chooser was open and would have taken the next key pressed with ⌘ as the main shortcut.
 - A row of the gallery's list lifts under the pointer as little as a tile does; it used to grow three times as much.
+- Importing from Apple Notes stops after five minutes without an answer from Notes, and says so, instead of working until Leaf quits; Notes' output and errors are read together, so neither can stall it (PERF-2).
+- Release builds no longer let other processes attach to Leaf: Xcode's get-task-allow entitlement is left out of them (SEC-9).
 - In a narrow sheet the gallery's search field and the trash's Restore All and Empty Trash move to a row under the toolbar, so what is typed stays visible and the Settings button stays in reach; they used to be squeezed blank and push Settings past the edge. The place capsule shows its whole name or only its icon, never a clipped letter.
 - A search or a colour filter that hides every note says "No matching notes"; the trash and the archive used to call themselves empty, and All Notes said "No notes yet".
 - A click on the Dock icon (when it is shown) leaves Settings or the gallery as they are, and opens what the main shortcut opens when the sheet is hidden.

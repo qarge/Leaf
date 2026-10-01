@@ -47,6 +47,6 @@ Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), 
 
 ## The owner's requests of 2026-10-02
 
-31. **New Notebook in the menu.** Gallery → the place capsule → New Notebook…: the row turns into an empty field with the cursor in it. Type a name and press Return: the row rises as a tile to its place in the list while the rows make room, and New Notebook… is back at the bottom, with no blink. The menu stays open and the gallery shows what it did. Esc, or Return on an empty field, gives the button back; a name a notebook already has makes nothing new. The pencil in a square still renames.
+31. **New Notebook in the menu.** Gallery → the place capsule → New Notebook…: the row turns into an empty field with the cursor in it. Type a name and press Return: the row rises as a tile to its place in the list while the rows make room, and New Notebook… is back at the bottom, with no blink. The menu stays open and the gallery shows what it did. Esc, or Return on an empty field, gives the button back; a name a notebook already has makes nothing new. The pencil in a circle still renames, and the red bin that then shows sits exactly where the pencil was.
 32. **Filter icon.** Show only → Pinned: the icon's circle fills from its centre outwards like ink; Every Note: it drains back to the centre.
 33. **Apple Notes import (PERF-2).** Settings → Import → Apple Notes still lists your notes as before (do not import if you only check this). Nothing to wait five minutes for.

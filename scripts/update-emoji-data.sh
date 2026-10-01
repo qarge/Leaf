@@ -3,11 +3,25 @@
 # Copyright (c) 2026 qarge
 #
 # Regenerates Sources/Editor/EmojiData.swift from gemoji's db/emoji.json (MIT, see THIRD_PARTY_NOTICES.md).
-#   scripts/update-emoji-data.sh [gemoji-tag]
+#   scripts/update-emoji-data.sh [gemoji-tag sha256-of-its-db/emoji.json]
+# The download is used only if it has the SHA-256 given (audit CI-6): v4.1.0's is below; for another tag, pass the
+# sum of a copy you have looked at.
 set -eu
 TAG="${1:-v4.1.0}"
+SUM="${2:-}"
+if [ -z "$SUM" ]; then
+  [ "$TAG" = v4.1.0 ] || { echo "Give the SHA-256 of $TAG's db/emoji.json as the second argument." >&2; exit 1; }
+  SUM=b174ae2aeb321b52f64adb9ff412f966a7f338839d780784dd15dcad702c2dd6
+fi
 cd "$(dirname "$0")/.."
-curl -fsSL "https://raw.githubusercontent.com/github/gemoji/$TAG/db/emoji.json" | python3 -c '
+DATA=$(mktemp)
+trap 'rm -f "$DATA"' EXIT
+curl -fsSL "https://raw.githubusercontent.com/github/gemoji/$TAG/db/emoji.json" -o "$DATA"
+echo "$SUM  $DATA" | shasum -a 256 -c - >/dev/null || {
+  echo "gemoji $TAG's db/emoji.json does not have that SHA-256; nothing was written." >&2
+  exit 1
+}
+python3 -c '
 import json, sys
 tag = sys.argv[1]
 lines = []
@@ -28,5 +42,6 @@ for line in lines:
     print(line)
 print("\"\"\"#")
 print("}")
-' "$TAG" > Sources/Editor/EmojiData.swift
+' "$TAG" < "$DATA" > Sources/Editor/EmojiData.swift
+swift format --in-place Sources/Editor/EmojiData.swift  # as committed: the table indented under its declaration
 echo "Wrote Sources/Editor/EmojiData.swift from gemoji $TAG"

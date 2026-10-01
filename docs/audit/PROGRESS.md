@@ -5,8 +5,9 @@
 - Branch `audit/2026-10-01`, baseline tag `pre-audit-2026-10-01` (797d552). Findings and statuses: `AUDIT-2026-10-01.md`.
 - Done: baseline and read-only audit (20 findings: 2 critical, 1 high, 2 medium, the rest low or info).
 - Fixed: DS-11, DS-12, DS-13, DS-14, DS-16, SEC-6, SEC-7, SEC-8, AP-9, LIC-3, QA-11, DOC-1: every finding that needs no decision.
-- Deferred: PERF-1, PERF-2 (proposals). Accepted: CI-6. Waiting for the owner: DS-15, SEC-9, ED-15, AP-10, LIC-4.
-- Next: final check (clean builds, all tests, lint, performance, UI tests if Automation Mode allows, code review of the diff).
+- Deferred: PERF-1, PERF-2, AP-9 (reverted after the review), AP-11 (found by the review). Accepted: CI-6. Waiting for the owner: DS-15, SEC-9, ED-15, AP-10, LIC-4, RV-18.
+- Final check: clean Debug and Release builds with 0 warnings, all package tests green, lint clean, performance in the baseline's band. Code review of the diff done; RV-11 to RV-20 handled (see the audit).
+- Next: package checks again after the review fixes, UI tests (they need the owner's Automation Mode), `scripts/install.sh`, the report.
 
 ## Audit of 2026-09-22
 

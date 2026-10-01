@@ -92,9 +92,9 @@ struct ImporterTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
 
-    /// Audit SEC-7: only pictures inside the imported folder are copied. A folder beside it whose name merely starts
-    /// the same way, or a link that leads out of it, stays where it is.
-    @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
+    /// Audit SEC-7: only pictures in the note's own folder or below it are copied. A folder beside it whose name merely
+    /// starts the same way, or a link that leads out of it, stays where it is.
+    @Test func picturesOutsideTheNotesFolderAreLeftAlone() throws {
         let root = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Export")

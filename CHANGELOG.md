@@ -13,8 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Appearance → Accent color (was Outline color) colours the whole sheet: switches, sliders, the chosen segment, checks, the main buttons and the outline of the chosen note.
 - Back from a note opened in a notebook, or in the archive, returns there instead of to All Notes. A search still looks through all the notes.
 - Deleting a notebook asks whether only the notebook goes, its notes moving to All Notes (chosen at first), or its notes go to the trash with it.
+- A small button beside every shortcut's recorder, next to its ×, puts back the shortcut Leaf comes with (shown in its tooltip). It is dimmed while the shortcut is the default, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- In the places menu a notebook's pencil sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
+- The filter button's icon fills in smoothly when a filter comes on, and empties when it goes, instead of shrinking away as the other grows.
 - Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
 - What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
 - Gallery tiles are squares of one size, laid out from the top left; a wider sheet adds a column once there is room for it.
@@ -52,7 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gallery tiles start at the top left instead of the middle, and stay put while the sheet is resized. A narrowing sheet no longer pushes the tiles and the toolbar past both edges: the grid drops to fewer columns, and the capsule of the place in view shortens its name.
 - In Settings, every choice of what the main shortcut opens can be clicked: the menu drops over the cards below it instead of under them, and VoiceOver reads each choice by its name.
 - In a narrow sheet, Settings put a control under its name instead of squeezing the name into a tall blank that hid the rows below it; the font choices stack.
-- Beside a font with a long name, the Default, Rounded, Serif and Mono choices keep their names; the font's name is cut short in the middle instead.
+- Once a font family is chosen, Default, Rounded, Serif and Mono keep their names; a choice that had been selected before could go blank until clicked. A font's long name is cut short in the middle.
+- Choose… in the font control gives the keyboard to the font search. It used to go to the main shortcut's recorder, which held every Leaf shortcut off while the chooser was open and would have taken the next key pressed with ⌘ as the main shortcut.
+- A row of the gallery's list lifts under the pointer as little as a tile does; it used to grow three times as much.
 - A click on the Dock icon (when it is shown) leaves Settings or the gallery as they are, and opens what the main shortcut opens when the sheet is hidden.
 - A note whose folder was deleted or renamed outside Leaf while it was being written is saved into that folder made again, also when the text comes back after a crash; it used to fail at every save and every launch (DS-15).
 - ⌘-click on a `leaf:` link of the newer kinds in a note does what the link says: `leaf://open?…` and `leaf://search?…` at once, `leaf://new?…` and `leaf://append?…` after asking; such a link used to start a note named after the link (ED-15).

@@ -39,3 +39,7 @@ Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), 
 23. **SEC-6, Spotlight.** After a UI test run (or `scripts/run.sh` with `-recoveryFolderPath`), search Spotlight for the title of one of your real notes: it is still found, and no `LeafUITests-…` note is.
 24. **LIC-3, commit hook.** `git commit --allow-empty -m "test" -m "Co-Authored-By: Claude <noreply@anthropic.com>"` is refused with a message; without that line it would go through (then `git reset HEAD~` if you tried that).
 25. **DOC-1.** Read README → Getting text back and Removing Leaf: every path and setting named there exists.
+26. **UI-4, font names.** Settings → Font: pick Serif, then Choose… → American Typewriter, close, then pick Default: Rounded, Serif and Mono still show their names. Do it again in a sheet as wide as your screen.
+27. **UI-8, the font search.** Choose… and type a font's name at once, without clicking: it goes into the search. ⌥Space still hides the sheet while the chooser is open.
+28. **Shortcut defaults.** All Shortcuts…: beside each recorder's × a small round arrow, dimmed. Copy the code block shows ⇧⌘C on your Mac: its arrow is lit, its tooltip names ⌃⌘C, and a click sets ⌃⌘C (AP-12).
+29. **Places menu.** Gallery → the place capsule: no checks; the chosen place's icon is coloured; a notebook's pencil is inside its row's grey highlight, which stays while the pointer is on the pencil; the pencil renames, a click elsewhere on the row opens the notebook.

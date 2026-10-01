@@ -277,9 +277,12 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
     /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
     var paint: (top: Color, bottom: Color, shade: Color)?
+    /// Lit as under the pointer while the pointer is on a button laid over this one, such as a menu row's pencil.
+    var lit = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(configuration: configuration, shape: shape, raised: raised, isActive: isActive, paint: paint)
+        Surface(
+            configuration: configuration, shape: shape, raised: raised, isActive: isActive, paint: paint, lit: lit)
     }
 
     private struct Surface: View {
@@ -288,7 +291,9 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let raised: Bool
         let isActive: Bool
         let paint: (top: Color, bottom: Color, shade: Color)?
-        @State private var hovering = false
+        let lit: Bool
+        @State private var pointed = false
+        private var hovering: Bool { pointed || lit }
 
         var body: some View {
             let down = configuration.isPressed || isActive
@@ -317,7 +322,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                 .brightness(hovering && !down && paint == nil ? 0.012 : 0)
                 .animation(.easeOut(duration: 0.13), value: hovering)
                 .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-                .onHover { hovering = $0 }
+                .onHover { pointed = $0 }
         }
 
         /// Raised, the colour is lit from the top with a glossy edge and casts a shadow of its own hue. Pressed in,
@@ -1041,6 +1046,11 @@ struct ChoiceRow: View {
     let systemImage: String
     var tint: Color?
     let chosen: Bool
+    /// In place of the check, room at the right end for a button laid over the row, such as a notebook's pencil, or
+    /// 0 for neither: a menu whose icons light up for the chosen row needs no check.
+    var accessoryWidth: CGFloat?
+    /// Lit while the pointer is on that button, so the row stays highlighted around it.
+    var lit = false
     let action: () -> Void
 
     var body: some View {
@@ -1055,16 +1065,20 @@ struct ChoiceRow: View {
                     .frame(width: 18)
                 title.font(.leafBody).lineLimit(1)
                 Spacer(minLength: 12)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Look.accent)
-                    .opacity(chosen ? 1 : 0)
+                if let accessoryWidth {
+                    Color.clear.frame(width: accessoryWidth, height: 1)
+                } else {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Look.accent)
+                        .opacity(chosen ? 1 : 0)
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false, lit: lit))
         .accessibilityLabel(title)
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }

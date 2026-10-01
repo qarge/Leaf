@@ -1046,6 +1046,8 @@ private struct PlacesMenu: View {
     @FocusState private var naming: Bool
     /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
     @State private var width: CGFloat = 0
+    /// The notebook whose pencil is under the pointer: its row stays lit around the pencil.
+    @State private var pencilHovered: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1074,23 +1076,28 @@ private struct PlacesMenu: View {
         .pointerStyle(.default)
     }
 
-    /// A place to show; a notebook's row ends in its pencil, and the others keep the room for it, so the checks line
-    /// up.
+    /// A place to show, with no check: the chosen one's icon lights up. A notebook's pencil sits at the right end of
+    /// its row, inside the row's highlight (the owner's choice of 2026-10-01).
     private func place(_ source: GalleryModel.Source) -> some View {
-        HStack(spacing: 2) {
-            ChoiceRow(title: source.name, systemImage: source.systemImage, chosen: source == model.source) {
-                dismiss()
-                model.onSourceChange(source)
-            }
-            if case .notebook(let notebook) = source {
+        let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
+        return ChoiceRow(
+            title: source.name, systemImage: source.systemImage, chosen: source == model.source,
+            accessoryWidth: notebook == nil ? 0 : 14, lit: notebook != nil && pencilHovered == notebook
+        ) {
+            dismiss()
+            model.onSourceChange(source)
+        }
+        .overlay(alignment: .trailing) {
+            if let notebook {
                 GlassIconButton(systemImage: "pencil", label: "Rename", size: 24, bordered: false) {
                     name = notebook.lastPathComponent
                     renaming = notebook
+                    pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async { naming = true }  // once the field is there
                 }
+                .padding(.trailing, 4)
+                .onHover { pencilHovered = $0 ? notebook : nil }
                 .accessibilityIdentifier("renameNotebookButton")
-            } else if !model.notebooks.isEmpty {
-                Color.clear.frame(width: 24, height: 24)
             }
         }
     }

@@ -886,6 +886,11 @@ final class SheetFlowUITests: XCTestCase {
                 "-ApplePersistenceIgnoreState", "YES",
                 "-welcomeShown", "YES",  // the first-launch tour is checked by hand
                 "-resetTestingSettings", resettingSettings ? "YES" : "NO",
+                // Typed text stays as typed, whatever the Mac's text settings. A new Mac (GitHub's runners) capitalizes
+                // and corrects by default: "one two" became "One two" and three tests failed there. Launch arguments
+                // last for the run only and are never saved.
+                "-NSAutomaticCapitalizationEnabled", "NO", "-NSAutomaticSpellingCorrectionEnabled", "NO",
+                "-NSAutomaticPeriodSubstitutionEnabled", "NO", "-NSAutomaticTextReplacementEnabled", "NO",
             ] + arguments
         app.launch()
         return app

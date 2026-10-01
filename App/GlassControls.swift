@@ -361,10 +361,20 @@ struct PressInStyle: ButtonStyle {
         let configuration: Configuration
         let shape: RoundedRectangle
         @State private var hovering = false
+        @State private var width: CGFloat = 160
+
+        /// How much wider a note grows under the pointer, in points, so a wide row of the list lifts no more than a
+        /// tile of the grid (1.2% of a 160-point tile; as a share of a row's width, the row grew three times as much).
+        private static let hoverGrowth: CGFloat = 2
 
         var body: some View {
             let pressed = configuration.isPressed
             configuration.label
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    width = max($0, 1)
+                }
                 .overlay {
                     if pressed {
                         // An inner shadow: a blurred rim, offset down and right, kept inside the shape.
@@ -375,7 +385,7 @@ struct PressInStyle: ButtonStyle {
                             .allowsHitTesting(false)
                     }
                 }
-                .scaleEffect(pressed ? 0.965 : hovering ? 1.012 : 1)
+                .scaleEffect(pressed ? 0.965 : hovering ? 1 + Self.hoverGrowth / width : 1)
                 .brightness(pressed ? -0.03 : 0)
                 .animation(.spring(response: 0.22, dampingFraction: 0.72), value: pressed)
                 .animation(.easeOut(duration: 0.15), value: hovering)

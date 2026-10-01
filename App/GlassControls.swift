@@ -757,8 +757,13 @@ struct GlassSegments<Value: Hashable>: View {
                         .padding(.trailing, 12)
                     } else if let systemImage = segment.systemImage {
                         Image(systemName: systemImage).frame(width: 28)
+                    } else if segment.verbatim != nil {
+                        // A name of the user's, such as a font's, gives way first, cut short in the middle.
+                        segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, 11)
                     } else {
-                        segment.text.lineLimit(1).padding(.horizontal, 11)
+                        // The fixed choices keep their names: squeezed by a long font name beside them, they vanished
+                        // until clicked (the owner's report of 2026-10-01).
+                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, 11)
                     }
                 }
                 .font(.system(size: 12.5, weight: .semibold))
@@ -784,6 +789,7 @@ struct GlassSegments<Value: Hashable>: View {
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAction { choose(segment) }
                 .help(segment.text)
+                .layoutPriority(segment.verbatim == nil ? 0 : -1)
             }
         }
         .padding(3)

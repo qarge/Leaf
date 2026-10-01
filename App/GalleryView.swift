@@ -272,7 +272,10 @@ struct GalleryView: View {
                         ScrollView {
                             content(notes)
                                 .padding(spacing)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // The sheet's width, never the content's: measured from a grid that had grown wider
+                                // than a narrowing sheet, the columns never came down, and the grid slid past both
+                                // edges. The grid keeps to the left; what is one step behind goes right.
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                 // Measured inside, so a scroll bar that takes room leaves fewer columns.
                                 .onGeometryChange(for: Int.self) { [spacing] in
                                     max(1, Int(($0.size.width - spacing) / (Self.tileSide + spacing)))
@@ -455,6 +458,7 @@ struct GalleryView: View {
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
         .pointerStyle(.default)
+        .layoutPriority(1)  // it keeps its width while the space beside it shrinks; in a narrow sheet it gives way too
         .help(Text("Show"))
         .accessibilityLabel(Text("Show"))
         .accessibilityValue(model.source.name)

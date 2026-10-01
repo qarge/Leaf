@@ -248,7 +248,12 @@ struct SheetToolbar<Content: View>: View {
     var body: some View {
         HStack(spacing: 8) { content }
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: Look.toolbarHeight, maxHeight: Look.toolbarHeight)
+            // Never wider than the sheet: a toolbar that did not fit widened the whole screen, and the window centred
+            // it, so the toolbar and everything under it slid past both edges. What still does not fit goes right.
+            .frame(
+                minWidth: 0, maxWidth: .infinity, minHeight: Look.toolbarHeight, maxHeight: Look.toolbarHeight,
+                alignment: .leading
+            )
             .background {
                 Rectangle()
                     .fill(Color(nsColor: .textBackgroundColor).opacity(0.5))
@@ -851,10 +856,19 @@ struct DropdownLabel: View {
     let systemImage: String
     let title: Text
     let isOpen: Bool
-    /// As wide as the menu under it, at least.
+    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way, its name cut short.
     var width: CGFloat = 200
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            label.frame(minWidth: width, maxWidth: width + 38).fixedSize()
+            label.frame(minWidth: width / 3, maxWidth: width)  // a narrow sheet: the name is cut short
+        }
+        .contentShape(Capsule())
+        .animation(.easeOut(duration: 0.15), value: isOpen)
+    }
+
+    private var label: some View {
         HStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
@@ -869,10 +883,7 @@ struct DropdownLabel: View {
                 .rotationEffect(.degrees(isOpen ? 180 : 0))
         }
         .padding(.horizontal, 12)
-        .frame(minWidth: width, maxWidth: width + 38, minHeight: 30)
-        .fixedSize()
-        .contentShape(Capsule())
-        .animation(.easeOut(duration: 0.15), value: isOpen)
+        .frame(minHeight: 30)
     }
 }
 

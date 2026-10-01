@@ -441,10 +441,8 @@ struct GalleryView: View {
                 .accessibilityIdentifier("sortButton")
             // No bounce here: the notes themselves move as the filter changes.
             menuButton(
-                .filter,
-                systemImage: model.filter == .all
-                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill",
-                label: "Show only"
+                .filter, systemImage: "line.3.horizontal.decrease.circle", label: "Show only",
+                filled: model.filter != .all
             )
             .accessibilityIdentifier("filterButton")
             sourceButton
@@ -513,10 +511,12 @@ struct GalleryView: View {
     }
 
     private func menuButton(
-        _ menu: Menu, systemImage: String, label: LocalizedStringKey, bounce: AnyHashable? = nil
+        _ menu: Menu, systemImage: String, label: LocalizedStringKey, bounce: AnyHashable? = nil, filled: Bool? = nil
     ) -> some View {
         // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
-        GlassIconButton(systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce) {
+        GlassIconButton(
+            systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce, filled: filled
+        ) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }

@@ -403,16 +403,15 @@ struct GlassIconButton: View {
     var bordered = true
     var isActive = false
     var bounce: AnyHashable?
+    /// For a symbol with a filled form, such as the filter: shows that form while true.
+    var filled: Bool?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
+            symbol
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.8))
-                // A symbol and its filled form (the filter on and off) morph, the circle filling in under lines that
-                // stay put; unrelated symbols (grid and list) swap as before.
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
                 .symbolEffect(.bounce, value: bounce)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
@@ -421,6 +420,27 @@ struct GlassIconButton: View {
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
+    }
+
+    /// The filled form spreads out from the centre like ink and draws back into it, its lines lining up with the
+    /// outline's, so only the fill seems to move (the owner asked for something better than a swap or a morph).
+    @ViewBuilder private var symbol: some View {
+        if let filled {
+            let iris = filled ? 1.1 : 0.001  // a little past the symbol's own circle, which fills its frame
+            ZStack {
+                Image(systemName: systemImage)
+                    .mask {
+                        Rectangle().fill(.black)
+                            .overlay { Circle().fill(.black).scaleEffect(iris).blendMode(.destinationOut) }
+                            .compositingGroup()
+                    }
+                Image(systemName: systemImage + ".fill")
+                    .mask { Circle().fill(.black).scaleEffect(iris) }
+            }
+            .animation(.smooth(duration: 0.55), value: filled)
+        } else {
+            Image(systemName: systemImage).contentTransition(.symbolEffect(.replace))
+        }
     }
 }
 

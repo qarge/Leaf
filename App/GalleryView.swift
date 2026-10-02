@@ -411,7 +411,7 @@ struct GalleryView: View {
         if let itemMenu {
             let point = itemMenu.point
             let x = point.x + size.width + 8 > itemMenu.room.width ? point.x - size.width : point.x
-            let y = point.y + size.height + 8 > itemMenu.room.height ? point.y - size.height : point.y
+            let y = point.y - Self.lift(at: point.y, height: size.height, room: itemMenu.room.height)
             return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
         if let openMenu, let anchor = menuAnchors[openMenu] {
@@ -816,10 +816,16 @@ struct GalleryView: View {
                 menuEvents.menuSize = $0
             }
             .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
-            .alignmentGuide(.top) { point.y + $0.height + 8 > room.height ? $0.height : 0 }
+            .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
             .offset(x: point.x, y: point.y)
-            // A frame the gallery's size places the menu by the guides above, so it opens left of or above the pointer.
+            // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// How far a menu opened at `y` moves up: too low to fit, just enough to end at the bottom edge, as a Mac menu
+    /// does, rather than opening above the pointer; never past the top.
+    nonisolated private static func lift(at y: CGFloat, height: CGFloat, room: CGFloat) -> CGFloat {
+        max(0, min(y + height + 8 - room, y - 8))
     }
 
     private var emptyState: some View {

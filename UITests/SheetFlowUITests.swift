@@ -608,9 +608,14 @@ final class SheetFlowUITests: XCTestCase {
         // Renaming the notebook from its row in the menu.
         chooseFromStatusMenu("gallery", in: app)
         app.buttons["sourceButton"].click()
+        let archiveRow = app.buttons.matching(NSPredicate(format: "label == %@", "Archive")).firstMatch
+        XCTAssertTrue(archiveRow.waitForExistence(timeout: 5))
+        let archiveFrame = archiveRow.frame
         app.buttons["renameNotebookButton"].click()
         let rename = app.textFields["notebookRenameField"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "the pencil turns the row into a field")
+        // The owner's report of 2026-10-02: the field was a point shorter than the row, and the menu moved under it.
+        XCTAssertEqual(archiveRow.frame, archiveFrame, "the rows under the field stay where they were")
         rename.typeKey("a", modifierFlags: .command)
         rename.typeText("Projects\r")
         XCTAssertTrue(

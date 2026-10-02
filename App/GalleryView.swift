@@ -1170,7 +1170,10 @@ private struct PlacesMenu: View {
     /// Return renames, Esc leaves the name as it was; the red bin asks whether to delete the notebook.
     private func renameRow(_ notebook: URL) -> some View {
         HStack(spacing: 6) {
-            nameField(text: $name, identifier: "notebookRenameField") {
+            nameField(
+                text: $name, systemImage: GalleryModel.Source.notebook(notebook).systemImage,
+                chosen: model.source == .notebook(notebook), identifier: "notebookRenameField"
+            ) {
                 rename(notebook)
             } cancel: {
                 renaming = nil
@@ -1196,7 +1199,7 @@ private struct PlacesMenu: View {
 
     /// New Notebook… as a field: Return makes the notebook, Esc or an empty name turns the field back into the button.
     private var newRow: some View {
-        nameField(text: $newName, identifier: "newNotebookField") {
+        nameField(text: $newName, systemImage: "folder.badge.plus", chosen: false, identifier: "newNotebookField") {
             let trimmed = newName.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return endNewNotebook() }
             guard listedBefore == nil else { return }  // already being made
@@ -1225,28 +1228,34 @@ private struct PlacesMenu: View {
         onDone()
     }
 
-    /// A folder and a field for its name, where the row's icon and name are.
+    /// The row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
+    /// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
     private func nameField(
-        text: Binding<String>, identifier: String, submit: @escaping () -> Void, cancel: @escaping () -> Void
+        text: Binding<String>, systemImage: String, chosen: Bool, identifier: String,
+        submit: @escaping () -> Void, cancel: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "folder")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Look.muted)
-                .frame(width: 18)
-            TextField("Notebook name", text: text)
-                .textFieldStyle(.plain)
-                .font(.leafBody)
-                .focused($naming)
-                .onSubmit(submit)
-                .onExitCommand(perform: cancel)
-                .padding(.horizontal, 8)
-                .frame(minWidth: 120, minHeight: 26)
-                .softInset(in: Capsule())
-                .accessibilityIdentifier(identifier)
+        ZStack(alignment: .leading) {
+            // A space, so the unseen title is a line tall.
+            ChoiceRow(title: Text(verbatim: " "), systemImage: systemImage, chosen: chosen, accessoryWidth: 0) {}
+                .hidden()
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
+                    .frame(width: 18)
+                TextField("Notebook name", text: text)
+                    .textFieldStyle(.plain)
+                    .font(.leafBody)
+                    .focused($naming)
+                    .onSubmit(submit)
+                    .onExitCommand(perform: cancel)
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: 120, minHeight: 26)
+                    .softInset(in: Capsule())
+                    .accessibilityIdentifier(identifier)
+            }
+            .padding(.leading, 10)
         }
-        .padding(.leading, 10)
-        .padding(.vertical, 2)
     }
 
     private func rename(_ notebook: URL) {

@@ -99,7 +99,7 @@ struct ShortcutsView: View {
     }
 }
 
-/// A shortcut that can be changed: what it does, the recorder, and under it what the rules say about the one it
+/// A shortcut that can be changed: what it does, the recorder, and beside it what the rules say about the one it
 /// has (audit AP-7). One set before the rules existed is never removed behind the user's back: it is flagged, with
 /// a way back to the default, and the recorder beside it takes a new one.
 struct ShortcutRecorderRow: View {
@@ -112,32 +112,40 @@ struct ShortcutRecorderRow: View {
     let onChange: () -> Void
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            HStack {
-                Text(title)
-                    .accessibilityLabel(
-                        keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
-                Spacer(minLength: 8)
-                WideRecorder(name: name, onChange: onChange)
-                    .overlay(alignment: .trailing) { resetButton }
-            }
-            if let blocking = issues.first(where: \.blocks) {
-                Text(verbatim: blocking.message).font(.leafCaption).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(issues.filter { !$0.blocks }, id: \.message) { warning in
-                Text(verbatim: warning.message).font(.leafCaption).foregroundStyle(Look.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        HStack {
+            Text(title)
+                .accessibilityLabel(
+                    keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
+            Spacer(minLength: 8)
+            issueMark
+            WideRecorder(name: name, onChange: onChange)
+                .overlay(alignment: .trailing) { resetButton }
         }
+    }
+
+    /// What the rules say, as a mark beside the recorder with the words on hover and for VoiceOver. Written under the
+    /// row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
+    /// report of 2026-10-02); the mark keeps its place when there is nothing to say.
+    private var issueMark: some View {
+        let blocking = issues.contains(where: \.blocks)
+        let words = issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
+        return Image(systemName: blocking ? "exclamationmark.triangle.fill" : "info.circle")
+            .font(.system(size: 13))
+            .foregroundStyle(blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted))
+            .frame(width: 16)
+            .opacity(issues.isEmpty ? 0 : 1)
+            .help(Text(verbatim: words))
+            .accessibilityLabel(Text(verbatim: words))
+            .accessibilityHidden(issues.isEmpty)
     }
 
     /// Back to the shortcut Leaf comes with, which follows the rules: inside the recorder, drawn like its ×, left of
     /// it, or in its place while there is no shortcut and so no × (the owner's request of 2026-10-02). Shown only
-    /// while the shortcut is another one, as the × is only while there is one.
+    /// while the shortcut is another one, as the × is only while there is one; a shortcut with no default has only
+    /// the ×.
     @ViewBuilder private var resetButton: some View {
         let shortcut = KeyboardShortcuts.getShortcut(for: name)
-        if shortcut != name.initialShortcut {
+        if name.initialShortcut != nil, shortcut != name.initialShortcut {
             Button {
                 KeyboardShortcuts.reset(name)
                 onChange()

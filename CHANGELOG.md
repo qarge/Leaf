@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- Leaf takes only one shortcut in every app by default, the one that shows the sheet (⌥Space). New note, All notes, Today's note and the two clipboard captures no longer take ⌃⌥ keys from every app; record them on the Keyboard Shortcuts screen if you want them. A Mac that ran an older Leaf loses only the old defaults; a shortcut you recorded stays.
+- Maximize the sheet is a command of the sheet (View → Maximize the Sheet, ⌃⌘F) rather than a shortcut taken in every app, and Today's Note has ⌘D in the sheet.
+- What the rules say about a shortcut is a small mark beside its recorder, with the words in its tooltip, instead of a line under it that came and went while a shortcut was recorded and moved everything below.
+- The menu of what the main shortcut opens, and every menu like it, drops centred under its button.
+- Changing the gallery's sort order glides the notes to their new places, as a colour filter does.
+- The empty trash's icon is drawn in the accent colour instead of grey.
+- A note's menu opened near the bottom of the gallery moves up just enough to fit, as a Mac menu does, instead of opening above the pointer.
 - In the places menu a notebook's pencil, now a pencil in a square, sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
 - New Notebook… in the places menu turns into a field for the name, like a notebook's rename. Return makes the notebook: its row flies up as a raised tile to its place in the list while the others make room, and New Notebook… is back below. The menu stays open and the gallery stays where it was; Esc or an empty name gives the button back. The card over the gallery is now only for moving a note.
 - The filter button's icon fills like ink spreading from its centre when a filter comes on, and drains back into it when it goes, its lines staying put.
@@ -53,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
 ### Fixed
+- The places menu no longer shifts by a few points when a notebook's rename field or the New Notebook… field opens: the field is exactly as tall as the row and keeps its icon where it was.
 - Gallery tiles start at the top left instead of the middle, and stay put while the sheet is resized. A narrowing sheet no longer pushes the tiles and the toolbar past both edges: the grid drops to fewer columns, and the capsule of the place in view shortens its name.
 - In Settings, every choice of what the main shortcut opens can be clicked: the menu drops over the cards below it instead of under them, and VoiceOver reads each choice by its name.
 - In a narrow sheet, Settings put a control under its name instead of squeezing the name into a tall blank that hid the rows below it; the font choices stack.

@@ -39,8 +39,8 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### Stage 2: MVP
 - [x] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
 - [x] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
-- [x] Multiple notes: New Note from anywhere (⌃⌥N) or in the sheet (⌘N); a note you emptied is removed when you start a new one
-- [x] Notes gallery of tiles (grid or list) with its own global shortcut (⌃⌥G), sorting and pinning
+- [x] Multiple notes: New Note in the sheet (⌘N), or from anywhere with a shortcut you record; a note you emptied is removed when you start a new one
+- [x] Notes gallery of tiles (grid or list) with its own shortcut (⌘O), sorting and pinning
 - [x] Search over all notes, from the gallery
 - [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
 - [x] Find inside a note (⌘F) with every match highlighted
@@ -103,10 +103,10 @@ scripts/run.sh
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
 - **Show the sheet:** press **⌥Space**, or choose *Show or Hide Leaf* from the menu bar icon. Settings decide whether it opens where you left off, the last note, all notes, a new note or search.
-- **New note:** press **⌃⌥N** from anywhere, or **⌘N** in the sheet.
-- **All notes:** press **⌃⌥G** from anywhere, or **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
+- **New note:** press **⌘N** in the sheet.
+- **All notes:** press **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
-- **All shortcuts:** press **⌘/** in the sheet, and change them there.
+- **All shortcuts:** press **⌘/** in the sheet, and change them there. Leaf takes only ⌥Space in every app; New note, All notes, Today's note and the clipboard captures can work everywhere too once you record a shortcut for them.
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
 - **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.

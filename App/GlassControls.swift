@@ -1012,8 +1012,7 @@ struct DropdownMenus: PreferenceKey {
 }
 
 extension View {
-    /// Draws the menus of the dropdowns inside this view over all of it, each under its button, its right edge
-    /// lined up with the button's.
+    /// Draws the menus of the dropdowns inside this view over all of it, each centred under its button.
     func dropdownMenus() -> some View {
         overlayPreferenceValue(DropdownMenus.self, alignment: .topLeading) { menus in
             GeometryReader { proxy in
@@ -1021,7 +1020,7 @@ extension View {
                     let button = proxy[menus[index].button]
                     menus[index].content
                         .fixedSize()
-                        .frame(width: button.maxX, alignment: .topTrailing)
+                        .frame(width: button.midX * 2, alignment: .top)
                         .offset(y: button.minY + 36)
                 }
             }

@@ -839,7 +839,10 @@ struct GalleryView: View {
             case .archive:
                 ("archivebox.fill", [.orange, .brown], "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
-                ("trash.fill", [.gray, .secondary], "The trash is empty", "Deleted notes wait here for 30 days.")
+                (
+                    "trash.fill", Accent.shared.choice.colors, "The trash is empty",
+                    "Deleted notes wait here for 30 days."
+                )
             }
         return VStack(spacing: 8) {
             IconTile(systemImage: icon, colors: colors, size: 44)

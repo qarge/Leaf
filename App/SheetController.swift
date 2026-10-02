@@ -125,7 +125,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
-    /// Settings were opened over a note, so Back goes to the gallery the way ⌃⌥G does.
+    /// Settings were opened over a note, so Back goes to the gallery the way ⌘O does.
     private var settingsLeftNote = false
     private var shortcutsFromSettings = false
     private var outsideClickMonitor: Any?

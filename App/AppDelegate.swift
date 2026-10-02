@@ -11,27 +11,30 @@ import SwiftUI
 import os
 
 extension KeyboardShortcuts.Name {
-    // Global shortcuts work from any app.
+    // Global shortcuts work from any app, so each one is taken from every other app. Leaf takes only the main one;
+    // the rest wait for whoever records them (the owner's decision of 2026-10-02). What is used with the sheet in
+    // front is an in-sheet shortcut instead.
 
     /// ⌥Space is free on most Macs: Spotlight has ⌘Space, input sources ⌃Space. It gives up typing a non-breaking
     /// space with ⌥Space, which few people use.
     static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.option]))
-    /// ⌃⌥N rather than ⌃N: ⌃N moves down a line in every macOS text field, and a global shortcut would take it away.
-    static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
-    static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
+    static let newNote = Self("newNote")
+    static let gallery = Self("gallery")
     /// Today's note, `2026-09-30`, started from the daily template.
-    static let todaysNote = Self("todaysNote", initial: .init(.d, modifiers: [.control, .option]))
+    static let todaysNote = Self("todaysNote")
     /// A new note holding the clipboard.
-    static let newNoteFromClipboard = Self("newNoteFromClipboard", initial: .init(.v, modifiers: [.control, .option]))
+    static let newNoteFromClipboard = Self("newNoteFromClipboard")
     /// The clipboard added to the end of the Inbox note, under the date.
-    static let appendToInbox = Self("appendToInbox", initial: .init(.i, modifiers: [.control, .option]))
-    /// Fills the screen's working area, and restores the previous size on the next press.
-    static let maximizeSheet = Self("maximizeSheet", initial: .init(.m, modifiers: [.control, .option]))
+    static let appendToInbox = Self("appendToInbox")
 
     // Shortcuts inside the sheet: key equivalents of menu items, changeable too. They never become global, because
     // KeyboardShortcuts only registers names that have handlers.
 
     static let sheetNewNote = Self("sheetNewNote", initial: .init(.n, modifiers: [.command]))
+    static let sheetTodaysNote = Self("sheetTodaysNote", initial: .init(.d, modifiers: [.command]))
+    /// Fills the screen's working area, and restores the previous size on the next press: ⌃⌘F, the keys Mac apps
+    /// give full screen, which the sheet does not have. Global with ⌃⌥M until 2026-10-02, under the same name.
+    static let maximizeSheet = Self("maximizeSheet", initial: .init(.f, modifiers: [.control, .command]))
     static let sheetGallery = Self("sheetGallery", initial: .init(.o, modifiers: [.command]))
     static let sheetSearch = Self("sheetSearch", initial: .init(.p, modifiers: [.command]))
     static let sheetFind = Self("sheetFind", initial: .init(.f, modifiers: [.command]))
@@ -64,13 +67,13 @@ extension KeyboardShortcuts.Name {
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
         (.todaysNote, "Today's note"), (.newNoteFromClipboard, "New note from the clipboard"),
         (.appendToInbox, "Add the clipboard to the Inbox"),
-        (.maximizeSheet, "Maximize the sheet"),
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
-        (.sheetNewNote, "New note"), (.sheetGallery, "All notes"), (.sheetSearch, "Search notes"),
+        (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
+        (.sheetSearch, "Search notes"),
         (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
         (.sheetArchive, "Move the note to the archive"), (.openInWindow, "Open the note in its own window"),
-        (.sheetOutline, "Outline of headings"),
+        (.sheetOutline, "Outline of headings"), (.maximizeSheet, "Maximize the sheet"),
         (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
     ]
@@ -84,6 +87,23 @@ extension KeyboardShortcuts.Name {
         (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with formatting"),
         (.copyCodeBlock, "Copy the code block"),
     ]
+
+    /// Until 2026-10-02 Leaf took seven shortcuts in every app. A Mac that ran it keeps what it stored, since
+    /// KeyboardShortcuts never revisits a stored default, so the old defaults go once; a shortcut someone recorded
+    /// stays. Testing runs leave them alone: they share the installed Leaf's defaults.
+    static func dropOldGlobalDefaults() {
+        let standard = UserDefaults.standard
+        guard !Preferences.isTestingRun, !standard.bool(forKey: Preferences.oldGlobalShortcutsDropped) else { return }
+        standard.set(true, forKey: Preferences.oldGlobalShortcutsDropped)
+        let old: [(Self, KeyboardShortcuts.Key)] = [
+            (.newNote, .n), (.gallery, .g), (.todaysNote, .d), (.newNoteFromClipboard, .v), (.appendToInbox, .i),
+            (.maximizeSheet, .m),
+        ]
+        for (name, key) in old
+        where KeyboardShortcuts.getShortcut(for: name) == .init(key, modifiers: [.control, .option]) {
+            KeyboardShortcuts.reset(name)
+        }
+    }
 
     /// The shortcut as text, "⌥Space", or a dash when there is none.
     var label: String { KeyboardShortcuts.getShortcut(for: self)?.description ?? "—" }
@@ -147,6 +167,9 @@ enum Preferences {
     static let welcomeShown = "welcomeShown"
     static let gallerySortOrder = "gallerySortOrder"  // the same keys as before: no migration needed
     static let galleryLayout = "galleryLayout"
+    /// Set once the shortcuts Leaf no longer takes in every app are gone (`dropOldGlobalDefaults`), in the domain
+    /// they are kept in.
+    static let oldGlobalShortcutsDropped = "oldGlobalShortcutsDropped"
     static let defaultsMigrated = "defaultsMigrated"
     static let theme = "theme"
     /// How much of what is behind the sheet shows through, 0…1.
@@ -322,6 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.migrateFromPlaceholderBundleID()
+        KeyboardShortcuts.Name.dropOldGlobalDefaults()
         Preferences.resetTestingSettingsIfAsked()
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
@@ -338,7 +362,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The Services menu entries of Config/Info.plist land here.
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
-        KeyboardShortcuts.onKeyDown(for: .maximizeSheet) { [weak self] in self?.sheet.toggleMaximize() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -475,6 +498,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleTypewriterMode() {
         let key = Preferences.typewriterMode
         Preferences.store.set(!Preferences.store.bool(forKey: key), forKey: key)
+    }
+
+    @objc private func toggleMaximize() {
+        sheet.toggleMaximize()
     }
 
     @objc private func openTodaysNote() {
@@ -707,6 +734,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(
             String(localized: "Show Markdown Source"), "chevron.left.forwardslash.chevron.right",
             #selector(MarkdownTextView.toggleMarkdownSource(_:)), .sheetSource, to: viewMenu, viaResponder: true)
+        add(
+            String(localized: "Maximize the Sheet"), "arrow.up.left.and.arrow.down.right", #selector(toggleMaximize),
+            .maximizeSheet, to: viewMenu)
         viewMenu.addItem(.separator())
         add(String(localized: "Back"), "chevron.backward", #selector(goBack), .historyBack, to: viewMenu)
         add(String(localized: "Forward"), "chevron.forward", #selector(goForward), .historyForward, to: viewMenu)
@@ -732,7 +762,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             String(localized: "Open Note in Its Own Window"), "macwindow.badge.plus", #selector(openInWindow),
             .openInWindow, to: fileMenu)
         fileMenu.addItem(.separator())
-        add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .todaysNote, to: fileMenu)
+        add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
         add(
             String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
             .newNoteFromClipboard, to: fileMenu)

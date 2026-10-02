@@ -107,13 +107,16 @@ struct WelcomeView: View {
                 }
             }
         case .shortcuts:
-            heading("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.") {
+            heading(
+                "Shortcuts that work everywhere",
+                "Leaf takes only the one that shows it. Record these too if you want them; all of them live in Settings."
+            ) {
                 IconTile(systemImage: "command", colors: [.purple, .indigo], size: 64)
             } content: {
                 glassCard {
                     shortcutRow("New note", .newNote)
                     shortcutRow("All notes", .gallery)
-                    shortcutRow("Maximize the sheet", .maximizeSheet)
+                    shortcutRow("Today's note", .todaysNote)
                 }
             }
         case .look:

@@ -1716,16 +1716,6 @@
         }
       }
     },
-    "Keep them, or record your own. They also live in Settings.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оставьте их или запишите свои. Они также есть в настройках."
-          }
-        }
-      }
-    },
     "Keeps the line you are writing in the middle of the sheet.": {
       "localizations": {
         "ru": {
@@ -2066,6 +2056,16 @@
         }
       }
     },
+    "Leaf takes only the one that shows it. Record these too if you want them; all of them live in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf занимает только то, что показывает лист. Запишите и эти, если они вам нужны; все сочетания есть в настройках."
+          }
+        }
+      }
+    },
     "Left": {
       "localizations": {
         "ru": {
@@ -2172,6 +2172,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файлы Markdown или текст, например экспорт из Bear или Obsidian. Они копируются как есть."
+          }
+        }
+      }
+    },
+    "Maximize the Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Развернуть лист"
           }
         }
       }

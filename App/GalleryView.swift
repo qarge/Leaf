@@ -541,7 +541,8 @@ struct GalleryView: View {
                             .init(value: .created, label: "Date Created", systemImage: "calendar"),
                             .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
                         ],
-                        selection: $model.sortOrder
+                        // The notes glide to their new places, as when the filter changes.
+                        selection: $model.sortOrder.animation(.spring(duration: 0.4, bounce: 0.15))
                     ) { openMenu = nil }
                 case .source:
                     PlacesMenu(model: model, minWidth: anchor.width) {

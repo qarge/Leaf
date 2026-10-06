@@ -89,7 +89,11 @@ final class GalleryModel {
         didSet { resort() }
     }
     var searchFocusRequest = 0
+    /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
     var selection: URL?
+    /// Whether the selection shows its outline: only once it was chosen on purpose, with the arrows or a right-click
+    /// (two-finger tap). The note merely opened last has none (the owner's request of 2026-10-06).
+    var selectionShown = false
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
     {
@@ -103,8 +107,11 @@ final class GalleryModel {
     }
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
     var columns = 1
-    /// Bumped each time the gallery is shown, so the view takes keyboard focus again.
-    var focusRequest = 0
+    /// Bumped each time the gallery is shown, so the view takes keyboard focus again; the outline waits for a new
+    /// choice.
+    var focusRequest = 0 {
+        didSet { selectionShown = false }
+    }
 
     @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
@@ -174,13 +181,20 @@ final class GalleryModel {
     func update(_ notes: [NoteSummary], selecting preferred: URL? = nil) {
         self.notes = notes
         let items = selectable
+        let previous = selection
         let wanted = preferred ?? selection
         selection = items.contains { $0 == wanted } ? wanted : items.first
+        if selection != previous { selectionShown = false }
     }
 
+    /// The first press only shows where the selection is; the next ones move it.
     func moveSelection(by step: Int) {
         let items = selectable
         guard !items.isEmpty else { return }
+        guard selectionShown else {
+            selectionShown = true
+            return
+        }
         let index = items.firstIndex { $0 == selection } ?? 0
         selection = items[min(max(index + step, 0), items.count - 1)]
     }
@@ -339,7 +353,10 @@ struct GalleryView: View {
             model.stackChoice = nil
         }
         .onKeyPress(keys: [.delete], phases: .down) { press in
-            guard !isCardOpen, !isMenuOpen, press.modifiers.contains(.command) else { return .ignored }
+            // Only a selection that shows: an unseen one would send the note opened last to the trash.
+            guard !isCardOpen, !isMenuOpen, model.selectionShown, press.modifiers.contains(.command) else {
+                return .ignored
+            }
             if let stack = model.selectedStack {
                 model.confirmation = .deleteStack(stack.stack)
                 return .handled
@@ -707,9 +724,10 @@ struct GalleryView: View {
     /// into their new places.
     private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: 0.85)) }
 
-    /// The chosen note's or stack's outline, in the accent picked in Settings; nil for every other one.
+    /// The chosen note's or stack's outline, in the accent picked in Settings, once it was chosen on purpose; nil for
+    /// every other one.
     private func outline(_ url: URL) -> LinearGradient? {
-        url == model.selection ? Look.brand : nil
+        url == model.selection && model.selectionShown ? Look.brand : nil
     }
 
     /// The words to highlight in the notes, if the gallery is being searched.
@@ -747,6 +765,7 @@ struct GalleryView: View {
         guard let view = anchor.view else { return }
         openMenu = nil
         model.selection = url
+        model.selectionShown = true
         itemMenu = ItemMenu(
             items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
             room: view.bounds.size)

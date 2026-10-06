@@ -208,4 +208,70 @@ import Testing
             })
         #expect(midLine == "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef", "and ends it (audit ED-14)")
     }
+
+    static func table(_ action: TableAction) -> EditCommandsTests.Command {
+        { EditCommands.table(action, text: $0, document: $1, selection: $2) }
+    }
+
+    @Test func rowsAreAddedAboveAndBelowAndRemoved() {
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.table(.rowAbove))
+                == "| a | b |\n| --- | --- |\n|  | ‸ |\n| 1 | 2 |", "the caret stays in its column")
+        #expect(
+            EditCommandsTests.run("| a‸ | b |\n| --- | --- |\n| 1 | 2 |", Self.table(.rowBelow))
+                == "| a | b |\n| --- | --- |\n| ‸ |  |\n| 1 | 2 |", "below the header is above the first row")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |", Self.table(.rowBelow))
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ |  |")
+        #expect(
+            EditCommandsTests.run("| a‸ | b |\n| --- | --- |", Self.table(.rowAbove)) == nil, "nothing above the header"
+        )
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |\n| 3 | 4 |", Self.table(.deleteRow))
+                == "| a | b |\n| --- | --- |\n| ‸3 | 4 |")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.table(.deleteRow))
+                == "| a | ‸b |\n| --- | --- |", "the last row gone, the caret goes up")
+        #expect(EditCommandsTests.run("| a‸ | b |\n| --- | --- |", Self.table(.deleteRow)) == nil, "the header stays")
+    }
+
+    @Test func columnsAreAddedOnEitherSideAndRemoved() {
+        #expect(
+            EditCommandsTests.run("| a‸ | b |\n| --- | --- |\n| 1 | 2 |", Self.table(.columnAfter))
+                == "| a | ‸ | b |\n| --- | --- | --- |\n| 1 |  | 2 |")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | ‸2 |", Self.table(.columnBefore))
+                == "| a |  | b |\n| --- | --- | --- |\n| 1 | ‸ | 2 |")
+        #expect(
+            EditCommandsTests.run("| a | b‸ | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |", Self.table(.deleteColumn))
+                == "| a | ‸c |\n| --- | --- |\n| 1 | 3 |")
+        #expect(EditCommandsTests.run("| a‸ |\n| --- |", Self.table(.deleteColumn)) == nil, "the last column stays")
+        #expect(
+            EditCommandsTests.run("| a\\|b‸ | c |\n| --- | --- |", Self.table(.columnAfter))
+                == "| a\\|b | ‸ | c |\n| --- | --- | --- |", "an escaped pipe is text")
+        // Without pipes at its ends, a row gets them: an empty first or last cell would not be a cell otherwise.
+        let bare = EditCommandsTests.run("a | b\n--- | ---\n1‸ | 2", Self.table(.columnBefore)) ?? ""
+        #expect(bare == "|  |a | b|\n| --- |--- | ---|\n| ‸ |1 | 2|")
+        let parsed = MarkdownDocument(bare.replacingOccurrences(of: "‸", with: ""))
+        #expect(
+            (0..<3).allSatisfy {
+                if case .table(let info) = parsed.line(at: $0).info.block { info.columns == 3 } else { false }
+            })
+    }
+
+    @Test func aColumnIsLinedUpAndATableDeleted() {
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.table(.align(.center)))
+                == "| a | b |\n| --- | :---: |\n| 1 | 2‸ |", "the caret stays where it was")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| :--- | --- |\n| 1‸ | 2 |", Self.table(.align(.none)))
+                == "| a | b |\n| --- | --- |\n| 1‸ | 2 |")
+        #expect(
+            EditCommandsTests.run("before\n| a | b |\n| --- | --- |\n| 1‸ | 2 |\nafter", Self.table(.deleteTable))
+                == "before\n‸after")
+        #expect(
+            EditCommandsTests.run("before\n| a‸ |\n| --- |", Self.table(.deleteTable)) == "before‸",
+            "at the end of the text, the line break before it goes")
+        #expect(EditCommandsTests.run("plain‸", Self.table(.rowBelow)) == nil, "outside a table")
+    }
 }

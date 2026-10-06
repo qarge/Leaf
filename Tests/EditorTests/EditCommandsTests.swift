@@ -159,4 +159,14 @@ import Testing
         #expect(Self.run("«https://example.com»", Self.link) == "[‸](https://example.com)")
         #expect(Self.run("‸", Self.link) == "[](‸)")
     }
+
+    @Test func aPictureGetsItsWidthWritten() {
+        let width: (Int) -> Command = { width in
+            { EditCommands.imageWidth(width, inLineAt: 0, text: $0, document: $1, selection: $2) }
+        }
+        #expect(Self.run("![cat](cat.png)‸", width(300)) == "![cat|300](cat.png)‸")
+        #expect(Self.run("![cat|300](c‸at.png)", width(48)) == "![cat|48](c‸at.png)", "in place of the old width")
+        #expect(Self.run("![c‸at|300x200](cat.png)", width(120)) == "![c‸at|120](cat.png)")
+        #expect(Self.run("no picture‸", width(10)) == nil)
+    }
 }

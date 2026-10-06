@@ -11,6 +11,24 @@ struct TextEdit: Equatable {
     var selection: NSRange
 }
 
+/// What the table menu does to the table the caret is in.
+public enum TableAction: Hashable, Sendable {
+    case rowAbove
+    case rowBelow
+    case columnBefore
+    case columnAfter
+    case align(TableAlignment)
+    case deleteRow
+    case deleteColumn
+    case deleteTable
+
+    /// Every action, in the order of the menus; a menu item's tag is its place here.
+    public static let all: [TableAction] = [
+        .rowAbove, .rowBelow, .columnBefore, .columnAfter, .align(.none), .align(.center), .align(.right),
+        .deleteRow, .deleteColumn, .deleteTable,
+    ]
+}
+
 /// Markdown-aware editing commands, as pure functions of the text, its parse and the selection.
 /// A `nil` result means "not applicable here": the text view does its default thing.
 enum EditCommands {
@@ -298,6 +316,157 @@ enum EditCommands {
         return appendingRow(after: last, columns: info.columns, of: document)
     }
 
+    /// A change of the table at the caret, as one edit of the whole table. The lines it has no reason to touch keep
+    /// every character; a column added or removed gives each line a pipe at both ends. `nil` outside a table, and
+    /// where the action cannot apply: there is no row above the header, and a table keeps its header and one column.
+    static func table(_ action: TableAction, text: NSString, document: MarkdownDocument, selection: NSRange)
+        -> TextEdit?
+    {
+        let index = document.lineIndex(containing: selection.location)
+        guard case .table(let info) = document.line(at: index).info.block else { return nil }
+        var first = index
+        while first > 0, isTable(document.line(at: first - 1)) { first -= 1 }
+        let last = lastLine(ofTableAt: index, in: document)
+        let start = document.line(at: first).range.location
+        let range = NSRange(location: start, length: NSMaxRange(document.line(at: last).range) - start)
+        var rows = (first...last).map { text.substring(with: document.line(at: $0).range) }
+        let row = index - first  // 0 is the header, 1 the delimiter row
+        let caretOffset = selection.location - document.line(at: index).range.location
+        let column = min(TableLine(rows[row]).cellIndex(at: caretOffset), info.columns - 1)
+        let indentation = TableLine(rows[0]).indentation
+        let blankRow = indentation + "|" + Array(repeating: "  ", count: info.columns).joined(separator: "|") + "|"
+        var target = (row: row, column: column)
+        switch action {
+        case .rowAbove:
+            guard row >= 2 else { return nil }
+            rows.insert(blankRow, at: row)
+        case .rowBelow:
+            target.row = max(row, 1) + 1
+            rows.insert(blankRow, at: target.row)
+        case .deleteRow:
+            guard row >= 2 else { return nil }
+            rows.remove(at: row)
+            if row == rows.count { target.row = row == 2 ? 0 : row - 1 }  // the last row went: the one above it
+        case .columnBefore, .columnAfter:
+            target = (row == 1 ? 0 : row, action == .columnAfter ? column + 1 : column)
+            rows = rows.indices.map { TableLine(rows[$0]).inserting($0 == 1 ? " --- " : "  ", at: target.column) }
+        case .deleteColumn:
+            guard info.columns > 1 else { return nil }
+            rows = rows.map { TableLine($0).removing(at: column) }
+            target = (row == 1 ? 0 : row, min(column, info.columns - 2))
+        case .align(let alignment):
+            rows[1] = TableLine(rows[1]).replacing(at: column, with: " \(delimiter(alignment)) ")
+        case .deleteTable:
+            // The line break after the table goes with it, or the one before it at the end of the text.
+            var removed = range
+            if NSMaxRange(removed) < text.length {
+                removed.length += 1
+            } else if removed.location > 0 {
+                removed = NSRange(location: removed.location - 1, length: removed.length + 1)
+            }
+            return TextEdit(range: removed, replacement: "", selection: NSRange(location: removed.location, length: 0))
+        }
+        let replacement = rows.joined(separator: "\n")
+        let rowStart = rows[..<target.row].reduce(start) { $0 + ($1 as NSString).length + 1 }
+        let caret: Int
+        if case .align = action {
+            // Only the delimiter row changed: the caret stays in its cell, unless it was in that row.
+            caret = rowStart + (row == 1 ? TableLine(rows[1]).contentStart(of: column) : caretOffset)
+        } else {
+            caret = rowStart + TableLine(rows[target.row]).contentStart(of: target.column)
+        }
+        return TextEdit(range: range, replacement: replacement, selection: NSRange(location: caret, length: 0))
+    }
+
+    /// The column of the cell the caret is in, when it is in a table.
+    static func tableColumn(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
+        let line = document.line(at: document.lineIndex(containing: selection.location))
+        guard case .table(let info) = line.info.block else { return nil }
+        let offset = selection.location - line.range.location
+        return min(TableLine(text.substring(with: line.range)).cellIndex(at: offset), info.columns - 1)
+    }
+
+    /// A delimiter row's cell for a column lined up this way.
+    private static func delimiter(_ alignment: TableAlignment) -> String {
+        switch alignment {
+        case .none: "---"
+        case .left: ":---"
+        case .center: ":---:"
+        case .right: "---:"
+        }
+    }
+
+    /// A table line split at its pipes: the spaces before it and every cell as written, spaces and all. An escaped
+    /// pipe (`\|`) stays in its cell, as the parser reads it. Written back, the line has a pipe at both ends, so a
+    /// cell added first or last, empty, is still a cell.
+    private struct TableLine {
+        var indentation = ""
+        var cells: [String] = []
+        /// Where each cell starts in the line as it was read.
+        private var starts: [Int] = []
+
+        init(_ line: String) {
+            let units = Array(line.utf16)
+            func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
+            var i = 0
+            while i < units.count, units[i] == 0x20 || units[i] == 0x09 { i += 1 }
+            indentation = text(0..<i)
+            if i < units.count, units[i] == 0x7C { i += 1 }
+            var start = i
+            var escaped = false
+            while i < units.count {
+                if escaped {
+                    escaped = false
+                } else if units[i] == 0x5C {
+                    escaped = true
+                } else if units[i] == 0x7C {
+                    cells.append(text(start..<i))
+                    starts.append(start)
+                    start = i + 1
+                }
+                i += 1
+            }
+            let rest = text(start..<units.count)
+            if !rest.allSatisfy({ $0 == " " || $0 == "\t" }) || cells.isEmpty {
+                cells.append(rest)
+                starts.append(start)
+            }
+        }
+
+        var text: String { indentation + "|" + cells.joined(separator: "|") + "|" }
+
+        /// The cell a position in the line falls in: the last one starting at or before it.
+        func cellIndex(at offset: Int) -> Int {
+            starts.lastIndex { $0 <= offset } ?? 0
+        }
+
+        /// Where the caret goes in a cell: before its text, or after the first space of an empty one.
+        func contentStart(of index: Int) -> Int {
+            guard index < cells.count else { return (text as NSString).length - 1 }
+            let cell = cells[index]
+            let spaces = cell.utf16.prefix { $0 == 0x20 || $0 == 0x09 }.count
+            return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
+        }
+
+        func inserting(_ cell: String, at index: Int) -> String {
+            var line = self
+            line.cells.insert(cell, at: min(index, cells.count))
+            return line.text
+        }
+
+        func removing(at index: Int) -> String {
+            var line = self
+            if index < cells.count { line.cells.remove(at: index) }
+            return line.text
+        }
+
+        func replacing(at index: Int, with cell: String) -> String {
+            var line = self
+            if index < cells.count { line.cells[index] = cell }
+            return line.text
+        }
+    }
+
     /// The next line of the table that holds cells, stepping over the delimiter row.
     private static func rowIndex(after index: Int, in document: MarkdownDocument) -> Int? {
         var next = index + 1
@@ -354,6 +523,30 @@ enum EditCommands {
         return TextEdit(
             range: NSRange(location: end, length: 0), replacement: row,
             selection: NSRange(location: end + 3, length: 0))
+    }
+
+    // MARK: Pictures
+
+    /// The width of the picture on a line written into its markup, `![alt|300](file)`, in place of the one it had.
+    /// The selection keeps its place in the text around it.
+    static func imageWidth(
+        _ width: Int, inLineAt index: Int, text: NSString, document: MarkdownDocument, selection: NSRange
+    ) -> TextEdit? {
+        let line = document.line(at: index)
+        let spans = document.spans(inLineAt: index)
+        guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }) else { return nil }
+        var size = NSRange(location: line.range.location + NSMaxRange(image.range), length: 0)
+        if case .image(_, .some) = image.kind,
+            let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(image.range) })
+        {
+            size.length = old.range.length
+        }
+        let replacement = "|\(width)"
+        let delta = (replacement as NSString).length - size.length
+        func moved(_ location: Int) -> Int { location >= NSMaxRange(size) ? location + delta : location }
+        let end = moved(NSMaxRange(selection))
+        let start = moved(selection.location)
+        return TextEdit(range: size, replacement: replacement, selection: NSRange(location: start, length: end - start))
     }
 
     // MARK: Tags and wiki links

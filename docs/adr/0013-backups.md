@@ -1,17 +1,26 @@
 # ADR-0013: Backups into a folder the owner chooses, and a restore that loses nothing
 
-**Status:** Accepted, 2026-09-29. The owner chose the folder and the restore behaviour.
+**Status:** Accepted, 2026-09-29. The owner chose the folder and the restore behaviour. Revised 2026-10-06: Leaf
+has a folder of its own in Application Support, and daily backups are off until switched on.
 
 ## Context
 The notes are plain files, often in a synced folder. Sync spreads a deletion or a bad edit to every Mac, and the
 trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for backup and restore.
 
 ## Decision
-- **Where.** A folder the owner chooses in Settings (`backupFolderPath`): another disk, another cloud, or a local
-  folder. There are no backups until a folder is chosen. A folder inside the notes folder or the archive is refused,
-  because it would copy backups into backups and sync them.
-- **When.** Once a day, whenever Leaf runs and the newest backup is older than a day, and on "Back Up Now". Before a
-  backup the note being written is saved. The 30 newest backups are kept; older ones are deleted.
+- **Where** (revised 2026-10-06). `~/Library/Application Support/Leaf/Backups` unless another folder is chosen in
+  Settings (`backupFolderPath`), such as an external disk. Backups are data Leaf makes and manages, not documents the
+  owner writes, and Apple's guidance puts such data in Application Support rather than Documents; Scrivener keeps
+  its automatic backups there by default, and Obsidian keeps its file-recovery snapshots in its own app data, outside
+  the vault. It is local and outside any sync, so iCloud cannot carry a deletion into the backups or fill its storage
+  with them, and Time Machine still copies it. Settings show the folder in Finder, choose another, and go back to
+  Leaf's own. A folder chosen before the change hands its backups over once, by a rename (`Backups.move`), when it is
+  on the same disk and outside iCloud; one on another disk stays chosen, since it was put there to be safe from this
+  one. A folder inside the notes folder or the archive is refused, because it would copy backups into backups and
+  sync them.
+- **When** (revised 2026-10-06). "Back Up Now" always works. Daily backups are a setting, off by default
+  (`dailyBackups`): when on, a backup is made whenever Leaf runs and the newest is older than a day. Before a backup
+  the note being written is saved. The 30 newest backups are kept; older ones are deleted.
 - **What.** One plain folder per backup, `Leaf Backup YYYY-MM-DD HH.mm.ss`, readable in Finder without Leaf:
   - `Notes/`: the notes folder, subfolders included (the archive when it is inside, `attachments/`), without hidden
     files and the trash;
@@ -35,7 +44,8 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
   the Settings card.
 
 ## Rejected
-- **Backups inside Application Support by default:** the owner wanted to pick the place.
+- **Only a folder the owner chooses, nothing until then** (the first decision): the chooser opened in Documents,
+  where app-managed copies do not belong, and backups did not exist until someone went looking for them.
 - **A zip file per backup:** larger (no clones), and nothing can be looked at without unpacking.
 - **A restore that makes the folder exactly like the backup:** it would move notes written since into the trash.
 

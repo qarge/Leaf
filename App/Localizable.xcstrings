@@ -582,6 +582,16 @@
         }
       }
     },
+    "Back up every day": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия каждый день"
+          }
+        }
+      }
+    },
     "Backup folder": {
       "localizations": {
         "ru": {
@@ -818,6 +828,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать…"
+          }
+        }
+      }
+    },
+    "Chosen by you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрана вами."
           }
         }
       }
@@ -2106,6 +2126,16 @@
         }
       }
     },
+    "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить копии отдельно."
+          }
+        }
+      }
+    },
     "Left": {
       "localizations": {
         "ru": {
@@ -2476,6 +2506,16 @@
         }
       }
     },
+    "None yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет."
+          }
+        }
+      }
+    },
     "None yet. The first one is made in a moment.": {
       "localizations": {
         "ru": {
@@ -2492,16 +2532,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обычный"
-          }
-        }
-      }
-    },
-    "Not chosen": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не выбрана"
           }
         }
       }
@@ -3974,6 +4004,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без названия"
+          }
+        }
+      }
+    },
+    "Use Leaf's Own Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать папку Leaf"
           }
         }
       }

@@ -41,6 +41,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.typewriterMode, store: Preferences.store) private var typewriterMode = false
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
+    @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -231,6 +232,12 @@ struct SettingsView: View {
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
+        // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in
+            fontChooser = nil
+            backups.isListOpen = false
+            backups.confirming = nil
+        }
     }
 
     // MARK: Templates
@@ -292,41 +299,59 @@ struct SettingsView: View {
     private var backupCard: some View {
         card("Backups", icon: "clock.arrow.circlepath", colors: [.green, .teal]) {
             row(
-                "Backup folder",
+                "Back up every day",
                 detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
             ) {
-                HStack(spacing: 8) {
-                    Text(
-                        backups.folderPath.isEmpty
-                            ? String(localized: "Not chosen")
-                            : (backups.folderPath as NSString).abbreviatingWithTildeInPath
-                    )
-                    .foregroundStyle(Look.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 170, alignment: .trailing)
-                    .help(backups.folderPath)
+                SoftToggle(isOn: $dailyBackups, label: "Back up every day")
+                    .onChange(of: dailyBackups) { _, on in if on { backups.backUpIfDue() } }
+                    .accessibilityIdentifier("dailyBackupsSwitch")
+            }
+            row(
+                "Backup folder",
+                detail: backups.folderPath.isEmpty
+                    ? "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
+                    : "Chosen by you."
+            ) {
+                HStack(spacing: 6) {
+                    Text((backups.folder.path as NSString).abbreviatingWithTildeInPath)
+                        .foregroundStyle(Look.muted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 150, alignment: .trailing)
+                        .help(backups.folder.path)
+                    GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+                        backups.revealFolder()
+                    }
+                    .accessibilityIdentifier("showBackupFolderButton")
+                    if !backups.folderPath.isEmpty {
+                        GlassIconButton(
+                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder", size: 26,
+                            bordered: false
+                        ) {
+                            backups.message = nil
+                            backups.folderPath = ""
+                        }
+                        .accessibilityIdentifier("defaultBackupFolderButton")
+                    }
                     GlassTextButton(title: "Choose…", action: chooseBackupFolder)
                         .accessibilityIdentifier("chooseBackupFolderButton")
                 }
             }
-            if backups.folder != nil {
-                row("Last backup", detail: lastBackupDetail) {
-                    HStack(spacing: 8) {
-                        if backups.isWorking { ProgressView().controlSize(.small) }
-                        GlassTextButton(title: "Back Up Now", action: backups.backUpNow)
-                            .disabled(backups.isWorking)
-                            .accessibilityIdentifier("backUpNowButton")
-                    }
+            row("Last backup", detail: lastBackupDetail) {
+                HStack(spacing: 8) {
+                    if backups.isWorking { ProgressView().controlSize(.small) }
+                    GlassTextButton(title: "Back Up Now", action: backups.backUpNow)
+                        .disabled(backups.isWorking)
+                        .accessibilityIdentifier("backUpNowButton")
                 }
-                row(
-                    "Restore",
-                    detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
-                ) {
-                    GlassTextButton(title: "Restore…") { backups.isListOpen = true }
-                        .disabled(backups.isWorking || backups.backups.isEmpty)
-                        .accessibilityIdentifier("openRestoreButton")
-                }
+            }
+            row(
+                "Restore",
+                detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
+            ) {
+                GlassTextButton(title: "Restore…") { backups.isListOpen = true }
+                    .disabled(backups.isWorking || backups.backups.isEmpty)
+                    .accessibilityIdentifier("openRestoreButton")
             }
             if let message = backups.message {
                 Text(verbatim: message)
@@ -340,14 +365,17 @@ struct SettingsView: View {
     }
 
     private var lastBackupDetail: LocalizedStringKey {
-        guard let last = backups.backups.first else { return "None yet. The first one is made in a moment." }
+        guard let last = backups.backups.first else {
+            return dailyBackups ? "None yet. The first one is made in a moment." : "None yet."
+        }
         let when = last.created.formatted(.relative(presentation: .named))
         return LocalizedStringKey("\(when) · \(BackupModel.notes(last.noteCount))")  // already in the reader's language
     }
 
     private func chooseBackupFolder() {
-        let current = backups.folderPath.isEmpty ? URL.documentsDirectory.path : backups.folderPath
-        guard let url = chooseFolder(String(localized: "Choose a folder for backups of your notes"), from: current)
+        guard
+            let url = chooseFolder(
+                String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
         let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
         if Backups.isInside(url, URL(filePath: notesFolderPath)) || Backups.isInside(url, URL(filePath: archive)) {
@@ -358,7 +386,7 @@ struct SettingsView: View {
         }
         backups.message = nil
         backups.folderPath = url.path
-        backups.backUpIfDue()
+        backups.backUpIfDue()  // only when daily backups are on
     }
 
     /// The four faces every Mac has, then Choose…, which opens the font chooser and, once a family is chosen, shows

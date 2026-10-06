@@ -248,10 +248,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onDeleteStack = { [weak self] stack in Task { await self?.deleteStack(stack) } }
         gallery.onEmptyTrash = { [weak self] in Task { await self?.emptyTrash() } }
         // Opening another app takes the user there, so the sheet steps aside.
-        gallery.onShowInFinder = { [weak self] summary in
-            NSWorkspace.shared.activateFileViewerSelecting([summary.url])
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
-        }
+        gallery.onShowInFinder = { [weak self] summary in self?.showInFinder(summary.url) }
+        backups.onReveal = { [weak self] url in self?.showInFinder(url) }
         find.onQuery = { [weak self] query in self?.runFind(query) }
         find.onToggleReplace = { [weak self] in self?.find.isReplacing.toggle() }
         find.onReplace = { [weak self] in
@@ -272,6 +270,12 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
+    }
+
+    /// Shows a file or a folder in Finder; opening another app takes the user there, so the sheet steps aside.
+    private func showInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
     }
 
     /// The sheet has no title bar of its own, so its views start at the very top of the window.
@@ -853,6 +857,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         tableControls?.close()
         editor.dismissCompletion()
         if !slideOut() { panel.orderOut(nil) }
+        // Menus, bubbles and cards close with it: the sheet comes back with its screen, not with what floated on it.
+        NotificationCenter.default.post(name: .sheetDidHide, object: nil)
         if let outsideClickMonitor {
             NSEvent.removeMonitor(outsideClickMonitor)
             self.outsideClickMonitor = nil
@@ -925,17 +931,18 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// A backup of the notes as they are now, the note being written saved first (ADR-0013).
     private func backUp(_ reason: Backups.Reason) async throws -> Backups.Backup {
-        guard let store, let folder = backups.folder else { throw CocoaError(.fileNoSuchFile) }
+        guard let store else { throw CocoaError(.fileNoSuchFile) }
         await flush()
         return try await Backups.make(
-            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: reason)
+            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: backups.folder, reason: reason)
     }
 
     /// Brings notes back from `backup` without losing anything (ADR-0013). The note being written is saved first,
     /// and a restore never starts over text that could not be saved; the notes as they are now are backed up; then
     /// the notes folder is opened again, so the note in view reads its file anew instead of one moved to the trash.
     private func restore(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
-        guard let store, let folder = backups.folder else { throw CocoaError(.fileNoSuchFile) }
+        guard let store else { throw CocoaError(.fileNoSuchFile) }
+        let folder = backups.folder
         await flush(renaming: true)
         guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }
         try await Backups.make(

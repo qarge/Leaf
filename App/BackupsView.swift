@@ -9,7 +9,7 @@ import SwiftUI
 /// being written first, and opens the notes folder again after a restore.
 @MainActor @Observable
 final class BackupModel {
-    /// The chosen folder; there are no backups until there is one.
+    /// A folder chosen in Settings, or empty for Leaf's own.
     var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
             Preferences.store.set(folderPath, forKey: Preferences.backupFolderPath)
@@ -30,16 +30,43 @@ final class BackupModel {
     @ObservationIgnored var onRestore: (Backups.Backup) async throws -> Backups.RestoreReport = { _ in
         throw CocoaError(.featureUnsupported)
     }
+    /// Shows a folder in Finder, and the sheet steps aside as it does for other apps.
+    @ObservationIgnored var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
-    var folder: URL? { folderPath.isEmpty ? nil : URL(filePath: folderPath) }
+    var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
 
-    func reload() {
-        backups = folder.map { Backups.list(in: $0) } ?? []
+    init() {
+        moveToDefaultFolderOnce()
     }
 
-    /// Makes the daily backup when the newest one is a day old or there is none, quietly unless it fails.
+    /// Until 2026-10-06 backups went only into a folder the owner chose, often in Documents. Now Leaf has its own, in
+    /// Application Support: a chosen folder on this disk hands its backups over once (a rename); a folder on another
+    /// disk stays chosen, since it was put there to be safe from this one, and so does one not made yet.
+    private func moveToDefaultFolderOnce() {
+        let store = Preferences.store
+        guard !store.bool(forKey: Preferences.backupsMovedToDefault) else { return }
+        store.set(true, forKey: Preferences.backupsMovedToDefault)
+        guard !folderPath.isEmpty,
+            (try? Backups.move(from: URL(filePath: folderPath), to: Preferences.defaultBackupFolder)) == true
+        else { return }
+        folderPath = ""
+        store.set("", forKey: Preferences.backupFolderPath)  // didSet does not run in init
+    }
+
+    func reload() {
+        backups = Backups.list(in: folder)
+    }
+
+    /// Shows the folder in Finder, made first when no backup has been written there yet.
+    func revealFolder() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        onReveal(folder)
+    }
+
+    /// Makes the daily backup, when it is on and the newest one is a day old or there is none, quietly unless it
+    /// fails.
     func backUpIfDue(now: Date = Date()) {
-        guard folder != nil, !isWorking else { return }
+        guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking else { return }
         reload()
         if let last = backups.first, now.timeIntervalSince(last.created) < 86_400 { return }
         isWorking = true
@@ -115,7 +142,7 @@ final class BackupModel {
 /// The note being written could not be saved, so a restore does not start: it could write over that text.
 struct NotSavedFirst: Error {}
 
-/// The backups in the chosen folder, newest first, in a card over Settings: restore one, or show it in Finder.
+/// The backups in the backup folder, newest first, in a card over Settings: restore one, or show it in Finder.
 struct BackupList: View {
     @Bindable var model: BackupModel
 
@@ -174,7 +201,7 @@ struct BackupList: View {
             }
             Spacer(minLength: 8)
             GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
-                NSWorkspace.shared.activateFileViewerSelecting([backup.url])
+                model.onReveal(backup.url)
             }
             GlassTextButton(title: "Restore…") { model.confirming = backup }
                 .accessibilityIdentifier("restoreBackupButton")

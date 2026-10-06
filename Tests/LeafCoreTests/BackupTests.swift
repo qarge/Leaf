@@ -145,6 +145,37 @@ import Testing
         #expect(Backups.list(in: backups).count == Backups.kept + 1)
     }
 
+    /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
+    @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
+        try write("# One", to: "One.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        for day in 0..<2 {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+        try Data().write(to: backups.appending(path: ".DS_Store"))
+        let moved = folder.url.appending(path: "Application Support/Leaf/Backups")
+
+        #expect(try Backups.move(from: backups, to: moved))
+
+        #expect(Backups.list(in: moved).count == 2)
+        #expect(!FileManager.default.fileExists(atPath: backups.path), "only Finder's file was left in it")
+        #expect(try !Backups.move(from: backups, to: moved), "nothing is left to move")
+    }
+
+    @Test func aFolderHoldingOtherFilesStaysAfterTheMove() async throws {
+        try write("# One", to: "One.md")
+        try await Backups.make(notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        try write("mine", to: "Notes to self.txt", in: backups)
+        let moved = folder.url.appending(path: "moved")
+
+        #expect(try Backups.move(from: backups, to: moved))
+
+        #expect(Backups.list(in: moved).count == 1)
+        #expect(try readString(backups.appending(path: "Notes to self.txt")) == "mine")
+    }
+
     @Test func insideMeansInsideAndNotAPrefix() {
         let notes = URL(filePath: "/tmp/Notes")
         #expect(Backups.isInside(URL(filePath: "/tmp/Notes/Backups"), notes))

@@ -195,8 +195,20 @@ enum Preferences {
 
     static func template(_ key: String) -> String { store.string(forKey: key) ?? "" }
     static let typewriterMode = "typewriterMode"
-    /// Where backups go (ADR-0013); empty until the owner chooses a folder.
+    /// A folder chosen for backups (ADR-0013); empty for Leaf's own, `defaultBackupFolder`.
     static let backupFolderPath = "backupFolderPath"
+    /// Whether a backup is made every day (off by default since 2026-10-06; Back Up Now always works).
+    static let dailyBackups = "dailyBackups"
+    /// Set once the backups of a folder chosen before 2026-10-06 have moved to `defaultBackupFolder`.
+    static let backupsMovedToDefault = "backupsMovedToDefault"
+
+    /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
+    /// any sync that could carry a deletion into them (ADR-0013). Testing runs keep theirs beside their recovery folder.
+    static var defaultBackupFolder: URL {
+        isTestingRun
+            ? recoveryFolder.deletingLastPathComponent().appending(path: "Backups", directoryHint: .isDirectory)
+            : URL.applicationSupportDirectory.appending(path: "Leaf/Backups", directoryHint: .isDirectory)
+    }
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35

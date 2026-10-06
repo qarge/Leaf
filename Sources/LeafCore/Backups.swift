@@ -118,6 +118,33 @@ public enum Backups {
             .sorted { $0.created > $1.created }
     }
 
+    /// Moves Leaf's backups from `old` into `new`, made if needed, and removes `old` once nothing but Finder's
+    /// `.DS_Store` is left in it. Only a rename on one volume, outside iCloud: a backup on another disk was put there to
+    /// be safe from this one, and moving out of iCloud would have to download it first. A backup whose name is taken
+    /// in `new` stays where it is.
+    /// - Returns: whether the backups moved (false: they stay, and `old` should stay the folder in use).
+    @discardableResult
+    public static func move(from old: URL, to new: URL) throws -> Bool {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: old.path), !isInside(new, old), !isInside(old, new) else { return false }
+        try fileManager.createDirectory(at: new, withIntermediateDirectories: true)
+        guard let volume = volume(old), volume == self.volume(new), !fileManager.isUbiquitousItem(at: old) else {
+            return false
+        }
+        for backup in list(in: old) {
+            let target = new.appending(path: backup.url.lastPathComponent, directoryHint: .isDirectory)
+            guard !fileManager.fileExists(atPath: target.path) else { continue }
+            try fileManager.moveItem(at: backup.url, to: target)
+        }
+        let left = try fileManager.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)
+        if left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) { try? fileManager.removeItem(at: old) }
+        return true
+    }
+
+    private static func volume(_ url: URL) -> NSObject? {
+        (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
+    }
+
     /// Whether `child` is `parent` or lies inside it.
     public static func isInside(_ child: URL, _ parent: URL) -> Bool {
         let child = child.standardizedFileURL.resolvingSymlinksInPath().pathComponents

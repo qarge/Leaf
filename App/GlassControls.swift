@@ -979,6 +979,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
             events.stop()
             isOpen = false
         }
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
     }
 
     private var menuView: some View {
@@ -1035,6 +1036,7 @@ struct InfoMark: View {
             events.stop()
             isOpen = false
         }
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
     }
 
     private var bubbleView: some View {
@@ -1048,6 +1050,11 @@ struct InfoMark: View {
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
             .background(AnchorView(anchor: bubble))
     }
+}
+
+extension Notification.Name {
+    /// The sheet hid: menus, bubbles and cards over its screens close, so it never comes back with one open.
+    static let sheetDidHide = Notification.Name("LeafSheetDidHide")
 }
 
 /// The open dropdowns' menus, handed up to the view that draws them with `dropdownMenus()`.

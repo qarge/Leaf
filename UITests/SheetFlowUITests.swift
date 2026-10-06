@@ -330,7 +330,7 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     func testARestoreBringsTheBackedUpTextBackAndKeepsTheNewer() throws {
         let backups = folder.appending(path: "backups")
-        let app = launchLeaf(arguments: ["-backupFolderPath", backups.path])
+        let app = launchLeaf(arguments: ["-backupFolderPath", backups.path, "-dailyBackups", "YES"])
         let editor = showSheet(in: app)
         editor.typeText("Plan\nfirst version")
         chooseFromStatusMenu("gallery", in: app)
@@ -340,7 +340,7 @@ final class SheetFlowUITests: XCTestCase {
         let settings = app.scrollViews.firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for _ in 0..<10 where !backUp.exists { settings.scroll(byDeltaX: 0, deltaY: -600) }
-        XCTAssertTrue(backUp.waitForExistence(timeout: 5), "the chosen folder turns backups on")
+        XCTAssertTrue(backUp.waitForExistence(timeout: 5))
         let madeBackups = {
             ((try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? [])
                 .filter { $0.hasPrefix("Leaf Backup ") }

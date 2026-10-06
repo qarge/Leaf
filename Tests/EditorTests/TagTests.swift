@@ -297,6 +297,33 @@ import Testing
         #expect(editor.tableAtCaret?.column == 0)
     }
 
+    /// A row emptied in the middle of a table goes, line break and all: left blank, it ended the table there and the
+    /// rows under it became plain text (the owner's report of 2026-10-06). One Undo brings the row back.
+    @Test func emptyingARowInTheMiddleRemovesItAndKeepsTheTableWhole() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let text = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |"
+        let middle = (text as NSString).range(of: "| 3 | 4 |")
+        editor.load(text, selection: middle)
+        editor.textView.delete(nil)
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |")
+        #expect(editor.textView.selectedRange() == NSRange(location: middle.location - 1, length: 0), "after 2")
+        if case .table = editor.document.line(at: 3).info.block {} else { Issue.record("the last row is still a row") }
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == text, "one Undo")
+
+        // Backspace by Backspace from the end of the row: the last one takes the row.
+        editor.load(text, selection: NSRange(location: NSMaxRange(middle), length: 0))
+        for _ in 0..<middle.length { editor.textView.deleteBackward(nil) }
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |")
+
+        // The last row may be left blank: under it the table simply ends.
+        let last = (text as NSString).range(of: "| 5 | 6 |")
+        editor.load(text, selection: last)
+        editor.textView.delete(nil)
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n")
+    }
+
     static func table(_ action: TableAction) -> EditCommandsTests.Command {
         { EditCommands.table(action, text: $0, document: $1, selection: $2) }
     }

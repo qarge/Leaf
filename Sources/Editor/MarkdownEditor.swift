@@ -362,7 +362,47 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         revealed = revealed.map { shift($0, by: replaced, delta: delta) }
     }
 
+    /// The start of a table row an edit is about to leave blank, between two other rows. A blank line ends a table,
+    /// so the rows under it turned into plain text (the owner's report of 2026-10-06); once the edit is in, the
+    /// emptied row goes, line break and all, as Delete Row would, and the table stays whole.
+    private var emptiedTableRow: Int?
+
+    public func textView(
+        _ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?
+    ) -> Bool {
+        emptiedTableRow = nil
+        guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
+        let index = document.lineIndex(containing: range.location)
+        let line = document.line(at: index)
+        guard case .table(let info) = line.info.block, info.row == .body, index + 1 < document.lineCount,
+            case .table = document.line(at: index + 1).info.block, NSMaxRange(range) <= NSMaxRange(line.range),
+            !text.contains(where: \.isNewline)
+        else { return true }
+        let left = (storage.mutableString.substring(with: line.range) as NSString).replacingCharacters(
+            in: NSRange(location: range.location - line.range.location, length: range.length), with: text)
+        if left.allSatisfy({ $0 == " " || $0 == "\t" }) { emptiedTableRow = line.range.location }
+        return true
+    }
+
+    /// Takes out the blank line a table row was emptied to, with the line break before it, the caret at the end of
+    /// the row above. It runs in the same key press as the edit, so one Undo puts both back.
+    private func removeEmptiedTableRow() {
+        guard let start = emptiedTableRow else { return }
+        emptiedTableRow = nil
+        guard start > 0, start <= storage.length else { return }
+        let line = document.line(at: document.lineIndex(containing: start))
+        guard line.range.location == start,
+            storage.mutableString.substring(with: line.range).allSatisfy({ $0 == " " || $0 == "\t" })
+        else { return }
+        let removed = NSRange(location: start - 1, length: line.range.length + 1)
+        guard textView.shouldChangeText(in: removed, replacementString: "") else { return }
+        storage.replaceCharacters(in: removed, with: "")
+        textView.didChangeText()
+        textView.setSelectedRange(NSRange(location: removed.location, length: 0))
+    }
+
     public func textDidChange(_ notification: Notification) {
+        removeEmptiedTableRow()
         flushInvalidation()
         onTextChange?()
         updateCompletion()

@@ -58,6 +58,15 @@ public final class MarkdownTextView: NSTextView {
         if let onCancel { onCancel() } else { super.cancelOperation(sender) }
     }
 
+    // MARK: Copying
+
+    /// ⌘C, ⌘X and a drag of text all write through here; the copy says it came from Leaf.
+    public override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+        guard super.writeSelection(to: pboard, types: types) else { return false }
+        pboard.markAsCopiedHere()
+        return true
+    }
+
     // MARK: Pasting and dropping images
 
     /// Both ⌘V and a drop come through here. An image is saved next to the notes and written as Markdown;
@@ -227,5 +236,19 @@ public final class MarkdownTextView: NSTextView {
     public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         editor?.appearanceDidChange()
+    }
+}
+
+extension NSPasteboard {
+    /// The nspasteboard.org convention for naming the app a copy came from, by its bundle identifier. Clipboard
+    /// managers (Maccy since 2.4) otherwise credit the app in front when they notice the copy, and Leaf's sheet never
+    /// brings Leaf to the front: the copy went to the app it floats over.
+    public static let sourceType = PasteboardType("org.nspasteboard.source")
+
+    /// Says that what was just written came from this app. Call it after writing, on the same pasteboard.
+    public func markAsCopiedHere() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        addTypes([Self.sourceType], owner: nil)
+        setString(id, forType: Self.sourceType)
     }
 }

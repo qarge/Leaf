@@ -62,6 +62,7 @@ import Testing
         let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
         try Export.copyAsRichText(body: Self.note, title: "Trip ideas", to: pasteboard)
         #expect(pasteboard.string(forType: .string) == Self.note)
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
         let rich = pasteboard.data(forType: .rtf).flatMap { NSAttributedString(rtf: $0, documentAttributes: nil) }
         #expect(rich?.string.contains("Trip ideas") == true)
         #expect(rich?.string.contains("**") == false)

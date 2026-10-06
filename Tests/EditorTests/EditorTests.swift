@@ -161,8 +161,22 @@ import Testing
         #expect(decorationsWithLabel(4).copyLabel == nil, "no button on the closing fence")
         editor.copyCodeBlock(openingFenceAt: 0)
         #expect(editor.pasteboard.string(forType: .string) == "ls -la\n\necho done")
+        #expect(editor.pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
         #expect(decorationsWithLabel(0).copyLabel == "Copied")
         editor.pasteboard.releaseGlobally()
+    }
+
+    /// Clipboard managers name the app a copy came from by `org.nspasteboard.source`: the sheet never brings Leaf to
+    /// the front, so the app in front is not the one that copied.
+    @Test func copiedTextSaysItCameFromLeaf() {
+        editor.load("one two three")
+        editor.textView.setSelectedRange(NSRange(location: 4, length: 3))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        // The types ⌘C writes.
+        #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
+        #expect(pasteboard.string(forType: .string) == "two")
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
     }
 
     @Test func copyLabelSitsAtTheRightEdge() {

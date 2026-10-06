@@ -70,6 +70,7 @@ public enum Export {
         pasteboard.clearContents()
         pasteboard.setString(body, forType: .string)
         if let rtf { pasteboard.setData(rtf, forType: .rtf) }
+        pasteboard.markAsCopiedHere()
     }
 
     /// Laid out on paper by the print machinery, which paginates the text for us.

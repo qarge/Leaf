@@ -985,18 +985,65 @@ struct ChoiceDropdown<Value: Hashable>: View {
             .background(AnchorView(anchor: menu))
     }
 
-    /// The menu's rows and the button get their clicks; anything else, or Esc, closes the menu.
     private func decide(_ event: MenuEvents.Event) -> Bool {
-        if event.isEscape {
+        MenuEvents.dropdownDecision(event, inside: [menu, button]) { isOpen = false }
+    }
+}
+
+/// A mark beside a control whose words show in a bubble under it on a click, and go on the next click anywhere or
+/// Esc (the owner's request of 2026-10-06: on hover they came late and went as soon as the pointer moved).
+struct InfoMark: View {
+    let systemImage: String
+    let tint: AnyShapeStyle
+    let words: String
+    @State private var isOpen = false
+    @State private var events = MenuEvents()
+    @State private var button = ViewAnchor()
+    @State private var bubble = ViewAnchor()
+
+    var body: some View {
+        Button {
+            isOpen.toggle()
+        } label: {
+            // Filled while its bubble shows, as a menu's button stays pressed in while the menu is open.
+            Image(systemName: isOpen && !systemImage.hasSuffix(".fill") ? systemImage + ".fill" : systemImage)
+                .font(.system(size: 13))
+                .foregroundStyle(tint)
+                .frame(width: 16, height: 16)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .pointerStyle(.default)
+        .background(AnchorView(anchor: button))
+        .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
+            isOpen ? [DropdownMenus.Menu(button: bounds, content: AnyView(bubbleView))] : []
+        }
+        .accessibilityLabel(Text(verbatim: words))
+        .onChange(of: isOpen) { _, open in
+            if open {
+                events.start(escape: true) {
+                    MenuEvents.dropdownDecision($0, inside: [bubble, button]) { isOpen = false }
+                }
+            } else {
+                events.stop()
+            }
+        }
+        .onDisappear {
+            events.stop()
             isOpen = false
-            return false
         }
-        for anchor in [menu, button] {
-            guard let view = anchor.view, view.window?.windowNumber == event.windowNumber else { continue }
-            if view.bounds.contains(view.convert(event.locationInWindow, from: nil)) { return true }
-        }
-        isOpen = false
-        return event.type == .scrollWheel || event.isSecondary
+    }
+
+    private var bubbleView: some View {
+        Text(verbatim: words)
+            .font(.leafCallout)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 240, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .background(AnchorView(anchor: bubble))
     }
 }
 
@@ -1021,7 +1068,7 @@ extension View {
                     menus[index].content
                         .fixedSize()
                         .frame(width: button.midX * 2, alignment: .top)
-                        .offset(y: button.minY + 36)
+                        .offset(y: button.maxY + 6)
                 }
             }
         }
@@ -1323,3 +1370,18 @@ final class MenuEvents {
         monitor = nil
     }
 }
+
+    /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
+    /// or Esc, closes it, and only a scroll or a right-click goes on after that.
+    static func dropdownDecision(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
+        if event.isEscape {
+            close()
+            return false
+        }
+        for anchor in anchors {
+            guard let view = anchor.view, view.window?.windowNumber == event.windowNumber else { continue }
+            if view.bounds.contains(view.convert(event.locationInWindow, from: nil)) { return true }
+        }
+        close()
+        return event.type == .scrollWheel || event.isSecondary
+    }

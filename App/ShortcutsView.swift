@@ -40,6 +40,7 @@ struct ShortcutsView: View {
                     ForEach(groups) { group in card(group, issues: issues) }
                 }
                 .padding(12)
+                .dropdownMenus()  // the marks' words, over the cards after theirs
             }
         }
         .onExitCommand(perform: onHide)
@@ -123,20 +124,19 @@ struct ShortcutRecorderRow: View {
         }
     }
 
-    /// What the rules say, as a mark beside the recorder with the words on hover and for VoiceOver. Written under the
-    /// row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
+    /// What the rules say, as a mark beside the recorder whose words show on a click and for VoiceOver. Written under
+    /// the row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
     /// report of 2026-10-02); the mark keeps its place when there is nothing to say.
     private var issueMark: some View {
         let blocking = issues.contains(where: \.blocks)
-        let words = issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
-        return Image(systemName: blocking ? "exclamationmark.triangle.fill" : "info.circle")
-            .font(.system(size: 13))
-            .foregroundStyle(blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted))
-            .frame(width: 16)
-            .opacity(issues.isEmpty ? 0 : 1)
-            .help(Text(verbatim: words))
-            .accessibilityLabel(Text(verbatim: words))
-            .accessibilityHidden(issues.isEmpty)
+        return InfoMark(
+            systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
+            tint: blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted),
+            words: issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
+        )
+        .opacity(issues.isEmpty ? 0 : 1)
+        .disabled(issues.isEmpty)
+        .accessibilityHidden(issues.isEmpty)
     }
 
     /// Back to the shortcut Leaf comes with, which follows the rules: inside the recorder, drawn like its ×, left of

@@ -18,14 +18,38 @@ public enum DirectScrolling {
     /// The scroll view a trackpad gesture started in. Its later events and its momentum stay with it, even when the
     /// pointer drifts over another scroll view, and they never pass to the one around it at the wall.
     private static weak var gestureTarget: NSScrollView?
+    /// The table or picture a sideways gesture started on, in its text view: the whole gesture moves it sideways.
+    private static var sidewaysTarget: (view: MarkdownTextView, block: Int)?
+    /// Whether the gesture under way has chosen its direction, up and down or sideways, as it started.
+    private static var gestureDirectionChosen = false
 
     /// Scrolls the scroll view the event belongs to, and answers whether the event is used up. Every scroll-wheel
-    /// event is used up, even where nothing can move, so nothing bounces. Sideways movement is ignored: every view in
-    /// the sheet scrolls up and down, and lines wrap.
+    /// event is used up, even where nothing can move, so nothing bounces. Sideways movement moves only a table or a
+    /// picture wider than the text, when the gesture starts on one: everything else scrolls up and down, and lines
+    /// wrap.
     public static func handle(_ event: NSEvent, at locationInWindow: NSPoint, in window: NSWindow) -> Bool {
         guard event.type == .scrollWheel else { return false }
         let inGesture = !event.phase.isEmpty || !event.momentumPhase.isEmpty
-        if event.phase.contains(.began) || event.phase.contains(.mayBegin) { gestureTarget = nil }
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            gestureTarget = nil
+            sidewaysTarget = nil
+            gestureDirectionChosen = false
+        }
+        if !inGesture || !gestureDirectionChosen, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
+            gestureDirectionChosen = inGesture
+            sidewaysTarget =
+                abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+                ? sidewaysBlock(at: locationInWindow, in: window) : nil
+        }
+        if let sideways = sidewaysTarget {
+            var delta = event.scrollingDeltaX
+            if !event.hasPreciseScrollingDeltas { delta *= lineStep }
+            sideways.view.editor?.scrollSideways(block: sideways.block, by: delta)
+            if !inGesture || event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+                sidewaysTarget = nil
+            }
+            return true
+        }
         let target: NSScrollView?
         if inGesture, let locked = gestureTarget, locked.window === window {
             target = locked
@@ -36,6 +60,17 @@ public enum DirectScrolling {
         if let target, let range = travel(of: target) { scroll(target, by: event, within: range) }
         if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) { gestureTarget = nil }
         return true
+    }
+
+    /// The table or the picture wider than the text under the point, in the text view that shows it.
+    private static func sidewaysBlock(at locationInWindow: NSPoint, in window: NSWindow) -> (MarkdownTextView, Int)? {
+        guard let content = window.contentView else { return nil }
+        var view = content.hitTest(content.superview?.convert(locationInWindow, from: nil) ?? locationInWindow)
+        while let candidate = view, !(candidate is MarkdownTextView) { view = candidate.superview }
+        guard let textView = view as? MarkdownTextView,
+            let block = textView.editor?.sidewaysBlock(at: textView.convert(locationInWindow, from: nil))
+        else { return nil }
+        return (textView, block)
     }
 
     /// The innermost scroll view under the point whose document is taller than its view.

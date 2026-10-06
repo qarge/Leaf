@@ -209,6 +209,38 @@ import Testing
         #expect(midLine == "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef", "and ends it (audit ED-14)")
     }
 
+    /// A table wider than the text moves sideways, as far as it reaches and no further, and keeps its place while
+    /// the text before it changes; one that fits does not move.
+    @Test func aWideTableScrollsSideways() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let header = "| " + (1...8).map { "column number \($0)" }.joined(separator: " | ") + " |"
+        let table = header + "\n|" + String(repeating: " --- |", count: 8) + "\n| a | b | c | d | e | f | g | h |"
+        editor.load("intro\n" + table + "\n\n| x |\n| --- |\n| y |", selection: NSRange(location: 0, length: 0))
+        func point(inRowAt location: Int) throws -> NSPoint {
+            let rect = try #require(editor.containerRect(of: NSRange(location: location, length: 0)))
+            let origin = editor.textView.textContainerOrigin
+            return NSPoint(x: origin.x + 40, y: origin.y + rect.midY)
+        }
+        let body = ("intro\n" + table as NSString).range(of: "| a | b").location
+        #expect(editor.sidewaysBlock(at: try point(inRowAt: body)) == 6, "keyed by the table's first character")
+        editor.scrollSideways(block: 6, by: -50)
+        #expect(editor.sidewaysShift(at: try point(inRowAt: body)) == 50)
+        editor.scrollSideways(block: 6, by: -100_000)
+        let farthest = editor.sidewaysShift(at: try point(inRowAt: body))
+        #expect(farthest > 50 && farthest < 2_000, "stops at the table's right edge")
+        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))
+        editor.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+        #expect(editor.sidewaysShift(at: try point(inRowAt: body + 5)) == farthest, "an edit above keeps its place")
+        editor.textView.setSelectedRange(NSRange(location: body + 7, length: 0))
+        editor.perform(.rowBelow)
+        #expect(editor.sidewaysShift(at: try point(inRowAt: 11)) == farthest, "and so does a row added to the table")
+        editor.scrollSideways(block: 11, by: 100_000)
+        #expect(editor.sidewaysShift(at: try point(inRowAt: body + 5)) == 0)
+        let narrow = (editor.text as NSString).range(of: "| y |").location
+        #expect(editor.sidewaysBlock(at: try point(inRowAt: narrow)) == nil, "a table that fits stays")
+    }
+
     static func table(_ action: TableAction) -> EditCommandsTests.Command {
         { EditCommands.table(action, text: $0, document: $1, selection: $2) }
     }

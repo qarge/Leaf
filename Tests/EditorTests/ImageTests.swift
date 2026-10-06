@@ -104,6 +104,34 @@ import Testing
         #expect(editor.image(for: "pic.png", width: 300) == nil, "released")
     }
 
+    /// A drag on a picture's lower right corner resizes it along its diagonal only, so it keeps its proportions,
+    /// and writes the width into the note as one undoable edit (the owner's request of 2026-10-06).
+    @Test func aPictureIsResizedByItsCornerInItsOwnProportions() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](pic.png)", selection: NSRange(location: 0, length: 0))
+        _ = editor.image(for: "pic.png", width: 300)
+        for _ in 0..<100 where editor.pictureFrames(inLineAt: 0) == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            editor.textView.layoutSubtreeIfNeeded()
+        }
+        let picture = try #require(editor.pictureFrames(inLineAt: 0)?.picture)
+        let corner = NSPoint(x: picture.maxX - 2, y: picture.maxY - 2)
+        #expect(editor.isOnPictureCorner(corner))
+        #expect(!editor.isOnPictureCorner(NSPoint(x: picture.minX + 2, y: picture.minY + 2)), "only the corner")
+        #expect(editor.beginPictureResize(at: corner))
+        // Twice the picture's own diagonal further along it: three times as wide. A move across it changes nothing.
+        let (width, height) = (picture.width, picture.height)
+        editor.resizePicture(to: NSPoint(x: corner.x + 2 * width - height, y: corner.y + 2 * height + width))
+        editor.endPictureResize()
+        #expect(editor.text == "![|\(Int((3 * width).rounded()))](pic.png)")
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == "![](pic.png)")
+    }
+
     /// Audit CP-7: a picture that cannot be read is not read again on every layout pass.
     @Test func aMissingPictureIsNotReadAgainAndAgain() async throws {
         let folder = try Self.pngFolder()

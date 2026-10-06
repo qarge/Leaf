@@ -89,7 +89,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     nonisolated static let focusDimming: CGFloat = 0.3
 
     public var showsMarkdownSource = false {
-        didSet { if showsMarkdownSource != oldValue { invalidateDisplay(fullRange) } }
+        didSet {
+            guard showsMarkdownSource != oldValue else { return }
+            invalidateDisplay(fullRange)
+            placeTableButtonSoon()
+        }
     }
 
     /// Fonts and sizes. Setting it restyles the text that is already loaded.
@@ -275,6 +279,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func load(_ text: String, selection: NSRange? = nil) {
         // What was measured or clicked in the previous text means nothing in this one.
         tableWidths.removeAll()
+        sidewaysOffsets.removeAll()
+        hoveredPicture = nil
+        resizedPicture = nil
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         images = images.filter { text.contains($0.key) }
@@ -291,6 +298,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         textView.scrollRangeToVisible(textView.selectedRange())
         undo.removeAllActions()
         updateRevealedLines()
+        placeTableButtonSoon()
     }
 
     /// Selects `range`, clamped to the text, and scrolls it into view.
@@ -323,6 +331,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         copiedFence = nil
         tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
+        // Blocks keep how far they are scrolled sideways, those after the edit moved with it; one the edit cut into
+        // starts again. A table changed from its first character on (a row added) is still where it was.
+        sidewaysOffsets = sidewaysOffsets.reduce(into: [:]) { kept, entry in
+            if entry.key <= replaced.location {
+                kept[entry.key] = entry.value
+            } else if entry.key >= NSMaxRange(replaced) {
+                kept[entry.key + delta] = entry.value
+            }
+        }
         refreshMatches(near: editedRange.location, edit: (replaced, delta))
         let replacement = textStorage.mutableString.substring(with: editedRange)
         let changedLines = document.replaceCharacters(in: replaced, with: replacement)
@@ -349,6 +366,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         flushInvalidation()
         onTextChange?()
         updateCompletion()
+        placeTableButtonSoon()
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
@@ -356,6 +374,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         updateRevealedLines()
         updateCompletion()
         centerCaretLineSoon()
+        placeTableButtonSoon()
     }
 
     // MARK: Typewriter mode
@@ -371,6 +390,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     @objc private func viewResized() {
+        if viewportWidth != drawnViewport {
+            drawnViewport = viewportWidth
+            redrawWideBlocks()
+        }
+        placeTableButtonSoon()
         guard typewriterMode else { return }
         fitTypewriterInset()
         centerCaretLineSoon()
@@ -488,10 +512,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let pixels: CGSize
     }
 
-    /// The picture of an `![alt](source)` that stands on a line of its own, once it is loaded. The file is read and
-    /// decoded off the main thread, and the lines showing it are redrawn when it arrives.
-    func image(for source: String, width: CGFloat) -> Decorations.Image? {
-        if let ready = images[source] { return fitted(ready, width: width) }
+    /// The picture of an `![alt](source)` that stands on a line of its own, once it is loaded, as large as `requested`
+    /// says or fitted to `width`. The file is read and decoded off the main thread, and the lines showing it are
+    /// redrawn when it arrives.
+    func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
+        if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
         guard !imagesBeingLoaded.contains(source), !failedImages.contains(source), let url = imageURL(for: source)
         else { return nil }
         imagesBeingLoaded.insert(source)
@@ -510,8 +535,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return nil
     }
 
-    /// Scaled to the text width, never enlarged, and never taller than the sheet is likely to be.
-    private func fitted(_ picture: Decorations.Image, width: CGFloat) -> Decorations.Image {
+    /// As wide as the note asks, `![alt|300](file)`, in its own proportions, even wider than the text: it then
+    /// scrolls sideways. Otherwise scaled to the text width, never enlarged, and never taller than the sheet is likely
+    /// to be.
+    private func fitted(_ picture: Decorations.Image, width: CGFloat, requested: CGFloat?) -> Decorations.Image {
+        if let requested, picture.size.width > 0 {
+            let height = (requested * picture.size.height / picture.size.width).rounded()
+            return Decorations.Image(image: picture.image, size: CGSize(width: requested.rounded(), height: height))
+        }
         let available = max(40, width)
         var size = picture.size
         if size.width > available { size = CGSize(width: available, height: size.height * available / size.width) }
@@ -572,12 +603,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// The file of an image that stands alone on a line, with nothing else but spaces around it.
-    func imageSource(inLineAt index: Int) -> String? {
+    func imageSource(inLineAt index: Int) -> String? { picture(inLineAt: index)?.source }
+
+    /// The file and the width written for an image that stands alone on a line.
+    private func picture(inLineAt index: Int) -> (source: String, width: Int?)? {
         let line = document.line(at: index)
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
         let spans = document.spans(inLineAt: index)
         guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }),
-            case .image(let source, _) = image.kind
+            case .image(let source, let width) = image.kind
         else { return nil }
         // Everything outside the image markup has to be blank for the picture to take the line.
         let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }
@@ -590,7 +624,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             guard let scalar = Unicode.Scalar(text.character(at: offset)), CharacterSet.whitespaces.contains(scalar)
             else { return nil }
         }
-        return source
+        return (source, width)
+    }
+
+    /// The picture a line shows and how large: the width being dragged, the one the note asks, or the text's.
+    private func shownPicture(inLineAt index: Int) -> Decorations.Image? {
+        guard let found = picture(inLineAt: index) else { return nil }
+        let key = document.line(at: index).range.location
+        let requested = resizedPicture?.key == key ? resizedPicture?.width : found.width.map { CGFloat($0) }
+        return image(for: found.source, width: viewportWidth, requested: requested)
     }
 
     /// Saves an image from the pasteboard next to the notes and writes its Markdown. Answers `false` when there
@@ -701,10 +743,278 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             }
             row += 1
         }
-        let padded = widths.map { $0 + style.fontSize * 1.4 }
+        let padded = widths.map { ($0 + 2 * style.tableCellInset).rounded(.up) }
         for measured in first..<row { tableWidths[measured] = padded }
         return padded
     }
+
+    /// Whether the line is the last one of its table, which leaves room under it.
+    private func isLastTableLine(_ index: Int) -> Bool {
+        guard case .table = document.line(at: index).info.block else { return false }
+        guard index + 1 < document.lineCount else { return true }
+        if case .table = document.line(at: index + 1).info.block { return false }
+        return true
+    }
+
+    /// The table's next line that is drawn as a row of its own: the delimiter row only while it shows its Markdown.
+    private func nextTableRow(after index: Int) -> Int? {
+        var next = index + 1
+        while next < document.lineCount, case .table(let info) = document.line(at: next).info.block {
+            if info.row != .delimiter || isRevealed(document.line(at: next)) { return next }
+            next += 1
+        }
+        return nil
+    }
+
+    // MARK: The table at the caret
+
+    /// The table the caret is in, as the app's table button and menu need it.
+    public struct TableAtCaret: Equatable, Sendable {
+        /// The column of the caret's cell, and how that column is lined up.
+        public let column: Int
+        public let alignment: TableAlignment
+        /// Whether a command can apply there: no row above the header, and a table keeps a column.
+        public let available: Set<TableAction>
+    }
+
+    /// The table the caret is in, or nil outside one.
+    public var tableAtCaret: TableAtCaret? {
+        guard storage.length > 0, textView.selectedRanges.count == 1 else { return nil }
+        let selection = clamped(textView.selectedRange())
+        let index = document.lineIndex(containing: selection.location)
+        guard case .table(let info) = document.line(at: index).info.block,
+            let column = EditCommands.tableColumn(text: storage.mutableString, document: document, selection: selection)
+        else { return nil }
+        let available = Set(
+            TableAction.all.filter {
+                EditCommands.table($0, text: storage.mutableString, document: document, selection: selection) != nil
+            })
+        return TableAtCaret(column: column, alignment: info.alignments[column], available: available)
+    }
+
+    /// Changes the table at the caret, as one undoable edit.
+    public func perform(_ action: TableAction) {
+        _ = run { EditCommands.table(action, text: $0, document: document, selection: $1) }
+    }
+
+    /// A button the app lays at the top right corner of the table the caret is in, for its menu; out of the text
+    /// elsewhere, and while the Markdown source shows.
+    public var tableButton: NSView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            placeTableButtonSoon()
+        }
+    }
+    private var tableButtonScheduled = false
+
+    /// Once the edit or the move is laid out, and once per run of the event loop.
+    private func placeTableButtonSoon() {
+        guard tableButton != nil, !tableButtonScheduled else { return }
+        tableButtonScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            tableButtonScheduled = false
+            placeTableButton()
+        }
+    }
+
+    private func placeTableButton() {
+        guard let button = tableButton else { return }
+        let selection = clamped(textView.selectedRange())
+        guard textView.isEditable, !showsMarkdownSource, storage.length > 0, textView.selectedRanges.count == 1,
+            let table = tableRange(containing: document.lineIndex(containing: selection.location)),
+            let top = containerRect(of: NSRange(location: table.location, length: 0))
+        else { return button.removeFromSuperview() }
+        let header = document.line(at: document.lineIndex(containing: table.location))
+        let width = tableColumns(forLineAt: header.index).reduce(0, +)
+        let shown = min(width - (sidewaysOffsets[table.location] ?? 0), viewportWidth)
+        let origin = textView.textContainerOrigin
+        let corner = NSPoint(
+            x: origin.x + (textView.textContainer?.lineFragmentPadding ?? 0) + shown,
+            y: origin.y + top.minY - (isRevealed(header) ? 0 : style.tableCellPadding))
+        let size = button.fittingSize
+        button.frame = NSRect(
+            x: (corner.x - size.width / 2).rounded(), y: (corner.y - size.height / 2).rounded(), width: size.width,
+            height: size.height)
+        if button.superview !== textView { textView.addSubview(button) }
+    }
+
+    // MARK: Sideways
+
+    /// How far each table or picture wider than the text is scrolled sideways, by the first character of its block.
+    private var sidewaysOffsets: [Int: CGFloat] = [:]
+    /// The text's width the tables and pictures on screen were drawn for.
+    private var drawnViewport: CGFloat = 0
+
+    /// The room the text leaves for a table or a picture: the container less its line padding.
+    var viewportWidth: CGFloat {
+        guard let container = textView.textContainer else { return 400 }
+        return container.size.width - container.lineFragmentPadding * 2
+    }
+
+    private func sideways(key: Int, contentWidth: CGFloat, showsBar: Bool) -> Decorations.Sideways? {
+        let viewport = viewportWidth
+        guard contentWidth > viewport + 0.5 else { return nil }
+        let offset = min(max(0, sidewaysOffsets[key] ?? 0), contentWidth - viewport)
+        return .init(offset: offset, contentWidth: contentWidth, viewport: viewport, showsBar: showsBar)
+    }
+
+    /// What a line shows that can be wider than the text, a table off the caret or a picture: the key its offset is
+    /// kept under, and its width.
+    private func sidewaysExtent(ofLineAt index: Int) -> (key: Int, width: CGFloat)? {
+        let line = document.line(at: index)
+        if case .table = line.info.block {
+            guard !isRevealed(line), let table = tableRange(containing: index) else { return nil }
+            return (table.location, tableColumns(forLineAt: index).reduce(0, +))
+        }
+        guard let picture = shownPicture(inLineAt: index) else { return nil }
+        return (line.range.location, picture.size.width)
+    }
+
+    /// The table or the picture wider than the text under a point of the text view, by its key; nil where nothing
+    /// can move sideways.
+    func sidewaysBlock(at point: NSPoint) -> Int? {
+        guard !showsMarkdownSource, storage.length > 0 else { return nil }
+        let index = textView.characterIndexForInsertion(at: point)
+        let line = document.lineIndex(containing: min(index, storage.length))
+        guard let block = sidewaysExtent(ofLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
+        return block.key
+    }
+
+    /// Moves a block sideways by a gesture's delta: a positive one shows more of its left.
+    func scrollSideways(block key: Int, by delta: CGFloat) {
+        guard key <= storage.length else { return }
+        let index = document.lineIndex(containing: key)
+        guard let extent = sidewaysExtent(ofLineAt: index), extent.key == key else { return }
+        let old = sidewaysOffsets[key] ?? 0
+        let new = min(max(0, old - delta), max(0, extent.width - viewportWidth))
+        guard new != old else { return }
+        sidewaysOffsets[key] = new
+        let line = document.line(at: index)
+        invalidateDisplay(
+            tableRange(containing: index)
+                ?? NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        placeTableButtonSoon()
+    }
+
+    /// How far the table under a point is scrolled sideways, so a click there lands on the text it shows.
+    func sidewaysShift(at point: NSPoint) -> CGFloat {
+        guard !showsMarkdownSource, storage.length > 0 else { return 0 }
+        let line = document.line(
+            at: document.lineIndex(containing: min(textView.characterIndexForInsertion(at: point), storage.length)))
+        guard case .table = line.info.block, !isRevealed(line), let table = tableRange(containing: line.index)
+        else { return 0 }
+        return sideways(
+            key: table.location, contentWidth: tableColumns(forLineAt: line.index).reduce(0, +), showsBar: false)?
+            .offset ?? 0
+    }
+
+    /// Tables and pictures are drawn for the text's width: after a resize, they are drawn again.
+    private func redrawWideBlocks() {
+        let text = storage.mutableString
+        for index in 0..<document.lineCount {
+            let line = document.line(at: index)
+            let isTable = if case .table = line.info.block { true } else { false }
+            guard isTable || text.range(of: "![", options: .literal, range: line.range).location != NSNotFound
+            else { continue }
+            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        }
+    }
+
+    // MARK: Resizing pictures
+
+    /// The picture under the pointer, by the start of its line: it shows its outline and the corner that resizes it.
+    private var hoveredPicture: Int?
+    /// The picture being resized, by the start of its line, and its width so far.
+    private var resizedPicture: (key: Int, width: CGFloat)?
+    private var resizeStart: (point: NSPoint, size: CGSize, line: Int)?
+
+    /// Where the picture of a line is drawn in the text view, and how far it shows: a picture wider than the text is
+    /// cut at its edge.
+    func pictureFrames(inLineAt index: Int) -> (picture: CGRect, visible: CGRect)? {
+        let line = document.line(at: index)
+        guard picture(inLineAt: index) != nil,
+            let fragment = layoutManager.textLayoutFragment(
+                for: textRange(NSRange(location: line.range.location, length: 0)).location)
+                as? DecoratedLayoutFragment,
+            let local = fragment.pictureFrame
+        else { return nil }
+        let origin = textView.textContainerOrigin
+        let frame = fragment.layoutFragmentFrame
+        let picture = local.offsetBy(dx: frame.minX + origin.x, dy: frame.minY + origin.y)
+        let visible = picture.intersection(
+            CGRect(x: frame.minX + origin.x, y: picture.minY, width: viewportWidth, height: picture.height))
+        return (picture, visible)
+    }
+
+    /// The line of the picture under a point, if the point is on what shows of it.
+    private func pictureLine(at point: NSPoint) -> Int? {
+        guard !showsMarkdownSource, storage.length > 0 else { return nil }
+        let index = document.lineIndex(containing: min(textView.characterIndexForInsertion(at: point), storage.length))
+        guard let frames = pictureFrames(inLineAt: index), frames.visible.contains(point) else { return nil }
+        return index
+    }
+
+    /// Whether a point is on the corner that resizes a picture: its lower right one, while it shows.
+    func isOnPictureCorner(_ point: NSPoint) -> Bool {
+        guard let index = pictureLine(at: point), let frames = pictureFrames(inLineAt: index),
+            frames.visible.maxX >= frames.picture.maxX - 1
+        else { return false }
+        let side = DecoratedLayoutFragment.handleSide
+        return CGRect(x: frames.picture.maxX - side, y: frames.picture.maxY - side, width: side, height: side)
+            .contains(point)
+    }
+
+    /// The pointer moved over the text: a picture under it shows its outline and corner.
+    func pointerMoved(to point: NSPoint?) {
+        let hovered = point.flatMap { pictureLine(at: $0) }.map { document.line(at: $0).range.location }
+        guard hovered != hoveredPicture, resizeStart == nil else { return }
+        let previous = hoveredPicture
+        hoveredPicture = hovered
+        for key in [previous, hovered].compactMap(\.self) where key <= storage.length {
+            let line = document.line(at: document.lineIndex(containing: key))
+            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        }
+    }
+
+    /// A drag on a picture's corner starts: answers whether there is one under the point.
+    func beginPictureResize(at point: NSPoint) -> Bool {
+        guard textView.isEditable, isOnPictureCorner(point), let index = pictureLine(at: point),
+            let frames = pictureFrames(inLineAt: index)
+        else { return false }
+        resizeStart = (point, frames.picture.size, index)
+        return true
+    }
+
+    /// The picture follows the pointer along its diagonal only, so it keeps its proportions; it is drawn at the new
+    /// size at once, and the note is changed when the drag ends.
+    func resizePicture(to point: NSPoint) {
+        guard let start = resizeStart, start.size.width > 0 else { return }
+        let size = start.size
+        let diagonal = hypot(size.width, size.height)
+        let along = ((point.x - start.point.x) * size.width + (point.y - start.point.y) * size.height) / diagonal
+        let width = min(max(Self.smallestPicture, size.width * (diagonal + along) / diagonal), Self.widestPicture)
+        let line = document.line(at: start.line)
+        resizedPicture = (line.range.location, width.rounded())
+        invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+    }
+
+    /// The drag ends: the width goes into the note, `![alt|300](file)`, as one undoable edit.
+    func endPictureResize() {
+        guard let start = resizeStart else { return }
+        resizeStart = nil
+        guard let resized = resizedPicture else { return }
+        _ = run(scrolling: false) {
+            EditCommands.imageWidth(
+                Int(resized.width), inLineAt: start.line, text: $0, document: document, selection: $1)
+        }
+        resizedPicture = nil
+        let line = document.line(at: start.line)
+        invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+    }
+
+    static let smallestPicture: CGFloat = 40
+    static let widestPicture: CGFloat = 4_000
 
     // MARK: TextKit 2 delegates
 
@@ -719,7 +1029,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
             paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
-            tableColumns: tableColumns(forLineAt: line.index),
+            tableColumns: tableColumns(forLineAt: line.index), lastTableRow: isLastTableLine(line.index),
             imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil)
         highlightMatches(in: styled, paragraph: range)
         if focusMode, !isRevealed(line) { Self.dim(styled) }
@@ -763,9 +1073,21 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             appearance: textView.effectiveAppearance,
             copyLabel: currentCopyLabel(forLineAt: line.index))
         decorations.dimmed = focusMode && !isRevealed(line)
-        if let source = imageSource(inLineAt: line.index) {
-            decorations.image = image(
-                for: source, width: textView.textContainer.map { $0.size.width - $0.lineFragmentPadding * 2 } ?? 400)
+        if case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line),
+            let table = tableRange(containing: line.index), case let columns = tableColumns(forLineAt: line.index),
+            !columns.isEmpty
+        {
+            let next = nextTableRow(after: line.index)
+            decorations.table = styler.tableGrid(
+                columns: columns, isHeader: info.row == .header, isLast: next == nil,
+                closesBottom: next.map { isRevealed(document.line(at: $0)) } ?? true,
+                appearance: textView.effectiveAppearance)
+            decorations.sideways = sideways(
+                key: table.location, contentWidth: columns.reduce(0, +), showsBar: next == nil)
+        } else if let picture = shownPicture(inLineAt: line.index) {
+            decorations.image = picture
+            decorations.sideways = sideways(key: line.range.location, contentWidth: picture.size.width, showsBar: true)
+            decorations.imageHovered = hoveredPicture == line.range.location
         }
         guard !decorations.isEmpty else { return NSTextLayoutFragment(textElement: textElement, range: range) }
         return DecoratedLayoutFragment(
@@ -799,7 +1121,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Applies a command as one undoable edit. Returns `false` when the command does not apply here, so the text
     /// view falls back to its default behaviour (also while an input method is composing text).
-    private func run(_ command: (NSString, NSRange) -> TextEdit?) -> Bool {
+    private func run(scrolling: Bool = true, _ command: (NSString, NSRange) -> TextEdit?) -> Bool {
         guard textView.isEditable, !textView.hasMarkedText(), textView.selectedRanges.count == 1,
             let edit = command(storage.mutableString, clamped(textView.selectedRange()))
         else { return false }
@@ -812,7 +1134,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             textView.breakUndoCoalescing()
         }
         textView.setSelectedRange(edit.selection)
-        textView.scrollRangeToVisible(edit.selection)
+        if scrolling { textView.scrollRangeToVisible(edit.selection) }
         return true
     }
 

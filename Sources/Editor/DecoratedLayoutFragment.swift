@@ -4,7 +4,9 @@
 import AppKit
 
 /// Draws block decorations behind and over a paragraph: code and callout backgrounds, quote bars, list bullets,
-/// checkboxes and horizontal rules. The characters it covers stay in the text, transparent and full width.
+/// checkboxes, horizontal rules, the grid of a table row and pictures. The characters it covers stay in the text,
+/// transparent and full width. A table or a picture wider than the text is drawn moved sideways and cut at the
+/// text's edges.
 ///
 /// Not main-actor isolated: TextKit 2 may lay out and draw fragments off the main thread (ADR-0011),
 /// so everything it draws is captured, already resolved, in `decorations`.
@@ -37,18 +39,42 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
     }
 
-    /// A picture hangs under the text line, so the fragment is taller than its text.
+    /// A picture hangs under the text line, so the fragment is taller than its text, and taller again by the bar
+    /// of a picture wider than the text.
     override var layoutFragmentFrame: CGRect {
         var frame = super.layoutFragmentFrame
-        if let image = decorations.image { frame.size.height += image.size.height + Self.imageSpacing }
+        if let image = decorations.image {
+            frame.size.height += image.size.height + Self.imageSpacing
+            if decorations.sideways?.showsBar == true { frame.size.height += Self.barRoom }
+        }
         return frame
     }
 
     static let imageSpacing: CGFloat = 8
+    /// The room a scroll bar takes under a picture.
+    static let barRoom: CGFloat = 8
+    /// The bar's thickness, and the gap above it.
+    static let barHeight: CGFloat = 3
+    static let barGap: CGFloat = 3
+    /// The corner of a picture that resizes it, as a square around the corner.
+    static let handleSide: CGFloat = 18
 
+    /// A table's first row in the text has no room above it, so its cell reaches above the fragment.
     override var renderingSurfaceBounds: CGRect {
-        super.renderingSurfaceBounds.union(
-            CGRect(x: -layoutFragmentFrame.minX, y: 0, width: containerWidth, height: layoutFragmentFrame.height))
+        let above = (decorations.table?.padding ?? 0) + 1
+        return super.renderingSurfaceBounds.union(
+            CGRect(
+                x: -layoutFragmentFrame.minX, y: -above, width: containerWidth,
+                height: layoutFragmentFrame.height + above + Self.barRoom))
+    }
+
+    /// Where the picture is drawn, in fragment coordinates, moved by its sideways offset.
+    var pictureFrame: CGRect? {
+        guard let picture = decorations.image else { return nil }
+        let textHeight = textLineFragments.first?.typographicBounds.height ?? 0
+        return CGRect(
+            x: -(decorations.sideways?.offset ?? 0), y: textHeight + Self.imageSpacing / 2, width: picture.size.width,
+            height: picture.size.height)
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
@@ -75,17 +101,23 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         }
         context.restoreGState()
 
+        if let table = decorations.table {
+            drawTableRow(table, at: point, in: context)
+            return
+        }
         super.draw(at: point, in: context)
 
         // The text dims through its colours; only what is drawn here takes the alpha.
         context.saveGState()
         defer { context.restoreGState() }
         if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
-        if let picture = decorations.image {
-            let textHeight = textLineFragments.first?.typographicBounds.height ?? 0
-            let frame = CGRect(
-                x: point.x, y: point.y + textHeight + Self.imageSpacing / 2, width: picture.size.width,
-                height: picture.size.height)
+        if let picture = decorations.image, let local = pictureFrame {
+            let frame = local.offsetBy(dx: point.x, dy: point.y)
+            context.saveGState()
+            if let sideways = decorations.sideways {
+                context.clip(
+                    to: CGRect(x: point.x, y: frame.minY - 2, width: sideways.viewport, height: frame.height + 4))
+            }
             context.saveGState()
             // The context is flipped: draw the image the right way up.
             context.translateBy(x: 0, y: frame.midY)
@@ -93,6 +125,11 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             context.draw(
                 picture.image, in: CGRect(origin: CGPoint(x: frame.minX, y: -frame.height / 2), size: frame.size))
             context.restoreGState()
+            if decorations.imageHovered, let accent = decorations.accentColor { drawHandle(on: frame, accent, context) }
+            context.restoreGState()
+            if let sideways = decorations.sideways {
+                drawBar(sideways, x: point.x, y: frame.maxY + Self.barGap, in: context)
+            }
         }
 
         guard let line = textLineFragments.first else { return }
@@ -147,5 +184,90 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
                 context.strokePath()
             }
         }
+    }
+
+    /// A row of a table in its grid: the cells' lines, the header's tint and the text, moved left by the table's
+    /// sideways offset and cut at the edges of the text.
+    private func drawTableRow(_ table: Decorations.TableGrid, at point: CGPoint, in context: CGContext) {
+        guard let left = table.edges.first, let right = table.edges.last else {
+            return super.draw(at: point, in: context)
+        }
+        let viewport = decorations.sideways?.viewport ?? containerWidth
+        let line = textLineFragments.first?.typographicBounds ?? .zero
+        let box = CGRect(
+            x: point.x + left, y: point.y + line.minY - table.padding, width: right - left,
+            height: line.height + 2 * table.padding)
+        // The outline's round corners close the grid at the header and at the last row; between them the rect
+        // reaches past the row, so only its straight sides show.
+        let radius: CGFloat = 6
+        var outline = box
+        if !table.isHeader {
+            outline.origin.y -= 2 * radius
+            outline.size.height += 2 * radius
+        }
+        if !table.isLast { outline.size.height += 2 * radius }
+        let path = CGPath(
+            roundedRect: outline.insetBy(dx: 0.5, dy: 0.5), cornerWidth: radius, cornerHeight: radius, transform: nil)
+
+        context.saveGState()
+        context.clip(to: CGRect(x: point.x - 1, y: box.minY - 1, width: viewport + 2, height: box.height + 2))
+        context.translateBy(x: -(decorations.sideways?.offset ?? 0), y: 0)
+        if table.isHeader {
+            context.saveGState()
+            if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+            context.clip(to: box)
+            context.addPath(path)
+            context.setFillColor(table.headerFill)
+            context.fillPath()
+            context.restoreGState()
+        }
+        super.draw(at: point, in: context)
+        context.saveGState()
+        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        context.clip(to: box)
+        context.setFillColor(table.lineColor)
+        for edge in table.edges.dropFirst().dropLast() {
+            context.fill(CGRect(x: point.x + edge - 0.5, y: box.minY, width: 1, height: box.height))
+        }
+        if !table.isHeader { context.fill(CGRect(x: box.minX, y: box.minY, width: box.width, height: 1)) }
+        if table.closesBottom, !table.isLast {
+            context.fill(CGRect(x: box.minX, y: box.maxY - 1, width: box.width, height: 1))
+        }
+        context.addPath(path)
+        context.setStrokeColor(table.lineColor)
+        context.setLineWidth(1)
+        context.strokePath()
+        context.restoreGState()
+        context.restoreGState()
+        if let sideways = decorations.sideways, sideways.showsBar {
+            drawBar(sideways, x: point.x, y: box.maxY + Self.barGap, in: context)
+        }
+    }
+
+    /// A thin bar under a block wider than the text: its length is the share of the block that shows, its place
+    /// how far along it is.
+    private func drawBar(_ sideways: Decorations.Sideways, x: CGFloat, y: CGFloat, in context: CGContext) {
+        guard sideways.showsBar, sideways.contentWidth > sideways.viewport else { return }
+        let track = sideways.viewport
+        let length = max(24, track * track / sideways.contentWidth)
+        let position = (track - length) * sideways.offset / (sideways.contentWidth - track)
+        let bar = CGRect(x: x + position, y: y, width: length, height: Self.barHeight)
+        context.saveGState()
+        context.setFillColor(CGColor(gray: 0.5, alpha: 0.5))
+        context.addPath(CGPath(roundedRect: bar, cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))
+        context.fillPath()
+        context.restoreGState()
+    }
+
+    /// The outline of a picture under the pointer, and the knob in its lower right corner that resizes it.
+    private func drawHandle(on frame: CGRect, _ accent: CGColor, _ context: CGContext) {
+        context.setStrokeColor(accent)
+        context.setLineWidth(1.5)
+        context.stroke(frame.insetBy(dx: 0.75, dy: 0.75))
+        let knob = CGRect(x: frame.maxX - 13, y: frame.maxY - 13, width: 10, height: 10)
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fillEllipse(in: knob)
+        context.setLineWidth(2)
+        context.strokeEllipse(in: knob)
     }
 }

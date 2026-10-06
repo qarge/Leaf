@@ -91,6 +91,28 @@ public struct EditorStyle: Equatable {
         [.font: baseFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraphStyle()]
     }
 
+    /// Room above and below the text of a table cell, inside its lines.
+    var tableCellPadding: CGFloat { (fontSize * 0.35).rounded() }
+    /// Room left and right of the text of a table cell.
+    var tableCellInset: CGFloat { (fontSize * 0.7).rounded() }
+    /// Under a table: room for its scroll bar and a gap before what follows.
+    static let tableMargin: CGFloat = 10
+
+    /// A table row drawn in its grid: on one line however wide, as the table scrolls sideways instead of wrapping,
+    /// with the cell's room above and below. The delimiter row takes no room: the line under the header stands for
+    /// it.
+    func tableRowStyle(_ row: TableInfo.Row, firstLineIndent: CGFloat, isLast: Bool) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byClipping
+        style.firstLineHeadIndent = firstLineIndent
+        let padding = row == .delimiter ? 0 : tableCellPadding
+        // A row of empty cells holds only hidden pipes, which take no height: it is still a line high.
+        if row != .delimiter { style.minimumLineHeight = (baseFont.ascender - baseFont.descender).rounded(.up) }
+        style.paragraphSpacingBefore = padding + (row == .header ? 4 : 0)
+        style.paragraphSpacing = padding + (isLast ? Self.tableMargin : 0)
+        return style
+    }
+
     func paragraphStyle(headIndent: CGFloat = 0, firstLineIndent: CGFloat = 0, spacingBefore: CGFloat = 0)
         -> NSParagraphStyle
     {
@@ -147,6 +169,37 @@ struct Decorations: Sendable, Equatable {
     var image: Image?
     /// Focus mode: the line is not the one being written, so what is drawn around it fades like its text.
     var dimmed = false
+    /// A table row drawn in a grid of cells, off the caret line.
+    var table: TableGrid?
+    /// A table or a picture wider than the text, scrolled sideways.
+    var sideways: Sideways?
+    /// The picture is under the pointer: its outline and the corner that resizes it show.
+    var imageHovered = false
+
+    /// A row of a table drawn in its grid. Each row draws the line above it; the header closes the grid at the top
+    /// with round corners, the last row at the bottom.
+    struct TableGrid: Sendable, Equatable {
+        /// Where the columns start and end, from the start of the text: the table's left edge first, its right last.
+        var edges: [CGFloat]
+        var isHeader: Bool
+        var isLast: Bool
+        /// The row below shows its Markdown, so this one draws the line under it too.
+        var closesBottom: Bool
+        /// Room above and below the text, inside the cell.
+        var padding: CGFloat
+        var lineColor: CGColor
+        var headerFill: CGColor
+    }
+
+    /// A table or a picture wider than the text, moved left by `offset`, with a bar under it saying where it is.
+    struct Sideways: Sendable, Equatable {
+        var offset: CGFloat
+        var contentWidth: CGFloat
+        /// The width of the text, where the block shows.
+        var viewport: CGFloat
+        /// Under the last row of a table and under a picture.
+        var showsBar: Bool
+    }
 
     /// `CGImage` is immutable, so it is safe to hand to the layout fragment on another thread.
     struct Image: @unchecked Sendable, Equatable {
@@ -164,7 +217,7 @@ struct Decorations: Sendable, Equatable {
 
     var isEmpty: Bool {
         background == nil && quoteBars == 0 && bulletOffset == nil && checkbox == nil && horizontalRule == nil
-            && copyLabel == nil && image == nil
+            && copyLabel == nil && image == nil && table == nil
     }
 }
 
@@ -179,9 +232,10 @@ struct ParagraphStyler {
     /// - Parameters:
     ///   - paragraph: the paragraph text including its separator, starting at the line start.
     ///   - active: the caret is on this line, so its syntax is shown.
+    ///   - lastTableRow: the line ends its table, which leaves room under it.
     func attributedParagraph(
         _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool,
-        tableColumns: [CGFloat] = [], imageShown: Bool = false
+        tableColumns: [CGFloat] = [], lastTableRow: Bool = false, imageShown: Bool = false
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
@@ -200,6 +254,7 @@ struct ParagraphStyler {
         }
         var headIndent = quoteIndent
         var spacingBefore: CGFloat = 0
+        var tableRow: TableInfo.Row?  // laid out in its grid
         switch info.block {
         case .heading(let level):
             add([.font: style.headingFont(level: level)], whole)
@@ -211,6 +266,11 @@ struct ParagraphStyler {
             if !active, !tableColumns.isEmpty {
                 quoteIndent += layOutCells(
                     of: table, columns: tableColumns, spans: spans, lineLength: lineLength, in: result, add: add)
+                tableRow = table.row
+                // Its line break too: at the text's size it would make the row as tall as a line.
+                if table.row == .delimiter {
+                    result.addAttributes(hidden, range: NSRange(location: 0, length: result.length))
+                }
             }
         default:
             break
@@ -225,8 +285,11 @@ struct ParagraphStyler {
         }
         add(
             [
-                .paragraphStyle: style.paragraphStyle(
-                    headIndent: headIndent, firstLineIndent: quoteIndent, spacingBefore: spacingBefore)
+                .paragraphStyle: tableRow.map {
+                    style.tableRowStyle($0, firstLineIndent: quoteIndent, isLast: lastTableRow)
+                }
+                    ?? style.paragraphStyle(
+                        headIndent: headIndent, firstLineIndent: quoteIndent, spacingBefore: spacingBefore)
             ],
             NSRange(location: 0, length: result.length))
 
@@ -315,9 +378,8 @@ struct ParagraphStyler {
             switch info.block {
             case .code, .fence: decorations.background = NSColor.quaternarySystemFill.cgColor
             case .thematicBreak where !active: decorations.horizontalRule = NSColor.separatorColor.cgColor
-            // The delimiter row holds no text: the rule under the header is drawn in its place.
-            case .table(let table) where table.row == .delimiter && !active:
-                decorations.horizontalRule = NSColor.separatorColor.cgColor
+            // A row showing its Markdown is set on a tint across the text, as code is, inside its table.
+            case .table where active: decorations.background = NSColor.quaternarySystemFill.cgColor
             default: break
             }
             if let callout = info.callout {
@@ -344,9 +406,23 @@ struct ParagraphStyler {
         return decorations
     }
 
-    /// Lines the cells of a table row up in columns. Everything outside the cells (the pipes and the spaces
-    /// around them) is hidden, and the space each column needs is added as kerning on the last hidden character
-    /// before the cell, so the text itself is never touched. Returns the indent of the first cell.
+    /// The grid of a table row drawn off the caret line, its colours resolved for `appearance`.
+    func tableGrid(
+        columns: [CGFloat], isHeader: Bool, isLast: Bool, closesBottom: Bool, appearance: NSAppearance
+    ) -> Decorations.TableGrid {
+        var edges: [CGFloat] = [0]
+        for width in columns { edges.append(edges[edges.count - 1] + width) }
+        var grid = Decorations.TableGrid(
+            edges: edges, isHeader: isHeader, isLast: isLast, closesBottom: closesBottom,
+            padding: style.tableCellPadding, lineColor: CGColor(gray: 0.5, alpha: 0.5),
+            headerFill: CGColor(gray: 0.5, alpha: 0.1))
+        appearance.performAsCurrentDrawingAppearance {
+            grid.lineColor = NSColor.tertiaryLabelColor.cgColor
+            grid.headerFill = NSColor.quaternarySystemFill.cgColor
+        }
+        return grid
+    }
+
     /// The text of a cell as it shows: without the markup that is hidden off the caret line (`**`, backticks),
     /// which takes no room on screen and must not widen its column (audit ED-10).
     static func visibleText(of cell: NSRange, in line: NSString, spans: [Span]) -> String {
@@ -362,6 +438,9 @@ struct ParagraphStyler {
             .joined()
     }
 
+    /// Lines the cells of a table row up in columns. Everything outside the cells (the pipes and the spaces
+    /// around them) is hidden, and the space each column needs is added as kerning on the last hidden character
+    /// before the cell, so the text itself is never touched. Returns the indent of the first cell.
     private func layOutCells(
         of table: TableInfo, columns: [CGFloat], spans: [Span], lineLength: Int, in result: NSMutableAttributedString,
         add: ([NSAttributedString.Key: Any], NSRange) -> Void
@@ -378,13 +457,17 @@ struct ParagraphStyler {
                 of: NSIntersectionRange(cell, NSRange(location: 0, length: lineLength)), in: result.string as NSString,
                 spans: spans)
             let width = (text as NSString).size(withAttributes: [.font: font]).width
-            let free = max(0, columns[column] - width)
+            let inset = style.tableCellInset
+            let free = max(0, columns[column] - 2 * inset - width)
             let leading: CGFloat =
-                switch table.alignments[column] {
-                case .right: free
-                case .center: free / 2
-                case .left, .none: 0
-                }
+                inset
+                + {
+                    switch table.alignments[column] {
+                    case .right: free
+                    case .center: free / 2
+                    case .left, .none: 0
+                    }
+                }()
             let gap = NSRange(location: gapStart, length: max(0, cell.location - gapStart))
             add(hidden, gap)
             if gap.length > 0 {
@@ -392,7 +475,7 @@ struct ParagraphStyler {
             } else {
                 firstIndent = pending + leading  // nothing to hang the space on: indent the line instead
             }
-            pending = free - leading
+            pending = columns[column] - leading - width
             gapStart = NSMaxRange(cell)
         }
         add(hidden, NSRange(location: gapStart, length: max(0, lineLength - gapStart)))

@@ -6,11 +6,14 @@ import AppKit
 /// The text view of `MarkdownEditor`. Key commands, clicks and menu actions are forwarded to the editor.
 ///
 /// Menu actions reach it through the responder chain, so an app only needs menu items with these selectors:
-/// `toggleBold(_:)`, `toggleItalic(_:)`, `toggleStrikethrough(_:)`, `toggleHighlight(_:)`, `insertMarkdownLink(_:)`
-/// and `toggleMarkdownSource(_:)`.
+/// `toggleBold(_:)`, `toggleItalic(_:)`, `toggleStrikethrough(_:)`, `toggleHighlight(_:)`, `insertMarkdownLink(_:)`,
+/// `performTableAction(_:)` and `toggleMarkdownSource(_:)`.
 public final class MarkdownTextView: NSTextView {
     weak var editor: MarkdownEditor?
     var onCancel: (() -> Void)?
+    /// The table commands, offered at the top of the right-click menu inside a table: items calling
+    /// `performTableAction(_:)`, each tagged with its place in `TableAction.all`. The app sets it, in its language.
+    public var tableMenu: NSMenuItem?
 
     // MARK: Keys
 
@@ -81,12 +84,30 @@ public final class MarkdownTextView: NSTextView {
     /// the pointer to whatever is on top.
     public override func cursorUpdate(with event: NSEvent) {
         guard pointerIsOnText(event) else { return }
+        if showsResizeCursor(event) { return }
         super.cursorUpdate(with: event)
     }
 
     public override func mouseMoved(with event: NSEvent) {
-        guard pointerIsOnText(event) else { return }
+        let onText = pointerIsOnText(event)
+        editor?.pointerMoved(to: onText ? convert(event.locationInWindow, from: nil) : nil)
+        guard onText else { return }
+        if showsResizeCursor(event) { return }
         super.mouseMoved(with: event)
+    }
+
+    public override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        editor?.pointerMoved(to: nil)
+    }
+
+    /// Over the corner that resizes a picture, the pointer says it resizes.
+    private func showsResizeCursor(_ event: NSEvent) -> Bool {
+        guard isEditable, editor?.isOnPictureCorner(convert(event.locationInWindow, from: nil)) == true else {
+            return false
+        }
+        NSCursor.frameResize(position: .bottomRight, directions: .all).set()
+        return true
     }
 
     private func pointerIsOnText(_ event: NSEvent) -> Bool {
@@ -103,6 +124,12 @@ public final class MarkdownTextView: NSTextView {
     @objc public func toggleHighlight(_ sender: Any?) { editor?.toggleWrap("==") }
     @objc public func insertMarkdownLink(_ sender: Any?) { editor?.insertLink() }
     @objc public func insertMarkdownTable(_ sender: Any?) { editor?.insertTable() }
+
+    /// A table command from a menu: the item's tag is the action's place in `TableAction.all`.
+    @objc public func performTableAction(_ sender: Any?) {
+        guard let tag = (sender as? NSMenuItem)?.tag, TableAction.all.indices.contains(tag) else { return }
+        editor?.perform(TableAction.all[tag])
+    }
 
     @objc public func toggleMarkdownSource(_ sender: Any?) {
         editor?.showsMarkdownSource.toggle()
@@ -143,6 +170,16 @@ public final class MarkdownTextView: NSTextView {
             #selector(toggleHighlight(_:)), #selector(insertMarkdownLink(_:)), #selector(insertMarkdownTable(_:)),
             #selector(showEmojiPicker(_:)):
             return isEditable
+        case #selector(performTableAction(_:)):
+            guard isEditable, let tag = (item as? NSMenuItem)?.tag, TableAction.all.indices.contains(tag),
+                let table = editor?.tableAtCaret
+            else { return false }
+            let action = TableAction.all[tag]
+            if case .align(let alignment) = action {
+                let current = table.alignment == .left ? .none : table.alignment
+                (item as? NSMenuItem)?.state = current == alignment ? .on : .off
+            }
+            return table.available.contains(action)
         case #selector(toggleMarkdownSource(_:)):
             (item as? NSMenuItem)?.state = editor?.showsMarkdownSource == true ? .on : .off
             return true
@@ -155,8 +192,36 @@ public final class MarkdownTextView: NSTextView {
 
     public override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if let editor, editor.beginPictureResize(at: point) {
+            // The drag is followed here until the button comes up, as AppKit's own controls do.
+            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                if next.type == .leftMouseUp { break }
+                editor.resizePicture(to: convert(next.locationInWindow, from: nil))
+            }
+            editor.endPictureResize()
+            return
+        }
         if editor?.handleClick(at: point, modifiers: event.modifierFlags) == true { return }
+        // A table scrolled sideways shows its text moved left: the caret goes where that text is laid out. AppKit
+        // would follow the drag from there with the pointer where it is, and select what lies between.
+        if let shift = editor?.sidewaysShift(at: point), shift != 0 {
+            window?.makeFirstResponder(self)
+            setSelectedRange(
+                NSRange(location: characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y)), length: 0))
+            return
+        }
         super.mouseDown(with: event)
+    }
+
+    /// Inside a table, its commands come first in the right-click menu.
+    public override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        guard let menu, let tableMenu, isEditable, editor?.tableAtCaret != nil,
+            let item = tableMenu.copy() as? NSMenuItem
+        else { return menu }
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
     }
 
     public override func viewDidChangeEffectiveAppearance() {

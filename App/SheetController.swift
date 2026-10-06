@@ -1700,8 +1700,11 @@ final class SheetController: NSObject, NSWindowDelegate {
         await reloadGallery()
     }
 
+    /// A picture goes with the last note that links to it (ADR-0015), so whatever is typed is saved first: a link
+    /// written a moment ago keeps its picture.
     private func deleteForever(_ notes: [NoteSummary]) async {
         guard let store else { return }
+        await flushEverything(renaming: false)
         do {
             for summary in notes { try await store.deleteForever(summary.url) }
         } catch {
@@ -1712,6 +1715,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func deleteStack(_ stack: TrashStack) async {
         guard let store else { return }
+        await flushEverything(renaming: false)
         do {
             try await store.deleteStack(stack.url)
         } catch {
@@ -1722,6 +1726,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     private func emptyTrash() async {
         guard let store else { return }
+        await flushEverything(renaming: false)
         do {
             try await store.emptyTrash()
         } catch {

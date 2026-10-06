@@ -78,6 +78,8 @@ public actor NoteStore {
 
     /// Reads a note file before it is written over. Tests replace it to make a read fail.
     let readFile: @Sendable (URL) throws -> Data
+    /// Sends a picture no note links to any more to the macOS Trash. Tests replace it, to leave the real Trash alone.
+    let discardPicture: @Sendable (URL) throws -> Void
 
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
         self.init(folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder) {
@@ -86,12 +88,25 @@ public actor NoteStore {
     }
 
     init(
-        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, readFile: @escaping @Sendable (URL) throws -> Data
+        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil,
+        readFile: @escaping @Sendable (URL) throws -> Data,
+        discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
         self.readFile = readFile
+        self.discardPicture = discardPicture
+    }
+
+    /// The macOS Trash, under file coordination, so a picture removed by mistake can still be put back.
+    static func moveToSystemTrash(_ url: URL) throws {
+        var coordinationError: NSError?
+        var trashError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) {
+            do { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) } catch { trashError = error }
+        }
+        if let error = coordinationError ?? trashError { throw error }
     }
 
     // MARK: Notes
@@ -325,11 +340,18 @@ public actor NoteStore {
         return restored
     }
 
-    /// Deletes a note in the trash (loose or in a stack) for good; a stack left empty goes too. Anything outside the
-    /// trash is refused.
+    /// Deletes a note in the trash (loose or in a stack) for good; a stack left empty goes too, and so do the pictures
+    /// no other note links to (ADR-0015). Anything outside the trash is refused.
     public func deleteForever(_ url: URL) throws {
+        let text = try remove(url)
+        discardPictures(linkedFrom: [text])
+    }
+
+    /// Deletes a note file in the trash, and its stack once empty. Returns what the note said, to find its pictures.
+    private func remove(_ url: URL) throws -> String {
         let from = url.deletingLastPathComponent()
         guard Self.isSameFolder(from, trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
+        let text = (try? coordinatedRead(url)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         var coordinationError: NSError?
         var deleteError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
@@ -337,28 +359,45 @@ public actor NoteStore {
         }
         if let error = coordinationError ?? deleteError { throw error }
         if isStack(from) { _ = try? removeIfEmpty(from) }
+        return text
+    }
+
+    /// The pictures in `attachments` that deleted notes linked to go to the macOS Trash once no file in the notes
+    /// folder (notebooks, archive and trash included) or the archive names them (ADR-0015). A picture another note
+    /// still links to stays, and so does every picture when that cannot be known for sure.
+    private func discardPictures(linkedFrom texts: [String]) {
+        let pictures = Attachments.files(namedIn: texts, notesFolder: folder)
+        guard !pictures.isEmpty else { return }
+        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
+        guard
+            let named = Attachments.stillNamed(
+                pictures, inFilesUnder: places, skipping: Attachments.folder(in: folder))
+        else { return }
+        for picture in pictures where !named.contains(picture) { try? discardPicture(picture) }
     }
 
     /// Deletes every note of a stack for good, then the stack, once nothing else is in it.
     public func deleteStack(_ stack: URL) throws {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
-        for note in Self.noteFiles(in: stack) { try deleteForever(note) }
+        var texts: [String] = []
+        defer { discardPictures(linkedFrom: texts) }  // one look for links, after every note has gone
+        for note in Self.noteFiles(in: stack) { texts.append(try remove(note)) }
     }
 
     /// Deletes for good the notes that went into the trash before `date` (all of them by default), in stacks too.
     /// - Returns: how many were deleted.
     @discardableResult
     public func emptyTrash(trashedBefore date: Date = .distantFuture) throws -> Int {
-        var deleted = 0
         let notes =
             Self.noteFiles(in: trashFolder, prefetching: Self.trashDateKeys)
             + trashStacks().flatMap { Self.noteFiles(in: $0.url, prefetching: Self.trashDateKeys) }
+        var texts: [String] = []
+        defer { discardPictures(linkedFrom: texts) }
         for url in notes {
             guard let trashed = Self.trashedDate(of: url), trashed < date else { continue }
-            try deleteForever(url)
-            deleted += 1
+            texts.append(try remove(url))
         }
-        return deleted
+        return texts.count
     }
 
     /// Moves an archived note back to the notes folder, named after its title again.

@@ -73,3 +73,71 @@ public enum Attachments {
         .replacingOccurrences(of: ",", with: "")
     }
 }
+
+// MARK: Which notes link to a picture
+
+extension Attachments {
+    /// Larger files are not notes; a file this big is not read when looking for links.
+    static let largestLinkingFile = 16 * 1024 * 1024
+
+    /// Every way a note can write `name`: as it is and percent-encoded as Leaf writes paths, each in both Unicode
+    /// forms (a file name and the text naming it may differ there).
+    static func spellings(of name: String) -> Set<String> {
+        let encoded = name.addingPercentEncoding(
+            withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()")))
+        return Set(
+            [name, encoded].compactMap(\.self).flatMap {
+                [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping]
+            })
+    }
+
+    static func names(_ name: String, in text: String) -> Bool {
+        spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
+    }
+
+    /// The files of the attachments folder that any of `texts` names.
+    static func files(namedIn texts: [String], notesFolder: URL) -> [URL] {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder(in: notesFolder), includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles])) ?? []
+        return files.filter { file in
+            (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+                && texts.contains { names(file.lastPathComponent, in: $0) }
+        }
+    }
+
+    /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
+    /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
+    /// keeps a picture. `nil` when that cannot be known for sure — a file could not be read, or iCloud has not
+    /// downloaded it yet — and then every picture stays.
+    static func stillNamed(_ pictures: [URL], inFilesUnder places: [URL], skipping: URL) -> Set<URL>? {
+        var unnamed = Set(pictures)
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
+        for place in places {
+            guard
+                let walk = FileManager.default.enumerator(
+                    at: place, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in false })
+            else { return nil }
+            for case let file as URL in walk {
+                guard !unnamed.isEmpty else { break }
+                let name = file.lastPathComponent
+                guard let values = try? file.resourceValues(forKeys: Set(keys)) else { return nil }
+                if values.isDirectory == true {
+                    if (name.hasPrefix(".") && name != ".trash") || Backups.isInside(file, skipping) {
+                        walk.skipDescendants()
+                    }
+                    continue
+                }
+                if name.hasSuffix(".icloud") { return nil }  // a note iCloud has not brought down: unknown
+                guard values.isRegularFile == true, !name.hasPrefix("."),
+                    (values.fileSize ?? 0) <= largestLinkingFile
+                else { continue }
+                guard let data = try? Data(contentsOf: file) else { return nil }
+                let text = String(decoding: data, as: UTF8.self)
+                unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
+            }
+        }
+        return Set(pictures).subtracting(unnamed)
+    }
+}

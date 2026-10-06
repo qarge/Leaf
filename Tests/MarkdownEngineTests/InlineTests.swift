@@ -94,6 +94,18 @@ import Testing
             spans("![a cat](cat.png)") == [
                 Pair(.syntax, "!["), Pair(.image(source: "cat.png"), "a cat"), Pair(.syntax, "](cat.png)"),
             ])
+        #expect(
+            spans("![a cat|300](cat.png)") == [
+                Pair(.syntax, "!["), Pair(.image(source: "cat.png", width: 300), "a cat"), Pair(.syntax, "|300"),
+                Pair(.syntax, "](cat.png)"),
+            ], "a width closing the alt text, as Obsidian writes it")
+        #expect(
+            spans("![|240x100](cat.png)").first { if case .image = $0.kind { true } else { false } }
+                == Pair(.image(source: "cat.png", width: 240), ""), "a height is left to the picture")
+        for alt in ["a|b", "a|", "a|0", "a|123456", "a 300", "a|3x"] {
+            #expect(
+                spans("![\(alt)](cat.png)").contains(Pair(.image(source: "cat.png"), alt)), "\(alt) is only text")
+        }
     }
 
     @Test func linkTextHasEmphasisButNoNestedLinks() {

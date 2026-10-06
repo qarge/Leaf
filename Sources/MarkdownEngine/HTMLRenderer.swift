@@ -245,11 +245,12 @@ enum HTML {
         case .code: return "<code>\(content)</code>"
         case .link(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
         case .url(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
-        case .image(let source):
+        case .image(let source, let width):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
             let alt = content.replacing(/<[^>]*>/, with: "")
             if !webImages, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
-            return "<img src=\"\(url(source))\" alt=\"\(alt)\">"
+            let size = width.map { " width=\"\($0)\"" } ?? ""
+            return "<img src=\"\(url(source))\" alt=\"\(alt)\"\(size)>"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name):
             // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).

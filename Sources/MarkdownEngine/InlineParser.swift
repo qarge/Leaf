@@ -138,12 +138,17 @@ enum InlineParser {
                     continue
                 }
                 let openerLength = opener.isImage ? 2 : 1
-                let textRange = NSRange(location: opener.start + openerLength, length: i - opener.start - openerLength)
+                var textRange = NSRange(location: opener.start + openerLength, length: i - opener.start - openerLength)
+                let size = opener.isImage ? imageSize(c, closing: textRange) : nil
+                if let size { textRange.length = size.start - textRange.location }
                 spans.append(Span(.syntax, NSRange(location: opener.start, length: openerLength)))
                 spans.append(
                     Span(
-                        opener.isImage ? .image(source: destination.url) : .link(destination: destination.url),
+                        opener.isImage
+                            ? .image(source: destination.url, width: size?.width)
+                            : .link(destination: destination.url),
                         textRange))
+                if let size { spans.append(Span(.syntax, NSRange(location: size.start, length: i - size.start))) }
                 spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
                 processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
                 if !opener.isImage {  // links cannot contain links
@@ -170,6 +175,31 @@ enum InlineParser {
     }
 
     // MARK: Emphasis (CommonMark "process emphasis")
+
+    /// `|300` or `|300x200` closing an image's alt text, a picture's size as Obsidian writes it: where the `|` is,
+    /// and the width in points. The height is left out: a picture keeps its own proportions.
+    private static func imageSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
+        var i = NSMaxRange(alt)
+        func number() -> Int? {  // read backwards, at most five digits
+            var value = 0
+            var scale = 1
+            let end = i
+            while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
+                value += Int(c[i - 1] - 0x30) * scale
+                scale *= 10
+                i -= 1
+            }
+            return i < end ? value : nil
+        }
+        guard var width = number() else { return nil }
+        if i > alt.location, c[i - 1] == ascii("x") {
+            i -= 1
+            guard let first = number() else { return nil }
+            width = first
+        }
+        guard i > alt.location, c[i - 1] == ascii("|"), width > 0 else { return nil }
+        return (i - 1, width)
+    }
 
     private static func processEmphasis(_ delimiters: inout [Delimiter], bottom: Int, into spans: inout [Span]) {
         // Per closer kind, the run where a previous opener search failed: searching below it again is pointless,

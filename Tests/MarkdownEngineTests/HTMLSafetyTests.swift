@@ -29,6 +29,10 @@ import Testing
         #expect(!image.contains("alt=\"<strong>"), "no markup inside an attribute")
     }
 
+    @Test func aPictureKeepsItsWidth() {
+        #expect(html("![a cat|300](cat.png)").contains("<img src=\"cat.png\" alt=\"a cat\" width=\"300\">"))
+    }
+
     @Test(arguments: [
         "[x](javascript:alert(document.domain))", "<javascript:alert(1)>", "[x](JavaScript:alert(1))",
         "[x](vbscript:msgbox)", "[x](data:text/html,<script>alert(1)</script>)", "![x](javascript:alert(1))",

@@ -577,7 +577,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
         let spans = document.spans(inLineAt: index)
         guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }),
-            case .image(let source) = image.kind
+            case .image(let source, _) = image.kind
         else { return nil }
         // Everything outside the image markup has to be blank for the picture to take the line.
         let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }

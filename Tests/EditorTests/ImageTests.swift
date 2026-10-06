@@ -156,7 +156,7 @@ import Testing
         pasteboard.writeObjects([folder.appending(path: "a]b (1).png") as NSURL])
         #expect(editor.insertImage(from: pasteboard))
         let spans = MarkdownDocument(editor.text).spans(inLineAt: 0)
-        let sources = spans.compactMap { if case .image(let source) = $0.kind { source } else { nil } }
+        let sources = spans.compactMap { if case .image(let source, _) = $0.kind { source } else { nil } }
         #expect(sources.count == 1, "\(editor.text)")
         #expect(sources.first?.removingPercentEncoding == "attachments/a]b (1).png", "\(editor.text)")
     }

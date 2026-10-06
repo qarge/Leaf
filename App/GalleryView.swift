@@ -298,9 +298,9 @@ struct GalleryView: View {
     /// The trash's two buttons side by side, as wide as their names make them.
     @State private var trashButtonsWidth: CGFloat = 0
 
-    /// The strip at its narrowest: its padding, four round buttons, the place capsule down to its icon and the gaps,
+    /// The strip at its narrowest: its padding, five round buttons, the place capsule down to its icon and the gaps,
     /// with a little to spare. The search field needs 150 more to show what is typed.
-    private static let toolbarMinimum: CGFloat = 270
+    private static let toolbarMinimum: CGFloat = 310
     private static let searchMinimum: CGFloat = 158
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
@@ -491,6 +491,12 @@ struct GalleryView: View {
             }
             Spacer()
             if showsTrashButtons, !extrasBelow { trashButtons }
+            // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
+            GlassIconButton(systemImage: "magnifyingglass", label: "Search", isActive: model.isSearching) {
+                closeMenu()
+                model.toggleSearch()
+            }
+            .accessibilityIdentifier("gallerySearchButton")
             GlassIconButton(systemImage: "gearshape", label: "Settings") {
                 closeMenu()
                 model.onShowSettings()

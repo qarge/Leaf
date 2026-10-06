@@ -165,6 +165,7 @@ import Testing
         #expect(
             EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.tab)
                 == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ |  |", "and after the last row, a new one")
+        #expect(EditCommandsTests.run("| ‸a |  |\n| --- | --- |", Self.tab) == "| a | ‸ |\n| --- | --- |")
         #expect(EditCommandsTests.run("plain text‸", Self.tab) == nil, "outside a table Tab is left alone")
     }
 
@@ -176,13 +177,23 @@ import Testing
                 == "| a | «b» |\n| --- | --- |\n| 1 | 2 |", "from the first cell back over the delimiter row")
     }
 
-    @Test func returnAddsARowAndAnEmptyRowEndsTheTable() {
+    /// Return goes down a column, as in a spreadsheet, and past the last row into a new one.
+    @Test func returnGoesDownTheColumnAndAnEmptyRowEndsTheTable() {
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |\n| 3 | 4 |\n| 5 | 6 |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | «4» |\n| 5 | 6 |", "the next row, same column")
         #expect(
             EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |", Self.newline)
                 == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ |  |")
         #expect(
-            EditCommandsTests.run("| a‸ | b |\n| --- | --- |\n| 1 | 2 |", Self.newline)
-                == "| a | b |\n| --- | --- |\n| «1» | 2 |", "Return in the header goes to the first row")
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n|  | ‸ |", "a new row, same column")
+        #expect(
+            EditCommandsTests.run("| a | b‸ |\n| --- | --- |\n| 1 | 2 |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| 1 | «2» |", "Return in the header goes to the first row")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1‸ | 2 |\n|  | 4 |", Self.newline)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸ | 4 |", "into an empty cell, after a space")
         #expect(
             EditCommandsTests.run("| a | b |\n| --- | --- |\n| ‸ |  |", Self.newline)
                 == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")

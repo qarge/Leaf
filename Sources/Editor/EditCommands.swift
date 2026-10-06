@@ -275,18 +275,22 @@ enum EditCommands {
         let line = document.line(at: index)
         let cell = cellIndex(at: selection.location - line.range.location, in: info)
         if outdent {
-            if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document) }
+            if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document, text) }
             guard let above = rowIndex(before: index, in: document) else { return nil }
-            return selecting(Int.max, inLineAt: above, of: document)
+            return selecting(Int.max, inLineAt: above, of: document, text)
         }
         if info.row != .delimiter, cell + 1 < info.cells.count {
-            return selecting(cell + 1, inLineAt: index, of: document)
+            return selecting(cell + 1, inLineAt: index, of: document, text)
         }
-        if let below = rowIndex(after: index, in: document) { return selecting(0, inLineAt: below, of: document) }
+        if let below = rowIndex(after: index, in: document) {
+            return selecting(0, inLineAt: below, of: document, text)
+        }
         return appendingRow(after: lastLine(ofTableAt: index, in: document), columns: info.columns, of: document)
     }
 
-    /// Return inside a table: a new row below. On a row that holds nothing, the row goes and the table ends.
+    /// Return inside a table, as in a spreadsheet: down to the same column of the next row, its text selected; from
+    /// the last row, into a new row, same column (the owner's request of 2026-10-06: it went to a new row at the end).
+    /// From the header, the first row. On a last row that holds nothing, the row goes and the table ends.
     static func tableRow(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block else { return nil }
@@ -297,10 +301,13 @@ enum EditCommands {
                 range: NSRange(location: line.range.location, length: line.range.length),
                 replacement: "", selection: NSRange(location: line.range.location, length: 0))
         }
-        if let below = rowIndex(after: index, in: document), info.row != .body {
-            return selecting(0, inLineAt: below, of: document)  // Return in the header goes to the first row
+        let column =
+            info.row == .delimiter
+            ? 0 : min(cellIndex(at: selection.location - line.range.location, in: info), info.columns - 1)
+        if let below = rowIndex(after: index, in: document) {
+            return selecting(column, inLineAt: below, of: document, text)
         }
-        return appendingRow(after: last, columns: info.columns, of: document)
+        return appendingRow(after: last, columns: info.columns, column: column, of: document)
     }
 
     /// A change of the table at the caret, as one edit of the whole table. The lines it has no reason to touch keep
@@ -491,7 +498,11 @@ enum EditCommands {
     }
 
     /// Selects the text of a cell, so typing replaces it.
-    private static func selecting(_ cell: Int, inLineAt index: Int, of document: MarkdownDocument) -> TextEdit? {
+    /// A cell's text selected, as Tab and Return leave it; in an empty cell the caret goes after the first space, so
+    /// what is typed has a space on each side, as in a new row.
+    private static func selecting(_ cell: Int, inLineAt index: Int, of document: MarkdownDocument, _ text: NSString)
+        -> TextEdit?
+    {
         guard case .table(let info) = document.line(at: index).info.block else { return nil }
         let line = document.line(at: index)
         guard !info.cells.isEmpty else {
@@ -499,17 +510,29 @@ enum EditCommands {
             return TextEdit(range: caret, replacement: "", selection: caret)
         }
         let range = info.cells[max(0, min(cell, info.cells.count - 1))]
-        let selection = NSRange(location: line.range.location + range.location, length: range.length)
+        var selection = NSRange(location: line.range.location + range.location, length: range.length)
+        if range.length == 0 {
+            var spaces = 0
+            while selection.location - spaces > line.range.location,
+                [0x20, 0x09].contains(text.character(at: selection.location - spaces - 1))
+            {
+                spaces += 1
+            }
+            selection.location -= spaces - min(1, spaces)
+        }
         return TextEdit(range: NSRange(location: selection.location, length: 0), replacement: "", selection: selection)
     }
 
-    private static func appendingRow(after index: Int, columns: Int, of document: MarkdownDocument) -> TextEdit {
+    /// A new empty row after `index`, with the caret in `column`, after its first space.
+    private static func appendingRow(after index: Int, columns: Int, column: Int = 0, of document: MarkdownDocument)
+        -> TextEdit
+    {
         let line = document.line(at: index)
         let row = "\n|" + String(repeating: "  |", count: max(1, columns))
         let end = NSMaxRange(line.range)
         return TextEdit(
             range: NSRange(location: end, length: 0), replacement: row,
-            selection: NSRange(location: end + 3, length: 0))
+            selection: NSRange(location: end + 3 + 3 * min(max(0, column), max(1, columns) - 1), length: 0))
     }
 
     // MARK: Pictures

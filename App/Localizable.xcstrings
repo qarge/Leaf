@@ -792,16 +792,6 @@
         }
       }
     },
-    "Choose Notes…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выбрать заметки…"
-          }
-        }
-      }
-    },
     "Choose a folder for archived notes": {
       "localizations": {
         "ru": {
@@ -2516,16 +2506,6 @@
         }
       }
     },
-    "Move to Archive": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить в архив"
-          }
-        }
-      }
-    },
     "Move to Notebook": {
       "localizations": {
         "ru": {
@@ -2536,22 +2516,22 @@
         }
       }
     },
-    "Move to Notebook…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить в блокнот…"
-          }
-        }
-      }
-    },
     "Move to Trash": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Переместить в корзину"
+          }
+        }
+      }
+    },
+    "Move to…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить…"
           }
         }
       }
@@ -2866,6 +2846,16 @@
         }
       }
     },
+    "Open": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
     "Open Leaf": {
       "localizations": {
         "ru": {
@@ -3056,12 +3046,12 @@
         }
       }
     },
-    "Pin to Top": {
+    "Pin": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Закрепить наверху"
+            "value": "Закрепить"
           }
         }
       }
@@ -3358,22 +3348,12 @@
         }
       }
     },
-    "Restore Note": {
+    "Restore Some…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить заметку"
-          }
-        }
-      }
-    },
-    "Restore Notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Восстановить блокнот"
+            "value": "Восстановить выборочно…"
           }
         }
       }
@@ -3414,16 +3394,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Восстановить…"
-          }
-        }
-      }
-    },
-    "Return to Notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть в заметки"
           }
         }
       }
@@ -3814,6 +3784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Начинает заметку в Leaf, с этим текстом, если он задан."
+          }
+        }
+      }
+    },
+    "Sticky Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стикер"
           }
         }
       }
@@ -4288,6 +4268,16 @@
         }
       }
     },
+    "Unarchive": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из архива"
+          }
+        }
+      }
+    },
     "Under its title, today's date. The Today's Note shortcut opens it, or starts it.": {
       "localizations": {
         "ru": {
@@ -4318,7 +4308,7 @@
         }
       }
     },
-    "Unpin from Top": {
+    "Unpin": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4927,6 +4917,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это сочетание занято самой macOS и может не доходить до Leaf."
+          }
+        }
+      }
+    },
+    "note-menu.archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В архив"
           }
         }
       }

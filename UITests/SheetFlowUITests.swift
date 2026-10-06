@@ -544,7 +544,7 @@ final class SheetFlowUITests: XCTestCase {
         // Moving a note into the notebook.
         tiles.matching(NSPredicate(format: "label == %@", "Plan B")).firstMatch.rightClick()
         app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Move to Notebook…")
+            NSPredicate(format: "label == %@", "Move to…")
         ).firstMatch.click()
         let work = app.buttons.matching(identifier: "notebookDestination").matching(
             NSPredicate(format: "label CONTAINS %@", "Work")
@@ -599,7 +599,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
         app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Open as Sticky Note")
+            NSPredicate(format: "label == %@", "Sticky Note")
         )
         .firstMatch.click()
         let sticky = app.textViews["stickyEditor"]
@@ -679,7 +679,7 @@ final class SheetFlowUITests: XCTestCase {
         let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
         let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        let pin = menuItems.matching(NSPredicate(format: "label == %@", "Pin to Top")).firstMatch
+        let pin = menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch
 
         first.rightClick()
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "the first note's menu opens")
@@ -784,8 +784,8 @@ final class SheetFlowUITests: XCTestCase {
         }
         let keep = tiles.matching(NSPredicate(format: "label == %@", "Keep me")).firstMatch
         keep.rightClick()
-        XCTAssertTrue(menuItem("Pin to Top").waitForExistence(timeout: 5), "a right-click opens the note's menu")
-        menuItem("Pin to Top").click()
+        XCTAssertTrue(menuItem("Pin").waitForExistence(timeout: 5), "a right-click opens the note's menu")
+        menuItem("Pin").click()
         let keepFile = folder.appending(path: "notes/Keep me.md")
         XCTAssertTrue(
             waitUntil { (try? String(contentsOf: keepFile, encoding: .utf8))?.contains("pinned: true") == true },
@@ -793,7 +793,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertFalse(menuItems.firstMatch.exists, "choosing closes the menu")
 
         tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch.rightClick()
-        menuItem("Move to Trash").click()
+        menuItem("Delete").click()
         let trash = folder.appending(path: "notes/.trash")
         XCTAssertTrue(
             waitUntil { (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == ["Old plan.md"] },
@@ -804,7 +804,7 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons["Trash"].click()
         XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
         tiles.firstMatch.rightClick()
-        XCTAssertTrue(menuItem("Restore Note").waitForExistence(timeout: 5), "the trash offers its own actions")
+        XCTAssertTrue(menuItem("Restore").waitForExistence(timeout: 5), "the trash offers its own actions")
         XCTAssertTrue(menuItem("Delete Forever…").exists)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")

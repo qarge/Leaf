@@ -794,11 +794,14 @@ struct GalleryView: View {
             room: view.bounds.size)
     }
 
+    // A note's and a stack's menus say each action in a word or two (the owner's request of 2026-10-06): what they
+    // do is the same as the File menu's longer names.
+
     /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
     private func actions(for stack: GalleryModel.Stack) -> [ActionMenu.Item] {
         [
-            .init(title: "Restore Notebook", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
-            .init(title: "Choose Notes…", systemImage: "checklist") { model.openStack(stack) },
+            .init(title: "Restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
+            .init(title: "Restore Some…", systemImage: "checklist") { model.openStack(stack) },
             .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
                 model.confirmation = .deleteStack(stack.stack)
             },
@@ -807,38 +810,38 @@ struct GalleryView: View {
 
     /// What can be done with a note where it is: the same list in its menu and for VoiceOver.
     private func actions(for note: NoteSummary) -> [ActionMenu.Item] {
-        let open = ActionMenu.Item(title: "Open Note", systemImage: "doc.text") {
+        let open = ActionMenu.Item(title: "Open", systemImage: "doc.text") {
             model.selection = note.url
             model.openSelection()
         }
         let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
-        let trash = ActionMenu.Item(title: "Move to Trash", systemImage: "trash", destructive: true, separated: true) {
+        let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", destructive: true, separated: true) {
             model.onTrash(note)
         }
         switch model.source {
         case .notes, .notebook:
             let archive: [ActionMenu.Item] =
                 archiveEnabled
-                ? [.init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) }] : []
+                ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
             return [
                 open,
-                .init(title: "Open as Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) },
+                .init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) },
                 note.pinned
-                    ? .init(title: "Unpin from Top", systemImage: "pin.slash") { model.onTogglePin(note) }
-                    : .init(title: "Pin to Top", systemImage: "pin") { model.onTogglePin(note) },
-                .init(title: "Move to Notebook…", systemImage: "arrow.forward.folder") {
+                    ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
+                    : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
+                .init(title: "Move to…", systemImage: "arrow.forward.folder") {
                     model.notebookPicker = .init(note: note)
                 },
             ] + archive + [finder, trash]
         case .archive:
             return [
                 open,
-                .init(title: "Return to Notes", systemImage: "arrow.uturn.backward") { model.onUnarchive(note) },
+                .init(title: "Unarchive", systemImage: "arrow.uturn.backward") { model.onUnarchive(note) },
                 finder, trash,
             ]
         case .trash:
             return [
-                .init(title: "Restore Note", systemImage: "arrow.uturn.backward") {
+                .init(title: "Restore", systemImage: "arrow.uturn.backward") {
                     model.onRestoreNotes([note], true)
                 },
                 .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {

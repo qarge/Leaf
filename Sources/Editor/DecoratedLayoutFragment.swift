@@ -39,15 +39,22 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
     }
 
-    /// A picture hangs under the text line, so the fragment is taller than its text, and taller again by the bar
-    /// of a picture wider than the text.
+    /// A picture's room is its line's paragraph spacing (`room(for:in:)`), so TextKit lays out what follows under it —
+    /// the next line, and the empty line it adds after a line break at the very end, where the caret goes after
+    /// Return. TextKit leaves out the spacing after the text's last paragraph: there the fragment still reaches the
+    /// picture's bottom, so the view scrolls to all of it.
     override var layoutFragmentFrame: CGRect {
         var frame = super.layoutFragmentFrame
-        if let image = decorations.image {
-            frame.size.height += image.size.height + Self.imageSpacing
-            if decorations.sideways?.showsBar == true { frame.size.height += Self.barRoom }
+        if let picture = pictureFrame {
+            let bar = decorations.sideways?.showsBar == true ? Self.barRoom : 0
+            frame.size.height = max(frame.size.height, picture.maxY + Self.imageSpacing / 2 + bar)
         }
         return frame
+    }
+
+    /// The room a picture takes under its line, its bar included when it is wider than the text.
+    static func room(for picture: Decorations.Image, in viewport: CGFloat) -> CGFloat {
+        picture.size.height + imageSpacing + (picture.size.width > viewport + 0.5 ? barRoom : 0)
     }
 
     static let imageSpacing: CGFloat = 8
@@ -71,9 +78,12 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     /// Where the picture is drawn, in fragment coordinates, moved by its sideways offset.
     var pictureFrame: CGRect? {
         guard let picture = decorations.image else { return nil }
-        let textHeight = textLineFragments.first?.typographicBounds.height ?? 0
+        // Under the last line that holds text, however many the markup wraps to; not under the empty line TextKit adds
+        // after a line break at the very end, which comes after the picture's room.
+        let textBottom =
+            textLineFragments.filter { $0.characterRange.length > 0 }.map(\.typographicBounds.maxY).max() ?? 0
         return CGRect(
-            x: -(decorations.sideways?.offset ?? 0), y: textHeight + Self.imageSpacing / 2, width: picture.size.width,
+            x: -(decorations.sideways?.offset ?? 0), y: textBottom + Self.imageSpacing / 2, width: picture.size.width,
             height: picture.size.height)
     }
 

@@ -255,4 +255,64 @@ import Testing
         }
         #expect(shown != nil, "the picture shows once it is saved")
     }
+
+    /// A picture 200 × 100 next to the notes, loaded into `editor` showing `text`.
+    private func showPicture(_ text: String, in editor: MarkdownEditor) async throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let image = NSImage(size: NSSize(width: 200, height: 100))
+        image.lockFocus()
+        NSColor.red.setFill()
+        NSRect(x: 0, y: 0, width: 200, height: 100).fill()
+        image.unlockFocus()
+        let data = try #require(
+            NSBitmapImageRep(data: image.tiffRepresentation!)?.representation(using: .png, properties: [:]))
+        try data.write(to: folder.appending(path: "pic.png"))
+        editor.imageFolder = folder
+        editor.load(text)
+        for _ in 0..<100 where editor.image(for: "pic.png", width: 300) == nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return folder
+    }
+
+    /// Where the caret is drawn, in the text view.
+    private func caretRect(_ editor: MarkdownEditor) -> NSRect {
+        let screen = editor.textView.firstRect(forCharacterRange: editor.textView.selectedRange(), actualRange: nil)
+        return editor.textView.convert(editor.textView.window!.convertFromScreen(screen), from: nil)
+    }
+
+    /// Return at the end of a picture's markup: the new line, and the caret on it, come under the picture, not over
+    /// it (the owner's report of 2026-10-06: TextKit put the empty last line straight under the hidden markup).
+    @Test func returnAfterAPictureLeavesTheCaretUnderIt() async throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let folder = try await showPicture("![](pic.png)", in: editor)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        editor.select(NSRange(location: (editor.text as NSString).length, length: 0))
+        editor.textView.insertNewline(nil)
+        #expect(editor.text == "![](pic.png)\n")
+        editor.textView.layoutSubtreeIfNeeded()
+        let picture = try #require(editor.pictureFrames(inLineAt: 0)).picture
+        #expect(caretRect(editor).minY >= picture.maxY, "caret \(caretRect(editor)), picture \(picture)")
+        editor.textView.insertNewline(nil)
+        editor.textView.layoutSubtreeIfNeeded()
+        #expect(caretRect(editor).minY > picture.maxY + 10, "the next Return makes the next line below")
+    }
+
+    /// The markup of the caret's picture line can wrap: the picture goes under its last line.
+    @Test func thePictureNeverCoversItsWrappedMarkup() async throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let markup = "![a long description that wraps over more than one line of the editor, for sure](pic.png)"
+        let folder = try await showPicture(markup, in: editor)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        editor.select(NSRange(location: 0, length: 0))  // the markup shows
+        let end = try #require(editor.containerRect(of: NSRange(location: (markup as NSString).length - 1, length: 1)))
+        let start = try #require(editor.containerRect(of: NSRange(location: 0, length: 1)))
+        #expect(end.minY > start.minY, "the markup wraps")
+        let picture = try #require(editor.pictureFrames(inLineAt: 0)).picture
+        let origin = editor.textView.textContainerOrigin
+        #expect(picture.minY >= end.maxY + origin.y, "picture \(picture), last markup line \(end)")
+    }
 }

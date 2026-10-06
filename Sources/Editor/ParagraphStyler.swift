@@ -113,14 +113,15 @@ public struct EditorStyle: Equatable {
         return style
     }
 
-    func paragraphStyle(headIndent: CGFloat = 0, firstLineIndent: CGFloat = 0, spacingBefore: CGFloat = 0)
-        -> NSParagraphStyle
-    {
+    func paragraphStyle(
+        headIndent: CGFloat = 0, firstLineIndent: CGFloat = 0, spacingBefore: CGFloat = 0, spacingAfter: CGFloat = 0
+    ) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = fontSize * lineSpacing
         style.headIndent = headIndent
         style.firstLineHeadIndent = firstLineIndent
         style.paragraphSpacingBefore = spacingBefore
+        style.paragraphSpacing = spacingAfter
         return style
     }
 
@@ -235,7 +236,7 @@ struct ParagraphStyler {
     ///   - lastTableRow: the line ends its table, which leaves room under it.
     func attributedParagraph(
         _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool,
-        tableColumns: [CGFloat] = [], lastTableRow: Bool = false, imageShown: Bool = false
+        tableColumns: [CGFloat] = [], lastTableRow: Bool = false, imageShown: Bool = false, imageRoom: CGFloat = 0
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
@@ -289,7 +290,8 @@ struct ParagraphStyler {
                     style.tableRowStyle($0, firstLineIndent: quoteIndent, isLast: lastTableRow)
                 }
                     ?? style.paragraphStyle(
-                        headIndent: headIndent, firstLineIndent: quoteIndent, spacingBefore: spacingBefore)
+                        headIndent: headIndent, firstLineIndent: quoteIndent, spacingBefore: spacingBefore,
+                        spacingAfter: imageRoom)
             ],
             NSRange(location: 0, length: result.length))
 

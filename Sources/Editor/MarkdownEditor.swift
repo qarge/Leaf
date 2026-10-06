@@ -1025,7 +1025,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let styled = styler.attributedParagraph(
             paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
             tableColumns: tableColumns(forLineAt: line.index), lastTableRow: isLastTableLine(line.index),
-            imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil)
+            imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil,
+            imageRoom: shownPicture(inLineAt: line.index).map {
+                DecoratedLayoutFragment.room(for: $0, in: viewportWidth)
+            }
+                ?? 0)
         highlightMatches(in: styled, paragraph: range)
         if focusMode, !isRevealed(line) { Self.dim(styled) }
         return NSTextParagraph(attributedString: styled)

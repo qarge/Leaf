@@ -39,7 +39,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 ### Stage 2: MVP
 - [x] Live Markdown editor: headings, emphasis, highlights, lists, checklists, code blocks with syntax highlighting, quotes, callouts, links, emoji shortcodes
 - [x] Autosave on every change, plus a forced save when the sheet hides, when you switch notes, when the Mac sleeps and when you quit
-- [x] Multiple notes: New Note in the sheet (⌘N), or from anywhere with a shortcut you record; a note you emptied is removed when you start a new one
+- [x] Multiple notes: New Note in the sheet (⌘N) or from anywhere (⌃⌥N); a note you emptied is removed when you start a new one
 - [x] Notes gallery of tiles (grid or list) with its own shortcut (⌘O), sorting and pinning
 - [x] Search over all notes, from the gallery
 - [x] Window transparency and vibrancy, built-in fonts, light, dark and system themes, Settings
@@ -79,6 +79,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - Share Extension (needs a Developer ID signature to load reliably)
 - [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export), choosing which notes come in
 - [x] Daily notes and templates, focus and typewriter modes
+- [x] Tables drawn as a grid that scrolls sideways, with a menu for rows, columns and alignment; pictures resized by their corner
 - Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes
 - LaTeX math, Mermaid diagrams
 - CLI tool and a local MCP server

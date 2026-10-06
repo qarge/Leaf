@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Tables are drawn as a grid: every cell has its lines, the header row is tinted and the table has round corners. A table wider than the sheet scrolls sideways with two fingers (or Shift and the wheel) instead of wrapping, with a thin bar under it; the row you are typing in shows its Markdown.
+- A round button at the top right corner of the table you are in opens its menu: line up the column, add a row above or below or a column before or after, delete the row, the column or the table. The same commands are in Format → Table and at the top of the right-click menu inside a table.
+- Pictures in a note can be resized: hover one and drag the knob in its lower right corner. It keeps its proportions, and its width is written into the note as `![alt|300](file)`, as Obsidian does; Undo puts the old size back. A picture made wider than the sheet scrolls sideways, and the HTML export keeps the width.
 - The trash keeps a notebook's notes together as a stack. Open it to put back all of its notes or the ones you check, into the notebook (made again if it was deleted) or into All Notes, or to delete them for good; its menu restores the whole notebook. A note deleted on its own from a notebook joins that notebook's stack too.
 - Restore All in the trash puts every note back where it came from, after asking.
 - Settings → Appearance → Accent color (was Outline color) colours the whole sheet: switches, sliders, the chosen segment, checks, the main buttons and the outline of the chosen note.
@@ -16,9 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
-- Leaf takes only one shortcut in every app by default, the one that shows the sheet (⌥Space). New note, All notes, Today's note and the two clipboard captures no longer take ⌃⌥ keys from every app; record them on the Keyboard Shortcuts screen if you want them. A Mac that ran an older Leaf loses only the old defaults; a shortcut you recorded stays.
+- In a note's menu, Open in Window is now Open as Sticky Note (in File and the shortcut list too), and Show in Finder and Move to Notebook… have icons of their own (the Finder face, a folder with an arrow) instead of sharing a folder.
+- A note pressed in the list sinks as little as a tile of the grid, and a list row keeps its height when its note has nothing under the title.
 - Maximize the sheet is a command of the sheet (View → Maximize the Sheet, ⌃⌘F) rather than a shortcut taken in every app, and Today's Note has ⌘D in the sheet.
-- What the rules say about a shortcut is a small mark beside its recorder, with the words in its tooltip, instead of a line under it that came and went while a shortcut was recorded and moved everything below.
+- What the rules say about a shortcut is a small mark beside its recorder, whose words a click shows in a bubble under it, instead of a line under it that came and went while a shortcut was recorded and moved everything below.
 - The menu of what the main shortcut opens, and every menu like it, drops centred under its button.
 - Changing the gallery's sort order glides the notes to their new places, as a colour filter does.
 - The empty trash's icon is drawn in the accent colour instead of grey.

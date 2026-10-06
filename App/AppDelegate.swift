@@ -570,8 +570,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Menus
 
     private func makeStatusItem() -> NSStatusItem {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // As wide as the leaf and the system's own margin around it, not a square the bar's height: a square left a
+        // wide dead area beside the icon that still opened the menu.
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "leaf", accessibilityDescription: "Leaf")
+        item.button?.imagePosition = .imageOnly
         item.button?.setAccessibilityIdentifier("leafStatusItem")
 
         // Short, in two groups: open, the app. The status menu hides item images, so each icon goes into the title

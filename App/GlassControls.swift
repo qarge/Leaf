@@ -366,6 +366,9 @@ struct PressInStyle: ButtonStyle {
         /// How much wider a note grows under the pointer, in points, so a wide row of the list lifts no more than a
         /// tile of the grid (1.2% of a 160-point tile; as a share of a row's width, the row grew three times as much).
         private static let hoverGrowth: CGFloat = 2
+        /// How much narrower a note gets while pressed, in points, for the same reason: 3.5% of a tile. As a share,
+        /// a row of the list sank several times deeper than a tile (the owner's report of 2026-10-06).
+        private static let pressDepth: CGFloat = 5.6
 
         var body: some View {
             let pressed = configuration.isPressed
@@ -385,7 +388,7 @@ struct PressInStyle: ButtonStyle {
                             .allowsHitTesting(false)
                     }
                 }
-                .scaleEffect(pressed ? 0.965 : hovering ? 1 + Self.hoverGrowth / width : 1)
+                .scaleEffect(pressed ? 1 - Self.pressDepth / width : hovering ? 1 + Self.hoverGrowth / width : 1)
                 .brightness(pressed ? -0.03 : 0)
                 .animation(.spring(response: 0.22, dampingFraction: 0.72), value: pressed)
                 .animation(.easeOut(duration: 0.15), value: hovering)
@@ -1369,7 +1372,6 @@ final class MenuEvents {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
-}
 
     /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
     /// or Esc, closes it, and only a scroll or a right-click goes on after that.
@@ -1385,3 +1387,4 @@ final class MenuEvents {
         close()
         return event.type == .scrollWheel || event.isSecondary
     }
+}

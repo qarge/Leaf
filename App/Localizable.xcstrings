@@ -562,6 +562,16 @@
         }
       }
     },
+    "Archive folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка архива"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "ru": {
@@ -2136,6 +2146,16 @@
         }
       }
     },
+    "Leave Them": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить"
+          }
+        }
+      }
+    },
     "Left": {
       "localizations": {
         "ru": {
@@ -2282,6 +2302,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Моно"
+          }
+        }
+      }
+    },
+    "Move Back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть"
           }
         }
       }
@@ -2562,6 +2592,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметки"
+          }
+        }
+      }
+    },
+    "Notes in the archive: %lld. They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметок в архиве: %lld. Их можно вернуть во «Все заметки» или оставить в папке архива — их не будет видно, пока архив снова не включён."
           }
         }
       }
@@ -2902,6 +2942,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Куда вернуть"
+          }
+        }
+      }
+    },
+    "Puts notes you are done with out of the way, out of All Notes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убирает законченные заметки с глаз, из «Всех заметок»."
           }
         }
       }
@@ -3924,6 +3974,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Корзина"
+          }
+        }
+      }
+    },
+    "Turn off the archive?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить архив?"
           }
         }
       }

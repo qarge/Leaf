@@ -14,10 +14,16 @@ struct SettingsView: View {
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
+    /// How many notes are archived, and moving them all back to the notes, for switching the archive off.
+    let onCountArchived: () async -> Int
+    let onMoveArchivedBack: () async -> Void
     @Bindable var backups: BackupModel
 
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
+    /// The archived notes counted when the archive is being switched off, while Settings ask what becomes of them.
+    @State private var archivedCount: Int?
     @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
         .rawValue
     @AppStorage(Preferences.sheetEdge, store: Preferences.store) private var sheetEdge = SheetEdge.right.rawValue
@@ -180,10 +186,17 @@ struct SettingsView: View {
                             "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
                             choose: chooseNotesFolder)
-                        folderRow(
-                            "Archive", path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
-                            detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                            choose: chooseArchiveFolder)
+                        row("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.") {
+                            SoftToggle(isOn: archiveSwitch, label: "Archive")
+                                .accessibilityIdentifier("archiveSwitch")
+                        }
+                        if archiveEnabled {
+                            folderRow(
+                                "Archive folder",
+                                path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
+                                detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
+                                choose: chooseArchiveFolder)
+                        }
                         row("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
                             GlassSegments(
                                 selection: $trashDays,
@@ -229,6 +242,7 @@ struct SettingsView: View {
         .overlay {
             if let fontChooser { FontChooser(model: fontChooser) { self.fontChooser = nil } }
             if backups.isListOpen { BackupList(model: backups) }
+            if let archivedCount { archiveQuestion(archivedCount) }
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
@@ -237,7 +251,76 @@ struct SettingsView: View {
             fontChooser = nil
             backups.isListOpen = false
             backups.confirming = nil
+            archivedCount = nil
         }
+    }
+
+    // MARK: Archive
+
+    /// On at once; off asks first what becomes of the notes already archived, when there are any.
+    private var archiveSwitch: Binding<Bool> {
+        Binding {
+            archiveEnabled && archivedCount == nil
+        } set: { on in
+            guard !on else {
+                archiveEnabled = true
+                return
+            }
+            Task {
+                let count = await onCountArchived()
+                if count == 0 { archiveEnabled = false } else { archivedCount = count }
+            }
+        }
+    }
+
+    /// Switching the archive off with notes in it: they come back to the notes, or stay in the archive folder out of
+    /// sight until the archive is on again (the owner's choice of 2026-10-06).
+    private func archiveQuestion(_ count: Int) -> some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .contentShape(Rectangle())
+                .onTapGesture { archivedCount = nil }
+            VStack(spacing: 12) {
+                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 40)
+                Text("Turn off the archive?").font(.leafTitle).multilineTextAlignment(.center)
+                Text(
+                    "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
+                )
+                .font(.leafBody)
+                .foregroundStyle(Look.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { archiveButtons }.fixedSize()
+                    VStack(spacing: 8) { archiveButtons }
+                }
+                .padding(.top, 4)
+            }
+            .padding(22)
+            .frame(maxWidth: 360)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
+            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
+            .padding(24)
+        }
+        .onExitCommand { archivedCount = nil }
+    }
+
+    @ViewBuilder private var archiveButtons: some View {
+        GlassTextButton(title: "Cancel") { archivedCount = nil }
+            .keyboardShortcut(.cancelAction)
+        GlassTextButton(title: "Leave Them") {
+            archivedCount = nil
+            archiveEnabled = false
+        }
+        .accessibilityIdentifier("leaveArchivedButton")
+        GlassTextButton(title: "Move Back", prominent: true) {
+            archivedCount = nil
+            Task {
+                await onMoveArchivedBack()
+                archiveEnabled = false
+            }
+        }
+        .accessibilityIdentifier("moveArchivedBackButton")
     }
 
     // MARK: Templates

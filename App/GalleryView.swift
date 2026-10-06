@@ -250,6 +250,7 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: Menu?
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
     /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
     /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
     /// every point of a resize made the whole gallery draw itself again each time.
@@ -794,6 +795,9 @@ struct GalleryView: View {
         }
         switch model.source {
         case .notes, .notebook:
+            let archive: [ActionMenu.Item] =
+                archiveEnabled
+                ? [.init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) }] : []
             return [
                 open,
                 .init(title: "Open as Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) },
@@ -803,9 +807,7 @@ struct GalleryView: View {
                 .init(title: "Move to Notebook…", systemImage: "arrow.forward.folder") {
                     model.notebookPicker = .init(note: note)
                 },
-                .init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) },
-                finder, trash,
-            ]
+            ] + archive + [finder, trash]
         case .archive:
             return [
                 open,
@@ -1112,6 +1114,7 @@ private struct PlacesMenu: View {
     /// The notebook just made, which takes the field's place in the flight.
     @State private var made: URL?
     @Namespace private var rows
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
 
     private var editing: Bool { renaming != nil || namingNew }
     private static let flying: AnyHashable = "new"
@@ -1127,7 +1130,7 @@ private struct PlacesMenu: View {
                 .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
                 .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
-            place(.archive)
+            if archiveEnabled { place(.archive) }
             place(.trash)
             // In the same stack as the rows, so the line is as wide as the widest of them.
             Divider().padding(.horizontal, 8).padding(.vertical, 3)

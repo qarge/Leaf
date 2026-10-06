@@ -103,7 +103,9 @@ final class SheetController: NSObject, NSWindowDelegate {
                 onBack: { [weak self] in self?.closeOverlay() },
                 onHide: { [weak self] in self?.hide() },
                 onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
-                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) }, backups: backups)))
+                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) },
+                onCountArchived: { [weak self] in await self?.archivedNotes().count ?? 0 },
+                onMoveArchivedBack: { [weak self] in await self?.moveArchivedBack() }, backups: backups)))
     /// The strip above the note: back to the gallery and the outline button.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
@@ -810,6 +812,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         for sticky in stickies { applyAppearance(to: sticky) }
         editor.focusMode = Preferences.store.bool(forKey: Preferences.focusMode)
         editor.typewriterMode = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        // The archive switched off while the gallery shows it: All Notes instead.
+        if !Preferences.isOn(Preferences.archiveEnabled), gallery.source == .archive {
+            Task { await reloadGallery(showing: .notes) }
+        }
         let inSpotlight = Preferences.isOn(Preferences.showInSpotlight)
         if inSpotlight != spotlightWasOn, let store {
             spotlightWasOn = inSpotlight
@@ -1609,6 +1615,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
     /// has nothing to archive.
     func archiveNote() async {
+        guard Preferences.isOn(Preferences.archiveEnabled) else { return NSSound.beep() }
         guard let store else { return }
         await flush(renaming: true)
         guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),
@@ -1740,6 +1747,17 @@ final class SheetController: NSObject, NSWindowDelegate {
             reportError(String(localized: "Leaf could not empty the trash"), error)
         }
         await reloadGallery()
+    }
+
+    /// The notes in the archive folder, for the question Settings ask before the archive is switched off.
+    private func archivedNotes() async -> [NoteSummary] {
+        guard let store else { return [] }
+        return await store.summaries(in: store.archiveFolder)
+    }
+
+    /// Every archived note back into the notes folder, before the archive is switched off.
+    private func moveArchivedBack() async {
+        for summary in await archivedNotes() { await unarchive(summary) }
     }
 
     private func unarchive(_ summary: NoteSummary) async {

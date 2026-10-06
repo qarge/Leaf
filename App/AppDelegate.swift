@@ -63,7 +63,11 @@ extension KeyboardShortcuts.Name {
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
         (.todaysNote, "Today's note"),
     ]
-    static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
+    /// The sheet's shortcuts, less Archive while the archive is off.
+    static var inSheet: [(name: Self, title: LocalizedStringResource)] {
+        allInSheet.filter { $0.name != .sheetArchive || Preferences.isOn(Preferences.archiveEnabled) }
+    }
+    private static let allInSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
         (.sheetSearch, "Search notes"),
         (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
@@ -183,6 +187,9 @@ enum Preferences {
     static let hideAfterOpeningElsewhere = "hideAfterOpeningElsewhere"
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
+    /// Whether the archive is used at all (on by default). Off, every place, command and setting for it goes; notes
+    /// already archived stay in their folder.
+    static let archiveEnabled = "archiveEnabled"
     static let outlineColor = "outlineColor"
     /// The notes open in their own windows, as `[["id": UUID, "frame": NSRect string]]`.
     static let stickyNotes = "stickyNotes"
@@ -816,6 +823,10 @@ extension AppDelegate: NSMenuItemValidation {
             return sheet.canGoBack
         case #selector(goForward):
             return sheet.canGoForward
+        case #selector(archiveNote):
+            // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
+            menuItem.isHidden = !Preferences.isOn(Preferences.archiveEnabled)
+            return !menuItem.isHidden
         default: break
         }
         return true

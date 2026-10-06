@@ -945,9 +945,10 @@ private struct NoteRow: View {
             LabelDot(color: note.color)
             VStack(alignment: .leading, spacing: 3) {
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
-                if let preview = note.preview(matching: query) {
-                    Text(highlighted(preview, query)).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
-                }
+                // A note with nothing under its title keeps the line, empty: every row is as tall as the others
+                // (the owner's request of 2026-10-06).
+                Text(highlighted(note.preview(matching: query) ?? " ", query))
+                    .font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
             PinMark(pinned: note.pinned)

@@ -11,21 +11,21 @@ import SwiftUI
 import os
 
 extension KeyboardShortcuts.Name {
-    // Global shortcuts work from any app, so each one is taken from every other app. Leaf takes only the main one;
-    // the rest wait for whoever records them (the owner's decision of 2026-10-02). What is used with the sheet in
-    // front is an in-sheet shortcut instead.
+    // Global shortcuts work from any app, so each one is taken from every other app. The main one is ⌥Space; the
+    // others are ⌃⌥ with a letter, which types nothing anywhere (the owner's request of 2026-10-06: from 2026-10-02
+    // they had none). What is used with the sheet in front is an in-sheet shortcut instead.
 
     /// ⌥Space is free on most Macs: Spotlight has ⌘Space, input sources ⌃Space. It gives up typing a non-breaking
     /// space with ⌥Space, which few people use.
     static let toggleSheet = Self("toggleSheet", initial: .init(.space, modifiers: [.option]))
-    static let newNote = Self("newNote")
-    static let gallery = Self("gallery")
+    static let newNote = Self("newNote", initial: .init(.n, modifiers: [.control, .option]))
+    static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
     /// Today's note, `2026-09-30`, started from the daily template.
-    static let todaysNote = Self("todaysNote")
+    static let todaysNote = Self("todaysNote", initial: .init(.d, modifiers: [.control, .option]))
     /// A new note holding the clipboard.
-    static let newNoteFromClipboard = Self("newNoteFromClipboard")
+    static let newNoteFromClipboard = Self("newNoteFromClipboard", initial: .init(.v, modifiers: [.control, .option]))
     /// The clipboard added to the end of the Inbox note, under the date.
-    static let appendToInbox = Self("appendToInbox")
+    static let appendToInbox = Self("appendToInbox", initial: .init(.i, modifiers: [.control, .option]))
 
     // Shortcuts inside the sheet: key equivalents of menu items, changeable too. They never become global, because
     // KeyboardShortcuts only registers names that have handlers.
@@ -89,8 +89,10 @@ extension KeyboardShortcuts.Name {
     ]
 
     /// Until 2026-10-02 Leaf took seven shortcuts in every app. A Mac that ran it keeps what it stored, since
-    /// KeyboardShortcuts never revisits a stored default, so the old defaults go once; a shortcut someone recorded
-    /// stays. Testing runs leave them alone: they share the installed Leaf's defaults.
+    /// KeyboardShortcuts never revisits a stored default, so the old defaults went once; a shortcut someone recorded
+    /// stays. Testing runs leave them alone: they share the installed Leaf's defaults. The ⌃⌥ ones are the defaults
+    /// again since 2026-10-06, so resetting them now changes nothing; Maximize the sheet still moves to ⌃⌘F. Where
+    /// they went, they come back by themselves: KeyboardShortcuts stores the default of a name with nothing stored.
     static func dropOldGlobalDefaults() {
         let standard = UserDefaults.standard
         guard !Preferences.isTestingRun, !standard.bool(forKey: Preferences.oldGlobalShortcutsDropped) else { return }

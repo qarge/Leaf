@@ -72,7 +72,7 @@ extension KeyboardShortcuts.Name {
         (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
         (.sheetSearch, "Search notes"),
         (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
-        (.sheetArchive, "Move the note to the archive"), (.openInWindow, "Open the note in its own window"),
+        (.sheetArchive, "Move the note to the archive"), (.openInWindow, "Open the note as a sticky note"),
         (.sheetOutline, "Outline of headings"), (.maximizeSheet, "Maximize the sheet"),
         (.sheetSettings, "Settings"),
         (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
@@ -479,7 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.newNote() }
     }
 
-    /// File → Open Note in Its Own Window.
+    /// File → Open as Sticky Note.
     @objc private func openInWindow() {
         Task { await sheet.openCurrentNoteInWindow() }
     }
@@ -761,7 +761,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             add(title, symbol, action, name, to: fileMenu)
         }
         add(
-            String(localized: "Open Note in Its Own Window"), "macwindow.badge.plus", #selector(openInWindow),
+            String(localized: "Open as Sticky Note"), "note.text", #selector(openInWindow),
             .openInWindow, to: fileMenu)
         fileMenu.addItem(.separator())
         add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)

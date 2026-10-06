@@ -2636,22 +2636,12 @@
         }
       }
     },
-    "Open Note in Its Own Window": {
+    "Open as Sticky Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть заметку в отдельном окне"
-          }
-        }
-      }
-    },
-    "Open in Window": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть в окне"
+            "value": "Открыть как стикер"
           }
         }
       }
@@ -2676,12 +2666,12 @@
         }
       }
     },
-    "Open the note in its own window": {
+    "Open the note as a sticky note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть заметку в отдельном окне"
+            "value": "Открыть заметку как стикер"
           }
         }
       }

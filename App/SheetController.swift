@@ -1137,7 +1137,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         return true
     }
 
-    /// File → Open Note in Its Own Window: the note in the sheet moves to a window, and the sheet starts a new
+    /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
     /// one. A note with nothing in it stays: a new note would delete its empty file from under the window.
     func openCurrentNoteInWindow() async {
         guard let current = note, !editor.text.allSatisfy(\.isWhitespace) else { return NSSound.beep() }
@@ -1148,7 +1148,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         await openInWindow(url, frame: nil)
     }
 
-    /// The gallery's Open in Window. The note in the sheet leaves it first, as with the menu command.
+    /// The gallery's Open as Sticky Note. The note in the sheet leaves it first, as with the menu command.
     private func openInWindow(_ summary: NoteSummary) async {
         if let sticky = sticky(showing: summary.url) { return sticky.show() }
         if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {

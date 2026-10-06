@@ -637,8 +637,10 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Open in Window"))
-            .firstMatch.click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(
+            NSPredicate(format: "label == %@", "Open as Sticky Note")
+        )
+        .firstMatch.click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
         sticky.typeText(" note")

@@ -769,7 +769,7 @@ struct GalleryView: View {
             model.selection = note.url
             model.openSelection()
         }
-        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "folder") { model.onShowInFinder(note) }
+        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
         let trash = ActionMenu.Item(title: "Move to Trash", systemImage: "trash", destructive: true, separated: true) {
             model.onTrash(note)
         }
@@ -777,11 +777,13 @@ struct GalleryView: View {
         case .notes, .notebook:
             return [
                 open,
-                .init(title: "Open in Window", systemImage: "macwindow.badge.plus") { model.onOpenInWindow(note) },
+                .init(title: "Open as Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) },
                 note.pinned
                     ? .init(title: "Unpin from Top", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin to Top", systemImage: "pin") { model.onTogglePin(note) },
-                .init(title: "Move to Notebook…", systemImage: "folder") { model.notebookPicker = .init(note: note) },
+                .init(title: "Move to Notebook…", systemImage: "arrow.forward.folder") {
+                    model.notebookPicker = .init(note: note)
+                },
                 .init(title: "Move to Archive", systemImage: "archivebox") { model.onArchive(note) },
                 finder, trash,
             ]

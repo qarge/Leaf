@@ -332,6 +332,26 @@
         }
       }
     },
+    "Add Column After": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить столбец после"
+          }
+        }
+      }
+    },
+    "Add Column Before": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить столбец перед"
+          }
+        }
+      }
+    },
     "Add Font File…": {
       "localizations": {
         "ru": {
@@ -348,6 +368,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавить ссылку…"
+          }
+        }
+      }
+    },
+    "Add Row Above": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить строку выше"
+          }
+        }
+      }
+    },
+    "Add Row Below": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить строку ниже"
           }
         }
       }
@@ -418,6 +458,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "После открытия ссылки или показа заметки в Finder."
+          }
+        }
+      }
+    },
+    "Align": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выравнивание"
+          }
+        }
+      }
+    },
+    "Align Left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По левому краю"
+          }
+        }
+      }
+    },
+    "Align Right": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По правому краю"
           }
         }
       }
@@ -668,6 +738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отменить"
+          }
+        }
+      }
+    },
+    "Center": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По центру"
           }
         }
       }
@@ -1004,6 +1084,16 @@
         }
       }
     },
+    "Delete Column": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить столбец"
+          }
+        }
+      }
+    },
     "Delete Forever…": {
       "localizations": {
         "ru": {
@@ -1020,6 +1110,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить блокнот…"
+          }
+        }
+      }
+    },
+    "Delete Row": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить строку"
+          }
+        }
+      }
+    },
+    "Delete Table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить таблицу"
           }
         }
       }
@@ -3534,6 +3644,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Системная"
+          }
+        }
+      }
+    },
+    "Table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица"
           }
         }
       }

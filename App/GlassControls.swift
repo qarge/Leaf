@@ -1178,6 +1178,8 @@ struct ActionMenu: View {
         var destructive = false
         /// A line above it.
         var separated = false
+        /// Shown dimmed, and does nothing: it cannot apply here.
+        var disabled = false
         let action: () -> Void
     }
 
@@ -1219,6 +1221,8 @@ struct ActionMenu: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+                .disabled(item.disabled)
+                .opacity(item.disabled ? 0.4 : 1)
                 .accessibilityLabel(Text(item.title))
                 .accessibilityIdentifier("noteMenuItem")
             }

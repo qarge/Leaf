@@ -728,6 +728,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ] {
             add(title, symbol, action, name, to: formatMenu, viaResponder: true)
         }
+        formatMenu.addItem(TableControls.menuItem())
 
         let viewMenu = NSMenu(title: String(localized: "View"))
         add(

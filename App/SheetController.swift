@@ -90,6 +90,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     private let paper = PaperView()
     private let container = NSView()
     private let editor = MarkdownEditor()
+    private var tableControls: TableControls?
     private let gallery = GalleryModel()
     /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.
     private let backups = BackupModel()
@@ -188,6 +189,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.copyCodeBlockLabel = String(localized: "Copy Code Block")
         editor.suggestionsLabel = String(localized: "Suggestions")
         super.init()
+        tableControls = TableControls(editor: editor, container: container)
         show(editor.scrollView, withToolbar: true)
         applyAppearanceSettings()
         editor.onTextChange = { [weak self] in
@@ -781,6 +783,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
     /// above it; the other screens draw their own.
     private func show(_ view: NSView, withToolbar toolbar: Bool = false) {
+        tableControls?.close()
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
@@ -852,6 +855,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard sheetShown else { return }
         closeFind(returningFocus: false)
         closeOutline()
+        tableControls?.close()
         editor.dismissCompletion()
         if !slideOut() { panel.orderOut(nil) }
         if let outsideClickMonitor {

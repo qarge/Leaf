@@ -29,6 +29,7 @@ final class StickyPanel: SheetPanel {
 final class StickyNoteWindow: NSObject, NSWindowDelegate {
     let panel: StickyPanel
     let editor = MarkdownEditor()
+    private var tableControls: TableControls?
     private(set) var note: Note
     private let store: NoteStore
     private let title = StickyTitle()
@@ -70,6 +71,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         panel.onClose = { [weak self] in self?.close() }
         if frame == nil { panel.center() }
         buildContent()
+        if let content = panel.contentView { tableControls = TableControls(editor: editor, container: content) }
 
         editor.imageFolder = store.folder
         editor.textView.setAccessibilityIdentifier("stickyEditor")

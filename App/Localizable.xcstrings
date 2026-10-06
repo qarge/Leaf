@@ -1654,6 +1654,16 @@
         }
       }
     },
+    "Header · Column %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок · столбец %lld"
+          }
+        }
+      }
+    },
     "Health": {
       "localizations": {
         "ru": {
@@ -3424,6 +3434,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Округлый"
+          }
+        }
+      }
+    },
+    "Row %lld · Column %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Строка %lld · столбец %lld"
           }
         }
       }

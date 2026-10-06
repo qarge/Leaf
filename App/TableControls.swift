@@ -163,13 +163,23 @@ private struct TableMenu: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Which row and column the commands act on: the caret's cell.
+            Text(
+                table.row == 0
+                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)"
+            )
+            .font(.leafCaption)
+            .foregroundStyle(Look.faint)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .accessibilityIdentifier("tableMenuPlace")
             HStack {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
                 Spacer(minLength: 12)
                 GlassSegments(selection: alignment, segments: alignments)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.top, 8)
             .padding(.bottom, 4)
             ActionMenu(items: items, dismiss: {})
         }

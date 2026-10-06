@@ -122,6 +122,9 @@ public final class MarkdownTextView: NSTextView {
     private func pointerIsOnText(_ event: NSEvent) -> Bool {
         guard let root = window?.contentView else { return true }
         guard let hit = root.hitTest(root.convert(event.locationInWindow, from: nil)) else { return true }
+        // The table's button lies inside the text view but is not text: over it, the I-beam the text view set fought
+        // the button's arrow, and the pointer flickered between them (the owner's report of 2026-10-06).
+        if let button = editor?.tableButton, hit === button || hit.isDescendant(of: button) { return false }
         return hit === self || hit.isDescendant(of: self)
     }
 
@@ -211,12 +214,14 @@ public final class MarkdownTextView: NSTextView {
             return
         }
         if editor?.handleClick(at: point, modifiers: event.modifierFlags) == true { return }
-        // A table scrolled sideways shows its text moved left: the caret goes where that text is laid out. AppKit
-        // would follow the drag from there with the pointer where it is, and select what lies between.
-        if let shift = editor?.sidewaysShift(at: point), shift != 0 {
+        // A table row drawn in its grid: the caret goes into the cell under the pointer (`tableCaret(at:)`), the
+        // table's sideways offset allowed for. AppKit would pick the nearest character, often across a hidden pipe in
+        // the next cell, and on a moved table select from there towards the pointer.
+        if event.clickCount == 1, event.modifierFlags.intersection([.shift, .command, .option]).isEmpty,
+            let caret = editor?.tableCaret(at: point)
+        {
             window?.makeFirstResponder(self)
-            setSelectedRange(
-                NSRange(location: characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y)), length: 0))
+            setSelectedRange(NSRange(location: caret, length: 0))
             return
         }
         super.mouseDown(with: event)

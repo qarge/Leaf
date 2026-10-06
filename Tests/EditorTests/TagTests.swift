@@ -241,6 +241,51 @@ import Testing
         #expect(editor.sidewaysBlock(at: try point(inRowAt: narrow)) == nil, "a table that fits stays")
     }
 
+    /// A click in a grid row goes into the cell under the pointer, an empty one too: AppKit's nearest character to
+    /// any point of an empty middle cell was in the next cell, across a hidden pipe (the owner's report of 2026-10-06).
+    @Test func aClickInATableRowLandsInTheCellUnderThePointer() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let text = "| name | wide header | c |\n| --- | --- | --- |\n| x |  | z |\nafter"
+        editor.load(text)  // the caret at the end: every row is drawn in its grid
+        let row = (text as NSString).range(of: "| x |").location
+        let rect = try #require(editor.containerRect(of: NSRange(location: row, length: 0)))
+        let origin = editor.textView.textContainerOrigin
+        let padding = editor.textView.textContainer?.lineFragmentPadding ?? 0
+        let widths = editor.tableColumns(forLineAt: 2)
+        #expect(widths.count == 3)
+        func click(column: Int, at fraction: CGFloat) -> Int? {
+            let left = widths.prefix(column).reduce(0, +)
+            let x = origin.x + padding + left + widths[column] * fraction
+            return editor.tableCaret(at: NSPoint(x: x, y: origin.y + rect.midY))
+        }
+        for fraction in [0.1, 0.5, 0.9] as [CGFloat] {
+            #expect(click(column: 1, at: fraction) == row + 6, "between the empty cell's pipes, after a space")
+            let first = try #require(click(column: 0, at: fraction))
+            #expect((row + 2)...(row + 3) ~= first, "on x: \(first - row)")
+            let last = try #require(click(column: 2, at: fraction))
+            #expect((row + 9)...(row + 10) ~= last, "on z: \(last - row)")
+        }
+        let after = (text as NSString).range(of: "after").location
+        let below = try #require(editor.containerRect(of: NSRange(location: after, length: 1)))
+        #expect(editor.tableCaret(at: NSPoint(x: origin.x + 20, y: origin.y + below.midY)) == nil, "not a table row")
+        editor.select(NSRange(location: row + 2, length: 0))
+        #expect(click(column: 1, at: 0.5) == nil, "the caret's own row shows its Markdown, and AppKit places the caret")
+    }
+
+    /// The table menu names the cell its commands act on.
+    @Test func theTableAtTheCaretKnowsItsRowAndColumn() {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let text = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |"
+        editor.load(text, selection: NSRange(location: (text as NSString).range(of: "4").location, length: 0))
+        #expect(editor.tableAtCaret?.row == 2)
+        #expect(editor.tableAtCaret?.column == 1)
+        editor.select(NSRange(location: 2, length: 0))
+        #expect(editor.tableAtCaret?.row == 0, "the header")
+        #expect(editor.tableAtCaret?.column == 0)
+    }
+
     static func table(_ action: TableAction) -> EditCommandsTests.Command {
         { EditCommands.table(action, text: $0, document: $1, selection: $2) }
     }

@@ -765,6 +765,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// The table the caret is in, as the app's table button and menu need it.
     public struct TableAtCaret: Equatable, Sendable {
+        /// The row of the caret's cell: 0 for the header (and the delimiter row under it), then 1, 2… for the rows.
+        public let row: Int
         /// The column of the caret's cell, and how that column is lined up.
         public let column: Int
         public let alignment: TableAlignment
@@ -784,7 +786,16 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             TableAction.all.filter {
                 EditCommands.table($0, text: storage.mutableString, document: document, selection: selection) != nil
             })
-        return TableAtCaret(column: column, alignment: info.alignments[column], available: available)
+        var row = 0
+        var above = index
+        while info.row == .body, above > 0, case .table(let earlier) = document.line(at: above - 1).info.block,
+            earlier.row == .body
+        {
+            row += 1
+            above -= 1
+        }
+        if info.row == .body { row += 1 }
+        return TableAtCaret(row: row, column: column, alignment: info.alignments[column], available: available)
     }
 
     /// Changes the table at the caret, as one undoable edit.
@@ -902,6 +913,39 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return sideways(
             key: table.location, contentWidth: tableColumns(forLineAt: line.index).reduce(0, +), showsBar: false)?
             .offset ?? 0
+    }
+
+    /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
+    /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
+    /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
+    /// pipe, in the cell beside it (the owner's report of 2026-10-06). Inside the cell, the nearest character within
+    /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
+    func tableCaret(at point: NSPoint) -> Int? {
+        guard !showsMarkdownSource, storage.length > 0 else { return nil }
+        let line = document.line(
+            at: document.lineIndex(containing: min(textView.characterIndexForInsertion(at: point), storage.length)))
+        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
+        let columns = tableColumns(forLineAt: line.index)
+        guard !columns.isEmpty else { return nil }
+        let shift = sidewaysShift(at: point)
+        let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
+        var edge: CGFloat = 0
+        let column =
+            columns.indices.first { index in
+                edge += columns[index]
+                return x < edge
+            } ?? columns.count - 1
+        let start = line.range.location
+        guard column < info.cells.count else { return NSMaxRange(line.range) }  // a row short of cells: its end
+        let cell = info.cells[column]
+        if cell.length > 0 {
+            let nearest = textView.characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y))
+            return min(max(nearest, start + cell.location), start + NSMaxRange(cell))
+        }
+        let text = storage.mutableString
+        var pipe = start + cell.location - 1
+        while pipe >= start, text.character(at: pipe) != 0x7C { pipe -= 1 }
+        return pipe + 1 + min(1, start + cell.location - pipe - 1)
     }
 
     /// Tables and pictures are drawn for the text's width: after a resize, they are drawn again.

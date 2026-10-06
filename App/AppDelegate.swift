@@ -191,6 +191,8 @@ enum Preferences {
     /// already archived stay in their folder.
     static let archiveEnabled = "archiveEnabled"
     static let outlineColor = "outlineColor"
+    /// The symbol each notebook shows instead of a folder, by the notebook's name: `[name: SF Symbol]`.
+    static let notebookIcons = "notebookIcons"
     /// The notes open in their own windows, as `[["id": UUID, "frame": NSRect string]]`.
     static let stickyNotes = "stickyNotes"
     /// Whether the notes are in macOS Spotlight (on by default).

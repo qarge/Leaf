@@ -1439,6 +1439,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard let store, await settleNotes(in: notebook) else { return }
         do {
             let renamed = try await store.renameNotebook(notebook, to: name)
+            if let icon = gallery.notebookIcons.removeValue(forKey: notebook.lastPathComponent) {
+                gallery.notebookIcons[renamed.lastPathComponent] = icon  // the icon goes with the name
+            }
             if self.store === store, let open = note { note = await store.current(open) }
             rememberCurrentNote()
             // The notebook in view keeps showing under its new name; any other place stays as it is.
@@ -1462,6 +1465,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         do {
             let folderGone = try await store.deleteNotebook(notebook, keepingNotes: keepingNotes)
+            if folderGone { gallery.notebookIcons[notebook.lastPathComponent] = nil }
             if keepingNotes, self.store === store, let open = note {
                 note = await store.current(open)
                 rememberCurrentNote()

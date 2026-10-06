@@ -66,6 +66,28 @@ final class GalleryModel {
     }
     /// The notebooks, for the Show menu and for moving a note.
     var notebooks: [URL] = []
+    /// The symbol a notebook shows instead of a folder, by its name; kept in Leaf's settings, so nothing is written
+    /// into the notes folder for it.
+    var notebookIcons = Preferences.store.dictionary(forKey: Preferences.notebookIcons) as? [String: String] ?? [:] {
+        didSet { Preferences.store.set(notebookIcons, forKey: Preferences.notebookIcons) }
+    }
+
+    /// The place's symbol: a notebook's own, when one was chosen.
+    func systemImage(for source: Source) -> String {
+        if case .notebook(let url) = source, let icon = notebookIcons[url.lastPathComponent] { return icon }
+        return source.systemImage
+    }
+
+    /// The icons a notebook can have, each with its name for VoiceOver.
+    static let notebookSymbols: [(symbol: String, label: LocalizedStringKey)] = [
+        ("folder", "Folder"), ("book.closed", "Book"), ("bookmark", "Bookmark"), ("briefcase", "Work"),
+        ("house", "Home"), ("person", "Person"), ("heart", "Heart"), ("star", "Star"), ("flag", "Flag"),
+        ("lightbulb", "Idea"), ("graduationcap", "Study"), ("paintpalette", "Art"), ("music.note", "Music"),
+        ("camera", "Photo"), ("airplane", "Travel"), ("cart", "Shopping"), ("dollarsign.circle", "Money"),
+        ("calendar", "Calendar"), ("checklist", "Checklist"), ("leaf", "Plant"), ("pawprint", "Pets"),
+        ("fork.knife", "Food"), ("dumbbell", "Fitness"), ("gamecontroller", "Games"), ("hammer", "Tools"),
+        ("globe", "World"), ("gift", "Gift"), ("cross.case", "Health"),
+    ]
     var filter = Filter.all {
         didSet { resort() }
     }
@@ -511,8 +533,8 @@ struct GalleryView: View {
             openMenu = openMenu == .source ? nil : .source
         } label: {
             DropdownLabel(
-                systemImage: model.source.systemImage, title: model.source.name, isOpen: openMenu == .source,
-                width: 222)
+                systemImage: model.systemImage(for: model.source), title: model.source.name,
+                isOpen: openMenu == .source, width: 222)
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
         .pointerStyle(.default)
@@ -1024,7 +1046,8 @@ private struct NotebookPickerCard: View {
                     ) { model.onMoveToNotebook(note, nil) }
                     ForEach(model.notebooks, id: \.self) { notebook in
                         destination(
-                            Text(verbatim: notebook.lastPathComponent), icon: "folder",
+                            Text(verbatim: notebook.lastPathComponent),
+                            icon: model.systemImage(for: .notebook(notebook)),
                             isHere: notebook.resolvingSymlinksInPath().path == here
                         ) { model.onMoveToNotebook(note, notebook) }
                     }
@@ -1170,7 +1193,7 @@ private struct PlacesMenu: View {
     private func place(_ source: GalleryModel.Source) -> some View {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
         return ChoiceRow(
-            title: source.name, systemImage: source.systemImage, chosen: source == model.source,
+            title: source.name, systemImage: model.systemImage(for: source), chosen: source == model.source,
             accessoryWidth: notebook == nil ? 0 : 14, lit: notebook != nil && pencilHovered == notebook
         ) {
             dismiss()
@@ -1186,7 +1209,7 @@ private struct PlacesMenu: View {
         }
         .overlay(alignment: .trailing) {
             if let notebook {
-                GlassIconButton(systemImage: "square.and.pencil", label: "Rename", size: 24, bordered: false) {
+                GlassIconButton(systemImage: "square.and.pencil", label: "Edit Notebook", size: 24, bordered: false) {
                     name = notebook.lastPathComponent
                     namingNew = false
                     renaming = notebook
@@ -1200,11 +1223,19 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// Return renames, Esc leaves the name as it was; the red bin asks whether to delete the notebook.
+    /// Return renames, Esc leaves the name as it was; the red bin asks whether to delete the notebook. The icons
+    /// under the field change the notebook's icon at once.
     private func renameRow(_ notebook: URL) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            nameRow(notebook)
+            iconGrid(notebook)
+        }
+    }
+
+    private func nameRow(_ notebook: URL) -> some View {
         HStack(spacing: 6) {
             nameField(
-                text: $name, systemImage: GalleryModel.Source.notebook(notebook).systemImage,
+                text: $name, systemImage: model.systemImage(for: .notebook(notebook)),
                 chosen: model.source == .notebook(notebook), identifier: "notebookRenameField"
             ) {
                 rename(notebook)
@@ -1228,6 +1259,36 @@ private struct PlacesMenu: View {
             .accessibilityIdentifier("deleteNotebookButton")
             .padding(.trailing, 4)  // where the pencil was, centre on centre
         }
+    }
+
+    /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one.
+    private func iconGrid(_ notebook: URL) -> some View {
+        let current = model.systemImage(for: .notebook(notebook))
+        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 4), count: 7), spacing: 4) {
+            ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
+                Button {
+                    model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
+                } label: {
+                    Image(systemName: choice.symbol)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(
+                            choice.symbol == current ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted)
+                        )
+                        .frame(width: 26, height: 26)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false, isActive: choice.symbol == current))
+                .pointerStyle(.default)
+                .help(Text(choice.label))
+                .accessibilityLabel(Text(choice.label))
+                .accessibilityAddTraits(choice.symbol == current ? .isSelected : [])
+                .accessibilityIdentifier("notebookIconButton")
+            }
+        }
+        .padding(.leading, 34)  // under the name, past the row's icon
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Notebook icon"))
     }
 
     /// New Notebook… as a field: Return makes the notebook, Esc or an empty name turns the field back into the button.

@@ -572,6 +572,16 @@
         }
       }
     },
+    "Art": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искусство"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "ru": {
@@ -682,6 +692,26 @@
         }
       }
     },
+    "Book": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Книга"
+          }
+        }
+      }
+    },
+    "Bookmark": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закладка"
+          }
+        }
+      }
+    },
     "Brings notes back from a backup. Nothing is lost: newer text goes to the trash.": {
       "localizations": {
         "ru": {
@@ -698,6 +728,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Кнопки, переключатели и ползунки, а также обводка выбранной заметки."
+          }
+        }
+      }
+    },
+    "Calendar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Календарь"
           }
         }
       }
@@ -738,6 +778,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверка орфографии"
+          }
+        }
+      }
+    },
+    "Checklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список дел"
           }
         }
       }
@@ -1224,6 +1274,16 @@
         }
       }
     },
+    "Edit Notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить блокнот"
+          }
+        }
+      }
+    },
     "Emoji & Symbols": {
       "localizations": {
         "ru": {
@@ -1404,6 +1464,26 @@
         }
       }
     },
+    "Fitness": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спорт"
+          }
+        }
+      }
+    },
+    "Flag": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Флажок"
+          }
+        }
+      }
+    },
     "Focus Mode": {
       "localizations": {
         "ru": {
@@ -1420,6 +1500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Режим фокуса"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка"
           }
         }
       }
@@ -1450,6 +1540,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Шрифты"
+          }
+        }
+      }
+    },
+    "Food": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Еда"
           }
         }
       }
@@ -1494,12 +1594,32 @@
         }
       }
     },
+    "Games": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игры"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Общие"
+          }
+        }
+      }
+    },
+    "Gift": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подарок"
           }
         }
       }
@@ -1540,6 +1660,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сетка"
+          }
+        }
+      }
+    },
+    "Health": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здоровье"
+          }
+        }
+      }
+    },
+    "Heart": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сердце"
           }
         }
       }
@@ -1614,12 +1754,32 @@
         }
       }
     },
+    "Home": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дом"
+          }
+        }
+      }
+    },
     "How much of what is behind the sheet shows through.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Насколько просвечивает то, что под листом."
+          }
+        }
+      }
+    },
+    "Idea": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идея"
           }
         }
       }
@@ -2296,6 +2456,16 @@
         }
       }
     },
+    "Money": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деньги"
+          }
+        }
+      }
+    },
     "Mono": {
       "localizations": {
         "ru": {
@@ -2382,6 +2552,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переместить в корзину"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Музыка"
           }
         }
       }
@@ -2572,6 +2752,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметка"
+          }
+        }
+      }
+    },
+    "Notebook icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Значок блокнота"
           }
         }
       }
@@ -2836,6 +3026,36 @@
         }
       }
     },
+    "Person": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человек"
+          }
+        }
+      }
+    },
+    "Pets": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питомцы"
+          }
+        }
+      }
+    },
+    "Photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        }
+      }
+    },
     "Pin to Top": {
       "localizations": {
         "ru": {
@@ -2862,6 +3082,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обычные файлы Markdown. Выберите папку в iCloud Drive, чтобы они были на всех Mac."
+          }
+        }
+      }
+    },
+    "Plant": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Растение"
           }
         }
       }
@@ -3032,16 +3262,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Убрать из Leaf"
-          }
-        }
-      }
-    },
-    "Rename": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переименовать"
           }
         }
       }
@@ -3358,6 +3578,16 @@
         }
       }
     },
+    "Shopping": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупки"
+          }
+        }
+      }
+    },
     "Shortcuts": {
       "localizations": {
         "ru": {
@@ -3548,6 +3778,16 @@
         }
       }
     },
+    "Star": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звезда"
+          }
+        }
+      }
+    },
     "Start a note with this link's text?": {
       "localizations": {
         "ru": {
@@ -3594,6 +3834,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зачёркнутый"
+          }
+        }
+      }
+    },
+    "Study": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учёба"
           }
         }
       }
@@ -3948,6 +4198,16 @@
         }
       }
     },
+    "Tools": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструменты"
+          }
+        }
+      }
+    },
     "Top": {
       "localizations": {
         "ru": {
@@ -3974,6 +4234,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Корзина"
+          }
+        }
+      }
+    },
+    "Travel": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путешествия"
           }
         }
       }
@@ -4208,6 +4478,16 @@
         }
       }
     },
+    "Work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работа"
+          }
+        }
+      }
+    },
     "Work in any app, even when the sheet is hidden.": {
       "localizations": {
         "ru": {
@@ -4234,6 +4514,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Работают, когда вы в заметке."
+          }
+        }
+      }
+    },
+    "World": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мир"
           }
         }
       }

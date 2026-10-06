@@ -860,10 +860,8 @@ struct GalleryView: View {
             case .archive:
                 ("archivebox.fill", [.orange, .brown], "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
-                (
-                    "trash.fill", Accent.shared.choice.colors, "The trash is empty",
-                    "Deleted notes wait here for 30 days."
-                )
+                // Red like the cards that delete, whatever the accent (the owner's request of 2026-10-06).
+                ("trash.fill", [.red, .pink], "The trash is empty", "Deleted notes wait here for 30 days.")
             }
         return VStack(spacing: 8) {
             IconTile(systemImage: icon, colors: colors, size: 44)

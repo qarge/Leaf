@@ -564,16 +564,11 @@ final class SheetController: NSObject, NSWindowDelegate {
                 Task { await perform(link) }
                 return
             }
-            // Starting a note or adding to the Inbox writes, so it asks first, like other schemes (audit ED-15).
+            // Starting a note writes, so it asks first, like other schemes (audit ED-15).
             let alert = NSAlert()
             alert.window.sharingType = panel.sharingType
             alert.alertStyle = .warning
-            alert.messageText =
-                if case .appendToInbox = link {
-                    String(localized: "Add this link's text to the Inbox?")
-                } else {
-                    String(localized: "Start a note with this link's text?")
-                }
+            alert.messageText = String(localized: "Start a note with this link's text?")
             alert.informativeText = url.absoluteString
             alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
             alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""
@@ -1009,8 +1004,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Quick capture
 
-    /// A new note holding what `pasteboard` holds: text, or a picture (New Note from Clipboard, the New Leaf Note
-    /// service). A pasteboard lent by a service is only valid during the call, so its contents are copied at once.
+    /// A new note holding what `pasteboard` holds: text, or a picture (the New Leaf Note service). A pasteboard lent by a service is only valid during the call, so its contents are copied at once.
     func captureNewNote(from pasteboard: NSPasteboard) {
         guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
         let copy = Self.snapshot(of: pasteboard)
@@ -1022,24 +1016,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         defer { copy.releaseGlobally() }
         guard await newNote(), editor.text == pristineText else { return }
         editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template
-        editor.paste(from: copy)
-    }
-
-    /// Adds what `pasteboard` holds to the end of the Inbox note, under the date and time, and shows it (Add to
-    /// Inbox, the Add to Leaf Inbox service). The Inbox is found by its id, so renaming it keeps it the Inbox; one
-    /// that was deleted or archived is started anew. The text goes in through the editor like typing, so it is
-    /// saved, journaled and merged like any edit.
-    func captureToInbox(from pasteboard: NSPasteboard) {
-        guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
-        let copy = Self.snapshot(of: pasteboard)
-        Task { await captureToInbox(copy: copy) }
-    }
-
-    /// Takes `copy` over and releases it.
-    private func captureToInbox(copy: NSPasteboard) async {
-        defer { copy.releaseGlobally() }
-        guard await openInbox() else { return }
-        editor.appendBlock("*\(Date().formatted(date: .abbreviated, time: .shortened))*\n")
         editor.paste(from: copy)
     }
 
@@ -1099,8 +1075,6 @@ final class SheetController: NSObject, NSWindowDelegate {
             await open(url)
         case .newNote(let text):
             if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
-        case .appendToInbox(let text):
-            await captureToInbox(copy: Self.pasteboard(holding: text))
         case .search(let query):
             await searchGallery(for: query)
         }
@@ -1289,32 +1263,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         else { return false }
         pristineText = fresh.body
         return true
-    }
-
-    /// Shows the Inbox note, starting it when there is none. Answers whether it is the note in view.
-    private func openInbox() async -> Bool {
-        guard let store else { return false }
-        let saved = Preferences.store.string(forKey: Preferences.inboxNoteID).flatMap(UUID.init(uuidString:))
-        if let saved, let url = await store.url(forNoteID: saved) {
-            await open(url)
-            return note?.id == saved && mode == .editor
-        }
-        await flush(renaming: true)
-        guard !hasUnsavedChanges, self.store === store else { return false }
-        do {
-            var inbox = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
-            inbox.body = "# \(String(localized: "Inbox"))\n"
-            Preferences.store.set(inbox.id.uuidString, forKey: Preferences.inboxNoteID)
-            guard
-                await switchTo(
-                    inbox, in: store, selection: NSRange(location: (inbox.body as NSString).length, length: 0))
-            else { return false }
-            autosaver.noteChanged()  // written by Leaf, not typed, so nothing else marks it unsaved
-            return note?.id == inbox.id
-        } catch {
-            reportError(String(localized: "Leaf could not create the note"), error)
-            return false
-        }
     }
 
     /// A private copy of every item on `pasteboard`, in every type it offers.

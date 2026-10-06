@@ -422,44 +422,8 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Quick capture: the clipboard becomes a new note, and twice goes to the end of the Inbox, each time under the
-    /// date, without touching what is there.
-    @MainActor
-    func testTheClipboardBecomesANoteAndGoesToTheInbox() throws {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Earlier note")
-
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("Captured idea\nwith a second line", forType: .string)
-        chooseFromStatusMenu("newNoteFromClipboard", in: app)
-        XCTAssertTrue(
-            waitUntil { (editor.value as? String) == "Captured idea\nwith a second line" },
-            "a new note holds the clipboard: \(String(describing: editor.value))")
-
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("first thing", forType: .string)
-        chooseFromStatusMenu("appendToInbox", in: app)
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("first thing") == true })
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("second thing", forType: .string)
-        chooseFromStatusMenu("appendToInbox", in: app)
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("second thing") == true })
-
-        let inbox = try XCTUnwrap(editor.value as? String)
-        XCTAssertTrue(inbox.hasPrefix("# Inbox\n\n*"), inbox)
-        XCTAssertEqual(inbox.components(separatedBy: "\n\n*").count, 3, "two dated entries: \(inbox)")
-        XCTAssertTrue(inbox.range(of: "first thing")!.lowerBound < inbox.range(of: "second thing")!.lowerBound)
-
-        chooseFromStatusMenu("gallery", in: app)
-        XCTAssertTrue(waitUntil { self.noteNames().contains("Inbox.md") }, "files: \(noteNames())")
-        XCTAssertTrue(noteNames().contains("Captured idea.md"))
-        XCTAssertTrue(noteNames().contains("Earlier note.md"), "the note written before stays")
-        app.terminate()
-    }
-
-    /// `leaf:` links from outside, in the order they came: a new note with text, a line added to the Inbox, a note
-    /// opened by its title, a search. They arrive before the notes folder is open, so they wait for it. They are
+    /// `leaf:` links from outside, in the order they came: a new note with text, a note opened by its title, a
+    /// search. They arrive before the notes folder is open, so they wait for it. They are
     /// handed over as a launch argument: opening a URL through LaunchServices starts more copies of Leaf.
     @MainActor
     func testLeafLinksStartOpenAndAddToNotes() throws {
@@ -468,8 +432,7 @@ final class SheetFlowUITests: XCTestCase {
         try "Plans for today".write(to: notes.appending(path: "Plans for today.md"), atomically: true, encoding: .utf8)
         let app = launchLeaf(arguments: [
             "-testingLinks",
-            "leaf://new?text=From%20a%20link leaf://append?text=Call%20back leaf://open?title=plans%20for%20today"
-                + " leaf://search?q=link",
+            "leaf://new?text=From%20a%20link leaf://open?title=plans%20for%20today leaf://search?q=link",
         ])
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(
@@ -479,8 +442,6 @@ final class SheetFlowUITests: XCTestCase {
             (try? String(contentsOf: notes.appending(path: name), encoding: .utf8)) ?? ""
         }
         XCTAssertTrue(waitUntil { saved("From a link.md").hasSuffix("From a link") }, "files: \(noteNames())")
-        XCTAssertTrue(waitUntil { self.noteNames().contains("Inbox.md") }, "files: \(noteNames())")
-        XCTAssertTrue(saved("Inbox.md").contains("# Inbox") && saved("Inbox.md").hasSuffix("Call back"))
         XCTAssertTrue(saved("Plans for today.md").hasSuffix("Plans for today"), "the note opened by title stays")
         app.terminate()
     }

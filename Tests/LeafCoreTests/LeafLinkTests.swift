@@ -15,7 +15,7 @@ struct LeafLinkTests {
         #expect(link("leaf://new") == .newNote(text: ""))
         #expect(
             link("leaf://new?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%0A%F0%9F%8C%BF") == .newNote(text: "Привет\n🌿"))
-        #expect(link("LEAF://Append?TEXT=Call") == .appendToInbox(text: "Call"))
+        #expect(link("LEAF://New?TEXT=Call") == .newNote(text: "Call"))
         #expect(link("leaf://search?q=%23work") == .search("#work"))
     }
 

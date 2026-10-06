@@ -2,4 +2,3 @@
 /* Copyright (c) 2026 qarge */
 /* The names of Leaf's services in the Services menu (Config/Info.plist). */
 "New Leaf Note" = "Новая заметка Leaf";
-"Add to Leaf Inbox" = "Добавить во Входящие Leaf";

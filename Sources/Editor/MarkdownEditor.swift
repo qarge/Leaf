@@ -652,11 +652,6 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
     }
 
-    /// Adds `block` at the end of the note as one undoable edit, a blank line apart, with the caret after it.
-    public func appendBlock(_ block: String) {
-        _ = run { text, _ in EditCommands.appendBlock(block, to: text) }
-    }
-
     /// Whether `pasteboard` holds something a paste would put in a note: text, or a picture.
     public static func canPaste(from pasteboard: NSPasteboard) -> Bool {
         pasteboard.string(forType: .string)?.isEmpty == false || imageData(on: pasteboard) != nil

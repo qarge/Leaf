@@ -22,10 +22,6 @@ extension KeyboardShortcuts.Name {
     static let gallery = Self("gallery", initial: .init(.g, modifiers: [.control, .option]))
     /// Today's note, `2026-09-30`, started from the daily template.
     static let todaysNote = Self("todaysNote", initial: .init(.d, modifiers: [.control, .option]))
-    /// A new note holding the clipboard.
-    static let newNoteFromClipboard = Self("newNoteFromClipboard", initial: .init(.v, modifiers: [.control, .option]))
-    /// The clipboard added to the end of the Inbox note, under the date.
-    static let appendToInbox = Self("appendToInbox", initial: .init(.i, modifiers: [.control, .option]))
 
     // Shortcuts inside the sheet: key equivalents of menu items, changeable too. They never become global, because
     // KeyboardShortcuts only registers names that have handlers.
@@ -65,8 +61,7 @@ extension KeyboardShortcuts.Name {
 
     static let global: [(name: Self, title: LocalizedStringResource)] = [
         (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
-        (.todaysNote, "Today's note"), (.newNoteFromClipboard, "New note from the clipboard"),
-        (.appendToInbox, "Add the clipboard to the Inbox"),
+        (.todaysNote, "Today's note"),
     ]
     static let inSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
@@ -98,8 +93,7 @@ extension KeyboardShortcuts.Name {
         guard !Preferences.isTestingRun, !standard.bool(forKey: Preferences.oldGlobalShortcutsDropped) else { return }
         standard.set(true, forKey: Preferences.oldGlobalShortcutsDropped)
         let old: [(Self, KeyboardShortcuts.Key)] = [
-            (.newNote, .n), (.gallery, .g), (.todaysNote, .d), (.newNoteFromClipboard, .v), (.appendToInbox, .i),
-            (.maximizeSheet, .m),
+            (.newNote, .n), (.gallery, .g), (.todaysNote, .d), (.maximizeSheet, .m),
         ]
         for (name, key) in old
         where KeyboardShortcuts.getShortcut(for: name) == .init(key, modifiers: [.control, .option]) {
@@ -190,8 +184,6 @@ enum Preferences {
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
     static let outlineColor = "outlineColor"
-    /// The id of the note Add to Inbox writes to.
-    static let inboxNoteID = "inboxNoteID"
     /// The notes open in their own windows, as `[["id": UUID, "frame": NSRect string]]`.
     static let stickyNotes = "stickyNotes"
     /// Whether the notes are in macOS Spotlight (on by default).
@@ -359,8 +351,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
         KeyboardShortcuts.onKeyDown(for: .gallery) { [weak self] in self?.showGallery() }
         KeyboardShortcuts.onKeyDown(for: .todaysNote) { [weak self] in self?.openTodaysNote() }
-        KeyboardShortcuts.onKeyDown(for: .newNoteFromClipboard) { [weak self] in self?.newNoteFromClipboard() }
-        KeyboardShortcuts.onKeyDown(for: .appendToInbox) { [weak self] in self?.appendClipboardToInbox() }
         // The Services menu entries of Config/Info.plist land here.
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
@@ -407,7 +397,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// `leaf:` links from other apps, web pages and scripts (`LeafLink`: open, search, new note, add to the Inbox).
+    /// `leaf:` links from other apps, web pages and scripts (`LeafLink`: open, search, new note).
     func application(_ application: NSApplication, open urls: [URL]) {
         for link in urls.compactMap(LeafLink.init) { perform(link) }
     }
@@ -510,26 +500,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.openTodaysNote() }
     }
 
-    @objc private func newNoteFromClipboard() {
-        sheet.captureNewNote(from: .general)
-    }
-
-    @objc private func appendClipboardToInbox() {
-        sheet.captureToInbox(from: .general)
-    }
-
     /// The New Leaf Note service: the text selected in any app becomes a new note.
     @objc func newNoteFromSelection(
         _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
         sheet.captureNewNote(from: pasteboard)
-    }
-
-    /// The Add to Leaf Inbox service: the text selected in any app goes to the end of the Inbox note.
-    @objc func appendSelectionToInbox(
-        _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
-    ) {
-        sheet.captureToInbox(from: pasteboard)
     }
 
     @objc private func showGallery() {
@@ -599,8 +574,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "leaf", accessibilityDescription: "Leaf")
         item.button?.setAccessibilityIdentifier("leafStatusItem")
 
-        // Short, in three groups: open, capture, the app. The status menu hides item images, so each icon goes
-        // into the title itself.
+        // Short, in two groups: open, the app. The status menu hides item images, so each icon goes into the title
+        // itself.
         let menu = NSMenu()
         for command in [
             (
@@ -610,20 +585,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
             (String(localized: "Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
             (String(localized: "Today"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"),
-            nil,
-            (
-                String(localized: "Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
-                .newNoteFromClipboard, "newNoteFromClipboard"
-            ),
-            (
-                String(localized: "Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
-                .appendToInbox, "appendToInbox"
-            ),
         ] {
-            guard let (title, symbol, action, name, identifier) = command else {
-                menu.addItem(.separator())
-                continue
-            }
+            let (title, symbol, action, name, identifier) = command
             let entry = add(title, symbol, action, name, to: menu)
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
         }
@@ -766,12 +729,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .openInWindow, to: fileMenu)
         fileMenu.addItem(.separator())
         add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
-        add(
-            String(localized: "New Note from Clipboard"), "doc.on.clipboard", #selector(newNoteFromClipboard),
-            .newNoteFromClipboard, to: fileMenu)
-        add(
-            String(localized: "Add Clipboard to Inbox"), "tray.and.arrow.down", #selector(appendClipboardToInbox),
-            .appendToInbox, to: fileMenu)
         fileMenu.addItem(.separator())
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())

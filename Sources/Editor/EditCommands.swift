@@ -32,19 +32,6 @@ public enum TableAction: Hashable, Sendable {
 /// Markdown-aware editing commands, as pure functions of the text, its parse and the selection.
 /// A `nil` result means "not applicable here": the text view does its default thing.
 enum EditCommands {
-    /// `block` added at the end of the text, a blank line apart from what is there, with the caret after it. The
-    /// text already there is never changed.
-    static func appendBlock(_ block: String, to text: NSString) -> TextEdit {
-        let string = text as String
-        let gap =
-            string.isEmpty || string.hasSuffix("\n\n") ? "" : string.hasSuffix("\n") ? "\n" : "\n\n"
-        let insertion = gap + block
-        let end = text.length
-        return TextEdit(
-            range: NSRange(location: end, length: 0), replacement: insertion,
-            selection: NSRange(location: end + (insertion as NSString).length, length: 0))
-    }
-
     /// One level of list indentation. A tab is 4 columns, enough to nest under `- ` and `10. ` alike.
     static let indentUnit = "\t"
 

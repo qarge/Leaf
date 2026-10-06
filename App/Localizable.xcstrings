@@ -322,16 +322,6 @@
         }
       }
     },
-    "Add Clipboard to Inbox": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить буфер во Входящие"
-          }
-        }
-      }
-    },
     "Add Column After": {
       "localizations": {
         "ru": {
@@ -402,52 +392,12 @@
         }
       }
     },
-    "Add the clipboard to the Inbox": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить буфер обмена во Входящие"
-          }
-        }
-      }
-    },
-    "Add this link's text to the Inbox?": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить текст этой ссылки во «Входящие»?"
-          }
-        }
-      }
-    },
-    "Add to Inbox": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить во Входящие"
-          }
-        }
-      }
-    },
     "Added to Leaf": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавлены в Leaf"
-          }
-        }
-      }
-    },
-    "Adds the text to the end of Leaf's Inbox note, under the date and time.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавляет текст в конец заметки «Входящие» в Leaf, под датой и временем."
           }
         }
       }
@@ -868,16 +818,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать…"
-          }
-        }
-      }
-    },
-    "Clipboard to Inbox": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Буфер во Входящие"
           }
         }
       }
@@ -1736,16 +1676,6 @@
         }
       }
     },
-    "Inbox": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Входящие"
-          }
-        }
-      }
-    },
     "Indent a list item": {
       "localizations": {
         "ru": {
@@ -2416,16 +2346,6 @@
         }
       }
     },
-    "New Note from Clipboard": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка из буфера"
-          }
-        }
-      }
-    },
     "New Notebook…": {
       "localizations": {
         "ru": {
@@ -2442,16 +2362,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новая заметка"
-          }
-        }
-      }
-    },
-    "New note from the clipboard": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка из буфера обмена"
           }
         }
       }
@@ -2602,16 +2512,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметка"
-          }
-        }
-      }
-    },
-    "Note from Clipboard": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заметка из буфера"
           }
         }
       }

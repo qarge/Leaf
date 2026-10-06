@@ -4,18 +4,16 @@
 import Foundation
 
 /// A `leaf:` address opened from another app, a web page or a script. Any of them can open one, so none of these
-/// commands deletes or overwrites anything: they open, search, start a note or add to the Inbox.
+/// commands deletes or overwrites anything: they open, search or start a note.
 ///
 /// - `leaf://open?title=Plans`, `leaf://open?id=<UUID>`
 /// - `leaf://new`, `leaf://new?text=Hello`
-/// - `leaf://append?text=Call%20back` (to the Inbox)
 /// - `leaf://search?q=%23work`
 /// - `leaf://Plans`, the older form a note's own links use, opens the note titled Plans.
 public enum LeafLink: Equatable, Sendable {
     case openNote(title: String)
     case openNoteID(UUID)
     case newNote(text: String)
-    case appendToInbox(text: String)
     case search(String)
 
     public init?(_ url: URL) {
@@ -37,9 +35,6 @@ public enum LeafLink: Equatable, Sendable {
             }
         case "new":
             self = .newNote(text: value("text") ?? "")
-        case "append":
-            guard let text = value("text"), !text.allSatisfy(\.isWhitespace) else { return nil }
-            self = .appendToInbox(text: text)
         case "search":
             self = .search(value("q") ?? "")
         default:  // leaf://Note%20name or leaf:Note name

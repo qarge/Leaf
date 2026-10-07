@@ -46,7 +46,7 @@ Leaf is built in stages. Items marked _(idea from a review of similar apps)_ cam
 - [x] Find inside a note (⌘F) with every match highlighted
 - [x] Welcome screen on first launch: a short tour of the basics and a chance to set or keep the shortcuts
 - [x] Keyboard shortcut cheat sheet _(idea from a review of similar apps)_
-- [x] "Archive sheet": ⌘E moves the note into the `Archive` folder with the date in its name and starts a new one _(idea from a review of similar apps)_
+- [x] "Archive sheet": ⌘E moves the note into the `Archive` folder with the date in its name and starts a new one; the archive can be switched off _(idea from a review of similar apps)_
 
 ### Stage 3
 - [x] GFM tables with visual editing, images stored next to the note
@@ -69,10 +69,12 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Remove the Claude session links from the Git history (LIC-2): done on 2026-09-26, see [docs/maintenance/strip-session-links.md](docs/maintenance/strip-session-links.md)
 
 ### Stage 4 and later
-- [x] Backups into a folder you choose, once a day, and a restore that loses nothing
-- [x] Clipboard-to-note and append-to-inbox shortcuts, and macOS Services for selected text
+- [x] Backups into Leaf's own folder or one you choose, by hand or once a day, and a restore that loses nothing
+- [x] A macOS Service that makes a note of the text selected in any app (the clipboard captures and the Inbox were removed on 2026-10-06)
+- [x] Every command a click away: New Note, Find and a More menu over a note, Format in the right-click menu, New Note and Search in the gallery
+- [x] Pictures go to the macOS Trash with the last note that links to them
 - [x] Slide-from-edge and centered window modes
-- [x] Notebooks (folders you can rename and delete), color labels, filters, back and forward between notes
+- [x] Notebooks (folders you can rename, give an icon and delete), color labels, filters, back and forward between notes
 - [x] A trash that keeps each notebook's notes together and puts them back, all at once or the ones you choose
 - [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - [x] `leaf://` links, Shortcuts actions and notes in Spotlight
@@ -104,10 +106,11 @@ scripts/run.sh
 **What to expect after launch:** Leaf has no Dock icon and opens no window. It lives in the menu bar (the leaf icon).
 
 - **Show the sheet:** press **⌥Space**, or choose *Show or Hide Leaf* from the menu bar icon. Settings decide whether it opens where you left off, the last note, all notes, a new note or search.
-- **New note:** press **⌘N** in the sheet.
+- **New note:** press **⌘N** in the sheet, or click the pencil button at its top.
 - **All notes:** press **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
-- **Archive a note:** press **⌘E**; it moves to the `Archive` folder with the date in its name.
-- **All shortcuts:** press **⌘/** in the sheet, and change them there. Leaf takes only ⌥Space in every app; New note, All notes, Today's note and the clipboard captures can work everywhere too once you record a shortcut for them.
+- **Archive a note:** press **⌘E**, or choose Archive in the note's More menu (the **…** button); it moves to the `Archive` folder with the date in its name. Settings → Storage can switch the archive off.
+- **Everything else about a note** is in its More menu, and formatting is at the top of the right-click menu, so no shortcut is needed.
+- **All shortcuts:** press **⌘/** in the sheet, and change them there. In every app Leaf takes ⌥Space, and ⌃⌥N, ⌃⌥G and ⌃⌥D for New note, All notes and Today's note.
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
 - **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.
@@ -141,15 +144,16 @@ Leaf is built never to lose what you write. If something still went wrong, this 
 - **Unsaved text after a crash** comes back by itself at the next launch, from the recovery journal in `~/Library/Application Support/Leaf/Recovery`. Text Leaf could not write back yet stays there as `.json` files (the note is in the `text` field), and Leaf tries again at every launch.
 - **A note changed in two places** (another Mac, another app) is merged line by line. When both changed the same lines, the other version is kept beside the note as `<name> (conflict YYYY-MM-DD HH.mm).md`.
 - **Deleted notes** wait in the trash (the gallery's Show menu) for the time chosen in Settings → Empty the trash after (30 days by default). On disk the trash is the hidden `.trash` folder inside the notes folder.
-- **Backups** (Settings → Backups) are plain folders of Markdown files in the folder you choose, made once a day. Restore… puts every note from the backup back; a note that changed since goes to the trash first, so nothing is lost.
+- **Backups** (Settings → Backups) are plain folders of Markdown files in `~/Library/Application Support/Leaf/Backups`, or in a folder you choose, made with Back Up Now or once a day when that is switched on. Restore… puts every note from the backup back; a note that changed since goes to the trash first, so nothing is lost.
+- **Pictures** live in `attachments` inside the notes folder. When the last note that links to a picture is deleted forever, the picture goes to the macOS Trash, from where it can still be put back.
 
 ## Removing Leaf
 
 1. In Settings, turn off *Launch at login* and *Show notes in Spotlight* (that takes the notes out of Spotlight).
 2. Quit Leaf from its menu bar icon, then delete `/Applications/Leaf.app`.
-3. Optionally delete `~/Library/Application Support/Leaf` (the recovery journal and the fonts you added; look in `Recovery` first, see above) and Leaf's settings with `defaults delete io.github.qarge.Leaf`.
+3. Optionally delete `~/Library/Application Support/Leaf` (the recovery journal, the fonts you added and, unless you chose another folder for them, your backups; look in `Recovery` and `Backups` first) and Leaf's settings with `defaults delete io.github.qarge.Leaf`.
 
-Your notes stay where they are, in `~/Documents/Leaf` or the folder you chose, and so do your backups.
+Your notes stay where they are, in `~/Documents/Leaf` or the folder you chose, and so do backups in a folder you chose.
 
 ## Installing a development build
 

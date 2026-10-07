@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every note command is a click away, not only a shortcut. The strip over a note has New Note, Find and a More menu: Archive, Sticky Note, Copy with Formatting, Export…, Markdown Source, Focus Mode, Typewriter Mode (with a check while on) and Delete. Format (Bold to Insert Table) tops the right-click menu in a note, and the gallery has a New Note button. Export… asks for the format in the save panel.
+- A search button in the gallery's strip, beside Settings.
+- The archive can be switched off (Settings → Storage → Archive). Its place in the gallery, Archive in the menus and ⌘E go with it. Switching it off with notes in the archive asks whether they go back to All Notes or stay in the archive folder, out of sight until it is on again.
+- A notebook can have its own icon: its pencil in the places menu shows 28 to choose from under the name.
+- Return in a table goes down the column to the next row, as in a spreadsheet, and from the last row into a new one. The table's menu names the cell it acts on ("Row 2 · Column 3").
 - Tables are drawn as a grid: every cell has its lines, the header row is tinted and the table has round corners. A table wider than the sheet scrolls sideways with two fingers (or Shift and the wheel) instead of wrapping, with a thin bar under it; the row you are typing in shows its Markdown.
 - A round button at the top right corner of the table you are in opens its menu: line up the column, add a row above or below or a column before or after, delete the row, the column or the table. The same commands are in Format → Table and at the top of the right-click menu inside a table.
 - Pictures in a note can be resized: hover one and drag the knob in its lower right corner. It keeps its proportions, and its width is written into the note as `![alt|300](file)`, as Obsidian does; Undo puts the old size back. A picture made wider than the sheet scrolls sideways, and the HTML export keeps the width.
@@ -19,13 +24,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- Pictures go with the last note that links to them: deleting a note forever (or emptying the trash) moves the pictures no other note names to the macOS Trash, from where they can still come back. Leaf checks every note, in the trash and the archive too, before it lets one go, and keeps them all when a note cannot be read or is not downloaded from iCloud yet ([ADR-0015](docs/adr/0015-attachments.md)).
+- Backups are kept in Leaf's own folder, `~/Library/Application Support/Leaf/Backups`, unless you choose another: on this Mac, out of Documents and iCloud Drive, where a deletion could sync into them. Backups made in the old default place move there once. Daily backups are off until switched on in Settings → Backups; Back Up Now works either way.
+- Show in Finder for the backups folder hides the sheet, like Show in Finder for a note.
+- Menus and cards left open in Settings (the font chooser, the backups list, a question) close when the sheet hides; the settings themselves stay as they were.
+- A note's menu in the gallery says each action in a word or two: Open, Sticky Note, Pin, Move to…, Archive, Show in Finder, Delete; Unarchive; Restore, Restore Some…, Delete Forever….
+- A note in the gallery is outlined only when chosen on purpose, with the arrow keys or a right-click, not whenever it is the last one opened. The first arrow press shows which note is chosen, and ⌘⌫ deletes only a note shown as chosen.
+- The menu bar icon takes only the room its leaf needs, so a click beside it no longer opens Leaf's menu.
+- The empty trash's tile is red, whatever the accent colour.
+- Copies from Leaf say they came from Leaf, so clipboard managers such as Maccy credit Leaf instead of the app the sheet floated over.
+- In a narrow sheet the gallery's strip makes its buttons smaller and closer instead of pushing Settings past the edge, and its menus stay inside the sheet.
 - In a note's menu, Open in Window is now Open as Sticky Note (in File and the shortcut list too), and Show in Finder and Move to Notebook… have icons of their own (the Finder face, a folder with an arrow) instead of sharing a folder.
 - A note pressed in the list sinks as little as a tile of the grid, and a list row keeps its height when its note has nothing under the title.
 - Maximize the sheet is a command of the sheet (View → Maximize the Sheet, ⌃⌘F) rather than a shortcut taken in every app, and Today's Note has ⌘D in the sheet.
 - What the rules say about a shortcut is a small mark beside its recorder, whose words a click shows in a bubble under it, instead of a line under it that came and went while a shortcut was recorded and moved everything below.
 - The menu of what the main shortcut opens, and every menu like it, drops centred under its button.
 - Changing the gallery's sort order glides the notes to their new places, as a colour filter does.
-- The empty trash's icon is drawn in the accent colour instead of grey.
 - A note's menu opened near the bottom of the gallery moves up just enough to fit, as a Mac menu does, instead of opening above the pointer.
 - In the places menu a notebook's pencil, now a pencil in a square, sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
 - New Notebook… in the places menu turns into a field for the name, like a notebook's rename. Return makes the notebook: its row flies up as a raised tile to its place in the list while the others make room, and New Notebook… is back below. The menu stays open and the gallery stays where it was; Esc or an empty name gives the button back. The card over the gallery is now only for moving a note.
@@ -38,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choose… sits inside the font control, after Default, Rounded, Serif and Mono; once a family is chosen, that segment shows its name.
 - A colour filter in the gallery no longer bounces its button: the notes it hides fade and shrink away, and the others glide into place.
 - Red buttons such as Delete are shaded in red rather than grey, so they stay clean red and clearly press in.
-- The menu of the leaf in the menu bar is shorter, with an icon beside each item and plainer names: Open Leaf, New Note, Gallery, Today, Note from Clipboard, Clipboard to Inbox, Settings…, Quit. File → Show All Notes is now Gallery.
+- The menu of the leaf in the menu bar is shorter, with an icon beside each item and plainer names: Open Leaf, New Note, Gallery, Today, Settings…, Quit. File → Show All Notes is now Gallery.
 - The gallery's Show button is a long capsule right of the filter button, with the icon and name of the place in view; its menu drops straight down from it with every place and New Notebook…. A notebook's pencil, at the right of its row, turns the row into a field for a new name (Return renames, Esc keeps the name) with a small red bin that deletes the notebook after asking.
 - Import lists the notes it found, by folder, and brings in only the ones checked. The result shows in a coloured capsule that fades away, with the right plural ("1 note imported into “Apple Notes”").
 - Pasting or dropping a large picture no longer holds up typing: its link is in the note at once, and the picture is read, converted and saved in the background, then shown.
@@ -47,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Sort and Show menus look like the note menu: an icon beside each choice and a check at the right of the chosen one, with clearer names (Last Edited, Date Created, Title A to Z; Notes, Archived Notes, Trash).
 - The menus in the menu bar have icons and clearer names: Show or Hide Leaf, Show All Notes, Search All Notes…, Move Note to Archive, Export Note (Markdown File, Web Page, PDF Document, Rich Text), Copy with Formatting, Find in Note…, Add Link…, Insert Table, Outline of Headings. Settings and the cheat sheet use the same names.
 - Back in Settings always leads to the gallery, also when Settings were opened from a note through the menu bar or ⌘,; the note is saved on the way.
-- Right-clicking a note in the gallery opens the sheet's own menu instead of the system one: an icon beside every action, clearer names (Open Note, Pin to Top, Move to Archive, Return to Notes, Restore Note, Delete Forever…), a grey highlight under the pointer that deepens while pressed, and Move to Trash in red below a line. Control-click opens it too, Esc closes it, and VoiceOver lists the same actions.
+- Right-clicking a note in the gallery opens the sheet's own menu instead of the system one: an icon beside every action, short names, a grey highlight under the pointer that deepens while pressed, and Move to Trash in red below a line. Control-click opens it too, Esc closes it, and VoiceOver lists the same actions.
 - The list layout of the gallery shows each note on a white card, like the tiles.
 - Scrolling stops at the ends everywhere (notes, gallery, Settings, the cheat sheet, the outline and the font list) instead of stretching past them.
 - One search over all notes, in the gallery (⌘F there, ⌘P anywhere in the sheet): it looks through titles and the whole text, highlights the matches in both layouts, and shows the line around a match when the preview misses it. The separate ⌘P switcher and its search index are gone.
@@ -63,7 +77,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every screen of the sheet starts with a slightly translucent strip of buttons, ruled off from the content. The strip moves the window; the text starts below it. The blurred strip over notes is gone.
 - The gallery's layout switch is one button whose icon shows the current layout. Toolbar buttons no longer turn blue when active.
 
+### Removed
+- Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
+
 ### Fixed
+- A picture no longer covers the second line of its own link when the link wraps, and Return at the end of a picture's link puts the caret on a new line under the picture instead of inside it.
+- A click in a table lands in the cell under the pointer; a click in an empty cell used to put the caret in the next column. The pointer stays an arrow over the table's button instead of flickering with the text caret.
+- Emptying a row in the middle of a table removes the row instead of splitting the table in two (the rows below turned into plain text). One Undo brings the row back.
+- Return and Tab from an empty table cell go to the right cell: Return went to the next row's first column, and Tab stayed in the same cell.
 - The places menu no longer shifts by a few points when a notebook's rename field or the New Notebook… field opens: the field is exactly as tall as the row and keeps its icon where it was.
 - Gallery tiles start at the top left instead of the middle, and stay put while the sheet is resized. A narrowing sheet no longer pushes the tiles and the toolbar past both edges: the grid drops to fewer columns, and the capsule of the place in view shortens its name.
 - In Settings, every choice of what the main shortcut opens can be clicked: the menu drops over the cards below it instead of under them, and VoiceOver reads each choice by its name.
@@ -78,7 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A search or a colour filter that hides every note says "No matching notes"; the trash and the archive used to call themselves empty, and All Notes said "No notes yet".
 - A click on the Dock icon (when it is shown) leaves Settings or the gallery as they are, and opens what the main shortcut opens when the sheet is hidden.
 - A note whose folder was deleted or renamed outside Leaf while it was being written is saved into that folder made again, also when the text comes back after a crash; it used to fail at every save and every launch (DS-15).
-- ⌘-click on a `leaf:` link of the newer kinds in a note does what the link says: `leaf://open?…` and `leaf://search?…` at once, `leaf://new?…` and `leaf://append?…` after asking; such a link used to start a note named after the link (ED-15).
+- ⌘-click on a `leaf:` link of the newer kinds in a note does what the link says: `leaf://open?…` and `leaf://search?…` at once, `leaf://new?…` after asking; such a link used to start a note named after the link (ED-15).
 - ⌘Q in a note's own window closes that window while Leaf is in the background, as it hides the sheet, and quits while Leaf is active; it did nothing before (AP-10).
 - Characters typed just as another note opens (right after ⌘N, ⌘E, moving a note to the trash, or opening one) are saved into the note they were typed in; they could be lost before (audit 2026-10-01, DS-11).
 - Backups never delete the notes in use: when the notes folder (or the archive) lies inside an old backup, that backup is kept however many newer ones there are (DS-12).
@@ -136,8 +157,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Settings → Import: every note in Apple Notes, turned into Markdown with its pictures (headings, bold, italic, strikethrough, links, lists, tables), or a folder of Markdown or text files such as an export from Bear or Obsidian, copied as they are, with the pictures they link to. Each import goes into a new notebook, keeps the notes' dates, and never changes the source. Locked notes and Recently Deleted are left out.
-- `leaf://` links from other apps, web pages and scripts: `leaf://new?text=…` starts a note, `leaf://append?text=…` adds to the Inbox, `leaf://open?title=…` (or `?id=`) opens a note, `leaf://search?q=…` searches. None of them deletes or overwrites anything, and links that arrive together run one after another.
-- Shortcuts actions: New Note, Add to Inbox, Open Note and Search Notes.
+- `leaf://` links from other apps, web pages and scripts: `leaf://new?text=…` starts a note, `leaf://open?title=…` (or `?id=`) opens a note, `leaf://search?q=…` searches. None of them deletes or overwrites anything, and links that arrive together run one after another.
+- Shortcuts actions: New Note, Open Note and Search Notes.
 - Notes show up in macOS Spotlight by title and text; choosing one opens it in the sheet. Settings → Appearance → Show notes in Spotlight turns it off and takes them out.
 - A note can have its own small floating window beside the sheet: File → Open Note in Its Own Window (⌥⌘O) or Open in Window in the gallery's note menu. Several can be open; each saves like the sheet, and they come back where they were after a relaunch. A note is open in one place only: clicking it in the gallery brings its window forward. The arrows in the window's corner bring the note back into the sheet; ⌘W or the cross closes the window.
 - The sheet can slide in from an edge of the screen: Settings → Sheet → Where it appears → from an edge, then left, top or right. It slides back out when hidden; with Reduce Motion on it simply appears there.
@@ -148,7 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Today's note: ⌃⌥D (also in the menu bar icon's menu and File) opens the note titled with today's date, such as `2026-09-30`, or starts it.
 - Templates: Settings → Templates sets the text new notes and today's note start with; `{{date}}`, `{{weekday}}` and `{{time}}` are filled in. A note that still holds only its template is not saved, so leaving it leaves nothing behind.
 - Focus mode (View → Focus Mode, ⌥⌘F) fades every line but the one you are writing; typewriter mode (⌥⌘Y) keeps that line in the middle of the sheet. Both are also in Settings → Writing.
-- Quick capture from anywhere: ⌃⌥V makes a new note of what is on the clipboard (text or a picture), and ⌃⌥I adds it to the end of an Inbox note under the date and time. Both are in the menu bar icon's menu and File, and can be changed in Settings. Services → New Leaf Note and Add to Leaf Inbox do the same with text selected in any app.
+- Services → New Leaf Note makes a new note of the text selected in any app.
 - Edit → Copy Code Block (⌃⌘C) copies the code block the caret is in, as its Copy button does; VoiceOver offers it among the text's actions too.
 - With keyboard navigation on (System Settings → Keyboard), Tab reaches the segmented choices in Settings and the arrow keys change them. VoiceOver reads shortcuts by their key names ("Command Slash") instead of symbols.
 - Backups: choose a folder in Settings → Backups, and Leaf copies every note there once a day while it runs (Back Up Now makes one at once); the 30 newest are kept. Each backup is a plain folder of Markdown files you can open in Finder. Restore… brings notes back from a backup without losing anything: Leaf first backs up the notes as they are, brings back notes that went missing, gives a changed note its backed-up text and puts the newer text in the trash, and leaves notes written since alone.

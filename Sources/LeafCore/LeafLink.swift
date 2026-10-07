@@ -37,6 +37,8 @@ public enum LeafLink: Equatable, Sendable {
             self = .newNote(text: value("text") ?? "")
         case "search":
             self = .search(value("q") ?? "")
+        case "append":  // added to the Inbox, which is gone: an old link does nothing rather than search for itself
+            return nil
         default:  // leaf://Note%20name or leaf:Note name
             let written = url.absoluteString.dropFirst("leaf:".count).drop { $0 == "/" }
             let name = (written.removingPercentEncoding ?? String(written)).trimmingCharacters(in: .whitespaces)

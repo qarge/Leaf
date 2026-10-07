@@ -29,6 +29,7 @@ struct LeafLinkTests {
         #expect(link("leaf://open") == nil)
         #expect(link("leaf://open?title=%20") == nil)
         #expect(link("leaf://append?text=%20%0A") == nil)
+        #expect(link("leaf://append?text=Call") == nil)  // the Inbox is gone
         #expect(link("leaf://") == nil)
         #expect(link("https://open?title=x") == nil)
     }

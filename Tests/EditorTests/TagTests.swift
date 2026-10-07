@@ -199,6 +199,20 @@ import Testing
                 == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")
     }
 
+    /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: from there
+    /// Return went to the first column and Tab chose the same cell again.
+    @Test func anEmptyCellKnowsItsColumn() {
+        #expect(
+            EditCommandsTests.run("| a | b | c |\n| --- | --- | --- |\n| 1 | ‸ | 3 |\n| 4 | 5 | 6 |", Self.newline)
+                == "| a | b | c |\n| --- | --- | --- |\n| 1 |  | 3 |\n| 4 | «5» | 6 |", "Return: down the column")
+        #expect(
+            EditCommandsTests.run("| a | b | c |\n| --- | --- | --- |\n| 1 | ‸ | 3 |", Self.tab)
+                == "| a | b | c |\n| --- | --- | --- |\n| 1 |  | «3» |", "Tab: the next cell")
+        #expect(
+            EditCommandsTests.run("| a | b | c |\n| --- | --- | --- |\n| 1 | ‸ | 3 |", Self.backtab)
+                == "| a | b | c |\n| --- | --- | --- |\n| «1» |  | 3 |", "⇧Tab: the cell before")
+    }
+
     @Test func insertingATableLeavesTheCaretInTheFirstCell() {
         let inserted = EditCommandsTests.run(
             "‸",

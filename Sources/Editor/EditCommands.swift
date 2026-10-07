@@ -273,7 +273,7 @@ enum EditCommands {
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block else { return nil }
         let line = document.line(at: index)
-        let cell = cellIndex(at: selection.location - line.range.location, in: info)
+        let cell = cellIndex(at: selection, in: line, of: text)
         if outdent {
             if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document, text) }
             guard let above = rowIndex(before: index, in: document) else { return nil }
@@ -303,7 +303,7 @@ enum EditCommands {
         }
         let column =
             info.row == .delimiter
-            ? 0 : min(cellIndex(at: selection.location - line.range.location, in: info), info.columns - 1)
+            ? 0 : min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
         if let below = rowIndex(after: index, in: document) {
             return selecting(column, inLineAt: below, of: document, text)
         }
@@ -376,8 +376,7 @@ enum EditCommands {
     static func tableColumn(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
         let line = document.line(at: document.lineIndex(containing: selection.location))
         guard case .table(let info) = line.info.block else { return nil }
-        let offset = selection.location - line.range.location
-        return min(TableLine(text.substring(with: line.range)).cellIndex(at: offset), info.columns - 1)
+        return min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
     }
 
     /// A delimiter row's cell for a column lined up this way.
@@ -491,10 +490,10 @@ enum EditCommands {
     }
 
     /// Which cell a position in the line falls in: the last one that starts at or before it.
-    private static func cellIndex(at offset: Int, in info: TableInfo) -> Int {
-        var index = 0
-        for (number, cell) in info.cells.enumerated() where cell.location <= offset { index = number }
-        return index
+    /// The cell the caret is in, counted by the pipes: the parser's cell ranges leave out the spaces, and an empty
+    /// cell's range lies after them, so a caret after its first space seemed to be in the cell before.
+    private static func cellIndex(at selection: NSRange, in line: MarkdownDocument.Line, of text: NSString) -> Int {
+        TableLine(text.substring(with: line.range)).cellIndex(at: selection.location - line.range.location)
     }
 
     /// Selects the text of a cell, so typing replaces it.

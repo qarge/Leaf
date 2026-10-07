@@ -26,22 +26,47 @@ final class FindModel {
     @ObservationIgnored var onClose: () -> Void = {}
 }
 
-/// The strip above a note: a round button back to the gallery and the outline button.
+/// What the strip above a note shows besides the outline: whether its More menu is open, and where its buttons are,
+/// so the menus under them know their place and leave the buttons' own clicks alone.
+@Observable
+final class EditorToolbarModel {
+    var isMoreOpen = false
+    @ObservationIgnored let outlineAnchor = ViewAnchor()
+    @ObservationIgnored let moreAnchor = ViewAnchor()
+}
+
+/// The strip above a note: a round button back to the gallery on the left; on the right a new note, find, the outline
+/// and the More menu, so nothing about a note needs a shortcut (the owner's request of 2026-10-06).
 struct EditorToolbar: View {
+    let model: EditorToolbarModel
     let info: NoteInfoModel
+    let find: FindModel
     let onBack: () -> Void
+    let onNewNote: () -> Void
+    let onFind: () -> Void
     let onOutline: () -> Void
+    let onMore: () -> Void
 
     var body: some View {
         SheetToolbar {
             GlassIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
                 .accessibilityIdentifier("galleryButton")
             Spacer()
+            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", action: onNewNote)
+                .accessibilityIdentifier("newNoteButton")
+            GlassIconButton(
+                systemImage: "magnifyingglass", label: "Find in Note", isActive: find.isVisible, action: onFind
+            )
+            .accessibilityIdentifier("findButton")
             GlassIconButton(
                 systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen,
                 bounce: info.jumps, action: onOutline
             )
+            .background(AnchorView(anchor: model.outlineAnchor))
             .accessibilityIdentifier("outlineButton")
+            GlassIconButton(systemImage: "ellipsis", label: "More", isActive: model.isMoreOpen, action: onMore)
+                .background(AnchorView(anchor: model.moreAnchor))
+                .accessibilityIdentifier("moreButton")
         }
     }
 }

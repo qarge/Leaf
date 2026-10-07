@@ -141,6 +141,7 @@ final class GalleryModel {
     @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onHide: () -> Void = {}
     @ObservationIgnored var onShowSettings: () -> Void = {}
+    @ObservationIgnored var onNewNote: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
     /// Asks for another place's notes; `source` changes once they are read.
     @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
@@ -300,10 +301,10 @@ struct GalleryView: View {
     /// The sheet is narrower than the strip at full size: its buttons are smaller and closer together.
     @State private var compactStrip = false
 
-    /// The strip at its narrowest with buttons of full size: its padding, five round buttons, the place capsule down to
+    /// The strip at its narrowest with buttons of full size: its padding, six round buttons, the place capsule down to
     /// its icon and the gaps. Narrower, the buttons, gaps and edges shrink, so all of them still fit the sheet's
     /// narrowest 280 points. The search field needs 150 more to show what is typed.
-    nonisolated private static let toolbarMinimum: CGFloat = 310
+    nonisolated private static let toolbarMinimum: CGFloat = 340
     private static let searchMinimum: CGFloat = 158
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
@@ -511,6 +512,12 @@ struct GalleryView: View {
             }
             Spacer()
             if showsTrashButtons, !extrasBelow { trashButtons }
+            // A new note in the notebook in view, as ⌘N makes one.
+            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
+                closeMenu()
+                model.onNewNote()
+            }
+            .accessibilityIdentifier("galleryNewNoteButton")
             // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
             GlassIconButton(
                 systemImage: "magnifyingglass", label: "Search", size: buttonSize, isActive: model.isSearching

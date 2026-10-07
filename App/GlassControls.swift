@@ -1178,7 +1178,7 @@ struct ChoiceRow: View {
     }
 }
 
-/// A menu of actions, each with an icon: the right-click menu of a note. Rows light up grey under the pointer and
+/// A menu of actions, each with an icon: a note's right-click menu, the table's and the note's More menus. Rows light up grey under the pointer and
 /// darker while pressed, like every menu in the sheet; a destructive action is red, set apart by a line.
 struct ActionMenu: View {
     struct Item {
@@ -1189,6 +1189,8 @@ struct ActionMenu: View {
         var separated = false
         /// Shown dimmed, and does nothing: it cannot apply here.
         var disabled = false
+        /// A mode that is on or off: a check at the row's end while it is on.
+        var checked: Bool?
         let action: () -> Void
     }
 
@@ -1224,6 +1226,11 @@ struct ActionMenu: View {
                             .font(.leafBody)
                             .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                         Spacer(minLength: 0)
+                        if item.checked == true {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(Look.accent)
+                        }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -1233,6 +1240,7 @@ struct ActionMenu: View {
                 .disabled(item.disabled)
                 .opacity(item.disabled ? 0.4 : 1)
                 .accessibilityLabel(Text(item.title))
+                .accessibilityAddTraits(item.checked == true ? .isSelected : [])
                 .accessibilityIdentifier("noteMenuItem")
             }
         }

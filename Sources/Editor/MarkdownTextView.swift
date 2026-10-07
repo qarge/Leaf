@@ -14,6 +14,9 @@ public final class MarkdownTextView: NSTextView {
     /// The table commands, offered at the top of the right-click menu inside a table: items calling
     /// `performTableAction(_:)`, each tagged with its place in `TableAction.all`. The app sets it, in its language.
     public var tableMenu: NSMenuItem?
+    /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
+    /// never needs its shortcuts.
+    public static var formatMenu: NSMenuItem?
 
     // MARK: Keys
 
@@ -227,14 +230,16 @@ public final class MarkdownTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    /// Inside a table, its commands come first in the right-click menu.
+    /// The right-click menu starts with Format, and inside a table with the table's commands before it.
     public override func menu(for event: NSEvent) -> NSMenu? {
-        let menu = super.menu(for: event)
-        guard let menu, let tableMenu, isEditable, editor?.tableAtCaret != nil,
-            let item = tableMenu.copy() as? NSMenuItem
-        else { return menu }
-        menu.insertItem(item, at: 0)
-        menu.insertItem(.separator(), at: 1)
+        guard let menu = super.menu(for: event) else { return nil }
+        guard isEditable else { return menu }
+        var top: [NSMenuItem] = []
+        if let tableMenu, editor?.tableAtCaret != nil, let item = tableMenu.copy() as? NSMenuItem { top.append(item) }
+        if let item = Self.formatMenu?.copy() as? NSMenuItem { top.append(item) }
+        guard !top.isEmpty else { return menu }
+        top.append(.separator())
+        for (index, item) in top.enumerated() { menu.insertItem(item, at: index) }
         return menu
     }
 

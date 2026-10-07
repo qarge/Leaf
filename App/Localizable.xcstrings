@@ -512,16 +512,6 @@
         }
       }
     },
-    "Anywhere": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Везде"
-          }
-        }
-      }
-    },
     "Appearance": {
       "localizations": {
         "ru": {
@@ -1354,6 +1344,16 @@
         }
       }
     },
+    "Export…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт…"
+          }
+        }
+      }
+    },
     "Fades every line but the one you are writing.": {
       "localizations": {
         "ru": {
@@ -1370,16 +1370,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл"
-          }
-        }
-      }
-    },
-    "Find": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск"
           }
         }
       }
@@ -1410,6 +1400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск и замена"
+          }
+        }
+      }
+    },
+    "Find in Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти в заметке"
           }
         }
       }
@@ -1550,6 +1550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Формат"
+          }
+        }
+      }
+    },
+    "Format:": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат:"
           }
         }
       }
@@ -2406,12 +2416,32 @@
         }
       }
     },
+    "Markdown File": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл Markdown"
+          }
+        }
+      }
+    },
     "Markdown File…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Файл Markdown…"
+          }
+        }
+      }
+    },
+    "Markdown Source": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный Markdown"
           }
         }
       }
@@ -2472,6 +2502,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Моно"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё"
           }
         }
       }
@@ -3006,6 +3046,16 @@
         }
       }
     },
+    "PDF Document": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ PDF"
+          }
+        }
+      }
+    },
     "PDF Document…": {
       "localizations": {
         "ru": {
@@ -3404,6 +3454,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Восстановить…"
+          }
+        }
+      }
+    },
+    "Rich Text (RTF)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Форматированный текст (RTF)"
           }
         }
       }
@@ -4384,6 +4444,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ждёт вашего разрешения"
+          }
+        }
+      }
+    },
+    "Web Page (HTML)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Веб-страница (HTML)"
           }
         }
       }

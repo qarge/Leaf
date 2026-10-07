@@ -106,12 +106,21 @@ final class SheetController: NSObject, NSWindowDelegate {
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) },
                 onCountArchived: { [weak self] in await self?.archivedNotes().count ?? 0 },
                 onMoveArchivedBack: { [weak self] in await self?.moveArchivedBack() }, backups: backups)))
-    /// The strip above the note: back to the gallery and the outline button.
+    /// The strip above the note: back to the gallery, a new note, find, the outline and the More menu.
     private lazy var editorToolbar = topAligned(
         NSHostingView(
             rootView: EditorToolbar(
-                info: noteInfo, onBack: { [weak self] in Task { await self?.toggleGallery() } },
-                onOutline: { [weak self] in self?.toggleOutline() })))
+                model: toolbarModel, info: noteInfo, find: find,
+                onBack: { [weak self] in Task { await self?.toggleGallery() } },
+                onNewNote: { [weak self] in Task { await self?.newNote() } },
+                onFind: { [weak self] in self?.toggleFind() },
+                onOutline: { [weak self] in self?.toggleOutline() },
+                onMore: { [weak self] in self?.toggleMoreMenu() })))
+    private let toolbarModel = EditorToolbarModel()
+    /// The More menu while it is open, drawn over the note like the table's menu.
+    private var moreMenu: NSView?
+    private let moreMenuAnchor = ViewAnchor()
+    private let moreMenuEvents = MenuEvents()
     /// Find and replace, floating under the toolbar while ⌘F is on.
     private lazy var findBar = ArrowCursorHostingView(rootView: AnyView(FindBarView(model: find)))
     private let noteInfo = NoteInfoModel()
@@ -210,6 +219,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onOpenInWindow = { [weak self] summary in Task { await self?.openInWindow(summary) } }
         gallery.onHide = { [weak self] in self?.hide() }
         gallery.onShowSettings = { [weak self] in self?.showSettings() }
+        gallery.onNewNote = { [weak self] in Task { await self?.newNote() } }
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
         gallery.onSetColor = { [weak self] summary, color in
             Task {
@@ -397,8 +407,8 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     /// The outline button toggles by itself, so its own click must not close the panel first.
     private func isOutlineButton(at location: NSPoint) -> Bool {
-        let point = editorToolbar.convert(location, from: nil)
-        return editorToolbar.bounds.contains(point) && point.x > editorToolbar.bounds.width - 50
+        guard let button = toolbarModel.outlineAnchor.view else { return false }
+        return button.bounds.contains(button.convert(location, from: nil))
     }
 
     private func jump(to heading: Heading) {
@@ -419,6 +429,93 @@ final class SheetController: NSObject, NSWindowDelegate {
             guard !Task.isCancelled else { return }
             self?.noteInfo.stats = stats
         }
+    }
+
+    // MARK: The More menu
+
+    /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
+    func toggleMoreMenu() {
+        toolbarModel.isMoreOpen ? closeMoreMenu() : openMoreMenu()
+    }
+
+    private func openMoreMenu() {
+        guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
+        closeOutline()
+        let room: CGFloat = 16  // around the menu, for its shadow
+        let view = ArrowCursorHostingView(
+            rootView: AnyView(
+                ActionMenu(items: moreMenuItems()) { [weak self] in
+                    // After the click is over: the menu's own view goes with it.
+                    DispatchQueue.main.async { self?.closeMoreMenu() }
+                }
+                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                .padding(room)))
+        // Under the strip like the outline, its right edge under the button's, inside the sheet.
+        let size = view.fittingSize
+        let anchor = button.convert(button.bounds, to: container)
+        let x = min(max(4 - room, anchor.maxX + room - size.width), container.bounds.width - size.width + room - 4)
+        let top = container.bounds.height - Look.toolbarHeight - 4
+        view.frame = NSRect(x: x, y: top + room - size.height, width: size.width, height: size.height)
+        view.autoresizingMask = [.minXMargin, .minYMargin]
+        container.addSubview(view)
+        moreMenu = view
+        moreMenuAnchor.view = view
+        toolbarModel.isMoreOpen = true
+        moreMenuEvents.start(escape: true) { [weak self] event in
+            guard let self else { return true }
+            return MenuEvents.dropdownDecision(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
+                self.closeMoreMenu()
+            }
+        }
+    }
+
+    private func closeMoreMenu() {
+        guard toolbarModel.isMoreOpen else { return }
+        moreMenuEvents.stop()
+        moreMenu?.removeFromSuperview()
+        moreMenu = nil
+        toolbarModel.isMoreOpen = false
+    }
+
+    /// What the note's menus hold, in words: the archive (while it is on), its own window, a formatted copy, export,
+    /// the ways of showing it, and the trash.
+    private func moreMenuItems() -> [ActionMenu.Item] {
+        var items: [ActionMenu.Item] = []
+        if Preferences.isOn(Preferences.archiveEnabled) {
+            items.append(
+                .init(title: "note-menu.archive", systemImage: "archivebox") { [weak self] in
+                    Task { await self?.archiveNote() }
+                })
+        }
+        let focus = Preferences.store.bool(forKey: Preferences.focusMode)
+        let typewriter = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        items += [
+            .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
+                Task { await self?.openCurrentNoteInWindow() }
+            },
+            .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in self?.copyAsRichText() },
+            .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
+                DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
+            },
+            .init(
+                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", separated: true,
+                checked: editor.showsMarkdownSource
+            ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
+            // Settings, like View → Focus Mode: Settings show them too, and they last.
+            .init(title: "Focus Mode", systemImage: "scope", checked: focus) {
+                Preferences.store.set(!focus, forKey: Preferences.focusMode)
+            },
+            .init(
+                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward", checked: typewriter
+            ) {
+                Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
+            },
+            .init(title: "Delete", systemImage: "trash", destructive: true, separated: true) { [weak self] in
+                Task { await self?.trashNote() }
+            },
+        ]
+        return items
     }
 
     // MARK: Find in the note
@@ -785,6 +882,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// above it; the other screens draw their own.
     private func show(_ view: NSView, withToolbar toolbar: Bool = false) {
         tableControls?.close()
+        closeMoreMenu()
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
@@ -860,6 +958,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         guard sheetShown else { return }
         closeFind(returningFocus: false)
         closeOutline()
+        closeMoreMenu()
         tableControls?.close()
         editor.dismissCompletion()
         if !slideOut() { panel.orderOut(nil) }
@@ -1571,21 +1670,26 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Export
 
-    /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points.
-    func exportNote(as format: ExportFormat) {
+    /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points. Without a format
+    /// (Export… in the More menu) the save panel asks for one too.
+    func exportNote(as format: ExportFormat?) {
         let body = editor.text
         let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
+        let save = NSSavePanel()
+        // The note's own naming rules give a file name safe on every disk; only the extension differs.
+        let name = NoteNaming.fileName(
+            title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
+        let chooser = format == nil ? ExportFormatChooser(panel: save) : nil
+        save.accessoryView = chooser
+        save.nameFieldStringValue =
+            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension)"
+        save.canCreateDirectories = true
+        save.message = String(localized: "Where to save the note")
+        NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
+        guard save.runModal() == .OK, let url = save.url else { return }
         do {
-            let data = try Export.data(format, body: body, title: title, baseURL: store?.folder)
-            let save = NSSavePanel()
-            // The note's own naming rules give a file name safe on every disk; only the extension differs.
-            let name = NoteNaming.fileName(
-                title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
-            save.nameFieldStringValue = "\((name as NSString).deletingPathExtension).\(format.fileExtension)"
-            save.canCreateDirectories = true
-            save.message = String(localized: "Where to save the note")
-            NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
-            guard save.runModal() == .OK, let url = save.url else { return }
+            let data = try Export.data(
+                format ?? chooser?.format ?? .markdown, body: body, title: title, baseURL: store?.folder)
             try data.write(to: url, options: .atomic)
         } catch {
             reportExportError(error)
@@ -2006,5 +2110,42 @@ final class SheetController: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         hide()
         return false
+    }
+}
+
+/// The format menu Export… puts in the save panel, as Save As has in other Mac apps: a new choice changes the name's
+/// extension.
+private final class ExportFormatChooser: NSStackView {
+    private(set) var format = ExportFormat.markdown
+    private let formats = NSPopUpButton()
+    private weak var panel: NSSavePanel?
+
+    init(panel: NSSavePanel) {
+        self.panel = panel
+        super.init(frame: .zero)
+        for format in ExportFormat.allCases {
+            let title =
+                switch format {
+                case .markdown: String(localized: "Markdown File")
+                case .html: String(localized: "Web Page (HTML)")
+                case .pdf: String(localized: "PDF Document")
+                case .richText: String(localized: "Rich Text (RTF)")
+                }
+            formats.addItem(withTitle: title)
+        }
+        formats.target = self
+        formats.action = #selector(choose)
+        addView(NSTextField(labelWithString: String(localized: "Format:")), in: .center)
+        addView(formats, in: .center)
+        edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+    }
+
+    required init(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func choose() {
+        format = ExportFormat.allCases[formats.indexOfSelectedItem]
+        guard let panel else { return }
+        let name = (panel.nameFieldStringValue as NSString).deletingPathExtension
+        panel.nameFieldStringValue = "\(name).\(format.fileExtension)"
     }
 }

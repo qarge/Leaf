@@ -367,6 +367,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
         NSApp.appearance = Theme.current.appearance
         NSApp.mainMenu = makeMainMenu()
+        let format = NSMenuItem(title: String(localized: "Format"), action: nil, keyEquivalent: "")
+        format.image = NSImage(systemSymbolName: "textformat", accessibilityDescription: nil)
+        format.submenu = makeFormatMenu()
+        MarkdownTextView.formatMenu = format
         statusItem = makeStatusItem()
         KeyboardShortcuts.onKeyDown(for: .toggleSheet) { [weak self] in self?.sheet.toggle() }
         KeyboardShortcuts.onKeyDown(for: .newNote) { [weak self] in self?.newNote() }
@@ -648,6 +652,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return item
     }
 
+    /// Bold to Insert Table: Format in the menu bar, and again at the top of the editor's right-click menu, so the
+    /// formatting is there for the mouse too. The text view answers them through the responder chain.
+    private func makeFormatMenu() -> NSMenu {
+        let formatMenu = NSMenu(title: String(localized: "Format"))
+        for (title, symbol, action, name) in [
+            (
+                String(localized: "Bold"), "bold", #selector(MarkdownTextView.toggleBold(_:)),
+                KeyboardShortcuts.Name.formatBold
+            ),
+            (String(localized: "Italic"), "italic", #selector(MarkdownTextView.toggleItalic(_:)), .formatItalic),
+            (
+                String(localized: "Strikethrough"), "strikethrough",
+                #selector(MarkdownTextView.toggleStrikethrough(_:)),
+                .formatStrikethrough
+            ),
+            (
+                String(localized: "Highlight"), "highlighter", #selector(MarkdownTextView.toggleHighlight(_:)),
+                .formatHighlight
+            ),
+            (String(localized: "Add Link…"), "link", #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
+            (
+                String(localized: "Insert Table"), "tablecells", #selector(MarkdownTextView.insertMarkdownTable(_:)),
+                .formatTable
+            ),
+        ] {
+            add(title, symbol, action, name, to: formatMenu, viaResponder: true)
+        }
+        return formatMenu
+    }
+
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
         add(String(localized: "Settings…"), "gearshape", #selector(showSettings), .sheetSettings, to: appMenu)
@@ -690,31 +724,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             String(localized: "Emoji & Symbols"), "face.smiling", #selector(MarkdownTextView.showEmojiPicker(_:)),
             .sheetEmoji, to: editMenu, viaResponder: true)
 
-        // Formatting commands are handled by the editor's text view through the responder chain.
-        let formatMenu = NSMenu(title: String(localized: "Format"))
-        for (title, symbol, action, name) in [
-            (
-                String(localized: "Bold"), "bold", #selector(MarkdownTextView.toggleBold(_:)),
-                KeyboardShortcuts.Name.formatBold
-            ),
-            (String(localized: "Italic"), "italic", #selector(MarkdownTextView.toggleItalic(_:)), .formatItalic),
-            (
-                String(localized: "Strikethrough"), "strikethrough",
-                #selector(MarkdownTextView.toggleStrikethrough(_:)),
-                .formatStrikethrough
-            ),
-            (
-                String(localized: "Highlight"), "highlighter", #selector(MarkdownTextView.toggleHighlight(_:)),
-                .formatHighlight
-            ),
-            (String(localized: "Add Link…"), "link", #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
-            (
-                String(localized: "Insert Table"), "tablecells", #selector(MarkdownTextView.insertMarkdownTable(_:)),
-                .formatTable
-            ),
-        ] {
-            add(title, symbol, action, name, to: formatMenu, viaResponder: true)
-        }
+        let formatMenu = makeFormatMenu()
         formatMenu.addItem(TableControls.menuItem())
 
         let viewMenu = NSMenu(title: String(localized: "View"))

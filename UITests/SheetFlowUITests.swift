@@ -747,6 +747,44 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// What the shortcuts do is also a click away: find, the More menu, a new note and the Format menu.
+    @MainActor
+    func testTheNotesCommandsNeedNoShortcuts() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Groceries\nmilk")
+
+        app.buttons["findButton"].click()
+        let field = app.textFields["findField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the find button opens the find bar")
+        app.buttons["findButton"].click()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "and closes it")
+
+        editor.rightClick()
+        XCTAssertTrue(app.menuItems["Format"].waitForExistence(timeout: 5), "Format tops the right-click menu")
+        app.typeKey(.escape, modifierFlags: [])
+
+        app.buttons["moreButton"].click()
+        let archive = app.buttons.matching(identifier: "noteMenuItem").matching(
+            NSPredicate(format: "label == %@", "Archive")
+        ).firstMatch
+        XCTAssertTrue(archive.waitForExistence(timeout: 5), "the More menu offers the archive")
+        archive.click()
+        let archiveFolder = folder.appending(path: "notes/Archive")
+        XCTAssertTrue(
+            waitUntil {
+                ((try? FileManager.default.contentsOfDirectory(atPath: archiveFolder.path)) ?? [])
+                    .contains { $0.hasPrefix("Groceries ") }
+            }, "Archive in the More menu archives the note")
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "and a new note starts")
+
+        editor.typeText("Second")
+        app.buttons["newNoteButton"].click()
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "the new note button starts a note")
+        XCTAssertTrue(waitUntil { self.noteNames() == ["Second.md"] }, "and keeps the one written: \(noteNames())")
+        app.terminate()
+    }
+
     /// A search that hides every note in the trash says so; it used to call the trash empty.
     @MainActor
     func testASearchThatHidesTheTrashSaysNothingMatches() throws {

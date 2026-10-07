@@ -426,7 +426,7 @@ final class SheetFlowUITests: XCTestCase {
     /// search. They arrive before the notes folder is open, so they wait for it. They are
     /// handed over as a launch argument: opening a URL through LaunchServices starts more copies of Leaf.
     @MainActor
-    func testLeafLinksStartOpenAndAddToNotes() throws {
+    func testLeafLinksStartOpenAndSearch() throws {
         let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         try "Plans for today".write(to: notes.appending(path: "Plans for today.md"), atomically: true, encoding: .utf8)
@@ -575,13 +575,26 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons["renameNotebookButton"].click()
         let rename = app.textFields["notebookRenameField"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "the pencil turns the row into a field")
-        // The owner's report of 2026-10-02: the field was a point shorter than the row, and the menu moved under it.
-        XCTAssertEqual(archiveRow.frame, archiveFrame, "the rows under the field stay where they were")
+        // The field takes the row's place exactly (the owner's report of 2026-10-02: it was a point shorter than the
+        // row, and the menu moved under it); the icons under it push the rows below down by their own height alone.
+        let icons = app.buttons.matching(identifier: "notebookIconButton")
+        XCTAssertEqual(icons.count, 28, "every icon is offered")
+        let grid = icons.element(boundBy: icons.count - 1).frame.maxY - icons.element(boundBy: 0).frame.minY
+        XCTAssertEqual(archiveRow.frame.minX, archiveFrame.minX)
+        XCTAssertEqual(archiveRow.frame.height, archiveFrame.height)
+        XCTAssertEqual(
+            archiveRow.frame.minY - archiveFrame.minY, grid + 8, "the rows under the field move by the icons")
+        let briefcase = icons.element(boundBy: 3)
+        briefcase.click()
+        XCTAssertTrue(waitUntil { briefcase.isSelected }, "a click chooses the icon")
+        rename.click()
         rename.typeKey("a", modifierFlags: .command)
         rename.typeText("Projects\r")
         XCTAssertTrue(
             waitUntil { exists("Projects/Inside.md") && exists("Projects/Plan B.md") && !exists("Work") },
             "the notebook is renamed with its notes")
+        app.buttons["renameNotebookButton"].click()
+        XCTAssertTrue(waitUntil { icons.count == 28 && icons.element(boundBy: 3).isSelected }, "the icon goes with it")
         app.terminate()
     }
 

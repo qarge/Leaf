@@ -297,10 +297,13 @@ struct GalleryView: View {
     @State private var extrasBelow = false
     /// The trash's two buttons side by side, as wide as their names make them.
     @State private var trashButtonsWidth: CGFloat = 0
+    /// The sheet is narrower than the strip at full size: its buttons are smaller and closer together.
+    @State private var compactStrip = false
 
-    /// The strip at its narrowest: its padding, five round buttons, the place capsule down to its icon and the gaps,
-    /// with a little to spare. The search field needs 150 more to show what is typed.
-    private static let toolbarMinimum: CGFloat = 310
+    /// The strip at its narrowest with buttons of full size: its padding, five round buttons, the place capsule down to
+    /// its icon and the gaps. Narrower, the buttons, gaps and edges shrink, so all of them still fit the sheet's
+    /// narrowest 280 points. The search field needs 150 more to show what is typed.
+    nonisolated private static let toolbarMinimum: CGFloat = 310
     private static let searchMinimum: CGFloat = 158
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
@@ -356,6 +359,11 @@ struct GalleryView: View {
             $0.size.width < needed
         } action: {
             extrasBelow = $0
+        }
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < Self.toolbarMinimum
+        } action: {
+            compactStrip = $0
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
@@ -455,10 +463,22 @@ struct GalleryView: View {
             return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
         if let openMenu, let anchor = menuAnchors[openMenu] {
-            return CGRect(origin: CGPoint(x: anchor.minX, y: anchor.maxY + 6), size: size)
+            return CGRect(
+                origin: CGPoint(
+                    x: Self.dropdownX(under: anchor, width: size.width, room: galleryWidth), y: anchor.maxY + 6),
+                size: size)
         }
         return .zero
     }
+
+    /// Where a menu dropping from a button starts: at the button's left edge, moved left as far as it must to stay
+    /// inside the gallery. In a narrow sheet the places menu ran past the right edge, its pencils with it.
+    nonisolated private static func dropdownX(under button: CGRect, width: CGFloat, room: CGFloat) -> CGFloat {
+        max(8, min(button.minX, room - width - 8))
+    }
+
+    /// The gallery's width, as AppKit last laid it out.
+    private var galleryWidth: CGFloat { anchor.view?.bounds.width ?? .infinity }
 
     /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
     private func closeMenu() {
@@ -467,11 +487,11 @@ struct GalleryView: View {
     }
 
     private var toolbar: some View {
-        SheetToolbar(onBackgroundTap: closeMenu) {
+        SheetToolbar(onBackgroundTap: closeMenu, compact: compactStrip) {
             // One button: its icon shows the current layout, a click switches to the other one.
             GlassIconButton(
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
-                label: model.layout == .grid ? "Grid" : "List"
+                label: model.layout == .grid ? "Grid" : "List", size: buttonSize
             ) {
                 closeMenu()
                 model.layout = model.layout == .grid ? .list : .grid
@@ -492,18 +512,22 @@ struct GalleryView: View {
             Spacer()
             if showsTrashButtons, !extrasBelow { trashButtons }
             // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
-            GlassIconButton(systemImage: "magnifyingglass", label: "Search", isActive: model.isSearching) {
+            GlassIconButton(
+                systemImage: "magnifyingglass", label: "Search", size: buttonSize, isActive: model.isSearching
+            ) {
                 closeMenu()
                 model.toggleSearch()
             }
             .accessibilityIdentifier("gallerySearchButton")
-            GlassIconButton(systemImage: "gearshape", label: "Settings") {
+            GlassIconButton(systemImage: "gearshape", label: "Settings", size: buttonSize) {
                 closeMenu()
                 model.onShowSettings()
             }
             .accessibilityIdentifier("settingsButton")
         }
     }
+
+    private var buttonSize: CGFloat { compactStrip ? 26 : 30 }
 
     private var showsTrashButtons: Bool {
         model.source == .trash && (!model.notes.isEmpty || !model.stacks.isEmpty)
@@ -561,7 +585,8 @@ struct GalleryView: View {
     ) -> some View {
         // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
         GlassIconButton(
-            systemImage: systemImage, label: label, isActive: openMenu == menu, bounce: bounce, filled: filled
+            systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu, bounce: bounce,
+            filled: filled
         ) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
@@ -576,6 +601,7 @@ struct GalleryView: View {
     /// A menu: a plain panel under its button, drawn inside the sheet, closed by a click anywhere else.
     private func menu(_ menu: Menu) -> some View {
         let anchor = menuAnchors[menu] ?? .zero
+        let room = galleryWidth
         return ZStack(alignment: .topLeading) {
             Group {
                 switch menu {
@@ -626,7 +652,10 @@ struct GalleryView: View {
             } action: {
                 menuEvents.menuSize = $0
             }
+            .alignmentGuide(.leading) { anchor.minX - Self.dropdownX(under: anchor, width: $0.width, room: room) }
             .offset(x: anchor.minX, y: anchor.maxY + 6)
+            // A frame the gallery's size places the menu by the guide above: moved left to stay inside.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 

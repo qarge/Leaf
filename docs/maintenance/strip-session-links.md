@@ -24,8 +24,9 @@ commit …") at that commit's new id. **Done on 2026-10-02** with the owner's pe
   Claude-Session: https://claude.ai/code/session_<letters and digits>
   ```
 
-  Commits made since then carry no such line: `.claude/settings.json` turns the attribution off, and the
-  `commit-msg` hook refuses it (`scripts/install-git-hooks.sh`).
+  Commits made since then carry no such line: `.claude/settings.json` turns the attribution off, and a
+  `commit-msg` hook refuses it: the owner's Mac-wide one since 2026-10-10, which replaced the project's
+  `scripts/git-hooks/commit-msg` ([ADR-0016](../adr/0016-commit-message-check.md)).
 - **Removed:** only that line, and blank lines it leaves at the very end of a message (since LIC-4, Claude's
   `Co-Authored-By` lines too). Files, authors, dates, branch names and tag names stay.
 - **Commit ids:** every rewritten commit and every commit after it gets a new id. In the dry run on 2026-09-26, 72
@@ -93,7 +94,6 @@ following:
 
    ```sh
    git clone https://github.com/qarge/Leaf.git ~/Leaf-new && cd ~/Leaf-new
-   scripts/install-git-hooks.sh
    scripts/maintenance/update-hash-references.sh <commit-map from step 3> docs/audit/AUDIT-2026-09-22.md
    git diff                                   # only hashes change
    git commit -am "docs(audit): point commit ids at the rewritten history" && git push
@@ -109,9 +109,9 @@ following:
    git checkout main && git reset --hard origin/main
    ```
 
-   Branches with unpushed work need `git rebase --onto origin/<branch> <old base> <branch>`. Run
-   `scripts/install-git-hooks.sh` in every clone. Forks and anyone else's clones keep the old history until they do
-   the same.
+   Branches with unpushed work need `git rebase --onto origin/<branch> <old base> <branch>`. Forks and anyone else's
+   clones keep the old history until they do the same. Clones need no hook set up: the commit check is the owner's
+   Mac-wide one (ADR-0016).
 
 9. **Afterwards.** Old commit ids may stay reachable on GitHub for a while (cached pages, pull request refs); GitHub
    Support can purge them if that matters. Delete the backup only when you are sure.

@@ -31,7 +31,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 ### Workflow
 - Commit with Conventional Commits (`feat(core): …`, `fix(app): …`, `docs: …`, `test: …`, `ci: …`, `chore: …`), in small atomic steps: one finished step per commit.
 - **Never push** without the owner's explicit confirmation.
-- **No Claude session links and no Claude attribution** in commit messages or PR descriptions (the owner's rule, audit LIC-2). `.claude/settings.json` turns Claude Code's attribution off (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`), and the `commit-msg` hook in `scripts/git-hooks/` refuses messages that link to a session: run `scripts/install-git-hooks.sh` once in every clone.
+- **No Claude session links and no Claude attribution** in commit messages or PR descriptions (the owner's rule, audit LIC-2). `.claude/settings.json` turns Claude Code's attribution off (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`); keep it, it travels with the repository to sessions that are not on the owner's Mac. Commit messages are checked by the owner's Mac-wide git hooks (`hook.no-claude-attribution-*` in `~/.gitconfig`, running `~/.config/git/hooks/no-claude-attribution` on commit-msg and pre-push in every repository), not by a hook in this repository: `scripts/git-hooks/commit-msg` and `scripts/install-git-hooks.sh` were retired on purpose on 2026-10-10 ([ADR-0016](docs/adr/0016-commit-message-check.md)). Never recreate them or set `core.hooksPath` for this. If `git hook list commit-msg` does not list `no-claude-attribution-msg`, tell the owner. When the hook refuses a commit, remove the lines it names; never skip it (`--no-verify`).
 - Priorities, in order: **data safety > responsiveness > features > looks.**
 - Ask instead of guessing when a requirement is ambiguous.
 - At the end of every stage:
@@ -56,7 +56,7 @@ swift format --in-place --recursive Sources Tests App UITests Package.swift
 swift format lint --strict --recursive Sources Tests App UITests Package.swift   # the same set CI lints
 scripts/check-headers.sh                      # verifies SPDX headers (--release also fails on placeholders)
 scripts/check-translations.sh                 # every UI string has a Russian translation
-scripts/install-git-hooks.sh                  # once per clone: the commit-msg hook that refuses session links
+git hook list commit-msg                      # lists no-claude-attribution-msg: the owner's global commit check is on (ADR-0016)
 ```
 
 ## Architecture (summary)
@@ -135,7 +135,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - Debug runs with `-recoveryFolderPath` share the bundle ID with the installed Leaf: they must not touch anything keyed by it outside their own folders and defaults domain (Spotlight is off in them).
   - Log error descriptions with `privacy: .private`: file names are note titles. Only fixed text is `.public`.
   - "Is inside a folder" is `Backups.isInside` (whole path components, links followed), never a bare `hasPrefix` on paths: `/Export-private` starts with `/Export`. (`lastNote` compares with a trailing `/`, which is safe.)
-  - The `commit-msg` hook also refuses `Co-Authored-By:` lines that credit Claude. Those already in history went in the rewrite of 2026-10-02 (LIC-4), which changed every commit id; old ids map through `~/Leaf-backup-20261002.commit-map`.
+  - `Co-Authored-By:` lines that credit Claude are refused too (by the owner's global commit check since 2026-10-10, ADR-0016; before, by `scripts/git-hooks/commit-msg`, LIC-3). Those already in history went in the rewrite of 2026-10-02 (LIC-4), which changed every commit id; old ids map through `~/Leaf-backup-20261002.commit-map`.
   - KeyboardShortcuts keeps shortcuts in the standard defaults domain, shared with the installed Leaf even in testing runs: UI tests never record a shortcut. A default, once stored, stays: changing `initial:` in code does not reach Macs that ran the older one.
   - Nothing in the sheet may report a width larger than it is offered: an overflowing child widens the whole screen and NSHostingView centres it, so everything slides past both edges. `SheetToolbar` takes `minWidth: 0`; the gallery measures its columns from a `minWidth: 0` frame (measured from the content, the count never comes down); fixed-width capsules give way through `ViewThatFits`.
   - Menus that drop from a control inside a stack are drawn by `dropdownMenus()` on the stack (anchor preference), never as an overlay of the control: later siblings, and `zIndex` in a lazy stack does not help, are drawn over such a menu and take its clicks, and the control's accessibility label spreads to the menu's rows.

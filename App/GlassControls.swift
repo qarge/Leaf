@@ -400,24 +400,24 @@ struct PressInStyle: ButtonStyle {
 }
 
 /// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
-/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `bounce` makes the symbol bounce.
+/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `motion` plays the symbol's own
+/// motion (`symbolMotion`), such as the sort order's as it is chosen.
 struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var size: CGFloat = 30
     var bordered = true
     var isActive = false
-    var bounce: AnyHashable?
-    /// For a symbol with a filled form, such as the filter: shows that form while true.
-    var filled: Bool?
+    var motion: AnyHashable?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            symbol
+            Image(systemName: systemImage)
+                .contentTransition(motion == nil ? .symbolEffect(.replace) : .chosenSymbol)
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.8))
-                .symbolEffect(.bounce, value: bounce)
+                .symbolMotion(systemImage, trigger: motion)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
@@ -425,27 +425,6 @@ struct GlassIconButton: View {
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
-    }
-
-    /// The filled form spreads out from the centre like ink and draws back into it, its lines lining up with the
-    /// outline's, so only the fill seems to move (the owner asked for something better than a swap or a morph).
-    @ViewBuilder private var symbol: some View {
-        if let filled {
-            let iris = filled ? 1.1 : 0.001  // a little past the symbol's own circle, which fills its frame
-            ZStack {
-                Image(systemName: systemImage)
-                    .mask {
-                        Rectangle().fill(.black)
-                            .overlay { Circle().fill(.black).scaleEffect(iris).blendMode(.destinationOut) }
-                            .compositingGroup()
-                    }
-                Image(systemName: systemImage + ".fill")
-                    .mask { Circle().fill(.black).scaleEffect(iris) }
-            }
-            .animation(.smooth(duration: 0.55), value: filled)
-        } else {
-            Image(systemName: systemImage).contentTransition(.symbolEffect(.replace))
-        }
     }
 }
 
@@ -910,6 +889,8 @@ struct DropdownLabel: View {
     /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
     /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
     var width: CGFloat = 200
+    /// The choice: as it changes, the icon plays its own motion and the name morphs into the new one.
+    var motion: AnyHashable?
 
     var body: some View {
         // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
@@ -928,9 +909,10 @@ struct DropdownLabel: View {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Look.accent)
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(.chosenSymbol)
+                .symbolMotion(systemImage, trigger: motion)
                 .frame(width: 18)
-            if named { title.font(.leafBody.weight(.semibold)).lineLimit(1) }
+            if named { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
             Spacer(minLength: 4)
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .bold))
@@ -961,7 +943,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
         } label: {
             DropdownLabel(
                 systemImage: current?.systemImage ?? "questionmark", title: Text(current?.label ?? ""),
-                isOpen: isOpen)
+                isOpen: isOpen, motion: AnyHashable(selection))
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
         .pointerStyle(.default)

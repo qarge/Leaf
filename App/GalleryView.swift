@@ -501,14 +501,13 @@ struct GalleryView: View {
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
-            menuButton(.sort, systemImage: "arrow.up.arrow.down", label: "Sort by", bounce: model.sortOrder)
-                .accessibilityIdentifier("sortButton")
-            // No bounce here: the notes themselves move as the filter changes.
+            // The sort order's own icon, which plays its motion as another is chosen.
             menuButton(
-                .filter, systemImage: "line.3.horizontal.decrease.circle", label: "Show only",
-                filled: model.filter != .all
+                .sort, systemImage: Self.sortChoices.first { $0.value == model.sortOrder }?.systemImage ?? "calendar",
+                label: "Sort by", motion: model.sortOrder
             )
-            .accessibilityIdentifier("filterButton")
+            .accessibilityIdentifier("sortButton")
+            filterButton
             sourceButton
             if model.isSearching, !extrasBelow {
                 GallerySearchField(model: model)
@@ -574,7 +573,7 @@ struct GalleryView: View {
         } label: {
             DropdownLabel(
                 systemImage: model.systemImage(for: model.source), title: model.source.name,
-                isOpen: openMenu == .source, width: 222)
+                isOpen: openMenu == .source, width: 222, motion: model.source)
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
         .pointerStyle(.default)
@@ -590,13 +589,12 @@ struct GalleryView: View {
         }
     }
 
-    private func menuButton(
-        _ menu: Menu, systemImage: String, label: LocalizedStringKey, bounce: AnyHashable? = nil, filled: Bool? = nil
-    ) -> some View {
-        // Stays dimmed while its menu is open; the symbol bounces when the choice changes.
+    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey, motion: AnyHashable)
+        -> some View
+    {
+        // Stays pressed in while its menu is open.
         GlassIconButton(
-            systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu, bounce: bounce,
-            filled: filled
+            systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu, motion: motion
         ) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
@@ -608,6 +606,69 @@ struct GalleryView: View {
         }
     }
 
+    /// The filter in view, by its icon and name (Every Note, Pinned, Red…), or its icon alone, round like the buttons
+    /// beside it, where the strip has no room for the name. As the filter changes, its icon plays its own motion, a
+    /// label's dot takes the new colour, and the name and the capsule's width follow (the owner's request of
+    /// 2026-10-12).
+    private var filterButton: some View {
+        let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
+        return Button {
+            itemMenu = nil
+            openMenu = openMenu == .filter ? nil : .filter
+        } label: {
+            // Each face fits whole or not at all, as `DropdownLabel`'s do.
+            ViewThatFits(in: .horizontal) {
+                filterFace(current, named: true).fixedSize()
+                filterFace(current, named: false)
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .filter))
+        .pointerStyle(.default)
+        // Offered room together with the place capsule: at the sheet's first width both keep their names, the
+        // capsule giving up its extra width first.
+        .layoutPriority(1)
+        .help(Text("Show only"))
+        .accessibilityLabel(Text("Show only"))
+        .accessibilityValue(Text(current.label))
+        .accessibilityIdentifier("filterButton")
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("gallery"))
+        } action: {
+            menuAnchors[.filter] = $0
+        }
+    }
+
+    private func filterFace(_ choice: ChoiceMenu<GalleryModel.Filter>.Choice, named: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: choice.systemImage)
+                .font(.system(size: buttonSize * 0.45, weight: .semibold))
+                .foregroundStyle(choice.tint ?? Look.accent)
+                .contentTransition(.chosenSymbol)
+                .symbolMotion(choice.systemImage, trigger: model.filter)
+            if named {
+                Text(choice.label).font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate)
+            }
+        }
+        .padding(.horizontal, named ? 12 : 0)
+        .frame(minWidth: buttonSize, minHeight: buttonSize)
+    }
+
+    private static let sortChoices: [ChoiceMenu<NoteSortOrder>.Choice] = [
+        .init(value: .modified, label: "Last Edited", systemImage: "clock.arrow.circlepath"),
+        .init(value: .created, label: "Date Created", systemImage: "calendar"),
+        .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
+    ]
+
+    private static let filterChoices: [ChoiceMenu<GalleryModel.Filter>.Choice] =
+        [
+            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
+            .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
+        ]
+        + NoteColor.allCases.map {
+            .init(value: .color($0), label: $0.label, systemImage: "circle.fill", tint: $0.swatch)
+        }
+
     /// A menu: a plain panel under its button, drawn inside the sheet, closed by a click anywhere else.
     private func menu(_ menu: Menu) -> some View {
         let anchor = menuAnchors[menu] ?? .zero
@@ -617,12 +678,7 @@ struct GalleryView: View {
                 switch menu {
                 case .sort:
                     ChoiceMenu(
-                        title: "Sort notes by",
-                        choices: [
-                            .init(value: .modified, label: "Last Edited", systemImage: "clock.arrow.circlepath"),
-                            .init(value: .created, label: "Date Created", systemImage: "calendar"),
-                            .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
-                        ],
+                        title: "Sort notes by", choices: Self.sortChoices,
                         // The notes glide to their new places, as when the filter changes.
                         selection: $model.sortOrder.animation(.spring(duration: 0.4, bounce: 0.15))
                     ) { openMenu = nil }
@@ -638,14 +694,7 @@ struct GalleryView: View {
                     }
                 case .filter:
                     ChoiceMenu(
-                        title: "Show only",
-                        choices: [
-                            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
-                            .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
-                        ]
-                            + NoteColor.allCases.map {
-                                .init(value: .color($0), label: $0.label, systemImage: "circle.fill", tint: $0.swatch)
-                            },
+                        title: "Show only", choices: Self.filterChoices,
                         selection: Binding(
                             get: { model.filter },
                             set: { filter in
@@ -1325,9 +1374,9 @@ private struct PlacesMenu: View {
     /// narrower.
     private func iconGrid(_ notebook: URL) -> some View {
         let current = model.systemImage(for: .notebook(notebook))
-        let columns = min(7, max(1, Int(((rowWidth ?? 210) + 4) / 30)))  // a 26-point button and a 4-point gap each
+        let columns = min(7, max(1, Int(((rowWidth ?? 210) + 2) / 28)))  // a 26-point button and a 2-point gap each
         return LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: 4), count: columns), spacing: 4
+            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: 2), count: columns), spacing: 4
         ) {
             ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
                 Button {
@@ -1338,6 +1387,8 @@ private struct PlacesMenu: View {
                         .foregroundStyle(
                             choice.symbol == current ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted)
                         )
+                        // Picked, the icon plays its own motion.
+                        .symbolMotion(choice.symbol, trigger: current, active: choice.symbol == current)
                         .frame(width: 26, height: 26)
                         .contentShape(Circle())
                 }
@@ -1399,7 +1450,7 @@ private struct PlacesMenu: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .contentTransition(.symbolEffect(.replace))  // an icon picked under the field
+                    .contentTransition(.chosenSymbol)  // an icon picked under the field
                     .frame(width: 18, height: 16)  // as in `ChoiceRow`
                 TextField("Notebook name", text: text)
                     .textFieldStyle(.plain)

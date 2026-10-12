@@ -60,7 +60,7 @@ struct EditorToolbar: View {
             .accessibilityIdentifier("findButton")
             GlassIconButton(
                 systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen,
-                bounce: info.jumps, action: onOutline
+                motion: info.jumps, action: onOutline
             )
             .background(AnchorView(anchor: model.outlineAnchor))
             .accessibilityIdentifier("outlineButton")

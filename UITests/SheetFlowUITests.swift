@@ -578,12 +578,29 @@ final class SheetFlowUITests: XCTestCase {
         // The field takes the row's place exactly (the owner's report of 2026-10-02: it was a point shorter than the
         // row, and the menu moved under it); the icons under it push the rows below down by their own height alone.
         let icons = app.buttons.matching(identifier: "notebookIconButton")
-        XCTAssertEqual(icons.count, 28, "every icon is offered")
+        var settled = CGRect.null
+        XCTAssertTrue(
+            waitUntil {
+                defer { settled = archiveRow.frame }
+                return icons.count == 28 && archiveRow.frame == settled
+            }, "every icon is offered, unfolded under the field")
         let grid = icons.element(boundBy: icons.count - 1).frame.maxY - icons.element(boundBy: 0).frame.minY
         XCTAssertEqual(archiveRow.frame.minX, archiveFrame.minX)
         XCTAssertEqual(archiveRow.frame.height, archiveFrame.height)
         XCTAssertEqual(
             archiveRow.frame.minY - archiveFrame.minY, grid + 8, "the rows under the field move by the icons")
+        XCTAssertEqual(archiveRow.frame.width, archiveFrame.width, "and never widen the menu")
+        XCTAssertEqual(
+            icons.element(boundBy: 0).frame.minX, archiveFrame.minX, accuracy: 4,
+            "they start at the rows' left edge, not past the name")
+        // The symbols taller than the text's line moved the rows under them (the owner's report of 2026-10-12).
+        let opened = archiveRow.frame
+        for label in ["Idea", "Study", "Food", "Tools"] {
+            let icon = icons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            icon.click()
+            XCTAssertTrue(waitUntil { icon.isSelected }, "\(label) is chosen")
+            XCTAssertEqual(archiveRow.frame, opened, "\(label) moves nothing")
+        }
         let briefcase = icons.element(boundBy: 3)
         briefcase.click()
         XCTAssertTrue(waitUntil { briefcase.isSelected }, "a click chooses the icon")

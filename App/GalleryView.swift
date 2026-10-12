@@ -285,6 +285,7 @@ struct GalleryView: View {
     private struct ItemMenu {
         /// The note or stack it is for, outlined while it is open.
         let target: URL
+        let opening = UUID()
         let items: [ActionMenu.Item]
         /// A note's colour label, chosen above the actions.
         var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
@@ -330,30 +331,20 @@ struct GalleryView: View {
                     .padding(.horizontal, spacing)
                     .padding(.top, 8)
                 }
-                if notes.isEmpty, model.shownStacks.isEmpty {
-                    emptyState
-                } else {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            content(notes)
-                                .padding(spacing)
-                                // The sheet's width, never the content's: measured from a grid that had grown wider
-                                // than a narrowing sheet, the columns never came down, and the grid slid past both
-                                // edges. The grid keeps to the left; what is one step behind goes right.
-                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                // Measured inside, so a scroll bar that takes room leaves fewer columns.
-                                .onGeometryChange(for: Int.self) { [spacing] in
-                                    max(1, Int(($0.size.width - spacing) / (Self.tileSide + spacing)))
-                                } action: {
-                                    model.columns = $0
-                                }
-                        }
-                        .onChange(of: model.selection) { _, selection in
-                            if let selection { proxy.scrollTo(selection) }
-                        }
-                    }
+                // A place's notes come in as one, rising a little into view as the last place's fade; the strip's name
+                // and width move with them (the animation below), so a switch reads as one step, and a quick one.
+                ZStack {
+                    places(notes)
+                        .id(model.source)
+                        // The last place's go first and fast, so the two never show through each other.
+                        .transition(
+                            .asymmetric(
+                                insertion: .opacity.combined(with: .offset(y: 10))
+                                    .animation(.snappy(duration: 0.3).delay(0.05)),
+                                removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
             }
+            .animation(.snappy(duration: 0.3), value: model.source)
             if let choice = model.stackChoice { StackCard(model: model, choice: choice).zIndex(3) }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
             if let picker = model.notebookPicker { NotebookPickerCard(model: model, note: picker.note).zIndex(4) }
@@ -371,9 +362,10 @@ struct GalleryView: View {
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
+        // A new menu, or a note's menu opened again at another note, comes in anew rather than jumping there.
         .overlay(alignment: .topLeading) {
-            if let openMenu { menu(openMenu) }
-            if let itemMenu { contextMenu(itemMenu) }
+            if let openMenu { menu(openMenu).id(openMenu).transition(.menu) }
+            if let itemMenu { contextMenu(itemMenu).id(itemMenu.opening).transition(.menu) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))
@@ -431,6 +423,34 @@ struct GalleryView: View {
             if open { menuEvents.start(menuEvent) } else { menuEvents.stop() }
         }
         .onDisappear { menuEvents.stop() }
+    }
+
+    /// The place's notes and stacks, or its empty card.
+    @ViewBuilder
+    private func places(_ notes: [NoteSummary]) -> some View {
+        if notes.isEmpty, model.shownStacks.isEmpty {
+            emptyState
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    content(notes)
+                        .padding(spacing)
+                        // The sheet's width, never the content's: measured from a grid that had grown wider than a
+                        // narrowing sheet, the columns never came down, and the grid slid past both edges. The grid
+                        // keeps to the left; what is one step behind goes right.
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        // Measured inside, so a scroll bar that takes room leaves fewer columns.
+                        .onGeometryChange(for: Int.self) { [spacing] in
+                            max(1, Int(($0.size.width - spacing) / (Self.tileSide + spacing)))
+                        } action: {
+                            model.columns = $0
+                        }
+                }
+                .onChange(of: model.selection) { _, selection in
+                    if let selection { proxy.scrollTo(selection) }
+                }
+            }
+        }
     }
 
     private var isMenuOpen: Bool { openMenu != nil || itemMenu != nil }
@@ -1224,6 +1244,8 @@ private struct PlacesMenu: View {
     /// Asks whether to delete the notebook.
     let onDelete: (URL) -> Void
     @State private var renaming: URL?
+    /// The icons under the rename field, which unfold once the field is there.
+    @State private var iconsShown = false
     @State private var name = ""
     @FocusState private var naming: Bool
     /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
@@ -1243,6 +1265,8 @@ private struct PlacesMenu: View {
 
     private var editing: Bool { renaming != nil || namingNew }
     private static let flying: AnyHashable = "new"
+    /// The icons unfolding under a notebook's name field and folding away again: the rows under them slide along.
+    private static let unfold = Animation.snappy(duration: 0.22)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1263,6 +1287,7 @@ private struct PlacesMenu: View {
             ZStack {
                 ChoiceRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus", chosen: false) {
                     renaming = nil
+                    iconsShown = false
                     made = nil
                     newName = ""
                     withAnimation(.easeOut(duration: 0.15)) { namingNew = true }
@@ -1314,9 +1339,14 @@ private struct PlacesMenu: View {
                 GlassIconButton(systemImage: "square.and.pencil", label: "Edit Notebook", size: 24, bordered: false) {
                     name = notebook.lastPathComponent
                     namingNew = false
+                    // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
+                    // unfold under it. Faded into each other, the row and the field left a blank for a moment.
                     renaming = notebook
                     pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
-                    DispatchQueue.main.async { naming = true }  // once the field is there
+                    DispatchQueue.main.async {  // once the field is there
+                        naming = true
+                        withAnimation(Self.unfold) { iconsShown = true }
+                    }
                 }
                 .padding(.trailing, 4)
                 .onHover { pencilHovered = $0 ? notebook : nil }
@@ -1330,7 +1360,13 @@ private struct PlacesMenu: View {
     private func renameRow(_ notebook: URL) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             nameRow(notebook)
-            iconGrid(notebook)
+            if iconsShown {
+                // In once the rows under them have mostly slid out of the way; out at once, so the rows slide back
+                // over nothing. At their place throughout, faded or not, they showed through the moving rows.
+                iconGrid(notebook).transition(
+                    .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.08)), removal: .identity)
+                )
+            }
         }
         // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
         // neither grows nor moves left as they come (the owner's report of 2026-10-12).
@@ -1348,7 +1384,7 @@ private struct PlacesMenu: View {
             ) {
                 rename(notebook)
             } cancel: {
-                renaming = nil
+                endRename()
                 onDone()
             }
             Button {
@@ -1467,9 +1503,19 @@ private struct PlacesMenu: View {
         }
     }
 
+    /// The icons fold away under the field, then the field is the notebook's row again. A rename begun meanwhile
+    /// keeps its field.
+    private func endRename() {
+        withAnimation(Self.unfold) {
+            iconsShown = false
+        } completion: {
+            if !iconsShown { renaming = nil }
+        }
+    }
+
     private func rename(_ notebook: URL) {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        renaming = nil
+        endRename()
         onDone()
         if !trimmed.isEmpty, trimmed != notebook.lastPathComponent { model.onRenameNotebook(notebook, trimmed) }
     }

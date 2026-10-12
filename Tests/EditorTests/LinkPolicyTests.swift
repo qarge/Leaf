@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import Foundation
+import LeafCore
 import Testing
 
 @testable import Editor
@@ -55,6 +56,21 @@ import Testing
         #expect(action("leaf://new?text=Hi") == .leafCommand(URL(string: "leaf://new?text=Hi")!, asksFirst: true))
         #expect(action("LEAF://Append?text=x") == .leafCommand(URL(string: "LEAF://Append?text=x")!, asksFirst: true))
         #expect(action("leaf://open") == .openNote("open"), "a note's name without a query stays a name")
+    }
+
+    /// Telegram Desktop's CVE-2026-107181: a delimiter in a link made a harmless-looking command carry out another.
+    /// Here the link a ⌘-click follows without asking is the one `LeafLink` carries out, and it never writes, whatever
+    /// it smuggles in after the command.
+    @Test(arguments: [
+        "leaf://search?q=x;new?text=pwned", "leaf://search?q=x%3Bnew%3Ftext%3Dpwned",
+        "leaf://search?q=x&host=new&text=pwned", "leaf://open?title=x#new?text=pwned", "leaf://new@search?q=x",
+        "leaf://search:80?q=x", "leaf://SEARCH?q=x%0Anew?text=pwned", "leaf://open?title=x%00&text=pwned",
+        "leaf://open?id=x&title=new&text=pwned", "leaf://search;new?text=pwned", "leaf://search/../new?text=pwned",
+        "leaf://search/%2E%2E/new?text=pwned", "leaf://search%2Fnew?text=pwned", "leaf://%6Eew?text=pwned",
+    ])
+    func aLinkThatDoesNotAskNeverWrites(_ destination: String) {
+        guard case .leafCommand(let url, asksFirst: false) = action(destination) else { return }
+        if case .newNote = LeafLink(url) { Issue.record("\(destination) starts a note without asking") }
     }
 
     @Test(arguments: [

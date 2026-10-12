@@ -52,6 +52,24 @@ import Testing
         #expect(again.url != saved.url, "the numbered twin fits too")
     }
 
+    /// An extension comes from outside (the type of a `data:` picture in an import), so it is a name too: one with a
+    /// separator or a dot could climb out of the attachments folder, here through a folder that happens to be there.
+    @Test func anExtensionThatIsNotPlainLettersIsRefused() throws {
+        let folder = try TemporaryFolder()
+        try FileManager.default.createDirectory(
+            at: Attachments.folder(in: folder.notes).appending(path: "x.png"), withIntermediateDirectories: true)
+        for fileExtension in ["png/../../../escaped", "png/../../escaped", "..", "png\0", "p ng", "pñg"] {
+            #expect(throws: (any Error).self) {
+                try Attachments.save(Data("x".utf8), preferredName: "x", fileExtension: fileExtension, in: folder.notes)
+            }
+        }
+        #expect(!FileManager.default.fileExists(atPath: folder.url.appending(path: "escaped").path))
+        #expect(!FileManager.default.fileExists(atPath: folder.notes.appending(path: "escaped").path))
+        #expect(
+            try Attachments.save(Data("x".utf8), preferredName: "x", fileExtension: "HEIC", in: folder.notes)
+                .relativePath == "attachments/x.HEIC")
+    }
+
     @Test func namesAreSafeOnDisk() {
         let now = Date(timeIntervalSince1970: 1_758_000_000)
         #expect(Attachments.name(from: "holiday/photo:1", now: now) == "holiday-photo-1")

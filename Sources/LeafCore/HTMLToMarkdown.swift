@@ -198,15 +198,22 @@ public enum HTMLToMarkdown {
             }
         }
 
+        /// Picture formats a `data:` address may hold, with their file extensions. The type becomes a file's name, so
+        /// nothing else is taken: never a path, nor a file the Finder would run (`.terminal`, `.fileloc`).
+        static let pictureExtensions = [
+            "png": "png", "jpeg": "jpg", "jpg": "jpg", "gif": "gif", "heic": "heic", "heif": "heif", "tiff": "tiff",
+            "webp": "webp", "bmp": "bmp",
+        ]
+
         /// The bytes and a file extension of a base64 `data:image/…` address.
         static func dataURL(_ source: String) -> (Data, String)? {
-            guard source.hasPrefix("data:image/"), let comma = source.firstIndex(of: ","),
-                source[..<comma].hasSuffix(";base64"),
+            let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }.lowercased()
+            guard source.hasPrefix("data:image/"), let fileExtension = pictureExtensions[type],
+                let comma = source.firstIndex(of: ","), source[..<comma].hasSuffix(";base64"),
                 let data = Data(
                     base64Encoded: String(source[source.index(after: comma)...]), options: .ignoreUnknownCharacters)
             else { return nil }
-            let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }
-            return (data, type == "jpeg" ? "jpg" : String(type))
+            return (data, fileExtension)
         }
     }
 }

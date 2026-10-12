@@ -30,6 +30,11 @@ public enum Attachments {
     public static func reserve(
         preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
     ) throws -> (url: URL, relativePath: String) {
+        // The extension is part of the name and can come from outside (the type of an imported `data:` picture):
+        // letters and digits only, or a separator or a dot could climb out of the folder.
+        guard fileExtension.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
         let folder = folder(in: notesFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name(from: preferredName, now: now)

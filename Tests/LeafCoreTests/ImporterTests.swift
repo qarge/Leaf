@@ -44,6 +44,29 @@ struct HTMLToMarkdownTests {
         #expect(received.count == 1 && received[0].0 == bytes && received[0].1 == "jpg")
         #expect(HTMLToMarkdown.convert("<style>div{}</style><div>Only text</div>") == "Only text")
     }
+
+    /// The type of a `data:` picture becomes a file's extension: only picture formats are taken, never a path or a
+    /// type the Finder would run (`.terminal`, `.command`, `.fileloc`).
+    @Test func dataAddressesOfOtherTypesAreDropped() {
+        let bytes = Data([1, 2, 3]).base64EncodedString()
+        for type in ["../../../evil", "png/../../x", "terminal", "command", "fileloc", "svg+xml", ""] {
+            var handedOver = false
+            let markdown = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,\(bytes)\">") { _, _ in
+                handedOver = true
+                return "attachments/a"
+            }
+            #expect(!handedOver, "data:image/\(type)")
+            #expect(markdown.isEmpty)
+        }
+        for (type, fileExtension) in [("png", "png"), ("PNG", "png"), ("gif", "gif"), ("heic", "heic")] {
+            var received: String?
+            _ = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,\(bytes)\">") { _, ext in
+                received = ext
+                return "attachments/a"
+            }
+            #expect(received == fileExtension, "data:image/\(type)")
+        }
+    }
 }
 
 struct ImporterTests {

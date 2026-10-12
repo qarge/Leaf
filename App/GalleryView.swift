@@ -113,8 +113,9 @@ final class GalleryModel {
     var searchFocusRequest = 0
     /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
     var selection: URL?
-    /// Whether the selection shows its outline: only once it was chosen on purpose, with the arrows or a right-click
-    /// (two-finger tap). The note merely opened last has none (the owner's request of 2026-10-06).
+    /// Whether the selection shows its outline: only once it was chosen with the arrows. The note merely opened last
+    /// has none (the owner's request of 2026-10-06), and a right-click outlines its note only while its menu is open
+    /// (`GalleryView.outline`).
     var selectionShown = false
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
@@ -282,6 +283,8 @@ struct GalleryView: View {
     @State private var keepNotebookNotes = true
 
     private struct ItemMenu {
+        /// The note or stack it is for, outlined while it is open.
+        let target: URL
         let items: [ActionMenu.Item]
         /// A note's colour label, chosen above the actions.
         var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
@@ -789,10 +792,13 @@ struct GalleryView: View {
     /// into their new places.
     private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: 0.85)) }
 
-    /// The chosen note's or stack's outline, in the accent picked in Settings, once it was chosen on purpose; nil for
-    /// every other one.
+    /// The outline, in the accent picked in Settings: around the note or stack whose right-click menu is open, or else
+    /// around the selection once it was chosen with the arrows; nil for every other one. Read from the open menu, not
+    /// kept: however the menu closes, the outline goes with it (the owner's report of 2026-10-12, when a right-click
+    /// set the selection's outline and nothing took it away).
     private func outline(_ url: URL) -> LinearGradient? {
-        url == model.selection && model.selectionShown ? Look.brand : nil
+        let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.selectionShown)
+        return outlined ? Look.brand : nil
     }
 
     /// The words to highlight in the notes, if the gallery is being searched.
@@ -803,12 +809,12 @@ struct GalleryView: View {
         let labels = model.source != .trash && model.source != .archive
         return GalleryItem(
             url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
-            identifier: "noteTile", label: Text(verbatim: note.title),
+            selected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
             // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
             value: note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
         ) { windowPoint in
             openItemMenu(
-                at: windowPoint, selecting: note.url, actions: actions,
+                at: windowPoint, for: note.url, actions: actions,
                 colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
     }
@@ -817,22 +823,22 @@ struct GalleryView: View {
         let actions = actions(for: stack)
         return GalleryItem(
             url: stack.id, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
-            identifier: "stackTile", label: Text(verbatim: stack.stack.name), value: Text("\(stack.notes.count) notes")
+            selected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
+            value: Text("\(stack.notes.count) notes")
         ) { windowPoint in
-            openItemMenu(at: windowPoint, selecting: stack.id, actions: actions)
+            openItemMenu(at: windowPoint, for: stack.id, actions: actions)
         }
     }
 
+    /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
     private func openItemMenu(
-        at windowPoint: CGPoint, selecting url: URL, actions: [ActionMenu.Item],
+        at windowPoint: CGPoint, for url: URL, actions: [ActionMenu.Item],
         colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
     ) {
         guard let view = anchor.view else { return }
         openMenu = nil
-        model.selection = url
-        model.selectionShown = true
         itemMenu = ItemMenu(
-            items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
+            target: url, items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
             room: view.bounds.size)
     }
 
@@ -962,6 +968,8 @@ private struct GalleryItem: ViewModifier {
     let actions: [ActionMenu.Item]
     /// The tile's or the row's corners, for the press.
     let cornerRadius: CGFloat
+    /// Outlined: VoiceOver hears it as selected.
+    let selected: Bool
     let identifier: String
     let label: Text
     let value: Text
@@ -976,7 +984,7 @@ private struct GalleryItem: ViewModifier {
         .id(url)
         .overlay { SecondaryClick(action: onMenu) }
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(label)
         .accessibilityValue(value)

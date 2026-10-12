@@ -715,6 +715,45 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A right-click outlines its note only while the menu is open: closed by Esc, by an action or by a click beside
+    /// it, the menu takes the outline with it (the owner's report of 2026-10-12: it stayed).
+    @MainActor
+    func testARightClickOutlinesTheNoteOnlyWhileItsMenuIsOpen() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Second")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
+        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+
+        first.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isSelected, "the menu's note is outlined")
+        first.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")
+        XCTAssertFalse(first.isSelected, "and takes the outline with it")
+
+        first.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists })
+        XCTAssertFalse(first.isSelected, "an action takes it too")
+
+        second.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+        first.click()
+        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists })
+        XCTAssertFalse(second.isSelected, "so does a click beside the menu")
+        XCTAssertFalse(first.isSelected)
+        app.terminate()
+    }
+
     /// Real scroll events, through the window server: the note moves, and pushing on at the end moves nothing.
     @MainActor
     func testTheNoteScrollsAndStopsAtItsEnd() {

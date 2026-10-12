@@ -1116,11 +1116,13 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     // MARK: Quick capture
 
-    /// A new note holding what `pasteboard` holds: text, or a picture (the New Leaf Note service). A pasteboard lent by a service is only valid during the call, so its contents are copied at once.
+    /// A new note holding the text selected in another app (the New Leaf Note service). Only the text is taken, the
+    /// type the service declares: any program can call a service with a pasteboard of its own making, and a file
+    /// named there must never be read and copied into the notes on its word. A pasteboard lent by a service is only
+    /// valid during the call, so the text is copied at once.
     func captureNewNote(from pasteboard: NSPasteboard) {
-        guard MarkdownEditor.canPaste(from: pasteboard) else { return NSSound.beep() }
-        let copy = Self.snapshot(of: pasteboard)
-        Task { await captureNewNote(copy: copy) }
+        guard let text = pasteboard.string(forType: .string), !text.isEmpty else { return NSSound.beep() }
+        Task { await captureNewNote(copy: Self.pasteboard(holding: text)) }
     }
 
     /// Takes `copy` over and releases it.
@@ -1375,21 +1377,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         else { return false }
         pristineText = fresh.body
         return true
-    }
-
-    /// A private copy of every item on `pasteboard`, in every type it offers.
-    private static func snapshot(of pasteboard: NSPasteboard) -> NSPasteboard {
-        let copy = NSPasteboard(name: NSPasteboard.Name("io.github.qarge.Leaf.capture-\(UUID().uuidString)"))
-        copy.clearContents()
-        copy.writeObjects(
-            (pasteboard.pasteboardItems ?? []).map { item in
-                let duplicate = NSPasteboardItem()
-                for type in item.types {
-                    if let data = item.data(forType: type) { duplicate.setData(data, forType: type) }
-                }
-                return duplicate
-            })
-        return copy
     }
 
     /// Opens a note from the gallery.

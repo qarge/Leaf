@@ -155,6 +155,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ⌘⌫ on an already empty line now removes the line break, so holding it keeps deleting upwards.
 - Settings (theme, transparency, fonts, Dock icon) are kept in Leaf's own defaults domain, so test runs never change them.
 
+### Security
+- The New Leaf Note service takes only the text it is handed. Another program could call it with a pasteboard naming a picture file, and Leaf would read that file and copy it into the notes.
+- A picture's file extension must be letters and digits. Pictures from an Apple Notes import keep only picture formats (PNG, JPEG, GIF, HEIC, HEIF, TIFF, WebP, BMP): the type written in a note's HTML no longer becomes a file name, which could have put a file outside the attachments folder or one the Finder would run.
+
 ### Added
 - Settings → Import: every note in Apple Notes, turned into Markdown with its pictures (headings, bold, italic, strikethrough, links, lists, tables), or a folder of Markdown or text files such as an export from Bear or Obsidian, copied as they are, with the pictures they link to. Each import goes into a new notebook, keeps the notes' dates, and never changes the source. Locked notes and Recently Deleted are left out.
 - `leaf://` links from other apps, web pages and scripts: `leaf://new?text=…` starts a note, `leaf://open?title=…` (or `?id=`) opens a note, `leaf://search?q=…` searches. None of them deletes or overwrites anything, and links that arrive together run one after another.

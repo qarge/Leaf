@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A search button in the gallery's strip, beside Settings.
 - The archive can be switched off (Settings → Storage → Archive). Its place in the gallery, Archive in the menus and ⌘E go with it. Switching it off with notes in the archive asks whether they go back to All Notes or stay in the archive folder, out of sight until it is on again.
 - A notebook can have its own icon: its pencil in the places menu shows 28 to choose from under the name.
+- Every icon you choose moves in its own way, briefly: picked for a notebook, switched to as a place, or chosen as a sort order or a filter. The bulb flickers on, the plane flies off and comes back, the heart beats, the trash lifts its lid, the pin is pushed in, a colour label's dot spreads like ink. Nothing moves with Reduce Motion on.
+- The filter button shows the filter in view by its icon and name (Every Note, Pinned, Red…), shrinking to the icon when the sheet is narrow, and the sort button shows the chosen order's icon.
 - Return in a table goes down the column to the next row, as in a spreadsheet, and from the last row into a new one. The table's menu names the cell it acts on ("Row 2 · Column 3").
 - Tables are drawn as a grid: every cell has its lines, the header row is tinted and the table has round corners. A table wider than the sheet scrolls sideways with two fingers (or Shift and the wheel) instead of wrapping, with a thin bar under it; the row you are typing in shows its Markdown.
 - A round button at the top right corner of the table you are in opens its menu: line up the column, add a row above or below or a column before or after, delete the row, the column or the table. The same commands are in Format → Table and at the top of the right-click menu inside a table.
@@ -24,12 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- Switching places in the gallery is one quick step: the place's name and icon change in the strip as the last place's notes fade out and the new ones rise into view. The gallery's menus and the dropdowns in Settings slide a few points into place as they open and fade as they close, and a notebook's icons unfold under its name field instead of popping in.
 - Pictures go with the last note that links to them: deleting a note forever (or emptying the trash) moves the pictures no other note names to the macOS Trash, from where they can still come back. Leaf checks every note, in the trash and the archive too, before it lets one go, and keeps them all when a note cannot be read or is not downloaded from iCloud yet ([ADR-0015](docs/adr/0015-attachments.md)).
 - Backups are kept in Leaf's own folder, `~/Library/Application Support/Leaf/Backups`, unless you choose another: on this Mac, out of Documents and iCloud Drive, where a deletion could sync into them. Backups made in the old default place move there once. Daily backups are off until switched on in Settings → Backups; Back Up Now works either way.
 - Show in Finder for the backups folder hides the sheet, like Show in Finder for a note.
 - Menus and cards left open in Settings (the font chooser, the backups list, a question) close when the sheet hides; the settings themselves stay as they were.
 - A note's menu in the gallery says each action in a word or two: Open, Sticky Note, Pin, Move to…, Archive, Show in Finder, Delete; Unarchive; Restore, Restore Some…, Delete Forever….
-- A note in the gallery is outlined only when chosen on purpose, with the arrow keys or a right-click, not whenever it is the last one opened. The first arrow press shows which note is chosen, and ⌘⌫ deletes only a note shown as chosen.
+- A note in the gallery is outlined only when chosen on purpose, with the arrow keys, or while its right-click menu is open, not whenever it is the last one opened. A right-click leaves the note chosen with the arrow keys as it was. The first arrow press shows which note is chosen, and ⌘⌫ deletes only a note shown as chosen.
 - The menu bar icon takes only the room its leaf needs, so a click beside it no longer opens Leaf's menu.
 - The empty trash's tile is red, whatever the accent colour.
 - Copies from Leaf say they came from Leaf, so clipboard managers such as Maccy credit Leaf instead of the app the sheet floated over.
@@ -81,6 +84,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- The outline a right-click put around a note stayed after its menu closed.
+- Choosing a tall icon for a notebook (Idea, Study, Food, Tools) no longer makes its row taller and moves the menu, and the icons no longer widen the menu: they spread over its width from the left edge.
 - A picture no longer covers the second line of its own link when the link wraps, and Return at the end of a picture's link puts the caret on a new line under the picture instead of inside it.
 - A click in a table lands in the cell under the pointer; a click in an empty cell used to put the caret in the next column. The pointer stays an arrow over the table's button instead of flickering with the text caret.
 - Emptying a row in the middle of a table removes the row instead of splitting the table in two (the rows below turned into plain text). One Undo brings the row back.

@@ -1156,7 +1156,9 @@ struct ChoiceRow: View {
                         tint.map { AnyShapeStyle($0) }
                             ?? (chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
                     )
-                    .frame(width: 18)
+                    // Lower than the text's line, so the text alone sets the row's height: a light bulb or a hammer
+                    // is up to 19 points tall, and its row grew past the others (the owner's report of 2026-10-12).
+                    .frame(width: 18, height: 16)
                 title.font(.leafBody).lineLimit(1)
                 Spacer(minLength: 12)
                 if let accessoryWidth {
@@ -1221,7 +1223,7 @@ struct ActionMenu: View {
                         Image(systemName: item.systemImage)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(Look.muted))
-                            .frame(width: 18)
+                            .frame(width: 18, height: 16)  // as in `ChoiceRow`: the pin is taller than the text
                         Text(item.title)
                             .font(.leafBody)
                             .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))

@@ -1135,7 +1135,7 @@ private struct NotebookPickerCard: View {
             action()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18)
+                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18, height: 16)  // as in `ChoiceRow`
                 title.lineLimit(1)
                 Spacer(minLength: 8)
                 if isHere {
@@ -1283,7 +1283,13 @@ private struct PlacesMenu: View {
             nameRow(notebook)
             iconGrid(notebook)
         }
+        // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
+        // neither grows nor moves left as they come (the owner's report of 2026-10-12).
+        .frame(width: rowWidth)
     }
+
+    /// The rows' width inside the menu's padding, as measured before a rename began; nil until measured.
+    private var rowWidth: CGFloat? { width > 12 ? width - 12 : nil }
 
     private func nameRow(_ notebook: URL) -> some View {
         HStack(spacing: 6) {
@@ -1314,10 +1320,15 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one.
+    /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one. They spread
+    /// over the row's whole width from its left edge, seven to a row (four even rows) or fewer where the menu is
+    /// narrower.
     private func iconGrid(_ notebook: URL) -> some View {
         let current = model.systemImage(for: .notebook(notebook))
-        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 4), count: 7), spacing: 4) {
+        let columns = min(7, max(1, Int(((rowWidth ?? 210) + 4) / 30)))  // a 26-point button and a 4-point gap each
+        return LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: 4), count: columns), spacing: 4
+        ) {
             ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
                 Button {
                     model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
@@ -1338,7 +1349,6 @@ private struct PlacesMenu: View {
                 .accessibilityIdentifier("notebookIconButton")
             }
         }
-        .padding(.leading, 34)  // under the name, past the row's icon
         .padding(.bottom, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Notebook icon"))
@@ -1389,7 +1399,8 @@ private struct PlacesMenu: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .frame(width: 18)
+                    .contentTransition(.symbolEffect(.replace))  // an icon picked under the field
+                    .frame(width: 18, height: 16)  // as in `ChoiceRow`
                 TextField("Notebook name", text: text)
                     .textFieldStyle(.plain)
                     .font(.leafBody)
@@ -1397,7 +1408,7 @@ private struct PlacesMenu: View {
                     .onSubmit(submit)
                     .onExitCommand(perform: cancel)
                     .padding(.horizontal, 8)
-                    .frame(minWidth: 120, minHeight: 26)
+                    .frame(minWidth: 100, minHeight: 26)  // the rename row fits the narrowest menu
                     .softInset(in: Capsule())
                     .accessibilityIdentifier(identifier)
             }

@@ -515,10 +515,10 @@ struct GalleryView: View {
                 model.layout = model.layout == .grid ? .list : .grid
             }
             .accessibilityIdentifier("layoutButton")
-            // The sort order's own icon, which plays its motion as another is chosen.
+            // The sort order's own icon, redrawn in ink as another is chosen.
             menuButton(
                 .sort, systemImage: Self.sortChoices.first { $0.value == model.sortOrder }?.systemImage ?? "calendar",
-                label: "Sort by", motion: model.sortOrder
+                label: "Sort by"
             )
             .accessibilityIdentifier("sortButton")
             filterButton
@@ -587,7 +587,7 @@ struct GalleryView: View {
         } label: {
             DropdownLabel(
                 systemImage: model.systemImage(for: model.source), title: model.source.name,
-                isOpen: openMenu == .source, width: 222, motion: model.source)
+                isOpen: openMenu == .source, width: 222)
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
         .pointerStyle(.default)
@@ -603,13 +603,9 @@ struct GalleryView: View {
         }
     }
 
-    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey, motion: AnyHashable)
-        -> some View
-    {
+    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
         // Stays pressed in while its menu is open.
-        GlassIconButton(
-            systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu, motion: motion
-        ) {
+        GlassIconButton(systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
@@ -620,28 +616,24 @@ struct GalleryView: View {
         }
     }
 
-    /// The filter in view, by its icon and name (Every Note, Pinned, Red…), or its icon alone, round like the buttons
-    /// beside it, where the strip has no room for the name. As the filter changes, its icon plays its own motion, a
-    /// label's dot takes the new colour, and the name and the capsule's width follow (the owner's request of
-    /// 2026-10-12).
+    /// The filter in view by its icon alone, round like the buttons beside it, in the colour of its label (the owner's
+    /// request of 2026-10-13). Another icon is redrawn in ink; from one label to another, only the colour changes, and
+    /// it blends into the next.
     private var filterButton: some View {
         let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
         return Button {
             itemMenu = nil
             openMenu = openMenu == .filter ? nil : .filter
         } label: {
-            // Each face fits whole or not at all, as `DropdownLabel`'s do.
-            ViewThatFits(in: .horizontal) {
-                filterFace(current, named: true).fixedSize()
-                filterFace(current, named: false)
-            }
-            .contentShape(Capsule())
+            InkSymbol(current.systemImage)
+                .font(.system(size: buttonSize * 0.45, weight: .semibold))
+                .foregroundStyle(current.tint ?? Look.accent)
+                .animation(.easeInOut(duration: 0.3), value: model.filter)
+                .frame(width: buttonSize, height: buttonSize)
+                .contentShape(Circle())
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .filter))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), isActive: openMenu == .filter))
         .pointerStyle(.default)
-        // Offered room together with the place capsule: at the sheet's first width both keep their names, the
-        // capsule giving up its extra width first.
-        .layoutPriority(1)
         .help(Text("Show only"))
         .accessibilityLabel(Text("Show only"))
         .accessibilityValue(Text(current.label))
@@ -651,21 +643,6 @@ struct GalleryView: View {
         } action: {
             menuAnchors[.filter] = $0
         }
-    }
-
-    private func filterFace(_ choice: ChoiceMenu<GalleryModel.Filter>.Choice, named: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: choice.systemImage)
-                .font(.system(size: buttonSize * 0.45, weight: .semibold))
-                .foregroundStyle(choice.tint ?? Look.accent)
-                .contentTransition(.chosenSymbol)
-                .symbolMotion(choice.systemImage, trigger: model.filter)
-            if named {
-                Text(choice.label).font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate)
-            }
-        }
-        .padding(.horizontal, named ? 12 : 0)
-        .frame(minWidth: buttonSize, minHeight: buttonSize)
     }
 
     private static let sortChoices: [ChoiceMenu<NoteSortOrder>.Choice] = [
@@ -1416,8 +1393,8 @@ private struct PlacesMenu: View {
                         .foregroundStyle(
                             choice.symbol == current ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted)
                         )
-                        // Picked, the icon plays its own motion.
-                        .symbolMotion(choice.symbol, trigger: current, active: choice.symbol == current)
+                        // Picked, the icon takes the accent as the one before gives it up, in place.
+                        .animation(.easeInOut(duration: 0.2), value: current)
                         .frame(width: 26, height: 26)
                         .contentShape(Circle())
                 }
@@ -1476,10 +1453,9 @@ private struct PlacesMenu: View {
             ChoiceRow(title: Text(verbatim: " "), systemImage: systemImage, chosen: chosen, accessoryWidth: 0) {}
                 .hidden()
             HStack(spacing: 6) {
-                Image(systemName: systemImage)
+                InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .contentTransition(.chosenSymbol)  // an icon picked under the field
                     .frame(width: 18, height: 16)  // as in `ChoiceRow`
                 TextField("Notebook name", text: text)
                     .textFieldStyle(.plain)

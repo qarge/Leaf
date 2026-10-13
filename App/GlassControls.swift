@@ -398,24 +398,23 @@ struct PressInStyle: ButtonStyle {
 }
 
 /// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
-/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `motion` plays the symbol's own
-/// motion (`symbolMotion`), such as the sort order's as it is chosen.
+/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `bounce` makes the symbol bounce.
+/// Another symbol, such as the other layout's or the sort order's, is redrawn in ink (`InkSymbol`).
 struct GlassIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var size: CGFloat = 30
     var bordered = true
     var isActive = false
-    var motion: AnyHashable?
+    var bounce: AnyHashable?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .contentTransition(motion == nil ? .symbolEffect(.replace) : .chosenSymbol)
+            InkSymbol(systemImage)
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.8))
-                .symbolMotion(systemImage, trigger: motion)
+                .symbolEffect(.bounce, value: bounce)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
@@ -887,8 +886,6 @@ struct DropdownLabel: View {
     /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
     /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
     var width: CGFloat = 200
-    /// The choice: as it changes, the icon plays its own motion and the name morphs into the new one.
-    var motion: AnyHashable?
 
     var body: some View {
         // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
@@ -904,11 +901,9 @@ struct DropdownLabel: View {
 
     private func label(named: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: systemImage)
+            InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Look.accent)
-                .contentTransition(.chosenSymbol)
-                .symbolMotion(systemImage, trigger: motion)
                 .frame(width: 18)
             if named { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
             Spacer(minLength: 4)
@@ -941,7 +936,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
         } label: {
             DropdownLabel(
                 systemImage: current?.systemImage ?? "questionmark", title: Text(current?.label ?? ""),
-                isOpen: isOpen, motion: AnyHashable(selection))
+                isOpen: isOpen)
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
         .pointerStyle(.default)
@@ -1034,7 +1029,46 @@ struct InfoMark: View {
     }
 }
 
+/// An SF Symbol that turns into another like ink: the old drawing soaks away as the new one comes up through it, in
+/// the same place and at the same size, whatever the two symbols' shapes. Nothing moves or scales, so the icon never
+/// jumps (the owner's request of 2026-10-13). A colour change alone is no redraw: the colour blends where the caller
+/// animates it.
+struct InkSymbol: View {
+    let systemName: String
+
+    init(_ systemName: String) { self.systemName = systemName }
+
+    var body: some View {
+        // Each symbol its own view, centred: the symbol effects' replace lined the two up by their edges, and the
+        // layout button's icon slid down and left as it changed.
+        ZStack {
+            Image(systemName: systemName)
+                .id(systemName)
+                .transition(.ink)
+        }
+        .animation(.easeInOut(duration: 0.3), value: systemName)
+    }
+}
+
+/// A drawing blurred and faded out, as ink soaks into paper.
+private struct Ink: ViewModifier {
+    let soaked: Bool
+
+    func body(content: Content) -> some View {
+        content.blur(radius: soaked ? 2.5 : 0).opacity(soaked ? 0 : 1)
+    }
+}
+
 extension AnyTransition {
+    /// The old icon soaks away quickly while the new one comes up from the same blur, a moment later and a little
+    /// slower, so for a breath the one is drawn over into the other.
+    fileprivate static var ink: AnyTransition {
+        let ink = AnyTransition.modifier(active: Ink(soaked: true), identity: Ink(soaked: false))
+        return .asymmetric(
+            insertion: ink.animation(.easeOut(duration: 0.26).delay(0.04)),
+            removal: ink.animation(.easeIn(duration: 0.18)))
+    }
+
     /// How a menu, a dropdown's or a note's, comes and goes in the sheet: it drops a few points into place as it fades
     /// in, and fades out faster, so neither opening nor closing holds anything up. A move from the pointer would need
     /// the menu's own frame, which the gallery's full-size overlays do not have.

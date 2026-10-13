@@ -1244,8 +1244,8 @@ private struct PlacesMenu: View {
     /// Asks whether to delete the notebook.
     let onDelete: (URL) -> Void
     @State private var renaming: URL?
-    /// The icons under the rename field, which unfold once the field is there.
-    @State private var iconsShown = false
+    /// The notebook whose icons are under its rename field: they unfold once the field is there.
+    @State private var iconsOf: URL?
     @State private var name = ""
     @FocusState private var naming: Bool
     /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
@@ -1272,12 +1272,10 @@ private struct PlacesMenu: View {
         VStack(alignment: .leading, spacing: 2) {
             place(.notes)
             ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
-                Group {
-                    if notebook == renaming { renameRow(notebook) } else { place(.notebook(notebook)) }
-                }
-                .matchedGeometryEffect(id: notebook == made ? Self.flying : AnyHashable(notebook), in: rows)
-                .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
-                .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
+                notebookRow(notebook)
+                    .matchedGeometryEffect(id: notebook == made ? Self.flying : AnyHashable(notebook), in: rows)
+                    .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
+                    .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
             if archiveEnabled { place(.archive) }
             place(.trash)
@@ -1287,7 +1285,7 @@ private struct PlacesMenu: View {
             ZStack {
                 ChoiceRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus", chosen: false) {
                     renaming = nil
-                    iconsShown = false
+                    iconsOf = nil
                     made = nil
                     newName = ""
                     withAnimation(.easeOut(duration: 0.15)) { namingNew = true }
@@ -1342,10 +1340,11 @@ private struct PlacesMenu: View {
                     // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
                     // unfold under it. Faded into each other, the row and the field left a blank for a moment.
                     renaming = notebook
+                    if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
                     pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async {  // once the field is there
                         naming = true
-                        withAnimation(Self.unfold) { iconsShown = true }
+                        withAnimation(Self.unfold) { iconsOf = notebook }
                     }
                 }
                 .padding(.trailing, 4)
@@ -1355,12 +1354,12 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// Return renames, Esc leaves the name as it was; the red bin asks whether to delete the notebook. The icons
-    /// under the field change the notebook's icon at once.
-    private func renameRow(_ notebook: URL) -> some View {
+    /// A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name as it was;
+    /// the red bin asks whether to delete the notebook. The icons under the field change the notebook's icon at once.
+    private func notebookRow(_ notebook: URL) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            nameRow(notebook)
-            if iconsShown {
+            if notebook == renaming { nameRow(notebook) } else { place(.notebook(notebook)) }
+            if notebook == iconsOf {
                 // In once the rows under them have mostly slid out of the way; out at once, so the rows slide back
                 // over nothing. At their place throughout, faded or not, they showed through the moving rows.
                 iconGrid(notebook).transition(
@@ -1370,7 +1369,7 @@ private struct PlacesMenu: View {
         }
         // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
         // neither grows nor moves left as they come (the owner's report of 2026-10-12).
-        .frame(width: rowWidth)
+        .frame(width: notebook == renaming || notebook == iconsOf ? rowWidth : nil)
     }
 
     /// The rows' width inside the menu's padding, as measured before a rename began; nil until measured.
@@ -1503,14 +1502,11 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// The icons fold away under the field, then the field is the notebook's row again. A rename begun meanwhile
-    /// keeps its field.
+    /// The field is the notebook's row again at once, and the icons fold away under it: the field no longer waits for
+    /// them (the owner's request of 2026-10-13).
     private func endRename() {
-        withAnimation(Self.unfold) {
-            iconsShown = false
-        } completion: {
-            if !iconsShown { renaming = nil }
-        }
+        renaming = nil
+        withAnimation(Self.unfold) { iconsOf = nil }
     }
 
     private func rename(_ notebook: URL) {

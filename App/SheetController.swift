@@ -169,10 +169,14 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: 280, height: 200)
+        panel.minSize = NSSize(width: GalleryView.toolbarMinimum, height: 200)
         panel.center()
         // AppKit keeps the frame in the standard defaults, which testing runs share with the owner's Leaf.
         if !Preferences.isTestingRun { panel.setFrameAutosaveName("Sheet") }
+        // A frame saved while the sheet could be narrower comes back as wide as the sheet may be now.
+        var frame = panel.frame
+        frame.size.width = max(frame.width, panel.minSize.width)
+        panel.setFrame(frame, display: false)
 
         // No traffic lights: Esc, a click outside or the shortcut hide the sheet.
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {

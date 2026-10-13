@@ -243,13 +243,11 @@ extension View {
 struct SheetToolbar<Content: View>: View {
     /// A click on the strip itself, next to the buttons: it closes an open menu.
     var onBackgroundTap: (() -> Void)?
-    /// Tighter gaps and edges, for a strip with many buttons in a narrow sheet.
-    var compact = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: compact ? 4 : 8) { content }
-            .padding(.horizontal, compact ? 8 : 12)
+        HStack(spacing: 8) { content }
+            .padding(.horizontal, 12)
             // Never wider than the sheet: a toolbar that did not fit widened the whole screen, and the window centred
             // it, so the toolbar and everything under it slid past both edges. What still does not fit goes right.
             .frame(

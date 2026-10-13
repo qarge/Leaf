@@ -302,13 +302,12 @@ struct GalleryView: View {
     @State private var extrasBelow = false
     /// The trash's two buttons side by side, as wide as their names make them.
     @State private var trashButtonsWidth: CGFloat = 0
-    /// The sheet is narrower than the strip at full size: its buttons are smaller and closer together.
-    @State private var compactStrip = false
 
-    /// The strip at its narrowest with buttons of full size: its padding, six round buttons, the place capsule down to
-    /// its icon and the gaps. Narrower, the buttons, gaps and edges shrink, so all of them still fit the sheet's
-    /// narrowest 280 points. The search field needs 150 more to show what is typed.
-    nonisolated private static let toolbarMinimum: CGFloat = 340
+    /// The strip at full size: its padding, six round buttons, the place capsule at its usual 222 points with its name,
+    /// and the gaps. It is the sheet's narrowest, so no button in the strip changes size as the sheet narrows (the
+    /// owner's request of 2026-10-13: they shrank, and the capsule lost its name). The search field needs 150 more to
+    /// show what is typed; without that room it stands under the strip, as the trash's buttons do.
+    nonisolated static let toolbarMinimum: CGFloat = 490
     private static let searchMinimum: CGFloat = 158
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
@@ -354,11 +353,6 @@ struct GalleryView: View {
             $0.size.width < needed
         } action: {
             extrasBelow = $0
-        }
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width < Self.toolbarMinimum
-        } action: {
-            compactStrip = $0
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
@@ -511,7 +505,7 @@ struct GalleryView: View {
     }
 
     private var toolbar: some View {
-        SheetToolbar(onBackgroundTap: closeMenu, compact: compactStrip) {
+        SheetToolbar(onBackgroundTap: closeMenu) {
             // One button: its icon shows the current layout, a click switches to the other one.
             GlassIconButton(
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
@@ -556,7 +550,7 @@ struct GalleryView: View {
         }
     }
 
-    private var buttonSize: CGFloat { compactStrip ? 26 : 30 }
+    private let buttonSize: CGFloat = 30
 
     private var showsTrashButtons: Bool {
         model.source == .trash && (!model.notes.isEmpty || !model.stacks.isEmpty)

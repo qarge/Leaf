@@ -149,6 +149,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     var note: Note?
     var watcher: FolderWatcher?
     var isShowingSaveError = false
+    /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).
+    var waitingAlerts: [NSAlert] = []
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")
     lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.saveCurrentText() }

@@ -21,23 +21,35 @@ extension SheetController {
     func reportError(_ title: String, _ error: any Error) {
         Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
-        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = error.localizedDescription
-        if sheetShown {
-            alert.beginSheetModal(for: panel)
-        } else {
-            runModalWhileHidden(alert)
+        presentAlert(alert)
+    }
+
+    /// Shows an alert on the sheet while it is up. While the sheet is hidden, the alert comes on its own once the
+    /// current work is done, so it never holds up its caller, and alerts that arrive meanwhile wait their turn.
+    /// Afterwards the keyboard goes back to the app the user was in (audit AP-8); hiding Leaf for that hid the notes'
+    /// own windows too (AP-9, AP-11).
+    private func presentAlert(_ alert: NSAlert) {
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
+        guard !sheetShown else { return alert.beginSheetModal(for: panel) }
+        waitingAlerts.append(alert)
+        // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
+        // with it all main-actor work (saves, opening notes), until it is answered.
+        if waitingAlerts.count == 1 {
+            RunLoop.main.perform { [weak self] in MainActor.assumeIsolated { self?.showWaitingAlerts() } }
         }
     }
 
-    /// An alert while the sheet is hidden needs Leaf active; afterwards Leaf steps aside again, so the keyboard
-    /// goes back to the app the user was in (audit AP-8).
-    private func runModalWhileHidden(_ alert: NSAlert) {
-        NSApp.activate()
-        alert.runModal()
-        if !sheetShown { NSApp.hide(nil) }
+    private func showWaitingAlerts() {
+        let previous = NSWorkspace.shared.frontmostApplication
+        NSApp.activate()  // an alert of its own needs Leaf active
+        while let alert = waitingAlerts.first {
+            alert.runModal()
+            waitingAlerts.removeFirst()
+        }
+        if !sheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
     }
 
     func reportSaveError(_ error: any Error) {
@@ -45,24 +57,18 @@ extension SheetController {
         guard !isShowingSaveError else { return }
         isShowingSaveError = true
         let alert = NSAlert()
-        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not save your note")
         alert.informativeText = String(
             localized:
                 "Your text is kept in the recovery journal, and Leaf will keep trying to save it. \(error.localizedDescription)"
         )
-        if sheetShown {
-            alert.beginSheetModal(for: panel)
-        } else {
-            runModalWhileHidden(alert)
-        }
+        presentAlert(alert)
     }
 
     func reportOpenError(_ error: any Error, url: URL) {
         Log.app.error("Open failed: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
-        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")
         alert.informativeText =
@@ -71,29 +77,27 @@ extension SheetController {
             } else {
                 error.localizedDescription
             }
-        alert.beginSheetModal(for: panel)
+        presentAlert(alert)
     }
 
     func showRecoveryFailedAlert() {
         let alert = NSAlert()
-        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not restore unsaved text yet")
         alert.informativeText = String(
             localized:
                 "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
         )
-        runModalWhileHidden(alert)
+        presentAlert(alert)
     }
 
     func showRecoveryAlert() {
         let alert = NSAlert()
-        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
         alert.messageText = String(localized: "Leaf recovered unsaved text")
         alert.informativeText = String(
             localized:
                 "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”."
         )
-        runModalWhileHidden(alert)
+        presentAlert(alert)
     }
 }

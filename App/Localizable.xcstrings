@@ -1284,12 +1284,12 @@
         }
       }
     },
-    "Empty Trash": {
+    "Empty": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Очистить корзину"
+            "value": "Очистить"
           }
         }
       }
@@ -3428,6 +3428,16 @@
         }
       }
     },
+    "Restore or Empty the Trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть или очистить корзину"
+          }
+        }
+      }
+    },
     "Restore the notes from %@?": {
       "localizations": {
         "ru": {
@@ -5044,6 +5054,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "не удалось сначала сохранить заметку, которую вы пишете. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "trash-menu.restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть"
           }
         }
       }

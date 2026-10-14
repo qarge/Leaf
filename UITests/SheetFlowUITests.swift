@@ -94,7 +94,7 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
 
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         XCTAssertTrue(app.buttons["backButton"].waitForExistence(timeout: 5), "settings open inside the sheet")
         app.buttons["backButton"].click()
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "Back returns to the gallery")
@@ -220,7 +220,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         let other = app.buttons["otherFontsButton"]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
         other.click()
@@ -253,7 +253,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])
         XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 10))
         app.buttons["galleryButton"].click()
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         let other = app.buttons["otherFontsButton"]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
         app.buttons["Serif"].click()
@@ -277,7 +277,7 @@ final class SheetFlowUITests: XCTestCase {
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         app.buttons["galleryButton"].click()
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         let dropdown = app.buttons["mainShortcutOpensButton"]
         XCTAssertTrue(dropdown.waitForExistence(timeout: 5))
         dropdown.click()
@@ -316,7 +316,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         let ocean = app.buttons["Ocean"]
         XCTAssertTrue(ocean.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mint"].isSelected, "mint is the default")
@@ -334,7 +334,7 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Plan\nfirst version")
         chooseFromStatusMenu("gallery", in: app)
-        app.buttons["settingsButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
         let backUp = app.buttons["backUpNowButton"]
         // Settings are a lazy stack: the backups card exists once it is scrolled into view.
         let settings = app.scrollViews.firstMatch
@@ -916,6 +916,8 @@ final class SheetFlowUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")
         XCTAssertTrue(tiles.firstMatch.exists, "and leaves the sheet open")
+        app.buttons["sourceButton"].click()
+        app.buttons["trashActionsButton"].click()  // Restore and Empty unfold under the trash's row
         app.buttons["emptyTrashButton"].click()
         app.buttons["confirmDeleteButton"].click()
         XCTAssertTrue(

@@ -141,7 +141,6 @@ final class GalleryModel {
     /// Pins the note into its own small window beside the sheet.
     @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
     @ObservationIgnored var onHide: () -> Void = {}
-    @ObservationIgnored var onShowSettings: () -> Void = {}
     @ObservationIgnored var onNewNote: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
     /// Asks for another place's notes; `source` changes once they are read.
@@ -297,16 +296,17 @@ struct GalleryView: View {
     @State private var menuAnchors: [Menu: CGRect] = [:]
     /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
     @State private var menuEvents = MenuEvents()
-    /// The search field and the trash's buttons stand in a row under the strip when the sheet is too narrow for them
-    /// beside its buttons. Squeezed in, they lost their text and pushed Settings past the edge.
+    /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
+    /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
+    /// went from the strip into the places menu (the owner's request of 2026-10-14): measured only once they were in
+    /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
     @State private var extrasBelow = false
-    /// The trash's two buttons side by side, as wide as their names make them.
-    @State private var trashButtonsWidth: CGFloat = 0
 
     /// The strip at full size: its padding, six round buttons, the place capsule at its usual 222 points with its name,
     /// and the gaps. It is the sheet's narrowest, so no button in the strip changes size as the sheet narrows (the
-    /// owner's request of 2026-10-13: they shrank, and the capsule lost its name). The search field needs 150 more to
-    /// show what is typed; without that room it stands under the strip, as the trash's buttons do.
+    /// owner's request of 2026-10-13: they shrank, and the capsule lost its name). Settings left the strip on
+    /// 2026-10-14, and the sheet kept its narrowest: five buttons leave 38 points to spare. The search field needs 150
+    /// more to show what is typed; without that room it stands under the strip.
     nonisolated static let toolbarMinimum: CGFloat = 490
     private static let searchMinimum: CGFloat = 158
 
@@ -316,19 +316,14 @@ struct GalleryView: View {
 
     var body: some View {
         let notes = model.sortedNotes
-        let needed =
-            Self.toolbarMinimum + (model.isSearching ? Self.searchMinimum : 0)
-            + (showsTrashButtons ? trashButtonsWidth + 8 : 0)
+        let needed = Self.toolbarMinimum + (model.isSearching ? Self.searchMinimum : 0)
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 toolbar
-                if extrasBelow, model.isSearching || showsTrashButtons {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        if model.isSearching { GallerySearchField(model: model, maxWidth: .infinity) }
-                        if showsTrashButtons { trashButtons }
-                    }
-                    .padding(.horizontal, spacing)
-                    .padding(.top, 8)
+                if extrasBelow, model.isSearching {
+                    GallerySearchField(model: model, maxWidth: .infinity)
+                        .padding(.horizontal, spacing)
+                        .padding(.top, 8)
                 }
                 // A place's notes come in as one, rising a little into view as the last place's fade; the strip's name
                 // and width move with them (the animation below), so a switch reads as one step, and a quick one.
@@ -527,13 +522,6 @@ struct GalleryView: View {
                 GallerySearchField(model: model)
             }
             Spacer()
-            if showsTrashButtons, !extrasBelow { trashButtons }
-            // A new note in the notebook in view, as ⌘N makes one.
-            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
-                closeMenu()
-                model.onNewNote()
-            }
-            .accessibilityIdentifier("galleryNewNoteButton")
             // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
             GlassIconButton(
                 systemImage: "magnifyingglass", label: "Search", size: buttonSize, isActive: model.isSearching
@@ -542,41 +530,17 @@ struct GalleryView: View {
                 model.toggleSearch()
             }
             .accessibilityIdentifier("gallerySearchButton")
-            GlassIconButton(systemImage: "gearshape", label: "Settings", size: buttonSize) {
+            // A new note in the notebook in view, as ⌘N makes one; at the far right, where Settings were until the
+            // menu bar alone kept them (the owner's request of 2026-10-14).
+            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
                 closeMenu()
-                model.onShowSettings()
+                model.onNewNote()
             }
-            .accessibilityIdentifier("settingsButton")
+            .accessibilityIdentifier("galleryNewNoteButton")
         }
     }
 
     private let buttonSize: CGFloat = 30
-
-    private var showsTrashButtons: Bool {
-        model.source == .trash && (!model.notes.isEmpty || !model.stacks.isEmpty)
-    }
-
-    /// Restore All and Empty Trash, never squeezed: the row under the strip takes them when the strip has no room.
-    private var trashButtons: some View {
-        HStack(spacing: 8) {
-            GlassTextButton(title: "Restore All") {
-                closeMenu()
-                model.confirmation = .restoreAll
-            }
-            .accessibilityIdentifier("restoreAllButton")
-            GlassTextButton(title: "Empty Trash") {
-                closeMenu()
-                model.confirmation = .emptyTrash
-            }
-            .accessibilityIdentifier("emptyTrashButton")
-        }
-        .fixedSize()
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
-        } action: {
-            trashButtonsWidth = $0
-        }
-    }
 
     /// The place in view, as a long capsule: its icon and its name. Its menu drops straight down from it, the
     /// same rows of icon and name.
@@ -1049,17 +1013,17 @@ private struct NoteTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
+            // The label and the pin together in the top left corner, on the title's first line.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 LabelDot(color: note.color)
-                Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
-                Spacer(minLength: 0)
                 PinMark(pinned: note.pinned)
+                Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
                 Text(highlighted(preview, query)).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(4)
             }
             Spacer(minLength: 0)
-            RelativeDateText(date: note.modified)
+            RelativeDateText(date: note.modified, alignment: .leading)
         }
         .padding(14)
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
@@ -1078,7 +1042,13 @@ private struct NoteRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LabelDot(color: note.color)
+            // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
+            if note.color != nil || note.pinned {
+                HStack(spacing: 5) {
+                    LabelDot(color: note.color)
+                    PinMark(pinned: note.pinned)
+                }
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
                 // A note with nothing under its title keeps the line, empty: every row is as tall as the others
@@ -1087,7 +1057,6 @@ private struct NoteRow: View {
                     .font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
             }
             Spacer(minLength: 8)
-            PinMark(pinned: note.pinned)
             RelativeDateText(date: note.modified)
         }
         .padding(.horizontal, 14)
@@ -1221,8 +1190,10 @@ private struct PlacesMenu: View {
     @FocusState private var naming: Bool
     /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
     @State private var width: CGFloat = 0
-    /// The notebook whose pencil is under the pointer: its row stays lit around the pencil.
-    @State private var pencilHovered: URL?
+    /// The place whose button (a notebook's pencil, the trash's) is under the pointer: its row stays lit around it.
+    @State private var accessoryHovered: GalleryModel.Source?
+    /// Restore and Empty unfolded under the trash's row by its button.
+    @State private var trashActionsShown = false
     /// While New Notebook… is a field, and what is typed there.
     @State private var namingNew = false
     @State private var newName = ""
@@ -1238,6 +1209,10 @@ private struct PlacesMenu: View {
     private static let flying: AnyHashable = "new"
     /// The icons unfolding under a notebook's name field and folding away again: the rows under them slide along.
     private static let unfold = Animation.snappy(duration: 0.22)
+    /// What unfolds under a row (a notebook's icons, the trash's buttons) comes in once the rows under it have mostly
+    /// slid out of the way, and goes at once, so the rows slide back over nothing.
+    private static let unfolding = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.08)), removal: .identity)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1249,7 +1224,10 @@ private struct PlacesMenu: View {
                     .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
             if archiveEnabled { place(.archive) }
-            place(.trash)
+            VStack(spacing: 4) {
+                place(.trash)
+                if trashActionsShown { trashActions.transition(Self.unfolding) }
+            }
             // In the same stack as the rows, so the line is as wide as the widest of them.
             Divider().padding(.horizontal, 8).padding(.vertical, 3)
             // The button stays under the field, unseen, so it is back in its place the moment the field flies off.
@@ -1285,12 +1263,13 @@ private struct PlacesMenu: View {
     }
 
     /// A place to show, with no check: the chosen one's icon lights up. A notebook's pencil sits at the right end of
-    /// its row, inside the row's highlight (the owner's choice of 2026-10-01).
+    /// its row, inside the row's highlight (the owner's choice of 2026-10-01), and the trash's button in the same place.
     private func place(_ source: GalleryModel.Source) -> some View {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
+        let accessory = notebook != nil || source == .trash
         return ChoiceRow(
             title: source.name, systemImage: model.systemImage(for: source), chosen: source == model.source,
-            accessoryWidth: notebook == nil ? 0 : 14, lit: notebook != nil && pencilHovered == notebook
+            accessoryWidth: accessory ? 14 : 0, lit: accessory && accessoryHovered == source
         ) {
             dismiss()
             model.onSourceChange(source)
@@ -1312,17 +1291,49 @@ private struct PlacesMenu: View {
                     // unfold under it. Faded into each other, the row and the field left a blank for a moment.
                     renaming = notebook
                     if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
-                    pencilHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
+                    accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async {  // once the field is there
                         naming = true
                         withAnimation(Self.unfold) { iconsOf = notebook }
                     }
                 }
                 .padding(.trailing, 4)
-                .onHover { pencilHovered = $0 ? notebook : nil }
+                .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("renameNotebookButton")
+            } else if source == .trash {
+                // Pressed in while Restore and Empty show under the row.
+                GlassIconButton(
+                    systemImage: "ellipsis", label: "Restore or Empty the Trash", size: 24, bordered: false,
+                    isActive: trashActionsShown
+                ) {
+                    withAnimation(Self.unfold) { trashActionsShown.toggle() }
+                }
+                .padding(.trailing, 4)
+                .onHover { accessoryHovered = $0 ? source : nil }
+                .accessibilityIdentifier("trashActionsButton")
             }
         }
+    }
+
+    /// Restore All and Empty Trash, under the trash's row (the owner's request of 2026-10-14: they stood in the
+    /// strip). Each asks first, on the card over the gallery, wherever the gallery is. In Russian Restore is Finder's
+    /// "Вернуть": "Восстановить" made the pair wider than the menu.
+    private var trashActions: some View {
+        HStack(spacing: 8) {
+            GlassTextButton(title: "trash-menu.restore") {
+                dismiss()
+                model.confirmation = .restoreAll
+            }
+            .accessibilityIdentifier("restoreAllButton")
+            GlassTextButton(title: "Empty") {
+                dismiss()
+                model.confirmation = .emptyTrash
+            }
+            .accessibilityIdentifier("emptyTrashButton")
+        }
+        .fixedSize()
+        .frame(maxWidth: .infinity)  // centred under the row
+        .padding(.bottom, 4)
     }
 
     /// A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name as it was;
@@ -1331,11 +1342,8 @@ private struct PlacesMenu: View {
         VStack(alignment: .leading, spacing: 4) {
             if notebook == renaming { nameRow(notebook) } else { place(.notebook(notebook)) }
             if notebook == iconsOf {
-                // In once the rows under them have mostly slid out of the way; out at once, so the rows slide back
-                // over nothing. At their place throughout, faded or not, they showed through the moving rows.
-                iconGrid(notebook).transition(
-                    .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.08)), removal: .identity)
-                )
+                // At their place throughout, faded or not, they showed through the moving rows.
+                iconGrid(notebook).transition(Self.unfolding)
             }
         }
         // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
@@ -1487,23 +1495,26 @@ private struct PlacesMenu: View {
     }
 }
 
-/// The pin, in the same place whether the note is pinned or not.
+/// The pin beside the colour label; nothing when the note is not pinned.
 private struct PinMark: View {
     let pinned: Bool
 
     var body: some View {
-        Image(systemName: "pin.fill")
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.orange)
-            .opacity(pinned ? 1 : 0)
-            .frame(width: 12)
-            .accessibilityHidden(true)
+        if pinned {
+            Image(systemName: "pin.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 12)
+                .accessibilityHidden(true)
+        }
     }
 }
 
-/// "5 minutes ago" for the last week, then the date. Kept current while it is on screen.
+/// "5 minutes ago" for the last week, then the date. Kept current while it is on screen. A row lines its dates up
+/// at the right; a tile starts its date at the left, under the text above it.
 struct RelativeDateText: View {
     let date: Date
+    var alignment = Alignment.trailing
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
@@ -1511,7 +1522,7 @@ struct RelativeDateText: View {
                 .font(.leafCaption)
                 .foregroundStyle(Look.faint)
                 .lineLimit(1)
-                .frame(width: 92, alignment: .trailing)
+                .frame(width: 92, alignment: alignment)
         }
     }
 

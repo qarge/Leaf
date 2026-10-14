@@ -23,7 +23,7 @@ struct StackTile: View {
                 }
             }
             Spacer(minLength: 0)
-            RelativeDateText(date: stack.stack.trashed)
+            RelativeDateText(date: stack.stack.trashed, alignment: .leading)
         }
         .padding(14)
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)

@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- Hiding the sheet after Export… or the emoji viewer no longer hides the notes in their own windows with it.
 - A message Leaf shows while the sheet is hidden (text recovered at launch, a note that could not be saved or opened) no longer hides the notes in their own windows when it goes away, and Leaf keeps working while it waits for an answer. "Leaf could not open the note" used to go onto the hidden sheet, where nobody saw it.
 - Typing in a very long line packed with brackets or emphasis marks (generated text, a pasted log) no longer lags: such a line of 32,000 characters took a quarter of a second to read again on each keystroke, now 2 ms.
 - The layout button's icon no longer slides down and to the left as it changes.

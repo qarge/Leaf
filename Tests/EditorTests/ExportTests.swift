@@ -58,6 +58,45 @@ import Testing
         #expect(text?.string.contains("after") == true)
     }
 
+    /// A notes folder holding `attachments/dot.png`, removed by the caller.
+    private func folderWithPicture() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "LeafExportTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "attachments"), withIntermediateDirectories: true)
+        let dot = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        try #require(dot?.representation(using: .png, properties: [:])).write(
+            to: folder.appending(path: "attachments/dot.png"))
+        return folder
+    }
+
+    @Test func htmlCarriesPicturesStoredWithTheNotes() throws {
+        let folder = try folderWithPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let body = "![dot](attachments/dot.png) ![gone](attachments/gone.png) ![web](https://example.com/a.png)"
+        let html = String(decoding: try Export.data(.html, body: body, title: "t", baseURL: folder), as: UTF8.self)
+        #expect(html.contains("<img src=\"data:image/png;base64,"), "the stored picture is inside the page")
+        #expect(!html.contains("attachments/dot.png"))
+        #expect(html.contains("src=\"attachments/gone.png\""), "a missing picture keeps its address")
+        #expect(html.contains("src=\"https://example.com/a.png\""), "a web picture stays on the web")
+    }
+
+    @Test func copyingCarriesPicturesAsRTFD() throws {
+        let folder = try folderWithPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
+        try Export.copyAsRichText(body: "Look ![dot](attachments/dot.png)", title: "t", baseURL: folder, to: pasteboard)
+        let rich = pasteboard.data(forType: .rtfd).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
+        var pictures = 0
+        rich?.enumerateAttribute(.attachment, in: NSRange(location: 0, length: rich?.length ?? 0)) { value, _, _ in
+            if let attachment = value as? NSTextAttachment, attachment.fileWrapper?.regularFileContents != nil {
+                pictures += 1
+            }
+        }
+        #expect(pictures == 1)
+    }
+
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {
         let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
         try Export.copyAsRichText(body: Self.note, title: "Trip ideas", to: pasteboard)

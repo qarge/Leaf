@@ -5,9 +5,14 @@ import Foundation
 
 extension MarkdownDocument {
     /// The note as a standalone HTML page: the same document the editor shows, with a small stylesheet.
-    /// - Parameter webImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which
-    ///   makes PDF and rich text, downloads pictures on the main thread and can block for a minute.
-    public func htmlPage(title: String, webImages: Bool = true) -> String {
+    /// - Parameters:
+    ///   - webImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes PDF
+    ///     and rich text, downloads pictures on the main thread and can block for a minute.
+    ///   - pictureAddress: the address to put in place of a picture's source, such as a `data:` address that carries
+    ///     the picture inside the page; `nil` keeps the source as written.
+    public func htmlPage(
+        title: String, webImages: Bool = true, pictureAddress: @escaping (String) -> String? = { _ in nil }
+    ) -> String {
         """
         <!DOCTYPE html>
         <html>
@@ -20,7 +25,7 @@ extension MarkdownDocument {
         </style>
         </head>
         <body>
-        \(HTML.body(of: self, webImages: webImages))</body>
+        \(HTML.body(of: self, pictures: HTML.Pictures(web: webImages, address: pictureAddress)))</body>
         </html>
         """
     }
@@ -32,6 +37,12 @@ extension MarkdownDocument {
 /// Markdown to HTML. Blocks come from the line facts, inline markup from the spans of each line, so the export
 /// matches what the editor shows. A list item is one line: the parser classifies every line on its own.
 enum HTML {
+    /// How the page shows pictures: see `htmlPage`.
+    struct Pictures {
+        var web = true
+        var address: (String) -> String? = { _ in nil }
+    }
+
     static let style = """
         body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
                max-width: 44em; margin: 3em auto; padding: 0 1.5em; color: #1c1c1e; }
@@ -54,7 +65,7 @@ enum HTML {
         }
         """
 
-    static func body(of document: MarkdownDocument, webImages: Bool = true) -> String {
+    static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
         var quotes = 0  // open <blockquote> elements
         var lists: [(indent: Int, ordered: Bool)] = []
@@ -131,7 +142,7 @@ enum HTML {
                     let inside = spans.filter {
                         $0.range.location >= cell.location && NSMaxRange($0.range) <= NSMaxRange(cell)
                     }
-                    let content = render(inside[...], in: cell, of: line, text: text, webImages: webImages)
+                    let content = render(inside[...], in: cell, of: line, text: text, pictures: pictures)
                     out += "<\(tag)\(Self.style(of: info.alignments, at: column))>\(content)</\(tag)>"
                 }
                 out += "</tr>\n"
@@ -145,10 +156,10 @@ enum HTML {
             case .heading(let level):
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)
-                out += "<h\(level)>\(inline(spans, of: line, in: text, webImages: webImages))</h\(level)>\n"
+                out += "<h\(level)>\(inline(spans, of: line, in: text, pictures: pictures))</h\(level)>\n"
             case .paragraph:
                 setQuotes(info.quoteDepth, callout: info.callout)
-                let content = inline(spans, of: line, in: text, webImages: webImages)
+                let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
                     closeLists(downTo: item.indent)
                     if lists.last?.indent != item.indent {
@@ -197,17 +208,17 @@ enum HTML {
 
     /// One line's inline markup. Syntax and the markers of blocks are dropped, so only the text is left.
     private static func inline(
-        _ spans: [Span], of line: MarkdownDocument.Line, in text: NSString, webImages: Bool
+        _ spans: [Span], of line: MarkdownDocument.Line, in text: NSString, pictures: Pictures
     ) -> String {
         let relative = NSRange(location: 0, length: line.range.length)
-        let html = render(spans[...], in: relative, of: line, text: text, webImages: webImages)
+        let html = render(spans[...], in: relative, of: line, text: text, pictures: pictures)
         return html.trimmingCharacters(in: .whitespaces)
     }
 
     /// Spans come sorted by location, longer first, so a span is followed by the spans inside it.
     private static func render(
         _ spans: ArraySlice<Span>, in range: NSRange, of line: MarkdownDocument.Line, text: NSString,
-        webImages: Bool
+        pictures: Pictures
     ) -> String {
         func plain(_ from: Int, _ to: Int) -> String {
             guard to > from else { return "" }
@@ -226,15 +237,15 @@ enum HTML {
             while next < spans.endIndex, NSMaxRange(spans[next].range) <= NSMaxRange(span.range) { next += 1 }
             out += plain(cursor, span.range.location)
             let content = render(
-                spans[(index + 1)..<next], in: span.range, of: line, text: text, webImages: webImages)
-            out += wrap(span, content: content, webImages: webImages)
+                spans[(index + 1)..<next], in: span.range, of: line, text: text, pictures: pictures)
+            out += wrap(span, content: content, pictures: pictures)
             cursor = NSMaxRange(span.range)
             index = next
         }
         return out + plain(cursor, NSMaxRange(range))
     }
 
-    private static func wrap(_ span: Span, content: String, webImages: Bool) -> String {
+    private static func wrap(_ span: Span, content: String, pictures: Pictures) -> String {
         switch span.kind {
         case .syntax, .listMarker, .taskMarker, .quoteMarker, .calloutMarker, .fence, .thematicBreak, .tableRule:
             return ""  // markup, not text
@@ -248,9 +259,10 @@ enum HTML {
         case .image(let source, let width):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
             let alt = content.replacing(/<[^>]*>/, with: "")
-            if !webImages, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
+            if !pictures.web, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
             let size = width.map { " width=\"\($0)\"" } ?? ""
-            return "<img src=\"\(url(source))\" alt=\"\(alt)\"\(size)>"
+            let address = pictures.address(source).map(escape) ?? url(source)
+            return "<img src=\"\(address)\" alt=\"\(alt)\"\(size)>"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name):
             // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).

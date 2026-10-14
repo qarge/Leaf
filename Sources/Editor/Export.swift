@@ -3,6 +3,7 @@
 
 import AppKit
 import MarkdownEngine
+import UniformTypeIdentifiers
 
 /// What a note can be exported as.
 public enum ExportFormat: String, CaseIterable, Sendable {
@@ -29,14 +30,15 @@ public enum ExportError: Error {
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {
-    /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF embeds them; RTF and rich
-    ///   text drop pictures, and HTML keeps the relative links, which work while the page sits beside the notes.
+    /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF and HTML carry them inside;
+    ///   an RTF file drops them (copied rich text keeps them as RTFD).
     public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {
         switch format {
         case .markdown:
             return Data(body.utf8)
         case .html:
-            return Data(MarkdownDocument(body).htmlPage(title: title).utf8)
+            let page = MarkdownDocument(body).htmlPage(title: title) { dataAddress(of: $0, in: baseURL) }
+            return Data(page.utf8)
         case .richText:
             let text = try attributedText(body: body, title: title, baseURL: baseURL)
             guard let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) else {
@@ -61,15 +63,29 @@ public enum Export {
             documentAttributes: nil)
     }
 
-    /// Copies the note to the pasteboard as rich text, with the Markdown as the plain-text fallback.
+    /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
+    /// a picture from the web, a missing or oversized file, or a file that is not a picture.
+    static func dataAddress(of source: String, in folder: URL?) -> String? {
+        guard let url = MarkdownEditor.pictureURL(for: source, in: folder),
+            let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+            let mime = type.preferredMIMEType,
+            let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+            size <= MarkdownEditor.largestPicture, let data = try? Data(contentsOf: url)
+        else { return nil }
+        return "data:\(mime);base64,\(data.base64EncodedString())"
+    }
+
+    /// Copies the note to the pasteboard as rich text, pictures included (RTFD), with the Markdown as the plain-text
+    /// fallback.
     public static func copyAsRichText(
         body: String, title: String, baseURL: URL? = nil, to pasteboard: NSPasteboard = .general
     ) throws {
         let text = try attributedText(body: body, title: title, baseURL: baseURL)
-        let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:])
+        let all = NSRange(location: 0, length: text.length)
         pasteboard.clearContents()
         pasteboard.setString(body, forType: .string)
-        if let rtf { pasteboard.setData(rtf, forType: .rtf) }
+        if let rtfd = text.rtfd(from: all, documentAttributes: [:]) { pasteboard.setData(rtfd, forType: .rtfd) }
+        if let rtf = text.rtf(from: all, documentAttributes: [:]) { pasteboard.setData(rtf, forType: .rtf) }
         pasteboard.markAsCopiedHere()
     }
 

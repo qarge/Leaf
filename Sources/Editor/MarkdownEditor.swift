@@ -557,7 +557,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// redrawn when it arrives.
     func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
         if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
-        guard !imagesBeingLoaded.contains(source), !failedImages.contains(source), let url = imageURL(for: source)
+        guard !imagesBeingLoaded.contains(source), !failedImages.contains(source),
+            let url = Self.pictureURL(for: source, in: imageFolder)
         else { return nil }
         imagesBeingLoaded.insert(source)
         Task { [weak self] in
@@ -592,12 +593,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             image: picture.image, size: CGSize(width: size.width.rounded(), height: size.height.rounded()))
     }
 
-    private func imageURL(for source: String) -> URL? {
+    /// The file a picture's source names: a `file:` URL, an absolute path or a path in `folder`. The editor and the
+    /// export find pictures by the same rule.
+    static func pictureURL(for source: String, in folder: URL?) -> URL? {
         if let url = URL(string: source), url.scheme == "file" { return url }
         guard !source.contains("://") else { return nil }  // pictures from the web are not fetched
         let path = source.removingPercentEncoding ?? source
         if path.hasPrefix("/") { return URL(filePath: path) }
-        return imageFolder?.appending(path: path)
+        return folder?.appending(path: path)
     }
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory.

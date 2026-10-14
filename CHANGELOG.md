@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Exports carry their pictures. An HTML page holds every picture stored on the Mac inside it, so it can be sent on its own; rich text of a note with pictures is saved as an RTFD package (`.rtfd`), and Copy with Formatting includes the pictures for apps that take them, such as TextEdit, Pages and Mail.
 - Every note command is a click away, not only a shortcut. The strip over a note has New Note, Find and a More menu: Archive, Sticky Note, Copy with Formatting, Export…, Markdown Source, Focus Mode, Typewriter Mode (with a check while on) and Delete. Format (Bold to Insert Table) tops the right-click menu in a note, and the gallery has a New Note button. Export… asks for the format in the save panel.
 - A search button in the gallery's strip, beside New Note.
 - ⇧Return in a table puts an empty line under the row you are in, splitting the table there; the rows under it become plain text. At the start of a row the line goes above it, and from the table's first row (or its very start) the whole table moves down a line.

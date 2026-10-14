@@ -135,6 +135,7 @@ Storage invariants (see ADR-0005). Never weaken them:
   - `NoteStore.summaries` is `@concurrent nonisolated`, so saves never queue behind a folder scan; keep it free of store state.
   - Moves go through `coordinatedMove`, which points leftover journal entries at the new place; never drop a journal entry, it can hold text newer than the file.
   - HTML export escapes by Unicode scalar and allows only `LinkScheme.safe` (http(s), mailto), file, ftp and relative links; a link's scheme is read by `LinkScheme.of` alone, in the editor and the export; AppKit's HTML import (PDF, rich text) gets `webImages: false`.
+  - Exports carry their pictures (2026-10-15): found by `MarkdownEditor.pictureURL`, the editor's own rule; HTML holds stored ones as `data:` addresses (`pictureAddress`, never a scheme the note wrote), copied rich text includes RTFD, and rich text of a note with stored pictures is saved as `.rtfd` (the owner's choice; `Export.write` decides by the name's extension).
   - The editor's find matches are recomputed on every edit and on `load()`; per-note caches (table widths, pictures, failed pictures) are reset in `load()`.
   - UI tests launch with `-resetTestingSettings YES` (except a relaunch that checks remembered state) and restore the clipboard.
   - Clean builds have no compiler warnings; keep it so.

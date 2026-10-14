@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- Typing in a very long line packed with brackets or emphasis marks (generated text, a pasted log) no longer lags: such a line of 32,000 characters took a quarter of a second to read again on each keystroke, now 2 ms.
 - The layout button's icon no longer slides down and to the left as it changes.
 - Closing a notebook's name field puts its row back at once, while the icons under it fold away; the field stayed until they had gone.
 - The outline a right-click put around a note stayed after its menu closed.

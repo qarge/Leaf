@@ -72,10 +72,11 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - GFM tables (Stage 3);
   - `#hashtag` and `[[wiki link]]` are Leaf's own extensions, not CommonMark.
 - **Lazy continuation** of quotes and list items is not modelled: each line is classified from its own prefix.
+- **Link destinations** nest parentheses at most 32 deep, a limit CommonMark allows and cmark also sets.
 
 **Guarantee:** randomized tests apply thousands of edits and check after each one that the incremental parse equals a fresh parse of the text.
 
-**Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms.
+**Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms. Inline parsing is linear in the line's length, also on hostile lines (audit PERF-1): a 32,000-character line of `[a](`, `*a` or `==a` parses in about 2 ms. `PerformanceTests.pathologicalLine` compares each such line with one a quarter as long, so a quadratic parse fails on any machine.
 
 ## Export (MarkdownEngine, Editor)
 

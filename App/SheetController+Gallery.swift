@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import MarkdownEngine
+import SwiftUI
+import os
+
+/// What the gallery does to notes and notebooks: pins, labels, notebooks, archive, trash and backups.
+extension SheetController {
+    // MARK: Pins, labels and notebooks
+
+    func togglePin(_ summary: NoteSummary) async {
+        await change(summary, failure: String(localized: "Leaf could not pin the note")) {
+            try await $0.setPinned(!summary.pinned, for: $1)
+        }
+    }
+
+    /// Changes one of Leaf's own frontmatter keys of a note (a pin, a colour label) and reloads the gallery.
+    func change(
+        _ summary: NoteSummary, failure: String, _ apply: (NoteStore, Note) async throws -> Note
+    ) async {
+        guard let store else { return }
+        do {
+            if let sticky = sticky(showing: summary.url) {
+                try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
+            } else if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
+                await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
+                guard var current = note, !hasUnsavedChanges else { return }
+                current.body = editor.text
+                let changed = try await apply(store, current)
+                if note?.id == changed.id {
+                    note = changed
+                    // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
+                    // would write the editor's older text over it.
+                    if changed.body != current.body { await showMerged(changed, sent: current) }
+                }
+            } else {
+                _ = try await apply(store, try await store.open(summary.url))
+            }
+        } catch {
+            reportError(failure, error)
+        }
+        await reloadGallery()
+    }
+
+    /// Moves a note into a notebook, or out of one. The open note is saved first and follows its file.
+    func move(_ summary: NoteSummary, toNotebook notebook: URL?) async {
+        guard let store, await closeSticky(showing: summary.url) else { return }
+        let isOpen = summary.url.standardizedFileURL == note?.url.standardizedFileURL
+        if isOpen {
+            await flush(renaming: true)
+            guard !hasUnsavedChanges else { return }
+        }
+        do {
+            let source = isOpen ? note?.url ?? summary.url : summary.url
+            let moved = try await store.move(source, toNotebook: notebook)
+            if isOpen, self.store === store, let open = note { note = await store.current(open) }
+            rememberCurrentNote()
+            await reloadGallery(selecting: moved)
+        } catch {
+            reportError(String(localized: "Leaf could not move the note"), error)
+        }
+    }
+
+    /// Makes a notebook and moves the note into it; with no note (named in the places menu), the gallery stays where
+    /// it is and only its list of notebooks takes the new one.
+    func createNotebook(named name: String, moving summary: NoteSummary?) async {
+        guard let store else { return }
+        do {
+            let notebook = try await store.createNotebook(named: name)
+            if let summary {
+                await move(summary, toNotebook: notebook)
+            } else {
+                await reloadGallery()
+            }
+        } catch {
+            reportError(String(localized: "Leaf could not make the notebook"), error)
+        }
+    }
+
+    /// Whether `url` is a note directly inside `notebook`.
+    func isNote(_ url: URL?, in notebook: URL) -> Bool {
+        url?.deletingLastPathComponent().resolvingSymlinksInPath().path == notebook.resolvingSymlinksInPath().path
+    }
+
+    /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. False when
+    /// some text could not be saved: then the notebook stays as it is.
+    private func settleNotes(in notebook: URL) async -> Bool {
+        for sticky in stickies where isNote(sticky.note.url, in: notebook) {
+            guard await closeSticky(showing: sticky.note.url) else { return false }
+        }
+        if isNote(note?.url, in: notebook) {
+            await flush(renaming: true)
+            guard !hasUnsavedChanges else { return false }
+        }
+        return true
+    }
+
+    /// Renames a notebook; the open note follows its file.
+    func renameNotebook(_ notebook: URL, to name: String) async {
+        guard let store, await settleNotes(in: notebook) else { return }
+        do {
+            let renamed = try await store.renameNotebook(notebook, to: name)
+            if let icon = gallery.notebookIcons.removeValue(forKey: notebook.lastPathComponent) {
+                gallery.notebookIcons[renamed.lastPathComponent] = icon  // the icon goes with the name
+            }
+            if self.store === store, let open = note { note = await store.current(open) }
+            rememberCurrentNote()
+            // The notebook in view keeps showing under its new name; any other place stays as it is.
+            await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notebook(renamed) : nil)
+        } catch CocoaError.fileWriteFileExists {
+            reportError(
+                String(localized: "Leaf could not rename the notebook"),
+                Explanation(String(localized: "A notebook or folder with that name already exists.")))
+        } catch {
+            reportError(String(localized: "Leaf could not rename the notebook"), error)
+        }
+    }
+
+    /// Deletes a notebook: its notes move into All Notes, or go to the trash as its stack. There, the open note, if
+    /// it is one of them, goes first, and the sheet starts a new note in its place; kept, it follows its file.
+    func deleteNotebook(_ notebook: URL, keepingNotes: Bool) async {
+        guard let store, await settleNotes(in: notebook) else { return }
+        if !keepingNotes, isNote(note?.url, in: notebook) {
+            await trashNote()
+            guard !isNote(note?.url, in: notebook) else { return }
+        }
+        do {
+            let folderGone = try await store.deleteNotebook(notebook, keepingNotes: keepingNotes)
+            if folderGone { gallery.notebookIcons[notebook.lastPathComponent] = nil }
+            if keepingNotes, self.store === store, let open = note {
+                note = await store.current(open)
+                rememberCurrentNote()
+            }
+            if !folderGone {
+                reportError(
+                    keepingNotes
+                        ? String(localized: "The notes are in All Notes")
+                        : String(localized: "The notes are in the trash"),
+                    Explanation(
+                        String(localized: "The folder stays in the notes folder, because it holds other files.")))
+            }
+        } catch {
+            reportError(String(localized: "Leaf could not delete the notebook"), error)
+        }
+        await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notes : nil)
+    }
+
+    // MARK: Reloading
+
+    /// A sync can bring changes in quick bursts. While one reload runs, the next ones collapse into a single
+    /// reload after it, instead of a full folder scan per burst (audit CP-12).
+    func reloadGalleryForOutsideChanges() async {
+        guard !galleryReloading else {
+            galleryReloadAgain = true
+            return
+        }
+        galleryReloading = true
+        defer { galleryReloading = false }
+        repeat {
+            galleryReloadAgain = false
+            await reloadGallery()
+        } while galleryReloadAgain
+    }
+
+    /// Reads the notes of the place shown, or of `source`, into the gallery. Another place is switched to only once
+    /// its notes are read, so the gallery never shows one place's notes, or its "empty" card, under another's name
+    /// for a moment. A read that ends after the gallery moved on is dropped.
+    func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
+        guard let store else { return }
+        let wanted = source ?? gallery.source
+        if source != nil { sourceSwitches += 1 }
+        let ticket = sourceSwitches
+        let summaries: [NoteSummary] =
+            switch wanted {
+            case .notes: await store.allSummaries()
+            case .notebook(let notebook): await store.summaries(in: notebook)
+            case .archive: await store.summaries(in: store.archiveFolder)
+            case .trash: await store.summaries(in: store.trashFolder)
+            }
+        var stacks: [GalleryModel.Stack] = []
+        if wanted == .trash {
+            for stack in store.trashStacks() {
+                stacks.append(GalleryModel.Stack(stack: stack, notes: await store.summaries(in: stack.url)))
+            }
+        }
+        guard self.store === store else { return }
+        gallery.notebooks = store.notebooks()
+        if source != nil {
+            guard ticket == sourceSwitches else { return }  // a later choice wins
+            gallery.source = wanted
+        } else if gallery.source != wanted {
+            return
+        }
+        gallery.stacks = stacks
+        gallery.update(summaries, selecting: url)
+    }
+
+    // MARK: Archive
+
+    /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
+    /// has nothing to archive.
+    func archiveNote() async {
+        guard Preferences.isOn(Preferences.archiveEnabled) else { return NSSound.beep() }
+        guard let store else { return }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),
+            !editor.text.allSatisfy(\.isWhitespace)
+        else { return NSSound.beep() }
+        do {
+            _ = try await store.archive(current)
+            let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
+            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
+            display(fresh)
+            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+        } catch {
+            reportError(String(localized: "Leaf could not archive the note"), error)
+        }
+    }
+
+    /// Archives a note from the gallery; the gallery stays on screen.
+    func archive(_ summary: NoteSummary) async {
+        guard let store, await closeSticky(showing: summary.url) else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            return await archiveNote()
+        }
+        do {
+            _ = try await store.archive(try await store.open(summary.url))
+        } catch {
+            reportError(String(localized: "Leaf could not archive the note"), error)
+        }
+        await reloadGallery()
+    }
+
+    /// The notes in the archive folder, for the question Settings ask before the archive is switched off.
+    func archivedNotes() async -> [NoteSummary] {
+        guard let store else { return [] }
+        return await store.summaries(in: store.archiveFolder)
+    }
+
+    /// Every archived note back into the notes folder, before the archive is switched off.
+    func moveArchivedBack() async {
+        for summary in await archivedNotes() { await unarchive(summary) }
+    }
+
+    func unarchive(_ summary: NoteSummary) async {
+        guard let store, await closeSticky(showing: summary.url) else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path { await flush() }
+        do {
+            _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportError(String(localized: "Leaf could not move the note out of the archive"), error)
+        }
+        await reloadGallery()
+    }
+
+    // MARK: Trash
+
+    /// Moves the note in the sheet to the trash and starts a new one. An unsaved empty note is simply replaced.
+    func trashNote() async {
+        guard let store else { return }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, let current = note else { return }
+        do {
+            if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
+            let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            // Typed meanwhile: saved first, into the trashed note (or a new file, when the note had none yet).
+            // Another note or folder in view by now stays.
+            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
+            display(fresh)
+            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+        } catch {
+            reportError(String(localized: "Leaf could not move the note to the trash"), error)
+        }
+    }
+
+    func trash(_ summary: NoteSummary) async {
+        guard let store, await closeSticky(showing: summary.url) else { return }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            return await trashNote()
+        }
+        do {
+            _ = try await store.moveToTrash(summary.url)
+        } catch {
+            reportError(String(localized: "Leaf could not move the note to the trash"), error)
+        }
+        await reloadGallery()
+    }
+
+    /// Puts notes back from the trash: a stack's into their notebook (made again when it is gone) or into All Notes.
+    func restore(_ notes: [NoteSummary], intoNotebook: Bool) async {
+        guard let store else { return }
+        do {
+            for summary in notes {
+                _ = try await store.restoreFromTrash(
+                    summary.url, intoNotebook: intoNotebook, untitledPrefix: String(localized: "Untitled"))
+            }
+        } catch {
+            reportError(String(localized: "Leaf could not put the note back"), error)
+        }
+        await reloadGallery()
+    }
+
+    func restoreStack(_ stack: TrashStack) async {
+        guard let store else { return }
+        do {
+            _ = try await store.restoreStack(stack.url, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportError(String(localized: "Leaf could not put the note back"), error)
+        }
+        await reloadGallery()
+    }
+
+    func restoreAll() async {
+        guard let store else { return }
+        do {
+            try await store.restoreAll(untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            reportError(String(localized: "Leaf could not put the note back"), error)
+        }
+        await reloadGallery()
+    }
+
+    /// A picture goes with the last note that links to it (ADR-0015), so whatever is typed is saved first: a link
+    /// written a moment ago keeps its picture.
+    func deleteForever(_ notes: [NoteSummary]) async {
+        guard let store else { return }
+        await flushEverything(renaming: false)
+        do {
+            for summary in notes { try await store.deleteForever(summary.url) }
+        } catch {
+            reportError(String(localized: "Leaf could not delete the note"), error)
+        }
+        await reloadGallery()
+    }
+
+    func deleteStack(_ stack: TrashStack) async {
+        guard let store else { return }
+        await flushEverything(renaming: false)
+        do {
+            try await store.deleteStack(stack.url)
+        } catch {
+            reportError(String(localized: "Leaf could not delete the note"), error)
+        }
+        await reloadGallery()
+    }
+
+    func emptyTrash() async {
+        guard let store else { return }
+        await flushEverything(renaming: false)
+        do {
+            try await store.emptyTrash()
+        } catch {
+            reportError(String(localized: "Leaf could not empty the trash"), error)
+        }
+        await reloadGallery()
+    }
+
+    // MARK: Backups
+
+    /// A backup of the notes as they are now, the note being written saved first (ADR-0013).
+    func backUp(_ reason: Backups.Reason) async throws -> Backups.Backup {
+        guard let store else { throw CocoaError(.fileNoSuchFile) }
+        await flush()
+        return try await Backups.make(
+            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: backups.folder, reason: reason)
+    }
+
+    /// Brings notes back from `backup` without losing anything (ADR-0013). The note being written is saved first,
+    /// and a restore never starts over text that could not be saved; the notes as they are now are backed up; then
+    /// the notes folder is opened again, so the note in view reads its file anew instead of one moved to the trash.
+    func restore(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
+        guard let store else { throw CocoaError(.fileNoSuchFile) }
+        let folder = backups.folder
+        await flush(renaming: true)
+        guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }
+        try await Backups.make(
+            notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: .beforeRestore)
+        let report = try await Backups.restore(backup, into: store)
+        if self.store === store { onNotesFolderChange?(store.folder) }
+        return report
+    }
+}

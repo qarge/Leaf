@@ -1,0 +1,437 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import MarkdownEngine
+import SwiftUI
+import os
+
+/// The note in the sheet: opening, switching, saving and merging, new notes, back and forward.
+extension SheetController {
+    // MARK: Opening and saving
+
+    /// Switches to a notes folder: finishes saving the current note, replays interrupted saves, opens the last note.
+    func start(store: NoteStore) async {
+        await flush()
+        for sticky in stickies {  // windows belong to the folder they came from
+            await sticky.flush()
+            sticky.close()
+        }
+        editor.textView.isEditable = false
+        self.store = store
+        editor.imageFolder = store.folder  // where the relative paths of pictures point
+        do {
+            let outcomes = try await store.recoverPendingSaves()
+            if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {
+                showRecoveryFailedAlert()
+            } else if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
+                showRecoveryAlert()
+            }
+        } catch {
+            Log.app.error("Recovery failed: \(error.localizedDescription, privacy: .private)")
+        }
+        // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
+        guard self.store === store else { return }
+        do {
+            let last = try await lastNote(in: store)
+            guard self.store === store else { return }
+            display(last)
+            await restoreStickies()
+            spotlight.refresh(from: store)
+            let links = pendingLinks
+            pendingLinks = []
+            for link in links { await link() }
+        } catch {
+            Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .private)")
+            reportError(String(localized: "Leaf could not open the note"), error)
+        }
+        do {
+            let days = Preferences.trashDaysKept
+            if days > 0 {
+                try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * 86_400))
+            }
+        } catch {
+            Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
+        }
+        guard self.store === store else { return }
+        watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
+            Task { @MainActor in await self?.handleExternalChanges(urls) }
+        }
+        backups.backUpIfDue()
+        if backupTimer == nil {
+            backupTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.backups.backUpIfDue() }
+            }
+        }
+    }
+
+    /// Saves pending text and waits for it; optionally renames the file to match the title.
+    func flush(renaming: Bool = false) async {
+        if renaming { rememberCaret() }
+        do {
+            try await autosaver.flush()
+        } catch {
+            return  // reported through onError; the recovery journal still holds the text
+        }
+        guard renaming, let store, var note, FileManager.default.fileExists(atPath: note.url.path) else { return }
+        note.body = editor.text
+        do {
+            let renamed = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
+            // Another note may have been opened while the file was renamed; it stays the one in view.
+            guard self.note?.id == renamed.id else { return }
+            self.note = renamed
+            rememberCurrentNote()
+        } catch {
+            Log.app.error("Rename failed: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
+
+    /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
+    /// holds nothing anyone wrote; an untouched new note is simply reused. Answers whether an empty note is in view.
+    @discardableResult
+    func newNote() async -> Bool {
+        guard let store, let current = note else { return false }
+        // Nothing typed yet and no file: the note is reused, template and all.
+        let untouched =
+            (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
+            && !FileManager.default.fileExists(atPath: current.url.path)
+        guard !untouched else {
+            present(.editor)
+            return true
+        }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, self.store === store else {  // saving failed: keep the text in view
+            show()
+            return false
+        }
+        do {
+            // From a notebook in the gallery, the new note goes into that notebook.
+            let notebook = mode == .gallery ? gallery.currentNotebook : nil
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"), in: notebook)
+            fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
+            guard await startUntouched(fresh, in: store) else {
+                show()  // what was typed could not be saved, or another folder opened: keep it in view
+                return false
+            }
+            return true
+        } catch {
+            reportError(String(localized: "Leaf could not create the note"), error)
+            return false
+        }
+    }
+
+    /// Shows a note Leaf has just started, caret at the end. Its starting text is not saved: a file is written only
+    /// once something is typed, so a note left as it came leaves nothing behind.
+    @discardableResult
+    private func startUntouched(_ fresh: Note, in store: NoteStore) async -> Bool {
+        guard await switchTo(fresh, in: store, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+        else { return false }
+        pristineText = fresh.body
+        return true
+    }
+
+    /// Opens a note from the gallery.
+    func open(_ summary: NoteSummary) async {
+        // Opening a search hit puts the caret on the first match in the note.
+        await open(summary.url, selectingMatchOf: gallery.isSearching && !gallery.query.isEmpty ? gallery.query : nil)
+    }
+
+    func open(_ url: URL, selectingMatchOf query: String? = nil) async {
+        guard let store else { return }
+        // A note is open in one place: in its own window, it is brought forward there.
+        if let sticky = sticky(showing: url) { return sticky.show() }
+        if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            present(.editor)
+            if let query, let match = FindMatches.first(of: query, in: editor.text) { editor.select(match) }
+            return
+        }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges else { return present(.editor) }
+        do {
+            let next = try await store.open(url)
+            await switchTo(next, in: store, selection: query.flatMap { FindMatches.first(of: $0, in: next.body) })
+        } catch {
+            reportOpenError(error, url: url)
+        }
+    }
+
+    /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
+    /// when another notes folder opened meanwhile.
+    @discardableResult
+    func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
+        guard await settleEdits(), self.store === store else { return false }
+        let previous = note
+        display(next, selection: selection)
+        present(.editor)
+        guard let previous, previous.id != next.id else { return true }
+        do {
+            try await store.deleteIfBlank(previous)
+        } catch {
+            Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .private)")
+        }
+        return true
+    }
+
+    /// Saves what was typed while an await ran, right before another note takes the editor: a key pressed in that
+    /// gap went into the text being replaced and was lost with it (audit DS-11). Nothing may be awaited between this
+    /// and loading the next note. False when the text could not be saved.
+    func settleEdits() async -> Bool {
+        while !autosaver.isIdle {
+            do { try await autosaver.flush() } catch { return false }
+            await Task.yield()  // lets the finished save count itself done before the next look
+        }
+        return true
+    }
+
+    private func lastNote(in store: NoteStore) async throws -> Note {
+        let defaults = Preferences.store
+        if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {
+            // Standardize first so a stored path with ".." cannot point outside the notes folder.
+            let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
+                URL(filePath: $0).standardizedFileURL
+            }
+            if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
+                let note = try? await store.open(url), note.id == id
+            {
+                return note
+            }
+            if let url = await store.url(forNoteID: id), let note = try? await store.open(url) {
+                return note
+            }
+        }
+        return try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+    }
+
+    /// Shows `note` with `selection`, or with the caret where it was last left.
+    func display(_ note: Note, selection: NSRange? = nil) {
+        if !walkingHistory { record(note.id) }
+        self.note = note
+        pristineText = ""  // a note Leaf starts sets it again once it is shown
+        editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
+        closeOutline()
+        scheduleStats(after: .zero)
+        editor.textView.isEditable = true
+        rememberCurrentNote()
+        refreshSuggestionSources()
+    }
+
+    func saveCurrentText() async throws {
+        guard let store, var note else { return }
+        let sent = editor.text
+        note.body = sent
+        let saved = try await store.save(note)
+        if self.note?.id == saved.id {
+            self.note = saved
+            if saved.body != sent { await showMerged(saved, sent: note) }
+        }
+        rememberCurrentNote()
+        isShowingSaveError = false
+    }
+
+    /// The save merged in a change made outside Leaf: show it, keeping whatever was typed while the save ran.
+    func showMerged(_ saved: Note, sent: Note) async {
+        let merged = saved.body
+        let current = editor.text
+        guard let text = current == sent.body ? merged : TextMerge.merge(base: sent.body, ours: current, theirs: merged)
+        else {
+            // Typed into the very lines that changed outside, in the moment the save took. Taking what was sent as
+            // the base again makes the next save see the merged file as an outside change and keep it as a copy.
+            // Awaited here, inside the save, so the next save cannot run before the base is reset.
+            await store?.setBase(sent)
+            return
+        }
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
+        editor.load(text, selection: NSRange(location: caret, length: 0))
+        if text != merged { autosaver.noteChanged() }
+    }
+
+    private func handleExternalChanges(_ urls: [URL]) async {
+        if let store { spotlight.refresh(from: store) }
+        if mode == .gallery, sheetShown { await reloadGalleryForOutsideChanges() }
+        guard let store, let note else { return }
+        let path = note.url.resolvingSymlinksInPath().path
+        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
+        // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
+        // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and
+        // load it, measured against the base the save left (review RV-2).
+        if !autosaver.isIdle {
+            await flush()
+            guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
+        }
+        guard let current = self.note, current.id == note.id,
+            let reloaded = try? await store.reloadIfChanged(current), self.note?.id == reloaded.id
+        else { return }
+        if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
+            await flush()
+            return
+        }
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
+        self.note = reloaded
+        editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        await store.acceptDiskVersion(of: reloaded.id)
+    }
+
+    // MARK: New notes
+
+    /// A new note holding the text selected in another app (the New Leaf Note service). Only the text is taken, the
+    /// type the service declares: any program can call a service with a pasteboard of its own making, and a file
+    /// named there must never be read and copied into the notes on its word. A pasteboard lent by a service is only
+    /// valid during the call, so the text is copied at once.
+    func captureNewNote(from pasteboard: NSPasteboard) {
+        guard let text = pasteboard.string(forType: .string), !text.isEmpty else { return NSSound.beep() }
+        Task { await captureNewNote(copy: Self.pasteboard(holding: text)) }
+    }
+
+    /// Takes `copy` over and releases it.
+    func captureNewNote(copy: NSPasteboard) async {
+        defer { copy.releaseGlobally() }
+        guard await newNote(), editor.text == pristineText else { return }
+        editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template
+        editor.paste(from: copy)
+    }
+
+    /// Shows today's note (the Today's Note shortcut), starting it from the daily template when there is none. It is
+    /// the note titled with today's date, `2026-09-30`, so one made by hand counts too.
+    func openTodaysNote() async {
+        guard let store else { return }
+        let now = Date()
+        let title = NoteTemplate.dailyTitle(for: now)
+        if let today = await store.allSummaries().first(where: { $0.title == title }) {
+            return await open(today.url)
+        }
+        // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
+        if note != nil, NoteNaming.title(of: editor.text) == title { return present(.editor) }
+        await flush(renaming: true)
+        guard !hasUnsavedChanges, self.store === store else { return show() }
+        do {
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            fresh.body = NoteTemplate.dailyNote(template: Preferences.template(Preferences.dailyNoteTemplate), at: now)
+            guard await startUntouched(fresh, in: store) else { return show() }
+        } catch {
+            reportError(String(localized: "Leaf could not create the note"), error)
+        }
+    }
+
+    // MARK: Back and forward
+
+    private func record(_ id: UUID) {
+        guard history.indices.contains(historyIndex) ? history[historyIndex] != id : true else { return }
+        history.removeSubrange(min(historyIndex + 1, history.count)...)
+        history.append(id)
+        if history.count > 100 { history.removeFirst(history.count - 100) }
+        historyIndex = history.count - 1
+    }
+
+    var canGoBack: Bool { historyIndex > 0 }
+
+    var canGoForward: Bool { historyIndex < history.count - 1 }
+
+    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped.
+    func goInHistory(by step: Int) async {
+        guard let store else { return }
+        var index = historyIndex + step
+        while history.indices.contains(index) {
+            if let url = await store.url(forNoteID: history[index]) {
+                walkingHistory = true
+                defer { walkingHistory = false }
+                await open(url)
+                if note?.id == history[index] { historyIndex = index }
+                return
+            }
+            history.remove(at: index)
+            if index < historyIndex { historyIndex -= 1 }
+            if step > 0 { continue }
+            index -= 1
+        }
+        NSSound.beep()
+    }
+
+    // MARK: Carets and suggestions
+
+    /// The note titles and tags offered while typing `[[` or `#`, gathered from the notes on disk.
+    private func refreshSuggestionSources() {
+        guard let store else { return }
+        suggestionScan?.cancel()  // switching notes quickly must not stack scans, nor let an older one win
+        suggestionScan = Task { [weak self] in
+            let notes = await store.allSummaries()
+            guard !Task.isCancelled else { return }
+            let sources = await Task.detached {
+                (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })
+            }.value
+            guard !Task.isCancelled else { return }
+            self?.editor.noteTitles = sources.titles
+            self?.editor.knownTags = sources.tags
+        }
+    }
+
+    /// Remembers where the caret is in the current note, so reopening the note continues there.
+    func rememberCaret() {
+        guard let note, mode == .editor || !sheetShown else { return }
+        let id = note.id.uuidString
+        var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        positions.removeAll { $0["id"] as? String == id }
+        positions.insert(["id": id, "location": editor.textView.selectedRange().location], at: 0)
+        Preferences.store.set(Array(positions.prefix(200)), forKey: Preferences.caretPositions)
+    }
+
+    private func savedCaret(for id: UUID) -> NSRange? {
+        let positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
+        guard let entry = positions.first(where: { $0["id"] as? String == id.uuidString }),
+            let location = entry["location"] as? Int
+        else { return nil }
+        return NSRange(location: location, length: 0)
+    }
+
+    /// Called after every save; it writes only when something changed, because each write makes the app apply all
+    /// its appearance settings again (UserDefaults.didChangeNotification, audit CP-15).
+    func rememberCurrentNote() {
+        guard let note else { return }
+        let store = Preferences.store
+        if store.string(forKey: Preferences.lastNoteID) != note.id.uuidString {
+            store.set(note.id.uuidString, forKey: Preferences.lastNoteID)
+        }
+        if store.string(forKey: Preferences.lastNotePath) != note.url.path {
+            store.set(note.url.path, forKey: Preferences.lastNotePath)
+        }
+    }
+
+    // MARK: Pictures
+
+    /// A pasted or dropped picture: its name in the notes folder's `attachments` is claimed at once and written into
+    /// the note as a relative link, so the note and its pictures travel together. Reading, converting and writing
+    /// the picture happen off the main thread, so a large one never stalls typing (audit CP-10).
+    func storeImage(
+        _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor? = nil
+    ) -> String? {
+        let editor = editor ?? self.editor
+        guard let store else { return nil }
+        let reserved: (url: URL, relativePath: String)
+        do {
+            reserved = try Attachments.reserve(
+                preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+        } catch {
+            reportError(String(localized: "Leaf could not add the picture"), error)
+            return nil
+        }
+        Task {
+            do {
+                try await Self.write(picture, to: reserved.url)
+                editor.pictureSaved(at: reserved.relativePath)
+            } catch {
+                try? FileManager.default.removeItem(at: reserved.url)  // Leaf's own empty claim
+                reportError(String(localized: "Leaf could not add the picture"), error)
+            }
+        }
+        return reserved.relativePath
+    }
+
+    @concurrent private static func write(_ picture: PastedPicture, to url: URL) async throws {
+        try Attachments.write(try picture.data(), to: url)
+    }
+}

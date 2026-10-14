@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import MarkdownEngine
+import SwiftUI
+import os
+
+/// The tools over a note: the outline and its length, the More menu and find in the note.
+extension SheetController {
+    // MARK: Outline and length
+
+    /// Shows the note's headings under the outline button (⇧⌘O), or closes them.
+    func toggleOutline() {
+        guard !noteInfo.isOutlineOpen else { return closeOutline() }
+        present(.editor)
+        noteInfo.headings = editor.headings
+        noteInfo.isOutlineOpen = true
+        let size = outlineView.fittingSize
+        outlineView.frame = NSRect(
+            x: container.bounds.width - size.width - 8,
+            y: container.bounds.height - Look.toolbarHeight - size.height - 4,
+            width: size.width, height: size.height)
+        outlineView.autoresizingMask = [.minXMargin, .minYMargin]
+        container.addSubview(outlineView)
+        // A click anywhere else closes it; the click still goes where it was aimed.
+        outlineClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            // Only Sendable facts cross into the main-actor check; the event itself goes on untouched.
+            let location = event.locationInWindow
+            let windowNumber = event.windowNumber
+            MainActor.assumeIsolated {
+                guard let self, windowNumber == self.panel.windowNumber else { return }
+                let inOutline = self.outlineView.bounds.contains(self.outlineView.convert(location, from: nil))
+                if !inOutline, !self.isOutlineButton(at: location) { self.closeOutline() }
+            }
+            return event
+        }
+    }
+
+    func closeOutline() {
+        guard noteInfo.isOutlineOpen else { return }
+        noteInfo.isOutlineOpen = false
+        outlineView.removeFromSuperview()
+        if let outlineClickMonitor { NSEvent.removeMonitor(outlineClickMonitor) }
+        outlineClickMonitor = nil
+    }
+
+    /// The outline button toggles by itself, so its own click must not close the panel first.
+    private func isOutlineButton(at location: NSPoint) -> Bool {
+        guard let button = toolbarModel.outlineAnchor.view else { return false }
+        return button.bounds.contains(button.convert(location, from: nil))
+    }
+
+    func jump(to heading: Heading) {
+        noteInfo.jumps += 1
+        closeOutline()
+        editor.selectAtTop(NSRange(location: heading.location, length: 0))
+        panel.makeFirstResponder(editor.textView)
+    }
+
+    /// Counts words a moment after typing stops, off the main thread.
+    func scheduleStats(after delay: Duration = .milliseconds(400)) {
+        statsTask?.cancel()
+        statsTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            // The text is copied once typing pauses, not on every keystroke (audit CP-16).
+            guard !Task.isCancelled, let text = self?.editor.text else { return }
+            let stats = await Task.detached { TextStats(text) }.value
+            guard !Task.isCancelled else { return }
+            self?.noteInfo.stats = stats
+        }
+    }
+
+    // MARK: The More menu
+
+    /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
+    func toggleMoreMenu() {
+        toolbarModel.isMoreOpen ? closeMoreMenu() : openMoreMenu()
+    }
+
+    private func openMoreMenu() {
+        guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
+        closeOutline()
+        let room: CGFloat = 16  // around the menu, for its shadow
+        let view = ArrowCursorHostingView(
+            rootView: AnyView(
+                ActionMenu(items: moreMenuItems()) { [weak self] in
+                    // After the click is over: the menu's own view goes with it.
+                    DispatchQueue.main.async { self?.closeMoreMenu() }
+                }
+                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                .padding(room)))
+        // Under the strip like the outline, its right edge under the button's, inside the sheet.
+        let size = view.fittingSize
+        let anchor = button.convert(button.bounds, to: container)
+        let x = min(max(4 - room, anchor.maxX + room - size.width), container.bounds.width - size.width + room - 4)
+        let top = container.bounds.height - Look.toolbarHeight - 4
+        view.frame = NSRect(x: x, y: top + room - size.height, width: size.width, height: size.height)
+        view.autoresizingMask = [.minXMargin, .minYMargin]
+        container.addSubview(view)
+        moreMenu = view
+        moreMenuAnchor.view = view
+        toolbarModel.isMoreOpen = true
+        moreMenuEvents.start(escape: true) { [weak self] event in
+            guard let self else { return true }
+            return MenuEvents.dropdownDecision(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
+                self.closeMoreMenu()
+            }
+        }
+    }
+
+    func closeMoreMenu() {
+        guard toolbarModel.isMoreOpen else { return }
+        moreMenuEvents.stop()
+        moreMenu?.removeFromSuperview()
+        moreMenu = nil
+        toolbarModel.isMoreOpen = false
+    }
+
+    /// What the note's menus hold, in words: the archive (while it is on), its own window, a formatted copy, export,
+    /// the ways of showing it, and the trash.
+    private func moreMenuItems() -> [ActionMenu.Item] {
+        var items: [ActionMenu.Item] = []
+        if Preferences.isOn(Preferences.archiveEnabled) {
+            items.append(
+                .init(title: "note-menu.archive", systemImage: "archivebox") { [weak self] in
+                    Task { await self?.archiveNote() }
+                })
+        }
+        let focus = Preferences.store.bool(forKey: Preferences.focusMode)
+        let typewriter = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        items += [
+            .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
+                Task { await self?.openCurrentNoteInWindow() }
+            },
+            .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in self?.copyAsRichText() },
+            .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
+                DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
+            },
+            .init(
+                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", separated: true,
+                checked: editor.showsMarkdownSource
+            ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
+            // Settings, like View → Focus Mode: Settings show them too, and they last.
+            .init(title: "Focus Mode", systemImage: "scope", checked: focus) {
+                Preferences.store.set(!focus, forKey: Preferences.focusMode)
+            },
+            .init(
+                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward", checked: typewriter
+            ) {
+                Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
+            },
+            .init(title: "Delete", systemImage: "trash", destructive: true, separated: true) { [weak self] in
+                Task { await self?.trashNote() }
+            },
+        ]
+        return items
+    }
+
+    // MARK: Find in the note
+
+    /// Shows the find field above the note (⌘F), or closes it if it is already showing.
+    func toggleFind() {
+        if mode == .gallery, sheetShown {
+            gallery.toggleSearch()
+            if gallery.isSearching { focusGallerySearch() }
+            return
+        }
+        guard !find.isVisible else { return closeFind() }
+        present(.editor)
+        find.isVisible = true
+        showFindBar()
+        runFind(find.query)
+        // The fields exist once SwiftUI has built the bar, so it takes the keyboard on the next pass.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            panel.makeFirstResponder(findBar)
+            find.focusRequest += 1
+        }
+    }
+
+    /// Puts the find bar under the toolbar, on the right. Constraints let it grow with the replace row.
+    private func showFindBar() {
+        guard findBar.superview == nil else { return }
+        findBar.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(findBar)
+        NSLayoutConstraint.activate([
+            findBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -8),
+            findBar.topAnchor.constraint(equalTo: container.topAnchor, constant: Look.toolbarHeight + 4),
+        ])
+    }
+
+    /// Moves to the next (`1`) or previous (`-1`) match.
+    func stepFind(_ step: Int) {
+        guard find.isVisible else { return toggleFind() }
+        editor.goToMatch(step: step)
+        (find.current, find.total) = editor.findProgress
+    }
+
+    func runFind(_ query: String) {
+        editor.find(query, isRegularExpression: find.isRegularExpression)
+        find.isBroken = editor.findPatternIsBroken
+        (find.current, find.total) = editor.findProgress
+    }
+
+    func closeFind(returningFocus: Bool = true) {
+        guard find.isVisible else { return }
+        find.isVisible = false
+        findBar.removeFromSuperview()
+        editor.clearFind()
+        if returningFocus { panel.makeFirstResponder(editor.textView) }
+    }
+}

@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import MarkdownEngine
+import SwiftUI
+import os
+
+/// Notes in their own windows beside the sheet.
+extension SheetController {
+    func sticky(showing url: URL) -> StickyNoteWindow? {
+        let path = url.resolvingSymlinksInPath().path
+        return stickies.first { $0.note.url.resolvingSymlinksInPath().path == path }
+    }
+
+    /// Saves and closes the window of a note before the gallery moves it. False when its text could not be saved:
+    /// then the note stays where it is.
+    func closeSticky(showing url: URL) async -> Bool {
+        guard let sticky = sticky(showing: url) else { return true }
+        await sticky.flush()
+        guard sticky.isIdle else { return false }
+        sticky.close()
+        return true
+    }
+
+    /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
+    /// one. A note with nothing in it stays: a new note would delete its empty file from under the window.
+    func openCurrentNoteInWindow() async {
+        guard let current = note, !editor.text.allSatisfy(\.isWhitespace) else { return NSSound.beep() }
+        await flush(renaming: true)
+        guard autosaver.isIdle, let store, note?.id == current.id else { return }
+        let url = await store.current(note ?? current).url
+        guard await newNote() else { return }
+        await openInWindow(url, frame: nil)
+    }
+
+    /// The gallery's Open as Sticky Note. The note in the sheet leaves it first, as with the menu command.
+    func openInWindow(_ summary: NoteSummary) async {
+        if let sticky = sticky(showing: summary.url) { return sticky.show() }
+        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+            let wasGallery = mode == .gallery
+            await openCurrentNoteInWindow()
+            if wasGallery { await toggleGallery() }
+            return
+        }
+        await openInWindow(summary.url, frame: nil)
+    }
+
+    func openInWindow(_ url: URL, frame: NSRect?) async {
+        guard let store else { return }
+        do {
+            let opened = try await store.open(url)
+            guard self.store === store, note?.id != opened.id, !stickies.contains(where: { $0.note.id == opened.id })
+            else { return }
+            let sticky = StickyNoteWindow(note: opened, store: store, frame: frame)
+            sticky.onClosed = { [weak self] closed in
+                self?.stickies.removeAll { $0 === closed }
+                self?.rememberStickies()
+            }
+            sticky.onChange = { [weak self] in self?.rememberStickies() }
+            sticky.onError = { [weak self] error in self?.reportSaveError(error) }
+            sticky.onOpenInSheet = { [weak self] sticky in Task { await self?.moveToSheet(sticky) } }
+            sticky.editor.openLink = { [weak self] action in self?.follow(action) }
+            sticky.editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
+            sticky.editor.storeImage = { [weak self, weak sticky] picture, name, fileExtension in
+                guard let sticky else { return nil }
+                return self?.storeImage(picture, preferredName: name, fileExtension: fileExtension, into: sticky.editor)
+            }
+            stickies.append(sticky)
+            applyAppearance(to: sticky)
+            sticky.show()
+            rememberStickies()
+        } catch {
+            reportOpenError(error, url: url)
+        }
+    }
+
+    /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note.
+    private func moveToSheet(_ sticky: StickyNoteWindow) async {
+        await sticky.flush()
+        guard sticky.isIdle else { return }
+        let url = sticky.note.url
+        sticky.close()
+        stickies.removeAll { $0 === sticky }
+        await open(url)
+    }
+
+    func applyAppearance(to sticky: StickyNoteWindow) {
+        sticky.apply(
+            style: Preferences.editorStyle, sharingType: panel.sharingType,
+            spellChecking: Preferences.isOn(Preferences.spellChecking),
+            shortcodes: Preferences.isOn(Preferences.emojiShortcodes))
+    }
+
+    /// Which notes are in windows, and where, so they come back at the next launch.
+    private func rememberStickies() {
+        let entries = stickies.map { ["id": $0.note.id.uuidString, "frame": NSStringFromRect($0.panel.frame)] }
+        Preferences.store.set(entries, forKey: Preferences.stickyNotes)
+    }
+
+    /// The windows open at the last quit, each on its note, where it was; a note gone since is skipped.
+    func restoreStickies() async {
+        guard let store, stickies.isEmpty else { return }
+        let entries = Preferences.store.array(forKey: Preferences.stickyNotes) as? [[String: String]] ?? []
+        for entry in entries {
+            guard let id = entry["id"].flatMap(UUID.init(uuidString:)), note?.id != id,
+                let url = await store.url(forNoteID: id)
+            else { continue }
+            let frame = entry["frame"].map(NSRectFromString)
+            let visible =
+                frame.map { frame in NSScreen.screens.contains { $0.visibleFrame.intersects(frame) } } ?? false
+            await openInWindow(url, frame: visible ? frame : nil)
+        }
+        rememberStickies()
+    }
+
+    /// Everything typed, in the sheet and in every window, saved: for quitting and for sleep.
+    func flushEverything(renaming: Bool) async {
+        await flush(renaming: renaming)
+        for sticky in stickies { await sticky.flush() }
+    }
+
+    var hasUnsavedChangesAnywhere: Bool { hasUnsavedChanges || stickies.contains { $0.hasUnsavedChanges } }
+}

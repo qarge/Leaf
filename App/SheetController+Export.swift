@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import Editor
+import LeafCore
+import MarkdownEngine
+import SwiftUI
+import os
+
+/// Exporting a note and copying it with formatting.
+extension SheetController {
+    /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points. Without a format
+    /// (Export… in the More menu) the save panel asks for one too.
+    func exportNote(as format: ExportFormat?) {
+        let body = editor.text
+        let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
+        let save = NSSavePanel()
+        // The note's own naming rules give a file name safe on every disk; only the extension differs.
+        let name = NoteNaming.fileName(
+            title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
+        let chooser = format == nil ? ExportFormatChooser(panel: save) : nil
+        save.accessoryView = chooser
+        save.nameFieldStringValue =
+            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension)"
+        save.canCreateDirectories = true
+        save.message = String(localized: "Where to save the note")
+        NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
+        guard save.runModal() == .OK, let url = save.url else { return }
+        do {
+            let data = try Export.data(
+                format ?? chooser?.format ?? .markdown, body: body, title: title, baseURL: store?.folder)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            reportExportError(error)
+        }
+    }
+
+    /// Edit → Copy as Rich Text: the note formatted, with the Markdown as the plain-text fallback.
+    func copyAsRichText() {
+        let body = editor.text
+        do {
+            try Export.copyAsRichText(
+                body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"),
+                baseURL: store?.folder)
+        } catch {
+            reportExportError(error)
+        }
+    }
+
+    private func reportExportError(_ error: any Error) {
+        Log.app.error("Export failed: \(error.localizedDescription, privacy: .private)")
+        let alert = NSAlert()
+        alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not export the note")
+        alert.informativeText = error.localizedDescription
+        alert.beginSheetModal(for: panel)
+    }
+}
+
+/// The format menu Export… puts in the save panel, as Save As has in other Mac apps: a new choice changes the name's
+/// extension.
+private final class ExportFormatChooser: NSStackView {
+    private(set) var format = ExportFormat.markdown
+    private let formats = NSPopUpButton()
+    private weak var panel: NSSavePanel?
+
+    init(panel: NSSavePanel) {
+        self.panel = panel
+        super.init(frame: .zero)
+        for format in ExportFormat.allCases {
+            let title =
+                switch format {
+                case .markdown: String(localized: "Markdown File")
+                case .html: String(localized: "Web Page (HTML)")
+                case .pdf: String(localized: "PDF Document")
+                case .richText: String(localized: "Rich Text (RTF)")
+                }
+            formats.addItem(withTitle: title)
+        }
+        formats.target = self
+        formats.action = #selector(choose)
+        addView(NSTextField(labelWithString: String(localized: "Format:")), in: .center)
+        addView(formats, in: .center)
+        edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+    }
+
+    required init(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func choose() {
+        format = ExportFormat.allCases[formats.indexOfSelectedItem]
+        guard let panel else { return }
+        let name = (panel.nameFieldStringValue as NSString).deletingPathExtension
+        panel.nameFieldStringValue = "\(name).\(format.fileExtension)"
+    }
+}

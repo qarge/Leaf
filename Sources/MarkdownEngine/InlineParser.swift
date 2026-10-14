@@ -22,7 +22,20 @@ enum InlineParser {
         let start: Int
         let isImage: Bool
         let delimiterBottom: Int
-        var isActive = true
+    }
+
+    /// The last search for a title's closing character, per character. Each search runs to the line's end, so one
+    /// that starts inside a stretch already searched has the same answer; without this, a line of `[a](x (` took time
+    /// quadratic in its length (audit PERF-1).
+    private struct TitleSearches {
+        private var last: [UInt16: (from: Int, close: Int?)] = [:]
+
+        mutating func close(_ closing: UInt16, in c: [UInt16], from start: Int, end: Int) -> Int? {
+            if let (from, close) = last[closing], from <= start, start <= (close ?? end) { return close }
+            let close = (start..<end).first { c[$0] == closing && c[$0 - 1] != ascii("\\") }
+            last[closing] = (start, close)
+            return close
+        }
     }
 
     /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
@@ -51,6 +64,13 @@ enum InlineParser {
         var spans: [Span] = []
         var delimiters: [Delimiter] = []
         var brackets: [Bracket] = []
+        // Brackets below this index cannot open a link: a link closed after them, and links cannot contain links.
+        var inactiveBelow = 0
+        func push(_ bracket: Bracket) {
+            inactiveBelow = min(inactiveBelow, brackets.count)
+            brackets.append(bracket)
+        }
+        var titles = TitleSearches()
         let end = range.upperBound
         var i = range.lowerBound
 
@@ -102,7 +122,7 @@ enum InlineParser {
                 i += run
 
             case ascii("!") where i + 1 < end && c[i + 1] == ascii("["):
-                brackets.append(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
                 i += 2
 
             case ascii("[") where i + 1 < end && c[i + 1] == ascii("["):
@@ -113,12 +133,12 @@ enum InlineParser {
                     spans.append(Span(.syntax, NSRange(location: close, length: 2)))
                     i = close + 2
                 } else {
-                    brackets.append(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                    push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
                     i += 1
                 }
 
             case ascii("["):
-                brackets.append(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
                 i += 1
 
             case ascii("#"):
@@ -131,8 +151,8 @@ enum InlineParser {
                 }
 
             case ascii("]"):
-                guard let opener = brackets.popLast(), opener.isActive,
-                    let destination = inlineDestination(c, from: i + 1, end: end)
+                guard let opener = brackets.popLast(), opener.isImage || brackets.count >= inactiveBelow,
+                    let destination = inlineDestination(c, from: i + 1, end: end, titles: &titles)
                 else {
                     i += 1
                     continue
@@ -151,9 +171,7 @@ enum InlineParser {
                 if let size { spans.append(Span(.syntax, NSRange(location: size.start, length: i - size.start))) }
                 spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
                 processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
-                if !opener.isImage {  // links cannot contain links
-                    for index in brackets.indices where !brackets[index].isImage { brackets[index].isActive = false }
-                }
+                if !opener.isImage { inactiveBelow = brackets.count }
                 i = destination.end
 
             case ascii("h"), ascii("w"):
@@ -203,65 +221,58 @@ enum InlineParser {
 
     private static func processEmphasis(_ delimiters: inout [Delimiter], bottom: Int, into spans: inout [Span]) {
         // Per closer kind, the run where a previous opener search failed: searching below it again is pointless,
-        // which keeps pathological lines linear. Keyed by text position, because indices shift on removal.
+        // which keeps pathological lines linear. Keyed by text position.
         var openersBottom: [Int: Int] = [:]
-        var current = bottom
-        while current < delimiters.count {
-            let closer = delimiters[current]
+        // The runs left of the closer that may still open, in order. A match pops the runs above its opener, so no run
+        // is removed from the middle of an array: shifting the rest made long lines quadratic (audit PERF-1).
+        var openers: [Delimiter] = []
+        let bottom = min(bottom, delimiters.count)
+        for var closer in delimiters[bottom...] {
             guard closer.canClose else {
-                current += 1
+                openers.append(closer)
                 continue
             }
             let key = Int(closer.character) * 8 + (closer.canOpen ? 4 : 0) + closer.originalCount % 3
-            var openerIndex: Int?
-            var candidate = current - 1
-            while candidate >= bottom, delimiters[candidate].originalStart >= openersBottom[key, default: 0] {
-                let opener = delimiters[candidate]
-                if opener.character == closer.character, opener.canOpen, matches(opener, closer) {
-                    openerIndex = candidate
+            while closer.count > 0 {
+                var found: Int?
+                var candidate = openers.count - 1
+                while candidate >= 0, openers[candidate].originalStart >= openersBottom[key, default: 0] {
+                    let opener = openers[candidate]
+                    if opener.character == closer.character, opener.canOpen, matches(opener, closer) {
+                        found = candidate
+                        break
+                    }
+                    candidate -= 1
+                }
+                guard let found else {
+                    openersBottom[key] = closer.originalStart
+                    if closer.canOpen { openers.append(closer) }
                     break
                 }
-                candidate -= 1
-            }
 
-            guard let found = openerIndex else {
-                openersBottom[key] = closer.originalStart
-                if closer.canOpen {
-                    current += 1
-                } else {
-                    delimiters.remove(at: current)
+                let isEmphasisCharacter = closer.character == ascii("*") || closer.character == ascii("_")
+                let used = isEmphasisCharacter && (openers[found].count < 2 || closer.count < 2) ? 1 : 2
+                let kind: SpanKind
+                switch closer.character {
+                case ascii("~"): kind = .strikethrough
+                case ascii("="): kind = .highlight
+                default: kind = used == 2 ? .strong : .emphasis
                 }
-                continue
-            }
+                let openerMarker = openers[found].start + openers[found].count - used
+                let closerMarker = closer.start
+                spans.append(Span(.syntax, NSRange(location: openerMarker, length: used)))
+                spans.append(
+                    Span(kind, NSRange(location: openerMarker + used, length: closerMarker - openerMarker - used)))
+                spans.append(Span(.syntax, NSRange(location: closerMarker, length: used)))
 
-            let isEmphasisCharacter = closer.character == ascii("*") || closer.character == ascii("_")
-            let used = isEmphasisCharacter && (delimiters[found].count < 2 || closer.count < 2) ? 1 : 2
-            let kind: SpanKind
-            switch closer.character {
-            case ascii("~"): kind = .strikethrough
-            case ascii("="): kind = .highlight
-            default: kind = used == 2 ? .strong : .emphasis
-            }
-            let openerMarker = delimiters[found].start + delimiters[found].count - used
-            let closerMarker = delimiters[current].start
-            spans.append(Span(.syntax, NSRange(location: openerMarker, length: used)))
-            spans.append(Span(kind, NSRange(location: openerMarker + used, length: closerMarker - openerMarker - used)))
-            spans.append(Span(.syntax, NSRange(location: closerMarker, length: used)))
-
-            delimiters[found].count -= used
-            delimiters[current].count -= used
-            delimiters[current].start += used
-            delimiters.removeSubrange((found + 1)..<current)
-            current = found + 1
-            if delimiters[found].count == 0 {
-                delimiters.remove(at: found)
-                current -= 1
-            }
-            if delimiters[current].count == 0 {
-                delimiters.remove(at: current)
+                openers[found].count -= used
+                closer.count -= used
+                closer.start += used
+                openers.removeSubrange((found + 1)...)
+                if openers[found].count == 0 { openers.removeLast() }
             }
         }
-        delimiters.removeSubrange(min(bottom, delimiters.count)...)
+        delimiters.removeSubrange(bottom...)
     }
 
     private static func matches(_ opener: Delimiter, _ closer: Delimiter) -> Bool {
@@ -315,8 +326,12 @@ enum InlineParser {
         return nil
     }
 
-    /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`.
-    private static func inlineDestination(_ c: [UInt16], from start: Int, end: Int) -> (url: String, end: Int)? {
+    /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`. Parentheses in a
+    /// destination nest at most 32 deep, as CommonMark allows and cmark does: each `](` scanned past every later one
+    /// to the line's end (audit PERF-1).
+    private static func inlineDestination(
+        _ c: [UInt16], from start: Int, end: Int, titles: inout TitleSearches
+    ) -> (url: String, end: Int)? {
         guard start < end, c[start] == ascii("(") else { return nil }
         var i = skipSpaces(c, from: start + 1, end: end)
         let urlStart: Int
@@ -336,7 +351,10 @@ enum InlineParser {
                     i += 2
                     continue
                 }
-                if c[i] == ascii("(") { depth += 1 }
+                if c[i] == ascii("(") {
+                    depth += 1
+                    if depth > 32 { return nil }
+                }
                 if c[i] == ascii(")") {
                     if depth == 0 { break }
                     depth -= 1
@@ -349,9 +367,7 @@ enum InlineParser {
         i = afterURL
         if i < end, afterURL > urlEnd, c[i] == ascii("\"") || c[i] == ascii("'") || c[i] == ascii("(") {
             let closing = c[i] == ascii("(") ? ascii(")") : c[i]
-            guard let close = ((i + 1)..<end).first(where: { c[$0] == closing && c[$0 - 1] != ascii("\\") }) else {
-                return nil
-            }
+            guard let close = titles.close(closing, in: c, from: i + 1, end: end) else { return nil }
             i = skipSpaces(c, from: close + 1, end: end)
         }
         guard i < end, c[i] == ascii(")") else { return nil }
@@ -391,7 +407,9 @@ enum InlineParser {
         }
         var end = start + prefix.count
         while end < range.upperBound, c[end] > 0x20, c[end] != ascii("<") { end += 1 }
-        // Trailing punctuation and unbalanced closing parentheses are not part of the URL.
+        // Trailing punctuation and unbalanced closing parentheses are not part of the URL. The parentheses are counted
+        // once: counted again for each one trimmed, a URL ending in many took quadratic time (audit PERF-1).
+        var unbalanced = c[start..<end].reduce(0) { $0 + ($1 == ascii(")") ? 1 : $1 == ascii("(") ? -1 : 0) }
         while end > start + prefix.count {
             let last = c[end - 1]
             if [
@@ -399,10 +417,9 @@ enum InlineParser {
                 ascii("'"), ascii("\""), ascii(";"),
             ].contains(last) {
                 end -= 1
-            } else if last == ascii(")"),
-                c[start..<end].filter({ $0 == ascii(")") }).count > c[start..<end].filter({ $0 == ascii("(") }).count
-            {
+            } else if last == ascii(")"), unbalanced > 0 {
                 end -= 1
+                unbalanced -= 1
             } else {
                 break
             }

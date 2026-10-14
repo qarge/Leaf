@@ -51,4 +51,34 @@ import Testing
         #expect(p95 < .milliseconds(10))
         #expect(fence < .seconds(2))
     }
+
+    /// Generated or hostile lines must parse in time linear in their length (audit PERF-1): a line is parsed again on
+    /// each keystroke in it. Compared with a line a quarter as long, a linear parse takes about 4 times as long and a
+    /// quadratic one 16 times, whatever the machine; the release times are printed.
+    @Test(arguments: [
+        "[a](", "![a](", "[a](x[", "[a](x (", "[a](x \"\\\"", "[[a](b)", "*a", "**a", "*a**", "_a ", "==a", "~~a",
+        "[[a", "`a", "<ab:",
+    ])
+    func pathologicalLine(_ unit: String) {
+        func line(_ length: Int) -> String { String(repeating: unit, count: length / unit.utf16.count) }
+        assertLinear(unit.debugDescription) { line($0) }
+        assertLinear(unit.debugDescription + " + )") { line($0) + ")" }
+    }
+
+    @Test func urlEndingInManyParentheses() {
+        assertLinear("http://a + ))))") { "http://a" + String(repeating: ")", count: $0) }
+    }
+
+    private func assertLinear(_ name: String, _ line: (Int) -> String) {
+        func fastest(_ length: Int) -> Duration {
+            let units = Array(line(length).utf16)
+            return (0..<3).map { _ in
+                ContinuousClock().measure { _ = InlineParser.parse(units, range: 0..<units.count) }
+            }.min()!
+        }
+        let short = fastest(8_000)
+        let long = fastest(32_000)
+        print("MarkdownEngine, 32,000 × \(name): \(long), \(long / short) times 8,000")
+        #expect(long < .milliseconds(20) || long / short < 8, "\(name): \(long), \(long / short) times 8,000")
+    }
 }

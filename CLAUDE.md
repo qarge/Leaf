@@ -68,7 +68,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](do
   - `LeafCrashWriter` — helper executable used only by the crash tests.
   - `MarkdownEngine` — own incremental parser (`MarkdownDocument`), Foundation only. The supported dialect and deviations are listed in `docs/ARCHITECTURE.md#markdown-dialect-markdownengine`. Any change must keep the randomized incremental-vs-fresh equivalence test passing.
   - `Editor` — `MarkdownEditor`: a live-preview NSTextView on TextKit 2 (AppKit, default MainActor isolation). It mirrors storage edits into `MarkdownDocument` and styles for display only. See `docs/ARCHITECTURE.md#live-preview-editor-editor`.
-- `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings.
+- `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings. `SheetController` is split by part into `App/SheetController+….swift` extensions; their stored properties live in the class body in `SheetController.swift`, and a member another part uses is internal, the rest private.
 - Minimum macOS is 15. Swift 6 language mode with strict concurrency.
 
 Storage invariants (see ADR-0005). Never weaken them:

@@ -315,6 +315,7 @@ Entries left in the journal are replayed:
 
 ## The sheet window
 
+- `SheetController` drives the sheet. `SheetController.swift` holds the window, its presentation and all the stored state; the rest is in extensions by part: `+Notes` (open, switch, save, merge, new notes, back and forward), `+NoteTools` (outline, More menu, find), `+Gallery` (pins, labels, notebooks, archive, trash, backups), `+Links`, `+Stickies`, `+Export` and `+Alerts`.
 - `SheetPanel` is a non-activating `NSPanel` with level `.floating` and `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`. It is created once at launch and hidden with `orderOut`, never closed, so showing it only takes `orderFrontRegardless` + `makeKey`.
 - **No traffic lights.** The close, minimize and zoom buttons are hidden: Esc, a click outside or the shortcut hide the sheet, and the maximize shortcut resizes it.
 - **Maximize** (View → Maximize the Sheet, ⌃⌘F by default; a global ⌃⌥M until 2026-10-02) sets the panel to the screen's `visibleFrame`, which is the working area, not full screen. Pressing it again restores the frame the sheet had before.

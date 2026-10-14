@@ -63,7 +63,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] VoiceOver reads shortcut keys by name, not by symbol (A11Y-4)
 - [x] The code block's Copy button reachable by keyboard and VoiceOver (A11Y-5)
 - [x] One link policy for the editor and the export: both read a link's scheme the same way and agree on the safe ones
-- [ ] Split the sheet controller into smaller parts: window, note session, gallery actions, export and alerts
+- [x] Split the sheet controller into smaller parts: window, note session, gallery actions, export and alerts
 - [ ] Self-contained exports: pictures inside HTML and rich text, not only in PDF
 - [ ] App Sandbox with a security-scoped bookmark for the notes folder, before a Developer ID release
 - [x] Remove the Claude session links from the Git history (LIC-2): done on 2026-09-26, see [docs/maintenance/strip-session-links.md](docs/maintenance/strip-session-links.md)

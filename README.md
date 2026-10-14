@@ -114,7 +114,7 @@ scripts/run.sh
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
 - **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.
-- **Settings** (shortcuts, appearance, text, notes folder, launch at login, Dock icon) open inside the sheet: the gear in the gallery, or *Settings…* in the menu bar icon's menu.
+- **Settings** (shortcuts, appearance, text, notes folder, launch at login, Dock icon) open inside the sheet: choose *Settings…* in the menu bar icon's menu, or press **⌘,**.
 - **Notes** are saved as Markdown files in `~/Documents/Leaf` unless you choose another folder.
 
 Other ways to run it:

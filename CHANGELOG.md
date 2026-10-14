@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Every note command is a click away, not only a shortcut. The strip over a note has New Note, Find and a More menu: Archive, Sticky Note, Copy with Formatting, Export…, Markdown Source, Focus Mode, Typewriter Mode (with a check while on) and Delete. Format (Bold to Insert Table) tops the right-click menu in a note, and the gallery has a New Note button. Export… asks for the format in the save panel.
-- A search button in the gallery's strip, beside Settings.
+- A search button in the gallery's strip, beside New Note.
+- ⇧Return in a table puts an empty line under the row you are in, splitting the table there; the rows under it become plain text. At the start of a row the line goes above it, and from the table's first row (or its very start) the whole table moves down a line.
 - The archive can be switched off (Settings → Storage → Archive). Its place in the gallery, Archive in the menus and ⌘E go with it. Switching it off with notes in the archive asks whether they go back to All Notes or stay in the archive folder, out of sight until it is on again.
 - A notebook can have its own icon: its pencil in the places menu shows 28 to choose from under the name.
 - An icon that changes into another is redrawn like ink: the old one fades away as the new one comes up through it, in the same place and at the same size, quickly. This is the layout button, the sort order, the filter, the place in view, a notebook's icon picked under its name, and the dropdowns in Settings.
@@ -26,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- Restore All and Empty Trash left the gallery's strip: the Trash row of the places menu has a … button, which shows Restore and Empty under it. Both still ask first.
+- The gallery has no Settings button: Settings open from the menu bar (the leaf's menu, or ⌘,). New Note sits at the far right of the strip, Search just left of it. Settings… in the menus has a new icon, a hex nut.
+- A note's colour label and pin stand together: before the title in the top left corner of a tile, and at the left of a row, centred on its height. A tile's date (and a trash stack's) starts at the left like the text above it.
 - The sheet is at least 490 points wide, so the gallery's buttons and the place's name keep their size however narrow the sheet is; the gallery's search field stands under them when they leave it no room.
 - Switching places in the gallery is one quick step: the place's name and icon change in the strip as the last place's notes fade out and the new ones rise into view. The gallery's menus and the dropdowns in Settings slide a few points into place as they open and fade as they close, and a notebook's icons unfold under its name field instead of popping in.
 - Pictures go with the last note that links to them: deleting a note forever (or emptying the trash) moves the pictures no other note names to the macOS Trash, from where they can still come back. Leaf checks every note, in the trash and the archive too, before it lets one go, and keeps them all when a note cannot be read or is not downloaded from iCloud yet ([ADR-0015](docs/adr/0015-attachments.md)).

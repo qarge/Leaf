@@ -619,8 +619,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
         }
         menu.addItem(.separator())
-        add(String(localized: "Settings…"), "gearshape", #selector(showSettings), key: ",", to: menu).identifier =
-            NSUserInterfaceItemIdentifier("settings")
+        let settings = add(String(localized: "Settings…"), nil, #selector(showSettings), key: ",", to: menu)
+        settings.identifier = NSUserInterfaceItemIdentifier("settings")
+        settings.image = .settingsNut
         add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
             .target = nil
         for entry in menu.items where !entry.isSeparatorItem { entry.showImageInTitle() }
@@ -632,7 +633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// nil for commands the text view answers through the responder chain.
     @discardableResult
     private func add(
-        _ title: String, _ symbol: String, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
+        _ title: String, _ symbol: String?, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
         viaResponder: Bool = false
     ) -> NSMenuItem {
         let item = add(title, symbol, action, key: "", to: menu)
@@ -641,14 +642,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return item
     }
 
-    /// A menu item with an SF Symbol and a fixed key equivalent (or none), aimed at the app delegate.
+    /// A menu item with an SF Symbol (nil for an image of Leaf's own, set after) and a fixed key equivalent (or none),
+    /// aimed at the app delegate.
     @discardableResult
-    private func add(_ title: String, _ symbol: String, _ action: Selector?, key: String, to menu: NSMenu)
+    private func add(_ title: String, _ symbol: String?, _ action: Selector?, key: String, to menu: NSMenu)
         -> NSMenuItem
     {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
         item.target = self
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         return item
     }
 
@@ -684,7 +686,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
-        add(String(localized: "Settings…"), "gearshape", #selector(showSettings), .sheetSettings, to: appMenu)
+        add(String(localized: "Settings…"), nil, #selector(showSettings), .sheetSettings, to: appMenu).image =
+            .settingsNut
         add(String(localized: "Hide the Sheet"), "eye.slash", #selector(hideSheet), .sheetHide, to: appMenu)
         appMenu.addItem(.separator())
         add(String(localized: "Quit Leaf"), "power", #selector(quitOrHideSheet), key: "q", to: appMenu)
@@ -791,6 +794,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return mainMenu
     }
+}
+
+extension NSImage {
+    /// Settings' icon: a hex nut, a regular hexagon with rounded corners round a circle, in strokes as thick as an SF
+    /// Symbol's at the menu's size (the owner's request of 2026-10-14, for a plainer mark than the gear). A template,
+    /// so menus tint it.
+    fileprivate static let settingsNut: NSImage = {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let center = NSPoint(x: rect.midX, y: rect.midY)
+            // A corner at the top and at the bottom, the flat sides upright.
+            let corners = (0..<6).map { index in
+                let angle = CGFloat(index) * .pi / 3 + .pi / 2
+                return NSPoint(x: center.x + 7 * cos(angle), y: center.y + 7 * sin(angle))
+            }
+            let nut = NSBezierPath()
+            nut.move(to: NSPoint(x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2))
+            for index in 1...6 { nut.appendArc(from: corners[index % 6], to: corners[(index + 1) % 6], radius: 1.8) }
+            nut.close()
+            nut.append(NSBezierPath(ovalIn: NSRect(x: center.x - 2.7, y: center.y - 2.7, width: 5.4, height: 5.4)))
+            nut.lineWidth = 1.2
+            NSColor.black.setStroke()
+            nut.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 }
 
 extension NSMenuItem {

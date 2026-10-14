@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+
+/// How a link's scheme is read and which schemes are safe. The editor's ⌘-click (`LinkPolicy`) and the HTML export
+/// follow the same rule, so they never disagree about a link (audit SEC-1, ED-2).
+public enum LinkScheme {
+    /// Schemes safe anywhere: the editor opens them without asking and an export keeps them.
+    public static let safe: Set<String> = ["http", "https", "mailto"]
+
+    /// The scheme as written, lowercased: a letter, then letters, digits, `+`, `-` or `.`, up to the first colon.
+    /// `nil` when there is none: a relative path, an anchor, `a/b:c`.
+    public static func of(_ text: String) -> String? {
+        guard let colon = text.firstIndex(of: ":") else { return nil }
+        let candidate = text[..<colon]
+        guard let first = candidate.first, first.isASCII, first.isLetter,
+            candidate.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) })
+        else { return nil }
+        return candidate.lowercased()
+    }
+}

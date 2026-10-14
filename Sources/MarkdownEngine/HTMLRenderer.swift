@@ -276,25 +276,21 @@ enum HTML {
         return String(out)
     }
 
-    /// Schemes an exported link or picture may use. Anything else — `javascript:`, `data:`, `vbscript:` — would
-    /// run in the browser that opens the page, so it becomes a dead link (audit ED-2).
-    private static let allowedSchemes: Set<String> = ["http", "https", "mailto", "file", "ftp"]
+    /// Schemes an exported link or picture may use: the safe ones, files and FTP. Anything else — `javascript:`,
+    /// `data:`, `vbscript:` — would run in the browser that opens the page, so it becomes a dead link (audit ED-2).
+    private static let allowedSchemes = LinkScheme.safe.union(["file", "ftp"])
 
-    private static func isWeb(_ source: String) -> Bool {
-        guard let scheme = URL(string: source)?.scheme?.lowercased() else { return false }
-        return scheme != "file"
+    /// The scheme a browser reads: it ignores whitespace and control characters inside one ("java\tscript:").
+    private static func scheme(of destination: String) -> String? {
+        let squeezed = destination.unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }
+        return LinkScheme.of(String(String.UnicodeScalarView(squeezed)))
     }
 
+    private static func isWeb(_ source: String) -> Bool { scheme(of: source).map { $0 != "file" } ?? false }
+
+    /// Whether a destination may stay in the page; one without a scheme is a relative path and stays.
     static func isAllowed(_ destination: String) -> Bool {
-        // Browsers ignore whitespace and control characters inside a scheme ("java\tscript:"), so the check does too.
-        let squeezed = destination.unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }
-        let text = String(String.UnicodeScalarView(squeezed))
-        guard let colon = text.firstIndex(of: ":") else { return true }  // no scheme: a relative path
-        let scheme = text[..<colon]
-        guard let first = scheme.first, first.isASCII, first.isLetter,
-            scheme.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) })
-        else { return true }  // "a/b:c" and the like: the colon is not a scheme's
-        return allowedSchemes.contains(scheme.lowercased())
+        scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 
     /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.

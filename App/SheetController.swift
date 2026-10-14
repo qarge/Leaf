@@ -151,6 +151,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     var isShowingSaveError = false
     /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).
     var waitingAlerts: [NSAlert] = []
+    /// The last other app that became active: the one the user was in before Leaf, which gets the keyboard back.
+    private var lastOtherApp = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")
     lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.saveCurrentText() }
@@ -306,6 +308,14 @@ final class SheetController: NSObject, NSWindowDelegate {
         }
         editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                if let app, app != .current { self?.lastOtherApp = app }
+            }
+        }
     }
 
     /// Shows a file or a folder in Finder; opening another app takes the user there, so the sheet steps aside.
@@ -706,9 +716,14 @@ final class SheetController: NSObject, NSWindowDelegate {
             NSEvent.removeMonitor(outsideClickMonitor)
             self.outsideClickMonitor = nil
         }
-        // The emoji viewer activates Leaf; give the keyboard back to the previous app unless another window is open.
+        // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
+        // another window is open. Hiding Leaf for that hid the notes' own windows too.
         if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-            NSApp.hide(nil)
+            if let lastOtherApp, !lastOtherApp.isTerminated {
+                lastOtherApp.activate(from: .current, options: [])
+            } else {
+                NSApp.hide(nil)
+            }
         }
         Task { await flush(renaming: true) }
     }

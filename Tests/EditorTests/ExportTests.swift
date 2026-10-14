@@ -82,6 +82,26 @@ import Testing
         #expect(html.contains("src=\"https://example.com/a.png\""), "a web picture stays on the web")
     }
 
+    @Test func richTextWithPicturesIsAnRTFDPackage() throws {
+        let folder = try folderWithPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let body = "Look ![dot](attachments/dot.png)"
+        #expect(Export.hasStoredPictures(body: body, baseURL: folder))
+        #expect(!Export.hasStoredPictures(body: Self.note, baseURL: folder))
+        #expect(!Export.hasStoredPictures(body: "![gone](attachments/gone.png)", baseURL: folder))
+        #expect(ExportFormat.richText.fileExtension(withPictures: true) == "rtfd")
+        #expect(ExportFormat.richText.fileExtension(withPictures: false) == "rtf")
+        #expect(ExportFormat.html.fileExtension(withPictures: true) == "html")
+
+        let url = folder.appending(path: "Look.rtfd")
+        for _ in 1...2 {  // the second time over the first, as after the save panel's Replace
+            try Export.write(.richText, body: body, title: "Look", baseURL: folder, to: url)
+        }
+        let text = try NSAttributedString(url: url, options: [:], documentAttributes: nil)
+        #expect(text.string.contains("Look"))
+        #expect(text.containsAttachments(in: NSRange(location: 0, length: text.length)))
+    }
+
     @Test func copyingCarriesPicturesAsRTFD() throws {
         let folder = try folderWithPicture()
         defer { try? FileManager.default.removeItem(at: folder) }

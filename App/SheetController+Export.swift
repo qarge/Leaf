@@ -19,18 +19,18 @@ extension SheetController {
         // The note's own naming rules give a file name safe on every disk; only the extension differs.
         let name = NoteNaming.fileName(
             title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
-        let chooser = format == nil ? ExportFormatChooser(panel: save) : nil
+        let pictures = Export.hasStoredPictures(body: body, baseURL: store?.folder)
+        let chooser = format == nil ? ExportFormatChooser(panel: save, pictures: pictures) : nil
         save.accessoryView = chooser
         save.nameFieldStringValue =
-            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension)"
+            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension(withPictures: pictures))"
         save.canCreateDirectories = true
         save.message = String(localized: "Where to save the note")
         NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
         guard save.runModal() == .OK, let url = save.url else { return }
         do {
-            let data = try Export.data(
-                format ?? chooser?.format ?? .markdown, body: body, title: title, baseURL: store?.folder)
-            try data.write(to: url, options: .atomic)
+            try Export.write(
+                format ?? chooser?.format ?? .markdown, body: body, title: title, baseURL: store?.folder, to: url)
         } catch {
             reportExportError(error)
         }
@@ -65,9 +65,11 @@ private final class ExportFormatChooser: NSStackView {
     private(set) var format = ExportFormat.markdown
     private let formats = NSPopUpButton()
     private weak var panel: NSSavePanel?
+    private let pictures: Bool
 
-    init(panel: NSSavePanel) {
+    init(panel: NSSavePanel, pictures: Bool) {
         self.panel = panel
+        self.pictures = pictures
         super.init(frame: .zero)
         for format in ExportFormat.allCases {
             let title =
@@ -92,6 +94,6 @@ private final class ExportFormatChooser: NSStackView {
         format = ExportFormat.allCases[formats.indexOfSelectedItem]
         guard let panel else { return }
         let name = (panel.nameFieldStringValue as NSString).deletingPathExtension
-        panel.nameFieldStringValue = "\(name).\(format.fileExtension)"
+        panel.nameFieldStringValue = "\(name).\(format.fileExtension(withPictures: pictures))"
     }
 }

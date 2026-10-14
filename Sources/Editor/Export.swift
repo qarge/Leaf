@@ -20,6 +20,11 @@ public enum ExportFormat: String, CaseIterable, Sendable {
         case .richText: "rtf"
         }
     }
+
+    /// Rich text with pictures is an RTFD package: RTF cannot carry them.
+    public func fileExtension(withPictures pictures: Bool) -> String {
+        self == .richText && pictures ? "rtfd" : fileExtension
+    }
 }
 
 public enum ExportError: Error {
@@ -30,8 +35,20 @@ public enum ExportError: Error {
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {
+    /// Writes the note to `url`. Rich text goes as an RTFD package, pictures and all, when `url` ends in `.rtfd`.
+    public static func write(_ format: ExportFormat, body: String, title: String, baseURL: URL?, to url: URL) throws {
+        guard format == .richText, url.pathExtension.lowercased() == "rtfd" else {
+            return try data(format, body: body, title: title, baseURL: baseURL).write(to: url, options: .atomic)
+        }
+        let text = try attributedText(body: body, title: title, baseURL: baseURL)
+        try text.fileWrapper(
+            from: NSRange(location: 0, length: text.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd]
+        ).write(to: url, options: .atomic, originalContentsURL: nil)
+    }
+
     /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF and HTML carry them inside;
-    ///   an RTF file drops them (copied rich text keeps them as RTFD).
+    ///   RTF drops them (`write` makes RTFD for a note with pictures, and copied rich text includes RTFD).
     public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {
         switch format {
         case .markdown:
@@ -63,16 +80,35 @@ public enum Export {
             documentAttributes: nil)
     }
 
+    /// Whether the note shows a picture stored on this Mac, so rich text has to be RTFD to carry it.
+    public static func hasStoredPictures(body: String, baseURL: URL?) -> Bool {
+        let document = MarkdownDocument(body)
+        return (0..<document.lineCount).contains { line in
+            document.spans(inLineAt: line).contains {
+                guard case .image(let source, _) = $0.kind else { return false }
+                return storedPicture(source, in: baseURL) != nil
+            }
+        }
+    }
+
     /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
     /// a picture from the web, a missing or oversized file, or a file that is not a picture.
     static func dataAddress(of source: String, in folder: URL?) -> String? {
+        guard let (url, mime) = storedPicture(source, in: folder), let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        return "data:\(mime);base64,\(data.base64EncodedString())"
+    }
+
+    /// The file and its media type when `source` names a picture stored on this Mac, no larger than the editor shows.
+    private static func storedPicture(_ source: String, in folder: URL?) -> (url: URL, mime: String)? {
         guard let url = MarkdownEditor.pictureURL(for: source, in: folder),
             let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
             let mime = type.preferredMIMEType,
             let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-            size <= MarkdownEditor.largestPicture, let data = try? Data(contentsOf: url)
+            size <= MarkdownEditor.largestPicture
         else { return nil }
-        return "data:\(mime);base64,\(data.base64EncodedString())"
+        return (url, mime)
     }
 
     /// Copies the note to the pasteboard as rich text, pictures included (RTFD), with the Markdown as the plain-text

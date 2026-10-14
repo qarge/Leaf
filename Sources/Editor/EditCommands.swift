@@ -310,6 +310,34 @@ enum EditCommands {
         return appendingRow(after: last, columns: info.columns, column: column, of: document)
     }
 
+    /// ⇧Return inside a table: an empty line under the caret's row, which splits the table there; the rows under it
+    /// are plain text until they get a header of their own (the owner's choice of 2026-10-14). At the start of a row
+    /// (before its first cell's text) the line goes above the row. The header and the delimiter row cannot be split
+    /// from each other, so there the line goes above the whole table, which moves down a line, as it does from the
+    /// table's very start. The caret goes to the new line.
+    static func tableSplit(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
+        let index = document.lineIndex(containing: selection.location)
+        let line = document.line(at: index)
+        guard case .table(let info) = line.info.block, NSMaxRange(selection) <= NSMaxRange(line.range) else {
+            return nil
+        }
+        let before = text.substring(
+            with: NSRange(location: line.range.location, length: selection.location - line.range.location))
+        let location =
+            if info.row != .body {
+                document.line(at: firstLine(ofTableAt: index, in: document)).range.location
+            } else if before.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "|" }) {
+                line.range.location
+            } else {
+                NSMaxRange(line.range)
+            }
+        // Under the row, the caret goes past the line break that ends the row; above, the new line is where it was.
+        let caret = location == NSMaxRange(line.range) ? location + 1 : location
+        return TextEdit(
+            range: NSRange(location: location, length: 0), replacement: "\n",
+            selection: NSRange(location: caret, length: 0))
+    }
+
     /// A change of the table at the caret, as one edit of the whole table. The lines it has no reason to touch keep
     /// every character; a column added or removed gives each line a pipe at both ends. `nil` outside a table, and
     /// where the action cannot apply: there is no row above the header, and a table keeps its header and one column.
@@ -318,8 +346,7 @@ enum EditCommands {
     {
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block else { return nil }
-        var first = index
-        while first > 0, isTable(document.line(at: first - 1)) { first -= 1 }
+        let first = firstLine(ofTableAt: index, in: document)
         let last = lastLine(ofTableAt: index, in: document)
         let start = document.line(at: first).range.location
         let range = NSRange(location: start, length: NSMaxRange(document.line(at: last).range) - start)
@@ -477,6 +504,12 @@ enum EditCommands {
             previous -= 1
         }
         return nil
+    }
+
+    private static func firstLine(ofTableAt index: Int, in document: MarkdownDocument) -> Int {
+        var first = index
+        while first > 0, isTable(document.line(at: first - 1)) { first -= 1 }
+        return first
     }
 
     private static func lastLine(ofTableAt index: Int, in document: MarkdownDocument) -> Int {

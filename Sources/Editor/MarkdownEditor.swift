@@ -1174,8 +1174,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     // MARK: Commands
 
-    func handleNewline() -> Bool {
-        run { EditCommands.tableRow(text: $0, document: document, selection: $1) }
+    /// Return, or ⇧Return (`splittingTable`), which in a table puts an empty line under the row instead of going down.
+    func handleNewline(splittingTable: Bool = false) -> Bool {
+        (splittingTable && run { EditCommands.tableSplit(text: $0, document: document, selection: $1) })
+            || run { EditCommands.tableRow(text: $0, document: document, selection: $1) }
             || run { EditCommands.newline(text: $0, document: document, selection: $1) }
     }
 

@@ -33,7 +33,10 @@ public final class MarkdownTextView: NSTextView {
     }
 
     public override func insertNewline(_ sender: Any?) {
-        if editor?.handleNewline() != true { super.insertNewline(sender) }
+        // ⇧Return has no binding of its own, so it comes here too: the key press tells them apart.
+        let event = NSApp.currentEvent
+        let shifted = event?.type == .keyDown && event?.modifierFlags.contains(.shift) == true
+        if editor?.handleNewline(splittingTable: shifted) != true { super.insertNewline(sender) }
     }
 
     public override func insertTab(_ sender: Any?) {

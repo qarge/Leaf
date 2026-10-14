@@ -199,6 +199,34 @@ import Testing
                 == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")
     }
 
+    /// ⇧Return splits the table with an empty line under the caret's row; the rows under it are plain text then.
+    /// At the start of a row the line goes above it, and in the header or the delimiter row above the whole table.
+    @Test func shiftReturnSplitsTheTableWithAnEmptyLine() {
+        let split: EditCommandsTests.Command = { EditCommands.tableSplit(text: $0, document: $1, selection: $2) }
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |\n| 3 | 4 |", split)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸\n| 3 | 4 |", "under the caret's row")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2 |\n‸| 3 | 4 |", split)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸\n| 3 | 4 |", "at the start of a row, above it")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2 |\n| ‸3 | 4 |", split)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸\n| 3 | 4 |", "the first cell's start is the row's")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | 2‸ |", split)
+                == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸", "under the last row")
+        #expect(
+            EditCommandsTests.run("Intro\n\n‸| a | b |\n| --- | --- |", split)
+                == "Intro\n\n‸\n| a | b |\n| --- | --- |", "at the table's start, the table moves down")
+        #expect(
+            EditCommandsTests.run("| a‸ | b |\n| --- | --- |\n| 1 | 2 |", split)
+                == "‸\n| a | b |\n| --- | --- |\n| 1 | 2 |", "the header cannot split")
+        #expect(
+            EditCommandsTests.run("| a | b |\n| -‸-- | --- |\n| 1 | 2 |", split)
+                == "‸\n| a | b |\n| --- | --- |\n| 1 | 2 |", "nor the delimiter row")
+        #expect(EditCommandsTests.run("plain text‸", split) == nil, "outside a table ⇧Return is left alone")
+    }
+
     /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: from there
     /// Return went to the first column and Tab chose the same cell again.
     @Test func anEmptyCellKnowsItsColumn() {

@@ -204,11 +204,12 @@ final class SheetFlowUITests: XCTestCase {
         let back = app.buttons["shortcutsBackButton"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the shortcuts")
         // Audit A11Y-4: VoiceOver hears the keys by name, not the symbols, with the action they belong to.
-        // A changeable shortcut's row gives its text as the value of a static text, a fixed one as a label.
+        // Both are static texts, which give their words as the value.
         let spoken = app.descendants(matching: .any).matching(
             NSPredicate(format: "label ENDSWITH %@ OR value ENDSWITH %@", ", Command Slash", ", Command Slash"))
         XCTAssertTrue(spoken.firstMatch.exists, "⌘/ is read as Command Slash")
-        let fixed = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Shift Tab"))
+        let fixed = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR value == %@", "Shift Tab", "Shift Tab"))
         XCTAssertTrue(fixed.firstMatch.exists, "fixed keys are read by name too")
         back.click()
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Back returns to the note")

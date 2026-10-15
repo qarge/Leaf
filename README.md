@@ -84,7 +84,8 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Tables drawn as a grid that scrolls sideways, with a menu for rows, columns and alignment; pictures resized by their corner
 - [x] A VoiceOver audit of every screen: each control named, with its state, and reachable ([report](docs/audit/VOICEOVER-2026-10-15.md))
 - [x] Self-deleting notes: a note goes to the trash after a day, a week or a month without an edit
-- Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders
+- [x] Checklist reminders: `(@2026-10-16 15:00)` in an item, set from Remind Me, shown as a notification
+- Encrypted notes with Touch ID, notes tied to an app or a website
 - LaTeX math, Mermaid diagrams
 - CLI tool and a local MCP server
 - Homebrew cask _(idea from a review of similar apps)_

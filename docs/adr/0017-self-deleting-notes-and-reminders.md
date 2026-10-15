@@ -24,3 +24,6 @@ notifications scheduled with the system.
 - An edit made in another app does not move a self-deleting note's day until Leaf next saves it.
 - An old copy coming back (a backup, a sync) can carry a past day and goes to the trash, where it stays recoverable.
 - Reminders show only while Leaf runs; those missed show at its next start.
+- An ad-hoc signed Leaf gets no notification prompt from macOS: requesting authorization fails at once until
+  notifications are turned on for Leaf in System Settings → Notifications (the spike of 2026-10-15). Leaf says so
+  once per run. A Developer ID build should get the usual prompt.

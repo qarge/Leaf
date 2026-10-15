@@ -58,3 +58,7 @@ Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), 
 ## Self-deleting notes (2026-10-15, about 3 minutes)
 
 35. In a scratch notes folder: a note → More → Delete When Unused → After a Day. In TextEdit change its `deletes:` line to yesterday's date and save. Within 30 minutes (or at Leaf's next launch) it is in the trash and Put Back brings it back with `deletes:` a day ahead. The same with the note pinned, or open in its own window: it stays.
+
+## Checklist reminders (2026-10-15, about 5 minutes)
+
+36. Write `- [ ] Test` in a note, right-click it → Remind Me → In an Hour: `(@…)` appears, drawn as an orange pill off the caret line. Change its time to two minutes ahead: a notification "Test" with the note's title shows then; a click opens the note at the item. Quit Leaf, let a reminder come due, start Leaf: it shows then. Tick an item: its reminder no longer shows. With notifications for Leaf off in System Settings, Leaf says once where to turn them on.

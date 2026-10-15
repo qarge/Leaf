@@ -57,6 +57,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - GFM tables: a header row, a delimiter row (`|---|:--:|`, which sets the alignments) and rows below it, until a blank line or a line without a pipe. A line is a header only when a delimiter row with the same number of columns follows it, which is the one place the parser looks at the next line (`BlockParser.parse(_:state:nextLine:)`, read lazily);
 - `#tags`: after a boundary, never starting with a digit, made of anything but whitespace, punctuation and symbols plus `_`, `-` and `/`, so `#дом/кухня` works; the `#` belongs to the tag span, so it stays visible;
 - `[[wiki links]]`: a name with no line break and no other bracket inside; `MarkdownDocument.tags` lists a note's tags in order, without repeats;
+- reminders ([ADR-0017](adr/0017-self-deleting-notes-and-reminders.md)): `(@YYYY-MM-DD HH:mm)` or `(@YYYY-MM-DD)` (9:00), Obsidian Reminder's form, the first one in an unticked task item and outside inline code (`ReminderSyntax`, a pass after the inline parse, each `(@` looked at once). The whole `(@…)` is one `SpanKind.reminder(ReminderTime)` span, not syntax, so exports keep it as written; the editor draws it as an orange pill (red once due) and hides its parentheses off the caret line. `MarkdownDocument.reminders` lists them with each item's words and line as written. A minute the clocks skip moves on with them; a day that does not exist never fires;
 - **syntax highlighting inside fenced code** with `CodeLexer`:
   - a table-driven lexer for Swift, Python, JavaScript, TypeScript, JSON, shell, Go, Rust, C/C++/Objective-C, C#, Java, Kotlin, Ruby, SQL, YAML, HTML/XML and CSS, including common aliases;
   - it recognizes comments, strings, numbers, keywords, capitalized types, function calls and keys;
@@ -70,7 +71,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - HTML blocks and inline HTML;
   - reference links and definitions;
   - GFM tables (Stage 3);
-  - `#hashtag` and `[[wiki link]]` are Leaf's own extensions, not CommonMark.
+  - `#hashtag`, `[[wiki link]]` and `(@reminder)` are Leaf's own extensions, not CommonMark.
 - **Lazy continuation** of quotes and list items is not modelled: each line is classified from its own prefix.
 - **Link destinations** nest parentheses at most 32 deep, a limit CommonMark allows and cmark also sets.
 

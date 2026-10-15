@@ -1,6 +1,7 @@
 # Self-deleting notes and checklist reminders: design
 
-Date: 2026-10-15. Status: approved in conversation, waiting for the owner's review of this text.
+Date: 2026-10-15. Status: approved by the owner on 2026-10-15; the changes made while planning are marked
+"(planning)". Plan: `docs/superpowers/plans/2026-10-15-self-deleting-notes-and-reminders.md`.
 
 The Stage 4 roadmap item "checklist reminders, self-deleting notes", chosen by the owner on 2026-10-15. Two
 features that share nothing but the need to act at a time; they are built in that order, self-deleting notes first.
@@ -64,9 +65,10 @@ Never moved by the check:
 
 ### In the sheet
 
-- **Delete When Unused…** in a note's More menu, its right-click menu in the gallery and File. It opens a glass card
-  like Move to Notebook: Never, After a Day, After a Week, After a Month, the current choice marked, and under them
-  the date ("Goes to the trash on 22 October"). A change goes through `setOwnKey` (the file keeps its modification
+- **Delete When Unused** in a note's More menu, its right-click menu in the gallery and File. (planning, the owner's
+  choice) Its choices unfold under it inside the menu, as the trash's row unfolds Restore and Empty: Never, After a
+  Day, After a Week, After a Month, the current one checked, and the date under the item's name ("Goes to the trash
+  on 22 October"). A card over the note would have needed a second host. A change goes through `setOwnKey` (the file keeps its modification
   date); a note open in its own window changes through `StickyNoteWindow.change`, as pins and colours do.
 - In the gallery, an hourglass beside the pin and the colour label. VoiceOver hears it in the tile's value:
   "Goes to the trash on 22 October".
@@ -89,9 +91,12 @@ trash at the next check. The trash keeps it, so nothing is lost; this is accepte
 
 ### In the editor
 
-- The parser gives the reminder a span of its own (`SpanKind.reminder(Date)`); its `(@`, `)` are syntax.
-- Off the caret line it is drawn as a small chip, a bell and the time in words ("Tomorrow 15:00"); due and still
-  unticked, the chip is red. On the caret line the text shows as written.
+- The parser gives the reminder a span of its own (`SpanKind.reminder(ReminderTime)`) over the whole `(@…)`. (planning)
+  Its parentheses are not syntax spans, which exports drop: the editor hides them itself.
+- (planning) Off the caret line it is drawn as an orange pill holding `@2026-10-16 15:00`, its parentheses hidden;
+  red once the time has passed while the item is unticked. Words such as "Tomorrow 15:00" and a bell would need a
+  drawn widget, since the live preview only styles the text that is there. On the caret line the text shows as
+  written.
 - `PerformanceTests.pathologicalLine` gets a reminder case (PERF-1 rule), and the incremental-vs-fresh equivalence test
   stays green.
 - HTML and rich text exports keep the text as written.
@@ -108,8 +113,9 @@ trash at the next check. The trash keeps it, so nothing is lost; this is accepte
 - `Reminders` (MarkdownEngine, pure): the reminders in a note's body, each with its line, its text without the marker
   and the reminder, and its date. Built on `MarkdownDocument`, so it agrees with what the editor shows.
 - `ReminderClock` (App): keeps every note's reminders in memory, read from the note summaries Leaf already scans when
-  the folder opens, and updated on each save and each change made outside Leaf (`FolderWatcher`). One `Timer` for the
-  next reminder, re-armed when the list changes, and a check when the Mac wakes.
+  the folder opens, and read again a second after any change in the notes folder (`FolderWatcher` reports Leaf's own
+  saves too). One `Timer` for the next reminder, re-armed when the list changes. (planning) No separate check on
+  wake: a timer whose time passed during sleep fires when the Mac wakes.
 - Leaf remembers in its settings (`remindersCheckedUpTo`) the time up to which reminders were shown. Each check shows
   every reminder due after that time and up to now, then moves it. So reminders that came due while Leaf was quit or
   the Mac slept appear when Leaf next runs, and a time written in the past never fires. With no remembered time (the
@@ -120,8 +126,8 @@ trash at the next check. The trash keeps it, so nothing is lost; this is accepte
 
 - A macOS notification (`UNUserNotificationCenter`, delivered at once): the item's text as the title, the note's title
   under it.
-- A click opens the sheet on that note with the caret on that line (the note found by its `id`, the line by its text,
-  then by its number).
+- A click opens the sheet on that note with that line chosen (the note found by its `id`, else by its path; the line
+  by its text, through `open(_:selectingMatchOf:)`). (planning) No fallback to the line's number.
 - Permission is asked the first time a reminder is set from the menu, or found when Leaf starts.
 - **Spike first.** Leaf is not signed with a Developer ID. The first step of the plan checks that macOS lets it ask for
   and show notifications. If it does not, work on Part 2 stops and the owner chooses what to do.

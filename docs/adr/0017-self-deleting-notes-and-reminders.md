@@ -14,11 +14,15 @@ notifications scheduled with the system.
   (`NoteStore.ownKeys`; rules in `SelfDelete`). The editors move `deletes` to today + N on each save
   (`Note.renewSelfDelete`); choosing a period goes through `setOwnKey`'s path, which keeps the file's modification
   date. A due note leaves through `NoteStore.trashIfDue`, which reads the file again and moves it with `moveToTrash`;
-  a pinned note, a note open in the sheet or its own window, and the archive are left. Putting a note back from the
-  trash renews its day. The check runs when the notes folder opens, every 30 minutes and when the Mac wakes.
+  a pinned note, a note open in the sheet or its own window or on its way there, and the archive are left. Putting a
+  note back from the trash renews its day; a conflict copy loses both keys, so it is kept for good. The check runs
+  when the notes folder opens, every 30 minutes and when the Mac wakes.
 - A reminder is `(@YYYY-MM-DD HH:mm)` in an unticked task item (Obsidian Reminder's form). Leaf reads the reminders
   from the notes and shows each as a notification when its time comes, from a `Timer`; the time up to which reminders
-  were shown is remembered, so those that came due while Leaf was not running show when it starts.
+  were shown is remembered (`Reminder.isDue`), so those that came due while Leaf was not running show when it starts.
+  A timer stands still while the Mac sleeps, so the reminders are looked at again on waking and when the clock or the
+  time zone changes. A click on a notification opens the note with the item's line chosen, found by its whole text
+  (`FindMatches.line`), and waits for the notes folder when it starts Leaf.
 
 ## Consequences
 - An edit made in another app does not move a self-deleting note's day until Leaf next saves it.

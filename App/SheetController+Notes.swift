@@ -55,6 +55,7 @@ extension SheetController {
         } catch {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
         }
+        await trashSelfDeletedNotes()
         guard self.store === store else { return }
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
@@ -62,7 +63,10 @@ extension SheetController {
         backups.backUpIfDue()
         if backupTimer == nil {
             backupTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.backups.backUpIfDue() }
+                MainActor.assumeIsolated {
+                    self?.backups.backUpIfDue()
+                    Task { await self?.trashSelfDeletedNotes() }
+                }
             }
         }
     }
@@ -224,6 +228,7 @@ extension SheetController {
         guard let store, var note else { return }
         let sent = editor.text
         note.body = sent
+        note.renewSelfDelete()
         let saved = try await store.save(note)
         if self.note?.id == saved.id {
             self.note = saved

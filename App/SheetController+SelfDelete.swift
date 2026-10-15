@@ -28,4 +28,27 @@ extension SheetController {
             try await $0.setSelfDelete(after: days, for: $1)
         }
     }
+
+    /// Self-deleting notes whose day has come go to the trash. Run when the notes folder opens, every 30 minutes and
+    /// when the Mac wakes. A note open in the sheet or in its own window waits for a later check; the store reads each
+    /// file again before moving it, so an edit saved meanwhile keeps the note.
+    func trashSelfDeletedNotes() async {
+        guard let store else { return }
+        let today = Date()
+        var moved = false
+        for summary in await store.allSummaries()
+        where !summary.pinned && (summary.deletes.map { $0 <= today } ?? false) {
+            guard self.store === store, sticky(showing: summary.url) == nil,
+                summary.url.resolvingSymlinksInPath().path != note?.url.resolvingSymlinksInPath().path
+            else { continue }
+            do {
+                if try await store.trashIfDue(summary.url, today: today) != nil { moved = true }
+            } catch {
+                Log.app.error(
+                    "Could not move a self-deleting note to the trash: \(error.localizedDescription, privacy: .private)"
+                )
+            }
+        }
+        if moved, mode == .gallery { await reloadGallery() }
+    }
 }

@@ -179,6 +179,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     private func save() async throws {
         var sent = note
         sent.body = editor.text
+        sent.renewSelfDelete()
         let saved = try await store.save(sent)
         guard saved.id == note.id else { return }
         note = saved

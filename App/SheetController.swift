@@ -319,6 +319,12 @@ final class SheetController: NSObject, NSWindowDelegate {
                 if let app, app != .current { self?.lastOtherApp = app }
             }
         }
+        // Notes whose day came while the Mac slept go when it wakes.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { _ = Task { await self?.trashSelfDeletedNotes() } }
+        }
     }
 
     /// Shows a file or a folder in Finder; opening another app takes the user there, so the sheet steps aside.

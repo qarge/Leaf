@@ -1,6 +1,6 @@
 # Self-deleting notes and checklist reminders: design
 
-Date: 2026-10-15. Status: approved by the owner on 2026-10-15; the changes made while planning are marked
+Date: 2026-10-15. Status: approved by the owner on 2026-10-15; Part 1 built 2026-10-15; the changes made while planning are marked
 "(planning)". Plan: `docs/superpowers/plans/2026-10-15-self-deleting-notes-and-reminders.md`.
 
 The Stage 4 roadmap item "checklist reminders, self-deleting notes", chosen by the owner on 2026-10-15. Two

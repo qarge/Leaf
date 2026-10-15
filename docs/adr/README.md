@@ -20,3 +20,4 @@ Each file records one significant decision: its context, the decision, and its c
 | [0014](0014-trash-stacks.md) | A notebook's notes lie together in the trash as a stack | Accepted |
 | [0015](0015-attachments.md) | Pictures are plain files that go with the last note linking to them | Accepted |
 | [0016](0016-commit-message-check.md) | Commit messages are checked by the owner's Mac-wide git hooks, not a hook here | Accepted |
+| [0017](0017-self-deleting-notes-and-reminders.md) | Self-deleting notes and reminders keep their time in the note; Leaf's own timer acts on it | Accepted |

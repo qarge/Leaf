@@ -183,7 +183,8 @@ A forced flush (`Autosaver.flush`) happens when the sheet hides (Esc), before sw
 ### Removing emptied notes
 When the user starts a new note, the previous one is deleted with `NoteStore.deleteIfBlank`, but only if it holds nothing anyone wrote. Both conditions must hold in memory and in the file on disk, checked inside file coordination:
 - the body is only whitespace;
-- the frontmatter has no keys besides Leaf's own (`id`, `created`, `pinned`, `color`, `archived`).
+- the frontmatter has no keys besides Leaf's own (`id`, `created`, `pinned`, `color`, `archived`, `delete-after`,
+  `deletes`).
 
 A note that was never saved has no file, so the sheet simply reuses it.
 
@@ -221,6 +222,7 @@ A note that was never saved has no file, so the sheet simply reuses it.
 
 ### Notebooks, labels, filters, history
 - **Notebooks** are the folders directly inside the notes folder (`NoteStore.notebooks`), leaving out hidden ones, `attachments` and the archive. `createNotebook` makes one; `move(_:toNotebook:)` moves a note with the coordinated move (never into the archive or the trash); `createNote(in:)` starts one inside; notes there are renamed after their titles; `url(forNoteID:)` and `allSummaries` look in every notebook, so wiki links, suggestions and today's note find them. The gallery's `.notes` source is every note; `.notebook(URL)` one notebook. A notebook can show one of a set of icons instead of a folder (`GalleryModel.notebookIcons`, kept in `Preferences.store` as `notebookIcons` by the notebook's name, so nothing is written into the notes folder; a rename carries it over, a delete drops it); its pencil in the places menu opens the name field with the icons under it.
+- **Self-deleting notes** ([ADR-0017](adr/0017-self-deleting-notes-and-reminders.md)): `delete-after: N` (days) and `deletes: YYYY-MM-DD`, rules in `SelfDelete` (LeafCore; anything malformed keeps the note). Chosen through `NoteStore.setSelfDelete` (the modification date kept, like a pin); the editors' saves move the day (`Note.renewSelfDelete`); `NoteStore.trashIfDue` reads the file again and moves a due note with `moveToTrash`; `moveOut` renews the day of a note put back. `SheetController.trashSelfDeletedNotes` runs at folder open, on the 30-minute timer and on wake, and skips pinned notes and notes open in the sheet or a note's own window. The menus' Delete When Unused is an `ActionMenu.Item` whose `unfolds` show under it, its `detail` the day.
 - **Colour labels**: `NoteColor` (Finder's seven), the `color` key in the frontmatter, written by `NoteStore.setColor` like `setPinned` (one line, the modification date kept); a value Leaf does not know is left alone. Checked on a copy of the owner's notes: set and cleared, the files came back byte for byte.
 - **Filter**: `GalleryModel.Filter` (all, pinned, one colour) narrows the notes after the search.
 - **Back and forward**: `SheetController` records the id of every note displayed (at most 100) and ⌘[ / ⌘] open the one before or after through `url(forNoteID:)`; ids missing since are dropped.

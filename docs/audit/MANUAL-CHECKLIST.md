@@ -54,3 +54,7 @@ Use a scratch notes folder (Settings → Notes → Choose…, an empty folder), 
 ## VoiceOver audit of 2026-10-15 (about 5 minutes)
 
 34. **VoiceOver (⌘F5) in the sheet** ([report](VOICEOVER-2026-10-15.md)). In the gallery, a note with a colour label says its colour after its title ("Pinned, Green, …"); VO-Shift-M on it opens its menu, and a colour there sets the label. The layout button says "Layout, Grid". In Settings, Transparency says a percentage; interact with it (VO-Shift-↓) and the arrow keys move it. A shortcut's recorder is named by what the shortcut does. Open the leaf's menu in the menu bar and listen to its items: report whether VoiceOver says anything before each name (VO-14).
+
+## Self-deleting notes (2026-10-15, about 3 minutes)
+
+35. In a scratch notes folder: a note → More → Delete When Unused → After a Day. In TextEdit change its `deletes:` line to yesterday's date and save. Within 30 minutes (or at Leaf's next launch) it is in the trash and Put Back brings it back with `deletes:` a day ahead. The same with the note pinned, or open in its own window: it stays.

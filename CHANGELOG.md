@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Delete When Unused, in a note's More menu, its right-click menu in the gallery and File: the note goes to the trash after a day, a week or a month without an edit, and can be put back from there with its time renewed. The choices unfold under the item, with the day the note goes. The gallery shows an hourglass beside the note, and VoiceOver reads the day. A pinned note, a note open in the sheet or in its own window, and the archive are never touched.
 - Exports carry their pictures. An HTML page holds every picture stored on the Mac inside it, so it can be sent on its own; rich text of a note with pictures is saved as an RTFD package (`.rtfd`), and Copy with Formatting includes the pictures for apps that take them, such as TextEdit, Pages and Mail.
 - Every note command is a click away, not only a shortcut. The strip over a note has New Note, Find and a More menu: Archive, Sticky Note, Copy with Formatting, Export…, Markdown Source, Focus Mode, Typewriter Mode (with a check while on) and Delete. Format (Bold to Insert Table) tops the right-click menu in a note, and the gallery has a New Note button. Export… asks for the format in the save panel.
 - A search button in the gallery's strip, beside New Note.

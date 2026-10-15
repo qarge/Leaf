@@ -1,0 +1,26 @@
+# ADR-0017: Self-deleting notes and reminders keep their time in the note, and Leaf's own timer acts on it
+
+**Status:** Accepted, 2026-10-15. The owner's choices of 2026-10-15; design in
+`docs/superpowers/specs/2026-10-15-self-deleting-notes-and-reminders-design.md`.
+
+## Context
+The Stage 4 roadmap's self-deleting notes and checklist reminders both act at a time. The owner chose tidy scratch
+notes that go to the trash after days without an edit (not sensitive text deleted for good), reminders written in the
+checklist line, a date written in the note rather than the file's change time, and Leaf's own timer rather than
+notifications scheduled with the system.
+
+## Decision
+- A self-deleting note holds `delete-after: N` and `deletes: YYYY-MM-DD`, Leaf's own frontmatter keys
+  (`NoteStore.ownKeys`; rules in `SelfDelete`). The editors move `deletes` to today + N on each save
+  (`Note.renewSelfDelete`); choosing a period goes through `setOwnKey`'s path, which keeps the file's modification
+  date. A due note leaves through `NoteStore.trashIfDue`, which reads the file again and moves it with `moveToTrash`;
+  a pinned note, a note open in the sheet or its own window, and the archive are left. Putting a note back from the
+  trash renews its day. The check runs when the notes folder opens, every 30 minutes and when the Mac wakes.
+- A reminder is `(@YYYY-MM-DD HH:mm)` in an unticked task item (Obsidian Reminder's form). Leaf reads the reminders
+  from the notes and shows each as a notification when its time comes, from a `Timer`; the time up to which reminders
+  were shown is remembered, so those that came due while Leaf was not running show when it starts.
+
+## Consequences
+- An edit made in another app does not move a self-deleting note's day until Leaf next saves it.
+- An old copy coming back (a backup, a sync) can carry a past day and goes to the trash, where it stays recoverable.
+- Reminders show only while Leaf runs; those missed show at its next start.

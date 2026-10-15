@@ -402,6 +402,36 @@
         }
       }
     },
+    "After a Day": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Через день"
+          }
+        }
+      }
+    },
+    "After a Month": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Через месяц"
+          }
+        }
+      }
+    },
+    "After a Week": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Через неделю"
+          }
+        }
+      }
+    },
     "After a link opens, or a note is shown in Finder.": {
       "localizations": {
         "ru": {
@@ -1134,6 +1164,16 @@
         }
       }
     },
+    "Delete When Unused": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоудаление"
+          }
+        }
+      }
+    },
     "Delete everything in the trash forever?": {
       "localizations": {
         "ru": {
@@ -1624,6 +1664,16 @@
         }
       }
     },
+    "Goes to the trash on %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В корзину %@"
+          }
+        }
+      }
+    },
     "Gold": {
       "localizations": {
         "ru": {
@@ -2072,6 +2122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не смог отправить заметку в архив"
+          }
+        }
+      }
+    },
+    "Leaf could not change the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не смог изменить заметку"
           }
         }
       }

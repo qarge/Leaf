@@ -544,6 +544,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.archiveNote() }
     }
 
+    @objc private func setSelfDelete(_ sender: NSMenuItem) {
+        guard let url = sheet.note?.url else { return }
+        Task { await sheet.setSelfDelete(of: url, after: sender.tag == 0 ? nil : sender.tag) }
+    }
+
     @objc private func showShortcuts() {
         sheet.toggleShortcuts()
     }
@@ -767,6 +772,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fileMenu.addItem(.separator())
         add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
         fileMenu.addItem(.separator())
+        let selfDeleteMenu = NSMenu(title: String(localized: "Delete When Unused"))
+        for (title, days) in [
+            (String(localized: "Never"), 0), (String(localized: "After a Day"), 1),
+            (String(localized: "After a Week"), 7), (String(localized: "After a Month"), 30),
+        ] {
+            add(title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = days
+        }
+        add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
@@ -865,6 +878,9 @@ extension AppDelegate: NSMenuItemValidation {
             return sheet.canGoBack
         case #selector(goForward):
             return sheet.canGoForward
+        case #selector(setSelfDelete(_:)):
+            menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
+            return sheet.note != nil
         case #selector(archiveNote):
             // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
             menuItem.isHidden = !Preferences.isOn(Preferences.archiveEnabled)

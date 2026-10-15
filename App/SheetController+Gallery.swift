@@ -13,20 +13,19 @@ extension SheetController {
     // MARK: Pins, labels and notebooks
 
     func togglePin(_ summary: NoteSummary) async {
-        await change(summary, failure: String(localized: "Leaf could not pin the note")) {
+        await change(summary.url, failure: String(localized: "Leaf could not pin the note")) {
             try await $0.setPinned(!summary.pinned, for: $1)
         }
     }
 
-    /// Changes one of Leaf's own frontmatter keys of a note (a pin, a colour label) and reloads the gallery.
-    func change(
-        _ summary: NoteSummary, failure: String, _ apply: (NoteStore, Note) async throws -> Note
-    ) async {
+    /// Changes one of Leaf's own frontmatter keys of a note (a pin, a colour label, Delete When Unused) and reloads
+    /// the gallery.
+    func change(_ url: URL, failure: String, _ apply: (NoteStore, Note) async throws -> Note) async {
         guard let store else { return }
         do {
-            if let sticky = sticky(showing: summary.url) {
+            if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
-            } else if summary.url.standardizedFileURL == note?.url.standardizedFileURL {
+            } else if url.standardizedFileURL == note?.url.standardizedFileURL {
                 await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
                 guard var current = note, !hasUnsavedChanges else { return }
                 current.body = editor.text
@@ -38,7 +37,7 @@ extension SheetController {
                     if changed.body != current.body { await showMerged(changed, sent: current) }
                 }
             } else {
-                _ = try await apply(store, try await store.open(summary.url))
+                _ = try await apply(store, try await store.open(url))
             }
         } catch {
             reportError(failure, error)

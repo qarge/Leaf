@@ -972,6 +972,32 @@ final class SheetFlowUITests: XCTestCase {
         item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
+    /// Delete When Unused unfolds its choices in the More menu; one writes the period and the day into the note.
+    @MainActor
+    func testDeleteWhenUnusedWritesThePeriod() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Scratch\nline")
+        app.buttons["moreButton"].click()
+        let items = app.buttons.matching(identifier: "noteMenuItem")
+        let item = items.matching(NSPredicate(format: "label == %@", "Delete When Unused")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the More menu offers it")
+        item.click()
+        let week = items.matching(NSPredicate(format: "label == %@", "After a Week")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "its choices unfold under it")
+        week.click()
+        let notes = folder.appending(path: "notes")
+        XCTAssertTrue(
+            waitUntil {
+                ((try? FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.pathExtension == "md" }
+                    .contains {
+                        (try? String(contentsOf: $0, encoding: .utf8))?.contains("delete-after: 7\ndeletes: ") == true
+                    }
+            }, "the note deletes itself after a week")
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

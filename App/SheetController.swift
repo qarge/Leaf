@@ -249,10 +249,13 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
         gallery.onSetColor = { [weak self] summary, color in
             Task {
-                await self?.change(summary, failure: String(localized: "Leaf could not label the note")) {
+                await self?.change(summary.url, failure: String(localized: "Leaf could not label the note")) {
                     try await $0.setColor(color, for: $1)
                 }
             }
+        }
+        gallery.onSetSelfDelete = { [weak self] summary, days in
+            Task { await self?.setSelfDelete(of: summary.url, after: days) }
         }
         gallery.onMoveToNotebook = { [weak self] summary, notebook in
             Task { await self?.move(summary, toNotebook: notebook) }

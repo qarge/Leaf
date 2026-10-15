@@ -92,7 +92,12 @@ extension SheetController {
                 }
                 .glassSurface(in: RoundedRectangle(cornerRadius: 12))
                 .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-                .padding(room)))
+                .padding(room)
+                .onGeometryChange(for: CGSize.self) {
+                    $0.size
+                } action: { [weak self] in
+                    self?.fitMoreMenu(to: $0)
+                }))
         // Under the strip like the outline, its right edge under the button's, inside the sheet.
         let size = view.fittingSize
         let anchor = button.convert(button.bounds, to: container)
@@ -110,6 +115,13 @@ extension SheetController {
                 self.closeMoreMenu()
             }
         }
+    }
+
+    /// Keeps the More menu's view as large as its menu as choices unfold, its top right corner where it was.
+    private func fitMoreMenu(to size: CGSize) {
+        guard let view = moreMenu, view.frame.size != size else { return }
+        view.frame = NSRect(
+            x: view.frame.maxX - size.width, y: view.frame.maxY - size.height, width: size.width, height: size.height)
     }
 
     func closeMoreMenu() {
@@ -139,6 +151,13 @@ extension SheetController {
             .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in self?.copyAsRichText() },
             .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
                 DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
+            },
+            .deleteWhenUnused(
+                days: note.flatMap { SelfDelete.period(of: $0.text) },
+                deletes: note.flatMap { SelfDelete.date(of: $0.text) }
+            ) { [weak self] days in
+                guard let self, let url = note?.url else { return }
+                Task { await self.setSelfDelete(of: url, after: days) }
             },
             .init(
                 title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", separated: true,

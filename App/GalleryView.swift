@@ -156,6 +156,7 @@ final class GalleryModel {
     @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
     @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
+    @ObservationIgnored var onSetSelfDelete: (NoteSummary, Int?) -> Void = { _, _ in }
     /// Moves a note into a notebook, or out of one (nil).
     @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
     /// Makes a notebook with this name and moves the note into it, if there is one; returns once the list of
@@ -834,10 +835,15 @@ struct GalleryView: View {
         }
     }
 
-    /// The pin and the colour label are marks VoiceOver does not see, so their meaning goes before the text (audit
-    /// A11Y-2): "Pinned, Green, milk bread".
+    /// The pin, the colour label and the hourglass are marks VoiceOver does not see, so their meaning goes before the
+    /// text (audit A11Y-2): "Pinned, Green, milk bread".
     private func spokenValue(of note: NoteSummary) -> Text {
         var value = Text(verbatim: note.preview)
+        if let deletes = note.deletes, !note.pinned {
+            value =
+                Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))") + Text(verbatim: ", ")
+                + value
+        }
         if let color = note.color { value = Text(color.label) + Text(verbatim: ", ") + value }
         if note.pinned { value = Text("Pinned") + Text(verbatim: ", ") + value }
         return value
@@ -904,6 +910,7 @@ struct GalleryView: View {
                 .init(title: "Move to…", systemImage: "arrow.forward.folder") {
                     model.notebookPicker = .init(note: note)
                 },
+                .deleteWhenUnused(days: note.deleteAfter, deletes: note.deletes) { model.onSetSelfDelete(note, $0) },
             ] + archive + [finder, trash]
         case .archive:
             return [
@@ -1044,6 +1051,7 @@ private struct NoteTile: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 LabelDot(color: note.color)
                 PinMark(pinned: note.pinned)
+                HourglassMark(deletes: note.pinned ? nil : note.deletes)
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
@@ -1070,10 +1078,11 @@ private struct NoteRow: View {
     var body: some View {
         HStack(spacing: 8) {
             // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
-            if note.color != nil || note.pinned {
+            if note.color != nil || note.pinned || note.deletes != nil {
                 HStack(spacing: 5) {
                     LabelDot(color: note.color)
                     PinMark(pinned: note.pinned)
+                    HourglassMark(deletes: note.pinned ? nil : note.deletes)
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -1521,6 +1530,21 @@ private struct PlacesMenu: View {
         endRename()
         onDone()
         if !trimmed.isEmpty, trimmed != notebook.lastPathComponent { model.onRenameNotebook(notebook, trimmed) }
+    }
+}
+
+/// An hourglass beside the pin while the note deletes itself; nothing otherwise.
+private struct HourglassMark: View {
+    let deletes: Date?
+
+    var body: some View {
+        if deletes != nil {
+            Image(systemName: "hourglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Look.muted)
+                .frame(width: 12)
+                .accessibilityHidden(true)
+        }
     }
 }
 

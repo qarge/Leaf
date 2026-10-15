@@ -267,7 +267,7 @@ enum HTML {
         case .wikiLink(let name):
             // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).
             return "<a class=\"wiki\" href=\"\(url("./" + name + ".md"))\">\(content)</a>"
-        case .heading, .codeBlock, .codeToken: return content
+        case .heading, .codeBlock, .codeToken, .reminder: return content
         }
     }
 

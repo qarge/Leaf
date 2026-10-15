@@ -40,6 +40,9 @@ public enum SpanKind: Hashable, Sendable {
     case listMarker(ordered: Bool)
     /// `[ ]` or `[x]`.
     case taskMarker(checked: Bool)
+    /// A reminder in an unticked checklist item, `(@2026-10-16 15:00)`, parentheses included: exports keep the text
+    /// as written, and the editor hides the parentheses itself.
+    case reminder(ReminderTime)
     /// `>` plus one following space.
     case quoteMarker
     /// `[!type]` plus an optional `+` / `-` fold marker.

@@ -65,6 +65,21 @@ import Testing
         assertLinear(unit.debugDescription + " + )") { line($0) + ")" }
     }
 
+    /// Reminders are found after the inline parse, on checklist lines only: each `(@` is looked at once.
+    @Test(arguments: ["(@", "(@2026-10-1", "(@2026-10-16 15:0", "`(@2026-10-16)`"])
+    func checklistLineFullOfReminderOpenings(_ unit: String) {
+        func fastest(_ length: Int) -> Duration {
+            let line = "- [ ] " + String(repeating: unit, count: length / unit.utf16.count)
+            return (0..<3).map { _ in
+                ContinuousClock().measure { _ = MarkdownDocument(line).spans(inLineAt: 0) }
+            }.min()!
+        }
+        let short = fastest(8_000)
+        let long = fastest(32_000)
+        print("MarkdownEngine, 32,000 × \(unit.debugDescription) in a checklist item: \(long)")
+        #expect(long < .milliseconds(40) || long / short < 8, "\(unit): \(long), \(long / short) times 8,000")
+    }
+
     @Test func urlEndingInManyParentheses() {
         assertLinear("http://a + ))))") { "http://a" + String(repeating: ")", count: $0) }
     }

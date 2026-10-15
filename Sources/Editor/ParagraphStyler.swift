@@ -358,7 +358,7 @@ struct ParagraphStyler {
                 add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
             case .codeToken(let token):
                 add([.foregroundColor: EditorStyle.color(for: token)], range)
-            case .heading, .codeBlock, .syntax:
+            case .heading, .codeBlock, .syntax, .reminder:
                 break
             }
         }

@@ -64,7 +64,17 @@ public final class MarkdownDocument {
         let record = records[index]
         var spans = record.parsed.spans
         if let inline = record.parsed.inlineRange, !inline.isEmpty {
-            spans += InlineParser.parse(characters(of: record), range: inline)
+            let characters = characters(of: record)
+            let inlineSpans = InlineParser.parse(characters, range: inline)
+            spans += inlineSpans
+            // A reminder counts only in an unticked checklist item (the owner's design of 2026-10-15).
+            if record.parsed.spans.contains(where: { $0.kind == .taskMarker(checked: false) }),
+                let reminder = ReminderSyntax.first(
+                    in: characters, range: inline,
+                    avoiding: inlineSpans.filter { $0.kind == .code }.map(\.range).sorted { $0.location < $1.location })
+            {
+                spans.append(Span(.reminder(reminder.time), reminder.range))
+            }
         }
         // Stable order: by location, longer first, then block spans before inline ones as produced.
         spans = spans.enumerated()

@@ -63,4 +63,16 @@ import Testing
     @Test func exportsKeepTheTextAsWritten() {
         #expect(MarkdownDocument("- [ ] Call (@2026-10-16 15:00)").htmlBody.contains("(@2026-10-16 15:00)"))
     }
+
+    /// What a check at `now` shows: after the time the last check remembered, up to now (spec, Testing).
+    @Test func theDueWindow() {
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        let since = now.addingTimeInterval(-600)
+        #expect(!Reminder.isDue(at: now.addingTimeInterval(-60), checkedUpTo: nil, now: now), "a first run starts now")
+        #expect(!Reminder.isDue(at: since, checkedUpTo: since, now: now), "the check before showed it")
+        #expect(Reminder.isDue(at: since.addingTimeInterval(1), checkedUpTo: since, now: now))
+        #expect(Reminder.isDue(at: now, checkedUpTo: since, now: now))
+        #expect(!Reminder.isDue(at: now.addingTimeInterval(1), checkedUpTo: since, now: now), "not yet")
+        #expect(!Reminder.isDue(at: since.addingTimeInterval(-86_400), checkedUpTo: since, now: now), "written past")
+    }
 }

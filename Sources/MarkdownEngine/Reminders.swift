@@ -101,6 +101,12 @@ public struct Reminder: Hashable, Sendable {
     public init(line: Int, text: String, written: String, time: ReminderTime) {
         (self.line, self.text, self.written, self.time) = (line, text, written, time)
     }
+
+    /// Whether a reminder at `date` shows in a check at `now`: after the time the last check remembered, up to now.
+    /// With nothing remembered nothing shows, so one already past when Leaf first reads it never does.
+    public static func isDue(at date: Date, checkedUpTo since: Date?, now: Date) -> Bool {
+        date > (since ?? now) && date <= now
+    }
 }
 
 extension MarkdownDocument {

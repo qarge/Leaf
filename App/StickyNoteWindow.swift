@@ -75,14 +75,21 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
 
         editor.imageFolder = store.folder
         editor.textView.setAccessibilityIdentifier("stickyEditor")
+        editor.textView.setAccessibilityLabel(String(localized: "Note"))
         editor.onTextChange = { [weak self] in
             guard let self else { return }
             autosaver.noteChanged()
-            title.text = NoteNaming.title(of: editor.text) ?? ""
+            showTitle(of: editor.text)
         }
         editor.load(note.body, selection: NSRange(location: (note.body as NSString).length, length: 0))
-        title.text = NoteNaming.title(of: note.body) ?? ""
+        showTitle(of: note.body)
         watchFolder()
+    }
+
+    /// In the strip, and as the window's title, which is not shown: VoiceOver names the window by it.
+    private func showTitle(of text: String) {
+        title.text = NoteNaming.title(of: text) ?? ""
+        panel.title = title.text.isEmpty ? String(localized: "Untitled") : title.text
     }
 
     private func buildContent() {

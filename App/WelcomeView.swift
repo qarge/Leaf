@@ -177,6 +177,7 @@ struct WelcomeView: View {
                         .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
                     Image(systemName: "checkmark").font(.system(size: 40, weight: .bold))
                 }
+                .accessibilityHidden(true)  // a picture; VoiceOver called the check "Selected"
             }
         }
     }
@@ -257,6 +258,7 @@ struct WelcomeView: View {
             Spacer()
             KeyboardShortcuts.Recorder(for: name)
                 .shortcutValidation(name.validation)
+                .accessibilityLabel(Text(title))
         }
     }
 

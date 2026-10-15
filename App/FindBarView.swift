@@ -84,7 +84,7 @@ struct FindBarView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
+                Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
                 TextField("Find in note", text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.leafBody)
@@ -93,6 +93,7 @@ struct FindBarView: View {
                     .onSubmit { model.onStep(1) }
                     .frame(minWidth: 60)
                     .layoutPriority(-1)  // the field shrinks; the buttons stay
+                    .accessibilityLabel(Text("Find in note"))
                     .accessibilityIdentifier("findField")
                 Button {
                     model.isRegularExpression.toggle()
@@ -109,6 +110,7 @@ struct FindBarView: View {
                 .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false, isActive: model.isRegularExpression))
                 .help(Text("Regular expression"))
                 .accessibilityLabel(Text("Regular expression"))
+                .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
                 .accessibilityIdentifier("regexButton")
                 HStack(spacing: 0) {
                     GlassIconButton(systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false) {
@@ -142,7 +144,7 @@ struct FindBarView: View {
             }
             if model.isReplacing {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.turn.down.right").foregroundStyle(Look.muted)
+                    Image(systemName: "arrow.turn.down.right").foregroundStyle(Look.muted).accessibilityHidden(true)
                     TextField("Replace with", text: $model.replacement)
                         .textFieldStyle(.plain)
                         .font(.leafBody)
@@ -150,10 +152,12 @@ struct FindBarView: View {
                         .layoutPriority(-1)
                         .focused($focus, equals: .replacement)
                         .onSubmit(model.onReplace)
+                        .accessibilityLabel(Text("Replace with"))
                         .accessibilityIdentifier("replaceField")
                     GlassTextButton(title: "Replace", action: model.onReplace)
                         .accessibilityIdentifier("replaceButton")
                     GlassTextButton(title: "All", action: model.onReplaceAll)
+                        .accessibilityLabel(Text("Replace All"))
                         .accessibilityIdentifier("replaceAllButton")
                 }
             }

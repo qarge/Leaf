@@ -237,11 +237,12 @@ final class SheetFlowUITests: XCTestCase {
         let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
         XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
         georgia.click()
-        XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
 
         search.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitUntil { !app.buttons["closeFontsButton"].exists }, "Esc closes the chooser")
         XCTAssertTrue(app.buttons["backButton"].exists, "and leaves Settings open")
+        // Read once the chooser is closed: while it is open, Settings behind it are out of VoiceOver's reach.
+        XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
         app.terminate()
     }
 

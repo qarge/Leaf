@@ -240,9 +240,13 @@ struct SettingsView: View {
             }
         }
         .overlay {
-            if let fontChooser { FontChooser(model: fontChooser) { self.fontChooser = nil } }
-            if backups.isListOpen { BackupList(model: backups) }
-            if let archivedCount { archiveQuestion(archivedCount) }
+            // Modal for VoiceOver too: it reaches only what floats over Settings. Each on its own: an empty group
+            // made modal hid the whole of Settings.
+            if let fontChooser {
+                FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+            }
+            if backups.isListOpen { BackupList(model: backups).accessibilityAddTraits(.isModal) }
+            if let archivedCount { archiveQuestion(archivedCount).accessibilityAddTraits(.isModal) }
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)

@@ -339,9 +339,14 @@ struct GalleryView: View {
                 }
             }
             .animation(.snappy(duration: 0.3), value: model.source)
-            if let choice = model.stackChoice { StackCard(model: model, choice: choice).zIndex(3) }
+            // Each card is modal for VoiceOver too: it reaches only the card, as the keyboard does.
+            if let choice = model.stackChoice {
+                StackCard(model: model, choice: choice).accessibilityAddTraits(.isModal).zIndex(3)
+            }
             if let confirmation = model.confirmation { confirmationCard(confirmation).zIndex(4) }
-            if let picker = model.notebookPicker { NotebookPickerCard(model: model, note: picker.note).zIndex(4) }
+            if let picker = model.notebookPicker {
+                NotebookPickerCard(model: model, note: picker.note).accessibilityAddTraits(.isModal).zIndex(4)
+            }
         }
         // A yes or no, not the width itself: state that changed with every point of a resize redrew the gallery.
         .onGeometryChange(for: Bool.self) {
@@ -509,11 +514,17 @@ struct GalleryView: View {
                 closeMenu()
                 model.layout = model.layout == .grid ? .list : .grid
             }
+            // Named for what it does, the layout in view as its value: VoiceOver said "Grid", and a press gave a list.
+            .accessibilityLabel(Text("Layout"))
+            .accessibilityValue(Text(model.layout == .grid ? "Grid" : "List"))
             .accessibilityIdentifier("layoutButton")
             // The sort order's own icon, redrawn in ink as another is chosen.
             menuButton(
                 .sort, systemImage: Self.sortChoices.first { $0.value == model.sortOrder }?.systemImage ?? "calendar",
                 label: "Sort by"
+            )
+            .accessibilityValue(
+                Self.sortChoices.first { $0.value == model.sortOrder }.map { Text($0.label) } ?? Text(verbatim: "")
             )
             .accessibilityIdentifier("sortButton")
             filterButton
@@ -747,6 +758,7 @@ struct GalleryView: View {
             .frame(maxWidth: 340)
             .glassSurface(in: RoundedRectangle(cornerRadius: 20))
             .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
+            .accessibilityAddTraits(.isModal)
         }
     }
 
@@ -814,13 +826,21 @@ struct GalleryView: View {
         return GalleryItem(
             url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
             selected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
-            // The pin mark is hidden from VoiceOver, so its meaning goes into the value (audit A11Y-2).
-            value: note.pinned ? Text("Pinned") + Text(verbatim: ", \(note.preview)") : Text(verbatim: note.preview)
+            value: spokenValue(of: note)
         ) { windowPoint in
             openItemMenu(
                 at: windowPoint, for: note.url, actions: actions,
                 colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
+    }
+
+    /// The pin and the colour label are marks VoiceOver does not see, so their meaning goes before the text (audit
+    /// A11Y-2): "Pinned, Green, milk bread".
+    private func spokenValue(of note: NoteSummary) -> Text {
+        var value = Text(verbatim: note.preview)
+        if let color = note.color { value = Text(color.label) + Text(verbatim: ", ") + value }
+        if note.pinned { value = Text("Pinned") + Text(verbatim: ", ") + value }
+        return value
     }
 
     private func item(_ stack: GalleryModel.Stack) -> GalleryItem {
@@ -979,6 +999,8 @@ private struct GalleryItem: ViewModifier {
     let value: Text
     /// A right-click or Control-click, at this window position.
     let onMenu: (CGPoint) -> Void
+    /// The view that catches the right-click, whose centre is where VoiceOver's Show Menu opens the menu.
+    @State private var catcher = ViewAnchor()
 
     func body(content: Content) -> some View {
         Button(action: open) {
@@ -986,13 +1008,18 @@ private struct GalleryItem: ViewModifier {
         }
         .buttonStyle(PressInStyle(cornerRadius: cornerRadius))
         .id(url)
-        .overlay { SecondaryClick(action: onMenu) }
+        .overlay { SecondaryClick(anchor: catcher, action: onMenu) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(label)
         .accessibilityValue(value)
         .accessibilityAction { open() }  // VoiceOver's press, which a tap gesture alone does not answer
+        // VoiceOver's Show Menu opens the right-click menu, the only place with the colour labels.
+        .accessibilityAction(.showMenu) {
+            guard let view = catcher.view else { return }
+            onMenu(view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil))
+        }
         .accessibilityActions {
             ForEach(actions.indices, id: \.self) { index in
                 Button(actions[index].title, action: actions[index].action)
@@ -1122,6 +1149,7 @@ private struct NotebookPickerCard: View {
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
                         .softInset(in: Capsule())
+                        .accessibilityLabel(Text("New notebook"))
                         .accessibilityIdentifier("notebookNameField")
                     GlassTextButton(title: "Create and Move", prominent: true, action: create)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -1474,6 +1502,7 @@ private struct PlacesMenu: View {
                     .padding(.horizontal, 8)
                     .frame(minWidth: 100, minHeight: 26)  // the rename row fits the narrowest menu
                     .softInset(in: Capsule())
+                    .accessibilityLabel(Text("Notebook name"))
                     .accessibilityIdentifier(identifier)
             }
             .padding(.leading, 10)
@@ -1564,7 +1593,7 @@ private struct GallerySearchField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
+            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
             TextField("Search the gallery", text: $model.query)
                 .textFieldStyle(.plain)
                 .font(.leafBody)
@@ -1579,6 +1608,7 @@ private struct GallerySearchField: View {
                     return .handled
                 }
                 .onExitCommand { model.toggleSearch() }
+                .accessibilityLabel(Text("Search the gallery"))
                 .accessibilityIdentifier("gallerySearchField")
             GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false) { model.toggleSearch() }
         }
@@ -1595,10 +1625,14 @@ private struct GallerySearchField: View {
 /// Answers a right-click or a Control-click and lets every other event through, so taps, hover and scrolling reach
 /// the note under it.
 private struct SecondaryClick: NSViewRepresentable {
+    let anchor: ViewAnchor
     let action: (CGPoint) -> Void
 
     func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ view: Catcher, context: Context) { view.action = action }
+    func updateNSView(_ view: Catcher, context: Context) {
+        view.action = action
+        anchor.view = view
+    }
 
     final class Catcher: NSView {
         var action: (CGPoint) -> Void = { _ in }

@@ -422,6 +422,7 @@ struct GlassIconButton: View {
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 
@@ -557,6 +558,7 @@ struct NumberField: View {
                 .frame(width: 40)
                 .focused($editing)
                 .onSubmit { releaseKeyboard() }
+                .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("fontSizeField")
             GlassIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
         }
@@ -673,6 +675,7 @@ struct KeyCombo: View {
             }
         }
         .accessibilityElement()
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(Text(verbatim: Self.spoken(shortcut)))
     }
 
@@ -1268,7 +1271,7 @@ struct ActionMenu: View {
                 .disabled(item.disabled)
                 .opacity(item.disabled ? 0.4 : 1)
                 .accessibilityLabel(Text(item.title))
-                .accessibilityAddTraits(item.checked == true ? .isSelected : [])
+                .accessibilityValue(item.checked.map { Text($0 ? "On" : "Off") } ?? Text(verbatim: ""))
                 .accessibilityIdentifier("noteMenuItem")
             }
         }
@@ -1311,12 +1314,11 @@ struct GlassSlider: View {
         }
         .frame(height: knob)
         .pointerStyle(.default)
-        .accessibilityElement()
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(value.formatted(.percent.precision(.fractionLength(0)))))
-        .accessibilityAdjustableAction { direction in
-            let step = (range.upperBound - range.lowerBound) / 20
-            value = min(max(value + (direction == .increment ? step : -step), range.lowerBound), range.upperBound)
+        // VoiceOver gets a system slider in its place: the drawn one reached it as an unknown element, with no value
+        // and nothing to move.
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range, step: (range.upperBound - range.lowerBound) / 20) { Text(label) }
+                .accessibilityValue(Text(value.formatted(.percent.precision(.fractionLength(0)))))
         }
     }
 }

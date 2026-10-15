@@ -119,7 +119,7 @@ struct ShortcutRecorderRow: View {
                     keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
             Spacer(minLength: 8)
             issueMark
-            WideRecorder(name: name, onChange: onChange)
+            WideRecorder(name: name, title: title, onChange: onChange)
                 .overlay(alignment: .trailing) { resetButton }
         }
     }
@@ -171,6 +171,8 @@ struct ShortcutRecorderRow: View {
 /// stays clear of the reset button laid inside it.
 private struct WideRecorder: NSViewRepresentable {
     let name: KeyboardShortcuts.Name
+    /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
+    let title: LocalizedStringResource
     let onChange: () -> Void
 
     final class Coordinator {
@@ -188,6 +190,7 @@ private struct WideRecorder: NSViewRepresentable {
         context.coordinator.onChange = onChange
         recorder.shortcutName = name
         recorder.validateShortcut = name.validation
+        recorder.setAccessibilityLabel(String(localized: title))
     }
 
     func sizeThatFits(

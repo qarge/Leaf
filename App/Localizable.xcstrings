@@ -2036,6 +2036,16 @@
         }
       }
     },
+    "Layout": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
     "Leaf always has its leaf in the menu bar.": {
       "localizations": {
         "ru": {
@@ -3322,6 +3332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заменить"
+          }
+        }
+      }
+    },
+    "Replace All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить все"
           }
         }
       }

@@ -195,11 +195,12 @@ struct FontChooser: View {
 
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted)
+            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
             TextField("Search fonts", text: $model.query)
                 .textFieldStyle(.plain)
                 .focused($searching)
                 .onExitCommand(perform: dismiss)
+                .accessibilityLabel(Text("Search fonts"))
                 .accessibilityIdentifier("fontSearchField")
         }
         .padding(.horizontal, 10)

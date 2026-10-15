@@ -32,6 +32,8 @@ extension SheetController {
         await flush(renaming: true)
         guard autosaver.isIdle, let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
+        let release = holdOpening(url)  // between the sheet and the window, neither names it
+        defer { release() }
         guard await newNote() else { return }
         await openInWindow(url, frame: nil)
     }

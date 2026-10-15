@@ -644,7 +644,9 @@ final class SheetFlowUITests: XCTestCase {
 
         // The gallery brings the window forward: the sheet does not open the note a second time.
         chooseFromStatusMenu("gallery", in: app)
-        tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch.click()
+        let pinned = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 5), "the gallery lists the note again")  // it reloads first
+        pinned.click()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(tiles.count == 2 && sticky.exists, "the sheet stays in the gallery, the window stays open")
         app.terminate()

@@ -82,6 +82,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export), choosing which notes come in
 - [x] Daily notes and templates, focus and typewriter modes
 - [x] Tables drawn as a grid that scrolls sideways, with a menu for rows, columns and alignment; pictures resized by their corner
+- [x] A VoiceOver audit of every screen: each control named, with its state, and reachable ([report](docs/audit/VOICEOVER-2026-10-15.md))
 - Encrypted notes with Touch ID, notes tied to an app or a website, checklist reminders, self-deleting notes
 - LaTeX math, Mermaid diagrams
 - CLI tool and a local MCP server

@@ -154,4 +154,25 @@ import Testing
         #expect(Self.run("![c‸at|300x200](cat.png)", width(120)) == "![c‸at|120](cat.png)")
         #expect(Self.run("no picture‸", width(10)) == nil)
     }
+
+    // MARK: Reminders
+
+    static func remind(_ time: ReminderTime?) -> Command {
+        { EditCommands.remind(time, text: $0, document: $1, selection: $2) }
+    }
+
+    @Test func remindMeWritesReplacesAndRemoves() {
+        let time = ReminderTime(year: 2026, month: 10, day: 16, hour: 15, minute: 0)
+        let later = ReminderTime(year: 2026, month: 10, day: 17, hour: 9, minute: 0)
+        #expect(Self.run("- [ ] Call Anna‸", Self.remind(time)) == "- [ ] Call Anna‸ (@2026-10-16 15:00)")
+        #expect(Self.run("- [ ] Call Anna  ‸", Self.remind(time)) == "- [ ] Call Anna‸ (@2026-10-16 15:00)")
+        #expect(
+            Self.run("- [ ] Ca‸ll (@2026-10-16 15:00)", Self.remind(later)) == "- [ ] Ca‸ll (@2026-10-17 09:00)")
+        #expect(Self.run("- [ ] Call (@2026-10-16 15:00)‸", Self.remind(nil)) == "- [ ] Call‸")
+        #expect(
+            Self.run("> - [ ] Quoted‸", Self.remind(time)) == "> - [ ] Quoted‸ (@2026-10-16 15:00)",
+            "review focus: a quoted item")
+        #expect(Self.run("- [x] Done‸", Self.remind(time)) == nil)
+        #expect(Self.run("Plain‸", Self.remind(time)) == nil)
+    }
 }

@@ -647,6 +647,34 @@ enum EditCommands {
         }
     }
 
+    // MARK: Reminders
+
+    /// Remind Me: writes `(@time)` at the end of the unticked checklist item at the caret, in place of the one it has,
+    /// or takes it away (`time` nil). The caret stays where it was in the item's words. Nil outside such an item.
+    static func remind(_ time: ReminderTime?, text: NSString, document: MarkdownDocument, selection: NSRange)
+        -> TextEdit?
+    {
+        let line = document.line(at: document.lineIndex(containing: selection.location))
+        let spans = document.spans(inLineAt: line.index)
+        guard spans.contains(where: { $0.kind == .taskMarker(checked: false) }) else { return nil }
+        let content = text.substring(with: line.range) as NSString
+        var edited = content as String
+        var caret = selection.location - line.range.location
+        if let existing = spans.first(where: { if case .reminder = $0.kind { true } else { false } }) {
+            var start = existing.range.location
+            while start > 0, content.character(at: start - 1) == 0x20 { start -= 1 }  // the spaces before it go too
+            edited = content.replacingCharacters(
+                in: NSRange(location: start, length: NSMaxRange(existing.range) - start), with: "")
+            if caret > start { caret = max(start, caret - (NSMaxRange(existing.range) - start)) }
+        }
+        while edited.hasSuffix(" ") { edited.removeLast() }
+        caret = min(caret, (edited as NSString).length)
+        if let time { edited += " (@" + time.text + ")" }
+        return TextEdit(
+            range: line.range, replacement: edited, selection: NSRange(location: line.range.location + caret, length: 0)
+        )
+    }
+
     // MARK: Helpers
 
     private static func leadingWhitespaceEnd(_ line: NSString, from start: Int, limit: Int) -> Int {

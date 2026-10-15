@@ -17,6 +17,10 @@ public final class MarkdownTextView: NSTextView {
     /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
     /// never needs its shortcuts.
     public static var formatMenu: NSMenuItem?
+    /// Remind Me, offered at the top of the right-click menu on an unticked checklist item: items calling
+    /// `performReminder(_:)`, tagged with a `ReminderPreset`'s raw value, or -1 to take the reminder away. The app sets
+    /// it, in its language.
+    public var reminderMenu: NSMenuItem?
 
     // MARK: Keys
 
@@ -149,6 +153,11 @@ public final class MarkdownTextView: NSTextView {
         editor?.perform(TableAction.all[tag])
     }
 
+    @objc public func performReminder(_ sender: Any?) {
+        guard let tag = (sender as? NSMenuItem)?.tag else { return }
+        editor?.remind(tag < 0 ? nil : ReminderPreset(rawValue: tag))
+    }
+
     @objc public func toggleMarkdownSource(_ sender: Any?) {
         editor?.showsMarkdownSource.toggle()
     }
@@ -198,6 +207,14 @@ public final class MarkdownTextView: NSTextView {
                 (item as? NSMenuItem)?.state = current == alignment ? .on : .off
             }
             return table.available.contains(action)
+        case #selector(performReminder(_:)):
+            guard isEditable, let menuItem = item as? NSMenuItem, let has = editor?.reminderAtCaret else {
+                return false
+            }
+            guard menuItem.tag >= 0 else { return has }
+            let applies = ReminderPreset(rawValue: menuItem.tag)?.time(from: Date()) != nil
+            menuItem.isHidden = !applies  // This Evening, from 18:00 on
+            return applies
         case #selector(toggleMarkdownSource(_:)):
             (item as? NSMenuItem)?.state = editor?.showsMarkdownSource == true ? .on : .off
             return true
@@ -239,6 +256,9 @@ public final class MarkdownTextView: NSTextView {
         guard isEditable else { return menu }
         var top: [NSMenuItem] = []
         if let tableMenu, editor?.tableAtCaret != nil, let item = tableMenu.copy() as? NSMenuItem { top.append(item) }
+        if let reminderMenu, editor?.reminderAtCaret != nil, let item = reminderMenu.copy() as? NSMenuItem {
+            top.append(item)
+        }
         if let item = Self.formatMenu?.copy() as? NSMenuItem { top.append(item) }
         guard !top.isEmpty else { return menu }
         top.append(.separator())

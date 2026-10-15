@@ -358,7 +358,16 @@ struct ParagraphStyler {
                 add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
             case .codeToken(let token):
                 add([.foregroundColor: EditorStyle.color(for: token)], range)
-            case .heading, .codeBlock, .syntax, .reminder:
+            case .reminder(let time):
+                // A pill like a tag's, red once its time has passed while the item is open; off the caret line the
+                // parentheses step aside as markup does, the `@` staying as its sign.
+                let color = (time.date().map { $0 <= Date() } ?? false) ? NSColor.systemRed : NSColor.systemOrange
+                add([.foregroundColor: color, .backgroundColor: color.withAlphaComponent(0.12)], range)
+                if !active {
+                    add(hidden, NSRange(location: range.location, length: 1))
+                    add(hidden, NSRange(location: NSMaxRange(range) - 1, length: 1))
+                }
+            case .heading, .codeBlock, .syntax:
                 break
             }
         }

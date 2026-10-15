@@ -841,6 +841,21 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         _ = run { EditCommands.table(action, text: $0, document: document, selection: $1) }
     }
 
+    /// Remind Me on the checklist item at the caret: a preset's time, or no reminder (nil).
+    public func remind(_ preset: ReminderPreset?) {
+        let time = preset?.time(from: Date())
+        guard preset == nil || time != nil else { return }
+        _ = run { EditCommands.remind(time, text: $0, document: document, selection: $1) }
+    }
+
+    /// For Remind Me: whether the unticked checklist item at the caret has a reminder; nil outside such an item.
+    public var reminderAtCaret: Bool? {
+        guard storage.length > 0, textView.selectedRanges.count == 1 else { return nil }
+        let spans = document.spans(inLineAt: document.lineIndex(containing: clamped(textView.selectedRange()).location))
+        guard spans.contains(where: { $0.kind == .taskMarker(checked: false) }) else { return nil }
+        return spans.contains { if case .reminder = $0.kind { true } else { false } }
+    }
+
     /// A button the app lays at the top right corner of the table the caret is in, for its menu; out of the text
     /// elsewhere, and while the Markdown source shows.
     public var tableButton: NSView? {

@@ -53,6 +53,7 @@ final class ReminderClock {
 
     /// At launch: the notes' reminders, then those that came due since Leaf last checked.
     func start(with summaries: [NoteSummary]) {
+        pending?.cancel()  // a refresh from the folder before still holds its store
         load(summaries)
         check()
     }
@@ -82,13 +83,14 @@ final class ReminderClock {
                 }
             }
         }
-        if !reminders.isEmpty { askForPermission() }
+        // Only a reminder still to come needs notifications: someone who turned them off is not asked over past ones.
+        if reminders.contains(where: { $0.date > Date() }) { askForPermission() }
     }
 
     /// Shows every reminder due after the remembered time and up to now, then remembers now.
     private func check(now: Date = Date()) {
-        let since = Preferences.store.object(forKey: Preferences.remindersCheckedUpTo) as? Date ?? now
-        for due in reminders where due.date > since && due.date <= now { notify(due) }
+        let since = Preferences.store.object(forKey: Preferences.remindersCheckedUpTo) as? Date
+        for due in reminders where Reminder.isDue(at: due.date, checkedUpTo: since, now: now) { notify(due) }
         Preferences.store.set(now, forKey: Preferences.remindersCheckedUpTo)
         arm()
     }
@@ -98,10 +100,11 @@ final class ReminderClock {
         timer = nil
         let since = Preferences.store.object(forKey: Preferences.remindersCheckedUpTo) as? Date ?? Date()
         guard let next = reminders.map(\.date).filter({ $0 > since }).min() else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: max(1, next.timeIntervalSinceNow), repeats: false) {
-            [weak self] _ in
+        let timer = Timer(timeInterval: max(1, next.timeIntervalSinceNow), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
+        RunLoop.main.add(timer, forMode: .common)  // also while a menu is open or an alert waits
+        self.timer = timer
     }
 
     private func notify(_ due: Due) {
@@ -121,7 +124,7 @@ final class ReminderClock {
             do {
                 try await UNUserNotificationCenter.current().add(request)
             } catch {
-                Log.app.error("Could not show a reminder: \(error.localizedDescription, privacy: .public)")
+                Log.app.error("Could not show a reminder: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
@@ -136,7 +139,7 @@ final class ReminderClock {
                 ])
                 if !granted { onNotAllowed() }
             } catch {
-                Log.app.error("Notifications are not allowed: \(error.localizedDescription, privacy: .public)")
+                Log.app.error("Notifications are not allowed: \(error.localizedDescription, privacy: .private)")
                 onNotAllowed()
             }
         }

@@ -56,8 +56,9 @@ extension SheetController {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
         }
         await trashSelfDeletedNotes()
-        reminders.start(with: await store.allSummaries())
+        let summaries = await store.allSummaries()
         guard self.store === store else { return }
+        reminders.start(with: summaries)
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
         }
@@ -146,21 +147,39 @@ extension SheetController {
     }
 
     func open(_ url: URL, selectingMatchOf query: String? = nil) async {
+        await open(url, selecting: { text in query.flatMap { FindMatches.first(of: $0, in: text) } })
+    }
+
+    /// Opens a note with what `selection` finds in its text chosen.
+    func open(_ url: URL, selecting selection: (String) -> NSRange?) async {
         guard let store else { return }
         // A note is open in one place: in its own window, it is brought forward there.
         if let sticky = sticky(showing: url) { return sticky.show() }
         if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
             present(.editor)
-            if let query, let match = FindMatches.first(of: query, in: editor.text) { editor.select(match) }
+            if let range = selection(editor.text) { editor.select(range) }
             return
         }
+        let release = holdOpening(url)
+        defer { release() }
         await flush(renaming: true)
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
-            await switchTo(next, in: store, selection: query.flatMap { FindMatches.first(of: $0, in: next.body) })
+            await switchTo(next, in: store, selection: selection(next.body))
         } catch {
             reportOpenError(error, url: url)
+        }
+    }
+
+    /// Keeps self-deleting notes away from a note while it opens (`trashSelfDeletedNotes`): until it is shown, neither
+    /// `note` nor a window names it. Set before the first await, so a check either sees it or ran first, and then the
+    /// open finds no file. Call what it returns when the note is shown or the open failed.
+    func holdOpening(_ url: URL) -> () -> Void {
+        let path = url.resolvingSymlinksInPath().path
+        notesOpening.append(path)
+        return { [weak self] in
+            if let index = self?.notesOpening.firstIndex(of: path) { self?.notesOpening.remove(at: index) }
         }
     }
 

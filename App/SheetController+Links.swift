@@ -124,13 +124,15 @@ extension SheetController {
     }
 
     /// A click on a reminder's notification: the sheet shows its note with the item's line chosen. The note is found
-    /// by its id, else where it was.
+    /// by its id, else where it was. A click that starts Leaf waits for the notes folder, as links do.
     func openReminder(noteID: UUID?, path: String?, line: String?) async {
-        guard let store else { return }
+        guard let store, note != nil else {
+            return pendingLinks.append { await self.openReminder(noteID: noteID, path: path, line: line) }
+        }
         var url = path.map { URL(filePath: $0) }
         if let noteID, let found = await store.url(forNoteID: noteID) { url = found }
         guard let url, FileManager.default.fileExists(atPath: url.path) else { return NSSound.beep() }
-        await open(url, selectingMatchOf: line)
+        await open(url, selecting: { text in line.flatMap { FindMatches.line($0, in: text) } })
     }
 
     /// A private pasteboard holding only `text`; the capture that takes it releases it.

@@ -173,6 +173,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     var history: [UUID] = []
     var historyIndex = -1
     var walkingHistory = false
+    /// The notes being opened, by resolved path (`holdOpening`).
+    var notesOpening: [String] = []
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
     var suggestionScan: Task<Void, Never>?
@@ -322,12 +324,25 @@ final class SheetController: NSObject, NSWindowDelegate {
                 if let app, app != .current { self?.lastOtherApp = app }
             }
         }
-        // Notes whose day came while the Mac slept go when it wakes.
+        // Notes whose day came while the Mac slept go when it wakes. Timers stand still while it sleeps, and a
+        // reminder's time is the clock's: reminders are looked at again on waking and when the clock or zone changes.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { _ = Task { await self?.trashSelfDeletedNotes() } }
+            MainActor.assumeIsolated {
+                _ = Task { await self?.trashSelfDeletedNotes() }
+                self?.refreshReminders()
+            }
         }
+        for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshReminders() }
+            }
+        }
+    }
+
+    private func refreshReminders() {
+        if let store { reminders.refresh(from: store) }
     }
 
     /// Shows a file or a folder in Finder; opening another app takes the user there, so the sheet steps aside.

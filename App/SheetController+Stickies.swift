@@ -50,6 +50,8 @@ extension SheetController {
 
     func openInWindow(_ url: URL, frame: NSRect?) async {
         guard let store else { return }
+        let release = holdOpening(url)
+        defer { release() }
         do {
             let opened = try await store.open(url)
             guard self.store === store, note?.id != opened.id, !stickies.contains(where: { $0.note.id == opened.id })

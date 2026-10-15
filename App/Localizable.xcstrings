@@ -922,6 +922,16 @@
         }
       }
     },
+    "Collapsed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свёрнуто"
+          }
+        }
+      }
+    },
     "Compact": {
       "localizations": {
         "ru": {
@@ -1360,6 +1370,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Везде"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Развёрнуто"
           }
         }
       }

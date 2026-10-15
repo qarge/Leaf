@@ -1316,8 +1316,16 @@ struct ActionMenu: View {
         .disabled(item.disabled)
         .opacity(item.disabled ? 0.4 : 1)
         .accessibilityLabel(Text(item.title))
-        .accessibilityValue(item.checked.map { Text($0 ? "On" : "Off") } ?? item.detail ?? Text(verbatim: ""))
+        .accessibilityValue(spokenValue(of: item, unfolded: unfolded))
         .accessibilityIdentifier("noteMenuItem")
+    }
+
+    /// On or Off for a mode; for an item with choices, whether they show, as its chevron does; then the small print.
+    private func spokenValue(of item: Item, unfolded: Bool?) -> Text {
+        if let checked = item.checked { return Text(checked ? "On" : "Off") }
+        guard let unfolded else { return item.detail ?? Text(verbatim: "") }
+        let state = Text(unfolded ? "Expanded" : "Collapsed")
+        return item.detail.map { state + Text(verbatim: ", ") + $0 } ?? state
     }
 }
 

@@ -784,7 +784,8 @@ struct GalleryView: View {
                     StackTile(stack: stack, outline: outline(stack.id)).modifier(item(stack))
                 }
                 ForEach(notes) { note in
-                    NoteTile(note: note, outline: outline(note.url), query: query).modifier(item(note))
+                    NoteTile(note: note, outline: outline(note.url), deletes: goes(note), query: query)
+                        .modifier(item(note))
                         .transition(filtered)
                 }
             }
@@ -798,7 +799,8 @@ struct GalleryView: View {
                     StackRow(stack: stack, outline: outline(stack.id)).modifier(item(stack))
                 }
                 ForEach(notes) { note in
-                    NoteRow(note: note, outline: outline(note.url), query: query).modifier(item(note))
+                    NoteRow(note: note, outline: outline(note.url), deletes: goes(note), query: query)
+                        .modifier(item(note))
                         .transition(filtered)
                 }
             }
@@ -839,7 +841,7 @@ struct GalleryView: View {
     /// text (audit A11Y-2): "Pinned, Green, milk bread".
     private func spokenValue(of note: NoteSummary) -> Text {
         var value = Text(verbatim: note.preview)
-        if let deletes = note.deletes, !note.pinned {
+        if let deletes = goes(note) {
             value =
                 Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))") + Text(verbatim: ", ")
                 + value
@@ -847,6 +849,11 @@ struct GalleryView: View {
         if let color = note.color { value = Text(color.label) + Text(verbatim: ", ") + value }
         if note.pinned { value = Text("Pinned") + Text(verbatim: ", ") + value }
         return value
+    }
+
+    /// The day a self-deleting note goes, where it can: never when pinned, nor from the archive or the trash.
+    private func goes(_ note: NoteSummary) -> Date? {
+        note.pinned || model.source == .archive || model.source == .trash ? nil : note.deletes
     }
 
     private func item(_ stack: GalleryModel.Stack) -> GalleryItem {
@@ -1028,9 +1035,19 @@ private struct GalleryItem: ViewModifier {
             onMenu(view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil))
         }
         .accessibilityActions {
-            ForEach(actions.indices, id: \.self) { index in
-                Button(actions[index].title, action: actions[index].action)
+            ForEach(spokenActions.indices, id: \.self) { index in
+                Button(action: spokenActions[index].action) { spokenActions[index].name }
             }
+        }
+    }
+
+    /// The menu's actions, an item with choices giving one per choice ("Delete When Unused: After a Week"): the item
+    /// itself only unfolds them, which means nothing to VoiceOver.
+    private var spokenActions: [(name: Text, action: () -> Void)] {
+        actions.flatMap { item in
+            item.unfolds.isEmpty
+                ? [(Text(item.title), item.action)]
+                : item.unfolds.map { (Text(item.title) + Text(verbatim: ": ") + Text($0.title), $0.action) }
         }
     }
 
@@ -1043,6 +1060,8 @@ private struct GalleryItem: ViewModifier {
 private struct NoteTile: View {
     let note: NoteSummary
     let outline: LinearGradient?
+    /// The day it goes, when it deletes itself from where it is shown.
+    let deletes: Date?
     var query = ""
 
     var body: some View {
@@ -1051,7 +1070,7 @@ private struct NoteTile: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 LabelDot(color: note.color)
                 PinMark(pinned: note.pinned)
-                HourglassMark(deletes: note.pinned ? nil : note.deletes)
+                HourglassMark(deletes: deletes)
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
@@ -1073,16 +1092,18 @@ private struct NoteRow: View {
     let note: NoteSummary
     /// Drawn around the row like around a tile, so both layouts mark the chosen note the same way.
     let outline: LinearGradient?
+    /// The day it goes, when it deletes itself from where it is shown.
+    let deletes: Date?
     var query = ""
 
     var body: some View {
         HStack(spacing: 8) {
             // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
-            if note.color != nil || note.pinned || note.deletes != nil {
+            if note.color != nil || note.pinned || deletes != nil {
                 HStack(spacing: 5) {
                     LabelDot(color: note.color)
                     PinMark(pinned: note.pinned)
-                    HourglassMark(deletes: note.pinned ? nil : note.deletes)
+                    HourglassMark(deletes: deletes)
                 }
             }
             VStack(alignment: .leading, spacing: 3) {

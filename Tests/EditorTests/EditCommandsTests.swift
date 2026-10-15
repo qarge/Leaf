@@ -172,6 +172,10 @@ import Testing
         #expect(
             Self.run("> - [ ] Quoted‸", Self.remind(time)) == "> - [ ] Quoted‸ (@2026-10-16 15:00)",
             "review focus: a quoted item")
+        // A new time takes the old one's place, so a second reminder written on the line stays second (review).
+        #expect(
+            Self.run("- [ ] Call (@2026-10-16 15:00) and (@2026-10-20)‸", Self.remind(later))
+                == "- [ ] Call (@2026-10-17 09:00) and (@2026-10-20)‸")
         #expect(Self.run("- [x] Done‸", Self.remind(time)) == nil)
         #expect(Self.run("Plain‸", Self.remind(time)) == nil)
     }

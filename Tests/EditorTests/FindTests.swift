@@ -33,6 +33,16 @@ struct FindMatchesTests {
         #expect(FindMatches.index(0, steppedBy: -1, count: 2) == 1)
         #expect(FindMatches.index(0, steppedBy: 1, count: 0) == nil)
     }
+
+    /// A reminder's notification opens its note on the item's line, the whole line matched (review): a line that
+    /// only starts with it, or any one of its words, is not the item.
+    @Test func findsAReminderLineByItsText() {
+        let text = "- [ ] Milk\n- [ ] Call Anna (@2026-10-16 15:00) later\r\n- [ ] Call Anna (@2026-10-16 15:00)"
+        #expect(
+            FindMatches.line("- [ ] Call Anna (@2026-10-16 15:00)", in: text) == NSRange(location: 54, length: 35))
+        #expect(FindMatches.line("- [ ] Milk", in: text) == NSRange(location: 0, length: 10))
+        #expect(FindMatches.line("- [ ] Gone", in: text) == nil)
+    }
 }
 
 struct FindPatternTests {

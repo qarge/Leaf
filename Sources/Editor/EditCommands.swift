@@ -660,16 +660,24 @@ enum EditCommands {
         let content = text.substring(with: line.range) as NSString
         var edited = content as String
         var caret = selection.location - line.range.location
-        if let existing = spans.first(where: { if case .reminder = $0.kind { true } else { false } }) {
-            var start = existing.range.location
-            while start > 0, content.character(at: start - 1) == 0x20 { start -= 1 }  // the spaces before it go too
-            edited = content.replacingCharacters(
-                in: NSRange(location: start, length: NSMaxRange(existing.range) - start), with: "")
-            if caret > start { caret = max(start, caret - (NSMaxRange(existing.range) - start)) }
+        let existing = spans.first(where: { if case .reminder = $0.kind { true } else { false } })
+        if let existing, let time {
+            // The new time takes the old one's place, so a second reminder written on the line stays second.
+            let written = "(@" + time.text + ")"
+            edited = content.replacingCharacters(in: existing.range, with: written)
+            if caret >= NSMaxRange(existing.range) { caret += (written as NSString).length - existing.range.length }
+        } else {
+            if let existing {
+                var start = existing.range.location
+                while start > 0, content.character(at: start - 1) == 0x20 { start -= 1 }  // the spaces before go too
+                edited = content.replacingCharacters(
+                    in: NSRange(location: start, length: NSMaxRange(existing.range) - start), with: "")
+                if caret > start { caret = max(start, caret - (NSMaxRange(existing.range) - start)) }
+            }
+            while edited.hasSuffix(" ") { edited.removeLast() }
+            caret = min(caret, (edited as NSString).length)
+            if let time { edited += " (@" + time.text + ")" }
         }
-        while edited.hasSuffix(" ") { edited.removeLast() }
-        caret = min(caret, (edited as NSString).length)
-        if let time { edited += " (@" + time.text + ")" }
         return TextEdit(
             range: line.range, replacement: edited, selection: NSRange(location: line.range.location + caret, length: 0)
         )

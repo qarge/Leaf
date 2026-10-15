@@ -130,6 +130,20 @@ public enum FindMatches {
             .min { $0.location < $1.location }
     }
 
+    /// The first line of `text` that reads exactly `line`, without its line break: a reminder's checklist item.
+    public static func line(_ line: String, in text: String) -> NSRange? {
+        let text = text as NSString
+        var found: NSRange?
+        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byLines) {
+            substring, range, _, stop in
+            if substring == line {
+                found = range
+                stop.pointee = true
+            }
+        }
+        return found
+    }
+
     /// The match to show first: the one at or after `caret`, wrapping around to the first.
     public static func index(nearest caret: Int, in ranges: [NSRange]) -> Int? {
         guard !ranges.isEmpty else { return nil }

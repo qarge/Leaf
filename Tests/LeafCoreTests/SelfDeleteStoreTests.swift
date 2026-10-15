@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+@Suite struct SelfDeleteStoreTests {
+    let folder: TemporaryFolder
+    let store: NoteStore
+    let longAgo = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12))!
+
+    init() throws {
+        folder = try TemporaryFolder()
+        store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+    }
+
+    private func savedNote(_ body: String) async throws -> Note {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = body
+        note = try await store.save(note)
+        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+    }
+
+    @Test func choosingAPeriodKeepsTheModificationDate() async throws {
+        let note = try await savedNote("# Scratch\nline")
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: note.url.path)
+        let changed = try await store.setSelfDelete(after: 7, for: note)
+        let text = NoteText(parsing: try readString(changed.url))
+        #expect(text["delete-after"] == "7")
+        #expect(SelfDelete.date(of: text) != nil)
+        let modified = try FileManager.default.attributesOfItem(atPath: changed.url.path)[.modificationDate] as? Date
+        #expect(modified == old, "choosing is not an edit")
+    }
+
+    @Test func aDueNoteGoesToTheTrashAndTheRestStay() async throws {
+        let due = try await store.setSelfDelete(after: 1, for: try await savedNote("# Due\nx"), today: longAgo)
+        let fresh = try await store.setSelfDelete(after: 1, for: try await savedNote("# Fresh\nx"))
+        var pinned = try await store.setSelfDelete(after: 1, for: try await savedNote("# Pinned\nx"), today: longAgo)
+        pinned = try await store.setPinned(true, for: pinned)
+        let plain = try await savedNote("# Plain\nx")
+
+        #expect(try await store.trashIfDue(due.url) != nil)
+        for note in [fresh, pinned, plain] { #expect(try await store.trashIfDue(note.url) == nil) }
+        #expect(Set(await store.summaries().map(\.title)) == ["Fresh", "Pinned", "Plain"])
+        #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Due"])
+    }
+
+    @Test func theArchiveIsNeverTouched() async throws {
+        let note = try await store.setSelfDelete(after: 1, for: try await savedNote("# Old\nx"), today: longAgo)
+        let archived = try await store.archive(note)
+        #expect(try await store.trashIfDue(archived) == nil)
+        #expect(FileManager.default.fileExists(atPath: archived.path))
+    }
+
+    @Test func puttingANoteBackGivesItItsFullPeriodAgain() async throws {
+        let note = try await store.setSelfDelete(after: 7, for: try await savedNote("# Back\nx"), today: longAgo)
+        let trashed = try #require(try await store.trashIfDue(note.url))
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        let date = try #require(SelfDelete.date(of: NoteText(parsing: try readString(back))))
+        #expect(date > Date(), "a week from now, not in the past")
+        #expect(try await store.trashIfDue(back) == nil)
+    }
+
+    @Test func summariesCarryTheChoiceAndTheDay() async throws {
+        _ = try await store.setSelfDelete(after: 30, for: try await savedNote("# Month\nx"))
+        let summary = try #require(await store.summaries().first)
+        #expect(summary.deleteAfter == 30)
+        #expect(summary.deletes != nil)
+    }
+
+    @Test func aNoteHoldingOnlyLeafsKeysIsBlank() {
+        let text = NoteText(parsing: "---\nid: 1\ndelete-after: 7\ndeletes: 2026-10-22\n---\n\n")
+        #expect(text.isBlank(allowingKeys: NoteStore.ownKeys))
+    }
+}

@@ -408,12 +408,12 @@ public actor NoteStore {
     /// Moves a note out of the archive or the trash into `place`, named after its title again.
     private func moveOut(_ url: URL, into place: URL, untitledPrefix: String) throws -> URL {
         let name: String
-        var id: UUID?
+        var opened: Note?
         do {
             let note = try open(url)
             name = NoteNaming.fileName(
                 title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
-            id = note.id
+            opened = note
         } catch {
             // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
             name = url.lastPathComponent
@@ -422,7 +422,15 @@ public actor NoteStore {
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
-        if let id { urls[id] = target }
+        if let opened {
+            urls[opened.id] = target
+            // A self-deleting note put back gets its whole period again, or the next check would trash it at once.
+            if SelfDelete.period(of: opened.text) != nil {
+                var moved = opened
+                moved.url = target
+                _ = try? changeOwnKeys(of: moved) { SelfDelete.renewed($0, today: Date()) }
+            }
+        }
         return target
     }
 
@@ -609,10 +617,19 @@ public actor NoteStore {
 
     /// Sets or removes one of Leaf's own frontmatter keys and saves, keeping the file's modification date.
     private func setOwnKey(_ key: String, to value: String?, for note: Note) throws -> Note {
+        try changeOwnKeys(of: note) { text in
+            var text = text
+            text[key] = value
+            return text
+        }
+    }
+
+    /// Changes Leaf's own frontmatter keys and saves, keeping the file's modification date.
+    private func changeOwnKeys(of note: Note, _ change: (NoteText) -> NoteText) throws -> Note {
         let path = (urls[note.id] ?? note.url).path
         let modified = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
         var note = note
-        note.text[key] = value
+        note.text = change(note.text)
         let saved = try save(note)
         if let modified {
             try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: saved.url.path)
@@ -620,8 +637,27 @@ public actor NoteStore {
         return saved
     }
 
+    /// Delete When Unused: the note goes to the trash after `days` without an edit, or never (nil). Like a pin, not an
+    /// edit: the file keeps its modification date.
+    public func setSelfDelete(after days: Int?, for note: Note, today: Date = Date()) throws -> Note {
+        try changeOwnKeys(of: note) { SelfDelete.setting(days, on: $0, today: today) }
+    }
+
+    /// Moves a self-deleting note whose day has come into the trash. The file is read again here, so an edit saved
+    /// since the caller looked keeps it; a pinned note, or one in the archive or the trash, stays.
+    /// - Returns: where it went, or nil when it stays.
+    public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
+        guard !Backups.isInside(url, archiveFolder), !Backups.isInside(url, trashFolder),
+            let data = try? Data(contentsOf: url), let string = String(validating: data, as: UTF8.self),
+            SelfDelete.isDue(NoteText(parsing: string), today: today, calendar: calendar)
+        else { return nil }
+        return try moveToTrash(url)
+    }
+
     /// Frontmatter keys Leaf writes itself.
-    public static let ownKeys: Set<String> = ["id", "created", "pinned", "color", "archived"]
+    public static let ownKeys: Set<String> = [
+        "id", "created", "pinned", "color", "archived", SelfDelete.periodKey, SelfDelete.dateKey,
+    ]
 
     /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides
     /// Leaf's own keys, both in `note` and in the file on disk (a sync may have added text meanwhile).

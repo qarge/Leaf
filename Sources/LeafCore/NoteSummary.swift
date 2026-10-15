@@ -16,14 +16,20 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public let pinned: Bool
     /// The colour label, if the note has one Leaf knows.
     public let color: NoteColor?
+    /// Delete When Unused: the days without an edit after which it goes, if it deletes itself.
+    public let deleteAfter: Int?
+    /// The start of the day it goes to the trash, if it deletes itself.
+    public let deletes: Date?
     /// The whole body, for searching the gallery.
     public let body: String
 
     public init(
         url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool,
-        color: NoteColor? = nil, body: String = ""
+        color: NoteColor? = nil, deleteAfter: Int? = nil, deletes: Date? = nil, body: String = ""
     ) {
         self.color = color
+        self.deleteAfter = deleteAfter
+        self.deletes = deletes
         self.url = url
         self.noteID = noteID
         self.title = title
@@ -88,6 +94,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             modified: fileModified,
             pinned: text["pinned"] == "true",
             color: text["color"].flatMap(NoteColor.init(rawValue:)),
+            deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
             body: text.body)
     }
 

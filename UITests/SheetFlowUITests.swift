@@ -998,6 +998,33 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Remind Me in the right-click menu writes the reminder at the end of the checklist item.
+    @MainActor
+    func testRemindMeWritesTheReminder() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("- [ ] Call Anna")
+        editor.rightClick()
+        // The Format menu holds one too; the one on screen tops the right-click menu.
+        let reminds = app.menuItems.matching(NSPredicate(format: "title == %@", "Remind Me"))
+        XCTAssertTrue(
+            waitUntil { reminds.allElementsBoundByIndex.contains { $0.isHittable } },
+            "a checklist item offers Remind Me")
+        guard let remind = reminds.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return }
+        // By coordinate, as `chooseFromStatusMenu` does: XCUITest's own hover waits for a menu-open notification that
+        // a submenu of a context menu does not always send.
+        remind.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
+        let tomorrowMorning = remind.menuItems["Tomorrow Morning (9:00)"]
+        XCTAssertTrue(waitUntil { tomorrowMorning.isHittable }, "Remind Me opens its times")
+        tomorrowMorning.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let tomorrow = Calendar.current.dateComponents(
+            [.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        let day = String(format: "%04d-%02d-%02d", tomorrow.year!, tomorrow.month!, tomorrow.day!)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "- [ ] Call Anna (@\(day) 09:00)" }, "\(editor.value ?? "")")
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

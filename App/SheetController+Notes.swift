@@ -56,6 +56,7 @@ extension SheetController {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
         }
         await trashSelfDeletedNotes()
+        reminders.start(with: await store.allSummaries())
         guard self.store === store else { return }
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
             Task { @MainActor in await self?.handleExternalChanges(urls) }
@@ -256,7 +257,10 @@ extension SheetController {
     }
 
     private func handleExternalChanges(_ urls: [URL]) async {
-        if let store { spotlight.refresh(from: store) }
+        if let store {
+            spotlight.refresh(from: store)
+            reminders.refresh(from: store)
+        }
         if mode == .gallery, sheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path

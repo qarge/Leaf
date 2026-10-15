@@ -72,6 +72,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         if frame == nil { panel.center() }
         buildContent()
         if let content = panel.contentView { tableControls = TableControls(editor: editor, container: content) }
+        editor.textView.reminderMenu = ReminderClock.menuItem()
 
         editor.imageFolder = store.folder
         editor.textView.setAccessibilityIdentifier("stickyEditor")

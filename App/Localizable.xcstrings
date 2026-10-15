@@ -1916,6 +1916,16 @@
         }
       }
     },
+    "In an Hour": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Через час"
+          }
+        }
+      }
+    },
     "In the sheet": {
       "localizations": {
         "ru": {
@@ -2736,6 +2746,16 @@
         }
       }
     },
+    "Next Monday (9:00)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В понедельник (9:00)"
+          }
+        }
+      }
+    },
     "No Label": {
       "localizations": {
         "ru": {
@@ -3372,6 +3392,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свободный"
+          }
+        }
+      }
+    },
+    "Remind Me": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напомнить"
+          }
+        }
+      }
+    },
+    "Reminders cannot show": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напоминания не могут появиться"
+          }
+        }
+      }
+    },
+    "Remove Reminder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать напоминание"
           }
         }
       }
@@ -4258,6 +4308,16 @@
         }
       }
     },
+    "This Evening (18:00)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сегодня вечером (18:00)"
+          }
+        }
+      }
+    },
     "This can't be undone.": {
       "localizations": {
         "ru": {
@@ -4348,6 +4408,16 @@
         }
       }
     },
+    "Tomorrow Morning (9:00)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завтра утром (9:00)"
+          }
+        }
+      }
+    },
     "Tools": {
       "localizations": {
         "ru": {
@@ -4404,6 +4474,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выключить архив?"
+          }
+        }
+      }
+    },
+    "Turn on notifications for Leaf in System Settings → Notifications, and your reminders will show.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите уведомления для Leaf в Системных настройках → Уведомления, и напоминания будут появляться."
           }
         }
       }

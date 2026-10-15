@@ -8,6 +8,7 @@ import Editor
 import KeyboardShortcuts
 import LeafCore
 import SwiftUI
+import UserNotifications
 import os
 
 extension KeyboardShortcuts.Name {
@@ -210,6 +211,8 @@ enum Preferences {
     static let dailyBackups = "dailyBackups"
     /// Set once the backups of a folder chosen before 2026-10-06 have moved to `defaultBackupFolder`.
     static let backupsMovedToDefault = "backupsMovedToDefault"
+    /// Reminders due up to this moment have been shown (`ReminderClock`).
+    static let remindersCheckedUpTo = "remindersCheckedUpTo"
 
     /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
     /// any sync that could carry a deletion into them (ADR-0013). Testing runs keep theirs beside their recovery folder.
@@ -362,6 +365,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Preferences.migrateFromPlaceholderBundleID()
         KeyboardShortcuts.Name.dropOldGlobalDefaults()
         Preferences.resetTestingSettingsIfAsked()
+        // Before launching ends, so a click on a reminder that started Leaf reaches it. Never in testing runs: the
+        // notification settings belong to the bundle ID, shared with the installed Leaf.
+        if !Preferences.isTestingRun { UNUserNotificationCenter.current().delegate = self }
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
         let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
@@ -734,6 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let formatMenu = makeFormatMenu()
         formatMenu.addItem(TableControls.menuItem())
+        formatMenu.addItem(ReminderClock.menuItem())
 
         let viewMenu = NSMenu(title: String(localized: "View"))
         add(
@@ -888,5 +895,25 @@ extension AppDelegate: NSMenuItemValidation {
         default: break
         }
         return true
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// Shown even while Leaf is in front, which the sheet never makes it.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    /// A click on a reminder: the sheet shows its note, the item's line chosen.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        let info = response.notification.request.content.userInfo
+        let noteID = (info["noteID"] as? String).flatMap(UUID.init(uuidString:))
+        let path = info["path"] as? String
+        let line = info["line"] as? String
+        await sheet.openReminder(noteID: noteID, path: path, line: line)
     }
 }

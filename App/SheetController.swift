@@ -96,6 +96,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     let backups = BackupModel()
     var backupTimer: Timer?
     let spotlight = SpotlightIndex()
+    let reminders = ReminderClock()
     private lazy var galleryView = topAligned(NSHostingView(rootView: GalleryView(model: gallery)))
     private lazy var settingsView = topAligned(
         NSHostingView(
@@ -228,6 +229,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.suggestionsLabel = String(localized: "Suggestions")
         super.init()
         tableControls = TableControls(editor: editor, container: container)
+        editor.textView.reminderMenu = ReminderClock.menuItem()
+        reminders.onNotAllowed = { [weak self] in self?.showNotificationsOffAlert() }
         show(editor.scrollView, withToolbar: true)
         applyAppearanceSettings()
         editor.onTextChange = { [weak self] in

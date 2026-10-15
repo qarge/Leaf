@@ -75,4 +75,18 @@ import Testing
         let text = NoteText(parsing: "---\nid: 1\ndelete-after: 7\ndeletes: 2026-10-22\n---\n\n")
         #expect(text.isBlank(allowingKeys: NoteStore.ownKeys))
     }
+
+    /// The other version kept as a conflict copy is kept for good: it never trashes itself (review).
+    @Test func aConflictCopyDoesNotDeleteItself() async throws {
+        var note = try await store.setSelfDelete(after: 1, for: try await savedNote("# Scratch\nv1"))
+        try Data("---\nid: \(note.id.uuidString)\ndelete-after: 1\ndeletes: 2026-01-02\n---\n# Scratch\nother".utf8)
+            .write(to: note.url)
+        note.body = "# Scratch\nv2"
+        note = try await store.save(note)
+        let copies = try folder.markdownFiles().filter { $0.lastPathComponent.contains("(conflict ") }
+        #expect(copies.count == 1)
+        let copy = NoteText(parsing: try readString(copies[0]))
+        #expect(copy.body == "# Scratch\nother")
+        #expect(copy["delete-after"] == nil && copy["deletes"] == nil)
+    }
 }

@@ -10,9 +10,13 @@ public enum SelfDelete {
     public static let periodKey = "delete-after"
     public static let dateKey = "deletes"
 
+    /// The longest period: anything longer was not chosen in Leaf.
+    static let longestPeriod = 36_500
+
     /// The period in whole days, or nil when the note does not delete itself.
     public static func period(of text: NoteText) -> Int? {
-        guard let value = text[periodKey].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }), value > 0
+        guard let value = text[periodKey].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
+            (1...longestPeriod).contains(value)
         else { return nil }
         return value
     }
@@ -36,7 +40,7 @@ public enum SelfDelete {
         -> NoteText
     {
         var text = text
-        guard let days, days > 0 else {
+        guard let days, (1...longestPeriod).contains(days) else {
             text[periodKey] = nil
             text[dateKey] = nil
             return text
@@ -52,8 +56,11 @@ public enum SelfDelete {
         return calendar.startOfDay(for: today) >= date
     }
 
-    static func string(of today: Date, plus days: Int, calendar: Calendar) -> String {
-        let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: today)) ?? today
+    /// Nil when the calendar cannot add the days: the note then has no day, and stays.
+    static func string(of today: Date, plus days: Int, calendar: Calendar) -> String? {
+        guard let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: today)) else {
+            return nil
+        }
         let parts = calendar.dateComponents([.year, .month, .day], from: day)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }

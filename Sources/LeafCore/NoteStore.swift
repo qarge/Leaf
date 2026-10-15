@@ -648,7 +648,7 @@ public actor NoteStore {
     /// - Returns: where it went, or nil when it stays.
     public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
         guard !Backups.isInside(url, archiveFolder), !Backups.isInside(url, trashFolder),
-            let data = try? Data(contentsOf: url), let string = String(validating: data, as: UTF8.self),
+            let data = try? coordinatedRead(url), let string = String(validating: data, as: UTF8.self),
             SelfDelete.isDue(NoteText(parsing: string), today: today, calendar: calendar)
         else { return nil }
         return try moveToTrash(url)
@@ -815,6 +815,8 @@ public actor NoteStore {
         if let string = String(validating: data, as: UTF8.self) {
             var text = NoteText(parsing: string)
             if text["id"] != nil { text["id"] = UUID().uuidString }  // the copy is a separate note
+            // Kept for good: a copy that trashed itself could go before anyone saw it.
+            for key in [SelfDelete.periodKey, SelfDelete.dateKey] where text[key] != nil { text[key] = nil }
             copy = Data(text.text.utf8)
         }
         try Self.safeWrite(copy, to: NoteNaming.conflictURL(for: url, date: Date()))

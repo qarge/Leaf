@@ -82,4 +82,13 @@ import Testing
         note.renewSelfDelete(today: Date())
         #expect(SelfDelete.date(of: note.text).map { $0 > Date() } == true)
     }
+
+    /// A period too long for the calendar must not make the note due today (review): past a hundred years it is
+    /// malformed, and a day that cannot be worked out is left out.
+    @Test func aHugePeriodKeepsTheNote() {
+        let note = NoteText(parsing: "---\ndelete-after: 99999999999999\ndeletes: 2026-10-01\n---\n")
+        #expect(SelfDelete.period(of: note) == nil)
+        #expect(!SelfDelete.isDue(note, today: day(2027, 1, 1), calendar: calendar))
+        #expect(SelfDelete.period(of: NoteText(parsing: "---\ndelete-after: 36500\n---\n")) == 36500)
+    }
 }

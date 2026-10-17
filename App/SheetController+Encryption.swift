@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import AppKit
+import CryptoKit
+import LeafCore
+import SwiftUI
+import os
+
+/// Encrypted notes in the sheet (ADR-0018): the lock in the editor's place, unlocking, locking again when the sheet
+/// hides, and encrypting a note or taking its encryption away.
+extension SheetController {
+    /// What stands under the strip in the editor's mode: the note, or its lock while it is locked.
+    var noteContent: NSView { note?.isLocked == true ? lockView : editor.scrollView }
+
+    /// Puts the note or its lock under the strip when the other one is there.
+    func showNoteContent() {
+        guard mode == .editor, noteContent.superview == nil else { return }
+        show(noteContent, withToolbar: true)
+        focusNoteContent()
+    }
+
+    func focusNoteContent() {
+        if note?.isLocked == true {
+            panel.makeFirstResponder(lockView)
+            lockModel.focusRequest += 1
+        } else {
+            panel.makeFirstResponder(editor.textView)
+        }
+    }
+
+    /// The lock's words for the note now in view.
+    func prepareLock(for note: Note) {
+        lockModel.title = note.url.deletingPathExtension().lastPathComponent
+        lockModel.hint = note.text[NoteCipher.hintKey]
+        lockModel.problem = nil
+        lockModel.canUseKept = NotesPassword.isKept
+        lockModel.touchID = NotesPassword.usesTouchID
+    }
+
+    // MARK: Unlocking and locking
+
+    /// The lock's Unlock: with the typed password, or (nil) with the one kept for Touch ID.
+    func unlockNote(typed: String?) async {
+        guard let store, let locked = note, locked.isLocked, !lockModel.busy else { return }
+        lockModel.busy = true
+        defer { lockModel.busy = false }
+        lockModel.problem = nil
+        var password = typed
+        if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
+        guard let password else { return }  // cancelled
+        guard let key = try? await Self.key(opening: locked.body, password: password) else {
+            lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword
+            return
+        }
+        // An edit from another Mac may have come meanwhile: it is the newest version that opens.
+        guard self.store === store, let current = note, current.id == locked.id, current.isLocked else { return }
+        do {
+            let unlocked = try await store.unlock(current, with: key)
+            guard note?.id == unlocked.id, note?.isLocked == true else { return }
+            if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
+            display(unlocked)
+        } catch {
+            lockModel.problem = .wrongPassword  // the newer version is under another password
+        }
+    }
+
+    /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again and typed
+    /// into meanwhile, it stays unlocked until the next time.
+    func lockNoteAfterHiding() async {
+        guard let store, let open = note, open.lock != nil, !sheetShown, await settleEdits(), self.store === store,
+            let current = note, current.id == open.id, current.lock != nil
+        else { return }
+        do {
+            let locked = try await store.lock(current)
+            guard !sheetShown, autosaver.isIdle, note?.id == locked.id, note?.lock != nil else { return }
+            display(locked)
+        } catch {
+            Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    @concurrent nonisolated private static func key(opening body: String, password: String) async throws -> NoteLock {
+        try NoteCipher.lock(opening: body, password: password)
+    }
+
+    @concurrent nonisolated private static func newKey(password: String) async -> NoteLock {
+        NoteCipher.newLock(password: password)
+    }
+
+    // MARK: Encrypting
+
+    /// More → Encrypt…, File → Encrypt Note… or Remove Encryption, whichever the note in view can take.
+    func toggleEncryption() async {
+        if note?.lock != nil { await removeEncryption() } else { await encryptNote() }
+    }
+
+    /// Encrypts the note in view with the kept password, after Touch ID; with none kept, the card asks for one.
+    func encryptNote() async {
+        guard let current = note, !current.isEncrypted else { return NSSound.beep() }
+        present(.editor)
+        guard NotesPassword.isKept else { return openEncryptCard() }
+        guard let password = await NotesPassword.password(reason: String(localized: "encrypt the note")) else {
+            if !NotesPassword.isKept { openEncryptCard() }  // what was kept is unusable here: ask instead
+            return
+        }
+        await encrypt(with: password, hint: NotesPassword.hint)
+    }
+
+    /// Seals the note in view under `password`. Typing waits meanwhile: a key pressed between the last save and the
+    /// sealed one would be saved as the plain note, which the store refuses.
+    func encrypt(with password: String, hint: String?) async {
+        guard let store, let start = note, !start.isEncrypted, !lockModel.busy else { return }
+        lockModel.busy = true
+        defer { lockModel.busy = false }
+        let key = await Self.newKey(password: password)
+        editor.textView.isEditable = false
+        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+        guard await settleEdits(), self.store === store, var current = note, current.id == start.id,
+            !current.isEncrypted
+        else { return }
+        current.body = editor.text
+        do {
+            let encrypted = try await store.encrypt(current, with: key, hint: hint)
+            guard note?.id == encrypted.id else { return }
+            note = encrypted
+            if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
+            NotesPassword.keep(password, hint: hint)
+            closeEncryptCard()
+            if !sheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
+        } catch {
+            reportError(String(localized: "Leaf could not encrypt the note"), error)
+        }
+    }
+
+    /// More → Remove Encryption: the unlocked note is written in plain text again.
+    func removeEncryption() async {
+        guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
+        editor.textView.isEditable = false
+        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+        guard await settleEdits(), self.store === store, var current = note, current.id == start.id,
+            current.lock != nil
+        else { return }
+        current.body = editor.text
+        do {
+            let plain = try await store.removeEncryption(current)
+            guard note?.id == plain.id else { return }
+            note = plain
+            if plain.body != current.body { await showMerged(plain, sent: current) }
+        } catch {
+            reportError(String(localized: "Leaf could not remove the encryption"), error)
+        }
+    }
+
+    // MARK: The card
+
+    func openEncryptCard() {
+        guard encryptCard == nil else { return }
+        present(.editor)
+        lockModel.password = ""
+        lockModel.verify = ""
+        lockModel.newHint = NotesPassword.hint ?? ""
+        lockModel.problem = nil
+        lockModel.keepsPassword = SecureEnclave.isAvailable && !Preferences.isTestingRun
+        let card = ArrowCursorHostingView(rootView: AnyView(EncryptCard(model: lockModel)))
+        card.frame = NSRect(
+            x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - Look.toolbarHeight)
+        card.autoresizingMask = [.width, .height]
+        container.addSubview(card)
+        encryptCard = card
+        panel.makeFirstResponder(card)
+    }
+
+    func closeEncryptCard(returningFocus: Bool = true) {
+        guard let card = encryptCard else { return }
+        card.removeFromSuperview()
+        encryptCard = nil
+        lockModel.password = ""
+        lockModel.verify = ""
+        if returningFocus, mode == .editor, sheetShown { focusNoteContent() }
+    }
+}

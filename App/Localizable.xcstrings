@@ -1354,6 +1354,56 @@
         }
       }
     },
+    "Encrypt": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать"
+          }
+        }
+      }
+    },
+    "Encrypt Note…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать заметку…"
+          }
+        }
+      }
+    },
+    "Encrypt the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать заметку"
+          }
+        }
+      }
+    },
+    "Encrypted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрована"
+          }
+        }
+      }
+    },
+    "Encrypt…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать…"
+          }
+        }
+      }
+    },
     "Every Note": {
       "localizations": {
         "ru": {
@@ -1834,6 +1884,26 @@
         }
       }
     },
+    "Hint (optional)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка (необязательно)"
+          }
+        }
+      }
+    },
+    "Hint: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка: %@"
+          }
+        }
+      }
+    },
     "Home": {
       "localizations": {
         "ru": {
@@ -2206,6 +2276,16 @@
         }
       }
     },
+    "Leaf could not encrypt the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось зашифровать заметку"
+          }
+        }
+      }
+    },
     "Leaf could not export the note": {
       "localizations": {
         "ru": {
@@ -2326,6 +2406,16 @@
         }
       }
     },
+    "Leaf could not remove the encryption": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось снять шифрование"
+          }
+        }
+      }
+    },
     "Leaf could not rename the notebook": {
       "localizations": {
         "ru": {
@@ -2372,6 +2462,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сначала Leaf сделает копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
+          }
+        }
+      }
+    },
+    "Leaf keeps it on this Mac for Touch ID.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf хранит его на этом Mac для Touch ID."
           }
         }
       }
@@ -3176,6 +3276,26 @@
         }
       }
     },
+    "Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль"
+          }
+        }
+      }
+    },
+    "Password hint": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка к паролю"
+          }
+        }
+      }
+    },
     "Paste": {
       "localizations": {
         "ru": {
@@ -3432,6 +3552,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Напоминания не могут появиться"
+          }
+        }
+      }
+    },
+    "Remove Encryption": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять шифрование"
           }
         }
       }
@@ -4268,12 +4398,42 @@
         }
       }
     },
+    "The password kept for Touch ID does not open this note.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль, сохранённый для Touch ID, не открывает эту заметку."
+          }
+        }
+      }
+    },
+    "The passwords don’t match.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароли не совпадают."
+          }
+        }
+      }
+    },
     "The side of the screen the sheet slides in from.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "С какой стороны экрана выезжает лист."
+          }
+        }
+      }
+    },
+    "The title and the pictures stay unencrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок и картинки не шифруются."
           }
         }
       }
@@ -4354,6 +4514,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот файл не в кодировке UTF-8, поэтому Leaf его не трогает."
+          }
+        }
+      }
+    },
+    "This note is encrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка зашифрована."
           }
         }
       }
@@ -4578,6 +4748,36 @@
         }
       }
     },
+    "Unlock": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Unlock with Touch ID": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть с Touch ID"
+          }
+        }
+      }
+    },
+    "Unlock with Your Mac’s Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть паролем Mac"
+          }
+        }
+      }
+    },
     "Unpin": {
       "localizations": {
         "ru": {
@@ -4608,12 +4808,42 @@
         }
       }
     },
+    "Use one password for all your encrypted notes. If it is lost, no one can open them, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте один пароль для всех зашифрованных заметок. Если он потерян, их не откроет никто, даже Leaf."
+          }
+        }
+      }
+    },
     "Use the default, %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Вернуть стандартное, %@"
+          }
+        }
+      }
+    },
+    "Verify": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите пароль"
+          }
+        }
+      }
+    },
+    "Verify the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите пароль"
           }
         }
       }
@@ -4808,6 +5038,16 @@
         }
       }
     },
+    "Wrong password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный пароль."
+          }
+        }
+      }
+    },
     "Yellow": {
       "localizations": {
         "ru": {
@@ -4878,6 +5118,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать"
+          }
+        }
+      }
+    },
+    "encrypt the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "зашифровать заметку"
           }
         }
       }
@@ -5251,6 +5501,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вернуть"
+          }
+        }
+      }
+    },
+    "unlock the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "открыть заметку"
           }
         }
       }

@@ -846,6 +846,7 @@ struct GalleryView: View {
                 Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))") + Text(verbatim: ", ")
                 + value
         }
+        if note.encrypted { value = Text("Encrypted") + Text(verbatim: ", ") + value }
         if let color = note.color { value = Text(color.label) + Text(verbatim: ", ") + value }
         if note.pinned { value = Text("Pinned") + Text(verbatim: ", ") + value }
         return value
@@ -908,9 +909,11 @@ struct GalleryView: View {
             let archive: [ActionMenu.Item] =
                 archiveEnabled
                 ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
-            return [
-                open,
-                .init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) },
+            // An encrypted note never goes to its own window: only the sheet, which locks it as it hides.
+            let sticky: [ActionMenu.Item] =
+                note.encrypted
+                ? [] : [.init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) }]
+            return [open] + sticky + [
                 note.pinned
                     ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
@@ -1071,6 +1074,7 @@ private struct NoteTile: View {
                 LabelDot(color: note.color)
                 PinMark(pinned: note.pinned)
                 HourglassMark(deletes: deletes)
+                LockMark(encrypted: note.encrypted)
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
@@ -1099,11 +1103,12 @@ private struct NoteRow: View {
     var body: some View {
         HStack(spacing: 8) {
             // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
-            if note.color != nil || note.pinned || deletes != nil {
+            if note.color != nil || note.pinned || deletes != nil || note.encrypted {
                 HStack(spacing: 5) {
                     LabelDot(color: note.color)
                     PinMark(pinned: note.pinned)
                     HourglassMark(deletes: deletes)
+                    LockMark(encrypted: note.encrypted)
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -1561,6 +1566,21 @@ private struct HourglassMark: View {
     var body: some View {
         if deletes != nil {
             Image(systemName: "hourglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Look.muted)
+                .frame(width: 12)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A lock beside the other marks while the note is encrypted; nothing otherwise.
+private struct LockMark: View {
+    let encrypted: Bool
+
+    var body: some View {
+        if encrypted {
+            Image(systemName: "lock.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Look.muted)
                 .frame(width: 12)

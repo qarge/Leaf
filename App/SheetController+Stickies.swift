@@ -28,7 +28,10 @@ extension SheetController {
     /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
     /// one. A note with nothing in it stays: a new note would delete its empty file from under the window.
     func openCurrentNoteInWindow() async {
-        guard let current = note, !editor.text.allSatisfy(\.isWhitespace) else { return NSSound.beep() }
+        // An encrypted note stays in the sheet, which locks it as it hides (ADR-0018).
+        guard let current = note, !current.isEncrypted, !editor.text.allSatisfy(\.isWhitespace) else {
+            return NSSound.beep()
+        }
         await flush(renaming: true)
         guard autosaver.isIdle, let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
@@ -56,7 +59,8 @@ extension SheetController {
         defer { release() }
         do {
             let opened = try await store.open(url)
-            guard self.store === store, note?.id != opened.id, !stickies.contains(where: { $0.note.id == opened.id })
+            guard self.store === store, note?.id != opened.id, !opened.isEncrypted,
+                !stickies.contains(where: { $0.note.id == opened.id })
             else { return }
             let sticky = StickyNoteWindow(note: opened, store: store, frame: frame)
             sticky.onClosed = { [weak self] closed in

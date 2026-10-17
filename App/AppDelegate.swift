@@ -546,6 +546,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.trashNote() }
     }
 
+    /// File → Encrypt Note…, or Remove Encryption while an encrypted note is unlocked.
+    @objc private func toggleEncryption() {
+        Task { await sheet.toggleEncryption() }
+    }
+
     @objc private func archiveNote() {
         Task { await sheet.archiveNote() }
     }
@@ -787,6 +792,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             add(title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = days
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
+        add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
@@ -888,6 +894,15 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(setSelfDelete(_:)):
             menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
             return sheet.note != nil
+        case #selector(toggleEncryption):
+            let unlocked = sheet.note?.lock != nil
+            menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
+            menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
+            return sheet.note.map { !$0.isLocked } ?? false
+        case #selector(openInWindow):
+            return sheet.note?.isEncrypted != true  // an encrypted note stays in the sheet (ADR-0018)
+        case #selector(exportNote(_:)), #selector(copyAsRichText):
+            return sheet.note?.isLocked != true
         case #selector(archiveNote):
             // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
             menuItem.isHidden = !Preferences.isOn(Preferences.archiveEnabled)

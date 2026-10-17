@@ -90,6 +90,10 @@ final class SheetController: NSObject, NSWindowDelegate {
     private let paper = PaperView()
     let container = NSView()
     let editor = MarkdownEditor()
+    /// An encrypted note's lock, in the editor's place while the note is locked, and the card that encrypts one.
+    let lockModel = LockModel()
+    lazy var lockView = topAligned(NSHostingView(rootView: LockedNoteView(model: lockModel)))
+    var encryptCard: NSView?
     private var tableControls: TableControls?
     let gallery = GalleryModel()
     /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.
@@ -246,6 +250,9 @@ final class SheetController: NSObject, NSWindowDelegate {
             noteInfo.isOutlineOpen ? closeOutline() : hide()
         }
         noteInfo.onJump = { [weak self] heading in self?.jump(to: heading) }
+        lockModel.onUnlock = { [weak self] typed in Task { await self?.unlockNote(typed: typed) } }
+        lockModel.onEncrypt = { [weak self] password, hint in Task { await self?.encrypt(with: password, hint: hint) } }
+        lockModel.onCancelEncrypting = { [weak self] in self?.closeEncryptCard() }
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onOpenInWindow = { [weak self] summary in Task { await self?.openInWindow(summary) } }
@@ -352,7 +359,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     /// The sheet has no title bar of its own, so its views start at the very top of the window.
-    private func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
+    func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
         view.safeAreaRegions = []
         return view
     }
@@ -545,7 +552,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             }
             mode = newMode
             switch newMode {
-            case .editor: show(editor.scrollView, withToolbar: true)
+            case .editor: show(noteContent, withToolbar: true)
             case .gallery: show(galleryView)
             case .settings: show(settingsView)
             case .shortcuts: show(shortcutsView)
@@ -569,7 +576,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         panel.makeKey()
         switch newMode {
         case .editor:
-            panel.makeFirstResponder(editor.textView)
+            focusNoteContent()
         case .gallery:
             panel.makeFirstResponder(galleryView)
             gallery.focusRequest += 1
@@ -658,6 +665,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     func show(_ view: NSView, withToolbar toolbar: Bool = false) {
         tableControls?.close()
         closeMoreMenu()
+        closeEncryptCard(returningFocus: false)
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
@@ -736,6 +744,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         closeMoreMenu()
         tableControls?.close()
         editor.dismissCompletion()
+        closeEncryptCard(returningFocus: false)
+        lockModel.password = ""  // a password half typed into the lock goes with it
+        lockModel.problem = nil
         if !slideOut() { panel.orderOut(nil) }
         // Menus, bubbles and cards close with it: the sheet comes back with its screen, not with what floated on it.
         NotificationCenter.default.post(name: .sheetDidHide, object: nil)
@@ -752,7 +763,10 @@ final class SheetController: NSObject, NSWindowDelegate {
                 NSApp.hide(nil)
             }
         }
-        Task { await flush(renaming: true) }
+        Task {
+            await flush(renaming: true)
+            await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
+        }
     }
 
     // MARK: NSWindowDelegate

@@ -81,7 +81,9 @@ extension SheetController {
         } catch {
             return  // reported through onError; the recovery journal still holds the text
         }
-        guard renaming, let store, var note, FileManager.default.fileExists(atPath: note.url.path) else { return }
+        // A locked note's title cannot be read, and the empty editor over it has none.
+        guard renaming, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
+        else { return }
         note.body = editor.text
         do {
             let renamed = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
@@ -193,6 +195,7 @@ extension SheetController {
         display(next, selection: selection)
         present(.editor)
         guard let previous, previous.id != next.id else { return true }
+        if previous.lock != nil { _ = try? await store.lock(previous) }  // its plain text leaves the store too
         do {
             try await store.deleteIfBlank(previous)
         } catch {
@@ -236,16 +239,21 @@ extension SheetController {
         if !walkingHistory { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
-        editor.load(note.body, selection: selection ?? savedCaret(for: note.id))
+        // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
+        let locked = note.isLocked
+        editor.load(locked ? "" : note.body, selection: locked ? nil : selection ?? savedCaret(for: note.id))
         closeOutline()
         scheduleStats(after: .zero)
-        editor.textView.isEditable = true
+        editor.textView.isEditable = !locked
+        lockModel.password = ""
+        if locked { prepareLock(for: note) }
+        showNoteContent()
         rememberCurrentNote()
         refreshSuggestionSources()
     }
 
     func saveCurrentText() async throws {
-        guard let store, var note else { return }
+        guard let store, var note, !note.isLocked else { return }
         let sent = editor.text
         note.body = sent
         note.renewSelfDelete()
@@ -297,6 +305,11 @@ extension SheetController {
         else { return }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
+            return
+        }
+        if reloaded.isLocked {  // sealed, here or on another Mac: its lock shows, never the block
+            display(reloaded)
+            await store.acceptDiskVersion(of: reloaded.id)
             return
         }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
@@ -400,7 +413,7 @@ extension SheetController {
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.
     func rememberCaret() {
-        guard let note, mode == .editor || !sheetShown else { return }
+        guard let note, !note.isLocked, mode == .editor || !sheetShown else { return }
         let id = note.id.uuidString
         var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         positions.removeAll { $0["id"] as? String == id }

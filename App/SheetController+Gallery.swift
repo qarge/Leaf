@@ -28,13 +28,13 @@ extension SheetController {
             } else if url.standardizedFileURL == note?.url.standardizedFileURL {
                 await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
                 guard var current = note, !hasUnsavedChanges else { return }
-                current.body = editor.text
+                if !current.isLocked { current.body = editor.text }  // a locked note keeps its sealed body
                 let changed = try await apply(store, current)
                 if note?.id == changed.id {
                     note = changed
                     // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
                     // would write the editor's older text over it.
-                    if changed.body != current.body { await showMerged(changed, sent: current) }
+                    if !changed.isLocked, changed.body != current.body { await showMerged(changed, sent: current) }
                 }
             } else {
                 _ = try await apply(store, try await store.open(url))
@@ -207,7 +207,7 @@ extension SheetController {
         guard let store else { return }
         await flush(renaming: true)
         guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),
-            !editor.text.allSatisfy(\.isWhitespace)
+            current.isLocked || !editor.text.allSatisfy(\.isWhitespace)
         else { return NSSound.beep() }
         do {
             _ = try await store.archive(current)

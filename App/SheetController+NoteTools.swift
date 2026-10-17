@@ -144,14 +144,32 @@ extension SheetController {
         }
         let focus = Preferences.store.bool(forKey: Preferences.focusMode)
         let typewriter = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        // An encrypted note never goes to its own window; a locked one has no text to copy, export or decrypt.
+        let encrypted = note?.isEncrypted == true
+        if !encrypted {
+            items.append(
+                .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
+                    Task { await self?.openCurrentNoteInWindow() }
+                })
+        }
+        if note?.isLocked != true {
+            items += [
+                .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in
+                    self?.copyAsRichText()
+                },
+                .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
+                    DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
+                },
+                encrypted
+                    ? .init(title: "Remove Encryption", systemImage: "lock.open") { [weak self] in
+                        Task { await self?.removeEncryption() }
+                    }
+                    : .init(title: "Encrypt…", systemImage: "lock") { [weak self] in
+                        Task { await self?.encryptNote() }
+                    },
+            ]
+        }
         items += [
-            .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
-                Task { await self?.openCurrentNoteInWindow() }
-            },
-            .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in self?.copyAsRichText() },
-            .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
-                DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
-            },
             .deleteWhenUnused(
                 days: note.flatMap { SelfDelete.period(of: $0.text) },
                 deletes: note.flatMap { SelfDelete.date(of: $0.text) }

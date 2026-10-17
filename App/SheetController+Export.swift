@@ -13,6 +13,7 @@ extension SheetController {
     /// File → Export: the note as Markdown, HTML, PDF or rich text, saved wherever the user points. Without a format
     /// (Export… in the More menu) the save panel asks for one too.
     func exportNote(as format: ExportFormat?) {
+        guard note?.isLocked != true else { return NSSound.beep() }  // the empty editor over its lock
         let body = editor.text
         let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
         let save = NSSavePanel()
@@ -38,6 +39,7 @@ extension SheetController {
 
     /// Edit → Copy as Rich Text: the note formatted, with the Markdown as the plain-text fallback.
     func copyAsRichText() {
+        guard note?.isLocked != true else { return NSSound.beep() }
         let body = editor.text
         do {
             try Export.copyAsRichText(

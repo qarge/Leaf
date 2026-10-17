@@ -1027,6 +1027,51 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Encrypt… in the More menu seals the note under a typed password; the note locks as the sheet hides, and only
+    /// its password opens it again (ADR-0018). Testing runs keep no password, so Touch ID never asks.
+    @MainActor
+    func testAnEncryptedNoteLocksAsTheSheetHidesAndItsPasswordOpensIt() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        let encrypt = app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Encrypt…")).firstMatch
+        XCTAssertTrue(encrypt.waitForExistence(timeout: 5), "the More menu offers it")
+        encrypt.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1")
+        app.buttons["encryptButton"].click()
+        XCTAssertTrue(
+            waitUntil {
+                self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") && !self.notesText().contains("secret")
+            },
+            "the file holds only the sealed text")
+        XCTAssertEqual(editor.value as? String, "Diary\nsecret words", "it stays open while the sheet is up")
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked as the sheet hid")
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
+        XCTAssertTrue(waitUntil { self.noteNames() == ["Diary.md"] }, "named after its title: \(noteNames())")
+        field.click()
+        field.typeText("wrong\r")
+        XCTAssertTrue(app.staticTexts["Wrong password."].waitForExistence(timeout: 5))
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw1\r")
+        let reopened = app.textViews["noteEditor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5), "its password opens it")
+        XCTAssertEqual(reopened.value as? String, "Diary\nsecret words")
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

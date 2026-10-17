@@ -224,6 +224,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             await flush()
             return
         }
+        guard !reloaded.isLocked else { return close() }  // encrypted elsewhere: only the sheet opens it (ADR-0018)
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))

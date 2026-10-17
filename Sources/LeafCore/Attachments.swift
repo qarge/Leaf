@@ -140,6 +140,8 @@ extension Attachments {
                 else { continue }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
+                // An encrypted note's links cannot be read: it may name any picture (ADR-0018).
+                if NoteCipher.isSealed(NoteText(parsing: text).body) { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }

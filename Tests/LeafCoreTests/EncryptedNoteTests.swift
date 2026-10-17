@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+/// Encrypted notes in the store (ADR-0018): the file and the journal hold only sealed text, and nothing writes a
+/// sealed note in plain text by mistake.
+@Suite struct EncryptedNoteTests {
+    let folder: TemporaryFolder
+    let store: NoteStore
+    let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+
+    init() throws {
+        folder = try TemporaryFolder()
+        store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+    }
+
+    private func encryptedNote(_ body: String, hint: String? = nil) async throws -> Note {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = body
+        note = try await store.save(note)
+        note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        return try await store.encrypt(note, with: lock, hint: hint)
+    }
+
+    @Test func encryptingSealsTheBodyAndKeepsTheFrontmatter() async throws {
+        let note = try await encryptedNote("# Diary\nmy secret", hint: "the usual\none")
+        let file = try readString(note.url)
+        let text = NoteText(parsing: file)
+        #expect(!file.contains("secret") && !file.contains("Diary\n"))
+        #expect(NoteCipher.isSealed(text.body))
+        #expect(text["id"] == note.id.uuidString)
+        #expect(text["password-hint"] == "the usual one", "one line")
+        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\nmy secret")
+        #expect(note.body == "# Diary\nmy secret", "the note in memory stays unlocked")
+        #expect(note.url.lastPathComponent == "Diary.md")
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    @Test func aSaveThatFailsLeavesOnlySealedTextInTheJournal() async throws {
+        let note = try await encryptedNote("# Diary\nfirst")
+        let failing = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery,
+            readFile: { _ in throw CocoaError(.fileReadUnknown) })
+        var opened = try await failing.unlock(try await failing.open(note.url), with: lock)
+        opened.body = "# Diary\nsecond secret"
+        await #expect(throws: (any Error).self) { try await failing.save(opened) }
+        let journal = try #require(folder.journalFiles().first)
+        let entry = try readString(journal)
+        #expect(!entry.contains("secret"))
+        let outcomes = try await store.recoverPendingSaves()
+        #expect(outcomes == [.restored(note.url)])
+        let recovered = try await store.unlock(try await store.open(note.url), with: lock)
+        #expect(recovered.body == "# Diary\nsecond secret")
+    }
+
+    @Test func anOpenedNoteIsLockedUntilUnlocked() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let opened = try await store.open(note.url)
+        #expect(opened.isLocked && opened.isEncrypted)
+        #expect(opened.body != note.body)
+        var unlocked = try await store.unlock(opened, with: lock)
+        #expect(!unlocked.isLocked && unlocked.isEncrypted)
+        unlocked.body = "# Diary\nedited"
+        _ = try await store.save(unlocked)
+        let again = try await store.unlock(try await store.open(note.url), with: lock)
+        #expect(again.body == "# Diary\nedited")
+        #expect(!(try readString(note.url)).contains("edited"))
+    }
+
+    @Test func aLockedNoteIsNeverWrittenInPlainText() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let before = try readString(note.url)
+        var locked = try await store.open(note.url)
+        locked.body = ""  // an empty editor's text over a locked note
+        await #expect(throws: NoteStoreError.locked(locked.url)) { try await store.save(locked) }
+        var relocked = try await store.lock(note)
+        relocked.body = "plain"
+        await #expect(throws: NoteStoreError.locked(relocked.url)) { try await store.save(relocked) }
+        #expect(try readString(note.url) == before)
+    }
+
+    @Test func lockingTakesThePlainTextAway() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let locked = try await store.lock(note)
+        #expect(locked.isLocked)
+        #expect(!locked.body.contains("secret"))
+        #expect(try await store.unlock(locked, with: lock).body == "# Diary\nsecret")
+    }
+
+    @Test func pinningALockedNoteKeepsItsSealedBody() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let sealed = NoteText(parsing: try readString(note.url)).body
+        let pinned = try await store.setPinned(true, for: try await store.open(note.url))
+        let text = NoteText(parsing: try readString(pinned.url))
+        #expect(text["pinned"] == "true")
+        #expect(text.body == sealed, "byte for byte")
+    }
+
+    @Test func anOutsideEditIsMergedInPlainText() async throws {
+        var note = try await encryptedNote("# Diary\none\ntwo\nthree")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        var theirs = try await other.unlock(try await other.open(note.url), with: lock)
+        theirs.body = "# Diary\none\ntwo\nthree\nfour"
+        _ = try await other.save(theirs)
+
+        note.body = "# Diary\nONE\ntwo\nthree"
+        let saved = try await store.save(note)
+        #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
+        #expect(saved.lock == lock)
+        let file = NoteText(parsing: try readString(note.url))
+        #expect(try NoteCipher.open(file.body, with: lock) == "# Diary\nONE\ntwo\nthree\nfour")
+        #expect(try folder.markdownFiles().count == 1)
+    }
+
+    @Test func aVersionUnderAnotherPasswordIsKeptAsAConflictCopy() async throws {
+        var note = try await encryptedNote("# Diary\none")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let elsewhere = try await other.removeEncryption(
+            try await other.unlock(try await other.open(note.url), with: lock))
+        let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
+        _ = try await other.encrypt(elsewhere, with: otherLock, hint: nil)
+
+        note.body = "# Diary\nmine"
+        _ = try await store.save(note)
+        let files = try folder.markdownFiles()
+        #expect(files.count == 2)
+        let copy = try #require(files.first { $0.lastPathComponent.contains("conflict") })
+        let copied = NoteText(parsing: try readString(copy))
+        #expect(try NoteCipher.open(copied.body, with: otherLock) == "# Diary\none", "still sealed, by its password")
+        #expect(try NoteCipher.open(NoteText(parsing: try readString(note.url)).body, with: lock) == "# Diary\nmine")
+    }
+
+    @Test func removingEncryptionWritesPlainTextAgain() async throws {
+        let note = try await encryptedNote("# Diary\nsecret", hint: "usual")
+        let plain = try await store.removeEncryption(note)
+        #expect(!plain.isEncrypted)
+        let text = NoteText(parsing: try readString(note.url))
+        #expect(text.body == "# Diary\nsecret")
+        #expect(text["password-hint"] == nil)
+        var edited = plain
+        edited.body = "# Diary\nopen"
+        _ = try await store.save(edited)
+        #expect(NoteText(parsing: try readString(note.url)).body == "# Diary\nopen")
+    }
+
+    @Test func aLockedNoteKeepsItsNameWhenRenamedOrPutBack() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let locked = try await store.open(note.url)
+        var blank = locked
+        blank.body = ""  // what the empty editor would say its title is
+        #expect(try await store.renameToMatchTitle(blank, untitledPrefix: "Untitled").url == note.url)
+        #expect(try await store.renameToMatchTitle(locked, untitledPrefix: "Untitled").url == note.url)
+        let trashed = try await store.moveToTrash(note.url)
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        #expect(back.lastPathComponent == "Diary.md")
+    }
+
+    @Test func anOutsideEditReloadsUnlocked() async throws {
+        let note = try await encryptedNote("# Diary\none")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        var theirs = try await other.unlock(try await other.open(note.url), with: lock)
+        theirs.body = "# Diary\ntwo"
+        _ = try await other.save(theirs)
+        let reloaded = try #require(try await store.reloadIfChanged(note))
+        #expect(reloaded.body == "# Diary\ntwo")
+        #expect(reloaded.lock == lock)
+        let locked = try #require(try await store.reloadIfChanged(try await store.lock(note)))
+        #expect(locked.isLocked)
+    }
+
+    @Test func aSummaryShowsOnlyTheTitleOfTheFile() async throws {
+        _ = try await encryptedNote("# Diary\nsecret #tag (@2026-10-20 09:00)")
+        let summary = try #require(await store.summaries().first)
+        #expect(summary.encrypted)
+        #expect(summary.title == "Diary")
+        #expect(summary.preview.isEmpty && summary.body.isEmpty)
+        #expect(!summary.matches("secret"))
+        #expect(summary.matches("diary"))
+    }
+
+    @Test func picturesStayWhileAnEncryptedNoteCouldLinkToThem() async throws {
+        _ = try await encryptedNote("# Diary\n![](attachments/a.png)")
+        let picture = folder.notes.appending(path: "attachments/a.png")
+        try FileManager.default.createDirectory(
+            at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: picture)
+        let named = Attachments.stillNamed(
+            [picture], inFilesUnder: [folder.notes], skipping: picture.deletingLastPathComponent())
+        #expect(named == nil, "unknown, so every picture stays")
+    }
+}

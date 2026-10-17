@@ -4,7 +4,8 @@ Audit finding LIC-2. The owner runs this once, by hand, after the audit branch i
 is automatic, and nothing is pushed without these steps.
 
 **Done on 2026-09-26** with the owner's permission: 72 messages changed, 228 of 249 commit ids changed, every file tree
-identical, no session link left. Backups: `~/Leaf-backup-20260926.git` and `~/Leaf-backup-20260926.bundle`. The steps
+identical, no session link left. Backups: `~/Leaf-backup-20260926.git` and `~/Leaf-backup-20260926.bundle` (since deleted, at the
+owner's request on 2026-10-17). The steps
 below are kept for reference.
 
 **Audit LIC-4 (2026-10-02):** the script now also removes `Co-Authored-By: Claude <model> <noreply@anthropic.com>`
@@ -13,7 +14,7 @@ lines, which the first rewrite kept. A dry run on a mirror of the repository cha
 authors, dates and trees unchanged; git filter-repo also pointed the one commit id quoted in a message ("This reverts
 commit …") at that commit's new id. **Done on 2026-10-02** with the owner's permission, from this clone (with `main` and the branch merged into it):
 242 messages, 365 of 365 commit ids, every file tree identical; `main` and `pre-audit-baseline` force-pushed with
-`--force-with-lease`. Backups: `~/Leaf-backup-20261002.git` and `.bundle` (GitHub before the push), `~/Leaf-local-20261002.bundle` (this clone before the rewrite), old → new ids in `~/Leaf-backup-20261002.commit-map`.
+`--force-with-lease`. Backups: `~/Leaf-backup-20261002.git` and `.bundle` (GitHub before the push), `~/Leaf-local-20261002.bundle` (this clone before the rewrite), old → new ids in `~/Leaf-backup-20261002.commit-map`. All of these were deleted at the owner's request on 2026-10-17.
 
 ## What changes
 

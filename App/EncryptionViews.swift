@@ -50,7 +50,18 @@ struct LockedNoteView: View {
     @Bindable var model: LockModel
     @FocusState private var focused: Bool
 
+    /// A sheet shorter than the lock (it can be 200 points high) scrolls it, so the field is never cut off. One scroll
+    /// view at any height, centring the lock when it fits: two faces of `ViewThatFits` made the field anew as the sheet
+    /// was resized, and it lost the keyboard.
     var body: some View {
+        GeometryReader { proxy in
+            ScrollView { lock.frame(minHeight: proxy.size.height) }
+        }
+        .onAppear { DispatchQueue.main.async { focused = true } }
+        .onChange(of: model.focusRequest) { focused = true }
+    }
+
+    private var lock: some View {
         VStack(spacing: 14) {
             IconTile(systemImage: "lock.fill", colors: Accent.shared.choice.colors, size: 44)
                 .accessibilityHidden(true)
@@ -85,9 +96,7 @@ struct LockedNoteView: View {
             }
         }
         .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { DispatchQueue.main.async { focused = true } }
-        .onChange(of: model.focusRequest) { focused = true }
+        .frame(maxWidth: .infinity)
     }
 
     private func problem(_ text: Text) -> some View {
@@ -112,62 +121,73 @@ struct EncryptCard: View {
     @FocusState private var focus: Field?
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture { model.onCancelEncrypting() }
-            VStack(spacing: 12) {
-                IconTile(systemImage: "lock.fill", colors: Accent.shared.choice.colors, size: 40)
-                    .accessibilityHidden(true)
-                Text("Encrypt the note").font(.leafTitle)
-                Group {
-                    Text(
-                        "Use one password for all your encrypted notes. If it is lost, no one can open them, not even Leaf."
-                    )
-                    if model.keepsPassword { Text("Leaf keeps it on this Mac for Touch ID.") }
-                }
-                .font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
-                VStack(spacing: 8) {
-                    SecureField("Password", text: $model.password)
-                        .fieldSurface()
-                        .focused($focus, equals: .password)
-                        .onSubmit { focus = .verify }
-                        .accessibilityLabel(Text("Password"))
-                        .accessibilityIdentifier("encryptPasswordField")
-                    SecureField("Verify", text: $model.verify)
-                        .fieldSurface()
-                        .focused($focus, equals: .verify)
-                        .onSubmit(encrypt)
-                        .accessibilityLabel(Text("Verify the password"))
-                        .accessibilityIdentifier("encryptVerifyField")
-                    TextField("Hint (optional)", text: $model.newHint)
-                        .fieldSurface()
-                        .focused($focus, equals: .hint)
-                        .onSubmit(encrypt)
-                        .accessibilityLabel(Text("Password hint"))
-                }
-                Text("The title and the pictures stay unencrypted.")
-                    .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
-                if model.problem == .mismatch {
-                    Text("The passwords don’t match.").font(.leafCallout).foregroundStyle(.red)
-                }
-                HStack(spacing: 10) {
-                    GlassTextButton(title: "Cancel") { model.onCancelEncrypting() }
-                        .keyboardShortcut(.cancelAction)
-                    GlassTextButton(title: "Encrypt", prominent: true, action: encrypt)
-                        .disabled(model.busy)
-                        .accessibilityIdentifier("encryptButton")
-                }
-                .padding(.top, 4)
+        // Scrolls in a sheet shorter than the card, like the lock. The dimmed backdrop scrolls with it: a click on it
+        // closes the card, and the scroll view in front of it would take the click.
+        GeometryReader { proxy in
+            ScrollView {
+                card.padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    .background {
+                        Color.black.opacity(0.18)
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.onCancelEncrypting() }
+                    }
             }
-            .padding(22)
-            .frame(maxWidth: 340)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
-            .accessibilityAddTraits(.isModal)
         }
         .onExitCommand { model.onCancelEncrypting() }
         .onAppear { DispatchQueue.main.async { focus = .password } }
+    }
+
+    private var card: some View {
+        VStack(spacing: 12) {
+            IconTile(systemImage: "lock.fill", colors: Accent.shared.choice.colors, size: 40)
+                .accessibilityHidden(true)
+            Text("Encrypt the note").font(.leafTitle)
+            Group {
+                Text(
+                    "Use one password for all your encrypted notes. If it is lost, no one can open them, not even Leaf."
+                )
+                if model.keepsPassword { Text("Leaf keeps it on this Mac for Touch ID.") }
+            }
+            .font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+            VStack(spacing: 8) {
+                SecureField("Password", text: $model.password)
+                    .fieldSurface()
+                    .focused($focus, equals: .password)
+                    .onSubmit { focus = .verify }
+                    .accessibilityLabel(Text("Password"))
+                    .accessibilityIdentifier("encryptPasswordField")
+                SecureField("Verify", text: $model.verify)
+                    .fieldSurface()
+                    .focused($focus, equals: .verify)
+                    .onSubmit(encrypt)
+                    .accessibilityLabel(Text("Verify the password"))
+                    .accessibilityIdentifier("encryptVerifyField")
+                TextField("Hint (optional)", text: $model.newHint)
+                    .fieldSurface()
+                    .focused($focus, equals: .hint)
+                    .onSubmit(encrypt)
+                    .accessibilityLabel(Text("Password hint"))
+            }
+            Text("The title and the pictures stay unencrypted.")
+                .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+            if model.problem == .mismatch {
+                Text("The passwords don’t match.").font(.leafCallout).foregroundStyle(.red)
+            }
+            HStack(spacing: 10) {
+                GlassTextButton(title: "Cancel") { model.onCancelEncrypting() }
+                    .keyboardShortcut(.cancelAction)
+                GlassTextButton(title: "Encrypt", prominent: true, action: encrypt)
+                    .disabled(model.busy)
+                    .accessibilityIdentifier("encryptButton")
+            }
+            .padding(.top, 4)
+        }
+        .padding(22)
+        .frame(maxWidth: 340)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
+        .accessibilityAddTraits(.isModal)
     }
 
     private func encrypt() {

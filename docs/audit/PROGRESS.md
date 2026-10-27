@@ -1,5 +1,12 @@
 # Audit progress
 
+## Cleanup of 2026-10-27
+
+- Branch `cleanup/2026-10-27`, baseline tag `pre-cleanup-2026-10-27` (606a1e8). Plan and phase status:
+  `CLEANUP-2026-10-27.md`.
+- Phase 0 done (2026-10-27): 406 package tests green, Debug build 0 warnings, lint, headers and translations clean;
+  format and lint hooks in `.claude/settings.json`; egm reports go to `docs/egm`.
+
 ## Audit of 2026-10-01
 
 - Branch `audit/2026-10-01`, baseline tag `pre-audit-2026-10-01` (4968cc4). Findings and statuses: `AUDIT-2026-10-01.md`.

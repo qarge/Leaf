@@ -34,6 +34,8 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 - **No Claude session links and no Claude attribution** in commit messages or PR descriptions (the owner's rule, audit LIC-2). `.claude/settings.json` turns Claude Code's attribution off (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`); keep it, it travels with the repository to sessions that are not on the owner's Mac. Commit messages are checked by the owner's Mac-wide git hooks (`hook.no-claude-attribution-*` in `~/.gitconfig`, running `~/.config/git/hooks/no-claude-attribution` on commit-msg and pre-push in every repository), not by a hook in this repository: `scripts/git-hooks/commit-msg` and `scripts/install-git-hooks.sh` were retired on purpose on 2026-10-10 ([ADR-0016](docs/adr/0016-commit-message-check.md)). Never recreate them or set `core.hooksPath` for this. If `git hook list commit-msg` does not list `no-claude-attribution-msg`, tell the owner. When the hook refuses a commit, remove the lines it names; never skip it (`--no-verify`).
 - Priorities, in order: **data safety > responsiveness > features > looks.**
 - Ask instead of guessing when a requirement is ambiguous.
+- A cleanup is in progress ([docs/audit/CLEANUP-2026-10-27.md](docs/audit/CLEANUP-2026-10-27.md)): one code style and one look across the app; no new features until it is done.
+- EGM artifact directory: docs/egm
 - At the end of every stage:
   - all tests pass, the app builds and lint is clean;
   - README (roadmap checkboxes), CHANGELOG and this file are updated;

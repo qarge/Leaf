@@ -13,7 +13,13 @@
 - Bugs found on the way (2026-10-28, the owner's rule now in the plan): the three storage bugs and the Copied label
   fixed test-first on `fix/storage-2026-10-28` from `main` (003431a, 5b798f9, ce663bf, 7890087, docs 782f439) and
   merged into this branch. Checks: 411 package tests, the release performance tests, 33 of 33 UI tests, Debug build
-  without warnings, lint, headers, translations; installed. The merge into `main` waits for the owner.
+  without warnings, lint, headers, translations; installed. Merged into `main` with the owner's permission
+  (2026-10-28).
+- Three more inventory findings that can lose data, under the same rule, on `fix/data-2026-10-28` (3480303 the gallery
+  hands the open note's place to no other note, 839313c nothing typed while the folder changes is lost, 553bed8 the
+  last note is held while it opens; changelog 2a5312d). App layer, so no unit test can hold the gaps open (as DS-11);
+  411 package tests, 33 of 33 UI tests, the other checks clean; installed; merged into `main` (the owner's
+  permission) and into this branch. Not pushed.
 
 ## Audit of 2026-10-01
 

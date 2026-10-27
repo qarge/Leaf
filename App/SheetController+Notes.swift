@@ -14,12 +14,14 @@ extension SheetController {
 
     /// Switches to a notes folder: finishes saving the current note, replays interrupted saves, opens the last note.
     func start(store: NoteStore) async {
+        // Before the first await: a key typed while the windows save would go into the note being left, and
+        // showing the folder's last note would drop it (audit DS-11).
+        editor.textView.isEditable = false
         await flush()
         for sticky in stickies {  // windows belong to the folder they came from
             await sticky.flush()
             sticky.close()
         }
-        editor.textView.isEditable = false
         self.store = store
         editor.imageFolder = store.folder  // where the relative paths of pictures point
         do {
@@ -223,15 +225,23 @@ extension SheetController {
                 URL(filePath: $0).standardizedFileURL
             }
             if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
-                let note = try? await store.open(url), note.id == id
+                let note = try? await openHeld(url, in: store), note.id == id
             {
                 return note
             }
-            if let url = await store.url(forNoteID: id), let note = try? await store.open(url) {
+            if let url = await store.url(forNoteID: id), let note = try? await openHeld(url, in: store) {
                 return note
             }
         }
         return try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+    }
+
+    /// Opens a note kept from the self-delete check while it opens (`holdOpening`). `start` shows it with no await
+    /// after this returns, so the sheet names it before the check can run again.
+    private func openHeld(_ url: URL, in store: NoteStore) async throws -> Note {
+        let release = holdOpening(url)
+        defer { release() }
+        return try await store.open(url)
     }
 
     /// Shows `note` with `selection`, or with the caret where it was last left.

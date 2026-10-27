@@ -45,6 +45,14 @@ extension SheetController {
         await reloadGallery()
     }
 
+    /// The open note at the place the store moved its file to. Another note may have opened while the store
+    /// answered: only the same note, unchanged meanwhile, takes the answer (a newer one came from the store already).
+    private func followFile(of open: Note, in store: NoteStore) async {
+        let moved = await store.current(open)
+        guard self.store === store, note == open else { return }
+        note = moved
+    }
+
     /// Moves a note into a notebook, or out of one. The open note is saved first and follows its file.
     func move(_ summary: NoteSummary, toNotebook notebook: URL?) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
@@ -56,7 +64,7 @@ extension SheetController {
         do {
             let source = isOpen ? note?.url ?? summary.url : summary.url
             let moved = try await store.move(source, toNotebook: notebook)
-            if isOpen, self.store === store, let open = note { note = await store.current(open) }
+            if isOpen, self.store === store, let open = note { await followFile(of: open, in: store) }
             rememberCurrentNote()
             await reloadGallery(selecting: moved)
         } catch {
@@ -106,7 +114,7 @@ extension SheetController {
             if let icon = gallery.notebookIcons.removeValue(forKey: notebook.lastPathComponent) {
                 gallery.notebookIcons[renamed.lastPathComponent] = icon  // the icon goes with the name
             }
-            if self.store === store, let open = note { note = await store.current(open) }
+            if self.store === store, let open = note { await followFile(of: open, in: store) }
             rememberCurrentNote()
             // The notebook in view keeps showing under its new name; any other place stays as it is.
             await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notebook(renamed) : nil)
@@ -131,7 +139,7 @@ extension SheetController {
             let folderGone = try await store.deleteNotebook(notebook, keepingNotes: keepingNotes)
             if folderGone { gallery.notebookIcons[notebook.lastPathComponent] = nil }
             if keepingNotes, self.store === store, let open = note {
-                note = await store.current(open)
+                await followFile(of: open, in: store)
                 rememberCurrentNote()
             }
             if !folderGone {

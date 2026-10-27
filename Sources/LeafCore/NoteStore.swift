@@ -200,6 +200,12 @@ public actor NoteStore {
             at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try coordinatedWrite(note.url) { url in
             if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
+                // Sealed meanwhile, on another Mac: plain text never goes over it, and stays in the journal instead.
+                if key == nil, !NoteCipher.isSealed(note.body),
+                    let raw = String(validating: disk, as: UTF8.self), NoteCipher.isSealed(NoteText(parsing: raw).body)
+                {
+                    throw NoteStoreError.locked(note.url)
+                }
                 if let text = Self.merge(ancestor: ancestor, ours: note.text, disk: disk, opening: key) {
                     merged = text
                     written = Data(try sealed(NoteText(parsing: text), with: note.lock).utf8)

@@ -134,6 +134,22 @@ import Testing
         #expect(try NoteCipher.open(NoteText(parsing: try readString(note.url)).body, with: lock) == "# Diary\nmine")
     }
 
+    /// Sealed on another Mac while the plain version is open here: a save of that version is refused, and the file
+    /// stays sealed. The text waits in the journal.
+    @Test func aNoteSealedElsewhereIsNotWrittenPlain() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Plan\nfirst"
+        note = try await store.save(note)
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        _ = try await other.encrypt(try await other.open(note.url), with: lock, hint: nil)
+
+        note.body = "# Plan\nfirst\nsecond"
+        await #expect(throws: NoteStoreError.locked(note.url)) { try await store.save(note) }
+        #expect(NoteCipher.isSealed(NoteText(parsing: try readString(note.url)).body))
+        #expect(try folder.markdownFiles().count == 1)
+        #expect(try folder.journalFiles().map(readString).contains { $0.contains("second") })
+    }
+
     @Test func removingEncryptionWritesPlainTextAgain() async throws {
         let note = try await encryptedNote("# Diary\nsecret", hint: "usual")
         let plain = try await store.removeEncryption(note)

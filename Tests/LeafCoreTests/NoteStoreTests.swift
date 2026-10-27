@@ -88,6 +88,28 @@ import os
         #expect(texts.contains { $0.contains("typed after launch") })
     }
 
+    /// An entry that could not be recovered, nor parked under its own name, is still not written over by the note's
+    /// next save.
+    @Test func anEntryThatCouldNotBeParkedIsNotWrittenOver() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        failing.withLock { $0 = true }  // the note's file cannot be read…
+        let recovery = folder.recovery.path
+        // …nor the entry moved
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)
+        let outcomes = try await store.recoverPendingSaves()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+        guard case .notRecovered = outcomes.first else { return #expect(Bool(false), "\(outcomes)") }
+
+        failing.withLock { $0 = false }
+        note.body = "typed after launch"
+        _ = try await store.save(note)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {

@@ -76,6 +76,9 @@ public actor NoteStore {
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
+    /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
+    /// next journal write moves it first.
+    private var unparked: Set<UUID> = []
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
@@ -861,10 +864,8 @@ public actor NoteStore {
                 outcomes.append(outcome)
             } catch {
                 // Kept for the next launch under a name no later save writes to, so it is never overwritten.
-                let parked = recoveryFolder.appending(
-                    path: "\(entry.id.uuidString)-unrecovered-\(UUID().uuidString).json")
                 if file.lastPathComponent == journalURL(for: entry.id).lastPathComponent {
-                    try? FileManager.default.moveItem(at: file, to: parked)
+                    do { try park(entry.id) } catch { unparked.insert(entry.id) }
                 }
                 outcomes.append(.notRecovered(entry.url))
             }
@@ -904,7 +905,17 @@ public actor NoteStore {
 
     func writeJournal(_ entry: RecoveryEntry) throws {
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        if unparked.contains(entry.id) {  // a failed recovery's text: moved aside, or this save fails instead
+            if FileManager.default.fileExists(atPath: journalURL(for: entry.id).path) { try park(entry.id) }
+            unparked.remove(entry.id)
+        }
         try Self.safeWrite(JSONEncoder().encode(entry), to: journalURL(for: entry.id))
+    }
+
+    /// Moves the note's journal entry to a name of its own, which no save writes to.
+    private func park(_ id: UUID) throws {
+        let parked = recoveryFolder.appending(path: "\(id.uuidString)-unrecovered-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at: journalURL(for: id), to: parked)
     }
 
     // MARK: File primitives

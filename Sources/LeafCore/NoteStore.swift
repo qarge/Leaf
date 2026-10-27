@@ -773,7 +773,14 @@ public actor NoteStore {
             baseTexts[note.id] = nil
             urls[note.id] = nil
             encrypted.remove(note.id)
-            try? FileManager.default.removeItem(at: journalURL(for: note.id))
+            // Only Leaf's own blank text goes with the note: text a save did not write waits for the next launch.
+            let journal = journalURL(for: note.id)
+            if let data = try? Data(contentsOf: journal),
+                let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data),
+                NoteText(parsing: entry.text).isBlank(allowingKeys: Self.ownKeys)
+            {
+                try? FileManager.default.removeItem(at: journal)
+            }
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         var deleted = false

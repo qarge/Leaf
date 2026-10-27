@@ -364,6 +364,29 @@ import os
         #expect(try await !store.deleteIfBlank(note))
     }
 
+    /// A journal entry holds text a save did not write; it outlives the emptied note and comes back at the next
+    /// launch.
+    @Test func journaledTextOutlivesTheEmptiedNote() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = " "
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "never written", base: nil))
+        #expect(try await store.deleteIfBlank(note))
+
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try readString(note.url) == "never written")
+    }
+
+    /// Leaf's own blank text in the journal goes with the note, or the next launch would bring back an empty file.
+    @Test func aBlankJournalEntryGoesWithTheEmptiedNote() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = " "
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: note.text.text, base: nil))
+        #expect(try await store.deleteIfBlank(note))
+        #expect(folder.journalFiles().isEmpty)
+    }
+
     // MARK: Renaming
 
     @Test func renameFollowsTitleAndResolvesCollisions() async throws {

@@ -6,6 +6,10 @@
   `CLEANUP-2026-10-27.md`.
 - Phase 0 done (2026-10-27): 406 package tests green, Debug build 0 warnings, lint, headers and translations clean;
   format and lint hooks in `.claude/settings.json`; egm reports go to `docs/egm`.
+- Phase 1 done (2026-10-27): `INVENTORY-2026-10-27.md`, read only, no code changed. Largest splits: 236 spacing and
+  padding literals with no token, three forms of view pieces, four ways a failure is handled, two styles of boolean
+  names. Section 3.1 lists three storage-rule breaks in LeafCore (a dropped journal entry, an overwritable one, a note
+  sealed elsewhere written back plain), left for the owner because they are bugs, not style.
 
 ## Audit of 2026-10-01
 

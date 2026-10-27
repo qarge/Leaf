@@ -16,10 +16,10 @@ Formatting that `swift format` decides is left out.
 Contents: [1. Code](#1-code) · [2. Look](#2-look) · [3. Written rules](#3-written-rules) · [4. Words](#4-words) ·
 [5. The ten largest inconsistencies](#5-the-ten-largest-inconsistencies).
 
-**Data safety.** Section 3.1 lists three things in LeafCore that work against the storage rules: a journal entry that
-is dropped, one that can be overwritten, and a note sealed on another Mac that can be written back in plain text (its
-sealed version kept as a conflict copy). They are bugs, not style, so they fall outside this cleanup and wait for the
-owner's word.
+**Data safety.** Section 3.1 lists three things in LeafCore that worked against the storage rules: a journal entry
+that was dropped, one that could be overwritten, and a note sealed on another Mac that could be written back in plain
+text (its sealed version kept as a conflict copy). They were fixed on 2026-10-28 on `fix/storage-2026-10-28`, with the
+Copied label of section 3.3, under the plan's rule for bugs found on the way.
 
 ## 1. Code
 
@@ -773,6 +773,8 @@ Rules from CLAUDE.md, `docs/ARCHITECTURE.md` and the ADRs that the code does not
 
 ### 3.1 Storage rules (data safety)
 
+The first three rows were fixed on 2026-10-28 (003431a, 5b798f9, ce663bf); the line numbers are those of `b63dfe8`.
+
 | Where | Rule | What the code does |
 |---|---|---|
 | NoteStore.swift:771-777 | "Never drop a journal entry, it can hold text newer than the file." | `deleteIfBlank` removes the note's journal entry in a `defer` on every exit after the in-memory blank check: also when the file on disk is kept because it is not blank (:783-785) and when the delete throws (:793). |
@@ -816,7 +818,7 @@ Rules from CLAUDE.md, `docs/ARCHITECTURE.md` and the ADRs that the code does not
 |---|---|---|
 | EditCommands.swift:185; MarkdownEditor.swift:599-600 | A link's scheme is read by `LinkScheme.of` alone. | `URL(string:)?.scheme != nil` to decide whether a selection is a link; `url.scheme == "file"` and `contains("://")` in `pictureURL`. |
 | MarkdownEditor.swift:287, :564-575 | Per-note caches are reset in `load()`. | Pictures are filtered, not reset; `imagesBeingLoaded` is kept; a picture load started for the previous note writes `images` or `failedImages` after `load()` (it checks only `guard let self`). |
-| MarkdownEditor.swift:331, :1449-1452 | What a fragment draws from `Decorations` changes only through `invalidateDisplay`. | An edit sets `copiedFence = nil` without redrawing the fence line; the 1.5 s timer then finds `copiedFence != fence` and skips its redraw, so "Copied" can stay on screen until the line is drawn again (read, not run). |
+| MarkdownEditor.swift:331, :1449-1452 | What a fragment draws from `Decorations` changes only through `invalidateDisplay`. | Fixed on 2026-10-28 (7890087). An edit sets `copiedFence = nil` without redrawing the fence line; the 1.5 s timer then finds `copiedFence != fence` and skips its redraw, so "Copied" can stay on screen until the line is drawn again (read, not run). |
 | MarkdownEditor.swift:1026-1040, :1456-1468 | On-screen geometry comes from `containerRect(of:)`, which lays out the viewport first. | Picture frames and the copy button's hit test read `layoutFragmentFrame` directly. |
 | MarkdownEditor.swift:195-225, :370-402, :691-695, :1472-1482; MarkdownTextView.swift:56-65 | New editing commands go into `EditCommands` as pure functions. | Replace (find and replace), removing an emptied table row (2026-10-07), the text of a pasted picture (2026-09-21), ticking a task (2026-09-17) and ⌘⌫ to the line's start (2026-09-18) edit the text outside `EditCommands`, all added after it existed. |
 | MarkdownEditor.swift:202, :220, :263, :291, :1230 | Borderline: never write styling into `NSTextStorage`. | The base font, `labelColor` and paragraph style are written into the storage; no span styling is. |

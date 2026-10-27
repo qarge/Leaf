@@ -10,6 +10,10 @@
   padding literals with no token, three forms of view pieces, four ways a failure is handled, two styles of boolean
   names. Section 3.1 lists three storage-rule breaks in LeafCore (a dropped journal entry, an overwritable one, a note
   sealed elsewhere written back plain), left for the owner because they are bugs, not style.
+- Bugs found on the way (2026-10-28, the owner's rule now in the plan): the three storage bugs and the Copied label
+  fixed test-first on `fix/storage-2026-10-28` from `main` (003431a, 5b798f9, ce663bf, 7890087, docs 782f439) and
+  merged into this branch. Checks: 411 package tests, the release performance tests, 33 of 33 UI tests, Debug build
+  without warnings, lint, headers, translations; installed. The merge into `main` waits for the owner.
 
 ## Audit of 2026-10-01
 

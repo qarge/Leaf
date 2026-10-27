@@ -76,6 +76,9 @@ public actor NoteStore {
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
+    /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
+    /// next journal write moves it first.
+    private var unparked: Set<UUID> = []
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
@@ -197,6 +200,12 @@ public actor NoteStore {
             at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try coordinatedWrite(note.url) { url in
             if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
+                // Sealed meanwhile, on another Mac: plain text never goes over it, and stays in the journal instead.
+                if key == nil, !NoteCipher.isSealed(note.body),
+                    let raw = String(validating: disk, as: UTF8.self), NoteCipher.isSealed(NoteText(parsing: raw).body)
+                {
+                    throw NoteStoreError.locked(note.url)
+                }
                 if let text = Self.merge(ancestor: ancestor, ours: note.text, disk: disk, opening: key) {
                     merged = text
                     written = Data(try sealed(NoteText(parsing: text), with: note.lock).utf8)
@@ -773,7 +782,14 @@ public actor NoteStore {
             baseTexts[note.id] = nil
             urls[note.id] = nil
             encrypted.remove(note.id)
-            try? FileManager.default.removeItem(at: journalURL(for: note.id))
+            // Only Leaf's own blank text goes with the note: text a save did not write waits for the next launch.
+            let journal = journalURL(for: note.id)
+            if let data = try? Data(contentsOf: journal),
+                let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data),
+                NoteText(parsing: entry.text).isBlank(allowingKeys: Self.ownKeys)
+            {
+                try? FileManager.default.removeItem(at: journal)
+            }
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         var deleted = false
@@ -854,10 +870,8 @@ public actor NoteStore {
                 outcomes.append(outcome)
             } catch {
                 // Kept for the next launch under a name no later save writes to, so it is never overwritten.
-                let parked = recoveryFolder.appending(
-                    path: "\(entry.id.uuidString)-unrecovered-\(UUID().uuidString).json")
                 if file.lastPathComponent == journalURL(for: entry.id).lastPathComponent {
-                    try? FileManager.default.moveItem(at: file, to: parked)
+                    do { try park(entry.id) } catch { unparked.insert(entry.id) }
                 }
                 outcomes.append(.notRecovered(entry.url))
             }
@@ -897,7 +911,17 @@ public actor NoteStore {
 
     func writeJournal(_ entry: RecoveryEntry) throws {
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+        if unparked.contains(entry.id) {  // a failed recovery's text: moved aside, or this save fails instead
+            if FileManager.default.fileExists(atPath: journalURL(for: entry.id).path) { try park(entry.id) }
+            unparked.remove(entry.id)
+        }
         try Self.safeWrite(JSONEncoder().encode(entry), to: journalURL(for: entry.id))
+    }
+
+    /// Moves the note's journal entry to a name of its own, which no save writes to.
+    private func park(_ id: UUID) throws {
+        let parked = recoveryFolder.appending(path: "\(id.uuidString)-unrecovered-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at: journalURL(for: id), to: parked)
     }
 
     // MARK: File primitives

@@ -88,6 +88,28 @@ import os
         #expect(texts.contains { $0.contains("typed after launch") })
     }
 
+    /// An entry that could not be recovered, nor parked under its own name, is still not written over by the note's
+    /// next save.
+    @Test func anEntryThatCouldNotBeParkedIsNotWrittenOver() async throws {
+        let (store, failing) = Self.storeWithFlakyReads(folder)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        failing.withLock { $0 = true }  // the note's file cannot be read…
+        let recovery = folder.recovery.path
+        // …nor the entry moved
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)
+        let outcomes = try await store.recoverPendingSaves()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+        guard case .notRecovered = outcomes.first else { return #expect(Bool(false), "\(outcomes)") }
+
+        failing.withLock { $0 = false }
+        note.body = "typed after launch"
+        _ = try await store.save(note)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
@@ -362,6 +384,29 @@ import os
     @Test func unsavedBlankNoteHasNoFileToDelete() async throws {
         let note = try await store.createNote(untitledPrefix: "Untitled")
         #expect(try await !store.deleteIfBlank(note))
+    }
+
+    /// A journal entry holds text a save did not write; it outlives the emptied note and comes back at the next
+    /// launch.
+    @Test func journaledTextOutlivesTheEmptiedNote() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = " "
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "never written", base: nil))
+        #expect(try await store.deleteIfBlank(note))
+
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try readString(note.url) == "never written")
+    }
+
+    /// Leaf's own blank text in the journal goes with the note, or the next launch would bring back an empty file.
+    @Test func aBlankJournalEntryGoesWithTheEmptiedNote() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = " "
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: note.text.text, base: nil))
+        #expect(try await store.deleteIfBlank(note))
+        #expect(folder.journalFiles().isEmpty)
     }
 
     // MARK: Renaming

@@ -328,6 +328,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
+        let copied = copiedFence
         copiedFence = nil
         tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
@@ -355,6 +356,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         // Widening one cell re-aligns the whole table, so every row of it is redrawn, not just the edited line.
         for index in [changedLines.lowerBound, changedLines.upperBound - 1] {
             if let table = tableRange(containing: index) { affected = NSUnionRange(affected, table) }
+        }
+        if let copied {  // its button said "Copied"; the edit forgot the copy, so it says Copy again
+            let fence = shift(NSRange(location: copied, length: 0), by: replaced, delta: delta).location
+            let line = document.line(at: document.lineIndex(containing: min(fence, document.length)))
+            affected = NSUnionRange(affected, NSRange(location: line.range.location, length: line.range.length))
         }
         pendingInvalidation =
             pendingInvalidation.map { NSUnionRange(shift($0, by: replaced, delta: delta), affected) }

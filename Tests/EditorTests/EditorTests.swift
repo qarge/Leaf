@@ -423,4 +423,28 @@ struct SplitMix: RandomNumberGenerator {
         editor.load("Snippet\n```\nsecret code\n```")
         #expect(editor.codeBlockAtCaret == 1)
     }
+
+    /// An edit anywhere forgets the copy, so the button says Copy again at once, not "Copied" until the line happens
+    /// to be drawn again.
+    @Test(arguments: ["above", "below"]) func anEditTurnsCopiedBackToCopy(_ place: String) {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.load("Intro\n```sh\nls -la\n```\nAfter")
+        func drawnLabel() -> String? {
+            let layout = editor.textView.textLayoutManager!
+            let content = editor.textView.textContentStorage!
+            let fence = editor.document.line(at: 1).range.location
+            let location = content.location(content.documentRange.location, offsetBy: fence)!
+            layout.ensureLayout(for: layout.documentRange)
+            return (layout.textLayoutFragment(for: location) as? DecoratedLayoutFragment)?.decorations.copyLabel
+        }
+
+        editor.copyCodeBlock(openingFenceAt: 1)
+        #expect(drawnLabel() == editor.copiedLabel)
+        let end = editor.textView.string.utf16.count
+        editor.textView.insertText("Short ", replacementRange: NSRange(location: place == "above" ? 0 : end, length: 0))
+        #expect(drawnLabel() == editor.copyLabel)
+    }
 }

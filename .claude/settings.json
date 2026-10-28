@@ -12,7 +12,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.swift) swift format --in-place \"$f\" ;; esac"
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.swift) if command -v swift >/dev/null; then swift format --in-place \"$f\"; fi ;; esac"
           }
         ]
       }
@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { git diff --quiet HEAD -- '*.swift' || swift format lint --strict --recursive Sources Tests App UITests Package.swift 1>&2 || exit 2; }"
+            "command": "command -v swift >/dev/null || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && { git diff --quiet HEAD -- '*.swift' || swift format lint --strict --recursive Sources Tests App UITests Package.swift 1>&2 || exit 2; }"
           }
         ]
       }

@@ -20,6 +20,13 @@
   last note is held while it opens; changelog 2a5312d). App layer, so no unit test can hold the gaps open (as DS-11);
   411 package tests, 33 of 33 UI tests, the other checks clean; installed; merged into `main` (the owner's
   permission) and into this branch. Not pushed.
+- Phase 2 done (2026-10-28): the owner answered 14 rounds of questions (in Russian, with counts and examples from the
+  inventory). Written: `docs/standards/CONVENTIONS.md` (code, rules CV-1 to CV-15) and `docs/standards/DESIGN_SYSTEM.md`
+  (tokens, components, words, checking a screen; rules DS-1 to DS-5). Details the owner left to Claude are marked (C)
+  for review in phase 3. CLAUDE.md's Status history moved verbatim to `docs/HISTORY.md` (the owner's choice); its rules
+  went to CLAUDE.md's new sections (product decisions, storage, security, editor, the owner's Mac) or to the standards,
+  without duplicates. CLAUDE.md went from 50 KB to 29 KB: the safety rules stay in the file every session loads. Docs
+  only, no code changed.
 
 ## Audit of 2026-10-01
 

@@ -1,36 +1,36 @@
 # Code conventions
 
-How Leaf's Swift is written: one way for each kind of task. The owner chose these rules in the interview of
-2026-10-28 (phase 2 of the [cleanup](../audit/CLEANUP-2026-10-27.md)), from the variants the
+How Leaf's Swift is written: one way for each kind of task. The owner chose these rules in the interview of 2026-10-28
+(phase 2 of the [cleanup](../audit/CLEANUP-2026-10-27.md)), from the variants the
 [inventory](../audit/INVENTORY-2026-10-27.md) found. Where the owner left the detail to Claude, the rule is marked
 **(C)**: it is Claude's choice, made by the Swift API Design Guidelines with the least change, and the owner reviews it
 in phase 3.
 
 - **Scope.** `Sources/`, `App/`, `Tests/`, `UITests/` and `Package.swift`. Not `Sources/Editor/EmojiData.swift`
   (generated) or `Spikes/` (throwaway).
-- **Other documents.** Formatting is swift-format's (`.swift-format`, linted `--strict` in CI) and is not repeated
-  here. The look, the components and the UI's words are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Storage invariants
-  and the rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and
-  [ARCHITECTURE.md](../ARCHITECTURE.md); nothing here weakens them.
+- **Other documents.** Formatting is swift-format's (`.swift-format`, linted `--strict` in CI) and is not repeated here.
+  The look, the components and the UI's words are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Storage invariants and the
+  rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and [ARCHITECTURE.md](../ARCHITECTURE.md);
+  nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
   phase 4 turns the ones a script can check into `scripts/check-design.sh` and swift-format rules.
 - **Examples.** "Do" and "Don't" come from this code base. A "don't" is quoted as the code stood at the inventory
   (`b63dfe8`); phase 6 brings it to the rule.
 - **Changing a rule** changes this document first, then the code.
 
-Contents: [1. Files](#1-files) · [2. Inside a type](#2-inside-a-type) · [3. Naming](#3-naming) ·
-[4. Access control](#4-access-control) · [5. Errors](#5-errors) · [6. After a failure](#6-after-a-failure) ·
-[7. Concurrency](#7-concurrency) · [8. Logging](#8-logging) · [9. Comments](#9-comments) ·
-[10. Constants](#10-constants) · [11. SwiftUI](#11-swiftui) · [12. Localized strings](#12-localized-strings) ·
-[13. Tests](#13-tests) · [14. One helper per task](#14-one-helper-per-task) · [15. Lint](#15-lint)
+Contents: [1. Files](#1-files) · [2. Inside a type](#2-inside-a-type) · [3. Naming](#3-naming) · [4. Access
+control](#4-access-control) · [5. Errors](#5-errors) · [6. After a failure](#6-after-a-failure) · [7.
+Concurrency](#7-concurrency) · [8. Logging](#8-logging) · [9. Comments](#9-comments) · [10. Constants](#10-constants) ·
+[11. SwiftUI](#11-swiftui) · [12. Localized strings](#12-localized-strings) · [13. Tests](#13-tests) · [14. One helper
+per task](#14-one-helper-per-task) · [15. Lint](#15-lint)
 
 ## 1. Files
 
 **CV-1.1 A file is named after its main type and holds it.** Private helpers used only by that type (small views,
 extensions, enums) live beside it. A type that another file uses has its own file.
 
-- Do: `NoteNaming.swift` holds `enum NoteNaming`; `SettingsView.swift` holds `SettingsView` and its private
-  `SettingRow` while nothing else uses it.
+- Do: `NoteNaming.swift` holds `enum NoteNaming`; `SettingsView.swift` holds `SettingsView` and its private `SettingRow`
+  while nothing else uses it.
 - Don't: `ImportView.swift` holding `ImportModel`, `AppleNotes`, `ImportChooser` and `ImportMessageCapsule`;
   `AppDelegate.swift` holding `Preferences`, `Theme`, `Log`, `SheetEdge`, `SheetOpening` and `SheetPlacement`;
   `FindBarView.swift` holding `EditorToolbar` and `EditorToolbarModel`.
@@ -38,12 +38,12 @@ extensions, enums) live beside it. A type that another file uses has its own fil
 **CV-1.2 An `@Observable` model has its own file, `…Model.swift`,** even when one view uses it.
 
 - Do: `GalleryModel.swift` with `final class GalleryModel`.
-- Don't: `GalleryModel` inside `GalleryView.swift`; `LockModel` inside `EncryptionViews.swift`; `NoteInfoModel`
-  inside `OutlineView.swift`.
+- Don't: `GalleryModel` inside `GalleryView.swift`; `LockModel` inside `EncryptionViews.swift`; `NoteInfoModel` inside
+  `OutlineView.swift`.
 
 **CV-1.3 A type split by part** lives in `Type+Part.swift` files, one `extension` per file with a `///` that says what
-the part does. Stored properties stay in the type's body, which Swift requires. A member another part uses is
-internal, the rest private (CV-4.1).
+the part does. Stored properties stay in the type's body, which Swift requires. A member another part uses is internal,
+the rest private (CV-4.1).
 
 - Do: `SheetController+Notes.swift`, with `/// The note in the sheet: opening, switching, saving and merging, new notes,
   back and forward.` above its extension.
@@ -57,8 +57,8 @@ file of the one component that uses it; when several files use it, in `Type+Topi
 - Don't: `KeyboardShortcuts.Name` extended in `AppDelegate.swift` (:14-111) and again in `ShortcutChecks.swift`
   (:11-58); `extension View` in three blocks of `GlassControls.swift`.
 
-**CV-1.5 `App/GlassControls.swift` is split by component,** one file per component of
-[DESIGN_SYSTEM.md §3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`.
+**CV-1.5 `App/GlassControls.swift` is split by component,** one file per component of [DESIGN_SYSTEM.md
+§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`.
 
 ## 2. Inside a type
 
@@ -79,9 +79,9 @@ A computed property sits with the members it serves.
   the `@AppStorage` list (`SettingsView.swift:26`); `MarkdownEditor`'s stored properties and static constants spread
   over its sections; `HTMLToMarkdown`'s nested types at the end.
 
-**CV-2.2 `// MARK: Title` heads each group** of a type longer than 150 lines, and each extension in a file that has
-more than one. Never `// MARK: -`. The title says what the group does ("Toolbar", "Menus", "Pictures"), and a member
-sits under the heading that names it.
+**CV-2.2 `// MARK: Title` heads each group** of a type longer than 150 lines, and each extension in a file that has more
+than one. Never `// MARK: -`. The title says what the group does ("Toolbar", "Menus", "Pictures"), and a member sits
+under the heading that names it.
 
 - Do: `// MARK: Tables`, `// MARK: Resizing pictures` and `// MARK: Code blocks` in `MarkdownEditor`.
 - Don't: no MARK in `GalleryView.swift` (1716 lines); `fontChoices` under "Backups" (`SettingsView.swift:479`); the
@@ -143,8 +143,8 @@ frontmatter) keeps its string: renaming a property never renames its key.
   parser or lexer is `…Parser` or `…Lexer`. `enum HTML` → `HTMLRenderer`, as its file is named.
 - A value read from text is made by an initialiser (`NoteText(parsing:)`, `LeafLink(_:)`); a caseless enum offers a
   static verb (`BlockParser.parse`, `HTMLToMarkdown.convert`).
-- The summary of a batch operation is a `…Report` (`Importer.Report`, `Backups.RestoreReport`); an enum of how
-  something ended is an `…Outcome` (`RecoveryOutcome`).
+- The summary of a batch operation is a `…Report` (`Importer.Report`, `Backups.RestoreReport`); an enum of how something
+  ended is an `…Outcome` (`RecoveryOutcome`).
 
 **CV-3.5 Verbs (C).**
 
@@ -161,11 +161,11 @@ frontmatter) keeps its string: renaming a property never renames its key.
   method it calls is named for what it does (`toggleGallery()`).
 - One name, one job: `carryOut(_:)` in `LeafIntents` and in `SheetController+Links` → `carryOutIntent(_:)` and
   `followLink(_:)`; `restore` for the trash and for a backup → `restoreFromTrash(_:)` and `restoreBackup(_:)`.
-- An `EditCommands` function is named for the key or command it answers: `newline` (Return), `indent` (Tab),
-  `tableTab` (Tab in a table), `tableRow` (Return in a table), `tableSplit` (⇧Return in a table), `toggleWrap` (⌘B, ⌘I,
-  ⌘⇧X, ⌘⇧H), `insertLink` (⌘K), `remind` (Remind Me). One that only reads ends in `Query` (`shortcodeQuery`,
-  `tagQuery`). `replacing(_:with emoji:)`, which also completes wiki links and tags, → `completing(_:with:)`;
-  `imageWidth` → `pictureWidth` (CV-3.2).
+- An `EditCommands` function is named for the key or command it answers: `newline` (Return), `indent` (Tab), `tableTab`
+  (Tab in a table), `tableRow` (Return in a table), `tableSplit` (⇧Return in a table), `toggleWrap` (⌘B, ⌘I, ⌘⇧X, ⌘⇧H),
+  `insertLink` (⌘K), `remind` (Remind Me). One that only reads ends in `Query` (`shortcodeQuery`, `tagQuery`).
+  `replacing(_:with emoji:)`, which also completes wiki links and tags, → `completing(_:with:)`; `imageWidth` →
+  `pictureWidth` (CV-3.2).
 
 **CV-3.6 A position in the text (C).** A UTF-16 location that picks a line is labelled `inLineAt:`, whatever the
 function returns about that line. A location that must be a particular line names that line: `openingFenceAt:`.
@@ -188,10 +188,10 @@ both **(C)**.
 
 ## 4. Access control
 
-**CV-4.1 Every declaration has the narrowest access that compiles.** `private` by default; `fileprivate` only where
-an extension in the same file needs the member and `private` cannot reach it, with a comment that says so; `internal`
-only when another file uses it; `public` only for what another module uses. In `SheetController`'s parts, internal
-means another part uses it.
+**CV-4.1 Every declaration has the narrowest access that compiles.** `private` by default; `fileprivate` only where an
+extension in the same file needs the member and `private` cannot reach it, with a comment that says so; `internal` only
+when another file uses it; `public` only for what another module uses. In `SheetController`'s parts, internal means
+another part uses it.
 
 - Do: `presentAlert` and `showInFinder` internal, so the Export and Links parts use them (CV-6.5, CV-14).
 - Don't: `openEncryptCard` (SheetController+Encryption), `openWikiLink` (SheetController+Links) and `topAligned`
@@ -204,8 +204,8 @@ means another part uses it.
 - Don't: `LockModel`, every property settable from outside (`EncryptionViews.swift:17-29`).
 
 **CV-4.3 In the package modules (C),** a reference type's read-only state is `public private(set)`; a value type's
-fields may be `public var` (a caller changes only its own copy). A public struct that other modules make has an
-explicit `public init`; one they only read has none.
+fields may be `public var` (a caller changes only its own copy). A public struct that other modules make has an explicit
+`public init`; one they only read has none.
 
 **CV-4.4 Helpers have one level.** The same helper is not written internal in one file and private in another.
 
@@ -236,13 +236,13 @@ own.
   `ExternalProgramError.timedOut`, `ScriptFailed` → `AppleNotesError.scriptFailed`, `NotSavedFirst` →
   `BackupError.notSavedFirst`, `SaveFailed` in AutosaverTests → `TestError.saveFailed`; a `CocoaError` thrown to mean
   "no store" (SheetController+Gallery); a raw `CFError` (FontLibrary). LeafCore's error enums without `Sendable`.
-- The app's `Explanation` carries failures only. A notice that is not one ("The notes are in All Notes") is its own
-  type **(C)**.
+- The app's `Explanation` carries failures only. A notice that is not one ("The notes are in All Notes") is its own type
+  **(C)**.
 
 **CV-5.3 `try?` only where a failure changes nothing** for the notes or the person: removing Leaf's own temporary or
-leftover files, an optional cache, a file attribute. Unless it is plain cleanup, a trailing comment says why the
-failure is harmless. Never on a read that decides whether to overwrite (`NoteStore.existingData`), never on a write of
-typed text, never in an action the person started.
+leftover files, an optional cache, a file attribute. Unless it is plain cleanup, a trailing comment says why the failure
+is harmless. Never on a read that decides whether to overwrite (`NoteStore.existingData`), never on a write of typed
+text, never in an action the person started.
 
 ```swift
 try? FileManager.default.removeItem(at: partial)  // our own unfinished backup; the next run retries
@@ -254,15 +254,15 @@ try? FileManager.default.removeItem(at: partial)  // our own unfinished backup; 
 for a type, `catch let error as BackupError` to use it. Not `error is` or `case … = error` after a general catch.
 
 **CV-5.5 Traps and unwraps.** `preconditionFailure("…")` with the reason for a state the code makes impossible;
-`fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app,
-the modules or the tests: a `guard` with a plain outcome, or `preconditionFailure` with the reason; in tests
-`try #require`. swift-format checks it from phase 4 (CV-15).
+`fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
+modules or the tests: a `guard` with a plain outcome, or `preconditionFailure` with the reason; in tests `try #require`.
+swift-format checks it from phase 4 (CV-15).
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
   `NotesPassword.swift:57`.
 
-**CV-5.6 Return values are documented as DocC fields (C):** `- Returns:` and `- Throws:`, when the summary line does
-not already say it. Not "Returns whether…" or "Answers…" in prose beside `- Returns:` elsewhere.
+**CV-5.6 Return values are documented as DocC fields (C):** `- Returns:` and `- Throws:`, when the summary line does not
+already say it. Not "Returns whether…" or "Answers…" in prose beside `- Returns:` elsewhere.
 
 **CV-5.7 A coordinated file operation carries its errors out through one helper (C),** not by hand: the 8
 `coordinationError` plus `trashError`, `deleteError`, `moveError` or `bodyError` pairs in NoteStore and Backups become
@@ -274,11 +274,11 @@ What the person sees when something did not work. The owner's ladder:
 
 **CV-6.1 An action the person started fails → an alert,** through `presentAlert` (the `report…Error` helpers). On a
 screen that has its own message line for that action (Settings, backups, import, encryption, the font chooser), a
-`MessageLine` there instead ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#messages-and-empty-states)).
+`MessageLine` there instead ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#37-messages-and-empty-states)).
 
 **CV-6.2 Background work fails → a log line** (CV-8). Background work is what runs without a click: Spotlight,
-reminders, self-deleting notes, folder watching, the daily backup. It shows an alert only when typed text is at risk:
-an autosave that cannot write.
+reminders, self-deleting notes, folder watching, the daily backup. It shows an alert only when typed text is at risk: an
+autosave that cannot write.
 
 **CV-6.3 `NSSound.beep()` only when a key does nothing where it was pressed,** as macOS does: no next match, no command
 applies at the caret. Never for an operation that failed.
@@ -286,38 +286,38 @@ applies at the caret. Never for an operation that failed.
 **CV-6.4 Never silent, logged once.** A change Leaf drops is logged and reported. A failure is logged where it is
 reported: `reportError` logs, so its caller does not.
 
-- Don't: `StickyNoteWindow.change` dropping a pin or colour change without a word while the autosaver is busy; the
-  log line in SheetController+Notes (:47) right before `reportError` (:48), which logs again.
+- Don't: `StickyNoteWindow.change` dropping a pin or colour change without a word while the autosaver is busy; the log
+  line in SheetController+Notes (:47) right before `reportError` (:48), which logs again.
 
 **CV-6.5 Alerts and questions.**
 
 - A question before a destructive or large action is a card in the sheet (`OverlayCard`,
-  [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#cards-over-a-screen)).
+  [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#34-cards-over-a-screen)).
 - A failure, or a question while the sheet is hidden (a link followed from a sticky note, quitting), is an `NSAlert`
   through `presentAlert`, with `alertStyle = .warning`. `presentAlert` puts it on the sheet while the sheet is up,
   otherwise on its own, one at a time, started from `RunLoop.main.perform`; it sets `sharingType`, so no caller does.
-- Never run a modal alert inside a main-queue block or a main-actor task: it holds the main actor until answered.
-  Never step aside with `NSApp.hide`: it hides the notes' own windows. The sheet hands the keyboard to `lastOtherApp`,
-  an alert to the app that was in front.
+- Never run a modal alert inside a main-queue block or a main-actor task: it holds the main actor until answered. Never
+  step aside with `NSApp.hide`: it hides the notes' own windows. The sheet hands the keyboard to `lastOtherApp`, an
+  alert to the app that was in front.
 - Don't: `NSAlert.beginSheetModal(for: panel)` in SheetController+Export and SheetController+Links (alerts of a sticky
   note's link go to the hidden sheet); `runModal()` inside `Task {}` for the quit alert (AppDelegate).
 
 ## 7. Concurrency
 
-**CV-7.1 Default isolation is not written again.** The app target and Editor are main-actor by default, so
-`@MainActor` is written there only where the compiler asks for it. LeafCore and MarkdownEngine set no default; their
-actors and `Sendable` values are as [ARCHITECTURE.md](../ARCHITECTURE.md#concurrency-model) says.
+**CV-7.1 Default isolation is not written again.** The app target and Editor are main-actor by default, so `@MainActor`
+is written there only where the compiler asks for it. LeafCore and MarkdownEngine set no default; their actors and
+`Sendable` values are as [ARCHITECTURE.md](../ARCHITECTURE.md#concurrency-model) says.
 
-- Don't: `@MainActor @Observable final class BackupModel` (and four more models), `@MainActor` on `ReminderClock`,
-  `Task { @MainActor in … }` (SheetController+Notes, StickyNoteWindow).
+- Don't: `@MainActor @Observable final class BackupModel` (and four more models), `@MainActor` on `ReminderClock`, `Task
+  { @MainActor in … }` (SheetController+Notes, StickyNoteWindow).
 
 **CV-7.2 Work off the main thread is a `@concurrent nonisolated func`,** both words written. No `Task.detached`. A
-blocking system call that needs a thread of its own (reading a process's pipes, CoreText's download callbacks) runs
-in a continuation over `DispatchQueue.global()`, with a comment that says why.
+blocking system call that needs a thread of its own (reading a process's pipes, CoreText's download callbacks) runs in a
+continuation over `DispatchQueue.global()`, with a comment that says why.
 
 - Do: `@concurrent nonisolated func summaries()` (NoteStore).
-- Don't: `@concurrent` alone (SheetController+Notes, NotesPassword, Backups, ImportView, FontLibrary);
-  `Task.detached` (SheetController+Notes, SheetController+NoteTools, MarkdownEditor); a plain `async static` that blocks
+- Don't: `@concurrent` alone (SheetController+Notes, NotesPassword, Backups, ImportView, FontLibrary); `Task.detached`
+  (SheetController+Notes, SheetController+NoteTools, MarkdownEditor); a plain `async static` that blocks
   (ExternalProgram).
 
 **CV-7.3 Work started on the main thread, one way per purpose.**
@@ -331,15 +331,15 @@ in a continuation over `DispatchQueue.global()`, with a comment that says why.
 | back on the main actor in a system callback that arrives on the main thread (observers on `.main`, timers, event monitors, animation completions) | `MainActor.assumeIsolated` |
 | a repeating timer **(C)** | a `Timer` added to `RunLoop.main` in `.common` mode, so it also fires while a menu tracks |
 
-- Don't: `DispatchQueue.main.asyncAfter` (AppDelegate.swift:414, MarkdownEditor.swift:1449);
-  `Timer.scheduledTimer` (SheetController+Notes).
+- Don't: `DispatchQueue.main.asyncAfter` (AppDelegate.swift:414, MarkdownEditor.swift:1449); `Timer.scheduledTimer`
+  (SheetController+Notes).
 
 **CV-7.4 `[weak self]` in every escaping closure and every `Task` of a class** (controllers, windows, models). A strong
 capture is allowed only with a comment that says why it must keep the object alive.
 
 - Do: `Task { [weak self] in … }` (102 places in the controllers).
-- Don't: the `pendingLinks` closures (SheetController+Links) and `StickyNoteWindow.close()`'s task without a comment;
-  a sticky note that must finish saving while it closes says so.
+- Don't: the `pendingLinks` closures (SheetController+Links) and `StickyNoteWindow.close()`'s task without a comment; a
+  sticky note that must finish saving while it closes says so.
 
 **CV-7.5 Observers keep their token (C).** A block-based `NotificationCenter` observer is stored and removed when its
 owner goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
@@ -353,8 +353,8 @@ owner goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
   `autosaver.isIdle`), each check commented with the case it prevents.
 - In a view: work that starts with the view runs in `.task(id:)`, so it is cancelled when the view goes or the id
   changes. A button's work is a method of the model; the model starts the `Task`, keeps it, cancels the previous one,
-  and after each `await` checks a request ticket or the id before it assigns. A view never starts a bare `Task`
-  whose result it assigns.
+  and after each `await` checks a request ticket or the id before it assigns. A view never starts a bare `Task` whose
+  result it assigns.
 - Don't: `SettingsView.swift:274-275`, `:323-324`, `BackupsView.swift:76-79` and the new notebook in
   `GalleryView.swift:1492-1503`, which assign after an await without a check.
 
@@ -362,14 +362,14 @@ owner goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
 checks `Task.isCancelled` after each await (as `SpotlightIndex` does). Not two flags (`galleryReloading` and
 `galleryReloadAgain`), not a chain of tasks (`linkInProgress`), not a guard flag before `DispatchQueue.main.async`.
 
-**CV-7.8 Locks and `Sendable` (C).** State shared between threads is guarded by `Mutex` (Synchronization, macOS 15),
-not `NSLock` or `OSAllocatedUnfairLock`. `@unchecked Sendable` and `nonisolated(unsafe)` only with a comment that says
-what keeps the value safe.
+**CV-7.8 Locks and `Sendable` (C).** State shared between threads is guarded by `Mutex` (Synchronization, macOS 15), not
+`NSLock` or `OSAllocatedUnfairLock`. `@unchecked Sendable` and `nonisolated(unsafe)` only with a comment that says what
+keeps the value safe.
 
 ## 8. Logging
 
-**CV-8.1 Only the app logs.** LeafCore, MarkdownEngine and Editor return errors or state (`throws`,
-`Autosaver.onError`, `failedImages`, `FindMatches.isBroken`) and never write a log line.
+**CV-8.1 Only the app logs.** LeafCore, MarkdownEngine and Editor return errors or state (`throws`, `Autosaver.onError`,
+`failedImages`, `FindMatches.isBroken`) and never write a log line.
 
 **CV-8.2 One `Logger` per part of the app,** subsystem `"Leaf"`, in `enum Log`:
 
@@ -383,12 +383,11 @@ what keeps the value safe.
 | `Log.backups` | Backups | backups and restores |
 | `Log.app` | App | launch, settings, shortcuts, services |
 
-A line goes to the logger of the part that did the work. The signposts stay
-`OSSignposter(subsystem: "Leaf", category: "Sheet")`. In zsh, `log` is a builtin: read the unified log with
-`/usr/bin/log`.
+A line goes to the logger of the part that did the work. The signposts stay `OSSignposter(subsystem: "Leaf", category:
+"Sheet")`. In zsh, `log` is a builtin: read the unified log with `/usr/bin/log`.
 
-**CV-8.3 Wording and levels.** A failure is `error`, worded "Could not <verb> <object>: <error>". An event is
-`notice`, one short sentence. `info` and `debug` only for what a check needs.
+**CV-8.3 Wording and levels.** A failure is `error`, worded "Could not <verb> <object>: <error>". An event is `notice`,
+one short sentence. `info` and `debug` only for what a check needs.
 
 ```swift
 Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
@@ -415,8 +414,8 @@ from its name. The first sentence says what it is or does; the next say why, whe
   (`MarkdownEditor.swift:243`, `DecoratedLayoutFragment.swift:27`, `Export.swift:15`…).
 
 **CV-9.2 A comment describes the code as it is, in the present tense,** right above the code (or after it on the same
-line). History only to say why it is not done another way. A comment never restates the code, and it changes in the
-same commit as its code.
+line). History only to say why it is not done another way. A comment never restates the code, and it changes in the same
+commit as its code.
 
 - Do: "Each symbol its own view, centred: the symbol effects' replace lined the two up by their edges, and the layout
   button's icon slid down and left as it changed." (InkSymbol)
@@ -424,10 +423,9 @@ same commit as its code.
   doc on `caretLineMiddle`), a stale one ("warnings under the shortcut", `SettingsView.swift:56`), the same sentence
   twice (`MarkdownEditor.swift:189`, `FindMatches.swift:25`), one that restates the code (`ImportView.swift:97`).
 
-**CV-9.3 Where a decision came from** goes at the end of the sentence, in parentheses, in one of these forms:
-"(audit CP-6)", "(review RV-4)", "(ADR-0012)", "(the owner's choice, 2026-09-29)", "(the owner's report,
-2026-10-06)". Only the owner's choices and reports carry a date. Never a bare "(review)", never in an `#expect`
-message.
+**CV-9.3 Where a decision came from** goes at the end of the sentence, in parentheses, in one of these forms: "(audit
+CP-6)", "(review RV-4)", "(ADR-0012)", "(the owner's choice, 2026-09-29)", "(the owner's report, 2026-10-06)". Only the
+owner's choices and reports carry a date. Never a bare "(review)", never in an `#expect` message.
 
 - Don't: "Audit DS-7:" at the start, "(review)", "(the owner's choice of 2026-10-14)", "Review focus:" inside an
   `#expect` (`ReminderTests.swift:21`).
@@ -482,8 +480,8 @@ times **(C)**.
 ## 11. SwiftUI
 
 **CV-11.1 A piece of a view is a `struct` or a computed property, never a function.** A `struct` when it has its own
-state, takes parameters, or is used in more than one place; a computed `var … : some View` (with `@ViewBuilder` when
-it branches) for a one-off piece without parameters. No `func … -> some View`.
+state, takes parameters, or is used in more than one place; a computed `var … : some View` (with `@ViewBuilder` when it
+branches) for a one-off piece without parameters. No `func … -> some View`.
 
 - Do: `ChoiceRow`, `KeyCombo`; `private var header: some View`.
 - Don't: `ActionMenu.row(_:unfolded:indented:action:)`, `ColorLabelRow.button(_:chosen:content:action:)`,
@@ -491,30 +489,30 @@ it branches) for a one-off piece without parameters. No `func … -> some View`.
 
 **CV-11.2 Shared styling, one way per kind (C):** a `ButtonStyle` for how a button answers (`SoftButtonStyle`,
 `PressInStyle`); a component `struct` for a drawn piece; a `View` extension only for a surface (`glassSurface(in:)`,
-`softSurface(in:)`, `softInset(in:)`); a `ViewModifier` only for a transition's states. A chain of modifiers written
-out twice becomes a component.
+`softSurface(in:)`, `softInset(in:)`); a `ViewModifier` only for a transition's states. A chain of modifiers written out
+twice becomes a component.
 
-**CV-11.3 A model reaches a view one way.** `@Bindable` when the view changes it; a plain `let` when the view only
-reads it; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the binding or
-a method. Screens read the accent through `Look`, never `Accent.shared` **(C)**.
+**CV-11.3 A model reaches a view one way.** `@Bindable` when the view changes it; a plain `let` when the view only reads
+it; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the binding or a method.
+Screens read the accent through `Look`, never `Accent.shared` **(C)**.
 
-- Don't: `Binding(get:set:)` in TrashViews (:111), TableControls (:192) and GalleryView (:665); `Accent.shared` read
-  in GalleryView and EncryptionViews.
+- Don't: `Binding(get:set:)` in TrashViews (:111), TableControls (:192) and GalleryView (:665); `Accent.shared` read in
+  GalleryView and EncryptionViews.
 
 **CV-11.4 A model's callbacks** are `@ObservationIgnored var on<Event>: (…) -> Void` **(C)**; work that awaits is a
 method of the model (CV-7.6), not an async closure the view awaits. Not an observed closure property (`TableControls`'
 `var toggle`).
 
-**CV-11.5 Settings in views** are `@AppStorage(Preferences.key, store: Preferences.store)`; models and controllers
-read and write through `Preferences`. One key is read and written one way in a feature. `notesFolderPath` uses the
-standard domain on purpose (CLAUDE.md).
+**CV-11.5 Settings in views** are `@AppStorage(Preferences.key, store: Preferences.store)`; models and controllers read
+and write through `Preferences`. One key is read and written one way in a feature. `notesFolderPath` uses the standard
+domain on purpose (CLAUDE.md).
 
 - Don't: `editorFont` read by `FontChooserModel` through `Preferences.store` and by its view through `@AppStorage`.
 
 **CV-11.6 A view that takes the keyboard as it appears asks on the next pass** (`DispatchQueue.main.async` in
 `onAppear`). Asked at once, the field is not ready and AppKit hands the keyboard to the first key view in the window,
-which in Settings is the main shortcut's recorder: recording holds every Leaf shortcut off and takes the next ⌘ key
-as the shortcut.
+which in Settings is the main shortcut's recorder: recording holds every Leaf shortcut off and takes the next ⌘ key as
+the shortcut.
 
 - Don't: `.onAppear { focused = true }` in the same pass (`GalleryView.swift:370`, `:1684`, `FindBarView.swift:171`,
   `WelcomeView.swift:64`).
@@ -531,8 +529,8 @@ The sheet's global monitor for clicks outside the window (SheetController) is th
 through a change of `focusRequest`.
 
 **CV-11.10 One change, one animation.** A change animates either with `withAnimation(Look.Motion.…)` in the action that
-makes it, or with `.animation(Look.Motion.…, value:)` on the view that shows it, never both. Animations and
-transitions are named in `Look.Motion` ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#28-motion)).
+makes it, or with `.animation(Look.Motion.…, value:)` on the view that shows it, never both. Animations and transitions
+are named in `Look.Motion` ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#28-motion)).
 
 - Don't: `Binding.animation` and `withAnimation` in one function (`GalleryView.swift:650`, `:665-669`).
 
@@ -542,9 +540,9 @@ transitions are named in `Look.Motion` ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#28-m
 
 The words themselves follow [DESIGN_SYSTEM.md §4](DESIGN_SYSTEM.md#4-words). This section is the code.
 
-**CV-12.1 The type follows the place.** Views and components take `LocalizedStringKey` (or `Text`); models,
-controllers and AppKit code use `String(localized:)`; `LocalizedStringResource` only where an API asks for it
-(App Intents, `KeyboardShortcuts.Name`). Never `LocalizedStringKey(String(localized:))`.
+**CV-12.1 The type follows the place.** Views and components take `LocalizedStringKey` (or `Text`); models, controllers
+and AppKit code use `String(localized:)`; `LocalizedStringResource` only where an API asks for it (App Intents,
+`KeyboardShortcuts.Name`). Never `LocalizedStringKey(String(localized:))`.
 
 - Don't: `TableControls.swift:200`, `:208`; `ShortcutsView.swift:17-24`, one struct mixing `LocalizedStringKey` and
   `LocalizedStringResource`.
@@ -556,8 +554,8 @@ names (`key.*`).
 **CV-12.3 A sentence is one string with arguments.** Pieces are never glued together, a runtime string is never a key,
 and separators come from a localized format (`"%@ · %@"`) or a list format (`.formatted(.list(type: .and))`).
 
-- Don't: `ImportView.swift:104-108`, `BackupsView.swift:239`, `ShortcutsView.swift:119` (sentences from pieces);
-  `", "` in `GalleryView.swift:846-851` and `GlassControls.swift:1328`; `" · "` in `OutlineView.swift:87`;
+- Don't: `ImportView.swift:104-108`, `BackupsView.swift:239`, `ShortcutsView.swift:119` (sentences from pieces); `", "`
+  in `GalleryView.swift:846-851` and `GlassControls.swift:1328`; `" · "` in `OutlineView.swift:87`;
   `"\(current)/\(total)"` in `FindBarView.swift:179`; a key from a runtime string (`SettingsView.swift:459`).
 
 **CV-12.4 A `comment:` for the translator** on every string of one or two words (Archive, Open, Restore, Copy, Empty)
@@ -566,12 +564,12 @@ and on every string with an argument.
 **CV-12.5 Untranslated text** is only a product name (Leaf, Markdown, iCloud) or the person's own data in
 `Text(verbatim:)`. Key names (Esc, Tab, Return) are localized like the `key.*` names.
 
-- Don't: "Esc", "Tab", "Return" unlocalized (`ShortcutsView.swift:56-70`); "Apple Notes" (`ImportView.swift:174`; it
-  is «Заметки» in Russian, DESIGN_SYSTEM §4.6).
+- Don't: "Esc", "Tab", "Return" unlocalized (`ShortcutsView.swift:56-70`); "Apple Notes" (`ImportView.swift:174`; it is
+  «Заметки» in Russian, DESIGN_SYSTEM.md DS-4.9).
 - LeafCore writes no words of its own into what a person sees **(C)**: a new notebook's name, the import folder's, a
   conflict copy's suffix, a picture's and a backup's name come from the app, as a new note's prefix already does
-  (`NoteStore.swift:125`). This changes the names of new files for Russian users, so it is a backlog item for the
-  owner to look at.
+  (`NoteStore.swift:125`). This changes the names of new files for Russian users, so it is a backlog item for the owner
+  to look at.
 - Editor has no localization of its own: the app hands it every word (`MarkdownEditor`'s labels), and Editor's English
   defaults are written once (`CompletionPanel`'s "Suggestions" is written twice).
 
@@ -584,14 +582,15 @@ and on every string with an argument.
 - Don't: the nine bare structs (`LeafLinkTests`, `TextMergeTests`, three in `ImporterTests.swift`, three in
   `FindTests.swift`, `OutlineTests`).
 
-**CV-13.3 A test's name is a sentence about its subject,** in the present tense, subject first: active, or passive
-when the subject is the thing tested. A negative case says `Never`, `IsNot` or `DoesNot`. A UI test is `test` and the
-same sentence. No display names, no backticks.
+**CV-13.3 A test's name is a sentence about its subject,** in the present tense, subject first: active, or passive when
+the subject is the thing tested. A negative case says `Never`, `IsNot` or `DoesNot`. A UI test is `test` and the same
+sentence. No display names, no backticks.
 
 - Do: `saveKeepsCreationDate`, `aDueNoteGoesToTheTrashAndTheRestStay`, `invalidUTF8IsRefused`,
   `testCommandEArchivesTheNoteAndStartsANewOne`.
 - Don't: `commands`, `swift`, `links`, `blankNotes`, `tenThousandLines` (bare nouns); `splitsFrontmatterFromBody` (no
-  subject); `notHeadings`, `noReminderHere`, `nothingToDoIsNoLink` (three negatives); `testNotebooksLabelsFiltersAndHistory`.
+  subject); `notHeadings`, `noReminderHere`, `nothingToDoIsNoLink` (three negatives);
+  `testNotebooksLabelsFiltersAndHistory`.
 
 **CV-13.4 Many inputs are `@Test(arguments:)`** with labelled parameters. A loop inside a test only when each step
 depends on the one before (random edits, undo). Random input comes from the one seeded generator in TestSupport, with
@@ -601,11 +600,11 @@ the seed as an argument.
   …); `SplitMix` (EditorTests) beside `SeededGenerator`; an unseeded generator (`TextMergeTests.swift:46`); tuples cast
   `as [(String, String?)]`.
 
-**CV-13.5 Waiting.** A package test waits only through `eventually` (it counts polls, never the clock) or a
-`TestClock`: no `Task.sleep`, no `settle()` that sleeps, no polling loop of its own, no `RunLoop.main.run(until:)`.
-On GitHub's runners the editor's suites hold the main actor for seconds, so a wait on the clock fails there. A UI test
-waits with `waitForExistence`, `waitForNonExistence` or `waitUntil`, never `Thread.sleep`; `waitUntil { !x.exists }`
-is `waitForNonExistence`.
+**CV-13.5 Waiting.** A package test waits only through `eventually` (it counts polls, never the clock) or a `TestClock`:
+no `Task.sleep`, no `settle()` that sleeps, no polling loop of its own, no `RunLoop.main.run(until:)`. On GitHub's
+runners the editor's suites hold the main actor for seconds, so a wait on the clock fails there. A UI test waits with
+`waitForExistence`, `waitForNonExistence` or `waitUntil`, never `Thread.sleep`; `waitUntil { !x.exists }` is
+`waitForNonExistence`.
 
 - One exception **(C)**: an undo group closes only when the run loop turns, so a test that checks undo calls one
   TestSupport helper, `endUndoGroup()`, which runs the loop once.
@@ -618,9 +617,9 @@ note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up.
 `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID and
 released.
 
-- Don't: `savedNote(_:)` five times; a red PNG drawn six times; `EmojiTests.makeEditor()` as the shared editor set-up
-  of five other files; `FontTests` and `ImageTests` folders never removed; the six folder prefixes; fixed pasteboard
-  names never released (ExportTests, ImageTests).
+- Don't: `savedNote(_:)` five times; a red PNG drawn six times; `EmojiTests.makeEditor()` as the shared editor set-up of
+  five other files; `FontTests` and `ImageTests` folders never removed; the six folder prefixes; fixed pasteboard names
+  never released (ExportTests, ImageTests).
 
 **CV-13.7 Checks.** `try #require` to unwrap; `Issue.record("…")` for a branch that must not be reached;
 `#expect(throws: SomeError.case)` when the case matters, the type when any case will do, `(any Error).self` only when
@@ -641,8 +640,8 @@ positions in the same notation **(C)**, not as `NSRange`s, `range(of:)` or hard-
 
 ## 14. One helper per task
 
-For each task the code does in several places, one helper does it, and the copies call it **(C)**. Where the table
-names a helper that does not exist yet, phase 6 makes it from the best of the copies.
+For each task the code does in several places, one helper does it, and the copies call it **(C)**. Where the table names
+a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
 | Task | The one helper | Replaces |
 |---|---|---|
@@ -670,7 +669,7 @@ names a helper that does not exist yet, phase 6 makes it from the best of the co
 ## 15. Lint
 
 **CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). From phase 4, `.swift-format` also turns
-on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice,
-2026-10-28). Until phase 6 ends they only report; then they fail the lint like the other rules.
+on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice, 2026-10-28).
+Until phase 6 ends they only report; then they fail the lint like the other rules.
 
 **CV-15.2 Clean builds have no compiler warnings.**

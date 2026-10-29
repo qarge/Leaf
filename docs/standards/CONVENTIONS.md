@@ -3,8 +3,10 @@
 How Leaf's Swift is written: one way for each kind of task. The owner chose these rules in the interview of 2026-10-28
 (phase 2 of the [cleanup](../audit/CLEANUP-2026-10-27.md)), from the variants the
 [inventory](../audit/INVENTORY-2026-10-27.md) found. Where the owner left the detail to Claude, the rule is marked
-**(C)**: it is Claude's choice, made by the Swift API Design Guidelines with the least change, and the owner reviews it
-in phase 3.
+**(C)**: it is Claude's choice, made by the Swift API Design Guidelines where they speak and otherwise by the variant
+that changes the least code, and a (C) rule chosen for another reason gives it. The mark covers the sentence, row or
+bullet it ends, or the whole rule when it is in the rule's title. A (C) rule applies like any other until the owner
+changes it; the owner reviews them in phase 3.
 
 - **Scope.** `Sources/`, `App/`, `Tests/`, `UITests/` and `Package.swift`. Not `Sources/Editor/EmojiData.swift`
   (generated) or `Spikes/` (throwaway).
@@ -14,9 +16,21 @@ in phase 3.
   nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
   phase 4 turns the ones a script can check into `scripts/check-design.sh` and swift-format rules.
-- **Examples.** "Do" and "Don't" come from this code base. A "don't" is quoted as the code stood at the inventory
-  (`b63dfe8`); phase 6 brings it to the rule.
+- **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
+  phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
+  A "don't" is quoted as the code stood at the inventory (`b63dfe8`); phase 6 brings it to the rule.
+- **Changes of behaviour.** Some rules change what a person sees or how Leaf acts once the code follows them: CV-5.1 and
+  CV-5.3 (a failure `try?` hides today is shown or logged), CV-6.4, CV-6.5 (alerts move to `presentAlert`), CV-7.3's
+  timer (it fires while a menu is open), CV-10.4 (Welcome takes Settings' defaults), CV-11.6, CV-11.9 and CV-12.3 to
+  CV-12.5 (new strings to translate). The backlog item that applies one is marked for the owner to look at, as
+  DESIGN_SYSTEM.md does for visible changes.
+- **Notes for the cleanup.** A sentence that names a phase of the cleanup or a count from the inventory (CV-1.5,
+  "Phase 6 reads all 88", "102 places", the note above §14's table) is a note for the cleanup, not a rule; it goes when
+  phase 6 ends.
 - **Changing a rule** changes this document first, then the code.
+- **Renames.** A rename this document asks for also renames the identifier where CLAUDE.md, ARCHITECTURE.md or an ADR
+  names it, in the same commit, so their rules keep pointing at the code (`sheetShown`, `encrypted`, `Backups.isInside`,
+  `GlassSegments`, `Accent`).
 
 Contents: [1. Files](#1-files) · [2. Inside a type](#2-inside-a-type) · [3. Naming](#3-naming) · [4. Access
 control](#4-access-control) · [5. Errors](#5-errors) · [6. After a failure](#6-after-a-failure) · [7.
@@ -41,9 +55,9 @@ extensions, enums) live beside it. A type that another file uses has its own fil
 - Don't: `GalleryModel` inside `GalleryView.swift`; `LockModel` inside `EncryptionViews.swift`; `NoteInfoModel` inside
   `OutlineView.swift`.
 
-**CV-1.3 A type split by part** lives in `Type+Part.swift` files, one `extension` per file with a `///` that says what
-the part does. Stored properties stay in the type's body, which Swift requires. A member another part uses is internal,
-the rest private (CV-4.1).
+**CV-1.3 A type split by part** lives in `Type+Part.swift` files, one `extension` of the type per file (plus the
+conformances that part needs, CV-2.3) with a `///` that says what the part does. Stored properties stay in the type's
+body, which Swift requires. A member another part uses is internal, the rest private (CV-4.1).
 
 - Do: `SheetController+Notes.swift`, with `/// The note in the sheet: opening, switching, saving and merging, new notes,
   back and forward.` above its extension.
@@ -51,43 +65,51 @@ the rest private (CV-4.1).
   extension in front of it.
 
 **CV-1.4 One extension of a type for one concern, in one file.** An extension of a type Leaf does not own lives in the
-file of the one component that uses it; when several files use it, in `Type+Topic.swift` **(C)**.
+file of the one component that uses it; when several files use it, in `Type+Topic.swift` **(C)**, unless
+DESIGN_SYSTEM.md §3.1 or CV-1.5 names its file (`Surfaces.swift`, `Look.swift`).
 
 - Do: the `KeyboardShortcuts.Name` names and their rules in one file.
 - Don't: `KeyboardShortcuts.Name` extended in `AppDelegate.swift` (:14-111) and again in `ShortcutChecks.swift`
   (:11-58); `extension View` in three blocks of `GlassControls.swift`.
 
 **CV-1.5 `App/GlassControls.swift` is split by component,** one file per component of [DESIGN_SYSTEM.md
-§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`.
+§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`. What §3.1 does not list (`OutlineColor`,
+`NoteColor`'s swatches and labels, `ViewAnchor` and `AnchorView`, `ChoiceRow`, `Notification.Name.sheetDidHide`,
+`AnyTransition.menu`) goes by CV-1.1 and CV-1.4.
 
 ## 2. Inside a type
 
 **CV-2.1 Members come in a fixed order:**
 
-1. nested types;
-2. static constants;
+1. nested types, private ones too;
+2. static constants, private ones too;
 3. stored properties, all together: in a view, `@Environment` first, then the inputs (`let`, plain `var`, `@Binding`,
-   `@Bindable`), then `@State`, `@FocusState` and `@AppStorage`;
+   `@Bindable`) in any order, since their order is the memberwise initializer's, then `@State`, `@FocusState` and
+   `@AppStorage` in that order;
 4. `init`;
-5. `body`, or the type's main API (its non-private members);
+5. `body`, then the rest of the type's API (its non-private members);
 6. private members.
 
-A computed property sits with the members it serves.
+A computed property sits with the members it serves, even a private one (the one exception to step 6). In a type with
+MARK groups (CV-2.2), steps 5 and 6 are grouped by topic instead, each group holding its topic's members; steps 1 to 4
+stay at the top.
 
 - Do: `GlassSegments`: its `Segment` type, then the stored properties, then `body`, then the private helpers.
 - Don't: `SheetController.slidingOut` (:597) and `spotlightWasOn` (:707) among the methods; a `@State` in the middle of
   the `@AppStorage` list (`SettingsView.swift:26`); `MarkdownEditor`'s stored properties and static constants spread
   over its sections; `HTMLToMarkdown`'s nested types at the end.
 
-**CV-2.2 `// MARK: Title` heads each group** of a type longer than 150 lines, and each extension in a file that has more
-than one. Never `// MARK: -`. The title says what the group does ("Toolbar", "Menus", "Pictures"), and a member sits
-under the heading that names it.
+**CV-2.2 `// MARK: Title` heads each group** of a type whose body is longer than 150 lines, and each extension in a
+file that has more than one. Never `// MARK: -`. The title says what the group does ("Toolbar", "Menus", "Pictures"),
+and a member sits under the heading that names it.
 
 - Do: `// MARK: Tables`, `// MARK: Resizing pictures` and `// MARK: Code blocks` in `MarkdownEditor`.
 - Don't: no MARK in `GalleryView.swift` (1716 lines); `fontChoices` under "Backups" (`SettingsView.swift:479`); the
   "Emphasis" MARK above `imageSize` (`InlineParser.swift:195`).
 
-**CV-2.3 A protocol conformance is its own extension,** headed by a MARK with the protocol's name.
+**CV-2.3 A role the type plays for another type is its own extension,** headed by a MARK with the protocol's name: a
+delegate, a data source, `NSMenuItemValidation`. A protocol that says what the type is or what its values are (`View`,
+`ButtonStyle`, `Error`, `Sendable`, `Codable`, a raw type) stays in the declaration.
 
 ```swift
 // MARK: NSWindowDelegate
@@ -101,14 +123,15 @@ extension SheetController: NSWindowDelegate { … }
 
 **CV-3.1 A Boolean reads as an assertion about its subject:** `is`, `has`, `can` or `should`, or a verb in `-s` for a
 behaviour. This holds for properties, parameters, locals and labelled tuple elements. A stored key (user defaults,
-frontmatter) keeps its string: renaming a property never renames its key.
+frontmatter, a Codable field on disk: the journal's `RecoveryEntry`, a backup's `Manifest`) keeps its string: renaming
+a property never renames its key, and a Codable one keeps it through `CodingKeys`.
 
 - Do: `isOpen`, `hasUnsavedChanges`, `showsMarkdownSource`, `asksFirst`, `holdsKeyValuePairs`.
 - Don't: `pinned` → `isPinned`, `sheetShown` → `isSheetShown`, `busy` → `isWorking` (CV-3.2), `raised` → `isRaised`,
   `dimmed` → `isDimmed`, `selectionShown` → `isSelectionShown`, `walkingHistory` → `isWalkingHistory`, `focusMode` →
   `isFocusModeOn`, `encrypted` → `isEncrypted`.
 
-**CV-3.2 One word per idea, the word SwiftUI uses.**
+**CV-3.2 One word per idea:** SwiftUI's word where it has one, otherwise the word in this table.
 
 | Idea | Name | Not |
 |---|---|---|
@@ -118,7 +141,7 @@ frontmatter) keeps its string: renaming a property never renames its key.
 | an SF Symbol parameter | `systemImage` | `icon`, `symbol`, `systemName` (also in `InkSymbol`) |
 | the text a control shows or is named by | `title` (`LocalizedStringKey` or `Text`) | `label`, `words`, `name` |
 | a line under it | `detail` | |
-| a callback the owner passes | `on<Event>`: `onDismiss`, `onBack`, `onCancel` | `close`, `onClose`, `onHide` |
+| a callback the caller passes | `on<Event>`: `onDismiss`, `onBack`, `onCancel` | `close`, `onClose`, `onHide` |
 | the method that closes it | `dismiss()` | `close()` |
 | work in progress | `isWorking` | `busy` |
 | a note's picture (`![…](…)`) **(C)** | `picture` | `image` (that is the decoded `NSImage` or `CGImage`) |
@@ -132,7 +155,8 @@ frontmatter) keeps its string: renaming a property never renames its key.
 - An `@Observable` class ends in `Model`: `StickyTitle` → `StickyTitleModel`, `Accent` → `AccentModel`. A model is
   top-level, not nested: `TableControls.Model` → `TableControlsModel` **(C)**.
 - Soft UI controls start with `Soft`: `GlassIconButton` → `SoftIconButton`, `GlassTextButton` → `SoftTextButton`,
-  `GlassSegments` → `SoftSegments`, `GlassSlider` → `SoftSlider`. `Glass` names only glass: `glassSurface(in:)`.
+  `GlassSegments` → `SoftSegments`, `GlassSlider` → `SoftSlider`. The names DESIGN_SYSTEM.md §3.1 keeps stay:
+  `NumberField`, `TextArea`, `ChoiceDropdown`, `RoundCheck`. `Glass` names only glass: `glassSurface(in:)`.
 - Don't shadow a system name **(C)**: `private enum Menu` (GalleryView) → `MenuKind`; `ExternalProgram.Result` →
   `ExternalProgram.Output`; `DropdownMenus.Menu` → `DropdownMenus.Entry`.
 
@@ -148,14 +172,15 @@ frontmatter) keeps its string: renaming a property never renames its key.
 
 **CV-3.5 Verbs (C).**
 
-- `show…` puts a screen or a mode into the sheet; `display(_:)` loads a note into the editor; `present…` puts something
-  over it (an alert, a card); `toggle…` switches between two states.
-- `report…Error` presents a failure (through `presentAlert`); `show…Alert` presents a notice that is not a failure
-  (`showNotificationsOffAlert`).
+- `show…` puts a screen or a mode into the sheet; `display(_:)` loads a note into the editor; `present…` puts an alert
+  or a card over the sheet; `toggle…` switches between two states.
+- `report…Error` presents a failure (through `presentAlert`). Two names keep the verb `show`: `show…Alert` for a notice
+  that is not a failure (`showNotificationsOffAlert`), and `showInFinder`, Finder's own command.
 - `load()` reads for the first time, `reload()` reads again; no `refresh()` for a read (`FontChooserModel.refresh()` →
   `reload()`).
 - A member without side effects is a noun phrase (`image(for:)`, `tableCaret(at:)`); a command is a verb phrase
-  (`placeTableButton()`); `handle…(_:) -> Bool` returns whether it handled the event.
+  (`placeTableButton()`); `handle…(_:) -> Bool` returns whether it handled the event. `EditCommands` functions are pure
+  but named for the key or command they answer (below).
 - A menu action is named as the menu shows the command (`showGallery(_:)`): its selector is also the menu item's
   accessibility identifier, which UI tests use, so menu actions are never renamed for style. The `SheetController`
   method it calls is named for what it does (`toggleGallery()`).
@@ -175,12 +200,13 @@ function returns about that line. A location that must be a particular line name
   `fenceLine:`.
 
 **CV-3.7 A setting's accessor is named for its key,** a Boolean with its prefix (CV-3.1), so a search for the key finds
-both **(C)**.
+both **(C)**. The keys' constants live in `Preferences.Key`, so the two names never clash.
 
-- Do: `Preferences.sheetOpening` for the key `sheetOpening`; `isWelcomeShown` for `welcomeShown`.
+- Do: `Preferences.sheetOpening`, which reads `Preferences.Key.sheetOpening`; `isWelcomeShown` for `welcomeShown`.
 - Don't: `opening`, `transparency` (for `sheetTransparency`), `trashDaysKept` (for `trashDays`), `welcomeWasShown`.
 
-**CV-3.8 No abbreviations** but the standard ones: `url`, `id`, `UTF16`, `x`, `y` **(C)**.
+**CV-3.8 No abbreviations** except `url`, `id`, `x`, `y` and acronyms that are words of their own (`HTML`, `PNG`, `PDF`,
+`UTF8`, `UTF16`) **(C)**.
 
 - Don't: `fd` → `descriptor`; `b`, `o`, `t` in `TextMerge` → `base`, `ours`, `theirs`.
 - The one exception: `c`, the UTF-16 buffer in MarkdownEngine's parsers, declared once per parser with a comment that
@@ -188,10 +214,10 @@ both **(C)**.
 
 ## 4. Access control
 
-**CV-4.1 Every declaration has the narrowest access that compiles.** `private` by default; `fileprivate` only where an
-extension in the same file needs the member and `private` cannot reach it, with a comment that says so; `internal` only
-when another file uses it; `public` only for what another module uses. In `SheetController`'s parts, internal means
-another part uses it.
+**CV-4.1 Every declaration has the narrowest access that compiles.** `private` by default; `fileprivate` only where
+another declaration in the same file needs the member and `private` cannot reach it, with a comment that says so;
+`internal` only when another file uses it; `public` only for what another module uses. In `SheetController`'s parts,
+internal means another part uses it.
 
 - Do: `presentAlert` and `showInFinder` internal, so the Export and Links parts use them (CV-6.5, CV-14).
 - Don't: `openEncryptCard` (SheetController+Encryption), `openWikiLink` (SheetController+Links) and `topAligned`
@@ -204,16 +230,17 @@ another part uses it.
 - Don't: `LockModel`, every property settable from outside (`EncryptionViews.swift:17-29`).
 
 **CV-4.3 In the package modules (C),** a reference type's read-only state is `public private(set)`; a value type's
-fields may be `public var` (a caller changes only its own copy). A public struct that other modules make has an explicit
-`public init`; one they only read has none.
+stored properties may be `public var` (a caller changes only its own copy). A public struct that other modules make has
+an explicit `public init`; one they only read has none.
+
+- Do: `public private(set)` in `MarkdownEditor` (:18) and `Autosaver` (:11).
 
 **CV-4.4 Helpers have one level.** The same helper is not written internal in one file and private in another.
 
 - Don't: internal `ascii`, `isSpaceOrTab`, `isDigit` (`BlockParser.swift:348-351`) beside private copies
   (`InlineParser.swift:432-434`).
 
-**CV-4.5 In tests,** helpers are `private`; helpers more than one file uses live in the module's `TestSupport.swift`
-(CV-13.7).
+**CV-4.5 In tests,** helpers are `private`, except the shared ones of CV-13.6.
 
 ## 5. Errors
 
@@ -221,7 +248,7 @@ fields may be `public var` (a caller changes only its own copy). A public struct
 
 - `throws` when a failure has a reason the caller shows or logs (I/O, a bad password, a refused save).
 - An optional when "nothing" is a normal answer with no reason: not found, not applicable. An `EditCommands` command
-  returns nil when the key is not its case.
+  returns nil when it does not handle the key pressed.
 - `Bool` when the answer is whether it acted, not whether it failed: `deleteIfBlank` returns whether it deleted and
   throws when it could not.
 - `Result` only where a callback cannot throw **(C)**.
@@ -240,9 +267,9 @@ own.
   **(C)**.
 
 **CV-5.3 `try?` only where a failure changes nothing** for the notes or the person: removing Leaf's own temporary or
-leftover files, an optional cache, a file attribute. Unless it is plain cleanup, a trailing comment says why the failure
-is harmless. Never on a read that decides whether to overwrite (`NoteStore.existingData`), never on a write of typed
-text, never in an action the person started.
+leftover files, an optional cache, a file attribute. Unless it removes Leaf's own temporary or leftover files, a
+trailing comment says why the failure is harmless. Never on a read that decides whether to overwrite
+(`NoteStore.existingData`), never on a write of typed text, never in an action the person started.
 
 ```swift
 try? FileManager.default.removeItem(at: partial)  // our own unfinished backup; the next run retries
@@ -255,14 +282,15 @@ for a type, `catch let error as BackupError` to use it. Not `error is` or `case 
 
 **CV-5.5 Traps and unwraps.** `preconditionFailure("…")` with the reason for a state the code makes impossible;
 `fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
-modules or the tests: a `guard` with a plain outcome, or `preconditionFailure` with the reason; in tests `try #require`.
-swift-format checks it from phase 4 (CV-15).
+modules or the tests: a `guard` that returns, throws or reports, or `preconditionFailure` with the reason; in tests
+`try #require`. swift-format checks it outside the tests from phase 4 (CV-15); it skips every file that imports
+`Testing` or `XCTest`, so in the tests it is checked by reading.
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
   `NotesPassword.swift:57`.
 
-**CV-5.6 Return values are documented as DocC fields (C):** `- Returns:` and `- Throws:`, when the summary line does not
-already say it. Not "Returns whether…" or "Answers…" in prose beside `- Returns:` elsewhere.
+**CV-5.6 Return values** are documented as CV-9.6 says, never twice: not a summary that says "Returns whether…" or
+"Answers…" and a `- Returns:` that says it again **(C)**.
 
 **CV-5.7 A coordinated file operation carries its errors out through one helper (C),** not by hand: the 8
 `coordinationError` plus `trashError`, `deleteError`, `moveError` or `bodyError` pairs in NoteStore and Backups become
@@ -276,15 +304,17 @@ What the person sees when something did not work. The owner's ladder:
 screen that has its own message line for that action (Settings, backups, import, encryption, the font chooser), a
 `MessageLine` there instead ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#37-messages-and-empty-states)).
 
-**CV-6.2 Background work fails → a log line** (CV-8). Background work is what runs without a click: Spotlight,
-reminders, self-deleting notes, folder watching, the daily backup. It shows an alert only when typed text is at risk: an
-autosave that cannot write.
+**CV-6.2 Background work fails → a log line** (CV-8). Background work is what runs without the person asking (a click,
+a key, a menu item): Spotlight, reminders, self-deleting notes, folder watching, the daily backup. It shows an alert
+only when typed text is at risk: an autosave that cannot write.
+
+- Do: a reminder that cannot be shown is logged, nothing more (`ReminderClock.swift:127`).
 
 **CV-6.3 `NSSound.beep()` only when a key does nothing where it was pressed,** as macOS does: no next match, no command
 applies at the caret. Never for an operation that failed.
 
-**CV-6.4 Never silent, logged once.** A change Leaf drops is logged and reported. A failure is logged where it is
-reported: `reportError` logs, so its caller does not.
+**CV-6.4 Never silent, logged once.** A change Leaf drops is logged and reported as CV-6.1 and CV-6.2 say. A failure is
+logged where it is reported: `reportError` logs, so its caller does not.
 
 - Don't: `StickyNoteWindow.change` dropping a pin or colour change without a word while the autosaver is busy; the log
   line in SheetController+Notes (:47) right before `reportError` (:48), which logs again.
@@ -295,24 +325,28 @@ reported: `reportError` logs, so its caller does not.
   [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#34-cards-over-a-screen)).
 - A failure, or a question while the sheet is hidden (a link followed from a sticky note, quitting), is an `NSAlert`
   through `presentAlert`, with `alertStyle = .warning`. `presentAlert` puts it on the sheet while the sheet is up,
-  otherwise on its own, one at a time, started from `RunLoop.main.perform`; it sets `sharingType`, so no caller does.
+  otherwise on its own, one at a time, started from `RunLoop.main.perform`; it sets `sharingType`, so no caller does. A
+  question gives `presentAlert` a handler that receives the answer (`NSApplication.ModalResponse`), on the sheet and on
+  its own alike; the quit question always ends in `reply(toApplicationShouldTerminate:)` **(C)**.
 - Never run a modal alert inside a main-queue block or a main-actor task: it holds the main actor until answered. Never
-  step aside with `NSApp.hide`: it hides the notes' own windows. The sheet hands the keyboard to `lastOtherApp`, an
-  alert to the app that was in front.
+  step aside (give the keyboard back to another app) with `NSApp.hide`: it hides the notes' own windows. The sheet
+  activates `lastOtherApp`, the last other app that was active; an alert activates the app that was in front when it
+  appeared.
 - Don't: `NSAlert.beginSheetModal(for: panel)` in SheetController+Export and SheetController+Links (alerts of a sticky
   note's link go to the hidden sheet); `runModal()` inside `Task {}` for the quit alert (AppDelegate).
 
 ## 7. Concurrency
 
-**CV-7.1 Default isolation is not written again.** The app target and Editor are main-actor by default, so `@MainActor`
-is written there only where the compiler asks for it. LeafCore and MarkdownEngine set no default; their actors and
-`Sendable` values are as [ARCHITECTURE.md](../ARCHITECTURE.md#concurrency-model) says.
+**CV-7.1 Default isolation is not written again.** The app target, Editor and EditorTests are main-actor by default, so
+`@MainActor` is written there only where the compiler asks for it. LeafCore and MarkdownEngine set no default; their
+actors and `Sendable` values are as [ARCHITECTURE.md](../ARCHITECTURE.md#concurrency-model) says.
 
 - Don't: `@MainActor @Observable final class BackupModel` (and four more models), `@MainActor` on `ReminderClock`, `Task
   { @MainActor in … }` (SheetController+Notes, StickyNoteWindow).
 
-**CV-7.2 Work off the main thread is a `@concurrent nonisolated func`,** both words written. No `Task.detached`. A
-blocking system call that needs a thread of its own (reading a process's pipes, CoreText's download callbacks) runs in a
+**CV-7.2 Work off the main thread is a `@concurrent nonisolated func`,** both words written: with approachable
+concurrency, on in the app only, a plain `nonisolated async` runs on the caller's actor. No `Task.detached`. A blocking
+system call that needs a thread of its own (reading a process's pipes, CoreText's download callbacks) runs in a
 continuation over `DispatchQueue.global()`, with a comment that says why.
 
 - Do: `@concurrent nonisolated func summaries()` (NoteStore).
@@ -341,8 +375,8 @@ capture is allowed only with a comment that says why it must keep the object ali
 - Don't: the `pendingLinks` closures (SheetController+Links) and `StickyNoteWindow.close()`'s task without a comment; a
   sticky note that must finish saving while it closes says so.
 
-**CV-7.5 Observers keep their token (C).** A block-based `NotificationCenter` observer is stored and removed when its
-owner goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
+**CV-7.5 Observers keep their token (C).** A block-based `NotificationCenter` observer is stored and removed when the
+object that holds it goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
 
 - Don't: `addObserver(forName:object:queue:)` with the token thrown away (six in the controllers,
   `TableControls.swift:53`); the selector observer in `MarkdownEditor` (:136-137).
@@ -353,18 +387,31 @@ owner goes; a SwiftUI view uses `.onReceive`. No selector-based observers.
   `autosaver.isIdle`), each check commented with the case it prevents.
 - In a view: work that starts with the view runs in `.task(id:)`, so it is cancelled when the view goes or the id
   changes. A button's work is a method of the model; the model starts the `Task`, keeps it, cancels the previous one,
-  and after each `await` checks a request ticket or the id before it assigns. A view never starts a bare `Task` whose
-  result it assigns.
+  and after each `await` checks before it assigns: `Task.isCancelled` (CV-7.7), or the id or a request ticket (a counter
+  the model raises with each request and compares after the await) when the result does not come back through the task
+  it cancels. A view never starts a bare `Task` whose result it assigns.
 - Don't: `SettingsView.swift:274-275`, `:323-324`, `BackupsView.swift:76-79` and the new notebook in
   `GalleryView.swift:1492-1503`, which assign after an await without a check.
 
-**CV-7.7 One at a time (C):** the owner of the work keeps the running `Task`, cancels it before starting the next and
-checks `Task.isCancelled` after each await (as `SpotlightIndex` does). Not two flags (`galleryReloading` and
-`galleryReloadAgain`), not a chain of tasks (`linkInProgress`), not a guard flag before `DispatchQueue.main.async`.
+**CV-7.7 One at a time (C).** What a newer request means picks the way:
 
-**CV-7.8 Locks and `Sendable` (C).** State shared between threads is guarded by `Mutex` (Synchronization, macOS 15), not
-`NSLock` or `OSAllocatedUnfairLock`. `@unchecked Sendable` and `nonisolated(unsafe)` only with a comment that says what
-keeps the value safe.
+- The newest wins (a newer request makes the running work useless): the object that runs the work keeps the running
+  `Task`, cancels it before starting the next and checks `Task.isCancelled` after each await (as `SpotlightIndex`
+  does).
+- Every request runs, in order (each carries something that must not be lost: a `leaf:` link, a Shortcuts action,
+  anything that writes): each new `Task` awaits the one before it, as `perform(_:)` does with `linkInProgress`. Never
+  cancel one: a cancelled link's text never gets in.
+- A burst becomes one rerun (a newer request asks for the same work again: reloads for outside changes): one flag for
+  the running work and one for "again", as `reloadGalleryForOutsideChanges` does with `galleryReloading` and
+  `galleryReloadAgain` (audit CP-12). Cancelling instead would start a folder scan per change.
+- Don't: a guard flag before `DispatchQueue.main.async`.
+
+**CV-7.8 Locks and `Sendable` (C).** State shared between threads is guarded by `OSAllocatedUnfairLock`, not `NSLock`:
+it is the lock the code already uses, and unlike `Mutex` an escaping closure can capture it, as CoreText's callbacks
+need. `@unchecked Sendable` and `nonisolated(unsafe)` only with a comment that says what keeps the value safe.
+
+- Do: `FontLibrary.download` (:42).
+- Don't: `NSLock` in `TestClock` (`LeafCoreTests/TestSupport.swift:53`).
 
 ## 8. Logging
 
@@ -433,8 +480,8 @@ owner's choices and reports carry a date. Never a bare "(review)", never in an `
 **CV-9.4 A deliberate shortcut is a `// ponytail:` note** that says what would replace it if it shows. No `TODO` or
 `FIXME`.
 
-**CV-9.5 Comment lines stay within 120 columns** like the code. A field's comment is a `///` above it, not a trailing
-`//` **(C)**.
+**CV-9.5 Comment lines stay within 120 columns** like the code. A stored property's comment is a `///` above it, not a
+trailing `//` **(C)**.
 
 - Don't: `GlassControls.swift:1212` (148 columns); `HTMLToMarkdown.swift:96` and `InlineParser.swift:13-15`, which mix
   both forms in one struct.
@@ -443,8 +490,10 @@ owner's choices and reports carry a date. Never a bare "(review)", never in an `
 
 ## 10. Constants
 
-**CV-10.1 A number is named,** except 0, 1, 2 as in "a half", and plain arithmetic. The name is a `static let` in the
-type that uses it, with a `///` that gives the unit (seconds, points, pixels, bytes, a count).
+**CV-10.1 A number is named,** except 0, 1, 2 when it halves or doubles, and arithmetic on named values
+(`width - knob`). Values of the look are tokens instead (CV-10.3). The name is a `static let` in the type that uses it
+(a computed `static var` in a generic type, where Swift allows no stored one), with a `///` that gives the unit
+(seconds, points, pixels, bytes, a count).
 
 - Do: `SelfDelete.longestPeriod`, `PressInStyle.pressDepth`, `NoteCipher.defaultRounds`.
 - Don't: `30 * 60` (SheetController+Notes), the history cap of 100 and the caret cap of 200, 400 ms
@@ -459,8 +508,8 @@ BackupsView, SheetController+Notes and Backups.
 (the gallery's 160-point tile, `InkSymbol`'s timings, `IconTile`'s radius as a share of its size), which is a named
 constant of that component.
 
-**CV-10.4 Settings.** A key exists only as a `Preferences` constant; a default only as `Preferences.default…`, used by
-every reader (`@AppStorage`, `Preferences`, Welcome).
+**CV-10.4 Settings.** A key exists only as a `Preferences.Key` constant; a default only as `Preferences.default…`, used
+by every reader (`@AppStorage`, `Preferences`, Welcome).
 
 - Don't: `NotesPassword.preferencesKey` outside `Preferences`; `"resetTestingSettings"` and `"testingLinks"` written
   inline (AppDelegate); `0.25` and `30` as literals beside `Preferences.default…`; `@AppStorage` declarations with
@@ -474,14 +523,15 @@ every reader (`@AppStorage`, `Preferences`, Welcome).
 **CV-10.6 Characters (C).** MarkdownEngine's parsers test UTF-16 units with `ascii("x")`; other code compares
 `Character`s or strings. "Space or tab" is one helper per module, not four spellings.
 
-**CV-10.7 A coordinate space's name is a `static let`** of the view that names it, not the literal `"gallery"` four
-times **(C)**.
+**CV-10.7 A coordinate space's name is a `static let`** of the view that names it (a computed `static var` in a generic
+view), not the literal `"gallery"` four times **(C)**.
 
 ## 11. SwiftUI
 
-**CV-11.1 A piece of a view is a `struct` or a computed property, never a function.** A `struct` when it has its own
-state, takes parameters, or is used in more than one place; a computed `var … : some View` (with `@ViewBuilder` when it
-branches) for a one-off piece without parameters. No `func … -> some View`.
+**CV-11.1 A piece of a view's `body` is a `struct` or a computed property, never a function.** A `struct` when it has
+its own state, takes parameters, or is used in more than one place; a computed `var … : some View` (with `@ViewBuilder`
+when it branches) for a one-off piece without parameters. No `func … -> some View` for such a piece. A `View` extension
+follows CV-11.2, and a protocol's own requirement (`makeBody`, `body(content:)`) is not a piece.
 
 - Do: `ChoiceRow`, `KeyCombo`; `private var header: some View`.
 - Don't: `ActionMenu.row(_:unfolded:indented:action:)`, `ColorLabelRow.button(_:chosen:content:action:)`,
@@ -489,23 +539,25 @@ branches) for a one-off piece without parameters. No `func … -> some View`.
 
 **CV-11.2 Shared styling, one way per kind (C):** a `ButtonStyle` for how a button answers (`SoftButtonStyle`,
 `PressInStyle`); a component `struct` for a drawn piece; a `View` extension only for a surface (`glassSurface(in:)`,
-`softSurface(in:)`, `softInset(in:)`); a `ViewModifier` only for a transition's states. A chain of modifiers written out
-twice becomes a component.
+`softSurface(in:)`, `softInset(in:)`) or for the overlay that draws dropdown menus (`dropdownMenus()`, DESIGN_SYSTEM.md
+DS-3.6); a `ViewModifier` only for a transition's states. A chain of modifiers written out twice becomes a component.
 
-**CV-11.3 A model reaches a view one way.** `@Bindable` when the view changes it; a plain `let` when the view only reads
-it; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the binding or a method.
-Screens read the accent through `Look`, never `Accent.shared` **(C)**.
+**CV-11.3 A model reaches a view one way for each case.** `@Bindable` when the view changes it; a plain `let` when the
+view only reads it; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the
+binding or a method. Views and components read the accent through `Look`; only the accent chooser (`GradientSwatches`)
+reaches the model, to change it **(C)**.
 
 - Don't: `Binding(get:set:)` in TrashViews (:111), TableControls (:192) and GalleryView (:665); `Accent.shared` read in
-  GalleryView and EncryptionViews.
+  GalleryView, EncryptionViews and `GlassTextButton` (`GlassControls.swift:439`).
 
 **CV-11.4 A model's callbacks** are `@ObservationIgnored var on<Event>: (…) -> Void` **(C)**; work that awaits is a
 method of the model (CV-7.6), not an async closure the view awaits. Not an observed closure property (`TableControls`'
 `var toggle`).
 
-**CV-11.5 Settings in views** are `@AppStorage(Preferences.key, store: Preferences.store)`; models and controllers read
-and write through `Preferences`. One key is read and written one way in a feature. `notesFolderPath` uses the standard
-domain on purpose (CLAUDE.md).
+**CV-11.5 Settings in views** are `@AppStorage(Preferences.Key.…, store: Preferences.store)`; models and controllers
+read and write through `Preferences`. One key is read and written one way in a feature: when a view and its model both
+need it, through the model, which reads and writes `Preferences` **(C)**. `notesFolderPath` uses the standard domain on
+purpose: launch arguments land there (CLAUDE.md, "Working on the owner's Mac").
 
 - Don't: `editorFont` read by `FontChooserModel` through `Preferences.store` and by its view through `@AppStorage`.
 
@@ -548,8 +600,8 @@ and AppKit code use `String(localized:)`; `LocalizedStringResource` only where a
   `LocalizedStringResource`.
 
 **CV-12.2 The key is the English text.** An identifier with a `defaultValue` only when one English text needs two
-translations (`note-menu.archive`: Russian says the place, Архив, and the action, В архив, differently) and for key
-names (`key.*`).
+translations (`note-menu.archive`: Russian says the place, Архив, and the action, В архив, differently) and for the
+names of keyboard keys (`key.*`).
 
 **CV-12.3 A sentence is one string with arguments.** Pieces are never glued together, a runtime string is never a key,
 and separators come from a localized format (`"%@ · %@"`) or a list format (`.formatted(.list(type: .and))`).
@@ -559,10 +611,12 @@ and separators come from a localized format (`"%@ · %@"`) or a list format (`.f
   `"\(current)/\(total)"` in `FindBarView.swift:179`; a key from a runtime string (`SettingsView.swift:459`).
 
 **CV-12.4 A `comment:` for the translator** on every string of one or two words (Archive, Open, Restore, Copy, Empty)
-and on every string with an argument.
+and on every string with an argument. A component that takes words also takes `Text`, so the caller writes the comment
+beside them: `SoftTextButton(title: Text("Open", comment: "…"))` **(C)**.
 
-**CV-12.5 Untranslated text** is only a product name (Leaf, Markdown, iCloud) or the person's own data in
-`Text(verbatim:)`. Key names (Esc, Tab, Return) are localized like the `key.*` names.
+**CV-12.5 Untranslated text** is only a product name that is the same in every language (Leaf, Markdown, iCloud) or the
+person's own data in `Text(verbatim:)`. The names of keyboard keys (Esc, Tab, Return) are localized like the `key.*`
+names.
 
 - Don't: "Esc", "Tab", "Return" unlocalized (`ShortcutsView.swift:56-70`); "Apple Notes" (`ImportView.swift:174`; it is
   «Заметки» in Russian, DESIGN_SYSTEM.md DS-4.9).
@@ -582,8 +636,9 @@ and on every string with an argument.
 - Don't: the nine bare structs (`LeafLinkTests`, `TextMergeTests`, three in `ImporterTests.swift`, three in
   `FindTests.swift`, `OutlineTests`).
 
-**CV-13.3 A test's name is a sentence about its subject,** in the present tense, subject first: active, or passive when
-the subject is the thing tested. A negative case says `Never`, `IsNot` or `DoesNot`. A UI test is `test` and the same
+**CV-13.3 A test's name is a sentence in the present tense** that starts with what it is about, the code tested or the
+input it gets: active when that acts (`saveKeepsCreationDate`), passive when something is done to it
+(`invalidUTF8IsRefused`). A negative case says `Never`, `IsNot` or `DoesNot`. A UI test is `test` and the same
 sentence. No display names, no backticks.
 
 - Do: `saveKeepsCreationDate`, `aDueNoteGoesToTheTrashAndTheRestStay`, `invalidUTF8IsRefused`,
@@ -593,8 +648,8 @@ sentence. No display names, no backticks.
   `testNotebooksLabelsFiltersAndHistory`.
 
 **CV-13.4 Many inputs are `@Test(arguments:)`** with labelled parameters. A loop inside a test only when each step
-depends on the one before (random edits, undo). Random input comes from the one seeded generator in TestSupport, with
-the seed as an argument.
+depends on the one before (random edits, undo). Random input comes from `SeededGenerator` in the module's
+TestSupport.swift, with the seed as an argument.
 
 - Don't: loops over independent cases (`AttachmentsTests.swift:61`, `ImporterTests.swift:52`, `InlineTests.swift:105`
   …); `SplitMix` (EditorTests) beside `SeededGenerator`; an unseeded generator (`TextMergeTests.swift:46`); tuples cast
@@ -608,12 +663,16 @@ runners the editor's suites hold the main actor for seconds, so a wait on the cl
 
 - One exception **(C)**: an undo group closes only when the run loop turns, so a test that checks undo calls one
   TestSupport helper, `endUndoGroup()`, which runs the loop once.
+- A check that something did *not* happen first waits through `eventually` for a sign that the code it watches has run
+  (for the autosaver, the count of the `TestClock`'s sleepers), so it cannot pass before that code ran **(C)**.
 - Don't: `settle()` (`LeafCoreTests/TestSupport.swift:102`), the 100 × 20 ms loops in ImageTests, the waits in
   ScrollTests (:168, :174, :197), the sleeps in FolderWatcherTests, NoteSummaryTests and CrashRecoveryTests,
   `Thread.sleep` in SheetFlowUITests (:353, :650).
 
 **CV-13.6 Helpers and fixtures.** A helper more than one file uses lives in the module's `TestSupport.swift`: the saved
-note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A temporary folder is a
+note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. SwiftPM test targets cannot share
+code, so a helper two test modules need is the same copy in each one's TestSupport.swift (an exception to §14); the UI
+tests keep theirs in their own target. A temporary folder is a
 `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID and
 released.
 
@@ -629,12 +688,15 @@ any error is right; `ContinuousClock().measure` for elapsed time. In UI tests, `
 - Don't: `try! #require` (`NoteSummaryTests.swift:22-23`); force unwraps in tests; `return #expect(Bool(false), …)`;
   `XCTAssertTrue(a == b)`, `XCTAssertEqual(x, true)`; `now - start`.
 
-**CV-13.8 `@MainActor`** goes on a package suite that needs it (never on one test), and on every method and helper of a
-UI test class that touches the app, `waitUntil`, `noteNames` and `notesText` included.
+**CV-13.8 `@MainActor`** goes on a package suite that needs it outside EditorTests (never on one test), and on every
+method and helper of a UI test class that touches the app, `waitUntil`, `noteNames` and `notesText` included.
 
 **CV-13.9 Editing commands are tested before → after,** through `EditCommandsTests.run`: `‸` is the caret, `«…»` the
-selection, nil as the "after" means the key is not this command's case. A test that drives the text view states its
+selection, nil as the "after" means the command does not handle that key. A test that drives the text view states its
 positions in the same notation **(C)**, not as `NSRange`s, `range(of:)` or hard-coded offsets.
+
+- Do: `EditCommandsTests.run` (:15).
+- Don't: positions found with `range(of:)` (`TagTests.swift:278`) or hard-coded (`EditorTests.swift:407`).
 
 **CV-13.10 `@testable import`,** except in a test of the public API (`LeafLinkTests`, `LinkPolicyTests`).
 
@@ -643,28 +705,28 @@ positions in the same notation **(C)**, not as `NSRange`s, `range(of:)` or hard-
 For each task the code does in several places, one helper does it, and the copies call it **(C)**. Where the table names
 a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
-| Task | The one helper | Replaces |
-|---|---|---|
-| Is it the same file? | `URL.isSameFile(as:)` in LeafCore: the file resource identifier, then resolved paths | `NoteNaming.isSameFile`, `NoteStore.isSameFile`/`isSameFolder`, five path comparisons in the app |
-| Is it inside a folder? | `URL.isInside(_:)` in LeafCore, `Backups.isInside`'s rule: whole path components, links followed | `Backups.isInside`, bare `hasPrefix` on paths |
-| A free name | `NoteNaming.availableURL(for:in:current:)`, for any extension; a claim that must be atomic (`Attachments.reserve`, `O_EXCL`) takes its candidates | the loops in Backups, Importer and Attachments, `createDirectory` until it succeeds |
-| A date in Leaf's own text (file names, frontmatter, reminders, backup folders) | one `DateStamp` enum in LeafCore: one POSIX, Gregorian formatter per format; `created` parsed in one place | three `DateFormatter`s, a format style with characters replaced, three `String(format:)`, two ISO 8601 parses of `created` |
-| A title from Markdown | `NoteNaming.plainTitle(_:)` in LeafCore (MarkdownEngine's headings keep their spans) | the copies in NoteNaming and NoteSummary |
-| Reading a picture file | one function in Editor: a regular file, under the size limit, read mapped | three ways in MarkdownEditor and Export |
-| Suggestions ranked | one function: prefix first, then contains, 8 at most | MarkdownEditor (:1348) and EmojiShortcodes (:37) |
-| Walking a table's lines | one helper in Editor | MarkdownEditor (:747-800) and EditCommands (:491-523) |
-| Is this offset in code? | `EditCommands.isInCode` | the copy inline in EditCommands (:243-248) |
-| A position kept inside the text | `clamped()` | `min(x, storage.length)` six times |
-| A line and its break | one helper in MarkdownEditor | written out six times |
-| A bold face | `EditorStyle.face(size:bold:)` | `NSFontManager` in MarkdownEditor and ParagraphStyler |
-| A span's kind | a computed `is…` on `SpanKind` | `if case … { true } else { false }`, `==` and `switch` |
-| Choosing a folder or file | one helper that activates Leaf and runs `NSOpenPanel` | SettingsView, FontChooser, ImportView |
-| A path shown to a person | one helper with `abbreviatingWithTildeInPath` | SettingsView ×2, WelcomeView |
-| The archive folder's path | one property of `Preferences` | the ternary three times in SettingsView |
-| Hiding the sheet after opening something elsewhere | `SheetController.showInFinder` and one `stepAside()` | the copies in SheetController+Links (:19, :31, :66) |
-| A mark on a tile (pin, lock, hourglass) | one `TileMark(systemImage:)` | `PinMark`, `LockMark`, `HourglassMark` |
-| A click outside, Esc | `MenuEvents`, `.onExitCommand` (CV-11.7, CV-11.8) | six monitors, key code 53 |
-| Listing a folder | one throwing helper per module | `try? contentsOfDirectory ?? []` eight times beside enumerators |
+| Id | Task | The one helper | Replaces |
+|---|---|---|---|
+| CV-14.1 | Is it the same file? | `URL.isSameFile(as:)` in LeafCore: the file resource identifier, then resolved paths | `NoteNaming.isSameFile`, `NoteStore.isSameFile`/`isSameFolder`, five path comparisons in the app |
+| CV-14.2 | Is it inside a folder? | `URL.isInside(_:)` in LeafCore, `Backups.isInside`'s rule: whole path components, links followed | `Backups.isInside`, bare `hasPrefix` on paths |
+| CV-14.3 | A free name | `NoteNaming.availableURL(for:in:current:)`, for any extension; a claim that must be atomic (`Attachments.reserve`, `O_EXCL`) takes its candidates | the loops in Backups, Importer and Attachments, `createDirectory` until it succeeds |
+| CV-14.4 | A date in Leaf's own text (file names, frontmatter, reminders, backup folders) | one `DateStamp` enum in LeafCore: one POSIX, Gregorian formatter per format; `created` parsed in one place | three `DateFormatter`s, a format style with characters replaced, three `String(format:)`, two ISO 8601 parses of `created` |
+| CV-14.5 | A title from Markdown | `NoteNaming.plainTitle(_:)` in LeafCore (MarkdownEngine's headings keep their spans) | the copies in NoteNaming and NoteSummary |
+| CV-14.6 | Reading a picture file | one function in Editor: a regular file, under the size limit, read mapped | three ways in MarkdownEditor and Export |
+| CV-14.7 | Suggestions ranked | one function: prefix first, then contains, 8 at most | MarkdownEditor (:1348) and EmojiShortcodes (:37) |
+| CV-14.8 | Walking a table's lines | one helper in Editor | MarkdownEditor (:747-800) and EditCommands (:491-523) |
+| CV-14.9 | Is this offset in code? | `EditCommands.isInCode` | the copy inline in EditCommands (:243-248) |
+| CV-14.10 | A position kept inside the text | `clamped()` | `min(x, storage.length)` six times |
+| CV-14.11 | A line and its break | one helper in MarkdownEditor | written out six times |
+| CV-14.12 | A bold face | `EditorStyle.face(size:bold:)` | `NSFontManager` in MarkdownEditor and ParagraphStyler |
+| CV-14.13 | A span's kind | a computed `is…` on `SpanKind` | `if case … { true } else { false }`, `==` and `switch` |
+| CV-14.14 | Choosing a folder or file | one helper that activates Leaf and runs `NSOpenPanel` | SettingsView, FontChooser, ImportView |
+| CV-14.15 | A path shown to a person | one helper with `abbreviatingWithTildeInPath` | SettingsView ×2, WelcomeView |
+| CV-14.16 | The archive folder's path | one property of `Preferences` | the ternary three times in SettingsView |
+| CV-14.17 | Hiding the sheet after opening something elsewhere | `SheetController.showInFinder` and one `stepAside()` | the copies in SheetController+Links (:19, :31, :66) |
+| CV-14.18 | A mark on a tile (pin, lock, hourglass) | one `TileMark(systemImage:)` | `PinMark`, `LockMark`, `HourglassMark` |
+| CV-14.19 | A click outside, Esc | `MenuEvents`, `.onExitCommand` (CV-11.7, CV-11.8) | six monitors, key code 53 |
+| CV-14.20 | Listing a folder | one throwing helper per module | `try? contentsOfDirectory ?? []` eight times beside enumerators |
 
 ## 15. Lint
 

@@ -1,5 +1,32 @@
 # Goldfish Review Report — Stage 8 (Intermediate Zoom Out)
 
+Status: resolved
+
+**Resolution (2026-10-29, the owner: "Fix the Stage 8 findings, escalate my rules"):**
+
+| # | Suggestion | What was done |
+|---|---|---|
+| 1 | PROPOSE FIX | "Notes for the cleanup" names its three passages; nothing else goes when phase 6 ends. `Font`'s place in `Look.swift` moved into CV-1.4, so CV-1.4 no longer depends on CV-1.5 |
+| 2 | **ESCALATE (E4)** | Not changed: CV-7.6 is the owner's rule (below) |
+| 3 | PROPOSE FIX | "Changes of behaviour" cut to one sentence: phase 5 marks them |
+| 4 | PROPOSE FIX | CV-12.5 (C): a backup's name and a conflict copy's suffix stay the same in every language (`Backups.namePrefix`, ADR-0013, ADR-0005) |
+| 5 | PROPOSE FIX | CV-5.7 (C) names the helpers: read and move keep theirs, writing and deleting share one `coordinated(writing:options:)`; the two writing helpers are the same code (checked) |
+| 6 | PROPOSE FIX | CV-3.7 (C) keeps only the Boolean prefix; `Preferences.Key` reverted in CV-10.4 and CV-11.5 |
+| 7 | PROPOSE FIX | CV-1.5's list of leftover types deleted |
+| 8 | PROPOSE FIX | CV-3.1 renames `NoteSummary.encrypted` (a Boolean, checked); `encrypted` dropped from the Renames bullet |
+| 9 | PROPOSE FIX | CV-13.6 (C): the reason is now "a test target cannot depend on another, and a support target is not worth it" |
+| 10 | PROPOSE FIX | CV-12.4 (C): a `LocalizedStringKey` string gets its comment in `App/Localizable.xcstrings`. Checked with `swiftc -emit-localized-strings` and `xcstringstool sync`: a comment there survives a sync, and a `comment:` in code replaces it. No component takes two kinds of title |
+| 11 | PROPOSE FIX | CV-6.5 (C): "a question goes through `presentAlert` too, which hands back the answer"; the details go to the doc comments |
+
+**E4 (finding 2, open for the owner).** CV-7.6, the owner's rule, has a view's button work run as a model method that
+cancels the previous task. CV-7.7 (Claude's) says work that writes runs in order and is never cancelled, and three of
+CV-7.6's four "Don't" sites write (Move Back, the daily backup, a new notebook). Until the owner decides, CV-7.7 wins for
+writes, since data safety comes first. Two decisions:
+- (a) Recommended: the view bullet says "a button's work that assigns after an `await` picks its way by CV-7.7 and
+  checks before it assigns", and drops the start/keep/cancel recipe.
+- (b) Also from Z5-10: does a one-off view task (SettingsView's two archive tasks) still need a model class? Recommended:
+  no. A view `Task` that checks the value after its await is as safe and needs no new file.
+
 **Target:** `docs/standards/CONVENTIONS.md` (lines 1-737, full file, after commit `20f53ba`)
 **Reviewer lens:** `egm-zoom-out` (one new instance), against `zoom-out-standard.md`
 **Context given:** `zoom_out_report.md`, `goldfish_review_report.md`, every file the target links to,

@@ -19,17 +19,13 @@ changes it; the owner reviews them in phase 3.
 - **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
   phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
   A "don't" is quoted as the code stood at the inventory (`b63dfe8`); phase 6 brings it to the rule.
-- **Changes of behaviour.** Some rules change what a person sees or how Leaf acts once the code follows them: CV-5.1 and
-  CV-5.3 (a failure `try?` hides today is shown or logged), CV-6.4, CV-6.5 (alerts move to `presentAlert`), CV-7.3's
-  timer (it fires while a menu is open), CV-10.4 (Welcome takes Settings' defaults), CV-11.6, CV-11.9 and CV-12.3 to
-  CV-12.5 (new strings to translate). The backlog item that applies one is marked for the owner to look at, as
-  DESIGN_SYSTEM.md does for visible changes.
-- **Notes for the cleanup.** A sentence that names a phase of the cleanup or a count from the inventory (CV-1.5,
-  "Phase 6 reads all 88", "102 places", the note above §14's table) is a note for the cleanup, not a rule; it goes when
-  phase 6 ends.
+- **Changes of behaviour.** Some rules change what a person sees or how Leaf acts once the code follows them; phase 5
+  marks the backlog items that do, for the owner to look at, as DESIGN_SYSTEM.md does for visible changes.
+- **Notes for the cleanup.** Three passages are notes for the cleanup, not rules, and go when phase 6 ends: CV-5.3's
+  "Phase 6 reads all 88", the count of places in CV-7.4's "Do" and the sentence above §14's table.
 - **Changing a rule** changes this document first, then the code.
 - **Renames.** A rename this document asks for also renames the identifier where CLAUDE.md, ARCHITECTURE.md or an ADR
-  names it, in the same commit, so their rules keep pointing at the code (`sheetShown`, `encrypted`, `Backups.isInside`,
+  names it, in the same commit, so their rules keep pointing at the code (`sheetShown`, `Backups.isInside`,
   `GlassSegments`, `Accent`).
 
 Contents: [1. Files](#1-files) · [2. Inside a type](#2-inside-a-type) · [3. Naming](#3-naming) · [4. Access
@@ -66,16 +62,14 @@ body, which Swift requires. A member another part uses is internal, the rest pri
 
 **CV-1.4 One extension of a type for one concern, in one file.** An extension of a type Leaf does not own lives in the
 file of the one component that uses it; when several files use it, in `Type+Topic.swift` **(C)**, unless
-DESIGN_SYSTEM.md §3.1 or CV-1.5 names its file (`Surfaces.swift`, `Look.swift`).
+DESIGN_SYSTEM.md §3.1 names its file (`Surfaces.swift`). `Font`'s extension lives with `Look` in `Look.swift`.
 
 - Do: the `KeyboardShortcuts.Name` names and their rules in one file.
 - Don't: `KeyboardShortcuts.Name` extended in `AppDelegate.swift` (:14-111) and again in `ShortcutChecks.swift`
   (:11-58); `extension View` in three blocks of `GlassControls.swift`.
 
 **CV-1.5 `App/GlassControls.swift` is split by component,** one file per component of [DESIGN_SYSTEM.md
-§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`. What §3.1 does not list (`OutlineColor`,
-`NoteColor`'s swatches and labels, `ViewAnchor` and `AnchorView`, `ChoiceRow`, `Notification.Name.sheetDidHide`,
-`AnyTransition.menu`) goes by CV-1.1 and CV-1.4.
+§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`.
 
 ## 2. Inside a type
 
@@ -129,7 +123,7 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
 - Do: `isOpen`, `hasUnsavedChanges`, `showsMarkdownSource`, `asksFirst`, `holdsKeyValuePairs`.
 - Don't: `pinned` → `isPinned`, `sheetShown` → `isSheetShown`, `busy` → `isWorking` (CV-3.2), `raised` → `isRaised`,
   `dimmed` → `isDimmed`, `selectionShown` → `isSelectionShown`, `walkingHistory` → `isWalkingHistory`, `focusMode` →
-  `isFocusModeOn`, `encrypted` → `isEncrypted`.
+  `isFocusModeOn`, `NoteSummary.encrypted` → `isEncrypted`.
 
 **CV-3.2 One word per idea:** SwiftUI's word where it has one, otherwise the word in this table.
 
@@ -199,11 +193,11 @@ function returns about that line. A location that must be a particular line name
 - Don't: `tableColumns(forLineAt:)`, `currentCopyLabel(forLineAt:)`, `sidewaysExtent(ofLineAt:)`, `containing:`,
   `fenceLine:`.
 
-**CV-3.7 A setting's accessor is named for its key,** a Boolean with its prefix (CV-3.1), so a search for the key finds
-both **(C)**. The keys' constants live in `Preferences.Key`, so the two names never clash.
+**CV-3.7 A setting's Boolean accessor takes its prefix** (CV-3.1) **(C)**. Other accessors keep their names: each
+reads its key, so a search for the key finds it.
 
-- Do: `Preferences.sheetOpening`, which reads `Preferences.Key.sheetOpening`; `isWelcomeShown` for `welcomeShown`.
-- Don't: `opening`, `transparency` (for `sheetTransparency`), `trashDaysKept` (for `trashDays`), `welcomeWasShown`.
+- Do: `isWelcomeShown` for the key `welcomeShown`.
+- Don't: `welcomeWasShown`.
 
 **CV-3.8 No abbreviations** except `url`, `id`, `x`, `y` and acronyms that are words of their own (`HTML`, `PNG`, `PDF`,
 `UTF8`, `UTF16`) **(C)**.
@@ -292,9 +286,12 @@ modules or the tests: a `guard` that returns, throws or reports, or `preconditio
 **CV-5.6 Return values** are documented as CV-9.6 says, never twice: not a summary that says "Returns whether…" or
 "Answers…" and a `- Returns:` that says it again **(C)**.
 
-**CV-5.7 A coordinated file operation carries its errors out through one helper (C),** not by hand: the 8
-`coordinationError` plus `trashError`, `deleteError`, `moveError` or `bodyError` pairs in NoteStore and Backups become
-calls of one function that runs the block and rethrows whichever failed.
+**CV-5.7 A coordinated file operation carries its errors out through a helper (C),** not by hand: reading through
+`NoteStore.coordinatedRead` and `Backups.coordinated(reading:)`, moving through `coordinatedMove`, writing and deleting
+through one `coordinated(writing:options:)` in LeafCore that NoteStore and Backups share.
+
+- Don't: `Backups.coordinated(writing:)`, the same code as `NoteStore.coordinatedWrite`; the four `.forDeleting` sites
+  in NoteStore written out by hand.
 
 ## 6. After a failure
 
@@ -326,8 +323,7 @@ logged where it is reported: `reportError` logs, so its caller does not.
 - A failure, or a question while the sheet is hidden (a link followed from a sticky note, quitting), is an `NSAlert`
   through `presentAlert`, with `alertStyle = .warning`. `presentAlert` puts it on the sheet while the sheet is up,
   otherwise on its own, one at a time, started from `RunLoop.main.perform`; it sets `sharingType`, so no caller does. A
-  question gives `presentAlert` a handler that receives the answer (`NSApplication.ModalResponse`), on the sheet and on
-  its own alike; the quit question always ends in `reply(toApplicationShouldTerminate:)` **(C)**.
+  question goes through `presentAlert` too, which hands back the answer **(C)**.
 - Never run a modal alert inside a main-queue block or a main-actor task: it holds the main actor until answered. Never
   step aside (give the keyboard back to another app) with `NSApp.hide`: it hides the notes' own windows. The sheet
   activates `lastOtherApp`, the last other app that was active; an alert activates the app that was in front when it
@@ -508,7 +504,7 @@ BackupsView, SheetController+Notes and Backups.
 (the gallery's 160-point tile, `InkSymbol`'s timings, `IconTile`'s radius as a share of its size), which is a named
 constant of that component.
 
-**CV-10.4 Settings.** A key exists only as a `Preferences.Key` constant; a default only as `Preferences.default…`, used
+**CV-10.4 Settings.** A key exists only as a `Preferences` constant; a default only as `Preferences.default…`, used
 by every reader (`@AppStorage`, `Preferences`, Welcome).
 
 - Don't: `NotesPassword.preferencesKey` outside `Preferences`; `"resetTestingSettings"` and `"testingLinks"` written
@@ -554,7 +550,7 @@ reaches the model, to change it **(C)**.
 method of the model (CV-7.6), not an async closure the view awaits. Not an observed closure property (`TableControls`'
 `var toggle`).
 
-**CV-11.5 Settings in views** are `@AppStorage(Preferences.Key.…, store: Preferences.store)`; models and controllers
+**CV-11.5 Settings in views** are `@AppStorage(Preferences.key, store: Preferences.store)`; models and controllers
 read and write through `Preferences`. One key is read and written one way in a feature: when a view and its model both
 need it, through the model, which reads and writes `Preferences` **(C)**. `notesFolderPath` uses the standard domain on
 purpose: launch arguments land there (CLAUDE.md, "Working on the owner's Mac").
@@ -611,8 +607,9 @@ and separators come from a localized format (`"%@ · %@"`) or a list format (`.f
   `"\(current)/\(total)"` in `FindBarView.swift:179`; a key from a runtime string (`SettingsView.swift:459`).
 
 **CV-12.4 A `comment:` for the translator** on every string of one or two words (Archive, Open, Restore, Copy, Empty)
-and on every string with an argument. A component that takes words also takes `Text`, so the caller writes the comment
-beside them: `SoftTextButton(title: Text("Open", comment: "…"))` **(C)**.
+and on every string with an argument. A string passed as a `LocalizedStringKey`, which has no `comment:`, gets its
+comment in `App/Localizable.xcstrings`: Xcode keeps a comment there when it extracts the strings again, and a comment
+in code replaces it **(C)**.
 
 **CV-12.5 Untranslated text** is only a product name that is the same in every language (Leaf, Markdown, iCloud) or the
 person's own data in `Text(verbatim:)`. The names of keyboard keys (Esc, Tab, Return) are localized like the `key.*`
@@ -620,9 +617,10 @@ names.
 
 - Don't: "Esc", "Tab", "Return" unlocalized (`ShortcutsView.swift:56-70`); "Apple Notes" (`ImportView.swift:174`; it is
   «Заметки» in Russian, DESIGN_SYSTEM.md DS-4.9).
-- LeafCore writes no words of its own into what a person sees **(C)**: a new notebook's name, the import folder's, a
-  conflict copy's suffix, a picture's and a backup's name come from the app, as a new note's prefix already does
-  (`NoteStore.swift:125`). This changes the names of new files for Russian users, so it is a backlog item for the owner
+- LeafCore writes no words of its own into what a person sees **(C)**: a new notebook's name, the import folder's and
+  a picture's come from the app, as a new note's prefix already does (`NoteStore.swift:125`). A name that code reads
+  back or an ADR fixes stays the same in every language: a backup's (`Backups.namePrefix`, ADR-0013) and a conflict
+  copy's suffix (ADR-0005). This changes the names of new files for Russian users, so it is a backlog item for the owner
   to look at.
 - Editor has no localization of its own: the app hands it every word (`MarkdownEditor`'s labels), and Editor's English
   defaults are written once (`CompletionPanel`'s "Suggestions" is written twice).
@@ -670,9 +668,10 @@ runners the editor's suites hold the main actor for seconds, so a wait on the cl
   `Thread.sleep` in SheetFlowUITests (:353, :650).
 
 **CV-13.6 Helpers and fixtures.** A helper more than one file uses lives in the module's `TestSupport.swift`: the saved
-note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. SwiftPM test targets cannot share
-code, so a helper two test modules need is the same copy in each one's TestSupport.swift (an exception to §14); the UI
-tests keep theirs in their own target. A temporary folder is a
+note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A test target cannot depend on another,
+and a support target for these few helpers is not worth it **(C)**, so a helper two test modules need is the same copy
+in each one's TestSupport.swift (an exception to §14); the UI tests keep theirs in their own target. A temporary folder
+is a
 `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID and
 released.
 

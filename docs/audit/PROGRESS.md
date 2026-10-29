@@ -31,8 +31,9 @@
   `DESIGN_SYSTEM.md` (`docs/egm/design-system/`); the owner accepted 38 and 34 fixes, decided the escalations and had
   both Stage 8 reports fixed. The design system's accessibility behaviours, a contrast floor and keyboard focus wait in
   its §6 "After the cleanup"; the literal-to-token mappings moved to phase 5 of the plan; the three swift-format rules
-  join when phase 6 ends. Still open: CONVENTIONS E4 (CV-7.6's cancelled button work against CV-7.7's writes that are
-  never cancelled) and whether `T!` counts as a force unwrap. Docs only, no code changed.
+  join when phase 6 ends; CV-7.7 decides a button's awaited work and writes are never cancelled; a declared `T!` counts
+  as a force unwrap. No escalation is left open. The design system's Z5-3 and Z5-4 stay as they are at the owner's
+  word; its other Stage 5 findings were not taken up. Docs only, no code changed.
 
 ## Audit of 2026-10-01
 

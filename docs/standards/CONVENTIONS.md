@@ -282,8 +282,10 @@ for a type, `catch let error as BackupError` to use it. Not `error is` or `case 
 **CV-5.5 Traps and unwraps.** `preconditionFailure("…")` with the reason for a state the code makes impossible;
 `fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
 modules or the tests: a `guard` that returns, throws or reports, or `preconditionFailure` with the reason; in tests
-`try #require`. swift-format checks it outside the tests once phase 6 ends (CV-15.1); it skips every file that imports
-`Testing` or `XCTest`, so in the tests it is checked by reading.
+`try #require`. A declared `T!` (an implicitly unwrapped optional) counts as a force unwrap, with the same exceptions as
+`!` (the owner's choice, 2026-10-29). swift-format checks `!` outside the tests once phase 6 ends (CV-15.1); it skips
+every file that imports `Testing` or `XCTest`, and none of its three rules sees a declared `T!`, so those are checked by
+reading.
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
   `NotesPassword.swift:57`.
@@ -387,10 +389,9 @@ object that holds it goes; a SwiftUI view uses `.onReceive`. No selector-based o
 - In `SheetController`: the rules of CLAUDE.md (the store is still `self.store`, the note is still `note`,
   `autosaver.isIdle`), each check commented with the case it prevents.
 - In a view: work that starts with the view runs in `.task(id:)`, so it is cancelled when the view goes or the id
-  changes. A button's work is a method of the model; the model starts the `Task`, keeps it, cancels the previous one,
-  and after each `await` checks before it assigns: `Task.isCancelled` (CV-7.7), or the id or a request ticket (a counter
-  the model raises with each request and compares after the await) when the result does not come back through the task
-  it cancels. A view never starts a bare `Task` whose result it assigns.
+  changes. A button's work is a method of the model; when it assigns after an `await`, it picks its way by CV-7.7 and
+  checks before it assigns. Work that writes is never cancelled (the owner's choice, 2026-10-29). A view never starts a
+  bare `Task` whose result it assigns.
 - Don't: `SettingsView.swift:274-275`, `:323-324`, `BackupsView.swift:76-79` and the new notebook in
   `GalleryView.swift:1492-1503`, which assign after an await without a check.
 

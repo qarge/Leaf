@@ -18,7 +18,11 @@ Status: resolved
 | 10 | PROPOSE FIX | CV-12.4 (C): a `LocalizedStringKey` string gets its comment in `App/Localizable.xcstrings`. Checked with `swiftc -emit-localized-strings` and `xcstringstool sync`: a comment there survives a sync, and a `comment:` in code replaces it. No component takes two kinds of title |
 | 11 | PROPOSE FIX | CV-6.5 (C): "a question goes through `presentAlert` too, which hands back the answer"; the details go to the doc comments |
 
-**E4 (finding 2, open for the owner).** CV-7.6, the owner's rule, has a view's button work run as a model method that
+**E4 decided (2026-10-29), applied:** (a). CV-7.7 wins: a button's work that assigns after an `await` picks its way by
+CV-7.7 and checks before it assigns; the start/keep/cancel recipe is gone; writes are never cancelled. (b) was not
+taken up: a button's work stays a method of the model.
+
+**E4 (finding 2, as escalated).** CV-7.6, the owner's rule, has a view's button work run as a model method that
 cancels the previous task. CV-7.7 (Claude's) says work that writes runs in order and is never cancelled, and three of
 CV-7.6's four "Don't" sites write (Move Back, the daily backup, a new notebook). Until the owner decides, CV-7.7 wins for
 writes, since data safety comes first. Two decisions:

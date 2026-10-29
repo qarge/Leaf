@@ -91,9 +91,9 @@ to fit that rule's own examples. Reject it if it is not what you meant.
 ## Escalations (need your decision)
 
 **The owner's decisions (2026-10-29), applied:** E1, left as it is. E2 (b): no reporting; the three rules join
-`.swift-format` when phase 6 ends (CV-15.1, CV-5.5, CV-9.1, the cleanup plan's phases 4 and 6). Whether a declared `T!`
-counts as a force unwrap is still open. E3 (a), settled with the design system's E3: a family that DESIGN_SYSTEM.md §3.1
-lists in one file stays there (CV-1.1); CV-1.5 places the leftover types.
+`.swift-format` when phase 6 ends (CV-15.1, CV-5.5, CV-9.1, the cleanup plan's phases 4 and 6). A declared `T!`
+counts as a force unwrap, with the same exceptions as `!` (CV-5.5). E3 (a), settled with the design system's E3: a
+family that DESIGN_SYSTEM.md §3.1 lists in one file stays there (CV-1.1); CV-1.5 places the leftover types.
 
 ### E1 = 2b. Reasons for the variants you rejected [`design`, `structural`] - Severity: Major
 * **Affected Scope:** every rule without (C)

@@ -1,7 +1,23 @@
 # Goldfish Review Report — Stage 8 (Intermediate Zoom Out)
 
-Status: open. The owner paused for edits, made none, and the review ended at Stage 8 on 2026-10-29; these findings and
-E1-E7 of `goldfish_review_report.md` wait for the owner.
+Status: resolved
+
+**Resolution (2026-10-29, the owner: "fix both Stage 8 Majors the simplest way … decline the Stage 8 Nits unless they
+fix a real ambiguity"):**
+
+| # | Suggestion | What was done |
+|---|---|---|
+| Z8-1 | Fixed | The literal-to-token mappings of DS-2.1 and DS-2.4 moved to the cleanup plan's phase 5; "the column wins" is gone. DS-2.1's examples now name a menu's separator (`xs`, as DS-3.4) and a `RoundCheck` row (`m`, as the code); the notes' word list gained "was", "were", "no longer", "moves to" |
+| Z8-2 | Fixed | The eight single-reader names folded into DS-2.14's durations and curves: `Look.Motion` keeps the six shared names, and the rest are listed with their values and built in their components. CV-11.10 follows |
+| Z8-3 | Fixed by Z8-2 | `slideIn`/`slideOut` are gone; the slide uses `standard` with AppKit's curves |
+| Z8-4 | Declined | Each use now states its own curve |
+| Z8-5 | Fixed (an ambiguity) | DS-1.7 says what the script checks and what is read; the Russian usage description is a phase 5 item |
+| Z8-6 | Declined | |
+| Z8-7 | Fixed (an ambiguity) | DS-3.7: a card taller than the sheet scrolls, its dimming with it **(C)** |
+| Z8-8 | Fixed (an ambiguity) | DS-1.5 allows 1 as an identity and 2 to halve or double, as CV-10.1 |
+| Z8-9 | Declined | Z5-4 (`EditorLook` against `EditorStyle`) is still open |
+
+The Stage 5 findings the table below lists as holding were not raised again, and stay as they are.
 
 **Target:** `docs/standards/DESIGN_SYSTEM.md` (lines 1-681, the full file, after the 34 fixes of Stage 7, commit `13cab54`)
 **Reviewer lens:** `egm-zoom-out` (one instance), against `zoom-out-standard.md`, with `zoom_out_report.md` (Stage 5)

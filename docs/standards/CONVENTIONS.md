@@ -15,7 +15,8 @@ changes it; the owner reviews them in phase 3.
   rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and [ARCHITECTURE.md](../ARCHITECTURE.md);
   nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
-  phase 4 turns the ones a script can check into `scripts/check-design.sh` and swift-format rules.
+  phase 4 turns the ones a script can check into `scripts/check-design.sh`, and three swift-format rules join when
+  phase 6 ends (CV-15.1).
 - **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
   phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
   A "don't" is quoted as the code stood at the inventory (`b63dfe8`); phase 6 brings it to the rule.
@@ -37,7 +38,8 @@ per task](#14-one-helper-per-task) · [15. Lint](#15-lint)
 ## 1. Files
 
 **CV-1.1 A file is named after its main type and holds it.** Private helpers used only by that type (small views,
-extensions, enums) live beside it. A type that another file uses has its own file.
+extensions, enums) live beside it. A type that another file uses has its own file, unless DESIGN_SYSTEM.md §3.1 lists
+it with others in one file: such a family stays in that file (the owner's choice, 2026-10-29).
 
 - Do: `NoteNaming.swift` holds `enum NoteNaming`; `SettingsView.swift` holds `SettingsView` and its private `SettingRow`
   while nothing else uses it.
@@ -68,8 +70,11 @@ DESIGN_SYSTEM.md §3.1 names its file (`Surfaces.swift`). `Font`'s extension liv
 - Don't: `KeyboardShortcuts.Name` extended in `AppDelegate.swift` (:14-111) and again in `ShortcutChecks.swift`
   (:11-58); `extension View` in three blocks of `GlassControls.swift`.
 
-**CV-1.5 `App/GlassControls.swift` is split by component,** one file per component of [DESIGN_SYSTEM.md
-§3](DESIGN_SYSTEM.md#3-components), with `Look` and `Font` in `Look.swift`.
+**CV-1.5 `App/GlassControls.swift` is split by component,** one file per row of [DESIGN_SYSTEM.md
+§3.1](DESIGN_SYSTEM.md#31-the-list), with `Look` and `Font` in `Look.swift`. The rest goes where its users are **(C)**:
+`DropdownMenus` into `Dropdowns.swift`; `ViewAnchor` and `AnchorView`, which place the menus of More, the outline and a
+note, into `Menus.swift`; `Accent`, `OutlineColor` and `NoteColor.swatch` into `Look.swift`; `sheetDidHide` into
+`Notification.Name+Sheet.swift` (CV-1.4).
 
 ## 2. Inside a type
 
@@ -277,7 +282,7 @@ for a type, `catch let error as BackupError` to use it. Not `error is` or `case 
 **CV-5.5 Traps and unwraps.** `preconditionFailure("…")` with the reason for a state the code makes impossible;
 `fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
 modules or the tests: a `guard` that returns, throws or reports, or `preconditionFailure` with the reason; in tests
-`try #require`. swift-format checks it outside the tests from phase 4 (CV-15); it skips every file that imports
+`try #require`. swift-format checks it outside the tests once phase 6 ends (CV-15.1); it skips every file that imports
 `Testing` or `XCTest`, so in the tests it is checked by reading.
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
@@ -450,7 +455,7 @@ names are note titles. Only fixed text is `.public`.
 
 **CV-9.1 Every type and every non-private member has a `///`.** A private member has one when its reason is not plain
 from its name. The first sentence says what it is or does; the next say why, when that is not obvious.
-`AllPublicDeclarationsHaveDocumentation` checks the public ones from phase 4.
+`AllPublicDeclarationsHaveDocumentation` checks the public ones once phase 6 ends (CV-15.1).
 
 - Don't: about 35 members of the `SheetController` parts without one (`SheetController.swift:546`,
   `SheetController+Gallery.swift:280`, `SheetController+NoteTools.swift:42`…), about a dozen in Editor
@@ -578,7 +583,8 @@ through a change of `focusRequest`.
 
 **CV-11.10 One change, one animation.** A change animates either with `withAnimation(Look.Motion.…)` in the action that
 makes it, or with `.animation(Look.Motion.…, value:)` on the view that shows it, never both. Animations and transitions
-are named in `Look.Motion` ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#28-motion)).
+come from `Look.Motion`: a shared one by its name, any other built from its durations and curves ([DESIGN_SYSTEM.md
+DS-2.15](DESIGN_SYSTEM.md#28-motion)).
 
 - Don't: `Binding.animation` and `withAnimation` in one function (`GalleryView.swift:650`, `:665-669`).
 
@@ -729,8 +735,9 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
 ## 15. Lint
 
-**CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). From phase 4, `.swift-format` also turns
-on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice, 2026-10-28).
-Until phase 6 ends they only report; then they fail the lint like the other rules.
+**CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). When phase 6 ends, `.swift-format` also
+turns on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice,
+2026-10-28), and they fail the lint like the other rules; nothing reports them before then (the owner's choice,
+2026-10-29).
 
 **CV-15.2 Clean builds have no compiler warnings.**

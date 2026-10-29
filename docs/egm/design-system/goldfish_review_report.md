@@ -12,8 +12,16 @@ changes from the proposals:
   scrolls", because only the encryption card is known to scroll today.
 - **F3, F30:** two lines rewrapped to stay within 120 characters.
 
-The 7 escalations (E1-E7) are still open, and the target does not change for them. The contested point and the declined
-Nits are unchanged. Line numbers below are from before the edits; the target grew from 605 to 680 lines.
+The contested point and the declined Nits are unchanged. Line numbers below are from before the edits; the target grew
+from 605 to 680 lines.
+
+**The owner's decisions on the escalations (2026-10-29), applied:** E1 (a), `snappy` is the one spring allowed; E2 (a),
+Return confirms only an action that can be undone; E3 (a), §3.1's grouped files stay, settling the CONVENTIONS review's
+E3 too (CV-1.1, and CV-1.5 places the leftover types; `ViewAnchor` and `AnchorView` go to `Menus.swift` and
+`NoteColor.swatch` to `Look.swift`, not as E3 proposed, because their users are the menus and the gallery); E4 (a), the
+editor's look is the owner's choice of 2026-10-28 and CLAUDE.md's sentence narrows; E5 (a), `InfoMark` and the reset
+keep 16 points with an unraised `SoftButtonStyle`; E6 (a), DS-2.8, DS-2.12, DS-2.17 and DS-3.27 moved to §6 "After the
+cleanup" as DS-6.1 to DS-6.4, unchanged; E7, the contrast floor and keyboard focus joined §6 as DS-6.5 and DS-6.6.
 
 ## How each finding was sorted
 

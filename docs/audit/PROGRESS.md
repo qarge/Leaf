@@ -27,6 +27,12 @@
   went to CLAUDE.md's new sections (product decisions, storage, security, editor, the owner's Mac) or to the standards,
   without duplicates. CLAUDE.md went from 50 KB to 29 KB: the safety rules stay in the file every session loads. Docs
   only, no code changed.
+- Phase 3 done (2026-10-29): Goldfish reviews (Stages 5 to 8) of `CONVENTIONS.md` (reports in `docs/egm/`) and
+  `DESIGN_SYSTEM.md` (`docs/egm/design-system/`); the owner accepted 38 and 34 fixes, decided the escalations and had
+  both Stage 8 reports fixed. The design system's accessibility behaviours, a contrast floor and keyboard focus wait in
+  its §6 "After the cleanup"; the literal-to-token mappings moved to phase 5 of the plan; the three swift-format rules
+  join when phase 6 ends. Still open: CONVENTIONS E4 (CV-7.6's cancelled button work against CV-7.7's writes that are
+  never cancelled) and whether `T!` counts as a force unwrap. Docs only, no code changed.
 
 ## Audit of 2026-10-01
 

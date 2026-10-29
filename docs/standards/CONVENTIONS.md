@@ -15,7 +15,7 @@ changes it; the owner reviews them in phase 3.
   rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and [ARCHITECTURE.md](../ARCHITECTURE.md);
   nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
-  phase 4 turns the ones a script can check into `scripts/check-design.sh`, and three swift-format rules join when
+  phase 4 turns the ones a script can check into `scripts/check-design.sh`, and four swift-format rules join when
   phase 6 ends (CV-15.1).
 - **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
   phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
@@ -283,9 +283,8 @@ for a type, `catch let error as BackupError` to use it. Not `error is` or `case 
 `fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
 modules or the tests: a `guard` that returns, throws or reports, or `preconditionFailure` with the reason; in tests
 `try #require`. A declared `T!` (an implicitly unwrapped optional) counts as a force unwrap, with the same exceptions as
-`!` (the owner's choice, 2026-10-29). swift-format checks `!` outside the tests once phase 6 ends (CV-15.1); it skips
-every file that imports `Testing` or `XCTest`, and none of its three rules sees a declared `T!`, so those are checked by
-reading.
+`!` (the owner's choice, 2026-10-29). swift-format checks both outside the tests once phase 6 ends (CV-15.1); it skips
+every file that imports `Testing` or `XCTest`, so in the tests they are checked by reading.
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
   `NotesPassword.swift:57`.
@@ -738,7 +737,7 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
 **CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). When phase 6 ends, `.swift-format` also
 turns on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice,
-2026-10-28), and they fail the lint like the other rules; nothing reports them before then (the owner's choice,
-2026-10-29).
+2026-10-28) and `NeverUseImplicitlyUnwrappedOptionals` (2026-10-29, for CV-5.5's `T!`), and they fail the lint like the
+other rules; nothing reports them before then (the owner's choice, 2026-10-29).
 
 **CV-15.2 Clean builds have no compiler warnings.**

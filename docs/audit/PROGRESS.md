@@ -45,6 +45,18 @@
   (2026-10-30) that state a view edits through a binding may be `var` and what a model works out itself is
   `private(set)`, checked by reading, so `FindModel`'s `current`, `total` and `isBroken` become `private(set)` in phase
   6. The owner confirmed that a value named as a `static let` passes.
+- Phase 5 done (2026-10-30): the drift report against `docs/standards/` (`docs/egm/2026-10-30_DRIFT_REPORT.md`;
+  clean builds of the package and the app have 0 warnings) and `BACKLOG-2026-10-27.md`: 348 items in the plan's order
+  (tokens, the shared components, the screens, the words, code patterns by module), 108 marked for the owner to look
+  at, 16 marked as bugs. At the owner's word the 74 `try?` and 26 force unwraps outside the tests were read for paths
+  that save, move or delete a note or decide whether to overwrite. Those are kept out of the backlog in its section 0.
+  - Seven can lose text, move a note against the person's wish or put text in the wrong place: the journal folder
+    listing at launch and an unreadable journal entry, whose text the note's next save writes over; a renewal failing
+    when a self-deleting note is put back, which trashes it again; the picture walk stopping on an error, found on
+    the way, so pictures a note still links to go to the macOS Trash; entries not retargeted when a note moves; the
+    order of parked entries; a backup silently leaving a file out.
+  - 36 `try?` and 10 force unwraps on such paths keep the data when they fail, by Claude's reading, for the owner to
+    decide.
 
 ## Audit of 2026-10-01
 

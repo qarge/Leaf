@@ -361,8 +361,8 @@ struct GalleryView: View {
         // of the pointer widened the whole gallery and shifted it sideways.
         // A new menu, or a note's menu opened again at another note, comes in anew rather than jumping there.
         .overlay(alignment: .topLeading) {
-            if let openMenu { menu(openMenu).id(openMenu).transition(.menu) }
-            if let itemMenu { contextMenu(itemMenu).id(itemMenu.opening).transition(.menu) }
+            if let openMenu { menu(openMenu).id(openMenu).transition(Look.Motion.menu) }
+            if let itemMenu { contextMenu(itemMenu).id(itemMenu.opening).transition(Look.Motion.menu) }
         }
         .coordinateSpace(.named("gallery"))
         .background(AnchorView(anchor: anchor))

@@ -278,6 +278,7 @@ curve (a change in place), it is ease out **(C)**.
 | `blend` (new) **(C)** | `quick` | ease out | a colour or a mark changing in place: the filter's colour, the chosen icon |
 | `menuIn` | `standard` | ease out | a menu: a 4-point drop and a fade |
 | `menuOut` **(C)** | `quick` | ease in | a menu: a fade |
+| `menu` | | | a menu's `.transition`: `menuIn` coming, `menuOut` going |
 | `unfold` | `standard` | snappy | rows moving apart for what unfolds under one, which fades in |
 
 - Built in their components from the same durations and curves, with no name of their own: a switch's knob (`standard`,

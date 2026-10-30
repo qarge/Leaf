@@ -1030,15 +1030,6 @@ extension AnyTransition {
             insertion: ink.animation(.easeOut(duration: 0.26).delay(0.04)),
             removal: ink.animation(.easeIn(duration: 0.18)))
     }
-
-    /// How a menu, a dropdown's or a note's, comes and goes in the sheet: it drops a few points into place as it fades
-    /// in, and fades out faster, so neither opening nor closing holds anything up. A move from the pointer would need
-    /// the menu's own frame, which the gallery's full-size overlays do not have.
-    static var menu: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.combined(with: .offset(y: -4)).animation(.easeOut(duration: 0.14)),
-            removal: .opacity.animation(.easeOut(duration: 0.1)))
-    }
 }
 
 extension Notification.Name {
@@ -1068,7 +1059,7 @@ extension View {
                         .fixedSize()
                         .frame(width: button.midX * 2, alignment: .top)
                         .offset(y: button.maxY + 6)
-                        .transition(.menu)
+                        .transition(Look.Motion.menu)
                 }
             }
         }

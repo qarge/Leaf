@@ -176,6 +176,9 @@ extension Look {
 
         /// A menu going: it fades out.
         static var menuOut: AnyTransition { .opacity.animation(.easeIn(duration: quick)) }
+
+        /// A menu, a dropdown's or a note's: `menuIn` as it comes, `menuOut` as it goes.
+        static var menu: AnyTransition { .asymmetric(insertion: menuIn, removal: menuOut) }
     }
 }
 

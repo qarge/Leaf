@@ -202,6 +202,22 @@ import os
         #expect(FileManager.default.fileExists(atPath: parked.path), "the older entry waits too")
     }
 
+    /// An entry gone by the time it is read (another store finished its save and removed it) is not taken for an
+    /// unreadable one: recovery has nothing to report about it, and notes still move.
+    @Test func anEntryGoneBeforeItIsReadIsNotTakenForAnUnreadableOne() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        // Listed, but not there to read: a link to nothing stands for an entry removed in between.
+        let gone = folder.recovery.appending(path: "\(UUID().uuidString).json")
+        try FileManager.default.createSymbolicLink(at: gone, withDestinationURL: folder.url.appending(path: "nothing"))
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(outcomes.isEmpty, "\(outcomes)")
+        let archived = try await store.archive(note)
+        #expect(FileManager.default.fileExists(atPath: archived.path))
+    }
+
     /// A journal entry that stays unreadable keeps every note where it is, so the error names the file, with its
     /// folder, for the person to move it away.
     @Test func aMoveStoppedByAnUnreadableEntryNamesTheFile() async throws {

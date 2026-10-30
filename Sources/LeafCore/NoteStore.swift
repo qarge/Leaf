@@ -915,6 +915,8 @@ public actor NoteStore {
             do {
                 data = try Data(contentsOf: file)
             } catch {
+                // Gone since the listing: another store finished that save.
+                guard FileManager.default.fileExists(atPath: file.path) else { continue }
                 // It may hold text: it waits for the next launch, under a name no save writes to. Its id begins its
                 // name; a current entry's name is its id alone.
                 if let id = UUID(uuidString: String(name.prefix(36))) {
@@ -1112,6 +1114,7 @@ public actor NoteStore {
             do {
                 data = try Data(contentsOf: file)
             } catch {
+                guard FileManager.default.fileExists(atPath: file.path) else { continue }  // gone since the listing
                 // An entry set aside keeps its extension, so one that stays unreadable stops every move: the error
                 // names it, under the folder's own path, so the person can move it away.
                 throw NoteStoreError.unreadableJournalEntry(recoveryFolder.appending(path: file.lastPathComponent))

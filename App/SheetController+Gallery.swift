@@ -387,8 +387,9 @@ extension SheetController {
         guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }
         try await Backups.make(
             notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: .beforeRestore)
-        let report = try await Backups.restore(backup, into: store)
-        if self.store === store { onNotesFolderChange?(store.folder) }
-        return report
+        // From here notes may have gone to the trash, so the folder opens anew also when the restore fails partway:
+        // the store would otherwise save the note in view into its copy in the trash, where emptying it deletes it.
+        defer { if self.store === store { onNotesFolderChange?(store.folder) } }
+        return try await Backups.restore(backup, into: store)
     }
 }

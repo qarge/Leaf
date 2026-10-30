@@ -50,12 +50,12 @@ struct ShortcutsView: View {
         [
             Group(
                 title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", icon: "globe",
-                colors: [Look.mint, Look.teal], names: KeyboardShortcuts.Name.global),
+                colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             Group(
                 title: "In the sheet", detail: "Work while the sheet is in front.", icon: "note.text",
-                colors: [.cyan, .blue], names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
+                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
             Group(
-                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: [.orange, .red],
+                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
                 fixed: [
                     ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
@@ -63,10 +63,10 @@ struct ShortcutsView: View {
                 ]),
             Group(
                 title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
-                icon: "magnifyingglass", colors: [.purple, .indigo], names: KeyboardShortcuts.Name.finding),
+                icon: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
             Group(
                 title: "Gallery", detail: "While the notes are shown.", icon: "square.grid.2x2.fill",
-                colors: [.pink, .purple],
+                colors: Look.Tile.gallery,
                 fixed: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
     }

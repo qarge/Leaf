@@ -13,7 +13,7 @@ struct StackTile: View {
         let shape = RoundedRectangle(cornerRadius: 16)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
-                IconTile(systemImage: "folder.fill", colors: [.cyan, .blue], size: 22)
+                IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook, size: 22)
                 Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
             }
             Text("\(stack.notes.count) notes").font(.leafCaption).foregroundStyle(Look.muted)
@@ -82,7 +82,7 @@ struct StackCard: View {
                 .onTapGesture(perform: close)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
+                    IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
                     Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)

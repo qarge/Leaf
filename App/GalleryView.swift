@@ -727,9 +727,9 @@ struct GalleryView: View {
                 .onTapGesture { model.confirmation = nil }
             VStack(spacing: 12) {
                 if restoring {
-                    IconTile(systemImage: "arrow.uturn.backward", colors: Accent.shared.choice.colors, size: 40)
+                    IconTile(systemImage: "arrow.uturn.backward", colors: Look.Tile.accent, size: 40)
                 } else {
-                    IconTile(systemImage: "trash.fill", colors: [.red, .pink], size: 40)
+                    IconTile(systemImage: "trash.fill", colors: Look.Tile.trash, size: 40)
                 }
                 title.font(.leafTitle).multilineTextAlignment(.center)
                 if let detail {
@@ -972,14 +972,14 @@ struct GalleryView: View {
         let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
         let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
             switch model.source {
-            case .notes: ("note.text", [Look.mint, Look.teal], "No notes yet", "Press ⌘N to write one.")
+            case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
             case .notebook:
-                ("folder.fill", [.cyan, .blue], "This notebook is empty", "Press ⌘N to write a note in it.")
+                ("folder.fill", Look.Tile.notebook, "This notebook is empty", "Press ⌘N to write a note in it.")
             case .archive:
-                ("archivebox.fill", [.orange, .brown], "The archive is empty", "Press ⌘E in a note to archive it.")
+                ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
                 // Red like the cards that delete, whatever the accent (the owner's request of 2026-10-06).
-                ("trash.fill", [.red, .pink], "The trash is empty", "Deleted notes wait here for 30 days.")
+                ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
             }
         return VStack(spacing: 8) {
             IconTile(systemImage: icon, colors: colors, size: 44)
@@ -1159,7 +1159,7 @@ private struct NotebookPickerCard: View {
                 .onTapGesture(perform: close)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "folder.fill", colors: [.cyan, .blue])
+                    IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
                     Text("Move to Notebook").font(.leafHeadline)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)

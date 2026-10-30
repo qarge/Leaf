@@ -149,7 +149,7 @@ struct FontChooser: View {
                 .onTapGesture(perform: dismiss)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "textformat", colors: [.orange, .red])
+                    IconTile(systemImage: "textformat", colors: Look.Tile.fonts)
                     Text("Fonts").font(.leafHeadline)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)

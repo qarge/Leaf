@@ -176,7 +176,7 @@ struct BackupList: View {
                 .onTapGesture(perform: dismiss)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "clock.arrow.circlepath", colors: [.green, .teal])
+                    IconTile(systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups)
                     Text("Restore from a Backup").font(.leafHeadline)
                     Spacer()
                     GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)

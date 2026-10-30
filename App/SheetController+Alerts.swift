@@ -98,7 +98,7 @@ extension SheetController {
         alert.messageText = String(localized: "Leaf could not restore unsaved text yet")
         alert.informativeText = String(
             localized:
-                "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
+                "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder or Leaf’s own folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
         )
         presentAlert(alert)
     }

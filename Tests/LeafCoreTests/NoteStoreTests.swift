@@ -110,6 +110,27 @@ import os
         #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
     }
 
+    /// A journal folder that cannot be listed at launch is not taken for an empty one: the recovery says it could not
+    /// run, and the note's next save sets the old entry aside instead of writing over it.
+    @Test func anEntryInAJournalThatCannotBeListedIsNotWrittenOver() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+
+        let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let recovery = folder.recovery.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o333], ofItemAtPath: recovery)  // not listable
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+        await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+
+        var reopened = try await relaunched.open(note.url)
+        reopened.body = "typed after launch"
+        _ = try await relaunched.save(reopened)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {

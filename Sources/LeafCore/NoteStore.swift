@@ -79,6 +79,11 @@ public actor NoteStore {
     /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
     /// next journal write moves it first.
     private var unparked: Set<UUID> = []
+    /// The launch's recovery could not look at every entry, so any of them may still hold text: until the store
+    /// writes a note's entry itself, it moves one found under the note's name aside first.
+    private var recoveryIncomplete = false
+    /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
+    private var journaledHere: Set<UUID> = []
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
@@ -842,10 +847,17 @@ public actor NoteStore {
     // MARK: Recovery
 
     /// Replays saves that were interrupted by a crash. Call once at launch, before opening notes.
+    /// Throws when the journal cannot be listed: its entries wait for the next launch, and a later save moves the
+    /// note's old entry aside before writing its own.
     public func recoverPendingSaves() throws -> [RecoveryOutcome] {
-        let entries =
-            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil))
-            ?? []
+        let entries: [URL]
+        do {
+            entries = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        } catch {
+            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return [] }  // nothing journaled yet
+            recoveryIncomplete = true
+            throw error
+        }
         var outcomes: [RecoveryOutcome] = []
         // A note's current entry goes before its parked ones, and parked ones go newest first: the newest text
         // must win the note while older ones are kept as copies beside it (review RV-3). Parked names are random,
@@ -911,11 +923,13 @@ public actor NoteStore {
 
     func writeJournal(_ entry: RecoveryEntry) throws {
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
-        if unparked.contains(entry.id) {  // a failed recovery's text: moved aside, or this save fails instead
+        // A failed recovery's text: moved aside, or this save fails instead.
+        if unparked.contains(entry.id) || (recoveryIncomplete && !journaledHere.contains(entry.id)) {
             if FileManager.default.fileExists(atPath: journalURL(for: entry.id).path) { try park(entry.id) }
             unparked.remove(entry.id)
         }
         try Self.safeWrite(JSONEncoder().encode(entry), to: journalURL(for: entry.id))
+        journaledHere.insert(entry.id)
     }
 
     /// Moves the note's journal entry to a name of its own, which no save writes to.

@@ -310,6 +310,8 @@ struct GalleryView: View {
     /// more to show what is typed; without that room it stands under the strip.
     nonisolated static let toolbarMinimum: CGFloat = 490
     private static let searchMinimum: CGFloat = 158
+    /// The place capsule's width, in points.
+    private static let placeWidth: CGFloat = 222
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
     nonisolated static let tileSide: CGFloat = 160

@@ -177,6 +177,31 @@ import os
         #expect(try String(contentsOf: note.url, encoding: .utf8) == "journaled")
     }
 
+    /// When a note's newest entry cannot be read, its older parked ones wait with it: an older text never wins the
+    /// note while the newest is out of reach.
+    @Test func olderEntriesWaitWhenTheNewestCannotBeRead() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "on disk"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "older", base: base))
+        let parked = folder.recovery.appending(path: "\(note.id.uuidString)-unrecovered-A.json")
+        try FileManager.default.moveItem(at: await store.journalURL(for: note.id), to: parked)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "newest", base: base))
+        let newest = await store.journalURL(for: note.id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: newest.path)
+        defer {
+            for file in folder.journalFiles() {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+            }
+        }
+        let before = try Data(contentsOf: note.url)
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try Data(contentsOf: note.url) == before, "\(outcomes)")
+        #expect(FileManager.default.fileExists(atPath: parked.path), "the older entry waits too")
+    }
+
     /// A journal entry that stays unreadable keeps every note where it is, so the error names the file, with its
     /// folder, for the person to move it away.
     @Test func aMoveStoppedByAnUnreadableEntryNamesTheFile() async throws {

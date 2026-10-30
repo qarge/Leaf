@@ -906,26 +906,39 @@ public actor NoteStore {
             if let first = written[a], let second = written[b], first != second { return first > second }
             return a.path < b.path
         }
+        // Notes one of whose entries was not recovered: their older entries wait with it, so an older text never wins
+        // the note while a newer one is out of reach.
+        var heldBack: Set<UUID> = []
         for file in ordered where file.pathExtension == "json" {
+            let name = file.deletingPathExtension().lastPathComponent
             let data: Data
             do {
                 data = try Data(contentsOf: file)
             } catch {
-                // It may hold text: it waits for the next launch, under a name no save writes to. Its id is its name.
-                if let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) {
-                    do { try park(id) } catch { unparked.insert(id) }
+                // It may hold text: it waits for the next launch, under a name no save writes to. Its id begins its
+                // name; a current entry's name is its id alone.
+                if let id = UUID(uuidString: String(name.prefix(36))) {
+                    heldBack.insert(id)
+                    if name.count == 36 {
+                        do { try park(id) } catch { unparked.insert(id) }
+                    }
                 }
                 outcomes.append(.notRecovered(file))
                 continue
             }
             // Entries are written atomically, so one that does not decode is not ours; leave it alone.
             guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
+            if heldBack.contains(entry.id) {  // a parked entry, already under a name no save writes to
+                outcomes.append(.notRecovered(entry.url))
+                continue
+            }
             do {
                 let outcome = try recover(entry)
                 try? FileManager.default.removeItem(at: file)  // if it stays, the next launch finds it already saved
                 outcomes.append(outcome)
             } catch {
                 // Kept for the next launch under a name no later save writes to, so it is never overwritten.
+                heldBack.insert(entry.id)
                 if file.lastPathComponent == journalURL(for: entry.id).lastPathComponent {
                     do { try park(entry.id) } catch { unparked.insert(entry.id) }
                 }

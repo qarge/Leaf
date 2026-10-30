@@ -222,8 +222,8 @@ struct SheetToolbar<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 8) { content }
-            .padding(.horizontal, 12)
+        HStack(spacing: Look.Space.m) { content }
+            .padding(.horizontal, Look.Inset.toolbar)
             // Never wider than the sheet: a toolbar that did not fit widened the whole screen, and the window centred
             // it, so the toolbar and everything under it slid past both edges. What still does not fit goes right.
             .frame(
@@ -232,9 +232,9 @@ struct SheetToolbar<Content: View>: View {
             )
             .background {
                 Rectangle()
-                    .fill(Color(nsColor: .textBackgroundColor).opacity(0.5))
+                    .fill(Look.toolbarFill)
                     .overlay(alignment: .bottom) {
-                        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                        Rectangle().fill(Look.hairline).frame(height: Look.Stroke.line)
                     }
                     .gesture(WindowDragGesture())
                     .simultaneousGesture(TapGesture().onEnded { onBackgroundTap?() })

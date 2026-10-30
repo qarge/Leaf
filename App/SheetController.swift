@@ -545,6 +545,7 @@ final class SheetController: NSObject, NSWindowDelegate {
 
     func present(_ newMode: Mode) {
         let interval = signposter.beginInterval("ShowSheet")
+        let opening = !sheetShown
         if mode != newMode {
             if newMode != .editor {
                 closeFind(returningFocus: false)
@@ -588,6 +589,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             panel.makeFirstResponder(welcomeView)
         }
         watchOutsideClicks()
+        if opening, let failure = backups.failureToShow() { showBackupFailedAlert(failure) }
         signposter.endInterval("ShowSheet", interval)
     }
 

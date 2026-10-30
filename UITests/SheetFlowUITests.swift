@@ -378,6 +378,42 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A daily backup that fails says so as the sheet opens, naming the folder it could not read, and once a day only:
+    /// the next launch fails again without a word (CONVENTIONS.md CV-6.2).
+    @MainActor
+    func testAFailedDailyBackupIsSaidOnceADayAsTheSheetOpens() throws {
+        let locked = folder.appending(path: "notes/Locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let unlocked: [FileAttributeKey: Any] = [.posixPermissions: 0o755]  // so tearDown can remove it
+        defer { XCTAssertNoThrow(try FileManager.default.setAttributes(unlocked, ofItemAtPath: locked.path)) }
+        let backups = folder.appending(path: "backups")
+        let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
+        // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
+        let tried = { FileManager.default.fileExists(atPath: backups.path) }
+
+        var app = launchLeaf(arguments: arguments)
+        XCTAssertTrue(waitUntil(tried), "the daily backup is tried as the notes folder opens")
+        _ = showSheet(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the sheet says the backup failed")
+        let naming = NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "No backup was made", "Locked")
+        XCTAssertTrue(alert.staticTexts.matching(naming).firstMatch.exists, "it names the folder")
+        alert.buttons["OK"].click()
+        app.terminate()
+
+        try FileManager.default.removeItem(at: backups)
+        app = launchLeaf(resettingSettings: false, arguments: arguments)
+        XCTAssertTrue(waitUntil(tried), "and fails again at the next launch")
+        _ = showSheet(in: app)
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "not again the same day")
+        // Opened again seconds later, when the failure has surely come in: still nothing.
+        chooseFromStatusMenu("toggleSheet", in: app)
+        _ = showSheet(in: app)
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "nor at the next opening")
+        app.terminate()
+    }
+
     /// Audit CP-10: a pasted picture's link is in the note at once, and its file is written in the background.
     @MainActor
     func testAPastedPictureIsLinkedAndWritten() throws {

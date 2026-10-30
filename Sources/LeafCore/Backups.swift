@@ -34,6 +34,8 @@ public enum Backups {
     public enum BackupError: Error, Equatable {
         /// The backups folder lies inside the notes folder or the archive, so backups would copy themselves.
         case insideNotes(URL)
+        /// A folder under the notes or the archive could not be read, so nothing was copied or restored.
+        case unreadable(URL)
     }
 
     /// How many backups are kept; the oldest go first.
@@ -235,15 +237,16 @@ public enum Backups {
     // MARK: Helpers
 
     /// Regular files under `folder`, hidden ones skipped, with their paths relative to it. Throws when a file or a
-    /// folder under it cannot be read: a backup or a restore never leaves one out without a word.
+    /// folder under it cannot be read (`BackupError.unreadable` for a folder): a backup or a restore never leaves one
+    /// out without a word.
     private static func files(in folder: URL) throws -> [(URL, String)] {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
         var walkError: (any Error)?  // the walk stops at an error and its loop simply ends, so it is kept here
         guard
             let enumerator = FileManager.default.enumerator(
                 at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles],
-                errorHandler: { _, error in
-                    walkError = error
+                errorHandler: { url, _ in
+                    walkError = BackupError.unreadable(url)
                     return false
                 })
         else { throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: folder]) }
@@ -292,5 +295,20 @@ public enum Backups {
             suffix += 1
         }
         return candidate
+    }
+}
+
+extension Backups.BackupError: LocalizedError {
+    /// The words for a case the person has to act on, from the app's catalog, as `NoteStoreError`'s; the app says the
+    /// other in its own words.
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable(let folder):
+            String(
+                localized: "The folder “\(folder.path)” cannot be read.",
+                comment: "A backup or a restore stopped; the argument is the full path of the folder")
+        case .insideNotes:
+            nil
+        }
     }
 }

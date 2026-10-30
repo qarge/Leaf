@@ -211,6 +211,8 @@ enum Preferences {
     static let dailyBackups = "dailyBackups"
     /// Set once the backups of a folder chosen before 2026-10-06 have moved to `defaultBackupFolder`.
     static let backupsMovedToDefault = "backupsMovedToDefault"
+    /// When the sheet last said that the daily backup failed (`BackupModel.failureToShow`), so it says so once a day.
+    static let backupFailureShown = "backupFailureShown"
     /// Reminders due up to this moment have been shown (`ReminderClock`).
     static let remindersCheckedUpTo = "remindersCheckedUpTo"
 

@@ -92,6 +92,16 @@ extension SheetController {
         presentAlert(alert)
     }
 
+    /// The daily backup failed (`BackupModel.failureToShow`): said as the sheet opens, once a day.
+    func showBackupFailedAlert(_ reason: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not make the daily backup")
+        alert.informativeText = String(
+            localized: "No backup was made: \(reason)", comment: "The daily backup failed; the argument is why")
+        presentAlert(alert)
+    }
+
     func showRecoveryFailedAlert() {
         let alert = NSAlert()
         alert.alertStyle = .warning

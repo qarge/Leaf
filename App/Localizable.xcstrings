@@ -2338,6 +2338,16 @@
         }
       }
     },
+    "Leaf could not make the daily backup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать ежедневную резервную копию"
+          }
+        }
+      }
+    },
     "Leaf could not make the daily backup: %@": {
       "localizations": {
         "ru": {
@@ -2904,6 +2914,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без блокнота"
+          }
+        }
+      }
+    },
+    "No backup was made: %@": {
+      "comment": "The daily backup failed; the argument is why",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия не создана: %@"
           }
         }
       }
@@ -4316,6 +4337,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Папка осталась в папке заметок: в ней есть другие файлы."
+          }
+        }
+      }
+    },
+    "The folder “%@” cannot be read.": {
+      "comment": "A backup or a restore stopped; the argument is the full path of the folder",
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся прочитать папку «%@»."
           }
         }
       }

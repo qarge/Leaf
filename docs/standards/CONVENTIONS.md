@@ -313,9 +313,13 @@ screen that has its own message line for that action (Settings, backups, import,
 
 **CV-6.2 Background work fails → a log line** (CV-8). Background work is what runs without the person asking (a click,
 a key, a menu item): Spotlight, reminders, self-deleting notes, folder watching, the daily backup. It shows an alert
-only when typed text is at risk: an autosave that cannot write.
+only when typed text is at risk (an autosave that cannot write), with one exception.
 
 - Do: a reminder that cannot be shown is logged, nothing more (`ReminderClock.swift:127`).
+- The exception (the owner's, 2026-10-30): a daily backup that fails is logged and also said once a day, in an alert
+  the next time the sheet opens, naming the folder that could not be read and saying no backup was made
+  (`BackupModel.failureToShow`). A backup is whole or none, so one folder Leaf cannot read stops every one; a log line
+  alone would leave the person trusting backups that are not there.
 
 **CV-6.3 `NSSound.beep()` only when a key does nothing where it was pressed,** as macOS does: no next match, no command
 applies at the caret. Never for an operation that failed.

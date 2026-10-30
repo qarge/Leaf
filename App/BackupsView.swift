@@ -13,6 +13,7 @@ final class BackupModel {
     var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
             Preferences.store.set(folderPath, forKey: Preferences.backupFolderPath)
+            dailyFailure = nil  // it was about the folder before
             reload()
         }
     }
@@ -23,6 +24,8 @@ final class BackupModel {
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
     var confirming: Backups.Backup?
+    /// Why the last daily backup failed, until the sheet says so (`failureToShow`).
+    @ObservationIgnored private var dailyFailure: String?
 
     @ObservationIgnored var onBackUp: (Backups.Reason) async throws -> Backups.Backup = { _ in
         throw CocoaError(.featureUnsupported)
@@ -74,11 +77,30 @@ final class BackupModel {
             defer { isWorking = false }
             do {
                 _ = try await onBackUp(.daily)
+                dailyFailure = nil
                 reload()
             } catch {
-                message = String(localized: "Leaf could not make the daily backup: \(Self.describe(error))")
+                let reason = Self.describe(error)
+                Log.app.error("Could not make the daily backup: \(reason, privacy: .private)")
+                dailyFailure = reason
+                message = String(localized: "Leaf could not make the daily backup: \(reason)")
             }
         }
+    }
+
+    /// Why the daily backup failed, once a day, for the sheet to say as it opens: the one background failure with an
+    /// alert (CONVENTIONS.md CV-6.2). Nil when it did not fail, daily backups are off since, or the last alert is less
+    /// than a day old.
+    func failureToShow(now: Date = Date()) -> String? {
+        guard Preferences.store.bool(forKey: Preferences.dailyBackups), let failure = dailyFailure else { return nil }
+        if let shown = Preferences.store.object(forKey: Preferences.backupFailureShown) as? Date,
+            now.timeIntervalSince(shown) < 86_400
+        {
+            return nil
+        }
+        Preferences.store.set(now, forKey: Preferences.backupFailureShown)
+        dailyFailure = nil
+        return failure
     }
 
     func backUpNow() {
@@ -89,6 +111,7 @@ final class BackupModel {
             defer { isWorking = false }
             do {
                 let backup = try await onBackUp(.manual)
+                dailyFailure = nil  // backups are made again
                 reload()
                 message = String(localized: "Backup made: \(Self.notes(backup.noteCount)).")
             } catch {

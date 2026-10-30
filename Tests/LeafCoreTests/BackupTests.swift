@@ -87,7 +87,7 @@ import Testing
     }
 
     /// A folder under the notes that cannot be read fails the backup, as a file that cannot be read does: a backup
-    /// never leaves notes out without a word.
+    /// never leaves notes out without a word, and the error names the folder for the person to fix.
     @Test func aFolderThatCannotBeReadFailsTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# Hidden", to: "Locked/Hidden.md")
@@ -95,10 +95,11 @@ import Testing
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
 
-        await #expect(throws: (any Error).self) {
+        let error = await #expect(throws: Backups.BackupError.self) {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
         }
+        #expect(error?.errorDescription?.contains("/notes/Locked") == true, "the words name the folder")
         #expect(Backups.list(in: backups).isEmpty)
     }
 

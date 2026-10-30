@@ -86,6 +86,22 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: folder.notes.appending(path: "Backups").path))
     }
 
+    /// A folder under the notes that cannot be read fails the backup, as a file that cannot be read does: a backup
+    /// never leaves notes out without a word.
+    @Test func aFolderThatCannotBeReadFailsTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# Hidden", to: "Locked/Hidden.md")
+        let locked = folder.notes.appending(path: "Locked").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        await #expect(throws: (any Error).self) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        }
+        #expect(Backups.list(in: backups).isEmpty)
+    }
+
     @Test func anUnfinishedBackupIsNeverListedAndIsClearedByTheNextOne() async throws {
         try write("# One", to: "One.md")
         let leftover = backups.appending(path: ".Leaf Backup 2026-09-01 10.00.00.partial")

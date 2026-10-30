@@ -35,6 +35,25 @@ public enum NoteStoreError: Error, Equatable {
     case notANotebook(URL)
     /// The note is sealed on disk and this would write it in plain text: only `removeEncryption` does that.
     case locked(URL)
+    /// A file in the recovery journal cannot be read. It may hold a note's unsaved text, so no note moves until it can
+    /// be read, or until someone moves the file out of the journal's folder.
+    case unreadableJournalEntry(URL)
+}
+
+extension NoteStoreError: LocalizedError {
+    /// The words for a case the person has to act on; the app says the others in its own words. They live in the
+    /// app's catalog: `String(localized:)` reads the main bundle.
+    public var errorDescription: String? {
+        switch self {
+        case .unreadableJournalEntry(let file):
+            String(
+                localized:
+                    "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
+                comment: "A move failed; the argument is the full path of the journal file to move away by hand")
+        case .notUTF8, .notInTrash, .notANotebook, .locked:
+            nil
+        }
+    }
 }
 
 /// A notebook's notes in the trash: a folder of the notebook's name inside it (ADR-0014).
@@ -55,7 +74,8 @@ public enum RecoveryOutcome: Sendable, Equatable {
     /// The note file changed elsewhere, so the journaled text was saved as a separate copy.
     case savedAsConflictCopy(URL)
     /// The text could not be written back this time (the folder is not reachable, the file cannot be read). The
-    /// entry is kept, under a name later saves never write to, and tried again at the next launch.
+    /// entry is kept, under a name later saves never write to, and tried again at the next launch. The URL is the
+    /// note's, or the entry's own when the entry itself could not be read.
     case notRecovered(URL)
 }
 
@@ -79,6 +99,11 @@ public actor NoteStore {
     /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
     /// next journal write moves it first.
     private var unparked: Set<UUID> = []
+    /// The launch's recovery could not look at every entry, so any of them may still hold text: until the store
+    /// writes a note's entry itself, it moves one found under the note's name aside first.
+    private var recoveryIncomplete = false
+    /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
+    private var journaledHere: Set<UUID> = []
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
@@ -93,6 +118,8 @@ public actor NoteStore {
     let readFile: @Sendable (URL) throws -> Data
     /// Sends a picture no note links to any more to the macOS Trash. Tests replace it, to leave the real Trash alone.
     let discardPicture: @Sendable (URL) throws -> Void
+    /// When a journal entry was written. Tests replace it to make the date unreadable.
+    let entryDate: @Sendable (URL) throws -> Date
 
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
         self.init(folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder) {
@@ -103,13 +130,23 @@ public actor NoteStore {
     init(
         folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil,
         readFile: @escaping @Sendable (URL) throws -> Data,
-        discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash
+        discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
+        entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
         self.readFile = readFile
         self.discardPicture = discardPicture
+        self.entryDate = entryDate
+    }
+
+    /// A file's modification date; a file system that keeps none throws.
+    static func modificationDate(_ url: URL) throws -> Date {
+        guard let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return date
     }
 
     /// The macOS Trash, under file coordination, so a picture removed by mistake can still be put back.
@@ -475,19 +512,16 @@ public actor NoteStore {
             // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
             name = url.lastPathComponent
         }
+        // A self-deleting note put back gets its whole period again, or the next check would trash it at once. It is
+        // renewed where it is, before it moves: one that cannot be renewed stays, and the caller hears why.
+        if let note = opened, SelfDelete.period(of: note.text) != nil {
+            _ = try changeOwnKeys(of: note) { SelfDelete.renewed($0, today: Date()) }
+        }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
-        if let opened {
-            urls[opened.id] = target
-            // A self-deleting note put back gets its whole period again, or the next check would trash it at once.
-            if SelfDelete.period(of: opened.text) != nil {
-                var moved = opened
-                moved.url = target
-                _ = try? changeOwnKeys(of: moved) { SelfDelete.renewed($0, today: Date()) }
-            }
-        }
+        if let opened { urls[opened.id] = target }
         return target
     }
 
@@ -842,26 +876,62 @@ public actor NoteStore {
     // MARK: Recovery
 
     /// Replays saves that were interrupted by a crash. Call once at launch, before opening notes.
+    /// Throws when the journal cannot be listed, or a parked entry's date cannot be read: the entries wait for the
+    /// next launch, and a later save moves the note's old entry aside before writing its own.
     public func recoverPendingSaves() throws -> [RecoveryOutcome] {
-        let entries =
-            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil))
-            ?? []
+        let entries: [URL]
+        do {
+            entries = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        } catch {
+            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return [] }  // nothing journaled yet
+            recoveryIncomplete = true
+            throw error
+        }
         var outcomes: [RecoveryOutcome] = []
         // A note's current entry goes before its parked ones, and parked ones go newest first: the newest text
         // must win the note while older ones are kept as copies beside it (review RV-3). Parked names are random,
         // so their order comes from their dates (a move keeps the date the entry was written).
         func parked(_ url: URL) -> Bool { url.lastPathComponent.contains("-unrecovered-") }
-        func written(_ url: URL) -> Date {
-            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        // A parked entry without a date could be the newest: none is taken on a guess. They wait for the next launch,
+        // and later saves set the notes' entries aside first.
+        var written: [URL: Date] = [:]
+        do {
+            for file in entries where parked(file) { written[file] = try entryDate(file) }
+        } catch {
+            recoveryIncomplete = true
+            throw error
         }
         let ordered = entries.sorted { a, b in
             if parked(a) != parked(b) { return !parked(a) }
-            if parked(a), written(a) != written(b) { return written(a) > written(b) }
+            if let first = written[a], let second = written[b], first != second { return first > second }
             return a.path < b.path
         }
+        // Notes one of whose entries was not recovered: their older entries wait with it, so an older text never wins
+        // the note while a newer one is out of reach.
+        var heldBack: Set<UUID> = []
         for file in ordered where file.pathExtension == "json" {
-            // Entries are written atomically, so an unreadable one is not ours; leave it alone.
-            guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)) else {
+            let name = file.deletingPathExtension().lastPathComponent
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch {
+                // Gone since the listing: another store finished that save.
+                guard FileManager.default.fileExists(atPath: file.path) else { continue }
+                // It may hold text: it waits for the next launch, under a name no save writes to. Its id begins its
+                // name; a current entry's name is its id alone.
+                if let id = UUID(uuidString: String(name.prefix(36))) {
+                    heldBack.insert(id)
+                    if name.count == 36 {
+                        do { try park(id) } catch { unparked.insert(id) }
+                    }
+                }
+                outcomes.append(.notRecovered(file))
+                continue
+            }
+            // Entries are written atomically, so one that does not decode is not ours; leave it alone.
+            guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
+            if heldBack.contains(entry.id) {  // a parked entry, already under a name no save writes to
+                outcomes.append(.notRecovered(entry.url))
                 continue
             }
             do {
@@ -870,6 +940,7 @@ public actor NoteStore {
                 outcomes.append(outcome)
             } catch {
                 // Kept for the next launch under a name no later save writes to, so it is never overwritten.
+                heldBack.insert(entry.id)
                 if file.lastPathComponent == journalURL(for: entry.id).lastPathComponent {
                     do { try park(entry.id) } catch { unparked.insert(entry.id) }
                 }
@@ -911,11 +982,13 @@ public actor NoteStore {
 
     func writeJournal(_ entry: RecoveryEntry) throws {
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
-        if unparked.contains(entry.id) {  // a failed recovery's text: moved aside, or this save fails instead
+        // A failed recovery's text: moved aside, or this save fails instead.
+        if unparked.contains(entry.id) || (recoveryIncomplete && !journaledHere.contains(entry.id)) {
             if FileManager.default.fileExists(atPath: journalURL(for: entry.id).path) { try park(entry.id) }
             unparked.remove(entry.id)
         }
         try Self.safeWrite(JSONEncoder().encode(entry), to: journalURL(for: entry.id))
+        journaledHere.insert(entry.id)
     }
 
     /// Moves the note's journal entry to a name of its own, which no save writes to.
@@ -995,33 +1068,59 @@ public actor NoteStore {
     }
 
     private func coordinatedMove(_ source: URL, to target: URL) throws {
-        var coordinationError: NSError?
-        var moveError: Error?
-        let coordinator = NSFileCoordinator()
-        coordinator.coordinate(
-            writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing,
-            error: &coordinationError
-        ) { source, destination in
-            do {
-                try FileManager.default.moveItem(at: source, to: destination)
-                coordinator.item(at: source, didMoveTo: destination)
-            } catch { moveError = error }
+        // The journal's entries go first: when one cannot follow the note, the note stays where it is, and recovery
+        // still finds it there (audit DS-8).
+        var retargeted: [(file: URL, data: Data)] = []
+        do {
+            try retargetJournal(from: source, to: target, changed: &retargeted)
+            var coordinationError: NSError?
+            var moveError: Error?
+            let coordinator = NSFileCoordinator()
+            coordinator.coordinate(
+                writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing,
+                error: &coordinationError
+            ) { source, destination in
+                do {
+                    try FileManager.default.moveItem(at: source, to: destination)
+                    coordinator.item(at: source, didMoveTo: destination)
+                } catch { moveError = error }
+            }
+            if let error = coordinationError ?? moveError { throw error }
+        } catch {
+            // Each entry gets back what it held. One that cannot is recovered into a new note at `target`, beside the
+            // note: nothing is lost.
+            for (file, data) in retargeted { try? Self.safeWrite(data, to: file) }
+            throw error
         }
-        if let error = coordinationError ?? moveError { throw error }
-        retargetJournal(from: source, to: target)
     }
 
     /// A journal entry left behind by a failed save names the file where it was. When the file moves (rename,
     /// archive, trash, put back), the entry moves with it, so recovery writes the text into the note where it is
     /// now instead of bringing a copy back at the old place (audit DS-8). A moved folder (a renamed notebook) takes
     /// the entries of the notes in it along. The folder is almost always empty.
-    private func retargetJournal(from source: URL, to target: URL) {
-        let files =
-            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)) ?? []
+    ///
+    /// Throws when the journal, or an entry in it, cannot be read or rewritten: an entry that may name the note
+    /// cannot follow it then. `changed` gets each rewritten entry's file and what it held before.
+    private func retargetJournal(from source: URL, to target: URL, changed: inout [(file: URL, data: Data)]) throws {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        } catch {
+            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return }  // nothing journaled yet
+            throw error
+        }
         for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data)
-            else { continue }
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch {
+                guard FileManager.default.fileExists(atPath: file.path) else { continue }  // gone since the listing
+                // An entry set aside keeps its extension, so one that stays unreadable stops every move: the error
+                // names it, under the folder's own path, so the person can move it away.
+                throw NoteStoreError.unreadableJournalEntry(recoveryFolder.appending(path: file.lastPathComponent))
+            }
+            // Entries are written atomically, so one that does not decode is not ours.
+            guard var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
             if Self.isSameFile(entry.url, source) {
                 entry.url = target
             } else if Self.isSameFolder(entry.url.deletingLastPathComponent(), source) {
@@ -1029,7 +1128,8 @@ public actor NoteStore {
             } else {
                 continue
             }
-            if let updated = try? JSONEncoder().encode(entry) { try? Self.safeWrite(updated, to: file) }
+            try Self.safeWrite(JSONEncoder().encode(entry), to: file)
+            changed.append((file, data))
         }
     }
 

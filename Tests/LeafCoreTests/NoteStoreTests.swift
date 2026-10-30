@@ -110,6 +110,134 @@ import os
         #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
     }
 
+    /// A journal folder that cannot be listed at launch is not taken for an empty one: the recovery says it could not
+    /// run, and the note's next save sets the old entry aside instead of writing over it.
+    @Test func anEntryInAJournalThatCannotBeListedIsNotWrittenOver() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+
+        let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let recovery = folder.recovery.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o333], ofItemAtPath: recovery)  // not listable
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+        await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+
+        var reopened = try await relaunched.open(note.url)
+        reopened.body = "typed after launch"
+        _ = try await relaunched.save(reopened)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
+    /// An entry that cannot be read at launch (an I/O error, not a malformed file) is not taken for one that is not
+    /// ours: it is not recovered this time, and the note's next save never writes over it.
+    @Test func anEntryThatCannotBeReadIsNotWrittenOver() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        let entry = await store.journalURL(for: note.id)
+
+        let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
+        let outcomes = try await relaunched.recoverPendingSaves()
+        for file in folder.journalFiles() {  // readable again, as after a passing I/O error
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        #expect(outcomes.contains { if case .notRecovered = $0 { true } else { false } }, "\(outcomes)")
+
+        var reopened = try await relaunched.open(note.url)
+        reopened.body = "typed after launch"
+        _ = try await relaunched.save(reopened)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
+    /// A note whose journal entry cannot be pointed at its new place does not move: recovery then writes the text into
+    /// the note where it is, never into a second note at the place it left (audit DS-8).
+    @Test func aNoteWhoseEntryCannotFollowItStaysWhereItIs() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: base))
+        let recovery = folder.recovery.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)  // not rewritable
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+
+        await #expect(throws: (any Error).self) { try await store.archive(note) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+
+        let notes =
+            (FileManager.default.enumerator(at: folder.notes, includingPropertiesForKeys: nil)?.allObjects ?? [])
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "md" }
+        #expect(notes.count == 1, "\(notes.map(\.lastPathComponent))")
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "journaled")
+    }
+
+    /// When a note's newest entry cannot be read, its older parked ones wait with it: an older text never wins the
+    /// note while the newest is out of reach.
+    @Test func olderEntriesWaitWhenTheNewestCannotBeRead() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "on disk"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "older", base: base))
+        let parked = folder.recovery.appending(path: "\(note.id.uuidString)-unrecovered-A.json")
+        try FileManager.default.moveItem(at: await store.journalURL(for: note.id), to: parked)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "newest", base: base))
+        let newest = await store.journalURL(for: note.id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: newest.path)
+        defer {
+            for file in folder.journalFiles() {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+            }
+        }
+        let before = try Data(contentsOf: note.url)
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try Data(contentsOf: note.url) == before, "\(outcomes)")
+        #expect(FileManager.default.fileExists(atPath: parked.path), "the older entry waits too")
+    }
+
+    /// An entry gone by the time it is read (another store finished its save and removed it) is not taken for an
+    /// unreadable one: recovery has nothing to report about it, and notes still move.
+    @Test func anEntryGoneBeforeItIsReadIsNotTakenForAnUnreadableOne() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        // Listed, but not there to read: a link to nothing stands for an entry removed in between.
+        let gone = folder.recovery.appending(path: "\(UUID().uuidString).json")
+        try FileManager.default.createSymbolicLink(at: gone, withDestinationURL: folder.url.appending(path: "nothing"))
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(outcomes.isEmpty, "\(outcomes)")
+        let archived = try await store.archive(note)
+        #expect(FileManager.default.fileExists(atPath: archived.path))
+    }
+
+    /// A journal entry that stays unreadable keeps every note where it is, so the error names the file, with its
+    /// folder, for the person to move it away.
+    @Test func aMoveStoppedByAnUnreadableEntryNamesTheFile() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        let entry = await store.journalURL(for: note.id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: entry.path) }
+
+        do {
+            _ = try await store.archive(note)
+            Issue.record("the note moved")
+        } catch {
+            #expect(error.localizedDescription.contains(entry.path), "\(error.localizedDescription)")
+        }
+        #expect(FileManager.default.fileExists(atPath: note.url.path))
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
@@ -149,6 +277,35 @@ import os
 
         _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
         #expect(try String(contentsOf: note.url, encoding: .utf8) == "newer")
+    }
+
+    /// When a parked entry's date cannot be read, which entry is newest is unknown: none is taken by a guess, so an
+    /// older text never wins the note. They wait for the next launch.
+    @Test func parkedEntriesWithoutADateWaitForTheNextLaunch() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "on disk"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        func park(_ text: String, as name: String, secondsAgo: Double) async throws {
+            try await store.writeJournal(.init(id: note.id, url: note.url, text: text, base: base))
+            let parked = folder.recovery.appending(path: "\(note.id.uuidString)-unrecovered-\(name).json")
+            try FileManager.default.moveItem(at: await store.journalURL(for: note.id), to: parked)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -secondsAgo)], ofItemAtPath: parked.path)
+        }
+        try await park("newer", as: "B", secondsAgo: 10)
+        try await park("older", as: "A", secondsAgo: 100)
+        let before = try Data(contentsOf: note.url)
+
+        let relaunched = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, readFile: { try Data(contentsOf: $0) },
+            entryDate: { url in
+                if url.lastPathComponent.hasSuffix("-B.json") { throw CocoaError(.fileReadUnknown) }
+                return try NoteStore.modificationDate(url)
+            })
+        await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
+        #expect(try Data(contentsOf: note.url) == before, "no text won the note on a guess")
+        #expect(folder.journalFiles().count == 2, "both entries wait")
     }
 
     private func journaledTexts() throws -> [String] {

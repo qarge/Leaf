@@ -32,7 +32,9 @@ extension SheetController {
                 showRecoveryAlert()
             }
         } catch {
-            Log.app.error("Recovery failed: \(error.localizedDescription, privacy: .private)")
+            // The journal could not be read: its text waits for the next launch, set aside before any save.
+            Log.app.error("Could not recover unsaved text: \(error.localizedDescription, privacy: .private)")
+            showRecoveryFailedAlert()
         }
         // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
         guard self.store === store else { return }

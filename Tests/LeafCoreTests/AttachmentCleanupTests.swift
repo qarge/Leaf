@@ -58,6 +58,22 @@ import Testing
         #expect(exists(unrelated), "a picture the deleted note never named stays")
     }
 
+    /// A folder under the notes that cannot be read may hold a note linking to the picture: that cannot be known, so
+    /// the picture stays (ADR-0015).
+    @Test func aPictureStaysWhenAFolderUnderTheNotesCannotBeRead() async throws {
+        let shared = try picture("Shared")
+        let gone = try write("# Gone\n![](attachments/Shared.png)", to: ".trash/Gone.md")
+        _ = try write("![](attachments/Shared.png)", to: "Locked/Kept.md")
+        let locked = folder.notes.appending(path: "Locked").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(gone))
+        #expect(exists(shared), "a note in the folder that cannot be read may still link to it")
+    }
+
     @Test func emptyingTheTrashTakesThePicturesOnlyItsNotesLinkedTo() async throws {
         let first = try picture("One")
         let second = try picture("Two")

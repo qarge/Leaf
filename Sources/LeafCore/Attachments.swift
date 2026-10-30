@@ -114,15 +114,21 @@ extension Attachments {
 
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
-    /// keeps a picture. `nil` when that cannot be known for sure — a file could not be read, or iCloud has not
-    /// downloaded it yet — and then every picture stays.
+    /// keeps a picture. `nil` when that cannot be known for sure — a file or a folder could not be read, or iCloud has
+    /// not downloaded a file yet — and then every picture stays.
     static func stillNamed(_ pictures: [URL], inFilesUnder places: [URL], skipping: URL) -> Set<URL>? {
         var unnamed = Set(pictures)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
         for place in places {
+            // The walk stops at an error and its loop simply ends, so the error is noted here.
+            var unreadable = false
             guard
                 let walk = FileManager.default.enumerator(
-                    at: place, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in false })
+                    at: place, includingPropertiesForKeys: keys, options: [],
+                    errorHandler: { _, _ in
+                        unreadable = true
+                        return false
+                    })
             else { return nil }
             for case let file as URL in walk {
                 guard !unnamed.isEmpty else { break }
@@ -144,6 +150,7 @@ extension Attachments {
                 if NoteCipher.isSealed(NoteText(parsing: text).body) { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
+            if unreadable { return nil }
         }
         return Set(pictures).subtracting(unnamed)
     }

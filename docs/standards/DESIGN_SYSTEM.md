@@ -64,7 +64,8 @@ gets such a place too.
 **DS-1.5 Every visual value is a token** (§2). A view writes a bare literal only for 0, for 1 as an identity (full
 opacity, no scale) and for 2 when it halves or doubles, as CONVENTIONS.md CV-10.1 has it. A value that belongs to one
 component alone (its geometry, its timing, a tone of its own) is a named constant of that component ([CONVENTIONS.md
-CV-10.3](CONVENTIONS.md#10-constants)).
+CV-10.3](CONVENTIONS.md#10-constants)), so `scripts/check-design.sh` passes a value named as a `static let` or
+`static var` (the owner's choice, 2026-10-30).
 
 **DS-1.6 One component draws each thing,** the one §3.1 lists for it. A screen does not rebuild a component with its
 own modifiers; when a component lacks something a screen needs, the component gains it.

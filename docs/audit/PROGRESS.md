@@ -41,8 +41,10 @@
   Events description) and runs in CI; it reports only until phase 6 ends. First run: 1864 findings, 770 of the design
   system and 1094 of the conventions; the largest are CV-12.4 (no translator comment) 287, DS-2.1 (spacing) 221, DS-2.5
   (colour) 182, CV-3.1 (Boolean names) 151, CV-3.3 (type names) 113 and CV-5.3 (`try?`) 102. A value named as a `static
-  let` passes (DS-1.5). Not scripted: CV-4.2, whose own "Do", `FindModel`, keeps its state settable, so the owner should
-  say which models it means.
+  let` passes (DS-1.5). Not scripted: CV-4.2, whose own "Do", `FindModel`, kept its state settable; the owner decided
+  (2026-10-30) that state a view edits through a binding may be `var` and what a model works out itself is
+  `private(set)`, checked by reading, so `FindModel`'s `current`, `total` and `isBroken` become `private(set)` in phase
+  6. The owner confirmed that a value named as a `static let` passes.
 
 ## Audit of 2026-10-01
 

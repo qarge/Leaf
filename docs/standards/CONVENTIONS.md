@@ -223,10 +223,14 @@ internal means another part uses it.
   (SheetController) internal though only their own file uses them; `WelcomeBackdrop` internal though only
   `WelcomeView.swift` uses it.
 
-**CV-4.2 A model's state is `private(set)`,** changed through the model's methods.
+**CV-4.2 What a model works out itself is `private(set)`,** changed through the model's methods: results, counts,
+errors. State a view edits through a binding (a text field, a toggle) may be `var` (the owner's choice, 2026-10-30).
+Checked by reading: a script cannot tell the two apart.
 
-- Do: `GalleryModel`, `FindModel`, `NoteInfoModel`, `EditorToolbarModel`.
-- Don't: `LockModel`, every property settable from outside (`EncryptionViews.swift:17-29`).
+- Do: `FindModel`'s `query`, `replacement`, `isReplacing` and `isRegularExpression` stay `var`, bound to the find bar's
+  fields and toggles; its `current`, `total` and `isBroken` are `private(set)`.
+- Don't: `FindModel`'s `current`, `total` and `isBroken` settable (`FindBarView.swift:14-16`); `LockModel`'s `problem`,
+  set by its view (`EncryptionViews.swift:199`).
 
 **CV-4.3 In the package modules (C),** a reference type's read-only state is `public private(set)`; a value type's
 stored properties may be `public var` (a caller changes only its own copy). A public struct that other modules make has

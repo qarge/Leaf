@@ -1016,33 +1016,51 @@ public actor NoteStore {
     }
 
     private func coordinatedMove(_ source: URL, to target: URL) throws {
-        var coordinationError: NSError?
-        var moveError: Error?
-        let coordinator = NSFileCoordinator()
-        coordinator.coordinate(
-            writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing,
-            error: &coordinationError
-        ) { source, destination in
-            do {
-                try FileManager.default.moveItem(at: source, to: destination)
-                coordinator.item(at: source, didMoveTo: destination)
-            } catch { moveError = error }
+        // The journal's entries go first: when one cannot follow the note, the note stays where it is, and recovery
+        // still finds it there (audit DS-8).
+        var retargeted: [(file: URL, data: Data)] = []
+        do {
+            try retargetJournal(from: source, to: target, changed: &retargeted)
+            var coordinationError: NSError?
+            var moveError: Error?
+            let coordinator = NSFileCoordinator()
+            coordinator.coordinate(
+                writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing,
+                error: &coordinationError
+            ) { source, destination in
+                do {
+                    try FileManager.default.moveItem(at: source, to: destination)
+                    coordinator.item(at: source, didMoveTo: destination)
+                } catch { moveError = error }
+            }
+            if let error = coordinationError ?? moveError { throw error }
+        } catch {
+            // Each entry gets back what it held. One that cannot is recovered into a new note at `target`, beside the
+            // note: nothing is lost.
+            for (file, data) in retargeted { try? Self.safeWrite(data, to: file) }
+            throw error
         }
-        if let error = coordinationError ?? moveError { throw error }
-        retargetJournal(from: source, to: target)
     }
 
     /// A journal entry left behind by a failed save names the file where it was. When the file moves (rename,
     /// archive, trash, put back), the entry moves with it, so recovery writes the text into the note where it is
     /// now instead of bringing a copy back at the old place (audit DS-8). A moved folder (a renamed notebook) takes
     /// the entries of the notes in it along. The folder is almost always empty.
-    private func retargetJournal(from source: URL, to target: URL) {
-        let files =
-            (try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)) ?? []
+    ///
+    /// Throws when the journal, or an entry in it, cannot be read or rewritten: an entry that may name the note
+    /// cannot follow it then. `changed` gets each rewritten entry's file and what it held before.
+    private func retargetJournal(from source: URL, to target: URL, changed: inout [(file: URL, data: Data)]) throws {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        } catch {
+            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return }  // nothing journaled yet
+            throw error
+        }
         for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data)
-            else { continue }
+            let data = try Data(contentsOf: file)
+            // Entries are written atomically, so one that does not decode is not ours.
+            guard var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
             if Self.isSameFile(entry.url, source) {
                 entry.url = target
             } else if Self.isSameFolder(entry.url.deletingLastPathComponent(), source) {
@@ -1050,7 +1068,8 @@ public actor NoteStore {
             } else {
                 continue
             }
-            if let updated = try? JSONEncoder().encode(entry) { try? Self.safeWrite(updated, to: file) }
+            try Self.safeWrite(JSONEncoder().encode(entry), to: file)
+            changed.append((file, data))
         }
     }
 

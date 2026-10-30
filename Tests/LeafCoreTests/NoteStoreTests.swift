@@ -154,6 +154,29 @@ import os
         #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
     }
 
+    /// A note whose journal entry cannot be pointed at its new place does not move: recovery then writes the text into
+    /// the note where it is, never into a second note at the place it left (audit DS-8).
+    @Test func aNoteWhoseEntryCannotFollowItStaysWhereItIs() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: base))
+        let recovery = folder.recovery.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)  // not rewritable
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+
+        await #expect(throws: (any Error).self) { try await store.archive(note) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+
+        let notes =
+            (FileManager.default.enumerator(at: folder.notes, includingPropertiesForKeys: nil)?.allObjects ?? [])
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "md" }
+        #expect(notes.count == 1, "\(notes.map(\.lastPathComponent))")
+        #expect(try String(contentsOf: note.url, encoding: .utf8) == "journaled")
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {

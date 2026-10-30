@@ -65,6 +65,21 @@
       cleanup.
     - DS-3.21 now says it is about menus, so the gear of Settings → General stays, and `check-design.sh` checks menus
       only.
+- The data bugs of phase 5, under the plan's rule (2026-10-30), on `fix/data-2026-10-30` from `main`, a failing test
+  first and one commit per bug. Merged into `main` and into this branch with the owner's word; not pushed.
+  - The seven of the backlog's section 0 (0fbee6a, 4a46114, a223b07, a496f65, d218e14, a2c4515, d09110f, docs 8713224).
+  - At the owner's request, a move stopped by an unreadable journal entry names the file and says to move it away
+    (440f6d5).
+  - A code review of the branch in a fresh subagent (correctness only) found one way to lose text, older than the
+    branch: a restore that failed partway left the note in view saving into the trash. Fixed (6175986), with two
+    smaller ones the fixes had left: older entries winning while a newer one waits (f8287d0), and an entry removed
+    since the listing counting as unreadable (a7c8138).
+  - Left for the owner (a backlog item): one unreadable folder under the notes now stops every backup, and a failed
+    daily backup shows only in Settings.
+  - The three storage rules, and the restore rule, carried into the reorganised CLAUDE.md.
+  - Checks: on the branch, 421 package tests, the release performance tests, 33 of 33 UI tests (before the review's
+    fixes), a Debug build without warnings, lint, headers, translations. After the merge, on this branch: 421 package
+    tests, a clean Debug build without warnings, lint. Installed.
 
 ## Audit of 2026-10-01
 

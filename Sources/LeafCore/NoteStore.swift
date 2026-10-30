@@ -55,7 +55,8 @@ public enum RecoveryOutcome: Sendable, Equatable {
     /// The note file changed elsewhere, so the journaled text was saved as a separate copy.
     case savedAsConflictCopy(URL)
     /// The text could not be written back this time (the folder is not reachable, the file cannot be read). The
-    /// entry is kept, under a name later saves never write to, and tried again at the next launch.
+    /// entry is kept, under a name later saves never write to, and tried again at the next launch. The URL is the
+    /// note's, or the entry's own when the entry itself could not be read.
     case notRecovered(URL)
 }
 
@@ -872,10 +873,19 @@ public actor NoteStore {
             return a.path < b.path
         }
         for file in ordered where file.pathExtension == "json" {
-            // Entries are written atomically, so an unreadable one is not ours; leave it alone.
-            guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)) else {
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch {
+                // It may hold text: it waits for the next launch, under a name no save writes to. Its id is its name.
+                if let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) {
+                    do { try park(id) } catch { unparked.insert(id) }
+                }
+                outcomes.append(.notRecovered(file))
                 continue
             }
+            // Entries are written atomically, so one that does not decode is not ours; leave it alone.
+            guard let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
             do {
                 let outcome = try recover(entry)
                 try? FileManager.default.removeItem(at: file)  // if it stays, the next launch finds it already saved

@@ -131,6 +131,29 @@ import os
         #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
     }
 
+    /// An entry that cannot be read at launch (an I/O error, not a malformed file) is not taken for one that is not
+    /// ours: it is not recovered this time, and the note's next save never writes over it.
+    @Test func anEntryThatCannotBeReadIsNotWrittenOver() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        let entry = await store.journalURL(for: note.id)
+
+        let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
+        let outcomes = try await relaunched.recoverPendingSaves()
+        for file in folder.journalFiles() {  // readable again, as after a passing I/O error
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        #expect(outcomes.contains { if case .notRecovered = $0 { true } else { false } }, "\(outcomes)")
+
+        var reopened = try await relaunched.open(note.url)
+        reopened.body = "typed after launch"
+        _ = try await relaunched.save(reopened)
+        #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {

@@ -80,6 +80,14 @@
   - Checks: on the branch, 421 package tests, the release performance tests, 33 of 33 UI tests (before the review's
     fixes), a Debug build without warnings, lint, headers, translations. After the merge, on this branch: 421 package
     tests, a clean Debug build without warnings, lint. Installed.
+- Phase 6, first session (2026-10-30). Before the first item, the UI tests on the restore fix: 33 of 33 (the first 7
+  failed on keystrokes that never reached Leaf in the full run and passed run again alone).
+  - The backups item first, at the owner's word (38cd047): an exception to CV-6.2, a failed daily backup says so once a
+    day as the sheet opens, naming the folder. Its review found a stale failure and a lower-case start, both fixed.
+  - Section 1, tokens, done: icon tiles (ad83860), menus' motion (227bc1b), press and hover (d5971e0), the soft states
+    drawn once (16edab7), `SheetToolbar` (4ff16a3). Each reviewed (correctness only); `check-design.sh` 1863 → 1813.
+  - Checks: 421 package tests, 34 of 34 UI tests, a Debug build without warnings, lint, headers, translations.
+    Installed. Next: section 2, the shared components.
 
 ## Audit of 2026-10-01
 

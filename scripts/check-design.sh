@@ -139,8 +139,11 @@ RULES = [
      r"\.symbolEffect\(\s*\.replace|\bcontentTransition\(\s*\.symbolEffect", look, "blank"),
     ("DS-2.18", "a literal frame size; use a Look size or a named constant of the component",
      rf"\.frame\([^)]*\b(?:width|height):\s*{NZ}|\b(?:min|max|ideal)(?:Width|Height):\s*{NZ}", look, "blank"),
-    ("DS-3.21", "the gear symbol; Settings show Leaf's nut, NSImage.settingsNut", r'"gear(?:shape)?(?:\.[\w.]+)?"', app,
-     "code"),
+    # DS-3.21 is about menus: the menu bar's file, and the lines that make a menu item or a menu's choice elsewhere.
+    ("DS-3.21", "the gear symbol in a menu; Settings show Leaf's nut, NSImage.settingsNut",
+     r'"gear(?:shape)?(?:\.[\w.]+)?"', lambda f: f == "App/AppDelegate.swift", "code"),
+    ("DS-3.21", "the gear symbol in a menu; Settings show Leaf's nut, NSImage.settingsNut",
+     r'(?:\b(?:Item|Choice|NSMenuItem)\(|\.init\(\s*(?:title|value):).*"gear(?:shape)?(?:\.[\w.]+)?"', app, "code"),
     ("DS-3.22", "an empty symbol name; an item without an icon has a nil image", r'systemImage:\s*""', app, "code"),
     ("DS-3.24", "the system's accent or teal in the editor; it follows Leaf's accent (code and callouts keep theirs)",
      r"^(?!\s*case\b).*\b(?:systemTeal|controlAccentColor)\b", look, "blank"),

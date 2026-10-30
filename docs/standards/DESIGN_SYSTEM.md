@@ -57,10 +57,6 @@ commands; and the menu bar's menus (DS-3.22).
 find bar. Controls are soft UI, matte and lit from the top left: buttons, segments, switches, fields, tracks, knobs.
 Glass effects that nearly touch run into one another, so layered decorations (a stack's cards) are drawn matte.
 
-**DS-1.4 Nothing needs a shortcut.** The sheet never activates Leaf, so the menu bar is rarely on screen: every command
-also has a place in the sheet (Settings excepted, the owner's choice of 2026-10-14: the menu bar only). A new command
-gets such a place too.
-
 **DS-1.5 Every visual value is a token** (§2). A view writes a bare literal only for 0, for 1 as an identity (full
 opacity, no scale) and for 2 when it halves or doubles, as CONVENTIONS.md CV-10.1 has it. A value that belongs to one
 component alone (its geometry, its timing, a tone of its own) is a named constant of that component ([CONVENTIONS.md
@@ -518,8 +514,10 @@ UI test can catch a blank control by its pixels (`hasInk`).
 
 **DS-3.21 Icons the owner chose,** kept when a component changes: a notebook's rename button is `square.and.pencil` (a
 pencil in a circle was tried; the owner chose the square), and the bin that replaces it while renaming sits centre on
-centre with it; Show in Finder is `finder`, Move to Notebook… `arrow.forward.folder`; Settings in the menus are Leaf's
-own hex nut (`NSImage.settingsNut`), not the gear.
+centre with it; Show in Finder is `finder`, Move to Notebook… `arrow.forward.folder`. In a menu (the menu bar's, the
+sheet's or the gallery's), Settings is Leaf's own hex nut (`NSImage.settingsNut`), not the gear. The rule is about
+menus only: outside them a gear may stay, such as the icon of Settings → General's card (the owner's choice,
+2026-10-30).
 
 **DS-3.22 The menu bar's menus** are AppKit's. The status menu hides `NSMenuItem.image`, so `showImageInTitle` puts each
 icon into the title (13 points in a 20 × 16 box). A menu item without an icon has a nil image, not
@@ -698,3 +696,8 @@ whose deeper end falls below that gets a darker shade for text.
 
 **DS-6.6 Keyboard focus:** the controls that take the keyboard's focus are listed here when it is built; each shows
 `Look.focusRing` at `Stroke.ring`, with the concentric radius (DS-2.3).
+
+**DS-6.7 Nothing needs a shortcut** (was DS-1.4; moved here because the cleanup adds no new UI, the owner's choice,
+2026-10-30): the sheet never activates Leaf, so the menu bar is rarely on screen. Every command also has a place in
+the sheet (Settings excepted, the owner's choice of 2026-10-14: the menu bar only), and a new command gets such a
+place too. Maximize the Sheet, Back, Forward and Today's Note have none yet.

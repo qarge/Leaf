@@ -57,6 +57,14 @@
     order of parked entries; a backup silently leaving a file out.
   - 36 `try?` and 10 force unwraps on such paths keep the data when they fail, by Claude's reading, for the owner to
     decide.
+  - The owner's word (2026-10-30), on the cleanup branch:
+    - The seven go on `fix/data-2026-10-30` from `main`.
+    - The 36 `try?` and 10 force unwraps are backlog items under their modules, a comment or a `do`/`catch` each. The
+      backlog now has 355 items, 106 to look at.
+    - DS-1.4 (every command has a place in the sheet) moved to DS-6.7 in "After the cleanup": no new UI during the
+      cleanup.
+    - DS-3.21 now says it is about menus, so the gear of Settings → General stays, and `check-design.sh` checks menus
+      only.
 
 ## Audit of 2026-10-01
 

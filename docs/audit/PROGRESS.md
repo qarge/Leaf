@@ -34,6 +34,15 @@
   join when phase 6 ends; CV-7.7 decides a button's awaited work and writes are never cancelled; a declared `T!` counts
   as a force unwrap. No escalation is left open. The design system's Z5-3 and Z5-4 stay as they are at the owner's
   word; its other Stage 5 findings were not taken up. Docs only, no code changed.
+- Phase 4 done (2026-10-30): `Look` and `Font` moved into `App/Look.swift` (0345e31) and gained every token
+  DESIGN_SYSTEM.md §2 names, with `EditorLook` in the Editor module and `GalleryView.placeWidth` (1a2f680); no view uses
+  them yet, so nothing looks different. `scripts/check-design.sh` checks 84 rules a script can (literal visual values
+  beside the tokens, code patterns, retired names, and the words of the catalog, the Services strings and the Apple
+  Events description) and runs in CI; it reports only until phase 6 ends. First run: 1864 findings, 770 of the design
+  system and 1094 of the conventions; the largest are CV-12.4 (no translator comment) 287, DS-2.1 (spacing) 221, DS-2.5
+  (colour) 182, CV-3.1 (Boolean names) 151, CV-3.3 (type names) 113 and CV-5.3 (`try?`) 102. A value named as a `static
+  let` passes (DS-1.5). Not scripted: CV-4.2, whose own "Do", `FindModel`, keeps its state settable, so the owner should
+  say which models it means.
 
 ## Audit of 2026-10-01
 

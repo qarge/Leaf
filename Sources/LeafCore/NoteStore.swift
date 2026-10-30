@@ -481,19 +481,16 @@ public actor NoteStore {
             // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
             name = url.lastPathComponent
         }
+        // A self-deleting note put back gets its whole period again, or the next check would trash it at once. It is
+        // renewed where it is, before it moves: one that cannot be renewed stays, and the caller hears why.
+        if let note = opened, SelfDelete.period(of: note.text) != nil {
+            _ = try changeOwnKeys(of: note) { SelfDelete.renewed($0, today: Date()) }
+        }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
-        if let opened {
-            urls[opened.id] = target
-            // A self-deleting note put back gets its whole period again, or the next check would trash it at once.
-            if SelfDelete.period(of: opened.text) != nil {
-                var moved = opened
-                moved.url = target
-                _ = try? changeOwnKeys(of: moved) { SelfDelete.renewed($0, today: Date()) }
-            }
-        }
+        if let opened { urls[opened.id] = target }
         return target
     }
 

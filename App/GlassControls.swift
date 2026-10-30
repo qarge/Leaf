@@ -178,22 +178,39 @@ extension View {
 extension View {
     /// A raised soft-UI surface: a matte fill with a light edge above and a soft shadow below.
     func softSurface<S: InsettableShape>(in shape: S) -> some View {
-        background {
-            shape.fill(Look.softFill)
-                .shadow(color: Look.softShade, radius: 3, x: 1.5, y: 2)
-                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
-                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
-        }
+        background { RaisedFill(shape: shape) }
     }
 
     /// A pressed-in soft-UI surface, for tracks and text fields.
     func softInset<S: InsettableShape>(in shape: S) -> some View {
-        background {
-            shape.fill(
-                Look.softBottom
-                    .shadow(.inner(color: Look.softShade, radius: 2, x: 1, y: 1.5))
-                    .shadow(.inner(color: Look.softLight, radius: 1.5, x: -1, y: -1)))
-        }
+        background { InsetFill(shape: shape) }
+    }
+}
+
+/// The soft UI's raised state (DESIGN_SYSTEM.md DS-2.10), drawn here only: `softSurface` and `SoftButtonStyle` take it.
+private struct RaisedFill<S: InsettableShape>: View {
+    let shape: S
+    /// Lifted a little more, under the pointer.
+    var isLifted = false
+
+    var body: some View {
+        shape.fill(Look.softFill)
+            .shadow(color: Look.softShade, radius: isLifted ? 5 : 3, x: 1.5, y: isLifted ? 3 : 2)
+            .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+            .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+    }
+}
+
+/// The soft UI's inset state (DS-2.10), drawn here only: a track, a field, a pressed button. `softInset` and
+/// `SoftButtonStyle` take it.
+private struct InsetFill<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        shape.fill(
+            Look.softBottom
+                .shadow(.inner(color: Look.softShade, radius: 2, x: 1, y: 1.5))
+                .shadow(.inner(color: Look.softLight, radius: 1.5, x: -1, y: -1)))
     }
 }
 
@@ -261,17 +278,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                     if raised, let paint {
                         painted(paint, down: down)
                     } else if raised {
-                        if down {
-                            shape.fill(
-                                Look.softBottom
-                                    .shadow(.inner(color: Look.softShade, radius: 3, x: 1.5, y: 2))
-                                    .shadow(.inner(color: Look.softLight, radius: 2, x: -1, y: -1)))
-                        } else {
-                            shape.fill(Look.softFill)
-                                .shadow(color: Look.softShade, radius: hovering ? 5 : 3, x: 1.5, y: hovering ? 3 : 2)
-                                .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
-                                .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
-                        }
+                        if down { InsetFill(shape: shape) } else { RaisedFill(shape: shape, isLifted: hovering) }
                     } else if down {
                         shape.fill(Color.primary.opacity(0.12))
                     } else if hovering {

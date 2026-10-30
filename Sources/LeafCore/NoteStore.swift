@@ -99,6 +99,8 @@ public actor NoteStore {
     let readFile: @Sendable (URL) throws -> Data
     /// Sends a picture no note links to any more to the macOS Trash. Tests replace it, to leave the real Trash alone.
     let discardPicture: @Sendable (URL) throws -> Void
+    /// When a journal entry was written. Tests replace it to make the date unreadable.
+    let entryDate: @Sendable (URL) throws -> Date
 
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
         self.init(folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder) {
@@ -109,13 +111,23 @@ public actor NoteStore {
     init(
         folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil,
         readFile: @escaping @Sendable (URL) throws -> Data,
-        discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash
+        discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
+        entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
         self.readFile = readFile
         self.discardPicture = discardPicture
+        self.entryDate = entryDate
+    }
+
+    /// A file's modification date; a file system that keeps none throws.
+    static func modificationDate(_ url: URL) throws -> Date {
+        guard let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return date
     }
 
     /// The macOS Trash, under file coordination, so a picture removed by mistake can still be put back.
@@ -845,8 +857,8 @@ public actor NoteStore {
     // MARK: Recovery
 
     /// Replays saves that were interrupted by a crash. Call once at launch, before opening notes.
-    /// Throws when the journal cannot be listed: its entries wait for the next launch, and a later save moves the
-    /// note's old entry aside before writing its own.
+    /// Throws when the journal cannot be listed, or a parked entry's date cannot be read: the entries wait for the
+    /// next launch, and a later save moves the note's old entry aside before writing its own.
     public func recoverPendingSaves() throws -> [RecoveryOutcome] {
         let entries: [URL]
         do {
@@ -861,12 +873,18 @@ public actor NoteStore {
         // must win the note while older ones are kept as copies beside it (review RV-3). Parked names are random,
         // so their order comes from their dates (a move keeps the date the entry was written).
         func parked(_ url: URL) -> Bool { url.lastPathComponent.contains("-unrecovered-") }
-        func written(_ url: URL) -> Date {
-            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        // A parked entry without a date could be the newest: none is taken on a guess. They wait for the next launch,
+        // and later saves set the notes' entries aside first.
+        var written: [URL: Date] = [:]
+        do {
+            for file in entries where parked(file) { written[file] = try entryDate(file) }
+        } catch {
+            recoveryIncomplete = true
+            throw error
         }
         let ordered = entries.sorted { a, b in
             if parked(a) != parked(b) { return !parked(a) }
-            if parked(a), written(a) != written(b) { return written(a) > written(b) }
+            if let first = written[a], let second = written[b], first != second { return first > second }
             return a.path < b.path
         }
         for file in ordered where file.pathExtension == "json" {

@@ -35,6 +35,25 @@ public enum NoteStoreError: Error, Equatable {
     case notANotebook(URL)
     /// The note is sealed on disk and this would write it in plain text: only `removeEncryption` does that.
     case locked(URL)
+    /// A file in the recovery journal cannot be read. It may hold a note's unsaved text, so no note moves until it can
+    /// be read, or until someone moves the file out of the journal's folder.
+    case unreadableJournalEntry(URL)
+}
+
+extension NoteStoreError: LocalizedError {
+    /// The words for a case the person has to act on; the app says the others in its own words. They live in the
+    /// app's catalog: `String(localized:)` reads the main bundle.
+    public var errorDescription: String? {
+        switch self {
+        case .unreadableJournalEntry(let file):
+            String(
+                localized:
+                    "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
+                comment: "A move failed; the argument is the full path of the journal file to move away by hand")
+        case .notUTF8, .notInTrash, .notANotebook, .locked:
+            nil
+        }
+    }
 }
 
 /// A notebook's notes in the trash: a folder of the notebook's name inside it (ADR-0014).
@@ -1076,7 +1095,14 @@ public actor NoteStore {
             throw error
         }
         for file in files where file.pathExtension == "json" {
-            let data = try Data(contentsOf: file)
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch {
+                // An entry set aside keeps its extension, so one that stays unreadable stops every move: the error
+                // names it, under the folder's own path, so the person can move it away.
+                throw NoteStoreError.unreadableJournalEntry(recoveryFolder.appending(path: file.lastPathComponent))
+            }
             // Entries are written atomically, so one that does not decode is not ours.
             guard var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
             if Self.isSameFile(entry.url, source) {

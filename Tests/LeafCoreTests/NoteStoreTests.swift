@@ -177,6 +177,26 @@ import os
         #expect(try String(contentsOf: note.url, encoding: .utf8) == "journaled")
     }
 
+    /// A journal entry that stays unreadable keeps every note where it is, so the error names the file, with its
+    /// folder, for the person to move it away.
+    @Test func aMoveStoppedByAnUnreadableEntryNamesTheFile() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "saved"
+        note = try await store.save(note)
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
+        let entry = await store.journalURL(for: note.id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: entry.path) }
+
+        do {
+            _ = try await store.archive(note)
+            Issue.record("the note moved")
+        } catch {
+            #expect(error.localizedDescription.contains(entry.path), "\(error.localizedDescription)")
+        }
+        #expect(FileManager.default.fileExists(atPath: note.url.path))
+    }
+
     /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
     /// the parked one is kept beside it — never the other way round.
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {

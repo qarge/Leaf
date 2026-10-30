@@ -279,8 +279,8 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                     }
                 }
                 .brightness(hovering && !down && paint == nil ? 0.012 : 0)
-                .animation(.easeOut(duration: 0.13), value: hovering)
-                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+                .animation(Look.Motion.hover, value: hovering)
+                .animation(Look.Motion.press, value: configuration.isPressed)
                 .onHover { pointed = $0 }
         }
 

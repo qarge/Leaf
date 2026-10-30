@@ -59,6 +59,7 @@ swift format --in-place --recursive Sources Tests App UITests Package.swift
 swift format lint --strict --recursive Sources Tests App UITests Package.swift   # the same set CI lints
 scripts/check-headers.sh                      # verifies SPDX headers (--release also fails on placeholders)
 scripts/check-translations.sh                 # every UI string has a Russian translation
+scripts/check-design.sh                       # the rules of docs/standards/ a script can check (reports only until cleanup phase 6)
 git hook list commit-msg                      # lists no-claude-attribution-msg: the owner's global commit check is on (ADR-0016)
 ```
 

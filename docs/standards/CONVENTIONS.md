@@ -15,8 +15,8 @@ changes it; the owner reviews them in phase 3.
   rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and [ARCHITECTURE.md](../ARCHITECTURE.md);
   nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
-  phase 4 turns the ones a script can check into `scripts/check-design.sh`, and four swift-format rules join when
-  phase 6 ends (CV-15.1).
+  `scripts/check-design.sh` checks the ones a script can, naming the rule in each finding, and four swift-format rules
+  join when phase 6 ends (CV-15.1).
 - **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
   phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
   A "don't" is quoted as the code stood at the inventory (`b63dfe8`); phase 6 brings it to the rule.

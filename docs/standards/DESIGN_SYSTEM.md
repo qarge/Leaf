@@ -8,9 +8,10 @@ most, and on a tie the one on the scale or that changes least; a (C) rule chosen
 covers the sentence, row or bullet it ends (in a table's first cell, its row), or the whole rule when it is in the
 rule's title. A (C) rule applies like any other until the owner changes it; the owner reviews them in phase 3.
 
-- **Where the tokens live.** `Look` and `Font.leaf…` in the app (`App/Look.swift` once `GlassControls.swift` is split,
-  [CONVENTIONS.md CV-1.5](CONVENTIONS.md#1-files)); `EditorLook` in the Editor module, which cannot see the app. Phase 4
-  adds the tokens this document names, with no visible change; phase 6 moves the views onto them.
+- **Where the tokens live.** `Look` and `Font.leaf…` in the app, in `App/Look.swift` ([CONVENTIONS.md
+  CV-1.5](CONVENTIONS.md#1-files)); `EditorLook` in the Editor module, which cannot see the app, in
+  `Sources/Editor/EditorLook.swift`. Phase 4 added every token this document names, used by no view yet; phase 6
+  moves the views onto them.
 - **The values here are the source.** A change of a value or a rule changes this document first. A literal in a view
   that this document gives a token for is a finding of `scripts/check-design.sh`. Where a row says "as now", the value
   in `Look` is the source until this document writes it out; a change to it is written out here first **(C)**.
@@ -21,9 +22,10 @@ rule's title. A (C) rule applies like any other until the owner changes it; the 
   acts (a menu's placement, a key on a card), the backlog item that applies it is marked for the owner to look at.
 - **Notes for the cleanup.** "(new)" marks a token, component or family that phase 4 or 6 adds; "(from X)" a rename of
   today's X; "becomes", "→", "had", "was", "were", "no longer", "moves to" and "as now" give today's value beside the
-  rule's; "Don't:" and "Fix:" list code as it stood at the inventory (`b63dfe8`). These notes go when phase 6 ends. Of
-  §2, only `toolbarHeight`, the colours not marked (new), the first six `Font.leaf…`, `GalleryView.toolbarMinimum` and
-  `tileSide` exist today; every other token family, `EditorLook` and `GalleryView.placeWidth` are new. How today's
+  rule's; "Don't:" and "Fix:" list code as it stood at the inventory (`b63dfe8`). These notes go when phase 6 ends.
+  Before phase 4, of §2 only `toolbarHeight`, the colours not marked (new), the first six `Font.leaf…`,
+  `GalleryView.toolbarMinimum` and `tileSide` existed; phase 4 added the rest, `EditorLook` and
+  `GalleryView.placeWidth`. How today's
   literals move onto the tokens is phase 5's, in the [cleanup plan](../audit/CLEANUP-2026-10-27.md), not a rule here.
 - **Shorthand.** In §3 a token drops `Look.` (`Radius.small` is `Look.Radius.small`) and a spacing step its group (`xs`
   is `Look.Space.xs`).
@@ -68,8 +70,8 @@ CV-10.3](CONVENTIONS.md#10-constants)).
 own modifiers; when a component lacks something a screen needs, the component gains it.
 
 **DS-1.7 Two languages.** The UI is in English and Russian. Every string has both: `scripts/check-translations.sh`
-checks the catalog; the Services strings and the Apple Events usage description (English only today) are checked by
-reading.
+checks the catalog, `scripts/check-design.sh` the Services strings and the Apple Events usage description (English
+only today).
 
 ## 2. Tokens
 

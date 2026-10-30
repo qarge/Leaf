@@ -36,6 +36,9 @@ jobs:
       - name: Every string has a Russian translation
         run: scripts/check-translations.sh
 
+      - name: Design and code rules (reports only until cleanup phase 6 ends)
+        run: scripts/check-design.sh
+
       - name: Lint
         run: swift format lint --strict --recursive Sources Tests App UITests Package.swift
 

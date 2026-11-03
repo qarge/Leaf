@@ -11,8 +11,8 @@ extension View {
             glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
         } else {
             background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                .overlay(shape.stroke(GlassFallback.highlight, lineWidth: Look.Stroke.thin))
+                .shadow(color: GlassFallback.shadow, radius: GlassFallback.shadowRadius, y: GlassFallback.shadowDrop)
         }
     }
 
@@ -53,4 +53,14 @@ struct InsetFill<S: InsettableShape>: View {
                 .shadow(.inner(color: Look.softShade, radius: 2, x: 1, y: 1.5))
                 .shadow(.inner(color: Look.softLight, radius: 1.5, x: -1, y: -1)))
     }
+}
+
+/// `glassSurface`'s own look on macOS 15, where there is no Liquid Glass: a highlight around the material and a shadow
+/// of its own, part of that surface rather than tokens (DS-2.9, DS-2.11).
+private enum GlassFallback {
+    static let highlight = Color.white.opacity(0.28)
+    static let shadow = Color.black.opacity(0.12)
+    /// The shadow's blur radius and drop, in points.
+    static let shadowRadius: CGFloat = 6
+    static let shadowDrop: CGFloat = 2
 }

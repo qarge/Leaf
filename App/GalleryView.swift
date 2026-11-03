@@ -1210,7 +1210,7 @@ private struct NotebookPickerCard: View {
             action()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18, height: 16)  // as in `ChoiceRow`
+                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18, height: 16)  // as in `MenuRow`
                 title.lineLimit(1)
                 Spacer(minLength: 8)
                 if isHere {
@@ -1298,7 +1298,7 @@ private struct PlacesMenu: View {
             Divider().padding(.horizontal, 8).padding(.vertical, 3)
             // The button stays under the field, unseen, so it is back in its place the moment the field flies off.
             ZStack {
-                ChoiceRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus", chosen: false) {
+                MenuRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus") {
                     renaming = nil
                     iconsOf = nil
                     made = nil
@@ -1333,9 +1333,9 @@ private struct PlacesMenu: View {
     private func place(_ source: GalleryModel.Source) -> some View {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
         let accessory = notebook != nil || source == .trash
-        return ChoiceRow(
-            title: source.name, systemImage: model.systemImage(for: source), chosen: source == model.source,
-            accessoryWidth: accessory ? 14 : 0, lit: accessory && accessoryHovered == source
+        return MenuRow(
+            title: source.name, systemImage: model.systemImage(for: source), isSelected: source == model.source,
+            accessory: .room(accessory ? 14 : 0), isLit: accessory && accessoryHovered == source
         ) {
             dismiss()
             model.onSourceChange(source)
@@ -1528,13 +1528,13 @@ private struct PlacesMenu: View {
     ) -> some View {
         ZStack(alignment: .leading) {
             // A space, so the unseen title is a line tall.
-            ChoiceRow(title: Text(verbatim: " "), systemImage: systemImage, chosen: chosen, accessoryWidth: 0) {}
+            MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: chosen, accessory: .room(0)) {}
                 .hidden()
             HStack(spacing: 6) {
                 InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .frame(width: 18, height: 16)  // as in `ChoiceRow`
+                    .frame(width: 18, height: 16)  // as in `MenuRow`
                 TextField("Notebook name", text: text)
                     .textFieldStyle(.plain)
                     .font(.leafBody)

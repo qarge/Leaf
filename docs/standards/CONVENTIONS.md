@@ -542,7 +542,7 @@ its own state, takes parameters, or is used in more than one place; a computed `
 when it branches) for a one-off piece without parameters. No `func … -> some View` for such a piece. A `View` extension
 follows CV-11.2, and a protocol's own requirement (`makeBody`, `body(content:)`) is not a piece.
 
-- Do: `ChoiceRow`, `KeyCombo`; `private var header: some View`.
+- Do: `MenuRow`, `KeyCombo`; `private var header: some View`.
 - Don't: `ActionMenu.row(_:unfolded:indented:action:)`, `ColorLabelRow.button(_:chosen:content:action:)`,
   `DropdownLabel.label(named:)`.
 

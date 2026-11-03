@@ -36,9 +36,9 @@ struct ChoiceMenu<Value: Hashable>: View {
             }
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
-                ChoiceRow(
+                MenuRow(
                     title: Text(choice.label), systemImage: choice.systemImage, tint: choice.tint,
-                    chosen: choice.value == selection
+                    isSelected: choice.value == selection
                 ) {
                     selection = choice.value
                     dismiss()
@@ -52,49 +52,150 @@ struct ChoiceMenu<Value: Hashable>: View {
     }
 }
 
-/// One row of a menu of choices: an icon, the name, and a check at the right when it is the chosen one.
-struct ChoiceRow: View {
+/// A menu's glass panel (DS-3.4): its rows `xxs` apart under an optional header, inset by `Inset.menu`, at least
+/// `menuMinWidth` wide.
+struct MenuPanel<Content: View>: View {
+    /// A small header; none for a menu that drops from a button already naming it.
+    var title: Text?
+    /// At least as wide as the button it drops from.
+    var minWidth = Look.menuMinWidth
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.xxs) {
+            if let title {
+                title
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.faint)
+                    .padding(.horizontal, Look.Space.l)
+                    .padding(.top, Look.Space.s)
+                    .padding(.bottom, Look.Space.xs)
+            }
+            content
+        }
+        .padding(Look.Inset.menu)
+        .frame(minWidth: minWidth)
+        .fixedSize()
+        .pointerStyle(.default)
+        .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
+        .shadow(color: Look.Shadow.menu.color, radius: Look.Shadow.menu.radius, y: Look.Shadow.menu.y)
+    }
+}
+
+/// One row of a menu (DS-3.4): an icon, the title with an optional detail under it, and at the right end a check, a
+/// chevron or room for a button laid over the row. A destructive row is red; one that cannot act is dimmed and does
+/// nothing. A grey highlight shows under the pointer and deepens while pressed.
+struct MenuRow: View {
+    /// What the row shows at its right end.
+    enum Accessory {
+        /// Nothing.
+        case none
+        /// A choice's check, shown while the row is selected; its room is kept otherwise, so the titles line up.
+        case check
+        /// A mode's check, shown while it is on; VoiceOver hears On or Off.
+        case mode(isOn: Bool)
+        /// A chevron for the choices that unfold under the row, pointing down while they show.
+        case unfolds(isUnfolded: Bool)
+        /// Room for a button laid over the row's end, such as a notebook's pencil, in place of the check: the
+        /// selected row's icon takes the accent instead.
+        case room(CGFloat)
+    }
+
     let title: Text
-    let systemImage: String
+    /// Nil keeps the icon's room empty: a choice unfolded under its item.
+    var systemImage: String?
+    /// A line of small print under the title, such as the day a self-deleting note goes.
+    var detail: Text?
+    /// A colour of its own for the icon, such as a label's; otherwise the accent when selected, muted when not.
     var tint: Color?
-    let chosen: Bool
-    /// In place of the check, room at the right end for a button laid over the row, such as a notebook's pencil, or
-    /// 0 for neither: a menu whose icons light up for the chosen row needs no check.
-    var accessoryWidth: CGFloat?
-    /// Lit while the pointer is on that button, so the row stays highlighted around it.
-    var lit = false
+    var isSelected = false
+    var isDestructive = false
+    var isDisabled = false
+    var accessory = Accessory.check
+    /// Lit while the pointer is on the button laid over the row, so the row stays highlighted around it.
+    var isLit = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(
-                        tint.map { AnyShapeStyle($0) }
-                            ?? (chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    )
+            HStack(spacing: Look.Space.l) {
+                icon
                     // Lower than the text's line, so the text alone sets the row's height: a light bulb or a hammer
-                    // is up to 19 points tall, and its row grew past the others (the owner's report of 2026-10-12).
-                    .frame(width: 18, height: 16)
-                title.font(.leafBody).lineLimit(1)
-                Spacer(minLength: 12)
-                if let accessoryWidth {
-                    Color.clear.frame(width: accessoryWidth, height: 1)
-                } else {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Look.accent)
-                        .opacity(chosen ? 1 : 0)
+                    // is up to 19 points tall, and its row grew past the others (the owner's report, 2026-10-12).
+                    .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)
+                VStack(alignment: .leading, spacing: Look.Space.xxs) {
+                    title
+                        .font(.leafBody)
+                        .foregroundStyle(isDestructive ? Look.danger : Color.primary)
+                        .lineLimit(1)
+                    if let detail { detail.font(.leafCaption).foregroundStyle(Look.muted) }
                 }
+                Spacer(minLength: 0)
+                trailing
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(Look.Inset.menuRow)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false, lit: lit))
+        .buttonStyle(
+            SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), raised: false, lit: isLit)
+        )
+        .disabled(isDisabled)
+        .opacity(isDisabled ? Look.disabled : 1)
         .accessibilityLabel(title)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityValue(spokenValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if let systemImage {
+            Image(systemName: systemImage)
+                .font(.leafIcon)
+                .foregroundStyle(tint ?? (isDestructive ? Look.danger : isSelected ? Look.accent : Look.muted))
+        } else {
+            Color.clear
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch accessory {
+        case .none:
+            EmptyView()
+        case .check:
+            check.opacity(isSelected ? 1 : 0)
+        case .mode(let isOn):
+            check.opacity(isOn ? 1 : 0)
+        case .unfolds(let isUnfolded):
+            // Redrawn in ink, never turned: icons do not move (DS-2.16).
+            InkSymbol(isUnfolded ? "chevron.down" : "chevron.right").font(.leafMark).foregroundStyle(Look.muted)
+        case .room(let width):
+            Color.clear.frame(width: width, height: 1)
+        }
+    }
+
+    private var check: some View {
+        Image(systemName: "checkmark").font(.leafMark).foregroundStyle(Look.accent)
+    }
+
+    /// On or Off for a mode; for a row with choices, whether they show, as its chevron does; then the small print.
+    private var spokenValue: Text {
+        switch accessory {
+        case .mode(let isOn):
+            return Text(isOn ? "On" : "Off")
+        case .unfolds(let isUnfolded):
+            let state = Text(isUnfolded ? "Expanded" : "Collapsed")
+            return detail.map { state + Text(verbatim: ", ") + $0 } ?? state
+        default:
+            return detail ?? Text(verbatim: "")
+        }
+    }
+}
+
+/// A line between groups of a menu's rows: `m` from the sides, `xs` above and below (DS-3.4).
+struct MenuSeparator: View {
+    var body: some View {
+        Divider().padding(.horizontal, Look.Space.m).padding(.vertical, Look.Space.xs)
     }
 }
 
@@ -177,7 +278,7 @@ struct ActionMenu: View {
                     Image(systemName: item.systemImage)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(Look.muted))
-                        .frame(width: 18, height: 16)  // as in `ChoiceRow`: the pin is taller than the text
+                        .frame(width: 18, height: 16)  // as in `MenuRow`: the pin is taller than the text
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)

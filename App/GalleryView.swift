@@ -6,7 +6,7 @@ import SwiftUI
 
 struct GalleryView: View {
     @Bindable var model: GalleryModel
-    @FocusState private var focused: Bool
+    @FocusState private var isFocused: Bool
     /// The menus that drop from the strip's buttons.
     private enum MenuKind {
         case sort
@@ -15,13 +15,13 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: MenuKind?
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var isArchiveEnabled = true
     /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
     /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
     /// every point of a resize made the whole gallery draw itself again each time.
     @State private var itemMenu: ItemMenu?
     /// Whether deleting a notebook keeps its notes, in All Notes; the card's first choice.
-    @State private var keepNotebookNotes = true
+    @State private var keepsNotebookNotes = true
 
     private struct ItemMenu {
         /// The note or stack it is for, outlined while it is open.
@@ -110,16 +110,16 @@ struct GalleryView: View {
         .background(AnchorView(anchor: anchor))
         .focusable()
         .focusEffectDisabled()
-        .focused($focused)
+        .focused($isFocused)
         // On the next pass: asked at once, AppKit hands the keyboard to the first key view instead (CV-11.6).
-        .onAppear { DispatchQueue.main.async { focused = true } }
-        .onChange(of: model.focusRequest) { focused = true }
+        .onAppear { DispatchQueue.main.async { isFocused = true } }
+        .onChange(of: model.focusRequest) { isFocused = true }
         // Menus and cards close as the sheet hides, and as another screen takes the gallery's place: the gallery
         // comes back without what floated on it, which could act on notes that have changed since.
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in closeOverlays() }
         .onKeyPress(keys: [.delete], phases: .down) { press in
             // Only a selection that shows: an unseen one would send the note opened last to the trash.
-            guard !isCardOpen, !isMenuOpen, model.selectionShown, press.modifiers.contains(.command) else {
+            guard !isCardOpen, !isMenuOpen, model.isSelectionShown, press.modifiers.contains(.command) else {
                 return .ignored
             }
             if let stack = model.selectedStack {
@@ -389,10 +389,10 @@ struct GalleryView: View {
                     PlacesMenu(model: model, minWidth: anchor.width) {
                         openMenu = nil
                     } onDone: {
-                        focused = true
+                        isFocused = true
                     } onDelete: { notebook in
                         openMenu = nil
-                        keepNotebookNotes = true
+                        keepsNotebookNotes = true
                         model.confirmation = .deleteNotebook(notebook)
                     }
                 case .filter:
@@ -444,7 +444,7 @@ struct GalleryView: View {
             case .deleteNotebook(let notebook):
                 (
                     Text("Delete the notebook “\(notebook.lastPathComponent)”?"), nil,
-                    { model.onDeleteNotebook(notebook, keepNotebookNotes) }
+                    { model.onDeleteNotebook(notebook, keepsNotebookNotes) }
                 )
             }
         return OverlayCard(
@@ -454,9 +454,9 @@ struct GalleryView: View {
         ) {
             if case .deleteNotebook = confirmation {
                 VStack(alignment: .leading, spacing: Look.Space.xxs) {
-                    notebookChoice(keep: true, title: "Only the notebook", detail: "Its notes move to All Notes.")
+                    notebookChoice(keepsNotes: true, title: "Only the notebook", detail: "Its notes move to All Notes.")
                     notebookChoice(
-                        keep: false, title: "The notebook and its notes",
+                        keepsNotes: false, title: "The notebook and its notes",
                         detail: "They go to the trash together, and can be put back.")
                 }
             }
@@ -477,11 +477,11 @@ struct GalleryView: View {
     private func dismissConfirmation() { model.confirmation = nil }
 
     /// One of the two answers when a notebook is deleted, with a round check.
-    private func notebookChoice(keep: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
-        RoundCheck(title: Text(title), detail: Text(detail), state: keepNotebookNotes == keep ? .all : .none) {
-            keepNotebookNotes = keep
+    private func notebookChoice(keepsNotes: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        RoundCheck(title: Text(title), detail: Text(detail), state: keepsNotebookNotes == keepsNotes ? .all : .none) {
+            keepsNotebookNotes = keepsNotes
         }
-        .accessibilityIdentifier(keep ? "keepNotesChoice" : "trashNotesChoice")
+        .accessibilityIdentifier(keepsNotes ? "keepNotesChoice" : "trashNotesChoice")
     }
 
     @ViewBuilder
@@ -541,7 +541,7 @@ struct GalleryView: View {
     /// kept: however the menu closes, the outline goes with it (the owner's report of 2026-10-12, when a right-click
     /// set the selection's outline and nothing took it away).
     private func outline(_ url: URL) -> LinearGradient? {
-        let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.selectionShown)
+        let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.isSelectionShown)
         return outlined ? Look.brand : nil
     }
 
@@ -553,7 +553,7 @@ struct GalleryView: View {
         let labels = model.source != .trash && model.source != .archive
         return GalleryItem(
             url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
-            selected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
+            isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
             value: spokenValue(of: note)
         ) { windowPoint in
             openItemMenu(
@@ -591,7 +591,7 @@ struct GalleryView: View {
         let actions = actions(for: stack)
         return GalleryItem(
             url: stack.id, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
-            selected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
+            isSelected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
             value: Text("\(stack.notes.count) notes")
         ) { windowPoint in
             openItemMenu(at: windowPoint, for: stack.id, actions: actions)
@@ -637,7 +637,7 @@ struct GalleryView: View {
         switch model.source {
         case .notes, .notebook:
             let archive: [ActionMenu.Item] =
-                archiveEnabled
+                isArchiveEnabled
                 ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
             // An encrypted note never goes to its own window: only the sheet, which locks it as it hides.
             let sticky: [ActionMenu.Item] =
@@ -735,7 +735,7 @@ private struct GalleryItem: ViewModifier {
     /// The tile's or the row's corners, for the press.
     let cornerRadius: CGFloat
     /// Outlined: VoiceOver hears it as selected.
-    let selected: Bool
+    let isSelected: Bool
     let identifier: String
     let label: Text
     let value: Text
@@ -752,7 +752,7 @@ private struct GalleryItem: ViewModifier {
         .id(url)
         .overlay { SecondaryClick(anchor: catcher, action: onMenu) }
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(label)
         .accessibilityValue(value)
@@ -885,7 +885,7 @@ private struct NotebookPickerCard: View {
     var body: some View {
         let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
         OverlayCard(
-            panel: Text("Move to Notebook"), systemImage: "folder.fill", colors: Look.Tile.notebook, onCancel: close
+            panel: Text("Move to Notebook"), systemImage: "folder.fill", colors: Look.Tile.notebook, onCancel: dismiss
         ) {
             VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 destination(
@@ -912,13 +912,13 @@ private struct NotebookPickerCard: View {
                     .accessibilityIdentifier("createNotebookButton")
             }
         }
-        .onExitCommand(perform: close)
+        .onExitCommand(perform: dismiss)
     }
 
     /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
     private func destination(_ title: Text, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         MenuRow(title: title, systemImage: icon, isSelected: isSelected) {
-            close()
+            dismiss()
             action()
         }
         .disabled(isSelected)
@@ -928,11 +928,11 @@ private struct NotebookPickerCard: View {
     private func create() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        close()
+        dismiss()
         model.createNotebook(named: trimmed, moving: note)
     }
 
-    private func close() { model.notebookPicker = nil }
+    private func dismiss() { model.notebookPicker = nil }
 }
 
 /// The places the gallery shows, dropping from its button: All Notes, the notebooks, the archive and the trash, then
@@ -952,15 +952,15 @@ private struct PlacesMenu: View {
     /// The notebook whose icons are under its rename field: they unfold once the field is there.
     @State private var iconsOf: URL?
     @State private var name = ""
-    @FocusState private var naming: Bool
+    @FocusState private var isNaming: Bool
     /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
     @State private var width: CGFloat = 0
     /// The place whose button (a notebook's pencil, the trash's) is under the pointer: its row stays lit around it.
     @State private var accessoryHovered: GalleryModel.Source?
     /// Restore and Empty unfolded under the trash's row by its button.
-    @State private var trashActionsShown = false
+    @State private var showsTrashActions = false
     /// While New Notebook… is a field, and what is typed there.
-    @State private var namingNew = false
+    @State private var isNamingNew = false
     @State private var newName = ""
     /// The notebooks there were as a new one was named, while it is being made: one that appears meanwhile stays out
     /// of the list until the field can fly to it, so it never shows twice.
@@ -968,9 +968,9 @@ private struct PlacesMenu: View {
     /// The notebook just made, which takes the field's place in the flight.
     @State private var made: URL?
     @Namespace private var rows
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var isArchiveEnabled = true
 
-    private var editing: Bool { renaming != nil || namingNew }
+    private var isEditing: Bool { renaming != nil || isNamingNew }
     /// Between a name field's icon and the field, in points.
     private static let fieldGap = Look.Space.s
     private static let flying: AnyHashable = "new"
@@ -986,7 +986,7 @@ private struct PlacesMenu: View {
     private static let fieldFade = AnyTransition.opacity.animation(fade)
 
     var body: some View {
-        MenuPanel(minWidth: editing ? max(minWidth, width) : minWidth) {
+        MenuPanel(minWidth: isEditing ? max(minWidth, width) : minWidth) {
             place(.notes)
             ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
                 notebookRow(notebook)
@@ -994,10 +994,10 @@ private struct PlacesMenu: View {
                     .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
                     .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
-            if archiveEnabled { place(.archive) }
+            if isArchiveEnabled { place(.archive) }
             VStack(spacing: 4) {
                 place(.trash)
-                if trashActionsShown { trashActions.transition(Self.unfolding) }
+                if showsTrashActions { trashActions.transition(Self.unfolding) }
             }
             // In the same stack as the rows, so the line is as wide as the widest of them.
             MenuSeparator()
@@ -1008,14 +1008,14 @@ private struct PlacesMenu: View {
                     iconsOf = nil
                     made = nil
                     newName = ""
-                    withAnimation(Self.fade) { namingNew = true }
-                    DispatchQueue.main.async { naming = true }  // once the field is there
+                    withAnimation(Self.fade) { isNamingNew = true }
+                    DispatchQueue.main.async { isNaming = true }  // once the field is there
                 }
-                .opacity(namingNew ? 0 : 1)
-                .allowsHitTesting(!namingNew)
-                .accessibilityHidden(namingNew)
+                .opacity(isNamingNew ? 0 : 1)
+                .allowsHitTesting(!isNamingNew)
+                .accessibilityHidden(isNamingNew)
                 .accessibilityIdentifier("noteMenuItem")
-                if namingNew {
+                if isNamingNew {
                     newRow
                         .matchedGeometryEffect(id: Self.flying, in: rows)
                         .transition(Self.fieldFade)
@@ -1025,7 +1025,7 @@ private struct PlacesMenu: View {
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
-            if !editing { width = $0 }
+            if !isEditing { width = $0 }
         }
     }
 
@@ -1056,14 +1056,14 @@ private struct PlacesMenu: View {
                     isBordered: false
                 ) {
                     name = notebook.lastPathComponent
-                    namingNew = false
+                    isNamingNew = false
                     // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
                     // unfold under it. Faded into each other, the row and the field left a blank for a moment.
                     renaming = notebook
                     if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
                     accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async {  // once the field is there
-                        naming = true
+                        isNaming = true
                         withAnimation(Look.Motion.unfold) { iconsOf = notebook }
                     }
                 }
@@ -1075,11 +1075,11 @@ private struct PlacesMenu: View {
                 // show as its value (DS-3.26).
                 SoftIconButton(
                     systemImage: "ellipsis", label: "Trash Actions", size: Look.IconButtonSize.small, isBordered: false,
-                    staysPressed: trashActionsShown
+                    staysPressed: showsTrashActions
                 ) {
-                    withAnimation(Look.Motion.unfold) { trashActionsShown.toggle() }
+                    withAnimation(Look.Motion.unfold) { showsTrashActions.toggle() }
                 }
-                .accessibilityValue(Text(trashActionsShown ? "Expanded" : "Collapsed"))
+                .accessibilityValue(Text(showsTrashActions ? "Expanded" : "Collapsed"))
                 .padding(.trailing, 4)
                 .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("trashActionsButton")
@@ -1130,7 +1130,7 @@ private struct PlacesMenu: View {
         HStack(spacing: 6) {
             nameField(
                 text: $name, systemImage: model.systemImage(for: .notebook(notebook)),
-                chosen: model.source == .notebook(notebook), identifier: "notebookRenameField"
+                isSelected: model.source == .notebook(notebook), identifier: "notebookRenameField"
             ) {
                 rename(notebook)
             } cancel: {
@@ -1178,7 +1178,7 @@ private struct PlacesMenu: View {
 
     /// New Notebook… as a field: Return makes the notebook, Esc or an empty name turns the field back into the button.
     private var newRow: some View {
-        nameField(text: $newName, systemImage: "folder.badge.plus", chosen: false, identifier: "newNotebookField") {
+        nameField(text: $newName, systemImage: "folder.badge.plus", isSelected: false, identifier: "newNotebookField") {
             let trimmed = newName.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return endNewNotebook() }
             guard listedBefore == nil else { return }  // already being made
@@ -1189,7 +1189,7 @@ private struct PlacesMenu: View {
                 if listedBefore != nil {
                     withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
                         listedBefore = nil
-                        namingNew = false
+                        isNamingNew = false
                         made = notebook
                     } completion: {
                         withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
@@ -1204,25 +1204,26 @@ private struct PlacesMenu: View {
     }
 
     private func endNewNotebook() {
-        withAnimation(Self.fade) { namingNew = false }
+        withAnimation(Self.fade) { isNamingNew = false }
         onDone()
     }
 
     /// The row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
     /// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
     private func nameField(
-        text: Binding<String>, systemImage: String, chosen: Bool, identifier: String,
+        text: Binding<String>, systemImage: String, isSelected: Bool, identifier: String,
         submit: @escaping () -> Void, cancel: @escaping () -> Void
     ) -> some View {
         ZStack(alignment: .leading) {
             // A space, so the unseen title is a line tall.
-            MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: chosen, accessory: .room(0)) {}
-                .hidden()
-                .accessibilityHidden(true)
+            MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: isSelected, accessory: .room(0)) {
+            }
+            .hidden()
+            .accessibilityHidden(true)
             HStack(spacing: Self.fieldGap) {
                 InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
                     .font(.leafIcon)
-                    .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
                     .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
                     .accessibilityHidden(true)
                 // The field's room, laid over below: 100 points at least, which the narrowest menu has.
@@ -1234,7 +1235,7 @@ private struct PlacesMenu: View {
             // As tall as the unseen row under it, so the menu never moves as the field comes and goes.
             SoftField(title: "Notebook name", kind: .inRow) {
                 TextField("Notebook name", text: text)
-                    .focused($naming)
+                    .focused($isNaming)
                     .onSubmit(submit)
                     .onExitCommand(perform: cancel)
                     .accessibilityIdentifier(identifier)
@@ -1281,12 +1282,12 @@ private struct GallerySearchField: View {
     @Bindable var model: GalleryModel
     /// 240 in the strip; the whole width in the row under it.
     var maxWidth: CGFloat = 240
-    @FocusState private var focused: Bool
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         SoftField(title: "Search the gallery", systemImage: "magnifyingglass") {
             TextField("Search the gallery", text: $model.query)
-                .focused($focused)
+                .focused($isFocused)
                 .onSubmit { model.openSelection() }
                 .onKeyPress(.upArrow) {
                     model.moveSelection(by: -1)
@@ -1304,8 +1305,8 @@ private struct GallerySearchField: View {
             }
         }
         .frame(maxWidth: maxWidth)
-        .onAppear { DispatchQueue.main.async { focused = true } }  // once the field is there (CV-11.6)
-        .onChange(of: model.searchFocusRequest) { focused = true }
+        .onAppear { DispatchQueue.main.async { isFocused = true } }  // once the field is there (CV-11.6)
+        .onChange(of: model.searchFocusRequest) { isFocused = true }
         .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown
     }
 }

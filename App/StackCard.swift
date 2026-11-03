@@ -16,7 +16,7 @@ struct StackCard: View {
         OverlayCard(
             kind: .panel, systemImage: "folder.fill", colors: Look.Tile.notebook,
             title: Text(verbatim: stack.stack.name),
-            onCancel: close
+            onCancel: dismiss
         ) {
             VStack(alignment: .leading, spacing: 1) {
                 RoundCheck(
@@ -40,7 +40,7 @@ struct StackCard: View {
                 Spacer()
                 SoftSegments(
                     selection: Binding(
-                        get: { choice.intoNotebook }, set: { model.stackChoice?.intoNotebook = $0 }),
+                        get: { choice.returnsToNotebook }, set: { model.stackChoice?.returnsToNotebook = $0 }),
                     segments: [
                         .init(value: true, systemImage: "folder", label: "Its notebook"),
                         .init(value: false, systemImage: "tray.full", label: "All Notes"),
@@ -53,13 +53,13 @@ struct StackCard: View {
             }
             .disabled(chosen.isEmpty)
             SoftTextButton(title: "Restore \(chosen.count) Notes", isProminent: true) {
-                close()
-                model.onRestoreNotes(chosen, choice.intoNotebook)
+                dismiss()
+                model.onRestoreNotes(chosen, choice.returnsToNotebook)
             }
             .disabled(chosen.isEmpty)
             .accessibilityIdentifier("restoreChosenButton")
         }
-        .onExitCommand(perform: close)
+        .onExitCommand(perform: dismiss)
         .accessibilityIdentifier("stackCard")
     }
 
@@ -79,5 +79,5 @@ struct StackCard: View {
         }
     }
 
-    private func close() { model.stackChoice = nil }
+    private func dismiss() { model.stackChoice = nil }
 }

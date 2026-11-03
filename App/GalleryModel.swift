@@ -50,7 +50,7 @@ final class GalleryModel {
         let stack: Stack
         var chosen: Set<URL>
         /// Back into the notebook they came from, or into All Notes.
-        var intoNotebook = true
+        var returnsToNotebook = true
     }
 
     var notes: [NoteSummary] = [] {
@@ -116,7 +116,7 @@ final class GalleryModel {
     /// Whether the selection shows its outline: only once it was chosen with the arrows. The note merely opened last
     /// has none (the owner's request of 2026-10-06), and a right-click outlines its note only while its menu is open
     /// (`GalleryView.outline`).
-    var selectionShown = false
+    var isSelectionShown = false
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
     {
@@ -133,7 +133,7 @@ final class GalleryModel {
     /// Bumped each time the gallery is shown, so the view takes keyboard focus again; the outline waits for a new
     /// choice.
     var focusRequest = 0 {
-        didSet { selectionShown = false }
+        didSet { isSelectionShown = false }
     }
 
     @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
@@ -208,15 +208,15 @@ final class GalleryModel {
         let previous = selection
         let wanted = preferred ?? selection
         selection = items.contains { $0 == wanted } ? wanted : items.first
-        if selection != previous { selectionShown = false }
+        if selection != previous { isSelectionShown = false }
     }
 
     /// The first press only shows where the selection is; the next ones move it.
     func moveSelection(by step: Int) {
         let items = selectable
         guard !items.isEmpty else { return }
-        guard selectionShown else {
-            selectionShown = true
+        guard isSelectionShown else {
+            isSelectionShown = true
             return
         }
         let index = items.firstIndex { $0 == selection } ?? 0

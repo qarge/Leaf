@@ -108,7 +108,8 @@ struct GalleryView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .onAppear { focused = true }
+        // On the next pass: asked at once, AppKit hands the keyboard to the first key view instead (CV-11.6).
+        .onAppear { DispatchQueue.main.async { focused = true } }
         .onChange(of: model.focusRequest) {
             focused = true
             closeMenu()  // a menu left open before the sheet moved on does not come back with it
@@ -1278,7 +1279,7 @@ private struct GallerySearchField: View {
             }
         }
         .frame(maxWidth: maxWidth)
-        .onAppear { focused = true }
+        .onAppear { DispatchQueue.main.async { focused = true } }  // once the field is there (CV-11.6)
         .onChange(of: model.searchFocusRequest) { focused = true }
         .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown
     }

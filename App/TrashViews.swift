@@ -123,7 +123,7 @@ struct StackCard: View {
                     }
                     .disabled(chosen.isEmpty)
                     Spacer()
-                    SoftTextButton(title: "Restore \(chosen.count) Notes", prominent: true) {
+                    SoftTextButton(title: "Restore \(chosen.count) Notes", isProminent: true) {
                         close()
                         model.onRestoreNotes(chosen, choice.intoNotebook)
                     }

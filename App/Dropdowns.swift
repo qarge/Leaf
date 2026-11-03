@@ -36,7 +36,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(current?.label ?? ""))
         .onChange(of: isOpen) { _, open in
-            if open { events.start(escape: true, decide) } else { events.stop() }
+            if open { events.start(handlesEscape: true, decide) } else { events.stop() }
         }
         .onDisappear {
             events.stop()

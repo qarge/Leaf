@@ -10,20 +10,20 @@ struct TextArea: View {
     let label: LocalizedStringKey
     var height: CGFloat = 76
     @State private var clicks = MenuEvents()
-    @FocusState private var editing: Bool
+    @FocusState private var isEditing: Bool
 
     var body: some View {
         TextEditor(text: $text)
             .font(.leafCallout.monospaced())
             .scrollContentBackground(.hidden)
-            .focused($editing)
+            .focused($isEditing)
             .padding(.horizontal, Look.Space.m)
             .padding(.vertical, Look.Space.s)
             .frame(height: height)
             .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.small))
             .accessibilityLabel(Text(label))
             .onExitCommand { release() }
-            .onChange(of: editing) { _, isEditing in isEditing ? clicks.start(decide) : clicks.stop() }
+            .onChange(of: isEditing) { _, isNowEditing in isNowEditing ? clicks.start(decide) : clicks.stop() }
             .onDisappear { clicks.stop() }
     }
 
@@ -34,7 +34,7 @@ struct TextArea: View {
 
     private func release() {
         let window = editorView()?.window
-        editing = false
+        isEditing = false
         window?.makeFirstResponder(nil)
     }
 

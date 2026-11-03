@@ -33,7 +33,7 @@ struct WelcomeView: View {
                     Spacer()
                     if step != .ready {
                         Button("Skip", action: onStart)
-                            .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))
+                            .buttonStyle(SoftButtonStyle(shape: Capsule(), isRaised: false))
                             .font(.leafCallout.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.9))
                             .padding(.horizontal, 10)
@@ -209,10 +209,10 @@ struct WelcomeView: View {
             .accessibilityHidden(true)
             Spacer()
             if step == .ready {
-                SoftTextButton(title: "Start writing", prominent: true, action: onStart)
+                SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
                     .accessibilityIdentifier("startWritingButton")
             } else {
-                SoftTextButton(title: "Next", prominent: true) { go(1) }
+                SoftTextButton(title: "Next", isProminent: true) { go(1) }
                     .accessibilityIdentifier("welcomeNext")
             }
         }

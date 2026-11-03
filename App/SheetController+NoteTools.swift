@@ -109,7 +109,7 @@ extension SheetController {
         moreMenu = view
         moreMenuAnchor.view = view
         toolbarModel.isMoreOpen = true
-        moreMenuEvents.start(escape: true) { [weak self] event in
+        moreMenuEvents.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
             return MenuEvents.decide(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
                 self.closeMoreMenu()
@@ -178,19 +178,20 @@ extension SheetController {
                 Task { await self.setSelfDelete(of: url, after: days) }
             },
             .init(
-                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", separated: true,
-                checked: editor.showsMarkdownSource
+                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", startsGroup: true,
+                isChecked: editor.showsMarkdownSource
             ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
             // Settings, like View → Focus Mode: Settings show them too, and they last.
-            .init(title: "Focus Mode", systemImage: "scope", checked: focus) {
+            .init(title: "Focus Mode", systemImage: "scope", isChecked: focus) {
                 Preferences.store.set(!focus, forKey: Preferences.focusMode)
             },
             .init(
-                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward", checked: typewriter
+                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward",
+                isChecked: typewriter
             ) {
                 Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
             },
-            .init(title: "Delete", systemImage: "trash", destructive: true, separated: true) { [weak self] in
+            .init(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) { [weak self] in
                 Task { await self?.trashNote() }
             },
         ]

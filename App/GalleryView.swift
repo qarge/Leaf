@@ -749,7 +749,7 @@ struct GalleryView: View {
                     SoftTextButton(title: "Cancel") { model.confirmation = nil }
                         .keyboardShortcut(.cancelAction)
                     SoftTextButton(
-                        title: restoring ? "Restore All" : "Delete", prominent: restoring,
+                        title: restoring ? "Restore All" : "Delete", isProminent: restoring,
                         role: restoring ? nil : .destructive
                     ) {
                         model.confirmation = nil
@@ -892,7 +892,7 @@ struct GalleryView: View {
         [
             .init(title: "Restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
             .init(title: "Restore Some…", systemImage: "checklist") { model.openStack(stack) },
-            .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
+            .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
                 model.confirmation = .deleteStack(stack.stack)
             },
         ]
@@ -905,7 +905,7 @@ struct GalleryView: View {
             model.openSelection()
         }
         let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
-        let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", destructive: true, separated: true) {
+        let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) {
             model.onTrash(note)
         }
         switch model.source {
@@ -937,7 +937,7 @@ struct GalleryView: View {
                 .init(title: "Restore", systemImage: "arrow.uturn.backward") {
                     model.onRestoreNotes([note], true)
                 },
-                .init(title: "Delete Forever…", systemImage: "xmark.bin", destructive: true, separated: true) {
+                .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
                     model.confirmation = .deleteForever([note])
                 },
             ]
@@ -1189,7 +1189,7 @@ private struct NotebookPickerCard: View {
                         .softInset(in: Capsule())
                         .accessibilityLabel(Text("New notebook"))
                         .accessibilityIdentifier("notebookNameField")
-                    SoftTextButton(title: "Create and Move", prominent: true, action: create)
+                    SoftTextButton(title: "Create and Move", isProminent: true, action: create)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("createNotebookButton")
                 }
@@ -1221,7 +1221,7 @@ private struct NotebookPickerCard: View {
             .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
         .disabled(isHere)
         .accessibilityIdentifier("notebookDestination")
     }
@@ -1348,7 +1348,7 @@ private struct PlacesMenu: View {
             if let notebook {
                 SoftIconButton(
                     systemImage: "square.and.pencil", label: "Edit Notebook", size: Look.IconButtonSize.small,
-                    bordered: false
+                    isBordered: false
                 ) {
                     name = notebook.lastPathComponent
                     namingNew = false
@@ -1369,7 +1369,7 @@ private struct PlacesMenu: View {
                 // Pressed in while Restore and Empty show under the row.
                 SoftIconButton(
                     systemImage: "ellipsis", label: "Restore or Empty the Trash", size: Look.IconButtonSize.small,
-                    bordered: false,
+                    isBordered: false,
                     staysPressed: trashActionsShown
                 ) {
                     withAnimation(Self.unfold) { trashActionsShown.toggle() }
@@ -1440,7 +1440,7 @@ private struct PlacesMenu: View {
                     .frame(width: Look.IconButtonSize.small, height: Look.IconButtonSize.small)  // the pencil's size
                     .contentShape(Circle())
             }
-            .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
             .pointerStyle(.default)
             .help(Text("Delete Notebook…"))
             .accessibilityLabel(Text("Delete Notebook…"))
@@ -1472,7 +1472,7 @@ private struct PlacesMenu: View {
                         .frame(width: 26, height: 26)
                         .contentShape(Circle())
                 }
-                .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false, staysPressed: choice.symbol == current))
+                .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false, staysPressed: choice.symbol == current))
                 .pointerStyle(.default)
                 .help(Text(choice.label))
                 .accessibilityLabel(Text(choice.label))
@@ -1633,7 +1633,7 @@ private struct GallerySearchField: View {
                 .onExitCommand { model.toggleSearch() }
                 .accessibilityLabel(Text("Search the gallery"))
                 .accessibilityIdentifier("gallerySearchField")
-            SoftIconButton(systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false) {
+            SoftIconButton(systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false) {
                 model.toggleSearch()
             }
         }

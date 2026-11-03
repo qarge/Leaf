@@ -11,14 +11,15 @@ struct NumberField: View {
     let label: LocalizedStringKey
     @State private var text = ""
     @State private var clicks = MenuEvents()
-    @FocusState private var editing: Bool
+    @FocusState private var isEditing: Bool
 
     /// The number's width between the buttons, in points.
     private static let fieldWidth: CGFloat = 40
 
     var body: some View {
         HStack(spacing: Look.Space.xxs) {
-            SoftIconButton(systemImage: "minus", label: "Smaller", size: Look.IconButtonSize.medium, bordered: false) {
+            SoftIconButton(systemImage: "minus", label: "Smaller", size: Look.IconButtonSize.medium, isBordered: false)
+            {
                 step(-1)
             }
             TextField(label, text: $text)
@@ -26,20 +27,20 @@ struct NumberField: View {
                 .multilineTextAlignment(.center)
                 .monospacedDigit()
                 .frame(width: Self.fieldWidth)
-                .focused($editing)
+                .focused($isEditing)
                 .onSubmit { releaseKeyboard() }
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("fontSizeField")
-            SoftIconButton(systemImage: "plus", label: "Larger", size: Look.IconButtonSize.medium, bordered: false) {
+            SoftIconButton(systemImage: "plus", label: "Larger", size: Look.IconButtonSize.medium, isBordered: false) {
                 step(1)
             }
         }
         .padding(Look.Space.xxs)
         .softInset(in: Capsule())
         .onAppear { text = format(value) }
-        .onChange(of: value) { _, new in if !editing { text = format(new) } }
-        .onChange(of: editing) { _, isEditing in
-            if isEditing {
+        .onChange(of: value) { _, new in if !isEditing { text = format(new) } }
+        .onChange(of: isEditing) { _, isNowEditing in
+            if isNowEditing {
                 clicks.start(decide)
             } else {
                 commit()
@@ -54,7 +55,7 @@ struct NumberField: View {
     private func releaseKeyboard() {
         let window = fieldEditor()?.window
         commit()
-        editing = false
+        isEditing = false
         window?.makeFirstResponder(nil)
     }
 

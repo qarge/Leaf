@@ -226,7 +226,7 @@ struct BackupList: View {
             }
             Spacer(minLength: 8)
             SoftIconButton(
-                systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium, bordered: false
+                systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium, isBordered: false
             ) {
                 model.onReveal(backup.url)
             }
@@ -250,7 +250,7 @@ struct BackupList: View {
             HStack {
                 Spacer()
                 SoftTextButton(title: "Cancel") { model.confirming = nil }
-                SoftTextButton(title: "Restore", prominent: true) { model.restore(backup) }
+                SoftTextButton(title: "Restore", isProminent: true) { model.restore(backup) }
                     .accessibilityIdentifier("confirmRestoreButton")
             }
         }

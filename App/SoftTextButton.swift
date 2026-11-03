@@ -14,13 +14,13 @@ struct SoftTextButton: View {
     private static let paintedTextShadeOffset: CGFloat = 0.5
 
     let title: LocalizedStringKey
-    var prominent = false
+    var isProminent = false
     var role: ButtonRole?
     let action: () -> Void
 
     private var paint: (top: Color, bottom: Color, shade: Color)? {
         if role == .destructive { return (Look.dangerTop, Look.dangerBottom, Look.dangerShade) }
-        return prominent ? Look.accentPaint : nil
+        return isProminent ? Look.accentPaint : nil
     }
 
     var body: some View {

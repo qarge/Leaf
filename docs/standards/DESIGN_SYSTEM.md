@@ -355,7 +355,7 @@ brightens by 0.012; pressed, or while what it opened shows (`staysPressed`, from
 for a destructive one) presses in but keeps still and does not glow under the pointer.
 
 **DS-3.2 Every round button is a `SoftIconButton`:** an SF Symbol at 0.45 of its size, in `large` (30, the default),
-`medium` (26) or `small` (22), raised or not (`bordered`), with hover and press. Its variants: destructive (a red
+`medium` (26) or `small` (22), raised or not (`isBordered`), with hover and press. Its variants: destructive (a red
 symbol, for a notebook's bin), and a text face for a short label in place of a symbol (the find bar's `.*`). A tint
 draws the symbol in a token's colour (the filter button, in its label's colour) **(C)**. A button that opens a menu
 stays pressed while the menu is open, and the other buttons keep working.

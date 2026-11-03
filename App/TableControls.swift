@@ -100,7 +100,7 @@ final class TableControls {
         menu = view
         menuAnchor.view = view
         model.isOpen = true
-        events.start(escape: true) { [weak self] event in
+        events.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
             return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
         }
@@ -200,8 +200,8 @@ private struct TableMenu: View {
             if case .align = command.action { return nil }
             return ActionMenu.Item(
                 title: LocalizedStringKey(String(localized: command.title)), systemImage: command.symbol,
-                destructive: command.action == .deleteTable, separated: command.action == .deleteRow,
-                disabled: !table.available.contains(command.action)
+                isDestructive: command.action == .deleteTable, startsGroup: command.action == .deleteRow,
+                isDisabled: !table.available.contains(command.action)
             ) { perform(command.action) }
         }
     }

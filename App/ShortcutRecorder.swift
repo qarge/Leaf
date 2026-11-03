@@ -65,7 +65,7 @@ struct ShortcutRecorder: View {
                     .frame(width: Self.markSide, height: Self.markSide)
                     .contentShape(Circle())
             }
-            .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
             .pointerStyle(.default)
             .padding(.trailing, shortcut == nil ? Self.crossInset : Self.crossInset + Self.crossRoom)
             .help(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))

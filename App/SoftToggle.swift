@@ -25,7 +25,7 @@ struct SoftToggle: View {
             .frame(width: Self.width, height: Self.height)
             .contentShape(Capsule())
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), isRaised: false))
         .pointerStyle(.default)
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(isOn ? "On" : "Off"))

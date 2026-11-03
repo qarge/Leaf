@@ -293,7 +293,7 @@ struct ImportChooser: View {
                 HStack(spacing: 10) {
                     Spacer()
                     SoftTextButton(title: "Cancel") { model.choice = nil }
-                    SoftTextButton(title: "Import \(count) Notes", prominent: true, action: model.importChosen)
+                    SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
                         .disabled(count == 0)
                         .accessibilityIdentifier("importChosenButton")
                 }

@@ -52,7 +52,7 @@ struct ColorLabelRow: View {
                     }
                     .contentShape(Circle())
             }
-            .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
             .help(Text(title))
             .accessibilityLabel(Text(title))
             .accessibilityAddTraits(isSelected ? .isSelected : [])

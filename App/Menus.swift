@@ -119,7 +119,7 @@ struct MenuRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(
-            SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), raised: false, lit: isLit)
+            SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isRaised: false, isLit: isLit)
         )
         .disabled(isDisabled)
         .opacity(isDisabled ? Look.disabled : 1)
@@ -187,13 +187,13 @@ struct ActionMenu: View {
     struct Item {
         let title: LocalizedStringKey
         let systemImage: String
-        var destructive = false
+        var isDestructive = false
         /// A line above it.
-        var separated = false
+        var startsGroup = false
         /// Shown dimmed, and does nothing: it cannot apply here.
-        var disabled = false
+        var isDisabled = false
         /// A mode that is on or off: a check at the row's end while it is on.
-        var checked: Bool?
+        var isChecked: Bool?
         /// Choices that unfold under it on a click, the menu staying open (Delete When Unused, the owner's choice,
         /// 2026-10-15). A choice is drawn without an icon, its title under the item's.
         var unfolds: [Item] = []
@@ -211,7 +211,7 @@ struct ActionMenu: View {
 
     var body: some View {
         // In a menu where any row can be checked, every row keeps the check's room (DS-3.4).
-        let keepsCheckRoom = items.contains { $0.checked != nil || $0.unfolds.contains { $0.checked != nil } }
+        let keepsCheckRoom = items.contains { $0.isChecked != nil || $0.unfolds.contains { $0.isChecked != nil } }
         if let colorLabel {
             ColorLabelRow(current: colorLabel.current) { color in
                 dismiss()
@@ -223,10 +223,10 @@ struct ActionMenu: View {
         }
         ForEach(items.indices, id: \.self) { index in
             let item = items[index]
-            if item.separated { MenuSeparator() }
+            if item.startsGroup { MenuSeparator() }
             MenuRow(
                 title: Text(item.title), systemImage: item.systemImage, detail: item.detail,
-                isDestructive: item.destructive, isDisabled: item.disabled,
+                isDestructive: item.isDestructive, isDisabled: item.isDisabled,
                 accessory: item.unfolds.isEmpty
                     ? Self.accessory(of: item, keepsCheckRoom: keepsCheckRoom) : .unfolds(isUnfolded: unfolded == index)
             ) {
@@ -242,8 +242,8 @@ struct ActionMenu: View {
                     let choice = item.unfolds[index]
                     // No icon: its title stands under the item's.
                     MenuRow(
-                        title: Text(choice.title), detail: choice.detail, isDestructive: choice.destructive,
-                        isDisabled: choice.disabled,
+                        title: Text(choice.title), detail: choice.detail, isDestructive: choice.isDestructive,
+                        isDisabled: choice.isDisabled,
                         accessory: Self.accessory(of: choice, keepsCheckRoom: keepsCheckRoom)
                     ) {
                         dismiss()
@@ -257,7 +257,7 @@ struct ActionMenu: View {
 
     /// A mode's check, the check's room in a menu that has one, or nothing.
     private static func accessory(of item: Item, keepsCheckRoom: Bool) -> MenuRow.Accessory {
-        item.checked.map { .mode(isOn: $0) } ?? (keepsCheckRoom ? .check : .none)
+        item.isChecked.map { .mode(isOn: $0) } ?? (keepsCheckRoom ? .check : .none)
     }
 }
 
@@ -279,11 +279,11 @@ final class MenuEvents {
     var menuSize = CGSize.zero
     private var monitor: Any?
 
-    /// `escape` also hands over Esc, for a menu whose view never holds the keyboard.
-    func start(escape: Bool = false, _ decide: @escaping @MainActor (Event) -> Bool) {
+    /// `handlesEscape` also hands over Esc, for a menu whose view never holds the keyboard.
+    func start(handlesEscape: Bool = false, _ decide: @escaping @MainActor (Event) -> Bool) {
         stop()
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
-        monitor = NSEvent.addLocalMonitorForEvents(matching: escape ? clicks.union(.keyDown) : clicks) { event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: handlesEscape ? clicks.union(.keyDown) : clicks) { event in
             if event.type == .keyDown, event.keyCode != UInt16(kVK_Escape) { return event }
             let facts = Event(
                 type: event.type, locationInWindow: event.locationInWindow, windowNumber: event.windowNumber,

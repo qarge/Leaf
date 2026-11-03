@@ -107,7 +107,9 @@ struct FindBarView: View {
                         .frame(width: 26, height: 22)
                         .contentShape(Capsule())
                 }
-                .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false, staysPressed: model.isRegularExpression))
+                .buttonStyle(
+                    SoftButtonStyle(shape: Capsule(), isRaised: false, staysPressed: model.isRegularExpression)
+                )
                 .help(Text("Regular expression"))
                 .accessibilityLabel(Text("Regular expression"))
                 .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
@@ -115,13 +117,13 @@ struct FindBarView: View {
                 HStack(spacing: 0) {
                     SoftIconButton(
                         systemImage: "chevron.left", label: "Find Previous", size: Look.IconButtonSize.small,
-                        bordered: false
+                        isBordered: false
                     ) {
                         model.onStep(-1)
                     }
                     SoftIconButton(
                         systemImage: "chevron.right", label: "Find Next", size: Look.IconButtonSize.small,
-                        bordered: false
+                        isBordered: false
                     ) {
                         model.onStep(1)
                     }
@@ -139,7 +141,7 @@ struct FindBarView: View {
                 }
                 SoftIconButton(
                     systemImage: "arrow.2.squarepath", label: "Replace", size: Look.IconButtonSize.small,
-                    bordered: false,
+                    isBordered: false,
                     staysPressed: model.isReplacing
                 ) {
                     model.onToggleReplace()
@@ -147,7 +149,7 @@ struct FindBarView: View {
                 }
                 .accessibilityIdentifier("replaceToggleButton")
                 SoftIconButton(
-                    systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false,
+                    systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false,
                     action: model.onClose
                 )
                 .accessibilityIdentifier("findCloseButton")

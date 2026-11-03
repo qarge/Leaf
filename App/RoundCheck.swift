@@ -46,7 +46,7 @@ struct RoundCheck: View {
             .padding(.vertical, Look.Space.s)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), raised: false))
+        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isRaised: false))
         .accessibilityValue(Text(state == .all ? "On" : state == .some ? "Mixed" : "Off"))
     }
 }

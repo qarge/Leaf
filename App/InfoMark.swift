@@ -34,7 +34,7 @@ struct InfoMark: View {
                 .frame(width: Self.side, height: Self.side)
                 .contentShape(Circle())
         }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
         .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
@@ -44,7 +44,7 @@ struct InfoMark: View {
         .accessibilityValue(Text(verbatim: words))
         .onChange(of: isOpen) { _, open in
             if open {
-                events.start(escape: true) {
+                events.start(handlesEscape: true) {
                     MenuEvents.decide($0, inside: [bubble, button]) { isOpen = false }
                 }
             } else {

@@ -258,12 +258,12 @@ struct FontChooser: View {
                 .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
             .accessibilityAddTraits(chosen == family ? .isSelected : [])
             if source == .added {
                 SoftIconButton(
                     systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
-                    bordered: false
+                    isBordered: false
                 ) {
                     model.remove(family)
                 }

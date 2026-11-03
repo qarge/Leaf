@@ -6,9 +6,9 @@ import SwiftUI
 extension View {
     /// A glass surface: Liquid Glass on macOS 26 and later, translucent material with a thin highlight before.
     @ViewBuilder
-    func glassSurface<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+    func glassSurface<S: Shape>(in shape: S) -> some View {
         if #available(macOS 26.0, *) {
-            glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            glassEffect(.regular, in: shape)
         } else {
             background(.ultraThinMaterial, in: shape)
                 .overlay(shape.stroke(GlassFallback.highlight, lineWidth: Look.Stroke.thin))

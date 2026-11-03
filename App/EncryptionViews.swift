@@ -69,7 +69,7 @@ struct LockedNoteView: View {
             Text("This note is encrypted.").font(.leafBody).foregroundStyle(Look.muted)
             if model.canUseKept {
                 SoftTextButton(
-                    title: model.touchID ? "Unlock with Touch ID" : "Unlock with Your Mac’s Password", prominent: true
+                    title: model.touchID ? "Unlock with Touch ID" : "Unlock with Your Mac’s Password", isProminent: true
                 ) { model.onUnlock(nil) }
                 .disabled(model.busy)
                 .accessibilityIdentifier("unlockWithTouchIDButton")
@@ -81,7 +81,7 @@ struct LockedNoteView: View {
                     .onSubmit(unlock)
                     .accessibilityLabel(Text("Password"))
                     .accessibilityIdentifier("unlockPasswordField")
-                SoftTextButton(title: "Unlock", prominent: !model.canUseKept, action: unlock)
+                SoftTextButton(title: "Unlock", isProminent: !model.canUseKept, action: unlock)
                     .disabled(model.busy || model.password.isEmpty)
                     .accessibilityIdentifier("unlockButton")
             }
@@ -177,7 +177,7 @@ struct EncryptCard: View {
             HStack(spacing: 10) {
                 SoftTextButton(title: "Cancel") { model.onCancelEncrypting() }
                     .keyboardShortcut(.cancelAction)
-                SoftTextButton(title: "Encrypt", prominent: true, action: encrypt)
+                SoftTextButton(title: "Encrypt", isProminent: true, action: encrypt)
                     .disabled(model.busy)
                     .accessibilityIdentifier("encryptButton")
             }

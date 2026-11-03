@@ -43,7 +43,7 @@ private struct SettingRowLayout: Layout {
     private let minTitleWidth: CGFloat = 120
 
     private struct Arrangement {
-        var sideBySide: Bool
+        var isSideBySide: Bool
         var title: CGSize
         var control: CGSize
     }
@@ -56,10 +56,10 @@ private struct SettingRowLayout: Layout {
         let control = subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
         if control.width <= room + 0.5 {
             let title = subviews[0].sizeThatFits(ProposedViewSize(width: width - control.width - gap, height: nil))
-            return Arrangement(sideBySide: true, title: title, control: control)
+            return Arrangement(isSideBySide: true, title: title, control: control)
         }
         return Arrangement(
-            sideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
+            isSideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
             control: subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)))
     }
 
@@ -70,7 +70,7 @@ private struct SettingRowLayout: Layout {
             ?? subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width
         let arrangement = arrange(width, subviews)
         let height =
-            arrangement.sideBySide
+            arrangement.isSideBySide
             ? max(arrangement.title.height, arrangement.control.height)
             : arrangement.title.height + lineGap + arrangement.control.height
         return CGSize(width: width, height: height)
@@ -81,7 +81,7 @@ private struct SettingRowLayout: Layout {
         let arrangement = arrange(bounds.width, subviews)
         let title = arrangement.title
         let control = arrangement.control
-        if arrangement.sideBySide {
+        if arrangement.isSideBySide {
             let height = max(title.height, control.height)
             subviews[0].place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + (height - title.height) / 2),

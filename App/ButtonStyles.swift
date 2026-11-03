@@ -3,56 +3,61 @@
 
 import SwiftUI
 
-/// How a soft control answers: it lifts a little under the pointer and presses in when clicked. `raised` draws the
-/// matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
+/// How a soft control answers: it lifts a little under the pointer and presses in when clicked. `isRaised` draws
+/// the matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
 /// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing.
 struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
-    var raised = true
+    var isRaised = true
     var staysPressed = false
     /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
     /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
     var paint: (top: Color, bottom: Color, shade: Color)?
     /// Lit as under the pointer while the pointer is on a button laid over this one, such as a menu row's pencil.
-    var lit = false
+    var isLit = false
 
     func makeBody(configuration: Configuration) -> some View {
         Surface(
-            configuration: configuration, shape: shape, raised: raised, staysPressed: staysPressed, paint: paint,
-            lit: lit)
+            configuration: configuration, shape: shape, isRaised: isRaised, staysPressed: staysPressed, paint: paint,
+            isLit: isLit)
     }
 
     private struct Surface: View {
         let configuration: Configuration
         let shape: S
-        let raised: Bool
+        let isRaised: Bool
         let staysPressed: Bool
         let paint: (top: Color, bottom: Color, shade: Color)?
-        let lit: Bool
-        @State private var pointed = false
-        private var hovering: Bool { pointed || lit }
+        let isLit: Bool
+        @State private var isHovered = false
+        /// Under the pointer, or lit as if it were.
+        private var looksHovered: Bool { isHovered || isLit }
 
         /// How much brighter a matte control gets under the pointer, as SwiftUI's brightness change (DS-3.1).
         private static var hoverBrightness: Double { 0.012 }
 
         var body: some View {
-            let down = configuration.isPressed || staysPressed
+            let isDown = configuration.isPressed || staysPressed
             configuration.label
                 .background {
-                    if raised, let paint {
-                        PaintedFill(shape: shape, paint: paint, isDown: down)
-                    } else if raised {
-                        if down { InsetFill(shape: shape) } else { RaisedFill(shape: shape, isLifted: hovering) }
-                    } else if down {
+                    if isRaised, let paint {
+                        PaintedFill(shape: shape, paint: paint, isDown: isDown)
+                    } else if isRaised {
+                        if isDown {
+                            InsetFill(shape: shape)
+                        } else {
+                            RaisedFill(shape: shape, isLifted: looksHovered)
+                        }
+                    } else if isDown {
                         shape.fill(Look.pressed)
-                    } else if hovering {
+                    } else if looksHovered {
                         shape.fill(Look.hover)
                     }
                 }
-                .brightness(hovering && !down && paint == nil ? Self.hoverBrightness : 0)
-                .animation(Look.Motion.hover, value: hovering)
+                .brightness(looksHovered && !isDown && paint == nil ? Self.hoverBrightness : 0)
+                .animation(Look.Motion.hover, value: looksHovered)
                 .animation(Look.Motion.press, value: configuration.isPressed)
-                .onHover { pointed = $0 }
+                .onHover { isHovered = $0 }
         }
     }
 
@@ -115,7 +120,7 @@ struct PressInStyle: ButtonStyle {
     private struct Pressable: View {
         let configuration: Configuration
         let shape: RoundedRectangle
-        @State private var hovering = false
+        @State private var isHovered = false
         @State private var width = GalleryView.tileSide
 
         /// How much wider a note grows under the pointer, in points, so a wide row of the list lifts no more than a
@@ -134,7 +139,7 @@ struct PressInStyle: ButtonStyle {
         private static let rimOffset = CGSize(width: 1.5, height: 2.5)
 
         var body: some View {
-            let pressed = configuration.isPressed
+            let isPressed = configuration.isPressed
             configuration.label
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
@@ -142,7 +147,7 @@ struct PressInStyle: ButtonStyle {
                     width = max($0, 1)
                 }
                 .overlay {
-                    if pressed {
+                    if isPressed {
                         // An inner shadow: a blurred rim, offset down and right, kept inside the shape.
                         shape.stroke(Look.softShade, lineWidth: Self.rimWidth)
                             .blur(radius: Self.rimBlur)
@@ -151,11 +156,11 @@ struct PressInStyle: ButtonStyle {
                             .allowsHitTesting(false)
                     }
                 }
-                .scaleEffect(pressed ? 1 - Self.pressDepth / width : hovering ? 1 + Self.hoverGrowth / width : 1)
-                .brightness(pressed ? Self.pressedBrightness : 0)
-                .animation(Look.Motion.press, value: pressed)
-                .animation(Look.Motion.hover, value: hovering)
-                .onHover { hovering = $0 }
+                .scaleEffect(isPressed ? 1 - Self.pressDepth / width : isHovered ? 1 + Self.hoverGrowth / width : 1)
+                .brightness(isPressed ? Self.pressedBrightness : 0)
+                .animation(Look.Motion.press, value: isPressed)
+                .animation(Look.Motion.hover, value: isHovered)
+                .onHover { isHovered = $0 }
         }
     }
 }

@@ -322,7 +322,7 @@ struct SettingsView: View {
             archiveEnabled = false
         }
         .accessibilityIdentifier("leaveArchivedButton")
-        SoftTextButton(title: "Move Back", prominent: true) {
+        SoftTextButton(title: "Move Back", isProminent: true) {
             archivedCount = nil
             Task {
                 await onMoveArchivedBack()
@@ -417,7 +417,7 @@ struct SettingsView: View {
                         .help(backups.folder.path)
                     SoftIconButton(
                         systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
-                        bordered: false
+                        isBordered: false
                     ) {
                         backups.revealFolder()
                     }
@@ -426,7 +426,7 @@ struct SettingsView: View {
                         SoftIconButton(
                             systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder",
                             size: Look.IconButtonSize.medium,
-                            bordered: false
+                            isBordered: false
                         ) {
                             backups.message = nil
                             backups.folderPath = ""

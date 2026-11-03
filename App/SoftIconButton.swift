@@ -3,8 +3,8 @@
 
 import SwiftUI
 
-/// A round button with an SF Symbol, or a short text in its place. `bordered` gives it a raised soft disc; without it
-/// only the pointer highlight shows. `staysPressed` keeps it pressed in while what it opened is showing; a change of
+/// A round button with an SF Symbol, or a short text in its place. `isBordered` gives it a raised soft disc; without
+/// it only the pointer highlight shows. `staysPressed` keeps it pressed in while what it opened is showing; a change of
 /// `bounce` makes the symbol bounce. Destructive, its symbol is red; a tint draws it in a colour of its own, and a
 /// change of tint blends. Another symbol, such as the other layout's or the sort order's, is redrawn in ink
 /// (`InkSymbol`).
@@ -26,7 +26,7 @@ struct SoftIconButton: View {
     let label: LocalizedStringKey
     /// One of `Look.IconButtonSize`.
     var size = Look.IconButtonSize.large
-    var bordered = true
+    var isBordered = true
     var role: ButtonRole?
     var tint: Color?
     var staysPressed = false
@@ -41,7 +41,7 @@ struct SoftIconButton: View {
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: bordered, staysPressed: staysPressed))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: isBordered, staysPressed: staysPressed))
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
@@ -66,11 +66,11 @@ extension SoftIconButton {
     /// A button with an SF Symbol.
     init(
         systemImage: String, label: LocalizedStringKey, size: CGFloat = Look.IconButtonSize.large,
-        bordered: Bool = true, role: ButtonRole? = nil, tint: Color? = nil, staysPressed: Bool = false,
+        isBordered: Bool = true, role: ButtonRole? = nil, tint: Color? = nil, staysPressed: Bool = false,
         bounce: AnyHashable? = nil, action: @escaping () -> Void
     ) {
         self.init(
-            face: .symbol(systemImage), label: label, size: size, bordered: bordered, role: role, tint: tint,
+            face: .symbol(systemImage), label: label, size: size, isBordered: isBordered, role: role, tint: tint,
             staysPressed: staysPressed, bounce: bounce, action: action)
     }
 }

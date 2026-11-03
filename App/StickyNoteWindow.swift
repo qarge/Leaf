@@ -259,9 +259,10 @@ private struct StickyStrip: View {
             SoftIconButton(
                 systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet",
                 size: Look.IconButtonSize.small,
-                bordered: false, action: onOpenInSheet)
+                isBordered: false, action: onOpenInSheet)
             SoftIconButton(
-                systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false, action: onClose
+                systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false,
+                action: onClose
             )
             .accessibilityIdentifier("closeStickyButton")
         }

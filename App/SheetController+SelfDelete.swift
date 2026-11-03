@@ -15,7 +15,7 @@ extension ActionMenu.Item {
         return .init(
             title: "Delete When Unused", systemImage: "hourglass",
             unfolds: choices.map { choice in
-                .init(title: choice.title, systemImage: "", checked: choice.days == days) { choose(choice.days) }
+                .init(title: choice.title, systemImage: "", isChecked: choice.days == days) { choose(choice.days) }
             },
             detail: deletes.map { Text("Goes to the trash on \($0, format: .dateTime.day().month(.wide))") })
     }

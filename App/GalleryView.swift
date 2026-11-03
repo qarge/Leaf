@@ -321,9 +321,13 @@ struct GalleryView: View {
         }
     }
 
-    private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
+    private func menuButton(
+        _ menu: Menu, systemImage: String, label: LocalizedStringKey, tint: Color? = nil
+    ) -> some View {
         // Stays pressed in while its menu is open.
-        SoftIconButton(systemImage: systemImage, label: label, size: buttonSize, staysPressed: openMenu == menu) {
+        SoftIconButton(
+            systemImage: systemImage, label: label, size: buttonSize, tint: tint, staysPressed: openMenu == menu
+        ) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
@@ -339,28 +343,11 @@ struct GalleryView: View {
     /// it blends into the next.
     private var filterButton: some View {
         let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
-        return Button {
-            itemMenu = nil
-            openMenu = openMenu == .filter ? nil : .filter
-        } label: {
-            InkSymbol(current.systemImage)
-                .font(.system(size: buttonSize * 0.45, weight: .semibold))
-                .foregroundStyle(current.tint ?? Look.accent)
-                .animation(.easeInOut(duration: 0.3), value: model.filter)
-                .frame(width: buttonSize, height: buttonSize)
-                .contentShape(Circle())
-        }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), staysPressed: openMenu == .filter))
-        .pointerStyle(.default)
-        .help(Text("Show only"))
-        .accessibilityLabel(Text("Show only"))
+        return menuButton(
+            .filter, systemImage: current.systemImage, label: "Show only", tint: current.tint ?? Look.accent
+        )
         .accessibilityValue(Text(current.label))
         .accessibilityIdentifier("filterButton")
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named("gallery"))
-        } action: {
-            menuAnchors[.filter] = $0
-        }
     }
 
     private static let sortChoices: [ChoiceMenu<NoteSortOrder>.Choice] = [

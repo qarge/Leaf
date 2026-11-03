@@ -106,19 +106,31 @@ struct DropdownMenus: PreferenceKey {
 
     static let defaultValue: [Entry] = []
     static func reduce(value: inout [Entry], nextValue: () -> [Entry]) { value += nextValue() }
+
+    /// Where a menu dropping from a button starts (DS-3.5): under the button's left edge when the button is in the
+    /// left half of the room, under its right edge in the right half, moved in as far as it must to stay `Space.m`
+    /// inside the room. Nonisolated, as alignment guides are worked out off the main actor.
+    nonisolated static func x(under button: CGRect, width: CGFloat, room: CGFloat) -> CGFloat {
+        let x = button.midX < room / 2 ? button.minX : button.maxX - width
+        return max(Look.Space.m, min(x, room - width - Look.Space.m))
+    }
 }
 
 extension View {
-    /// Draws the menus of the dropdowns inside this view over all of it, each centred under its button.
+    /// Draws the menus of the dropdowns inside this view over all of it, each `Space.s` under its button, from the
+    /// button's nearer edge.
     func dropdownMenus() -> some View {
         overlayPreferenceValue(DropdownMenus.self, alignment: .topLeading) { menus in
             GeometryReader { proxy in
                 ForEach(menus.indices, id: \.self) { index in
                     let button = proxy[menus[index].button]
+                    let room = proxy.size.width
                     menus[index].content
                         .fixedSize()
-                        .frame(width: button.midX * 2, alignment: .top)
-                        .offset(y: button.maxY + 6)
+                        // The guide knows the menu's width in its first frame, so the menu never jumps into place.
+                        .alignmentGuide(.leading) { -DropdownMenus.x(under: button, width: $0.width, room: room) }
+                        .offset(y: button.maxY + Look.Space.s)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .transition(Look.Motion.menu)
                 }
             }

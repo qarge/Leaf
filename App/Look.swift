@@ -69,8 +69,9 @@ enum Look {
 // MARK: Spacing
 
 extension Look {
-    /// The spacing scale (DS-2.1), in points.
-    enum Space {
+    /// The spacing scale (DS-2.1), in points. Nonisolated, so layout code off the main actor (an alignment guide)
+    /// can read it.
+    nonisolated enum Space {
         /// Between segments, between a menu's rows, a title and its detail.
         static let xxs: CGFloat = 2
         /// A menu header's bottom, above and below a menu's separator, small gaps beside a mark.

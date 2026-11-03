@@ -406,13 +406,17 @@ struct SettingsView: View {
                         .truncationMode(.middle)
                         .frame(maxWidth: 150, alignment: .trailing)
                         .help(backups.folder.path)
-                    SoftIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+                    SoftIconButton(
+                        systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
+                        bordered: false
+                    ) {
                         backups.revealFolder()
                     }
                     .accessibilityIdentifier("showBackupFolderButton")
                     if !backups.folderPath.isEmpty {
                         SoftIconButton(
-                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder", size: 26,
+                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder",
+                            size: Look.IconButtonSize.medium,
                             bordered: false
                         ) {
                             backups.message = nil

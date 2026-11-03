@@ -15,7 +15,9 @@ struct NumberField: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            SoftIconButton(systemImage: "minus", label: "Smaller", size: 24, bordered: false) { step(-1) }
+            SoftIconButton(systemImage: "minus", label: "Smaller", size: Look.IconButtonSize.medium, bordered: false) {
+                step(-1)
+            }
             TextField(label, text: $text)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
@@ -25,7 +27,9 @@ struct NumberField: View {
                 .onSubmit { releaseKeyboard() }
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("fontSizeField")
-            SoftIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
+            SoftIconButton(systemImage: "plus", label: "Larger", size: Look.IconButtonSize.medium, bordered: false) {
+                step(1)
+            }
         }
         .padding(.horizontal, 3)
         .padding(.vertical, 2)

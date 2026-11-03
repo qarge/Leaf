@@ -113,10 +113,16 @@ struct FindBarView: View {
                 .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
                 .accessibilityIdentifier("regexButton")
                 HStack(spacing: 0) {
-                    SoftIconButton(systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false) {
+                    SoftIconButton(
+                        systemImage: "chevron.left", label: "Find Previous", size: Look.IconButtonSize.small,
+                        bordered: false
+                    ) {
                         model.onStep(-1)
                     }
-                    SoftIconButton(systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false) {
+                    SoftIconButton(
+                        systemImage: "chevron.right", label: "Find Next", size: Look.IconButtonSize.small,
+                        bordered: false
+                    ) {
                         model.onStep(1)
                     }
                 }
@@ -132,15 +138,19 @@ struct FindBarView: View {
                         .accessibilityIdentifier("findCounter")
                 }
                 SoftIconButton(
-                    systemImage: "arrow.2.squarepath", label: "Replace", size: 22, bordered: false,
+                    systemImage: "arrow.2.squarepath", label: "Replace", size: Look.IconButtonSize.small,
+                    bordered: false,
                     staysPressed: model.isReplacing
                 ) {
                     model.onToggleReplace()
                     if model.isReplacing { focus = .replacement }
                 }
                 .accessibilityIdentifier("replaceToggleButton")
-                SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
-                    .accessibilityIdentifier("findCloseButton")
+                SoftIconButton(
+                    systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false,
+                    action: model.onClose
+                )
+                .accessibilityIdentifier("findCloseButton")
             }
             if model.isReplacing {
                 HStack(spacing: 6) {

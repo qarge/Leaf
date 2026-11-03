@@ -554,7 +554,7 @@ struct GalleryView: View {
         }
     }
 
-    private let buttonSize: CGFloat = 30
+    private let buttonSize = Look.IconButtonSize.large
 
     /// The place in view, as a long capsule: its icon and its name. Its menu drops straight down from it, the
     /// same rows of icon and name.
@@ -1162,7 +1162,8 @@ private struct NotebookPickerCard: View {
                     IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
                     Text("Move to Notebook").font(.leafHeadline)
                     Spacer()
-                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
+                    SoftIconButton(
+                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: close)
                 }
                 let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
                 VStack(alignment: .leading, spacing: 2) {
@@ -1349,7 +1350,10 @@ private struct PlacesMenu: View {
         }
         .overlay(alignment: .trailing) {
             if let notebook {
-                SoftIconButton(systemImage: "square.and.pencil", label: "Edit Notebook", size: 24, bordered: false) {
+                SoftIconButton(
+                    systemImage: "square.and.pencil", label: "Edit Notebook", size: Look.IconButtonSize.small,
+                    bordered: false
+                ) {
                     name = notebook.lastPathComponent
                     namingNew = false
                     // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
@@ -1368,7 +1372,8 @@ private struct PlacesMenu: View {
             } else if source == .trash {
                 // Pressed in while Restore and Empty show under the row.
                 SoftIconButton(
-                    systemImage: "ellipsis", label: "Restore or Empty the Trash", size: 24, bordered: false,
+                    systemImage: "ellipsis", label: "Restore or Empty the Trash", size: Look.IconButtonSize.small,
+                    bordered: false,
                     staysPressed: trashActionsShown
                 ) {
                     withAnimation(Self.unfold) { trashActionsShown.toggle() }
@@ -1436,7 +1441,7 @@ private struct PlacesMenu: View {
                 Image(systemName: "trash")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.red)
-                    .frame(width: 24, height: 24)
+                    .frame(width: Look.IconButtonSize.small, height: Look.IconButtonSize.small)  // the pencil's size
                     .contentShape(Circle())
             }
             .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
@@ -1677,7 +1682,9 @@ private struct GallerySearchField: View {
                 .onExitCommand { model.toggleSearch() }
                 .accessibilityLabel(Text("Search the gallery"))
                 .accessibilityIdentifier("gallerySearchField")
-            SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false) { model.toggleSearch() }
+            SoftIconButton(systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false) {
+                model.toggleSearch()
+            }
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)

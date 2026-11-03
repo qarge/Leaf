@@ -150,7 +150,8 @@ private struct TableButton: View {
 
     var body: some View {
         SoftIconButton(
-            systemImage: "ellipsis", label: "Table", size: 24, staysPressed: model.isOpen, action: model.toggle
+            systemImage: "ellipsis", label: "Table", size: Look.IconButtonSize.small, staysPressed: model.isOpen,
+            action: model.toggle
         )
         .padding(4)
         .accessibilityIdentifier("tableButton")

@@ -257,10 +257,13 @@ private struct StickyStrip: View {
                 .lineLimit(1)
             Spacer(minLength: 4)
             SoftIconButton(
-                systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet", size: 22,
+                systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet",
+                size: Look.IconButtonSize.small,
                 bordered: false, action: onOpenInSheet)
-            SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: onClose)
-                .accessibilityIdentifier("closeStickyButton")
+            SoftIconButton(
+                systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, bordered: false, action: onClose
+            )
+            .accessibilityIdentifier("closeStickyButton")
         }
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)

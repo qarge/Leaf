@@ -3,25 +3,41 @@
 
 import SwiftUI
 
-/// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
-/// shows. `staysPressed` keeps it pressed in while what it opened is showing; a change of `bounce` makes the symbol
-/// bounce.
-/// Another symbol, such as the other layout's or the sort order's, is redrawn in ink (`InkSymbol`).
+/// A round button with an SF Symbol, or a short text in its place. `bordered` gives it a raised soft disc; without it
+/// only the pointer highlight shows. `staysPressed` keeps it pressed in while what it opened is showing; a change of
+/// `bounce` makes the symbol bounce. Destructive, its symbol is red; a tint draws it in a colour of its own, and a
+/// change of tint blends. Another symbol, such as the other layout's or the sort order's, is redrawn in ink
+/// (`InkSymbol`).
 struct SoftIconButton: View {
-    let systemImage: String
+    /// What the button shows.
+    enum Face {
+        /// An SF Symbol.
+        case symbol(String)
+        /// A short text in place of a symbol, such as the find bar's `.*`.
+        case text(String)
+    }
+
+    /// The symbol's size, as a share of the button's.
+    private static let symbolScale: CGFloat = 0.45
+    /// The symbol's colour, unless a role or a tint gives another.
+    private static let symbolTone = Color.primary.opacity(0.8)
+
+    let face: Face
     let label: LocalizedStringKey
-    var size: CGFloat = 30
+    /// One of `Look.IconButtonSize`.
+    var size = Look.IconButtonSize.large
     var bordered = true
+    var role: ButtonRole?
+    var tint: Color?
     var staysPressed = false
     var bounce: AnyHashable?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            InkSymbol(systemImage)
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.primary.opacity(0.8))
-                .symbolEffect(.bounce, value: bounce)
+        Button(role: role, action: action) {
+            content
+                .foregroundStyle(role == .destructive ? Look.danger : tint ?? Self.symbolTone)
+                .animation(Look.Motion.blend, value: tint)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
@@ -30,5 +46,31 @@ struct SoftIconButton: View {
         .help(Text(label))
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(staysPressed ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch face {
+        case .symbol(let systemImage):
+            InkSymbol(systemImage)
+                .font(.system(size: size * Self.symbolScale, weight: .semibold))
+                .symbolEffect(.bounce, value: bounce)
+        case .text(let text):
+            Text(verbatim: text).font(.leafCallout.monospaced().weight(.semibold))
+        }
+    }
+}
+
+// In an extension, so the memberwise initialiser stays for the text face.
+extension SoftIconButton {
+    /// A button with an SF Symbol.
+    init(
+        systemImage: String, label: LocalizedStringKey, size: CGFloat = Look.IconButtonSize.large,
+        bordered: Bool = true, role: ButtonRole? = nil, tint: Color? = nil, staysPressed: Bool = false,
+        bounce: AnyHashable? = nil, action: @escaping () -> Void
+    ) {
+        self.init(
+            face: .symbol(systemImage), label: label, size: size, bordered: bordered, role: role, tint: tint,
+            staysPressed: staysPressed, bounce: bounce, action: action)
     }
 }

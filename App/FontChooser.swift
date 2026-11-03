@@ -152,8 +152,10 @@ struct FontChooser: View {
                     IconTile(systemImage: "textformat", colors: Look.Tile.fonts)
                     Text("Fonts").font(.leafHeadline)
                     Spacer()
-                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
-                        .accessibilityIdentifier("closeFontsButton")
+                    SoftIconButton(
+                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: dismiss
+                    )
+                    .accessibilityIdentifier("closeFontsButton")
                 }
                 searchField
                 ScrollView {
@@ -259,7 +261,10 @@ struct FontChooser: View {
             .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
             .accessibilityAddTraits(chosen == family ? .isSelected : [])
             if source == .added {
-                SoftIconButton(systemImage: "minus.circle", label: "Remove from Leaf", size: 24, bordered: false) {
+                SoftIconButton(
+                    systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
+                    bordered: false
+                ) {
                     model.remove(family)
                 }
             }

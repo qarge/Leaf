@@ -1156,7 +1156,7 @@ private struct PlacesMenu: View {
                 await model.onCreateNotebook(trimmed, nil)
                 // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
                 let notebook = model.notebooks.first { !(listedBefore?.contains($0) ?? true) }
-                withAnimation(.spring(duration: 0.5, bounce: 0.15)) {
+                withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
                     listedBefore = nil
                     namingNew = false
                     made = notebook

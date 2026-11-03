@@ -706,12 +706,9 @@ struct GalleryView: View {
                 // Red like the cards that delete, whatever the accent (the owner's request of 2026-10-06).
                 ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
             }
-        return VStack(spacing: 8) {
-            IconTile(systemImage: icon, colors: colors, size: Look.TileSize.dialog)
-            Text(hidden ? "No matching notes" : title).font(.leafTitle)
-            if !hidden { Text(hint).font(.leafBody).foregroundStyle(Look.muted) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        return EmptyState(
+            systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),
+            detail: hidden ? nil : Text(hint))
     }
 
     /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys

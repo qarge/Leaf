@@ -1160,12 +1160,12 @@
         }
       }
     },
-    "Delete Notebook…": {
+    "Delete Notebook": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить блокнот…"
+            "value": "Удалить блокнот"
           }
         }
       }

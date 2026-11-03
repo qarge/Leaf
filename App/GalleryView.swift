@@ -1111,19 +1111,13 @@ private struct PlacesMenu: View {
                 endRename()
                 onDone()
             }
-            Button {
+            // The pencil's size; red, since it deletes.
+            SoftIconButton(
+                systemImage: "trash", label: "Delete Notebook", size: Look.IconButtonSize.small, isBordered: false,
+                role: .destructive
+            ) {
                 onDelete(notebook)
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .frame(width: Look.IconButtonSize.small, height: Look.IconButtonSize.small)  // the pencil's size
-                    .contentShape(Circle())
             }
-            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
-            .pointerStyle(.default)
-            .help(Text("Delete Notebook…"))
-            .accessibilityLabel(Text("Delete Notebook…"))
             .accessibilityIdentifier("deleteNotebookButton")
             .padding(.trailing, 4)  // where the pencil was, centre on centre
         }

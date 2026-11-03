@@ -15,6 +15,8 @@ enum Look {
     static var brand: LinearGradient { AccentModel.shared.choice.gradient }
     /// The accent as one colour, its deeper end: checks, chosen icons, found words.
     static var accent: Color { AccentModel.shared.choice.colors[1] }
+    /// A prominent button's paint: the accent lit from the top, shaded in a deeper tone of it.
+    static var accentPaint: (top: Color, bottom: Color, shade: Color) { AccentModel.shared.choice.paint }
     /// Text tones. The system's secondary and tertiary read washed out on glass, so these are stronger.
     static let muted = Color.primary.opacity(0.68)
     /// Tertiary text, an unchosen round check.

@@ -167,6 +167,7 @@ coloured shadow) is a named constant of it (DS-1.5) **(C)**.
 | `Look.muted` | secondary text and icons | primary at 0.68 |
 | `Look.faint` | tertiary text, an unchosen round check | primary at 0.5 |
 | `Look.danger` (new) | errors and destructive items and buttons | system red |
+| `Look.accentPaint` (new) | a painted prominent button | the accent's two colours, shaded in a deeper tone of it |
 | `Look.dangerTop`, `dangerBottom`, `dangerShade` | a painted destructive button | as now |
 | `Look.warning` (new) | warnings, a rule's mark | system orange |
 | `Look.hover` (new) | a row or plain button under the pointer | primary at 0.06 (the segments' 0.07 too) |

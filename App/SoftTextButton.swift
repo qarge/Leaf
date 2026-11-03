@@ -6,6 +6,13 @@ import SwiftUI
 /// A capsule button with a text label, for actions such as "Choose…" or "Next". Prominent, it is raised in the
 /// accent colour; destructive, in red.
 struct SoftTextButton: View {
+    /// A painted button's text (DS-2.7).
+    private static let paintedText = Color.white
+    /// White on the light end of a yellow accent needs a little shade to read: the paint's shade at this opacity.
+    private static let paintedTextShade = 0.35
+    /// The shade's blur radius and drop, in points.
+    private static let paintedTextShadeOffset: CGFloat = 0.5
+
     let title: LocalizedStringKey
     var prominent = false
     var role: ButtonRole?
@@ -13,7 +20,7 @@ struct SoftTextButton: View {
 
     private var paint: (top: Color, bottom: Color, shade: Color)? {
         if role == .destructive { return (Look.dangerTop, Look.dangerBottom, Look.dangerShade) }
-        return prominent ? AccentModel.shared.choice.paint : nil
+        return prominent ? Look.accentPaint : nil
     }
 
     var body: some View {
@@ -21,11 +28,13 @@ struct SoftTextButton: View {
         Button(action: action) {
             Text(title)
                 .font(.leafBody.weight(.semibold))
-                .foregroundStyle(paint != nil ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                // White on the light end of a yellow accent needs a little shade to read.
-                .shadow(color: paint.map { $0.shade.opacity(0.35) } ?? .clear, radius: 0.5, y: 0.5)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
+                .foregroundStyle(paint != nil ? AnyShapeStyle(Self.paintedText) : AnyShapeStyle(.primary))
+                .shadow(
+                    color: paint.map { $0.shade.opacity(Self.paintedTextShade) } ?? .clear,
+                    radius: Self.paintedTextShadeOffset, y: Self.paintedTextShadeOffset
+                )
+                .padding(.horizontal, Look.Space.xl)
+                .padding(.vertical, Look.Space.s)
                 .contentShape(Capsule())
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), paint: paint))

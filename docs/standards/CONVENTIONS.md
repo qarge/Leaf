@@ -41,8 +41,8 @@ per task](#14-one-helper-per-task) · [15. Lint](#15-lint)
 extensions, enums) live beside it. A type that another file uses has its own file, unless DESIGN_SYSTEM.md §3.1 lists
 it with others in one file: such a family stays in that file (the owner's choice, 2026-10-29).
 
-- Do: `NoteNaming.swift` holds `enum NoteNaming`; `SettingsView.swift` holds `SettingsView` and its private `SettingRow`
-  while nothing else uses it.
+- Do: `NoteNaming.swift` holds `enum NoteNaming`; `InkSymbol.swift` holds `InkSymbol` and its private `Ink`, which
+  nothing else uses.
 - Don't: `ImportView.swift` holding `ImportModel`, `AppleNotes`, `ImportChooser` and `ImportMessageCapsule`;
   `AppDelegate.swift` holding `Preferences`, `Theme`, `Log`, `SheetEdge`, `SheetOpening` and `SheetPlacement`;
   `FindBarView.swift` holding `EditorToolbar` and `EditorToolbarModel`.

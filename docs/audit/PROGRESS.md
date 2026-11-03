@@ -96,6 +96,13 @@
     Each item reviewed (correctness only), no findings; `check-design.sh` 1813 → 1681.
   - Checks: 421 package tests, 34 of 34 UI tests, a Debug build without warnings, lint, headers, translations.
     Installed. Next: the rest of section 2.2, most of it marked for the owner to look at.
+- Phase 6, third session (2026-11-03).
+  - Section 2.2 done, one item per commit (81665aa to 9559546): `MenuPanel`, `MenuRow`, `SoftField`, `OverlayCard`,
+    `ScreenCard`, `SettingRow`, `ShortcutRecorder`, `MessageLine`, `EmptyState`, `TileMark`, and every component's
+    tokens. The gallery's and the table's `MenuPanel` items were done with it. Leftovers became section 2.3 (591951c).
+  - Each item reviewed (correctness only): two findings, neither taken (see HISTORY.md); `check-design.sh` 1681 → 1461.
+  - Checks: 421 package tests, 34 of 34 UI tests, a clean Debug build without warnings, lint, headers, translations.
+    Installed. Next: section 2.3, then section 3, the gallery first.
 
 ## Audit of 2026-10-01
 

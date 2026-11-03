@@ -69,9 +69,13 @@ struct GalleryView: View {
                         .padding(.top, 8)
                 }
                 // A place's notes come in as one, rising a little into view as the last place's fade; the strip's name
-                // and width move with them (the animation below), so a switch reads as one step, and a quick one.
+                // and width move with them (the stack's animation on `source`, below), so a switch reads as one step,
+                // and a quick one.
                 ZStack {
                     places(notes)
+                        // The notes glide to their new places, come and go, as the sort or the filter changes.
+                        .animation(Self.reorder, value: model.sortOrder)
+                        .animation(Self.reorder, value: model.filter)
                         .id(model.source)
                         // The last place's go first and fast, so the two never show through each other.
                         .transition(
@@ -374,11 +378,7 @@ struct GalleryView: View {
                 switch menu {
                 case .sort:
                     MenuPanel(title: Text("Sort notes by")) {
-                        ChoiceMenu(
-                            choices: Self.sortChoices,
-                            // The notes glide to their new places, as when the filter changes.
-                            selection: $model.sortOrder.animation(Self.reorder)
-                        ) { openMenu = nil }
+                        ChoiceMenu(choices: Self.sortChoices, selection: $model.sortOrder) { openMenu = nil }
                     }
                 case .source:
                     PlacesMenu(model: model, minWidth: anchor.width) {
@@ -392,15 +392,7 @@ struct GalleryView: View {
                     }
                 case .filter:
                     MenuPanel(title: Text("Show only")) {
-                        ChoiceMenu(
-                            choices: Self.filterChoices,
-                            selection: Binding(
-                                get: { model.filter },
-                                set: { filter in
-                                    withAnimation(Self.reorder) { model.filter = filter }
-                                }
-                            )
-                        ) { openMenu = nil }
+                        ChoiceMenu(choices: Self.filterChoices, selection: $model.filter) { openMenu = nil }
                     }
                 }
             }

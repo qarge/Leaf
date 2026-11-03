@@ -61,6 +61,11 @@ final class GalleryModel {
         didSet { resort() }
     }
     var stackChoice: StackChoice?
+    /// Whether the open stack's notes go back into their notebook or into All Notes, for the stack card's choice.
+    var stackReturnsToNotebook: Bool {
+        get { stackChoice?.returnsToNotebook ?? true }
+        set { stackChoice?.returnsToNotebook = newValue }
+    }
     var source = Source.notes {
         didSet { if source != .trash { stacks = [] } }
     }

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// A stack opened from the trash: which of its notes go back, and where, or which go for good.
 struct StackCard: View {
-    let model: GalleryModel
+    @Bindable var model: GalleryModel
     let choice: GalleryModel.StackChoice
 
     var body: some View {
@@ -28,9 +28,9 @@ struct StackCard: View {
                 Divider().padding(.horizontal, 8)
                 // A short list as it is; a long one scrolls.
                 if notes.count <= 8 {
-                    list(notes)
+                    NoteChecks(model: model, notes: notes, chosen: choice.chosen)
                 } else {
-                    ScrollView { list(notes) }.frame(height: 240)
+                    ScrollView { NoteChecks(model: model, notes: notes, chosen: choice.chosen) }.frame(height: 240)
                 }
             }
             .padding(4)
@@ -39,8 +39,7 @@ struct StackCard: View {
                 Text("Put them back")
                 Spacer()
                 SoftSegments(
-                    selection: Binding(
-                        get: { choice.returnsToNotebook }, set: { model.stackChoice?.returnsToNotebook = $0 }),
+                    selection: $model.stackReturnsToNotebook,
                     segments: [
                         .init(value: true, systemImage: "folder", label: "Its notebook"),
                         .init(value: false, systemImage: "tray.full", label: "All Notes"),
@@ -63,10 +62,19 @@ struct StackCard: View {
         .accessibilityIdentifier("stackCard")
     }
 
-    private func list(_ notes: [NoteSummary]) -> some View {
+    private func dismiss() { model.stackChoice = nil }
+}
+
+/// The stack's notes, each chosen or not by a round check.
+private struct NoteChecks: View {
+    let model: GalleryModel
+    let notes: [NoteSummary]
+    let chosen: Set<URL>
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             ForEach(notes) { note in
-                let isSelected = choice.chosen.contains(note.url)
+                let isSelected = chosen.contains(note.url)
                 RoundCheck(title: Text(verbatim: note.title), systemImage: "doc.text", state: isSelected ? .all : .none)
                 {
                     if isSelected {
@@ -78,6 +86,4 @@ struct StackCard: View {
             }
         }
     }
-
-    private func dismiss() { model.stackChoice = nil }
 }

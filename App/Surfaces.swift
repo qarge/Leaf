@@ -35,10 +35,12 @@ struct RaisedFill<S: InsettableShape>: View {
     var isLifted = false
 
     var body: some View {
+        let shade = isLifted ? SoftShadow.lifted : SoftShadow.raised
+        let light = SoftShadow.raisedLight
         shape.fill(Look.softFill)
-            .shadow(color: Look.softShade, radius: isLifted ? 5 : 3, x: 1.5, y: isLifted ? 3 : 2)
-            .shadow(color: Look.softLight, radius: 2, x: -1, y: -1)
-            .overlay(shape.strokeBorder(Look.softLight, lineWidth: 0.5))
+            .shadow(color: shade.color, radius: shade.radius, x: shade.x, y: shade.y)
+            .shadow(color: light.color, radius: light.radius, x: light.x, y: light.y)
+            .overlay(shape.strokeBorder(Look.softLight, lineWidth: Look.Stroke.thin))
     }
 }
 
@@ -48,11 +50,30 @@ struct InsetFill<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {
-        shape.fill(
-            Look.softBottom
-                .shadow(.inner(color: Look.softShade, radius: 2, x: 1, y: 1.5))
-                .shadow(.inner(color: Look.softLight, radius: 1.5, x: -1, y: -1)))
+        shape.fill(Look.softBottom.shadow(SoftShadow.insetShade.inner).shadow(SoftShadow.insetLight.inner))
     }
+}
+
+/// The soft UI's shadows (DS-2.10), each written once: its colour, its blur radius and its offset, in points.
+private struct SoftShadow {
+    /// Under a raised surface.
+    static let raised = SoftShadow(color: Look.softShade, radius: 3, x: 1.5, y: 2)
+    /// Under a raised surface lifted under the pointer.
+    static let lifted = SoftShadow(color: Look.softShade, radius: 5, x: 1.5, y: 3)
+    /// The light above a raised surface, to the top left.
+    static let raisedLight = SoftShadow(color: Look.softLight, radius: 2, x: -1, y: -1)
+    /// Inside an inset surface: the shade from the top left.
+    static let insetShade = SoftShadow(color: Look.softShade, radius: 2, x: 1, y: 1.5)
+    /// Inside an inset surface: the light from the bottom right.
+    static let insetLight = SoftShadow(color: Look.softLight, radius: 1.5, x: -1, y: -1)
+
+    let color: Color
+    let radius: CGFloat
+    let x: CGFloat
+    let y: CGFloat
+
+    /// The same shadow drawn inside a fill.
+    var inner: ShadowStyle { .inner(color: color, radius: radius, x: x, y: y) }
 }
 
 /// `glassSurface`'s own look on macOS 15, where there is no Liquid Glass: a highlight around the material and a shadow

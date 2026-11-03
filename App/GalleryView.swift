@@ -952,12 +952,16 @@ private struct PlacesMenu: View {
     /// Between a name field's icon and the field, in points.
     private static let fieldGap = Look.Space.s
     private static let flying: AnyHashable = "new"
-    /// The icons unfolding under a notebook's name field and folding away again: the rows under them slide along.
-    private static let unfold = Animation.snappy(duration: 0.22)
+    /// How long what unfolds waits for the rows under it to slide away, in seconds.
+    private static let unfoldWait: TimeInterval = 0.08
     /// What unfolds under a row (a notebook's icons, the trash's buttons) comes in once the rows under it have mostly
     /// slid out of the way, and goes at once, so the rows slide back over nothing.
     private static let unfolding = AnyTransition.asymmetric(
-        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.08)), removal: .identity)
+        insertion: .opacity.animation(.easeOut(duration: Look.Motion.quick).delay(unfoldWait)), removal: .identity)
+    /// New Notebook… turning into its field and back.
+    private static let fade = Animation.easeOut(duration: Look.Motion.quick)
+    /// The new notebook's field coming in.
+    private static let fieldFade = AnyTransition.opacity.animation(fade)
 
     var body: some View {
         MenuPanel(minWidth: editing ? max(minWidth, width) : minWidth) {
@@ -982,7 +986,7 @@ private struct PlacesMenu: View {
                     iconsOf = nil
                     made = nil
                     newName = ""
-                    withAnimation(.easeOut(duration: 0.15)) { namingNew = true }
+                    withAnimation(Self.fade) { namingNew = true }
                     DispatchQueue.main.async { naming = true }  // once the field is there
                 }
                 .opacity(namingNew ? 0 : 1)
@@ -992,7 +996,7 @@ private struct PlacesMenu: View {
                 if namingNew {
                     newRow
                         .matchedGeometryEffect(id: Self.flying, in: rows)
-                        .transition(.opacity.animation(.easeOut(duration: 0.12)))
+                        .transition(Self.fieldFade)
                 }
             }
         }
@@ -1038,7 +1042,7 @@ private struct PlacesMenu: View {
                     accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
                     DispatchQueue.main.async {  // once the field is there
                         naming = true
-                        withAnimation(Self.unfold) { iconsOf = notebook }
+                        withAnimation(Look.Motion.unfold) { iconsOf = notebook }
                     }
                 }
                 .padding(.trailing, 4)
@@ -1051,7 +1055,7 @@ private struct PlacesMenu: View {
                     isBordered: false,
                     staysPressed: trashActionsShown
                 ) {
-                    withAnimation(Self.unfold) { trashActionsShown.toggle() }
+                    withAnimation(Look.Motion.unfold) { trashActionsShown.toggle() }
                 }
                 .padding(.trailing, 4)
                 .onHover { accessoryHovered = $0 ? source : nil }
@@ -1165,7 +1169,7 @@ private struct PlacesMenu: View {
                     namingNew = false
                     made = notebook
                 } completion: {
-                    withAnimation(.easeOut(duration: 0.25)) { made = nil }
+                    withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
                 }
                 onDone()
             }
@@ -1176,7 +1180,7 @@ private struct PlacesMenu: View {
     }
 
     private func endNewNotebook() {
-        withAnimation(.easeOut(duration: 0.15)) { namingNew = false }
+        withAnimation(Self.fade) { namingNew = false }
         onDone()
     }
 
@@ -1217,7 +1221,7 @@ private struct PlacesMenu: View {
     /// them (the owner's request of 2026-10-13).
     private func endRename() {
         renaming = nil
-        withAnimation(Self.unfold) { iconsOf = nil }
+        withAnimation(Look.Motion.unfold) { iconsOf = nil }
     }
 
     private func rename(_ notebook: URL) {

@@ -86,12 +86,12 @@ extension SheetController {
         let room: CGFloat = 16  // around the menu, for its shadow
         let view = ArrowCursorHostingView(
             rootView: AnyView(
-                ActionMenu(items: moreMenuItems()) { [weak self] in
-                    // After the click is over: the menu's own view goes with it.
-                    DispatchQueue.main.async { self?.closeMoreMenu() }
+                MenuPanel {
+                    ActionMenu(items: moreMenuItems()) { [weak self] in
+                        // After the click is over: the menu's own view goes with it.
+                        DispatchQueue.main.async { self?.closeMoreMenu() }
+                    }
                 }
-                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
                 .padding(room)
                 .onGeometryChange(for: CGSize.self) {
                     $0.size

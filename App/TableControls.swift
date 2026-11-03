@@ -94,8 +94,6 @@ final class TableControls {
                         self?.editor.perform(action)
                     }
                 }
-                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
                 .padding(Self.shadowRoom)))
         view.frame = frame(for: view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
         container.addSubview(view)
@@ -165,28 +163,21 @@ private struct TableMenu: View {
     let perform: (TableAction) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Which row and column the commands act on: the caret's cell.
-            Text(
+        // Its header says which row and column the commands act on: the caret's cell.
+        MenuPanel(
+            title: Text(
                 table.row == 0
-                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)"
-            )
-            .font(.leafCaption)
-            .foregroundStyle(Look.faint)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .accessibilityIdentifier("tableMenuPlace")
+                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)")
+        ) {
             HStack {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
-                Spacer(minLength: 12)
+                Spacer(minLength: Look.Space.xl)
                 SoftSegments(selection: alignment, segments: alignments)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Look.Space.l)
+            .padding(.vertical, Look.Space.xs)
             ActionMenu(items: items, dismiss: {})
         }
-        .fixedSize()
         .accessibilityIdentifier("tableMenu")
     }
 

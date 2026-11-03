@@ -646,11 +646,13 @@ struct GalleryView: View {
             Group {
                 switch menu {
                 case .sort:
-                    ChoiceMenu(
-                        title: "Sort notes by", choices: Self.sortChoices,
-                        // The notes glide to their new places, as when the filter changes.
-                        selection: $model.sortOrder.animation(.spring(duration: 0.4, bounce: 0.15))
-                    ) { openMenu = nil }
+                    MenuPanel(title: Text("Sort notes by")) {
+                        ChoiceMenu(
+                            choices: Self.sortChoices,
+                            // The notes glide to their new places, as when the filter changes.
+                            selection: $model.sortOrder.animation(.spring(duration: 0.4, bounce: 0.15))
+                        ) { openMenu = nil }
+                    }
                 case .source:
                     PlacesMenu(model: model, minWidth: anchor.width) {
                         openMenu = nil
@@ -662,19 +664,19 @@ struct GalleryView: View {
                         model.confirmation = .deleteNotebook(notebook)
                     }
                 case .filter:
-                    ChoiceMenu(
-                        title: "Show only", choices: Self.filterChoices,
-                        selection: Binding(
-                            get: { model.filter },
-                            set: { filter in
-                                withAnimation(.spring(duration: 0.4, bounce: 0.15)) { model.filter = filter }
-                            }
-                        )
-                    ) { openMenu = nil }
+                    MenuPanel(title: Text("Show only")) {
+                        ChoiceMenu(
+                            choices: Self.filterChoices,
+                            selection: Binding(
+                                get: { model.filter },
+                                set: { filter in
+                                    withAnimation(.spring(duration: 0.4, bounce: 0.15)) { model.filter = filter }
+                                }
+                            )
+                        ) { openMenu = nil }
+                    }
                 }
             }
-            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: {
@@ -946,9 +948,7 @@ struct GalleryView: View {
     /// a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into place.
     private func contextMenu(_ menu: ItemMenu) -> some View {
         let (point, room) = (menu.point, menu.room)
-        return ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        return MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu) }
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: {
@@ -1281,7 +1281,7 @@ private struct PlacesMenu: View {
         insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.08)), removal: .identity)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        MenuPanel(minWidth: editing ? max(minWidth, width) : minWidth) {
             place(.notes)
             ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
                 notebookRow(notebook)
@@ -1295,7 +1295,7 @@ private struct PlacesMenu: View {
                 if trashActionsShown { trashActions.transition(Self.unfolding) }
             }
             // In the same stack as the rows, so the line is as wide as the widest of them.
-            Divider().padding(.horizontal, 8).padding(.vertical, 3)
+            MenuSeparator()
             // The button stays under the field, unseen, so it is back in its place the moment the field flies off.
             ZStack {
                 MenuRow(title: Text("New Notebook…"), systemImage: "folder.badge.plus") {
@@ -1317,15 +1317,11 @@ private struct PlacesMenu: View {
                 }
             }
         }
-        .padding(6)
-        .frame(minWidth: editing ? max(minWidth, width) : minWidth)
-        .fixedSize()
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
             if !editing { width = $0 }
         }
-        .pointerStyle(.default)
     }
 
     /// A place to show, with no check: the chosen one's icon lights up. A notebook's pencil sits at the right end of

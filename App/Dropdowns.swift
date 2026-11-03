@@ -46,10 +46,10 @@ struct ChoiceDropdown<Value: Hashable>: View {
     }
 
     private var menuView: some View {
-        ChoiceMenu(title: nil, choices: choices, selection: $selection) { isOpen = false }
-            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-            .background(AnchorView(anchor: menu))
+        MenuPanel {
+            ChoiceMenu(choices: choices, selection: $selection) { isOpen = false }
+        }
+        .background(AnchorView(anchor: menu))
     }
 
     private func decide(_ event: MenuEvents.Event) -> Bool {

@@ -463,49 +463,34 @@ struct GalleryView: View {
                     { model.onDeleteNotebook(notebook, keepNotebookNotes) }
                 )
             }
-        return ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture { model.confirmation = nil }
-            VStack(spacing: 12) {
-                if restoring {
-                    IconTile(systemImage: "arrow.uturn.backward", colors: Look.Tile.accent, size: Look.TileSize.dialog)
-                } else {
-                    IconTile(systemImage: "trash.fill", colors: Look.Tile.trash, size: Look.TileSize.dialog)
+        return OverlayCard(
+            kind: .question, systemImage: restoring ? "arrow.uturn.backward" : "trash.fill",
+            colors: restoring ? Look.Tile.accent : Look.Tile.trash, title: title, detail: detail,
+            onCancel: dismissConfirmation
+        ) {
+            if case .deleteNotebook = confirmation {
+                VStack(alignment: .leading, spacing: Look.Space.xxs) {
+                    notebookChoice(keep: true, title: "Only the notebook", detail: "Its notes move to All Notes.")
+                    notebookChoice(
+                        keep: false, title: "The notebook and its notes",
+                        detail: "They go to the trash together, and can be put back.")
                 }
-                title.font(.leafTitle).multilineTextAlignment(.center)
-                if let detail {
-                    detail.font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
-                }
-                if case .deleteNotebook = confirmation {
-                    VStack(alignment: .leading, spacing: 2) {
-                        notebookChoice(keep: true, title: "Only the notebook", detail: "Its notes move to All Notes.")
-                        notebookChoice(
-                            keep: false, title: "The notebook and its notes",
-                            detail: "They go to the trash together, and can be put back.")
-                    }
-                }
-                HStack(spacing: 10) {
-                    SoftTextButton(title: "Cancel") { model.confirmation = nil }
-                        .keyboardShortcut(.cancelAction)
-                    SoftTextButton(
-                        title: restoring ? "Restore All" : "Delete", isProminent: restoring,
-                        role: restoring ? nil : .destructive
-                    ) {
-                        model.confirmation = nil
-                        action()
-                    }
-                    .accessibilityIdentifier(restoring ? "confirmRestoreButton" : "confirmDeleteButton")
-                }
-                .padding(.top, 4)
             }
-            .padding(22)
-            .frame(maxWidth: 340)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
-            .accessibilityAddTraits(.isModal)
+        } actions: {
+            SoftTextButton(
+                title: restoring ? "Restore All" : "Delete", isProminent: restoring,
+                role: restoring ? nil : .destructive
+            ) {
+                model.confirmation = nil
+                action()
+            }
+            // Return only for what can be undone: Restore All, never a deletion (DS-3.7).
+            .keyboardShortcut(restoring ? .defaultAction : nil)
+            .accessibilityIdentifier(restoring ? "confirmRestoreButton" : "confirmDeleteButton")
         }
     }
+
+    private func dismissConfirmation() { model.confirmation = nil }
 
     /// One of the two answers when a notebook is deleted, with a round check.
     private func notebookChoice(keep: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {

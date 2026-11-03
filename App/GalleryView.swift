@@ -1133,24 +1133,15 @@ private struct PlacesMenu: View {
             columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: 2), count: columns), spacing: 4
         ) {
             ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
-                Button {
+                // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
+                // selected for VoiceOver.
+                SoftIconButton(
+                    systemImage: choice.symbol, label: choice.label, size: Look.IconButtonSize.medium,
+                    isBordered: false, tint: choice.symbol == current ? Look.accent : Look.muted,
+                    staysPressed: choice.symbol == current
+                ) {
                     model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
-                } label: {
-                    Image(systemName: choice.symbol)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(
-                            choice.symbol == current ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted)
-                        )
-                        // Picked, the icon takes the accent as the one before gives it up, in place.
-                        .animation(.easeInOut(duration: 0.2), value: current)
-                        .frame(width: 26, height: 26)
-                        .contentShape(Circle())
                 }
-                .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false, staysPressed: choice.symbol == current))
-                .pointerStyle(.default)
-                .help(Text(choice.label))
-                .accessibilityLabel(Text(choice.label))
-                .accessibilityAddTraits(choice.symbol == current ? .isSelected : [])
                 .accessibilityIdentifier("notebookIconButton")
             }
         }

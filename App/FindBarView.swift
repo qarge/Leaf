@@ -154,9 +154,9 @@ struct FindBarView: View {
                         .onSubmit(model.onReplace)
                         .accessibilityLabel(Text("Replace with"))
                         .accessibilityIdentifier("replaceField")
-                    GlassTextButton(title: "Replace", action: model.onReplace)
+                    SoftTextButton(title: "Replace", action: model.onReplace)
                         .accessibilityIdentifier("replaceButton")
-                    GlassTextButton(title: "All", action: model.onReplaceAll)
+                    SoftTextButton(title: "All", action: model.onReplaceAll)
                         .accessibilityLabel(Text("Replace All"))
                         .accessibilityIdentifier("replaceAllButton")
                 }

@@ -117,12 +117,12 @@ struct StackCard: View {
                         showsLabels: true)
                 }
                 HStack(spacing: 10) {
-                    GlassTextButton(title: "Delete Forever…", role: .destructive) {
+                    SoftTextButton(title: "Delete Forever…", role: .destructive) {
                         model.confirmation = .deleteForever(chosen)
                     }
                     .disabled(chosen.isEmpty)
                     Spacer()
-                    GlassTextButton(title: "Restore \(chosen.count) Notes", prominent: true) {
+                    SoftTextButton(title: "Restore \(chosen.count) Notes", prominent: true) {
                         close()
                         model.onRestoreNotes(chosen, choice.intoNotebook)
                     }

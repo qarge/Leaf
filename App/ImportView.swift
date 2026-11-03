@@ -251,7 +251,7 @@ struct ImportChooser: View {
                 HStack {
                     Text("Choose what to import").font(.leafHeadline)
                     Spacer()
-                    GlassTextButton(title: everything ? "Select None" : "Select All") {
+                    SoftTextButton(title: everything ? "Select None" : "Select All") {
                         model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
                     }
                 }
@@ -292,8 +292,8 @@ struct ImportChooser: View {
                 .softInset(in: RoundedRectangle(cornerRadius: 12))
                 HStack(spacing: 10) {
                     Spacer()
-                    GlassTextButton(title: "Cancel") { model.choice = nil }
-                    GlassTextButton(title: "Import \(count) Notes", prominent: true, action: model.importChosen)
+                    SoftTextButton(title: "Cancel") { model.choice = nil }
+                    SoftTextButton(title: "Import \(count) Notes", prominent: true, action: model.importChosen)
                         .disabled(count == 0)
                         .accessibilityIdentifier("importChosenButton")
                 }

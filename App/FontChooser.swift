@@ -178,7 +178,7 @@ struct FontChooser: View {
                         .foregroundStyle(Look.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    GlassTextButton(title: "Add Font File…", action: model.addFiles)
+                    SoftTextButton(title: "Add Font File…", action: model.addFiles)
                         .accessibilityIdentifier("addFontFileButton")
                 }
             }

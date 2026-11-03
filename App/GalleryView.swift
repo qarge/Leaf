@@ -744,9 +744,9 @@ struct GalleryView: View {
                     }
                 }
                 HStack(spacing: 10) {
-                    GlassTextButton(title: "Cancel") { model.confirmation = nil }
+                    SoftTextButton(title: "Cancel") { model.confirmation = nil }
                         .keyboardShortcut(.cancelAction)
-                    GlassTextButton(
+                    SoftTextButton(
                         title: restoring ? "Restore All" : "Delete", prominent: restoring,
                         role: restoring ? nil : .destructive
                     ) {
@@ -1188,7 +1188,7 @@ private struct NotebookPickerCard: View {
                         .softInset(in: Capsule())
                         .accessibilityLabel(Text("New notebook"))
                         .accessibilityIdentifier("notebookNameField")
-                    GlassTextButton(title: "Create and Move", prominent: true, action: create)
+                    SoftTextButton(title: "Create and Move", prominent: true, action: create)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("createNotebookButton")
                 }
@@ -1385,12 +1385,12 @@ private struct PlacesMenu: View {
     /// "Вернуть": "Восстановить" made the pair wider than the menu.
     private var trashActions: some View {
         HStack(spacing: 8) {
-            GlassTextButton(title: "trash-menu.restore") {
+            SoftTextButton(title: "trash-menu.restore") {
                 dismiss()
                 model.confirmation = .restoreAll
             }
             .accessibilityIdentifier("restoreAllButton")
-            GlassTextButton(title: "Empty") {
+            SoftTextButton(title: "Empty") {
                 dismiss()
                 model.confirmation = .emptyTrash
             }

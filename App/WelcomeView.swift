@@ -195,7 +195,7 @@ struct WelcomeView: View {
     private var footer: some View {
         HStack {
             if step != .hello {
-                GlassTextButton(title: "Back") { go(-1) }
+                SoftTextButton(title: "Back") { go(-1) }
                     .accessibilityIdentifier("welcomeBack")
             }
             Spacer()
@@ -209,10 +209,10 @@ struct WelcomeView: View {
             .accessibilityHidden(true)
             Spacer()
             if step == .ready {
-                GlassTextButton(title: "Start writing", prominent: true, action: onStart)
+                SoftTextButton(title: "Start writing", prominent: true, action: onStart)
                     .accessibilityIdentifier("startWritingButton")
             } else {
-                GlassTextButton(title: "Next", prominent: true) { go(1) }
+                SoftTextButton(title: "Next", prominent: true) { go(1) }
                     .accessibilityIdentifier("welcomeNext")
             }
         }

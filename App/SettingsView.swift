@@ -222,7 +222,7 @@ struct SettingsView: View {
                                 "Waiting for your approval",
                                 detail: "macOS asks you to allow Leaf in System Settings, under Login Items."
                             ) {
-                                GlassTextButton(title: "Open Login Items") {
+                                SoftTextButton(title: "Open Login Items") {
                                     SMAppService.openSystemSettingsLoginItems()
                                 }
                             }
@@ -310,14 +310,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var archiveButtons: some View {
-        GlassTextButton(title: "Cancel") { archivedCount = nil }
+        SoftTextButton(title: "Cancel") { archivedCount = nil }
             .keyboardShortcut(.cancelAction)
-        GlassTextButton(title: "Leave Them") {
+        SoftTextButton(title: "Leave Them") {
             archivedCount = nil
             archiveEnabled = false
         }
         .accessibilityIdentifier("leaveArchivedButton")
-        GlassTextButton(title: "Move Back", prominent: true) {
+        SoftTextButton(title: "Move Back", prominent: true) {
             archivedCount = nil
             Task {
                 await onMoveArchivedBack()
@@ -358,7 +358,7 @@ struct SettingsView: View {
                 "A folder of notes",
                 detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
             ) {
-                GlassTextButton(title: "Choose…", action: importer.importFolder)
+                SoftTextButton(title: "Choose…", action: importer.importFolder)
                     .accessibilityIdentifier("importFolderButton")
             }
             row(
@@ -366,7 +366,7 @@ struct SettingsView: View {
                 detail:
                     "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them."
             ) {
-                GlassTextButton(title: "Import", action: importer.importAppleNotes)
+                SoftTextButton(title: "Import", action: importer.importAppleNotes)
                     .accessibilityIdentifier("importAppleNotesButton")
             }
             Text("Imported notes go into a new notebook; nothing is changed where they come from.")
@@ -420,14 +420,14 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
-                    GlassTextButton(title: "Choose…", action: chooseBackupFolder)
+                    SoftTextButton(title: "Choose…", action: chooseBackupFolder)
                         .accessibilityIdentifier("chooseBackupFolderButton")
                 }
             }
             row("Last backup", detail: lastBackupDetail) {
                 HStack(spacing: 8) {
                     if backups.isWorking { ProgressView().controlSize(.small) }
-                    GlassTextButton(title: "Back Up Now", action: backups.backUpNow)
+                    SoftTextButton(title: "Back Up Now", action: backups.backUpNow)
                         .disabled(backups.isWorking)
                         .accessibilityIdentifier("backUpNowButton")
                 }
@@ -436,7 +436,7 @@ struct SettingsView: View {
                 "Restore",
                 detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
             ) {
-                GlassTextButton(title: "Restore…") { backups.isListOpen = true }
+                SoftTextButton(title: "Restore…") { backups.isListOpen = true }
                     .disabled(backups.isWorking || backups.backups.isEmpty)
                     .accessibilityIdentifier("openRestoreButton")
             }
@@ -511,7 +511,7 @@ struct SettingsView: View {
             }
             HStack {
                 Spacer()
-                GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                SoftTextButton(title: "All Shortcuts…", action: onShowShortcuts)
                     .accessibilityIdentifier("allShortcutsButton")
             }
         }
@@ -574,7 +574,7 @@ struct SettingsView: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: 170, alignment: .trailing)
                     .help(path)
-                GlassTextButton(title: "Choose…", action: choose)
+                SoftTextButton(title: "Choose…", action: choose)
             }
         }
     }

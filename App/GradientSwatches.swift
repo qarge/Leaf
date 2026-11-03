@@ -3,28 +3,32 @@
 
 import SwiftUI
 
-/// Round gradient swatches, one of which is chosen: raised like the other soft buttons, the chosen one ringed.
+/// Round gradient swatches, one of which is chosen: raised like the other soft buttons, the chosen one ringed in its
+/// gradient. The accent chooser, and so the one view that reaches the accent model (CV-11.3).
 struct GradientSwatches: View {
+    /// A swatch's side, in points.
+    private static let side: CGFloat = 20
+    /// The check on the chosen swatch's paint (DS-2.7).
+    private static let checkColor = Color.white
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Look.Space.m) {
             ForEach(OutlineColor.allCases, id: \.self) { color in
-                let chosen = color == AccentModel.shared.choice
+                let isSelected = color == AccentModel.shared.choice
                 Button {
                     AccentModel.shared.choice = color
                 } label: {
                     Circle()
                         .fill(color.gradient)
-                        .frame(width: 20, height: 20)
+                        .frame(width: Self.side, height: Self.side)
                         .overlay {
-                            if chosen {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .heavy))
-                                    .foregroundStyle(.white)
+                            if isSelected {
+                                Image(systemName: "checkmark").font(.leafMark).foregroundStyle(Self.checkColor)
                             }
                         }
-                        .padding(4)
+                        .padding(Look.Space.xs)
                         .overlay {
-                            if chosen { Circle().strokeBorder(color.gradient, lineWidth: 2) }
+                            if isSelected { Circle().strokeBorder(color.gradient, lineWidth: Look.Stroke.ring) }
                         }
                         .contentShape(Circle())
                 }
@@ -32,7 +36,7 @@ struct GradientSwatches: View {
                 .pointerStyle(.default)
                 .help(Text(color.label))
                 .accessibilityLabel(Text(color.label))
-                .accessibilityAddTraits(chosen ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
     }

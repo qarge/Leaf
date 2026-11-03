@@ -14,13 +14,13 @@ struct TextArea: View {
 
     var body: some View {
         TextEditor(text: $text)
-            .font(.system(size: 13, design: .monospaced))
+            .font(.leafCallout.monospaced())
             .scrollContentBackground(.hidden)
             .focused($editing)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Look.Space.m)
+            .padding(.vertical, Look.Space.s)
             .frame(height: height)
-            .softInset(in: RoundedRectangle(cornerRadius: 10))
+            .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.small))
             .accessibilityLabel(Text(label))
             .onExitCommand { release() }
             .onChange(of: editing) { _, isEditing in isEditing ? clicks.start(decide) : clicks.stop() }

@@ -566,14 +566,19 @@ struct GalleryView: View {
     /// text (audit A11Y-2): "Pinned, Green, milk bread".
     private func spokenValue(of note: NoteSummary) -> Text {
         var value = Text(verbatim: note.preview)
-        if let deletes = goes(note) {
-            value =
-                Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))") + Text(verbatim: ", ")
-                + value
+        func put(_ mark: Text) {
+            value = Text(
+                "\(mark), \(value)",
+                comment:
+                    "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+            )
         }
-        if note.encrypted { value = Text("Encrypted") + Text(verbatim: ", ") + value }
-        if let color = note.color { value = Text(color.label) + Text(verbatim: ", ") + value }
-        if note.pinned { value = Text("Pinned") + Text(verbatim: ", ") + value }
+        if let deletes = goes(note) {
+            put(Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))"))
+        }
+        if note.encrypted { put(Text("Encrypted")) }
+        if let color = note.color { put(Text(color.label)) }
+        if note.pinned { put(Text("Pinned")) }
         return value
     }
 
@@ -770,7 +775,14 @@ private struct GalleryItem: ViewModifier {
         actions.flatMap { item in
             item.unfolds.isEmpty
                 ? [(Text(item.title), item.action)]
-                : item.unfolds.map { (Text(item.title) + Text(verbatim: ": ") + Text($0.title), $0.action) }
+                : item.unfolds.map {
+                    let name = Text(
+                        "\(Text(item.title)): \(Text($0.title))",
+                        comment:
+                            "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)"
+                    )
+                    return (name, $0.action)
+                }
         }
     }
 

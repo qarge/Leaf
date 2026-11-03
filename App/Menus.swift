@@ -175,7 +175,8 @@ struct MenuRow: View {
                 Text(
                     "\(state), \($0)",
                     comment:
-                        "What VoiceOver says of a menu row: its state (Expanded or Collapsed), then its small print")
+                        "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+                )
             } ?? state
         default:
             return detail ?? Text(verbatim: "")

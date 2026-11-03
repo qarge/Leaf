@@ -5,7 +5,11 @@
       "shouldTranslate": false
     },
     "%@, %@": {
-      "comment": "What VoiceOver says of a menu row: its state (Expanded or Collapsed), then its small print",
+      "comment": "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)",
+      "shouldTranslate": false
+    },
+    "%@: %@": {
+      "comment": "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)",
       "shouldTranslate": false
     },
     "%lld characters": {

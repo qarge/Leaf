@@ -13,7 +13,7 @@ struct SoftTextButton: View {
 
     private var paint: (top: Color, bottom: Color, shade: Color)? {
         if role == .destructive { return (Look.dangerTop, Look.dangerBottom, Look.dangerShade) }
-        return prominent ? Accent.shared.choice.paint : nil
+        return prominent ? AccentModel.shared.choice.paint : nil
     }
 
     var body: some View {

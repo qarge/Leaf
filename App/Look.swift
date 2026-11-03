@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import LeafCore
 import SwiftUI
 
 /// Leaf's look in one place: the tokens of DESIGN_SYSTEM.md §2 that every view draws with. This body holds the
@@ -11,9 +12,9 @@ enum Look {
     /// The mint accent's deeper end, and the notes' tile. A control uses `brand` or `accent` instead.
     static let teal = Color(red: 0.05, green: 0.60, blue: 0.86)
     /// The accent picked in Settings (mint to teal at first): selections, switches, the slider track, the leaf mark.
-    static var brand: LinearGradient { Accent.shared.choice.gradient }
+    static var brand: LinearGradient { AccentModel.shared.choice.gradient }
     /// The accent as one colour, its deeper end: checks, chosen icons, found words.
-    static var accent: Color { Accent.shared.choice.colors[1] }
+    static var accent: Color { AccentModel.shared.choice.colors[1] }
     /// Text tones. The system's secondary and tertiary read washed out on glass, so these are stronger.
     static let muted = Color.primary.opacity(0.68)
     /// Tertiary text, an unchosen round check.
@@ -222,7 +223,7 @@ extension Look {
         /// The gallery's shortcuts.
         static let gallery: [Color] = [.pink, .purple]
         /// The lock, the restore question: the accent's two colours.
-        static var accent: [Color] { Accent.shared.choice.colors }
+        static var accent: [Color] { AccentModel.shared.choice.colors }
     }
 }
 
@@ -293,4 +294,89 @@ extension Font {
     static let leafIcon = Font.system(size: 13, weight: .semibold)
     /// Checks, chevrons and other small marks.
     static let leafMark = Font.system(size: 11, weight: .bold)
+}
+
+// MARK: The accent and the labels
+
+/// The accent colour picked in Settings. Every view that draws it reads `choice`, so a change redraws them all.
+@Observable
+final class AccentModel {
+    static let shared = AccentModel()
+
+    var choice: OutlineColor {
+        didSet { Preferences.store.set(choice.rawValue, forKey: Preferences.outlineColor) }
+    }
+
+    private init() {
+        choice = OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "") ?? .mint
+    }
+}
+
+/// The ready-made accent gradients: the outline of the chosen note in the gallery, and the coloured controls.
+enum OutlineColor: String, CaseIterable {
+    case mint
+    case ocean
+    case sunset
+    case berry
+    case lime
+    case gold
+
+    var gradient: LinearGradient {
+        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .mint: "Mint"
+        case .ocean: "Ocean"
+        case .sunset: "Sunset"
+        case .berry: "Berry"
+        case .lime: "Lime"
+        case .gold: "Gold"
+        }
+    }
+
+    /// A prominent button in this colour: lit from the top, shaded in a deeper tone of it.
+    var paint: (top: Color, bottom: Color, shade: Color) {
+        (colors[0], colors[1], colors[1].mix(with: .black, by: 0.55))
+    }
+
+    /// Two colours, the lighter first.
+    var colors: [Color] {
+        switch self {
+        case .mint: [Look.mint, Look.teal]
+        case .ocean: [Color(red: 0.2, green: 0.78, blue: 0.96), Color(red: 0.36, green: 0.34, blue: 0.95)]
+        case .sunset: [Color(red: 1.0, green: 0.62, blue: 0.2), Color(red: 0.96, green: 0.28, blue: 0.55)]
+        case .berry: [Color(red: 0.96, green: 0.36, blue: 0.72), Color(red: 0.55, green: 0.3, blue: 0.96)]
+        case .lime: [Color(red: 0.78, green: 0.9, blue: 0.2), Color(red: 0.18, green: 0.74, blue: 0.4)]
+        case .gold: [Color(red: 1.0, green: 0.86, blue: 0.3), Color(red: 0.95, green: 0.52, blue: 0.14)]
+        }
+    }
+}
+
+extension NoteColor {
+    /// The colour a label is drawn in: the system's own, so it matches Finder and adapts to dark mode.
+    var swatch: Color {
+        switch self {
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .blue: .blue
+        case .purple: .purple
+        case .gray: .gray
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .red: "Red"
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .blue: "Blue"
+        case .purple: "Purple"
+        case .gray: "Gray"
+        }
+    }
 }

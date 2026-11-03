@@ -556,8 +556,8 @@ view only reads it; `@State` in the view that owns it. No `Binding(get:set:)` bu
 binding or a method. Views and components read the accent through `Look`; only the accent chooser (`GradientSwatches`)
 reaches the model, to change it **(C)**.
 
-- Don't: `Binding(get:set:)` in TrashViews (:111), TableControls (:192) and GalleryView (:665); `Accent.shared` read in
-  GalleryView, EncryptionViews and `SoftTextButton` (`SoftTextButton.swift:16`).
+- Don't: `Binding(get:set:)` in TrashViews (:111), TableControls (:192) and GalleryView (:665); `AccentModel.shared`
+  read in `SoftTextButton` (`SoftTextButton.swift:16`).
 
 **CV-11.4 A model's callbacks** are `@ObservationIgnored var on<Event>: (…) -> Void` **(C)**; work that awaits is a
 method of the model (CV-7.6), not an async closure the view awaits. Not an observed closure property (`TableControls`'

@@ -8,9 +8,9 @@ struct GradientSwatches: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(OutlineColor.allCases, id: \.self) { color in
-                let chosen = color == Accent.shared.choice
+                let chosen = color == AccentModel.shared.choice
                 Button {
-                    Accent.shared.choice = color
+                    AccentModel.shared.choice = color
                 } label: {
                     Circle()
                         .fill(color.gradient)

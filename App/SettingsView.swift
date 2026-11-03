@@ -75,7 +75,7 @@ struct SettingsView: View {
                     shortcuts
                     card("Appearance", icon: "paintpalette.fill", colors: Look.Tile.appearance) {
                         row("Theme") {
-                            GlassSegments(
+                            SoftSegments(
                                 selection: $theme,
                                 segments: [
                                     .init(
@@ -106,15 +106,15 @@ struct SettingsView: View {
                         row("Font") {
                             // Five choices side by side need about 400 points; a narrower sheet stacks them.
                             ViewThatFits(in: .horizontal) {
-                                GlassSegments(selection: $editorFont, segments: fontChoices)
-                                GlassSegments(selection: $editorFont, segments: fontChoices, axis: .vertical)
+                                SoftSegments(selection: $editorFont, segments: fontChoices)
+                                SoftSegments(selection: $editorFont, segments: fontChoices, axis: .vertical)
                             }
                         }
                         row("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
                         }
                         row("Line spacing") {
-                            GlassSegments(
+                            SoftSegments(
                                 selection: $lineSpacing,
                                 segments: [
                                     .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
@@ -140,7 +140,7 @@ struct SettingsView: View {
                             detail:
                                 "Where you left it, in the middle of the screen you point at, or sliding in from its edge."
                         ) {
-                            GlassSegments(
+                            SoftSegments(
                                 selection: $placement,
                                 segments: [
                                     .init(
@@ -158,7 +158,7 @@ struct SettingsView: View {
                         }
                         if placement == SheetPlacement.edge.rawValue {
                             row("Edge", detail: "The side of the screen the sheet slides in from.") {
-                                GlassSegments(
+                                SoftSegments(
                                     selection: $sheetEdge,
                                     segments: [
                                         .init(
@@ -198,7 +198,7 @@ struct SettingsView: View {
                                 choose: chooseArchiveFolder)
                         }
                         row("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
-                            GlassSegments(
+                            SoftSegments(
                                 selection: $trashDays,
                                 segments: [
                                     .init(value: 7, label: "7 days"), .init(value: 30, label: "30 days"),
@@ -478,7 +478,7 @@ struct SettingsView: View {
 
     /// The four faces every Mac has, then Choose…, which opens the font chooser and, once a family is chosen, shows
     /// its name, selected.
-    private var fontChoices: [GlassSegments<String>.Segment] {
+    private var fontChoices: [SoftSegments<String>.Segment] {
         let family: String? = if case .family(let name) = EditorFont(rawValue: editorFont) { name } else { nil }
         return [
             .init(value: EditorFont.system.rawValue, label: "Default"),

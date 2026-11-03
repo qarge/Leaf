@@ -176,7 +176,7 @@ private struct TableMenu: View {
             HStack {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
                 Spacer(minLength: 12)
-                GlassSegments(selection: alignment, segments: alignments)
+                SoftSegments(selection: alignment, segments: alignments)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -192,7 +192,7 @@ private struct TableMenu: View {
         Binding(get: { table.alignment == .left ? .none : table.alignment }, set: { perform(.align($0)) })
     }
 
-    private var alignments: [GlassSegments<TableAlignment>.Segment] {
+    private var alignments: [SoftSegments<TableAlignment>.Segment] {
         TableControls.commands.compactMap { command in
             guard case .align(let alignment) = command.action else { return nil }
             return .init(

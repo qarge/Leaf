@@ -124,7 +124,7 @@ struct WelcomeView: View {
                     HStack {
                         Text("Theme")
                         Spacer()
-                        GlassSegments(
+                        SoftSegments(
                             selection: $theme,
                             segments: [
                                 .init(
@@ -137,7 +137,7 @@ struct WelcomeView: View {
                     HStack {
                         Text("Font")
                         Spacer()
-                        GlassSegments(
+                        SoftSegments(
                             selection: $editorFont,
                             segments: [
                                 .init(value: EditorFont.system.rawValue, label: "Default"),

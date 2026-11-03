@@ -107,7 +107,7 @@ struct StackCard: View {
                 HStack(spacing: 10) {
                     Text("Put them back")
                     Spacer()
-                    GlassSegments(
+                    SoftSegments(
                         selection: Binding(
                             get: { choice.intoNotebook }, set: { model.stackChoice?.intoNotebook = $0 }),
                         segments: [

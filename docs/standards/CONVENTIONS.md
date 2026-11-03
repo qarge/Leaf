@@ -93,7 +93,7 @@ A computed property sits with the members it serves, even a private one (the one
 MARK groups (CV-2.2), steps 5 and 6 are grouped by topic instead, each group holding its topic's members; steps 1 to 4
 stay at the top.
 
-- Do: `GlassSegments`: its `Segment` type, then the stored properties, then `body`, then the private helpers.
+- Do: `SoftSegments`: its `Segment` type, then the stored properties, then `body`, then the private helpers.
 - Don't: `SheetController.slidingOut` (:597) and `spotlightWasOn` (:707) among the methods; a `@State` in the middle of
   the `@AppStorage` list (`SettingsView.swift:26`); `MarkdownEditor`'s stored properties and static constants spread
   over its sections; `HTMLToMarkdown`'s nested types at the end.

@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import SwiftUI
+
+/// A capsule naming the current choice, with the menu of choices dropping from it, as the gallery's places do. The
+/// menu is drawn by `dropdownMenus()` on the view that holds the dropdown, over everything in it, and closes like a Mac
+/// menu: on a choice, on a click anywhere else, which does nothing more, or on a scroll, which goes on.
+struct ChoiceDropdown<Value: Hashable>: View {
+    let label: LocalizedStringKey
+    let choices: [ChoiceMenu<Value>.Choice]
+    @Binding var selection: Value
+    @Binding var isOpen: Bool
+    @State private var events = MenuEvents()
+    @State private var button = ViewAnchor()
+    @State private var menu = ViewAnchor()
+
+    var body: some View {
+        let current = choices.first { $0.value == selection }
+        Button {
+            isOpen.toggle()
+        } label: {
+            DropdownLabel(
+                systemImage: current?.systemImage ?? "questionmark", title: Text(current?.label ?? ""),
+                isOpen: isOpen)
+        }
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
+        .pointerStyle(.default)
+        .background(AnchorView(anchor: button))
+        // Not an overlay of the button: the rows and cards after it were drawn over such a menu and took its clicks,
+        // and its rows took the button's name for their own (the owner's report of 2026-10-01).
+        .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
+            isOpen ? [DropdownMenus.Entry(button: bounds, content: AnyView(menuView))] : []
+        }
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(current?.label ?? ""))
+        .onChange(of: isOpen) { _, open in
+            if open { events.start(escape: true, decide) } else { events.stop() }
+        }
+        .onDisappear {
+            events.stop()
+            isOpen = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
+    }
+
+    private var menuView: some View {
+        ChoiceMenu(title: nil, choices: choices, selection: $selection) { isOpen = false }
+            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .background(AnchorView(anchor: menu))
+    }
+
+    private func decide(_ event: MenuEvents.Event) -> Bool {
+        MenuEvents.dropdownDecision(event, inside: [menu, button]) { isOpen = false }
+    }
+}
+
+/// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that turns over while
+/// the menu is open.
+struct DropdownLabel: View {
+    let systemImage: String
+    let title: Text
+    let isOpen: Bool
+    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
+    /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
+    var width: CGFloat = 200
+
+    var body: some View {
+        // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
+        // there showed one clipped letter.
+        ViewThatFits(in: .horizontal) {
+            label(named: true).frame(minWidth: width, maxWidth: width + 38).fixedSize()
+            label(named: true).fixedSize()
+            label(named: false).fixedSize()
+        }
+        .contentShape(Capsule())
+        .animation(.easeOut(duration: 0.15), value: isOpen)
+    }
+
+    private func label(named: Bool) -> some View {
+        HStack(spacing: 8) {
+            InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Look.accent)
+                .frame(width: 18)
+            if named { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Look.muted)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 30)
+    }
+}
+
+/// The open dropdowns' menus, handed up to the view that draws them with `dropdownMenus()`.
+struct DropdownMenus: PreferenceKey {
+    struct Entry {
+        let button: Anchor<CGRect>
+        let content: AnyView
+    }
+
+    static let defaultValue: [Entry] = []
+    static func reduce(value: inout [Entry], nextValue: () -> [Entry]) { value += nextValue() }
+}
+
+extension View {
+    /// Draws the menus of the dropdowns inside this view over all of it, each centred under its button.
+    func dropdownMenus() -> some View {
+        overlayPreferenceValue(DropdownMenus.self, alignment: .topLeading) { menus in
+            GeometryReader { proxy in
+                ForEach(menus.indices, id: \.self) { index in
+                    let button = proxy[menus[index].button]
+                    menus[index].content
+                        .fixedSize()
+                        .frame(width: button.midX * 2, alignment: .top)
+                        .offset(y: button.maxY + 6)
+                        .transition(Look.Motion.menu)
+                }
+            }
+        }
+    }
+}

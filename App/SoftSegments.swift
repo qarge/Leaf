@@ -21,6 +21,18 @@ struct SoftSegments<Value: Hashable>: View {
         var text: Text { verbatim.map { Text(verbatim: $0) } ?? Text(label) }
     }
 
+    /// Between the segments and the capsule's edge, in points: the capsule is a segment and this on each side high.
+    private static var inset: CGFloat { 3 }
+    /// The focus ring's distance outside the capsule, in points (DS-2.1).
+    private static var ringGap: CGFloat { 3 }
+    /// A name of the user's, such as a font's: the width it asks for, so a narrow row can tell, and the most it takes,
+    /// in points.
+    private static var nameWidth: CGFloat { 110 }
+    private static var nameMaxWidth: CGFloat { 170 }
+    /// Half a row's height, in points: a capsule while the segments are side by side, a rounded box when they are
+    /// stacked (DS-2.3).
+    private static var cornerRadius: CGFloat { (Look.segmentHeight + 2 * inset) / 2 }
+
     @Binding var selection: Value
     let segments: [Segment]
     /// The label beside each symbol, not only in the tooltip.
@@ -29,47 +41,49 @@ struct SoftSegments<Value: Hashable>: View {
     @State private var hovered: Value?
     @State private var frames: [CGRect] = []
     /// Tab reaches the segments when keyboard navigation is on; the arrow keys then choose (audit A11Y-3).
-    @FocusState private var focused: Bool
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         let layout =
             axis == .horizontal
-            ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            ? AnyLayout(HStackLayout(spacing: Look.Space.xxs))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Look.Space.xxs))
         layout {
             ForEach(segments.indices, id: \.self) { index in
                 let segment = segments[index]
-                let selected = segment.value == selection
+                let isSelected = segment.value == selection
                 Group {
                     if let systemImage = segment.systemImage, showsLabels {
-                        HStack(spacing: 6) {
-                            Image(systemName: systemImage).frame(width: 18)
+                        HStack(spacing: Look.Space.s) {
+                            Image(systemName: systemImage).frame(width: Look.rowIcon.width)
                             segment.text
                         }
-                        .padding(.leading, 8)
-                        .padding(.trailing, 12)
+                        .padding(.leading, Look.Space.m)
+                        .padding(.trailing, Look.Space.xl)
                     } else if let systemImage = segment.systemImage {
-                        Image(systemName: systemImage).frame(width: 28)
+                        Image(systemName: systemImage).frame(width: Look.segmentHeight)  // a square
                     } else if segment.verbatim != nil {
                         // A name of the user's, such as a font's, gives way first, cut short in the middle.
-                        segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, 11)
-                            .frame(idealWidth: 110, maxWidth: 170)  // what it asks for, so a narrow row can tell
+                        segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, Look.Space.xl)
+                            .frame(idealWidth: Self.nameWidth, maxWidth: Self.nameMaxWidth)
                     } else {
-                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, 11)  // the fixed choices stay whole
+                        // The fixed choices stay whole.
+                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, Look.Space.xl)
                     }
                 }
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(selected ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted))
+                .font(.leafCallout.weight(.semibold))
+                .foregroundStyle(isSelected ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted))
                 // A new view each time the gradient comes or goes. With one view throughout, SwiftUI lost the text of
                 // a segment once drawn in the gradient when another took it as the font's segment changed its name,
-                // and the segment stayed blank until clicked (the owner's report of 2026-10-01).
-                .id(selected)
+                // and the segment stayed blank until clicked (the owner's report, 2026-10-01).
+                .id(isSelected)
                 .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
-                .frame(height: 28)
+                .frame(height: Look.segmentHeight)
                 .background {
-                    if selected {
+                    if isSelected {
                         Capsule().fill(.clear).softSurface(in: Capsule())
                     } else if hovered == segment.value {
-                        Capsule().fill(.primary.opacity(0.07))
+                        Capsule().fill(Look.hover)
                     }
                 }
                 .contentShape(Capsule())
@@ -79,7 +93,7 @@ struct SoftSegments<Value: Hashable>: View {
                     if frames.count != segments.count { frames = Array(repeating: .zero, count: segments.count) }
                     frames[index] = frame
                 }
-                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityLabel(segment.text)
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAction { choose(segment) }
@@ -87,17 +101,18 @@ struct SoftSegments<Value: Hashable>: View {
                 .layoutPriority(segment.verbatim == nil ? 0 : -1)
             }
         }
-        .padding(3)
-        // A capsule while the segments are side by side (34 points high), a rounded box when they are stacked.
-        .softInset(in: RoundedRectangle(cornerRadius: 17))
+        .padding(Self.inset)
+        .softInset(in: RoundedRectangle(cornerRadius: Self.cornerRadius))
         .overlay {
-            if focused {
-                RoundedRectangle(cornerRadius: 20).strokeBorder(Look.accent.opacity(0.75), lineWidth: 2.5)
-                    .padding(-3)
+            // Concentric with the capsule (DS-2.3).
+            if isFocused {
+                RoundedRectangle(cornerRadius: Self.cornerRadius + Self.ringGap)
+                    .strokeBorder(Look.focusRing, lineWidth: Look.Stroke.ring)
+                    .padding(-Self.ringGap)
             }
         }
         .focusable(interactions: .activate)
-        .focused($focused)
+        .focused($isFocused)
         .focusEffectDisabled()
         .onKeyPress(axis == .horizontal ? .leftArrow : .upArrow) { step(-1) }
         .onKeyPress(axis == .horizontal ? .rightArrow : .downArrow) { step(1) }

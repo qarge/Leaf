@@ -51,6 +51,8 @@ struct GalleryView: View {
     /// more to show what is typed; without that room it stands under the strip.
     nonisolated static let toolbarMinimum: CGFloat = 490
     private static let searchMinimum: CGFloat = 158
+    /// The gallery's coordinate space, in which the strip's buttons say where their menus drop from.
+    nonisolated private static let space = "gallery"
     /// The place capsule's width, in points.
     private static let placeWidth: CGFloat = 222
 
@@ -104,7 +106,7 @@ struct GalleryView: View {
             if let openMenu { menu(openMenu).id(openMenu).transition(Look.Motion.menu) }
             if let itemMenu { contextMenu(itemMenu).id(itemMenu.opening).transition(Look.Motion.menu) }
         }
-        .coordinateSpace(.named("gallery"))
+        .coordinateSpace(.named(Self.space))
         .background(AnchorView(anchor: anchor))
         .focusable()
         .focusEffectDisabled()
@@ -322,7 +324,7 @@ struct GalleryView: View {
         .accessibilityValue(model.source.name)
         .accessibilityIdentifier("sourceButton")
         .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named("gallery"))
+            $0.frame(in: .named(Self.space))
         } action: {
             menuAnchors[.source] = $0
         }
@@ -339,7 +341,7 @@ struct GalleryView: View {
             openMenu = openMenu == menu ? nil : menu
         }
         .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named("gallery"))
+            $0.frame(in: .named(Self.space))
         } action: {
             menuAnchors[menu] = $0
         }

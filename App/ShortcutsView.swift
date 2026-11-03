@@ -117,86 +117,9 @@ struct ShortcutRecorderRow: View {
             Text(title)
                 .accessibilityLabel(
                     keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
-            Spacer(minLength: 8)
-            issueMark
-            WideRecorder(name: name, title: title, onChange: onChange)
-                .overlay(alignment: .trailing) { resetButton }
+            Spacer(minLength: Look.Space.m)
+            ShortcutRecorder(name: name, title: title, issues: issues, onChange: onChange)
         }
-    }
-
-    /// What the rules say, as a mark beside the recorder whose words show on a click and for VoiceOver. Written under
-    /// the row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
-    /// report of 2026-10-02); the mark keeps its place when there is nothing to say.
-    private var issueMark: some View {
-        let blocking = issues.contains(where: \.blocks)
-        return InfoMark(
-            title: Text(title), systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
-            tint: blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted),
-            words: issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
-        )
-        .opacity(issues.isEmpty ? 0 : 1)
-        .disabled(issues.isEmpty)
-        .accessibilityHidden(issues.isEmpty)
-    }
-
-    /// Back to the shortcut Leaf comes with, which follows the rules: inside the recorder, drawn like its ×, left of
-    /// it, or in its place while there is no shortcut and so no × (the owner's request of 2026-10-02). Shown only
-    /// while the shortcut is another one, as the × is only while there is one; a shortcut with no default has only
-    /// the ×.
-    @ViewBuilder private var resetButton: some View {
-        let shortcut = KeyboardShortcuts.getShortcut(for: name)
-        if name.initialShortcut != nil, shortcut != name.initialShortcut {
-            Button {
-                KeyboardShortcuts.reset(name)
-                onChange()
-            } label: {
-                Image(systemName: "arrow.counterclockwise.circle.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 16, height: 16)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .pointerStyle(.default)
-            // The ×'s centre is 12.5 points in from the end; this one's is 17 points further in.
-            .padding(.trailing, shortcut == nil ? 4.5 : 21.5)
-            .help(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
-            .accessibilityLabel(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
-            .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
-        }
-    }
-}
-
-/// KeyboardShortcuts' recorder, 30 points wider than the 130 its own SwiftUI view keeps to, so the shortcut, centred,
-/// stays clear of the reset button laid inside it.
-private struct WideRecorder: NSViewRepresentable {
-    let name: KeyboardShortcuts.Name
-    /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
-    let title: LocalizedStringResource
-    let onChange: () -> Void
-
-    final class Coordinator {
-        var onChange: () -> Void = {}
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
-        let coordinator = context.coordinator
-        return KeyboardShortcuts.RecorderCocoa(for: name) { _ in coordinator.onChange() }
-    }
-
-    func updateNSView(_ recorder: KeyboardShortcuts.RecorderCocoa, context: Context) {
-        context.coordinator.onChange = onChange
-        recorder.shortcutName = name
-        recorder.validateShortcut = name.validation
-        recorder.setAccessibilityLabel(String(localized: title))
-    }
-
-    func sizeThatFits(
-        _ proposal: ProposedViewSize, nsView recorder: KeyboardShortcuts.RecorderCocoa, context: Context
-    ) -> CGSize? {
-        CGSize(width: 160, height: recorder.intrinsicContentSize.height)
     }
 }
 

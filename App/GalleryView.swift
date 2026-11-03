@@ -1074,9 +1074,9 @@ private struct NoteTile: View {
             // The label and the pin together in the top left corner, on the title's first line.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 LabelDot(color: note.color)
-                PinMark(pinned: note.pinned)
-                HourglassMark(deletes: deletes)
-                LockMark(encrypted: note.encrypted)
+                if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
+                if note.encrypted { TileMark(systemImage: "lock.fill") }
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
@@ -1108,9 +1108,9 @@ private struct NoteRow: View {
             if note.color != nil || note.pinned || deletes != nil || note.encrypted {
                 HStack(spacing: 5) {
                     LabelDot(color: note.color)
-                    PinMark(pinned: note.pinned)
-                    HourglassMark(deletes: deletes)
-                    LockMark(encrypted: note.encrypted)
+                    if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                    if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
+                    if note.encrypted { TileMark(systemImage: "lock.fill") }
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -1559,51 +1559,6 @@ private struct PlacesMenu: View {
         endRename()
         onDone()
         if !trimmed.isEmpty, trimmed != notebook.lastPathComponent { model.onRenameNotebook(notebook, trimmed) }
-    }
-}
-
-/// An hourglass beside the pin while the note deletes itself; nothing otherwise.
-private struct HourglassMark: View {
-    let deletes: Date?
-
-    var body: some View {
-        if deletes != nil {
-            Image(systemName: "hourglass")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Look.muted)
-                .frame(width: 12)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// A lock beside the other marks while the note is encrypted; nothing otherwise.
-private struct LockMark: View {
-    let encrypted: Bool
-
-    var body: some View {
-        if encrypted {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Look.muted)
-                .frame(width: 12)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// The pin beside the colour label; nothing when the note is not pinned.
-private struct PinMark: View {
-    let pinned: Bool
-
-    var body: some View {
-        if pinned {
-            Image(systemName: "pin.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.orange)
-                .frame(width: 12)
-                .accessibilityHidden(true)
-        }
     }
 }
 

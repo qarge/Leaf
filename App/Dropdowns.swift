@@ -57,8 +57,8 @@ struct ChoiceDropdown<Value: Hashable>: View {
     }
 }
 
-/// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that turns over while
-/// the menu is open.
+/// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that points up while the
+/// menu is open.
 struct DropdownLabel: View {
     let systemImage: String
     let title: Text
@@ -71,29 +71,35 @@ struct DropdownLabel: View {
         // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
         // there showed one clipped letter.
         ViewThatFits(in: .horizontal) {
-            label(named: true).frame(minWidth: width, maxWidth: width + 38).fixedSize()
-            label(named: true).fixedSize()
-            label(named: false).fixedSize()
+            Face(systemImage: systemImage, title: title, isOpen: isOpen)
+                .frame(minWidth: width, maxWidth: width + 38)
+                .fixedSize()
+            Face(systemImage: systemImage, title: title, isOpen: isOpen).fixedSize()
+            Face(systemImage: systemImage, title: nil, isOpen: isOpen).fixedSize()
         }
         .contentShape(Capsule())
-        .animation(.easeOut(duration: 0.15), value: isOpen)
     }
 
-    private func label(named: Bool) -> some View {
-        HStack(spacing: 8) {
-            InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Look.accent)
-                .frame(width: 18)
-            if named { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Look.muted)
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
+    /// One face: the icon, the name unless it is nil, and the chevron.
+    private struct Face: View {
+        let systemImage: String
+        let title: Text?
+        let isOpen: Bool
+
+        var body: some View {
+            HStack(spacing: Look.Space.m) {
+                InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
+                    .font(.leafIcon)
+                    .foregroundStyle(Look.accent)
+                    .frame(width: Look.rowIcon.width)
+                if let title { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
+                Spacer(minLength: Look.Space.xs)
+                // Redrawn in ink, never turned: icons do not move (DS-2.16).
+                InkSymbol(isOpen ? "chevron.up" : "chevron.down").font(.leafMark).foregroundStyle(Look.muted)
+            }
+            .padding(.horizontal, Look.Space.xl)
+            .frame(minHeight: Look.controlHeight)
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 30)
     }
 }
 

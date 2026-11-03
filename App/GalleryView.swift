@@ -495,11 +495,10 @@ struct GalleryView: View {
                 spacing: spacing
             ) {
                 ForEach(model.shownStacks) { stack in
-                    StackTile(stack: stack, outline: outline(stack.id)).modifier(item(stack))
+                    item(stack) { StackTile(stack: stack, outline: outline(stack.id)) }
                 }
                 ForEach(notes) { note in
-                    NoteTile(note: note, outline: outline(note.url), deletes: goes(note), query: query)
-                        .modifier(item(note))
+                    item(note) { NoteTile(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
                         .transition(filtered)
                 }
             }
@@ -510,11 +509,10 @@ struct GalleryView: View {
         case .list:
             LazyVStack(spacing: 8) {
                 ForEach(model.shownStacks) { stack in
-                    StackRow(stack: stack, outline: outline(stack.id)).modifier(item(stack))
+                    item(stack) { StackRow(stack: stack, outline: outline(stack.id)) }
                 }
                 ForEach(notes) { note in
-                    NoteRow(note: note, outline: outline(note.url), deletes: goes(note), query: query)
-                        .modifier(item(note))
+                    item(note) { NoteRow(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
                         .transition(filtered)
                 }
             }
@@ -549,18 +547,19 @@ struct GalleryView: View {
     /// The words to highlight in the notes, if the gallery is being searched.
     private var query: String { model.isSearching ? model.query : "" }
 
-    private func item(_ note: NoteSummary) -> GalleryItem {
+    /// A note's tile or row as a gallery item: its click, its menu and what VoiceOver hears.
+    private func item<Tile: View>(_ note: NoteSummary, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
         let actions = actions(for: note)
         let labels = model.source != .trash && model.source != .archive
-        return GalleryItem(
-            url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
-            isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
-            value: spokenValue(of: note)
-        ) { windowPoint in
+        let onMenu = { (windowPoint: CGPoint) in
             openItemMenu(
                 at: windowPoint, for: note.url, actions: actions,
                 colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
+        return GalleryItem(
+            url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
+            isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
+            value: spokenValue(of: note), onMenu: onMenu, content: tile)
     }
 
     /// The pin, the colour label and the hourglass are marks VoiceOver does not see, so their meaning goes before the
@@ -588,15 +587,14 @@ struct GalleryView: View {
         note.pinned || model.source == .archive || model.source == .trash ? nil : note.deletes
     }
 
-    private func item(_ stack: GalleryModel.Stack) -> GalleryItem {
+    /// A stack's tile or row as a gallery item.
+    private func item<Tile: View>(_ stack: GalleryModel.Stack, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
         let actions = actions(for: stack)
+        let onMenu = { (windowPoint: CGPoint) in openItemMenu(at: windowPoint, for: stack.id, actions: actions) }
         return GalleryItem(
             url: stack.id, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
             isSelected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
-            value: Text("\(stack.notes.count) notes")
-        ) { windowPoint in
-            openItemMenu(at: windowPoint, for: stack.id, actions: actions)
-        }
+            value: Text("\(stack.notes.count) notes"), onMenu: onMenu, content: tile)
     }
 
     /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
@@ -728,8 +726,9 @@ struct GalleryView: View {
     }
 }
 
-/// Click, context menu and accessibility shared by tiles and rows, of notes and of stacks.
-private struct GalleryItem: ViewModifier {
+/// A tile or a row of the gallery, a note's or a stack's: it opens on a click, shows its menu on a right-click, and is
+/// one element for VoiceOver.
+private struct GalleryItem<Content: View>: View {
     let url: URL
     let model: GalleryModel
     let actions: [ActionMenu.Item]
@@ -742,10 +741,11 @@ private struct GalleryItem: ViewModifier {
     let value: Text
     /// A right-click or Control-click, at this window position.
     let onMenu: (CGPoint) -> Void
+    @ViewBuilder let content: Content
     /// The view that catches the right-click, whose centre is where VoiceOver's Show Menu opens the menu.
     @State private var catcher = ViewAnchor()
 
-    func body(content: Content) -> some View {
+    var body: some View {
         Button(action: open) {
             content.contentShape(RoundedRectangle(cornerRadius: cornerRadius))
         }

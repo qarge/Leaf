@@ -108,7 +108,7 @@ struct WelcomeView: View {
             }
         case .shortcuts:
             heading("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.") {
-                IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: 64)
+                IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: Look.TileSize.hero)
             } content: {
                 glassCard {
                     shortcutRow("New note", .newNote)
@@ -118,7 +118,7 @@ struct WelcomeView: View {
             }
         case .look:
             heading("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
-                IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: 64)
+                IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
                 glassCard {
                     HStack {
@@ -153,7 +153,7 @@ struct WelcomeView: View {
             }
         case .inside:
             heading("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
-                IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: 64)
+                IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
                 glassCard {
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {

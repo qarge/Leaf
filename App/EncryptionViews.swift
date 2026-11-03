@@ -63,7 +63,7 @@ struct LockedNoteView: View {
 
     private var lock: some View {
         VStack(spacing: 14) {
-            IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: 44)
+            IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: Look.TileSize.dialog)
                 .accessibilityHidden(true)
             Text(verbatim: model.title).font(.leafTitle).multilineTextAlignment(.center).lineLimit(2)
             Text("This note is encrypted.").font(.leafBody).foregroundStyle(Look.muted)
@@ -140,7 +140,7 @@ struct EncryptCard: View {
 
     private var card: some View {
         VStack(spacing: 12) {
-            IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: 40)
+            IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: Look.TileSize.dialog)
                 .accessibilityHidden(true)
             Text("Encrypt the note").font(.leafTitle)
             Group {

@@ -13,7 +13,7 @@ struct StackTile: View {
         let shape = RoundedRectangle(cornerRadius: 16)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
-                IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook, size: 22)
+                IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook, size: Look.TileSize.small)
                 Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
             }
             Text("\(stack.notes.count) notes").font(.leafCaption).foregroundStyle(Look.muted)

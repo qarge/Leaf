@@ -290,7 +290,7 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { archivedCount = nil }
             VStack(spacing: 12) {
-                IconTile(systemImage: "archivebox.fill", colors: Look.Tile.archive, size: 40)
+                IconTile(systemImage: "archivebox.fill", colors: Look.Tile.archive, size: Look.TileSize.dialog)
                 Text("Turn off the archive?").font(.leafTitle).multilineTextAlignment(.center)
                 Text(
                     "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."

@@ -729,9 +729,9 @@ struct GalleryView: View {
                 .onTapGesture { model.confirmation = nil }
             VStack(spacing: 12) {
                 if restoring {
-                    IconTile(systemImage: "arrow.uturn.backward", colors: Look.Tile.accent, size: 40)
+                    IconTile(systemImage: "arrow.uturn.backward", colors: Look.Tile.accent, size: Look.TileSize.dialog)
                 } else {
-                    IconTile(systemImage: "trash.fill", colors: Look.Tile.trash, size: 40)
+                    IconTile(systemImage: "trash.fill", colors: Look.Tile.trash, size: Look.TileSize.dialog)
                 }
                 title.font(.leafTitle).multilineTextAlignment(.center)
                 if let detail {
@@ -982,7 +982,7 @@ struct GalleryView: View {
                 ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
             }
         return VStack(spacing: 8) {
-            IconTile(systemImage: icon, colors: colors, size: 44)
+            IconTile(systemImage: icon, colors: colors, size: Look.TileSize.dialog)
             Text(hidden ? "No matching notes" : title).font(.leafTitle)
             if !hidden { Text(hint).font(.leafBody).foregroundStyle(Look.muted) }
         }

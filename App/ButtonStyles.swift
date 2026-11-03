@@ -32,44 +32,72 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         @State private var pointed = false
         private var hovering: Bool { pointed || lit }
 
+        /// How much brighter a matte control gets under the pointer, as SwiftUI's brightness change (DS-3.1).
+        private static var hoverBrightness: Double { 0.012 }
+
         var body: some View {
             let down = configuration.isPressed || staysPressed
             configuration.label
                 .background {
                     if raised, let paint {
-                        painted(paint, down: down)
+                        PaintedFill(shape: shape, paint: paint, isDown: down)
                     } else if raised {
                         if down { InsetFill(shape: shape) } else { RaisedFill(shape: shape, isLifted: hovering) }
                     } else if down {
-                        shape.fill(Color.primary.opacity(0.12))
+                        shape.fill(Look.pressed)
                     } else if hovering {
-                        shape.fill(Color.primary.opacity(0.06))
+                        shape.fill(Look.hover)
                     }
                 }
-                .brightness(hovering && !down && paint == nil ? 0.012 : 0)
+                .brightness(hovering && !down && paint == nil ? Self.hoverBrightness : 0)
                 .animation(Look.Motion.hover, value: hovering)
                 .animation(Look.Motion.press, value: configuration.isPressed)
                 .onHover { pointed = $0 }
         }
+    }
 
-        /// Raised, the colour is lit from the top with a glossy edge and casts a shadow of its own hue. Pressed in,
-        /// the light turns round: a darker top shaded from inside, the lit edge at the bottom, no shadow outside.
-        @ViewBuilder
-        private func painted(_ paint: (top: Color, bottom: Color, shade: Color), down: Bool) -> some View {
-            if down {
+    /// A painted surface, part of this style (DS-2.10). Raised, the colour is lit from the top with a glossy edge and
+    /// casts a shadow of its own hue. Pressed in, the light turns round: a darker top shaded from inside, the lit edge
+    /// at the bottom, no shadow outside.
+    private struct PaintedFill: View {
+        let shape: S
+        let paint: (top: Color, bottom: Color, shade: Color)
+        let isDown: Bool
+
+        /// Raised: the shadow in the paint's shade, as its opacity, its blur radius and its drop, in points.
+        private static var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) { (0.35, 3, 2) }
+        /// Raised: the glossy edge's white at the top, fading to nothing by the middle.
+        private static var gloss: Color { .white.opacity(0.5) }
+        /// Raised: the glossy edge's width, in points.
+        private static var glossWidth: CGFloat { 1 }
+        /// Pressed in: the shade inside, as an opacity of the paint's shade, its blur radius and its drop, in points.
+        private static var innerShade: (opacity: Double, radius: CGFloat, y: CGFloat) { (0.75, 3.5, 2.5) }
+        /// Pressed in: the lit edge at the bottom, its blur radius and its rise, in points.
+        private static var innerLight: (color: Color, radius: CGFloat, y: CGFloat) { (.white.opacity(0.22), 1, -1) }
+
+        var body: some View {
+            if isDown {
                 shape.fill(
                     LinearGradient(colors: [paint.bottom, paint.top], startPoint: .top, endPoint: .bottom)
-                        .shadow(.inner(color: paint.shade.opacity(0.75), radius: 3.5, x: 0, y: 2.5))
-                        .shadow(.inner(color: .white.opacity(0.22), radius: 1, x: 0, y: -1)))
+                        .shadow(
+                            .inner(
+                                color: paint.shade.opacity(Self.innerShade.opacity), radius: Self.innerShade.radius,
+                                x: 0, y: Self.innerShade.y)
+                        )
+                        .shadow(
+                            .inner(
+                                color: Self.innerLight.color, radius: Self.innerLight.radius, x: 0,
+                                y: Self.innerLight.y)))
             } else {
                 shape.fill(LinearGradient(colors: [paint.top, paint.bottom], startPoint: .top, endPoint: .bottom))
-                    .shadow(color: paint.shade.opacity(0.35), radius: 3, y: 2)
+                    .shadow(
+                        color: paint.shade.opacity(Self.shadow.opacity), radius: Self.shadow.radius, y: Self.shadow.y
+                    )
                     .overlay(
                         shape.strokeBorder(
                             LinearGradient(
-                                colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top,
-                                endPoint: .center),
-                            lineWidth: 1))
+                                colors: [Self.gloss, Self.gloss.opacity(0)], startPoint: .top, endPoint: .center),
+                            lineWidth: Self.glossWidth))
             }
         }
     }
@@ -88,14 +116,22 @@ struct PressInStyle: ButtonStyle {
         let configuration: Configuration
         let shape: RoundedRectangle
         @State private var hovering = false
-        @State private var width: CGFloat = 160
+        @State private var width = GalleryView.tileSide
 
         /// How much wider a note grows under the pointer, in points, so a wide row of the list lifts no more than a
         /// tile of the grid (1.2% of a 160-point tile; as a share of a row's width, the row grew three times as much).
         private static let hoverGrowth: CGFloat = 2
         /// How much narrower a note gets while pressed, in points, for the same reason: 3.5% of a tile. As a share,
-        /// a row of the list sank several times deeper than a tile (the owner's report of 2026-10-06).
+        /// a row of the list sank several times deeper than a tile (the owner's report, 2026-10-06).
         private static let pressDepth: CGFloat = 5.6
+        /// How much darker a note gets while pressed, as SwiftUI's brightness change (−1 to 1).
+        private static let pressedBrightness = -0.03
+        /// The inner shadow's rim: a stroke this wide, in points, blurred and kept inside the shape.
+        private static let rimWidth: CGFloat = 10
+        /// The rim's blur radius, in points.
+        private static let rimBlur: CGFloat = 6
+        /// How far the rim is moved down and right, in points.
+        private static let rimOffset = CGSize(width: 1.5, height: 2.5)
 
         var body: some View {
             let pressed = configuration.isPressed
@@ -108,17 +144,17 @@ struct PressInStyle: ButtonStyle {
                 .overlay {
                     if pressed {
                         // An inner shadow: a blurred rim, offset down and right, kept inside the shape.
-                        shape.stroke(Look.softShade, lineWidth: 10)
-                            .blur(radius: 6)
-                            .offset(x: 1.5, y: 2.5)
+                        shape.stroke(Look.softShade, lineWidth: Self.rimWidth)
+                            .blur(radius: Self.rimBlur)
+                            .offset(Self.rimOffset)
                             .mask(shape)
                             .allowsHitTesting(false)
                     }
                 }
                 .scaleEffect(pressed ? 1 - Self.pressDepth / width : hovering ? 1 + Self.hoverGrowth / width : 1)
-                .brightness(pressed ? -0.03 : 0)
-                .animation(.spring(response: 0.22, dampingFraction: 0.72), value: pressed)
-                .animation(.easeOut(duration: 0.15), value: hovering)
+                .brightness(pressed ? Self.pressedBrightness : 0)
+                .animation(Look.Motion.press, value: pressed)
+                .animation(Look.Motion.hover, value: hovering)
                 .onHover { hovering = $0 }
         }
     }

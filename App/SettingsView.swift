@@ -380,7 +380,11 @@ struct SettingsView: View {
             if importer.isWorking { ProgressView().controlSize(.small) }
             ImportChooser(model: importer)
             if let message = importer.message {
-                ImportMessageCapsule(message: message).transition(.opacity.combined(with: .scale(scale: 0.95)))
+                MessageLine(
+                    kind: message.isError ? .error : .info, text: Text(verbatim: message.text),
+                    systemImage: message.isError ? nil : "checkmark.circle.fill"
+                )
+                .accessibilityIdentifier("importMessage")
             }
         }
         .animation(.easeInOut(duration: 0.35), value: importer.message)

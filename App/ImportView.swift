@@ -302,23 +302,3 @@ struct ImportChooser: View {
         }
     }
 }
-
-/// The outcome of an import, as a coloured capsule that catches the eye; a success fades away by itself.
-struct ImportMessageCapsule: View {
-    let message: ImportModel.Message
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-            Text(verbatim: message.text).lineLimit(3)
-        }
-        .font(.leafBody.weight(.semibold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(Capsule().fill(message.isError ? AnyShapeStyle(Color.orange.gradient) : AnyShapeStyle(Look.brand)))
-        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("importMessage")
-    }
-}

@@ -13,8 +13,11 @@ struct NumberField: View {
     @State private var clicks = MenuEvents()
     @FocusState private var editing: Bool
 
+    /// The number's width between the buttons, in points.
+    private static let fieldWidth: CGFloat = 40
+
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Look.Space.xxs) {
             SoftIconButton(systemImage: "minus", label: "Smaller", size: Look.IconButtonSize.medium, bordered: false) {
                 step(-1)
             }
@@ -22,7 +25,7 @@ struct NumberField: View {
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
                 .monospacedDigit()
-                .frame(width: 40)
+                .frame(width: Self.fieldWidth)
                 .focused($editing)
                 .onSubmit { releaseKeyboard() }
                 .accessibilityLabel(Text(label))
@@ -31,8 +34,7 @@ struct NumberField: View {
                 step(1)
             }
         }
-        .padding(.horizontal, 3)
-        .padding(.vertical, 2)
+        .padding(Look.Space.xxs)
         .softInset(in: Capsule())
         .onAppear { text = format(value) }
         .onChange(of: value) { _, new in if !editing { text = format(new) } }

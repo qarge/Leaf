@@ -88,6 +88,14 @@
     drawn once (16edab7), `SheetToolbar` (4ff16a3). Each reviewed (correctness only); `check-design.sh` 1863 → 1813.
   - Checks: 421 package tests, 34 of 34 UI tests, a Debug build without warnings, lint, headers, translations.
     Installed. Next: section 2, the shared components.
+- Phase 6, second session (2026-11-03).
+  - Section 2.1 done: `GlassControls.swift` split into one file per component of DESIGN_SYSTEM.md §3.1 (55787ab to
+    c0d93bf), the `Glass…` controls renamed `Soft…`, `Accent` renamed `AccentModel`. No visible change; each move
+    compared line by line with what it removed.
+  - From 2.2, the items with no visible change: `staysPressed` (d90a280), `MenuEvents`' Esc and `decide(_:)` (d0ffaf1).
+    Each item reviewed (correctness only), no findings; `check-design.sh` 1813 → 1681.
+  - Checks: 421 package tests, 34 of 34 UI tests, a Debug build without warnings, lint, headers, translations.
+    Installed. Next: the rest of section 2.2, most of it marked for the owner to look at.
 
 ## Audit of 2026-10-01
 

@@ -6,39 +6,56 @@ import SwiftUI
 
 /// A row of colour labels, the chosen one ringed, and a crossed-out one that takes the label away.
 struct ColorLabelRow: View {
+    /// A swatch's side, in points; the crossed-out one's symbol is drawn at the same size.
+    private static let side: CGFloat = 14
+    /// The chosen swatch's ring (DS-2.5).
+    private static let ringTone = Color.primary.opacity(0.55)
+    /// "No Label"'s opacity while the note has none, as there is nothing to take away (DS-2.5).
+    private static let noLabelTone = 0.35
+
     let current: NoteColor?
     let choose: (NoteColor?) -> Void
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Look.Space.s) {
             ForEach(NoteColor.allCases, id: \.self) { color in
-                button(color.label, chosen: current == color) {
-                    Circle().fill(color.swatch).frame(width: 14, height: 14)
-                } action: {
+                Swatch(title: color.label, isSelected: current == color) {
                     choose(current == color ? nil : color)
+                } content: {
+                    Circle().fill(color.swatch).frame(width: Self.side, height: Self.side)
                 }
             }
-            button("No Label", chosen: false) {
-                Image(systemName: "circle.slash").font(.system(size: 14)).foregroundStyle(Look.muted)
-            } action: {
+            Swatch(title: "No Label", isSelected: false) {
                 choose(nil)
+            } content: {
+                Image(systemName: "circle.slash").font(.system(size: Self.side)).foregroundStyle(Look.muted)
             }
-            .opacity(current == nil ? 0.35 : 1)
+            .opacity(current == nil ? Self.noLabelTone : 1)
         }
     }
 
-    private func button(
-        _ label: LocalizedStringKey, chosen: Bool, @ViewBuilder content: () -> some View, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            content()
-                .padding(4)
-                .overlay { if chosen { Circle().strokeBorder(Color.primary.opacity(0.55), lineWidth: 1.5) } }
-                .contentShape(Circle())
+    /// One swatch: lit under the pointer, ringed while chosen.
+    private struct Swatch<Content: View>: View {
+        let title: LocalizedStringKey
+        let isSelected: Bool
+        let action: () -> Void
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            Button(action: action) {
+                content
+                    .padding(Look.Space.xs)
+                    .overlay {
+                        if isSelected {
+                            Circle().strokeBorder(ColorLabelRow.ringTone, lineWidth: Look.Stroke.mark)
+                        }
+                    }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
+            .help(Text(title))
+            .accessibilityLabel(Text(title))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
-        .help(Text(label))
-        .accessibilityLabel(Text(label))
-        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }

@@ -7,13 +7,14 @@ import SwiftUI
 struct GalleryView: View {
     @Bindable var model: GalleryModel
     @FocusState private var focused: Bool
-    private enum Menu {
+    /// The menus that drop from the strip's buttons.
+    private enum MenuKind {
         case sort
         case source
         case filter
     }
 
-    @State private var openMenu: Menu?
+    @State private var openMenu: MenuKind?
     @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
     /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
     /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
@@ -34,7 +35,7 @@ struct GalleryView: View {
     }
     /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
     @State private var anchor = ViewAnchor()
-    @State private var menuAnchors: [Menu: CGRect] = [:]
+    @State private var menuAnchors: [MenuKind: CGRect] = [:]
     /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
     @State private var menuEvents = MenuEvents()
     /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
@@ -328,7 +329,7 @@ struct GalleryView: View {
     }
 
     private func menuButton(
-        _ menu: Menu, systemImage: String, label: LocalizedStringKey, tint: Color? = nil
+        _ menu: MenuKind, systemImage: String, label: LocalizedStringKey, tint: Color? = nil
     ) -> some View {
         // Stays pressed in while its menu is open.
         SoftIconButton(
@@ -372,7 +373,7 @@ struct GalleryView: View {
         }
 
     /// A menu: a plain panel under its button, drawn inside the sheet, closed by a click anywhere else.
-    private func menu(_ menu: Menu) -> some View {
+    private func menu(_ menu: MenuKind) -> some View {
         let anchor = menuAnchors[menu] ?? .zero
         let room = galleryWidth
         return ZStack(alignment: .topLeading) {

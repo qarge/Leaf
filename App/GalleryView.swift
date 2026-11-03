@@ -894,14 +894,11 @@ private struct NotebookPickerCard: View {
             }
             Divider()
             HStack(spacing: 8) {
-                TextField("New notebook", text: $name)
-                    .textFieldStyle(.plain)
-                    .onSubmit(create)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 30)
-                    .softInset(in: Capsule())
-                    .accessibilityLabel(Text("New notebook"))
-                    .accessibilityIdentifier("notebookNameField")
+                SoftField(title: "New notebook") {
+                    TextField("New notebook", text: $name)
+                        .onSubmit(create)
+                        .accessibilityIdentifier("notebookNameField")
+                }
                 SoftTextButton(title: "Create and Move", isProminent: true, action: create)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("createNotebookButton")
@@ -966,6 +963,8 @@ private struct PlacesMenu: View {
     @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
 
     private var editing: Bool { renaming != nil || namingNew }
+    /// Between a name field's icon and the field, in points.
+    private static let fieldGap = Look.Space.s
     private static let flying: AnyHashable = "new"
     /// The icons unfolding under a notebook's name field and folding away again: the rows under them slide along.
     private static let unfold = Animation.snappy(duration: 0.22)
@@ -1220,24 +1219,26 @@ private struct PlacesMenu: View {
             // A space, so the unseen title is a line tall.
             MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: chosen, accessory: .room(0)) {}
                 .hidden()
-            HStack(spacing: 6) {
+            HStack(spacing: Self.fieldGap) {
                 InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.leafIcon)
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .frame(width: 18, height: 16)  // as in `MenuRow`
+                    .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
+                // The field's room, laid over below: 100 points at least, which the narrowest menu has.
+                Color.clear.frame(minWidth: 100, maxHeight: 0)
+            }
+            .padding(.leading, Look.Inset.menuRow.leading)
+        }
+        .overlay(alignment: .leading) {
+            // As tall as the unseen row under it, so the menu never moves as the field comes and goes.
+            SoftField(title: "Notebook name", kind: .inRow) {
                 TextField("Notebook name", text: text)
-                    .textFieldStyle(.plain)
-                    .font(.leafBody)
                     .focused($naming)
                     .onSubmit(submit)
                     .onExitCommand(perform: cancel)
-                    .padding(.horizontal, 8)
-                    .frame(minWidth: 100, minHeight: 26)  // the rename row fits the narrowest menu
-                    .softInset(in: Capsule())
-                    .accessibilityLabel(Text("Notebook name"))
                     .accessibilityIdentifier(identifier)
             }
-            .padding(.leading, 10)
+            .padding(.leading, Look.Inset.menuRow.leading + Look.rowIcon.width + Self.fieldGap)
         }
     }
 
@@ -1282,11 +1283,8 @@ private struct GallerySearchField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
+        SoftField(title: "Search the gallery", systemImage: "magnifyingglass") {
             TextField("Search the gallery", text: $model.query)
-                .textFieldStyle(.plain)
-                .font(.leafBody)
                 .focused($focused)
                 .onSubmit { model.openSelection() }
                 .onKeyPress(.upArrow) {
@@ -1298,16 +1296,13 @@ private struct GallerySearchField: View {
                     return .handled
                 }
                 .onExitCommand { model.toggleSearch() }
-                .accessibilityLabel(Text("Search the gallery"))
                 .accessibilityIdentifier("gallerySearchField")
+        } trailing: {
             SoftIconButton(systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false) {
                 model.toggleSearch()
             }
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 4)
-        .frame(maxWidth: maxWidth, minHeight: 30)
-        .softInset(in: Capsule())
+        .frame(maxWidth: maxWidth)
         .onAppear { focused = true }
         .onChange(of: model.searchFocusRequest) { focused = true }
         .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown

@@ -29,10 +29,10 @@ struct StackTile: View {
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
         .glassSurface(in: shape)
         .background {
-            // Two more cards under it, askew, so it reads as a pile. Matte, not glass: glass shapes this close run
-            // into one another, and into the next stack's.
-            PaperCard(shape: shape).rotationEffect(.degrees(4)).offset(x: 4, y: 3)
-            PaperCard(shape: shape).rotationEffect(.degrees(-3)).offset(x: -3, y: 4)
+            // Two more cards under it, askew, so it reads as a pile: raised soft surfaces, not glass, since glass
+            // shapes this close run into one another, and into the next stack's.
+            RaisedFill(shape: shape).rotationEffect(.degrees(4)).offset(x: 4, y: 3)
+            RaisedFill(shape: shape).rotationEffect(.degrees(-3)).offset(x: -3, y: 4)
         }
         .overlay {
             if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }
@@ -58,7 +58,7 @@ struct StackRow: View {
         .padding(.vertical, 10)
         .glassSurface(in: shape)
         .background {
-            PaperCard(shape: shape).padding(.horizontal, 10).offset(y: 5)
+            RaisedFill(shape: shape).padding(.horizontal, 10).offset(y: 5)
         }
         .overlay {
             if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }
@@ -76,67 +76,51 @@ struct StackCard: View {
         let stack = choice.stack
         let notes = stack.notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         let chosen = notes.filter { choice.chosen.contains($0.url) }
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: close)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 9) {
-                    IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
-                    Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
-                    Spacer()
-                    SoftIconButton(
-                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: close)
+        OverlayCard(
+            kind: .panel, systemImage: "folder.fill", colors: Look.Tile.notebook,
+            title: Text(verbatim: stack.stack.name),
+            onCancel: close
+        ) {
+            VStack(alignment: .leading, spacing: 1) {
+                RoundCheck(
+                    title: Text("Select All"),
+                    state: chosen.count == notes.count ? .all : chosen.isEmpty ? .none : .some
+                ) {
+                    model.stackChoice?.chosen = chosen.count == notes.count ? [] : Set(notes.map(\.url))
                 }
-                VStack(alignment: .leading, spacing: 1) {
-                    RoundCheck(
-                        title: Text("Select All"),
-                        state: chosen.count == notes.count ? .all : chosen.isEmpty ? .none : .some
-                    ) {
-                        model.stackChoice?.chosen = chosen.count == notes.count ? [] : Set(notes.map(\.url))
-                    }
-                    Divider().padding(.horizontal, 8)
-                    // A short list as it is; a long one scrolls.
-                    if notes.count <= 8 {
-                        list(notes)
-                    } else {
-                        ScrollView { list(notes) }.frame(height: 240)
-                    }
-                }
-                .padding(4)
-                .softInset(in: RoundedRectangle(cornerRadius: 12))
-                HStack(spacing: 10) {
-                    Text("Put them back")
-                    Spacer()
-                    SoftSegments(
-                        selection: Binding(
-                            get: { choice.intoNotebook }, set: { model.stackChoice?.intoNotebook = $0 }),
-                        segments: [
-                            .init(value: true, systemImage: "folder", label: "Its notebook"),
-                            .init(value: false, systemImage: "tray.full", label: "All Notes"),
-                        ],
-                        showsLabels: true)
-                }
-                HStack(spacing: 10) {
-                    SoftTextButton(title: "Delete Forever…", role: .destructive) {
-                        model.confirmation = .deleteForever(chosen)
-                    }
-                    .disabled(chosen.isEmpty)
-                    Spacer()
-                    SoftTextButton(title: "Restore \(chosen.count) Notes", isProminent: true) {
-                        close()
-                        model.onRestoreNotes(chosen, choice.intoNotebook)
-                    }
-                    .disabled(chosen.isEmpty)
-                    .accessibilityIdentifier("restoreChosenButton")
+                Divider().padding(.horizontal, 8)
+                // A short list as it is; a long one scrolls.
+                if notes.count <= 8 {
+                    list(notes)
+                } else {
+                    ScrollView { list(notes) }.frame(height: 240)
                 }
             }
-            .font(.leafBody)
-            .padding(16)
-            .frame(maxWidth: 420)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
-            .padding(24)
+            .padding(4)
+            .softInset(in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: 10) {
+                Text("Put them back")
+                Spacer()
+                SoftSegments(
+                    selection: Binding(
+                        get: { choice.intoNotebook }, set: { model.stackChoice?.intoNotebook = $0 }),
+                    segments: [
+                        .init(value: true, systemImage: "folder", label: "Its notebook"),
+                        .init(value: false, systemImage: "tray.full", label: "All Notes"),
+                    ],
+                    showsLabels: true)
+            }
+        } actions: {
+            SoftTextButton(title: "Delete Forever…", role: .destructive) {
+                model.confirmation = .deleteForever(chosen)
+            }
+            .disabled(chosen.isEmpty)
+            SoftTextButton(title: "Restore \(chosen.count) Notes", isProminent: true) {
+                close()
+                model.onRestoreNotes(chosen, choice.intoNotebook)
+            }
+            .disabled(chosen.isEmpty)
+            .accessibilityIdentifier("restoreChosenButton")
         }
         .onExitCommand(perform: close)
         .accessibilityIdentifier("stackCard")
@@ -158,15 +142,4 @@ struct StackCard: View {
     }
 
     private func close() { model.stackChoice = nil }
-}
-
-/// A plain card under a stack's top one: the soft surface, lit from the top, with a faint edge.
-private struct PaperCard: View {
-    let shape: RoundedRectangle
-
-    var body: some View {
-        shape.fill(Look.softFill)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-            .shadow(color: Look.softShade, radius: 3, y: 1.5)
-    }
 }

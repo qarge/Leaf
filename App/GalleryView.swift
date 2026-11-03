@@ -377,7 +377,7 @@ struct GalleryView: View {
                         ChoiceMenu(
                             choices: Self.sortChoices,
                             // The notes glide to their new places, as when the filter changes.
-                            selection: $model.sortOrder.animation(.spring(duration: 0.4, bounce: 0.15))
+                            selection: $model.sortOrder.animation(Self.reorder)
                         ) { openMenu = nil }
                     }
                 case .source:
@@ -397,7 +397,7 @@ struct GalleryView: View {
                             selection: Binding(
                                 get: { model.filter },
                                 set: { filter in
-                                    withAnimation(.spring(duration: 0.4, bounce: 0.15)) { model.filter = filter }
+                                    withAnimation(Self.reorder) { model.filter = filter }
                                 }
                             )
                         ) { openMenu = nil }
@@ -522,6 +522,9 @@ struct GalleryView: View {
             }
         }
     }
+
+    /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
+    private static let reorder = Animation.snappy(duration: Look.Motion.slow)
 
     /// How a note leaves or comes back as the filter changes: it fades and shrinks a little, while the others glide
     /// into their new places.

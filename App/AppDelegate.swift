@@ -228,6 +228,8 @@ enum Preferences {
     static let defaultTransparency = 0.35
 
     static let defaultFontSize = 15.0
+    /// The archive is on until it is switched off. A Boolean, so it is named as one (CV-3.1).
+    static let isArchiveEnabledByDefault = true
 
     static var editorStyle: EditorStyle {
         var style = EditorStyle()

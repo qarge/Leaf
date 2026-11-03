@@ -15,7 +15,8 @@ struct GalleryView: View {
     }
 
     @State private var openMenu: MenuKind?
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var isArchiveEnabled = true
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
+    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
     /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
     /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
     /// every point of a resize made the whole gallery draw itself again each time.
@@ -968,7 +969,8 @@ private struct PlacesMenu: View {
     /// The notebook just made, which takes the field's place in the flight.
     @State private var made: URL?
     @Namespace private var rows
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var isArchiveEnabled = true
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
+    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
 
     private var isEditing: Bool { renaming != nil || isNamingNew }
     /// Between a name field's icon and the field, in points.

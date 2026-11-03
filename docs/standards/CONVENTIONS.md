@@ -492,7 +492,7 @@ owner's choices and reports carry a date. Never a bare "(review)", never in an `
 **CV-9.5 Comment lines stay within 120 columns** like the code. A stored property's comment is a `///` above it, not a
 trailing `//` **(C)**.
 
-- Don't: `GlassControls.swift:1212` (148 columns); `HTMLToMarkdown.swift:96` and `InlineParser.swift:13-15`, which mix
+- Don't: `Menus.swift:100` (148 columns); `HTMLToMarkdown.swift:96` and `InlineParser.swift:13-15`, which mix
   both forms in one struct.
 
 **CV-9.6 DocC fields** (`- Parameters:`, `- Returns:`, `- Throws:`) only when the summary does not already say it.
@@ -583,8 +583,8 @@ the shortcut.
 **CV-11.8 A click outside a menu, a bubble or a field goes through `MenuEvents`** **(C)**, the one local monitor type.
 The sheet's global monitor for clicks outside the window (SheetController) is the other, separate one.
 
-- Don't: the near copies in `TextArea` and `NumberField` (`GlassControls.swift:523-538`, `:597-612`), the gallery's own
-  `menuEvent`, the outline's local monitor (SheetController+NoteTools).
+- Don't: the near copies in `TextArea` and `NumberField` (`TextArea.swift:42-52`, `NumberField.swift:62-72`), the
+  gallery's own `menuEvent`, the outline's local monitor (SheetController+NoteTools).
 
 **CV-11.9 A view closes what floats over it when the sheet hides** through `.onReceive` of `.sheetDidHide` **(C)**, not
 through a change of `focusRequest`.
@@ -617,7 +617,7 @@ names of keyboard keys (`key.*`).
 and separators come from a localized format (`"%@ · %@"`) or a list format (`.formatted(.list(type: .and))`).
 
 - Don't: `ImportView.swift:104-108`, `BackupsView.swift:239`, `ShortcutsView.swift:119` (sentences from pieces); `", "`
-  in `GalleryView.swift:846-851` and `GlassControls.swift:1328`; `" · "` in `OutlineView.swift:87`;
+  in `GalleryView.swift:846-851` and `Menus.swift:216`; `" · "` in `OutlineView.swift:87`;
   `"\(current)/\(total)"` in `FindBarView.swift:179`; a key from a runtime string (`SettingsView.swift:459`).
 
 **CV-12.4 A `comment:` for the translator** on every string of one or two words (Archive, Open, Restore, Copy, Empty)

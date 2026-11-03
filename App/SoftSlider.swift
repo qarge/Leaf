@@ -9,19 +9,20 @@ struct SoftSlider: View {
     var range: ClosedRange<Double> = 0...1
     let label: LocalizedStringKey
 
-    private let knob: CGFloat = 18
+    /// The knob's side and the track's height, in points.
+    private static let knob: CGFloat = 18
+    private static let trackHeight: CGFloat = 8
 
     var body: some View {
+        let knob = Self.knob
         GeometryReader { geometry in
             let width = geometry.size.width
             let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
-                Capsule().fill(.clear).frame(height: 8).softInset(in: Capsule())
-                Capsule().fill(Look.brand).frame(width: max(0, fraction * (width - knob) + knob / 2), height: 8)
-                Circle()
-                    .fill(Look.softFill)
-                    .shadow(color: Look.softShade, radius: 2.5, x: 1, y: 1.5)
-                    .shadow(color: Look.softLight, radius: 1.5, x: -1, y: -1)
+                Capsule().fill(.clear).frame(height: Self.trackHeight).softInset(in: Capsule())
+                Capsule().fill(Look.brand)
+                    .frame(width: max(0, fraction * (width - knob) + knob / 2), height: Self.trackHeight)
+                RaisedFill(shape: Circle())
                     .frame(width: knob, height: knob)
                     .offset(x: fraction * (width - knob))
             }
@@ -33,7 +34,7 @@ struct SoftSlider: View {
                     value = range.lowerBound + position * (range.upperBound - range.lowerBound)
                 })
         }
-        .frame(height: knob)
+        .frame(height: Self.knob)
         .pointerStyle(.default)
         // VoiceOver gets a system slider in its place: the drawn one reached it as an unknown element, with no value
         // and nothing to move.

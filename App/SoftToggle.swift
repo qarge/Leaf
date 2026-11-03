@@ -5,22 +5,24 @@ import SwiftUI
 
 /// A soft switch: a pressed-in track with a raised knob, filled with the brand colour when on.
 struct SoftToggle: View {
+    /// The switch's width and height, and the knob's inset from the track's edge, in points.
+    private static let width: CGFloat = 42
+    private static let height: CGFloat = 24
+    private static let knobInset: CGFloat = 3
+
     @Binding var isOn: Bool
     let label: LocalizedStringKey
 
     var body: some View {
         Button {
-            withAnimation(.spring(duration: 0.25)) { isOn.toggle() }
+            withAnimation(.snappy(duration: Look.Motion.standard)) { isOn.toggle() }  // DS-2.15
         } label: {
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule().fill(isOn ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Color.clear))
                     .softInset(in: Capsule())
-                Circle()
-                    .fill(Look.softFill)
-                    .shadow(color: Look.softShade, radius: 2, x: 0.5, y: 1.5)
-                    .padding(3)
+                RaisedFill(shape: Circle()).padding(Self.knobInset)
             }
-            .frame(width: 42, height: 24)
+            .frame(width: Self.width, height: Self.height)
             .contentShape(Capsule())
         }
         .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))

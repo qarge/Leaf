@@ -130,7 +130,7 @@ struct ShortcutRecorderRow: View {
     private var issueMark: some View {
         let blocking = issues.contains(where: \.blocks)
         return InfoMark(
-            systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
+            title: Text(title), systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
             tint: blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted),
             words: issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
         )

@@ -4,8 +4,16 @@
 import SwiftUI
 
 /// A mark beside a control whose words show in a bubble under it on a click, and go on the next click anywhere or
-/// Esc (the owner's request of 2026-10-06: on hover they came late and went as soon as the pointer moved).
+/// Esc (the owner's request, 2026-10-06: on hover they came late and went as soon as the pointer moved). VoiceOver
+/// hears it named for what it marks, with its words as its value (DS-3.26).
 struct InfoMark: View {
+    /// The mark's side, in points: it keeps its 16 beside the control (DS-3.2).
+    private static let side: CGFloat = 16
+    /// The bubble's width, in points.
+    private static let bubbleWidth: CGFloat = 240
+
+    /// What it marks, such as the shortcut it speaks of.
+    let title: Text
     let systemImage: String
     let tint: AnyShapeStyle
     let words: String
@@ -18,20 +26,22 @@ struct InfoMark: View {
         Button {
             isOpen.toggle()
         } label: {
-            // Filled while its bubble shows, as a menu's button stays pressed in while the menu is open.
-            Image(systemName: isOpen && !systemImage.hasSuffix(".fill") ? systemImage + ".fill" : systemImage)
-                .font(.system(size: 13))
+            // Filled while its bubble shows, as a menu's button stays pressed in while the menu is open; redrawn in
+            // ink (DS-2.16).
+            InkSymbol(isOpen && !systemImage.hasSuffix(".fill") ? systemImage + ".fill" : systemImage)
+                .font(.leafIcon)
                 .foregroundStyle(tint)
-                .frame(width: 16, height: 16)
+                .frame(width: Self.side, height: Self.side)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false))
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
         .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
             isOpen ? [DropdownMenus.Entry(button: bounds, content: AnyView(bubbleView))] : []
         }
-        .accessibilityLabel(Text(verbatim: words))
+        .accessibilityLabel(title)
+        .accessibilityValue(Text(verbatim: words))
         .onChange(of: isOpen) { _, open in
             if open {
                 events.start(escape: true) {
@@ -52,11 +62,10 @@ struct InfoMark: View {
         Text(verbatim: words)
             .font(.leafCallout)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(width: 240, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+            .frame(width: Self.bubbleWidth, alignment: .leading)
+            .padding(Look.Inset.bubble)
+            .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
+            .shadow(color: Look.Shadow.menu.color, radius: Look.Shadow.menu.radius, y: Look.Shadow.menu.y)
             .background(AnchorView(anchor: bubble))
     }
 }

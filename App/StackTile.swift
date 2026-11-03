@@ -8,6 +8,15 @@ struct StackTile: View {
     let stack: GalleryModel.Stack
     let outline: LinearGradient?
 
+    /// How far the first card under the top one is turned.
+    private static let firstTurn = Angle.degrees(4)
+    /// How far the first card is moved, in points.
+    private static let firstShift = CGSize(width: 4, height: 3)
+    /// How far the second card is turned.
+    private static let secondTurn = Angle.degrees(-3)
+    /// How far the second card is moved, in points.
+    private static let secondShift = CGSize(width: -3, height: 4)
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16)
         VStack(alignment: .leading, spacing: 6) {
@@ -30,8 +39,8 @@ struct StackTile: View {
         .background {
             // Two more cards under it, askew, so it reads as a pile: raised soft surfaces, not glass, since glass
             // shapes this close run into one another, and into the next stack's.
-            RaisedFill(shape: shape).rotationEffect(.degrees(4)).offset(x: 4, y: 3)
-            RaisedFill(shape: shape).rotationEffect(.degrees(-3)).offset(x: -3, y: 4)
+            RaisedFill(shape: shape).rotationEffect(Self.firstTurn).offset(Self.firstShift)
+            RaisedFill(shape: shape).rotationEffect(Self.secondTurn).offset(Self.secondShift)
         }
         .overlay {
             if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }

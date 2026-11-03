@@ -8,6 +8,11 @@ struct StackRow: View {
     let stack: GalleryModel.Stack
     let outline: LinearGradient?
 
+    /// How much narrower the card under the row is at each side, in points.
+    private static let cardInset: CGFloat = 10
+    /// How far the card under the row peeks out below it, in points.
+    private static let cardDrop: CGFloat = 5
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         HStack(spacing: 8) {
@@ -21,11 +26,11 @@ struct StackRow: View {
         .padding(.vertical, 10)
         .glassSurface(in: shape)
         .background {
-            RaisedFill(shape: shape).padding(.horizontal, 10).offset(y: 5)
+            RaisedFill(shape: shape).padding(.horizontal, Self.cardInset).offset(y: Self.cardDrop)
         }
         .overlay {
             if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }
         }
-        .padding(.bottom, 5)
+        .padding(.bottom, Self.cardDrop)  // room for the card under it
     }
 }

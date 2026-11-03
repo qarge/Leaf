@@ -14,22 +14,22 @@ struct StackRow: View {
     private static let cardDrop: CGFloat = 5
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12)
-        HStack(spacing: 8) {
-            Image(systemName: "folder.fill").foregroundStyle(Look.teal)
+        let shape = RoundedRectangle(cornerRadius: Look.Radius.medium)
+        HStack(spacing: Look.Space.m) {
+            Image(systemName: "folder.fill").foregroundStyle(Look.accent)
             Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
             Text("\(stack.notes.count) notes").font(.leafCallout).foregroundStyle(Look.muted)
-            Spacer(minLength: 8)
+            Spacer(minLength: Look.Space.m)
             RelativeDateText(date: stack.stack.trashed)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Look.Space.xl)
+        .padding(.vertical, Look.Space.l)
         .glassSurface(in: shape)
         .background {
             RaisedFill(shape: shape).padding(.horizontal, Self.cardInset).offset(y: Self.cardDrop)
         }
         .overlay {
-            if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }
+            if let outline { shape.strokeBorder(outline, lineWidth: Look.Stroke.ring) }
         }
         .padding(.bottom, Self.cardDrop)  // room for the card under it
     }

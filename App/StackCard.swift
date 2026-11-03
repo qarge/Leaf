@@ -9,6 +9,9 @@ struct StackCard: View {
     @Bindable var model: GalleryModel
     let choice: GalleryModel.StackChoice
 
+    /// A long list's height before it scrolls, in points: about eight notes.
+    private static let listHeight: CGFloat = 240
+
     var body: some View {
         let stack = choice.stack
         let notes = stack.notes.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -18,24 +21,25 @@ struct StackCard: View {
             title: Text(verbatim: stack.stack.name),
             onCancel: dismiss
         ) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 RoundCheck(
                     title: Text("Select All"),
                     state: chosen.count == notes.count ? .all : chosen.isEmpty ? .none : .some
                 ) {
                     model.stackChoice?.chosen = chosen.count == notes.count ? [] : Set(notes.map(\.url))
                 }
-                Divider().padding(.horizontal, 8)
+                Divider().padding(.horizontal, Look.Space.m)
                 // A short list as it is; a long one scrolls.
                 if notes.count <= 8 {
                     NoteChecks(model: model, notes: notes, chosen: choice.chosen)
                 } else {
-                    ScrollView { NoteChecks(model: model, notes: notes, chosen: choice.chosen) }.frame(height: 240)
+                    ScrollView { NoteChecks(model: model, notes: notes, chosen: choice.chosen) }.frame(
+                        height: Self.listHeight)
                 }
             }
-            .padding(4)
-            .softInset(in: RoundedRectangle(cornerRadius: 12))
-            HStack(spacing: 10) {
+            .padding(Look.Space.xs)
+            .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
+            HStack(spacing: Look.Space.l) {
                 Text("Put them back")
                 Spacer()
                 SoftSegments(
@@ -72,7 +76,7 @@ private struct NoteChecks: View {
     let chosen: Set<URL>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: Look.Space.xxs) {
             ForEach(notes) { note in
                 let isSelected = chosen.contains(note.url)
                 RoundCheck(title: Text(verbatim: note.title), systemImage: "doc.text", state: isSelected ? .all : .none)

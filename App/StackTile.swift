@@ -18,14 +18,14 @@ struct StackTile: View {
     private static let secondShift = CGSize(width: -3, height: 4)
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 7) {
+        let shape = RoundedRectangle(cornerRadius: Look.Radius.large)
+        VStack(alignment: .leading, spacing: Look.Space.s) {
+            HStack(spacing: Look.Space.s) {
                 IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook, size: Look.TileSize.small)
                 Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
             }
             Text("\(stack.notes.count) notes").font(.leafCaption).foregroundStyle(Look.muted)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 ForEach(stack.notes.sorted { $0.modified > $1.modified }.prefix(3)) { note in
                     Text(verbatim: note.title).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
                 }
@@ -33,7 +33,7 @@ struct StackTile: View {
             Spacer(minLength: 0)
             RelativeDateText(date: stack.stack.trashed, alignment: .leading)
         }
-        .padding(14)
+        .padding(Look.Space.xl)
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
         .glassSurface(in: shape)
         .background {
@@ -43,7 +43,7 @@ struct StackTile: View {
             RaisedFill(shape: shape).rotationEffect(Self.secondTurn).offset(Self.secondShift)
         }
         .overlay {
-            if let outline { shape.strokeBorder(outline, lineWidth: 2.5) }
+            if let outline { shape.strokeBorder(outline, lineWidth: Look.Stroke.ring) }
         }
     }
 }

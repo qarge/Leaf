@@ -10,7 +10,7 @@ struct NumberField: View {
     let range: ClosedRange<Double>
     let label: LocalizedStringKey
     @State private var text = ""
-    @State private var clicks: Any?
+    @State private var clicks = MenuEvents()
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -38,13 +38,13 @@ struct NumberField: View {
         .onChange(of: value) { _, new in if !editing { text = format(new) } }
         .onChange(of: editing) { _, isEditing in
             if isEditing {
-                watchClicks()
+                clicks.start(decide)
             } else {
                 commit()
-                stopWatchingClicks()
+                clicks.stop()
             }
         }
-        .onDisappear(perform: stopWatchingClicks)
+        .onDisappear { clicks.stop() }
     }
 
     /// Return keeps SwiftUI's focus, and AppKit then selects the whole number; a click on a button outside the
@@ -61,23 +61,15 @@ struct NumberField: View {
         return editor
     }
 
-    /// A click anywhere but inside the field ends the editing. The event goes on to whatever was clicked, so the
-    /// same click also presses the button under it.
-    private func watchClicks() {
-        guard clicks == nil else { return }
-        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
-            if let editor = fieldEditor(),
-                !editor.bounds.contains(editor.convert(event.locationInWindow, from: nil))
-            {
-                releaseKeyboard()
-            }
-            return event
+    /// A click anywhere but inside the field ends the editing. Every event goes on to whatever it was aimed at, so
+    /// the same click also presses the button under it, and a scroll scrolls.
+    private func decide(_ event: MenuEvents.Event) -> Bool {
+        if event.type != .scrollWheel, let editor = fieldEditor(),
+            !editor.bounds.contains(editor.convert(event.locationInWindow, from: nil))
+        {
+            releaseKeyboard()
         }
-    }
-
-    private func stopWatchingClicks() {
-        if let clicks { NSEvent.removeMonitor(clicks) }
-        clicks = nil
+        return true
     }
 
     private func step(_ delta: Double) {

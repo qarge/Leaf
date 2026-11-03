@@ -261,8 +261,9 @@ struct ActionMenu: View {
     }
 }
 
-/// Watches the sheet's clicks and scrolls while a menu is open (see `GalleryView.menuEvent`). A local monitor sees each
-/// event before any view does, so a right-click can close one menu and still open the next.
+/// Watches the sheet's clicks and scrolls while a menu, a bubble or a field is open (see `GalleryView.menuEvent`): the
+/// one local monitor of its kind (CV-11.8). It sees each event before any view does, so a right-click can close one
+/// menu and still open the next.
 final class MenuEvents {
     /// The facts of an event that the decision needs; the event itself stays on its own path.
     struct Event {

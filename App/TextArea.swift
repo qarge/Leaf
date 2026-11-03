@@ -9,7 +9,7 @@ struct TextArea: View {
     @Binding var text: String
     let label: LocalizedStringKey
     var height: CGFloat = 76
-    @State private var clicks: Any?
+    @State private var clicks = MenuEvents()
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -23,8 +23,8 @@ struct TextArea: View {
             .softInset(in: RoundedRectangle(cornerRadius: 10))
             .accessibilityLabel(Text(label))
             .onExitCommand { release() }
-            .onChange(of: editing) { _, isEditing in isEditing ? watchClicks() : stopWatchingClicks() }
-            .onDisappear(perform: stopWatchingClicks)
+            .onChange(of: editing) { _, isEditing in isEditing ? clicks.start(decide) : clicks.stop() }
+            .onDisappear { clicks.stop() }
     }
 
     private func editorView() -> NSTextView? {
@@ -38,21 +38,14 @@ struct TextArea: View {
         window?.makeFirstResponder(nil)
     }
 
-    /// The click goes on to whatever it was aimed at, so it also presses the button under it.
-    private func watchClicks() {
-        guard clicks == nil else { return }
-        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
-            if let area = editorView()?.enclosingScrollView,
-                !area.bounds.contains(area.convert(event.locationInWindow, from: nil))
-            {
-                release()
-            }
-            return event
+    /// A click outside the field lets the keyboard go. Every event goes on to whatever it was aimed at, so the click
+    /// also presses the button under it, and a scroll scrolls.
+    private func decide(_ event: MenuEvents.Event) -> Bool {
+        if event.type != .scrollWheel, let area = editorView()?.enclosingScrollView,
+            !area.bounds.contains(area.convert(event.locationInWindow, from: nil))
+        {
+            release()
         }
-    }
-
-    private func stopWatchingClicks() {
-        if let clicks { NSEvent.removeMonitor(clicks) }
-        clicks = nil
+        return true
     }
 }

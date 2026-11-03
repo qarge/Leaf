@@ -53,7 +53,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
     }
 
     private func decide(_ event: MenuEvents.Event) -> Bool {
-        MenuEvents.dropdownDecision(event, inside: [menu, button]) { isOpen = false }
+        MenuEvents.decide(event, inside: [menu, button]) { isOpen = false }
     }
 }
 

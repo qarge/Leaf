@@ -35,7 +35,7 @@ struct InfoMark: View {
         .onChange(of: isOpen) { _, open in
             if open {
                 events.start(escape: true) {
-                    MenuEvents.dropdownDecision($0, inside: [bubble, button]) { isOpen = false }
+                    MenuEvents.decide($0, inside: [bubble, button]) { isOpen = false }
                 }
             } else {
                 events.stop()

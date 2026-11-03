@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import Carbon.HIToolbox
 import LeafCore
 import SwiftUI
 
@@ -239,7 +240,7 @@ final class MenuEvents {
         stop()
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         monitor = NSEvent.addLocalMonitorForEvents(matching: escape ? clicks.union(.keyDown) : clicks) { event in
-            if event.type == .keyDown, event.keyCode != 53 { return event }  // only Esc
+            if event.type == .keyDown, event.keyCode != UInt16(kVK_Escape) { return event }
             let facts = Event(
                 type: event.type, locationInWindow: event.locationInWindow, windowNumber: event.windowNumber,
                 isSecondary: event.type == .rightMouseDown
@@ -257,7 +258,7 @@ final class MenuEvents {
 
     /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
     /// or Esc, closes it, and only a scroll or a right-click goes on after that.
-    static func dropdownDecision(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
+    static func decide(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
         if event.isEscape {
             close()
             return false

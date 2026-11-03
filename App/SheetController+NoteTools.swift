@@ -111,7 +111,7 @@ extension SheetController {
         toolbarModel.isMoreOpen = true
         moreMenuEvents.start(escape: true) { [weak self] event in
             guard let self else { return true }
-            return MenuEvents.dropdownDecision(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
+            return MenuEvents.decide(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
                 self.closeMoreMenu()
             }
         }

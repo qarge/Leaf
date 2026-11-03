@@ -104,7 +104,7 @@ final class TableControls {
         model.isOpen = true
         events.start(escape: true) { [weak self] event in
             guard let self else { return true }
-            return MenuEvents.dropdownDecision(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
+            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
         }
     }
 

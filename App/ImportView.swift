@@ -262,7 +262,7 @@ struct ImportChooser: View {
                             let chosen = ids.intersection(choice.chosen).count
                             RoundCheck(
                                 title: Text(verbatim: folder.name).fontWeight(.semibold),
-                                icon: "folder",
+                                systemImage: "folder",
                                 state: chosen == ids.count ? .all : chosen == 0 ? .none : .some
                             ) {
                                 if chosen == ids.count {
@@ -273,7 +273,7 @@ struct ImportChooser: View {
                             }
                             ForEach(folder.notes) { note in
                                 RoundCheck(
-                                    title: Text(verbatim: note.title), icon: "doc.text",
+                                    title: Text(verbatim: note.title), systemImage: "doc.text",
                                     state: choice.chosen.contains(note.id) ? .all : .none
                                 ) {
                                     if choice.chosen.contains(note.id) {

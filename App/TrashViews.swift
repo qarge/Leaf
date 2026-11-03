@@ -146,7 +146,7 @@ struct StackCard: View {
         VStack(alignment: .leading, spacing: 1) {
             ForEach(notes) { note in
                 let isChosen = choice.chosen.contains(note.url)
-                RoundCheck(title: Text(verbatim: note.title), icon: "doc.text", state: isChosen ? .all : .none) {
+                RoundCheck(title: Text(verbatim: note.title), systemImage: "doc.text", state: isChosen ? .all : .none) {
                     if isChosen {
                         model.stackChoice?.chosen.remove(note.url)
                     } else {

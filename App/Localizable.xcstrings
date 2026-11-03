@@ -2708,6 +2708,17 @@
         }
       }
     },
+    "Mixed": {
+      "comment": "What VoiceOver says of a round check whose group of choices is only partly chosen",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частично"
+          }
+        }
+      }
+    },
     "Money": {
       "localizations": {
         "ru": {

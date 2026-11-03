@@ -282,7 +282,7 @@ RENAMED = re.compile(r"(?<![\w.])(" + "|".join(RENAMES) + r")\b")
 def near_comment(lines, i):
     return lines[i].comment.strip() or (i > 0 and lines[i - 1].comment.strip())
 
-BOOL = re.compile(r"(?<![\w.])([a-z]\w*)\s*:\s*(?:Bool|Binding<Bool>)\b(?!\s*[\]>]|\.self)"
+BOOL = re.compile(r"(?<![\w.])([a-z]\w*)\s*:\s*(?:Bool\b|Binding<Bool>)(?!\s*[\]>]|\.self)"
                   r"|\b(?:var|let)\s+([a-z]\w*)\s*=\s*(?:true|false)\b")
 ASSERTION = re.compile(r"(?:is|has|can|should)(?:[A-Z0-9_]|$)")
 

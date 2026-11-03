@@ -55,16 +55,16 @@ struct EditorToolbar: View {
             SoftIconButton(systemImage: "square.and.pencil", label: "New Note", action: onNewNote)
                 .accessibilityIdentifier("newNoteButton")
             SoftIconButton(
-                systemImage: "magnifyingglass", label: "Find in Note", isActive: find.isVisible, action: onFind
+                systemImage: "magnifyingglass", label: "Find in Note", staysPressed: find.isVisible, action: onFind
             )
             .accessibilityIdentifier("findButton")
             SoftIconButton(
-                systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen,
+                systemImage: "list.bullet.indent", label: "Outline", staysPressed: info.isOutlineOpen,
                 bounce: info.jumps, action: onOutline
             )
             .background(AnchorView(anchor: model.outlineAnchor))
             .accessibilityIdentifier("outlineButton")
-            SoftIconButton(systemImage: "ellipsis", label: "More", isActive: model.isMoreOpen, action: onMore)
+            SoftIconButton(systemImage: "ellipsis", label: "More", staysPressed: model.isMoreOpen, action: onMore)
                 .background(AnchorView(anchor: model.moreAnchor))
                 .accessibilityIdentifier("moreButton")
         }
@@ -107,7 +107,7 @@ struct FindBarView: View {
                         .frame(width: 26, height: 22)
                         .contentShape(Capsule())
                 }
-                .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false, isActive: model.isRegularExpression))
+                .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false, staysPressed: model.isRegularExpression))
                 .help(Text("Regular expression"))
                 .accessibilityLabel(Text("Regular expression"))
                 .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
@@ -133,7 +133,7 @@ struct FindBarView: View {
                 }
                 SoftIconButton(
                     systemImage: "arrow.2.squarepath", label: "Replace", size: 22, bordered: false,
-                    isActive: model.isReplacing
+                    staysPressed: model.isReplacing
                 ) {
                     model.onToggleReplace()
                     if model.isReplacing { focus = .replacement }

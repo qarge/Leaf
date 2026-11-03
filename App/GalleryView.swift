@@ -538,7 +538,7 @@ struct GalleryView: View {
             Spacer()
             // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
             SoftIconButton(
-                systemImage: "magnifyingglass", label: "Search", size: buttonSize, isActive: model.isSearching
+                systemImage: "magnifyingglass", label: "Search", size: buttonSize, staysPressed: model.isSearching
             ) {
                 closeMenu()
                 model.toggleSearch()
@@ -567,7 +567,7 @@ struct GalleryView: View {
                 systemImage: model.systemImage(for: model.source), title: model.source.name,
                 isOpen: openMenu == .source, width: 222)
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: openMenu == .source))
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), staysPressed: openMenu == .source))
         .pointerStyle(.default)
         .layoutPriority(1)  // it keeps its width while the space beside it shrinks; in a narrow sheet it gives way too
         .help(Text("Show"))
@@ -583,7 +583,7 @@ struct GalleryView: View {
 
     private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
         // Stays pressed in while its menu is open.
-        SoftIconButton(systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu) {
+        SoftIconButton(systemImage: systemImage, label: label, size: buttonSize, staysPressed: openMenu == menu) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
@@ -610,7 +610,7 @@ struct GalleryView: View {
                 .frame(width: buttonSize, height: buttonSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), isActive: openMenu == .filter))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), staysPressed: openMenu == .filter))
         .pointerStyle(.default)
         .help(Text("Show only"))
         .accessibilityLabel(Text("Show only"))
@@ -1369,7 +1369,7 @@ private struct PlacesMenu: View {
                 // Pressed in while Restore and Empty show under the row.
                 SoftIconButton(
                     systemImage: "ellipsis", label: "Restore or Empty the Trash", size: 24, bordered: false,
-                    isActive: trashActionsShown
+                    staysPressed: trashActionsShown
                 ) {
                     withAnimation(Self.unfold) { trashActionsShown.toggle() }
                 }
@@ -1471,7 +1471,7 @@ private struct PlacesMenu: View {
                         .frame(width: 26, height: 26)
                         .contentShape(Circle())
                 }
-                .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false, isActive: choice.symbol == current))
+                .buttonStyle(SoftButtonStyle(shape: Circle(), raised: false, staysPressed: choice.symbol == current))
                 .pointerStyle(.default)
                 .help(Text(choice.label))
                 .accessibilityLabel(Text(choice.label))

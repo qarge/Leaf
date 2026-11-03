@@ -4,14 +4,15 @@
 import SwiftUI
 
 /// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
-/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `bounce` makes the symbol bounce.
+/// shows. `staysPressed` keeps it pressed in while what it opened is showing; a change of `bounce` makes the symbol
+/// bounce.
 /// Another symbol, such as the other layout's or the sort order's, is redrawn in ink (`InkSymbol`).
 struct SoftIconButton: View {
     let systemImage: String
     let label: LocalizedStringKey
     var size: CGFloat = 30
     var bordered = true
-    var isActive = false
+    var staysPressed = false
     var bounce: AnyHashable?
     let action: () -> Void
 
@@ -24,10 +25,10 @@ struct SoftIconButton: View {
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: bordered, isActive: isActive))
+        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: bordered, staysPressed: staysPressed))
         .pointerStyle(.default)
         .help(Text(label))
         .accessibilityLabel(Text(label))
-        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityAddTraits(staysPressed ? .isSelected : [])
     }
 }

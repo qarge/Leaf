@@ -149,9 +149,11 @@ private struct TableButton: View {
     let model: TableControls.Model
 
     var body: some View {
-        SoftIconButton(systemImage: "ellipsis", label: "Table", size: 24, isActive: model.isOpen, action: model.toggle)
-            .padding(4)
-            .accessibilityIdentifier("tableButton")
+        SoftIconButton(
+            systemImage: "ellipsis", label: "Table", size: 24, staysPressed: model.isOpen, action: model.toggle
+        )
+        .padding(4)
+        .accessibilityIdentifier("tableButton")
     }
 }
 

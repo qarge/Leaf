@@ -24,7 +24,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
                 systemImage: current?.systemImage ?? "questionmark", title: Text(current?.label ?? ""),
                 isOpen: isOpen)
         }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), isActive: isOpen))
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), staysPressed: isOpen))
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
         // Not an overlay of the button: the rows and cards after it were drawn over such a menu and took its clicks,

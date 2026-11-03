@@ -5,11 +5,11 @@ import SwiftUI
 
 /// How a soft control answers: it lifts a little under the pointer and presses in when clicked. `raised` draws the
 /// matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
-/// `isActive` keeps it pressed in, e.g. while the menu it opened is showing.
+/// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing.
 struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     var raised = true
-    var isActive = false
+    var staysPressed = false
     /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
     /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
     var paint: (top: Color, bottom: Color, shade: Color)?
@@ -18,21 +18,22 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         Surface(
-            configuration: configuration, shape: shape, raised: raised, isActive: isActive, paint: paint, lit: lit)
+            configuration: configuration, shape: shape, raised: raised, staysPressed: staysPressed, paint: paint,
+            lit: lit)
     }
 
     private struct Surface: View {
         let configuration: Configuration
         let shape: S
         let raised: Bool
-        let isActive: Bool
+        let staysPressed: Bool
         let paint: (top: Color, bottom: Color, shade: Color)?
         let lit: Bool
         @State private var pointed = false
         private var hovering: Bool { pointed || lit }
 
         var body: some View {
-            let down = configuration.isPressed || isActive
+            let down = configuration.isPressed || staysPressed
             configuration.label
                 .background {
                     if raised, let paint {

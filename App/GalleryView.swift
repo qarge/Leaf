@@ -110,12 +110,10 @@ struct GalleryView: View {
         .focused($focused)
         // On the next pass: asked at once, AppKit hands the keyboard to the first key view instead (CV-11.6).
         .onAppear { DispatchQueue.main.async { focused = true } }
-        .onChange(of: model.focusRequest) {
-            focused = true
-            closeMenu()  // a menu left open before the sheet moved on does not come back with it
-            model.confirmation = nil
-            model.stackChoice = nil
-        }
+        .onChange(of: model.focusRequest) { focused = true }
+        // Menus and cards close as the sheet hides, and as another screen takes the gallery's place: the gallery
+        // comes back without what floated on it, which could act on notes that have changed since.
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in closeOverlays() }
         .onKeyPress(keys: [.delete], phases: .down) { press in
             // Only a selection that shows: an unseen one would send the note opened last to the trash.
             guard !isCardOpen, !isMenuOpen, model.selectionShown, press.modifiers.contains(.command) else {
@@ -159,7 +157,10 @@ struct GalleryView: View {
         .onChange(of: isMenuOpen) { _, open in
             if open { menuEvents.start(menuEvent) } else { menuEvents.stop() }
         }
-        .onDisappear { menuEvents.stop() }
+        .onDisappear {
+            closeOverlays()
+            menuEvents.stop()
+        }
     }
 
     /// The place's notes and stacks, or its empty card.
@@ -240,6 +241,11 @@ struct GalleryView: View {
 
     /// The gallery's width, as AppKit last laid it out.
     private var galleryWidth: CGFloat { anchor.view?.bounds.width ?? .infinity }
+
+    private func closeOverlays() {
+        closeMenu()
+        model.closeCards()
+    }
 
     /// Clicking the strip next to the buttons closes an open menu, like clicking the notes below it does.
     private func closeMenu() {

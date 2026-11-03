@@ -236,6 +236,13 @@ final class GalleryModel {
         }
     }
 
+    /// Closes every card over the gallery: a question, a stack's, the notebook picker.
+    func closeCards() {
+        confirmation = nil
+        stackChoice = nil
+        notebookPicker = nil
+    }
+
     /// Opens a stack's card with all of its notes chosen.
     func openStack(_ stack: Stack) {
         selection = stack.id

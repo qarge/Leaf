@@ -811,6 +811,39 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A menu or a card left open in the gallery is gone when the gallery comes back after another screen: it could
+    /// act on notes that changed meanwhile.
+    @MainActor
+    func testAMenuOrCardLeftOpenIsGoneWhenTheGalleryComesBack() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "tiles: \(tiles.count)")
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        // A new note and back with the sheet's own shortcuts, so the sheet never hides on the way.
+        func leaveAndComeBack() {
+            app.typeKey("n", modifierFlags: .command)
+            XCTAssertTrue(waitUntil { !tiles.firstMatch.exists }, "a new note takes the gallery's place")
+            app.typeKey("o", modifierFlags: .command)
+            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "the gallery comes back")
+        }
+
+        tiles.firstMatch.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5), "the note's menu opens")
+        leaveAndComeBack()
+        XCTAssertFalse(menuItems.firstMatch.exists, "the menu does not come back with the gallery")
+
+        tiles.firstMatch.rightClick()
+        menuItems.matching(NSPredicate(format: "label == %@", "Move to…")).firstMatch.click()
+        let destinations = app.buttons.matching(identifier: "notebookDestination")
+        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
+        leaveAndComeBack()
+        XCTAssertFalse(destinations.firstMatch.exists, "nor does the card")
+        app.terminate()
+    }
+
     /// Real scroll events, through the window server: the note moves, and pushing on at the end moves nothing.
     @MainActor
     func testTheNoteScrollsAndStopsAtItsEnd() {

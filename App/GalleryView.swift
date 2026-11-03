@@ -1056,14 +1056,15 @@ private struct PlacesMenu: View {
                 .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("renameNotebookButton")
             } else if source == .trash {
-                // Pressed in while Restore and Empty show under the row.
+                // Pressed in while Restore and Empty show under the row. Named for what it unfolds, with whether they
+                // show as its value (DS-3.26).
                 SoftIconButton(
-                    systemImage: "ellipsis", label: "Restore or Empty the Trash", size: Look.IconButtonSize.small,
-                    isBordered: false,
+                    systemImage: "ellipsis", label: "Trash Actions", size: Look.IconButtonSize.small, isBordered: false,
                     staysPressed: trashActionsShown
                 ) {
                     withAnimation(Look.Motion.unfold) { trashActionsShown.toggle() }
                 }
+                .accessibilityValue(Text(trashActionsShown ? "Expanded" : "Collapsed"))
                 .padding(.trailing, 4)
                 .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("trashActionsButton")
@@ -1202,11 +1203,13 @@ private struct PlacesMenu: View {
             // A space, so the unseen title is a line tall.
             MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: chosen, accessory: .room(0)) {}
                 .hidden()
+                .accessibilityHidden(true)
             HStack(spacing: Self.fieldGap) {
                 InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
                     .font(.leafIcon)
                     .foregroundStyle(chosen ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
                     .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
+                    .accessibilityHidden(true)
                 // The field's room, laid over below: 100 points at least, which the narrowest menu has.
                 Color.clear.frame(minWidth: 100, maxHeight: 0)
             }

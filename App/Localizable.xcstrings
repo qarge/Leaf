@@ -3756,16 +3756,6 @@
         }
       }
     },
-    "Restore or Empty the Trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть или очистить корзину"
-          }
-        }
-      }
-    },
     "Restore the notes from %@?": {
       "localizations": {
         "ru": {
@@ -4704,6 +4694,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Корзина"
+          }
+        }
+      }
+    },
+    "Trash Actions": {
+      "comment": "VoiceOver's name for the … button at the end of the trash's row in the places menu, which unfolds Restore All and Empty",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действия с корзиной"
           }
         }
       }

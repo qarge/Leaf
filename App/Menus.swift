@@ -137,6 +137,7 @@ struct MenuRow: View {
             Image(systemName: systemImage)
                 .font(.leafIcon)
                 .foregroundStyle(tint ?? (isDestructive ? Look.danger : isSelected ? Look.accent : Look.muted))
+                .accessibilityHidden(true)
         } else {
             Color.clear
         }

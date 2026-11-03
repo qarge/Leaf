@@ -147,7 +147,7 @@ struct WelcomeView: View {
                     }
                     HStack(spacing: 12) {
                         Text("Transparency")
-                        GlassSlider(value: $transparency, label: "Transparency")
+                        SoftSlider(value: $transparency, label: "Transparency")
                     }
                 }
             }

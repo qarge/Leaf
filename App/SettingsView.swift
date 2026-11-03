@@ -91,7 +91,7 @@ struct SettingsView: View {
                             GradientSwatches()
                         }
                         row("Transparency", detail: "How much of what is behind the sheet shows through.") {
-                            GlassSlider(value: $transparency, label: "Transparency").frame(width: 150)
+                            SoftSlider(value: $transparency, label: "Transparency").frame(width: 150)
                         }
                         row(
                             "Hide from screen capture",

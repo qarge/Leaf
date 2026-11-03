@@ -751,7 +751,7 @@ private struct GalleryItem: ViewModifier {
         }
         .buttonStyle(PressInStyle(cornerRadius: cornerRadius))
         .id(url)
-        .overlay { SecondaryClick(anchor: catcher, action: onMenu) }
+        .overlay { AnchorView(anchor: catcher, onSecondaryClick: onMenu) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(identifier)
@@ -1311,33 +1311,5 @@ private struct GallerySearchField: View {
         .onAppear { DispatchQueue.main.async { isFocused = true } }  // once the field is there (CV-11.6)
         .onChange(of: model.searchFocusRequest) { isFocused = true }
         .onChange(of: model.query) { model.update(model.notes) }  // keeps the selection on a note still shown
-    }
-}
-
-/// Answers a right-click or a Control-click and lets every other event through, so taps, hover and scrolling reach
-/// the note under it.
-private struct SecondaryClick: NSViewRepresentable {
-    let anchor: ViewAnchor
-    let action: (CGPoint) -> Void
-
-    func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ view: Catcher, context: Context) {
-        view.action = action
-        anchor.view = view
-    }
-
-    final class Catcher: NSView {
-        var action: (CGPoint) -> Void = { _ in }
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            guard let event = NSApp.currentEvent else { return nil }
-            let secondary =
-                event.type == .rightMouseDown
-                || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-            return secondary ? super.hitTest(point) : nil
-        }
-
-        override func rightMouseDown(with event: NSEvent) { action(event.locationInWindow) }
-        override func mouseDown(with event: NSEvent) { action(event.locationInWindow) }
     }
 }

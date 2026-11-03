@@ -297,8 +297,7 @@ final class MenuEvents {
             if event.type == .keyDown, event.keyCode != UInt16(kVK_Escape) { return event }
             let facts = Event(
                 type: event.type, locationInWindow: event.locationInWindow, windowNumber: event.windowNumber,
-                isSecondary: event.type == .rightMouseDown
-                    || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)),
+                isSecondary: Self.isSecondary(event),
                 isEscape: event.type == .keyDown)
             let goesOn = MainActor.assumeIsolated { decide(facts) }
             return goesOn ? event : nil
@@ -308,6 +307,11 @@ final class MenuEvents {
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+
+    /// A right-click, or a Control-click as the Mac takes one.
+    static func isSecondary(_ event: NSEvent) -> Bool {
+        event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
     }
 
     /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
@@ -332,8 +336,12 @@ final class ViewAnchor {
     weak var view: NSView?
 }
 
+/// The one click-through AppKit view (CV-11.11): every click goes on to what is under it, except a right-click or a
+/// Control-click when it has `onSecondaryClick`, which it answers itself (a note's or a stack's menu).
 struct AnchorView: NSViewRepresentable {
     let anchor: ViewAnchor
+    /// A right-click or Control-click on it, at this window position.
+    var onSecondaryClick: ((CGPoint) -> Void)?
 
     func makeNSView(context: Context) -> NSView {
         let view = PassThroughView()
@@ -341,10 +349,24 @@ struct AnchorView: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
+        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
+    }
 
     private final class PassThroughView: NSView {
+        var onSecondaryClick: ((CGPoint) -> Void)?
+
         override var isFlipped: Bool { true }  // top-left origin, like SwiftUI
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard onSecondaryClick != nil, let event = NSApp.currentEvent, MenuEvents.isSecondary(event) else {
+                return nil
+            }
+            return super.hitTest(point)
+        }
+
+        override func rightMouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
+        override func mouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
     }
 }

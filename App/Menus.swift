@@ -83,6 +83,9 @@ struct MenuRow: View {
         case room(CGFloat)
     }
 
+    /// The `room` accessory's height, in points: any will do, since only its width keeps the room.
+    private static let roomHeight: CGFloat = 1
+
     let title: Text
     /// Nil keeps the icon's room empty: a choice unfolded under its item.
     var systemImage: String?
@@ -152,7 +155,7 @@ struct MenuRow: View {
             // Redrawn in ink, never turned: icons do not move (DS-2.16).
             InkSymbol(isUnfolded ? "chevron.down" : "chevron.right").font(.leafMark).foregroundStyle(Look.muted)
         case .room(let width):
-            Color.clear.frame(width: width, height: 1)
+            Color.clear.frame(width: width, height: Self.roomHeight)
         }
     }
 
@@ -167,7 +170,12 @@ struct MenuRow: View {
             return Text(isOn ? "On" : "Off")
         case .unfolds(let isUnfolded):
             let state = Text(isUnfolded ? "Expanded" : "Collapsed")
-            return detail.map { state + Text(verbatim: ", ") + $0 } ?? state
+            return detail.map {
+                Text(
+                    "\(state), \($0)",
+                    comment:
+                        "What VoiceOver says of a menu row: its state (Expanded or Collapsed), then its small print")
+            } ?? state
         default:
             return detail ?? Text(verbatim: "")
         }

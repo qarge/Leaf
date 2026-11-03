@@ -4,6 +4,10 @@
     "%@ · %@": {
       "shouldTranslate": false
     },
+    "%@, %@": {
+      "comment": "What VoiceOver says of a menu row: its state (Expanded or Collapsed), then its small print",
+      "shouldTranslate": false
+    },
     "%lld characters": {
       "localizations": {
         "en": {

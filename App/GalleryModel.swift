@@ -140,7 +140,7 @@ final class GalleryModel {
     @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
     /// Pins the note into its own small window beside the sheet.
     @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onHide: () -> Void = {}
+    @ObservationIgnored var onDismiss: () -> Void = {}
     @ObservationIgnored var onNewNote: () -> Void = {}
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
     /// Asks for another place's notes; `source` changes once they are read.

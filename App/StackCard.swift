@@ -66,9 +66,10 @@ struct StackCard: View {
     private func list(_ notes: [NoteSummary]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             ForEach(notes) { note in
-                let isChosen = choice.chosen.contains(note.url)
-                RoundCheck(title: Text(verbatim: note.title), systemImage: "doc.text", state: isChosen ? .all : .none) {
-                    if isChosen {
+                let isSelected = choice.chosen.contains(note.url)
+                RoundCheck(title: Text(verbatim: note.title), systemImage: "doc.text", state: isSelected ? .all : .none)
+                {
+                    if isSelected {
                         model.stackChoice?.chosen.remove(note.url)
                     } else {
                         model.stackChoice?.chosen.insert(note.url)

@@ -256,7 +256,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onOpenInWindow = { [weak self] summary in Task { await self?.openInWindow(summary) } }
-        gallery.onHide = { [weak self] in self?.hide() }
+        gallery.onDismiss = { [weak self] in self?.hide() }
         gallery.onNewNote = { [weak self] in Task { await self?.newNote() } }
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
         gallery.onSetColor = { [weak self] summary, color in

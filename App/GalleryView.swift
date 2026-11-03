@@ -154,11 +154,11 @@ struct GalleryView: View {
             } else if isMenuOpen {
                 closeMenu()
             } else {
-                model.onHide()
+                model.onDismiss()
             }
         }
         .onChange(of: isMenuOpen) { _, open in
-            if open { menuEvents.start(menuEvent) } else { menuEvents.stop() }
+            if open { menuEvents.start(decide) } else { menuEvents.stop() }
         }
         .onDisappear {
             closeOverlays()
@@ -200,7 +200,7 @@ struct GalleryView: View {
     /// right-click or Control-click elsewhere closes it and goes on, so a note under it opens its own menu; a scroll
     /// closes it and scrolls; a click on the notes only closes it. The toolbar closes the menu itself, or its button
     /// toggles it. Answers whether the event goes on.
-    private func menuEvent(_ event: MenuEvents.Event) -> Bool {
+    private func decide(_ event: MenuEvents.Event) -> Bool {
         guard let view = anchor.view, let window = view.window, event.windowNumber == window.windowNumber else {
             return true
         }
@@ -890,13 +890,13 @@ private struct NotebookPickerCard: View {
             VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 destination(
                     Text("No Notebook"), icon: "tray.full",
-                    isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
+                    isSelected: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
                 ) { model.onMoveToNotebook(note, nil) }
                 ForEach(model.notebooks, id: \.self) { notebook in
                     destination(
                         Text(verbatim: notebook.lastPathComponent),
                         icon: model.systemImage(for: .notebook(notebook)),
-                        isHere: notebook.resolvingSymlinksInPath().path == here
+                        isSelected: notebook.resolvingSymlinksInPath().path == here
                     ) { model.onMoveToNotebook(note, notebook) }
                 }
             }
@@ -916,12 +916,12 @@ private struct NotebookPickerCard: View {
     }
 
     /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
-    private func destination(_ title: Text, icon: String, isHere: Bool, action: @escaping () -> Void) -> some View {
-        MenuRow(title: title, systemImage: icon, isSelected: isHere) {
+    private func destination(_ title: Text, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        MenuRow(title: title, systemImage: icon, isSelected: isSelected) {
             close()
             action()
         }
-        .disabled(isHere)
+        .disabled(isSelected)
         .accessibilityIdentifier("notebookDestination")
     }
 

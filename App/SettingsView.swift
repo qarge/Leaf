@@ -63,7 +63,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetToolbar {
-                GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
+                SoftIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
                     .accessibilityIdentifier("backButton")
                 Text("Settings").font(.leafTitle)
                 Spacer()
@@ -406,12 +406,12 @@ struct SettingsView: View {
                         .truncationMode(.middle)
                         .frame(maxWidth: 150, alignment: .trailing)
                         .help(backups.folder.path)
-                    GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+                    SoftIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
                         backups.revealFolder()
                     }
                     .accessibilityIdentifier("showBackupFolderButton")
                     if !backups.folderPath.isEmpty {
-                        GlassIconButton(
+                        SoftIconButton(
                             systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder", size: 26,
                             bordered: false
                         ) {

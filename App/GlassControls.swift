@@ -161,35 +161,6 @@ struct GradientSwatches: View {
     }
 }
 
-/// A round button with an SF Symbol. `bordered` gives it a raised soft disc; without it only the pointer highlight
-/// shows. `isActive` keeps it dimmed while what it opened is showing; a change of `bounce` makes the symbol bounce.
-/// Another symbol, such as the other layout's or the sort order's, is redrawn in ink (`InkSymbol`).
-struct GlassIconButton: View {
-    let systemImage: String
-    let label: LocalizedStringKey
-    var size: CGFloat = 30
-    var bordered = true
-    var isActive = false
-    var bounce: AnyHashable?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            InkSymbol(systemImage)
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.primary.opacity(0.8))
-                .symbolEffect(.bounce, value: bounce)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-        }
-        .buttonStyle(SoftButtonStyle(shape: Circle(), raised: bordered, isActive: isActive))
-        .pointerStyle(.default)
-        .help(Text(label))
-        .accessibilityLabel(Text(label))
-        .accessibilityAddTraits(isActive ? .isSelected : [])
-    }
-}
-
 /// A capsule button with a text label, for actions such as "Choose…" or "Next". Prominent, it is raised in the
 /// accent colour; destructive, in red.
 struct GlassTextButton: View {
@@ -314,7 +285,7 @@ struct NumberField: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            GlassIconButton(systemImage: "minus", label: "Smaller", size: 24, bordered: false) { step(-1) }
+            SoftIconButton(systemImage: "minus", label: "Smaller", size: 24, bordered: false) { step(-1) }
             TextField(label, text: $text)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
@@ -324,7 +295,7 @@ struct NumberField: View {
                 .onSubmit { releaseKeyboard() }
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("fontSizeField")
-            GlassIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
+            SoftIconButton(systemImage: "plus", label: "Larger", size: 24, bordered: false) { step(1) }
         }
         .padding(.horizontal, 3)
         .padding(.vertical, 2)

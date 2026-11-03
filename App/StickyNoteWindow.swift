@@ -256,10 +256,10 @@ private struct StickyStrip: View {
                 .foregroundStyle(Look.muted)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            GlassIconButton(
+            SoftIconButton(
                 systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet", size: 22,
                 bordered: false, action: onOpenInSheet)
-            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: onClose)
+            SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: onClose)
                 .accessibilityIdentifier("closeStickyButton")
         }
         .padding(.horizontal, 10)

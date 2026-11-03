@@ -152,7 +152,7 @@ struct FontChooser: View {
                     IconTile(systemImage: "textformat", colors: Look.Tile.fonts)
                     Text("Fonts").font(.leafHeadline)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
+                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
                         .accessibilityIdentifier("closeFontsButton")
                 }
                 searchField
@@ -259,7 +259,7 @@ struct FontChooser: View {
             .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
             .accessibilityAddTraits(chosen == family ? .isSelected : [])
             if source == .added {
-                GlassIconButton(systemImage: "minus.circle", label: "Remove from Leaf", size: 24, bordered: false) {
+                SoftIconButton(systemImage: "minus.circle", label: "Remove from Leaf", size: 24, bordered: false) {
                     model.remove(family)
                 }
             }

@@ -179,7 +179,7 @@ struct BackupList: View {
                     IconTile(systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups)
                     Text("Restore from a Backup").font(.leafHeadline)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
+                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
                         .accessibilityIdentifier("closeBackupsButton")
                 }
                 if let backup = model.confirming {
@@ -223,7 +223,7 @@ struct BackupList: View {
                 Text(Self.caption(backup)).font(.leafCaption).foregroundStyle(Look.muted)
             }
             Spacer(minLength: 8)
-            GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+            SoftIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
                 model.onReveal(backup.url)
             }
             GlassTextButton(title: "Restore…") { model.confirming = backup }

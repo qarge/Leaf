@@ -49,22 +49,22 @@ struct EditorToolbar: View {
 
     var body: some View {
         SheetToolbar {
-            GlassIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
+            SoftIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
                 .accessibilityIdentifier("galleryButton")
             Spacer()
-            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", action: onNewNote)
+            SoftIconButton(systemImage: "square.and.pencil", label: "New Note", action: onNewNote)
                 .accessibilityIdentifier("newNoteButton")
-            GlassIconButton(
+            SoftIconButton(
                 systemImage: "magnifyingglass", label: "Find in Note", isActive: find.isVisible, action: onFind
             )
             .accessibilityIdentifier("findButton")
-            GlassIconButton(
+            SoftIconButton(
                 systemImage: "list.bullet.indent", label: "Outline", isActive: info.isOutlineOpen,
                 bounce: info.jumps, action: onOutline
             )
             .background(AnchorView(anchor: model.outlineAnchor))
             .accessibilityIdentifier("outlineButton")
-            GlassIconButton(systemImage: "ellipsis", label: "More", isActive: model.isMoreOpen, action: onMore)
+            SoftIconButton(systemImage: "ellipsis", label: "More", isActive: model.isMoreOpen, action: onMore)
                 .background(AnchorView(anchor: model.moreAnchor))
                 .accessibilityIdentifier("moreButton")
         }
@@ -113,10 +113,10 @@ struct FindBarView: View {
                 .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
                 .accessibilityIdentifier("regexButton")
                 HStack(spacing: 0) {
-                    GlassIconButton(systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false) {
+                    SoftIconButton(systemImage: "chevron.left", label: "Find Previous", size: 22, bordered: false) {
                         model.onStep(-1)
                     }
-                    GlassIconButton(systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false) {
+                    SoftIconButton(systemImage: "chevron.right", label: "Find Next", size: 22, bordered: false) {
                         model.onStep(1)
                     }
                 }
@@ -131,7 +131,7 @@ struct FindBarView: View {
                         .accessibilityLabel(Text(verbatim: counter))
                         .accessibilityIdentifier("findCounter")
                 }
-                GlassIconButton(
+                SoftIconButton(
                     systemImage: "arrow.2.squarepath", label: "Replace", size: 22, bordered: false,
                     isActive: model.isReplacing
                 ) {
@@ -139,7 +139,7 @@ struct FindBarView: View {
                     if model.isReplacing { focus = .replacement }
                 }
                 .accessibilityIdentifier("replaceToggleButton")
-                GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
+                SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: model.onClose)
                     .accessibilityIdentifier("findCloseButton")
             }
             if model.isReplacing {

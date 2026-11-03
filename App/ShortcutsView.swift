@@ -30,7 +30,7 @@ struct ShortcutsView: View {
         let issues = KeyboardShortcuts.Name.everyIssue()
         VStack(spacing: 0) {
             SheetToolbar {
-                GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
+                SoftIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
                     .accessibilityIdentifier("shortcutsBackButton")
                 Text("Keyboard Shortcuts").font(.leafTitle)
                 Spacer()

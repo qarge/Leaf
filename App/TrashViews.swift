@@ -85,7 +85,7 @@ struct StackCard: View {
                     IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
                     Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
+                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     RoundCheck(

@@ -510,7 +510,7 @@ struct GalleryView: View {
     private var toolbar: some View {
         SheetToolbar(onBackgroundTap: closeMenu) {
             // One button: its icon shows the current layout, a click switches to the other one.
-            GlassIconButton(
+            SoftIconButton(
                 systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
                 label: model.layout == .grid ? "Grid" : "List", size: buttonSize
             ) {
@@ -537,7 +537,7 @@ struct GalleryView: View {
             }
             Spacer()
             // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
-            GlassIconButton(
+            SoftIconButton(
                 systemImage: "magnifyingglass", label: "Search", size: buttonSize, isActive: model.isSearching
             ) {
                 closeMenu()
@@ -546,7 +546,7 @@ struct GalleryView: View {
             .accessibilityIdentifier("gallerySearchButton")
             // A new note in the notebook in view, as ⌘N makes one; at the far right, where Settings were until the
             // menu bar alone kept them (the owner's request of 2026-10-14).
-            GlassIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
+            SoftIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
                 closeMenu()
                 model.onNewNote()
             }
@@ -583,7 +583,7 @@ struct GalleryView: View {
 
     private func menuButton(_ menu: Menu, systemImage: String, label: LocalizedStringKey) -> some View {
         // Stays pressed in while its menu is open.
-        GlassIconButton(systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu) {
+        SoftIconButton(systemImage: systemImage, label: label, size: buttonSize, isActive: openMenu == menu) {
             itemMenu = nil
             openMenu = openMenu == menu ? nil : menu
         }
@@ -1162,7 +1162,7 @@ private struct NotebookPickerCard: View {
                     IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
                     Text("Move to Notebook").font(.leafHeadline)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
+                    SoftIconButton(systemImage: "xmark", label: "Close", size: 26, action: close)
                 }
                 let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
                 VStack(alignment: .leading, spacing: 2) {
@@ -1349,7 +1349,7 @@ private struct PlacesMenu: View {
         }
         .overlay(alignment: .trailing) {
             if let notebook {
-                GlassIconButton(systemImage: "square.and.pencil", label: "Edit Notebook", size: 24, bordered: false) {
+                SoftIconButton(systemImage: "square.and.pencil", label: "Edit Notebook", size: 24, bordered: false) {
                     name = notebook.lastPathComponent
                     namingNew = false
                     // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
@@ -1367,7 +1367,7 @@ private struct PlacesMenu: View {
                 .accessibilityIdentifier("renameNotebookButton")
             } else if source == .trash {
                 // Pressed in while Restore and Empty show under the row.
-                GlassIconButton(
+                SoftIconButton(
                     systemImage: "ellipsis", label: "Restore or Empty the Trash", size: 24, bordered: false,
                     isActive: trashActionsShown
                 ) {
@@ -1677,7 +1677,7 @@ private struct GallerySearchField: View {
                 .onExitCommand { model.toggleSearch() }
                 .accessibilityLabel(Text("Search the gallery"))
                 .accessibilityIdentifier("gallerySearchField")
-            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false) { model.toggleSearch() }
+            SoftIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false) { model.toggleSearch() }
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)

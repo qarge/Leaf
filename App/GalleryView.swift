@@ -878,75 +878,47 @@ private struct NotebookPickerCard: View {
     @State private var name = ""
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: close)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 9) {
-                    IconTile(systemImage: "folder.fill", colors: Look.Tile.notebook)
-                    Text("Move to Notebook").font(.leafHeadline)
-                    Spacer()
-                    SoftIconButton(
-                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: close)
-                }
-                let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
-                VStack(alignment: .leading, spacing: 2) {
+        let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
+        OverlayCard(
+            panel: Text("Move to Notebook"), systemImage: "folder.fill", colors: Look.Tile.notebook, onCancel: close
+        ) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
+                destination(
+                    Text("No Notebook"), icon: "tray.full",
+                    isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
+                ) { model.onMoveToNotebook(note, nil) }
+                ForEach(model.notebooks, id: \.self) { notebook in
                     destination(
-                        Text("No Notebook"), icon: "tray.full",
-                        isHere: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
-                    ) { model.onMoveToNotebook(note, nil) }
-                    ForEach(model.notebooks, id: \.self) { notebook in
-                        destination(
-                            Text(verbatim: notebook.lastPathComponent),
-                            icon: model.systemImage(for: .notebook(notebook)),
-                            isHere: notebook.resolvingSymlinksInPath().path == here
-                        ) { model.onMoveToNotebook(note, notebook) }
-                    }
-                }
-                Divider()
-                HStack(spacing: 8) {
-                    TextField("New notebook", text: $name)
-                        .textFieldStyle(.plain)
-                        .onSubmit(create)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 30)
-                        .softInset(in: Capsule())
-                        .accessibilityLabel(Text("New notebook"))
-                        .accessibilityIdentifier("notebookNameField")
-                    SoftTextButton(title: "Create and Move", isProminent: true, action: create)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("createNotebookButton")
+                        Text(verbatim: notebook.lastPathComponent),
+                        icon: model.systemImage(for: .notebook(notebook)),
+                        isHere: notebook.resolvingSymlinksInPath().path == here
+                    ) { model.onMoveToNotebook(note, notebook) }
                 }
             }
-            .font(.leafBody)
-            .padding(16)
-            .frame(maxWidth: 360)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
-            .padding(24)
+            Divider()
+            HStack(spacing: 8) {
+                TextField("New notebook", text: $name)
+                    .textFieldStyle(.plain)
+                    .onSubmit(create)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 30)
+                    .softInset(in: Capsule())
+                    .accessibilityLabel(Text("New notebook"))
+                    .accessibilityIdentifier("notebookNameField")
+                SoftTextButton(title: "Create and Move", isProminent: true, action: create)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("createNotebookButton")
+            }
         }
         .onExitCommand(perform: close)
     }
 
+    /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
     private func destination(_ title: Text, icon: String, isHere: Bool, action: @escaping () -> Void) -> some View {
-        Button {
+        MenuRow(title: title, systemImage: icon, isSelected: isHere) {
             close()
             action()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(Look.muted).frame(width: 18, height: 16)  // as in `MenuRow`
-                title.lineLimit(1)
-                Spacer(minLength: 8)
-                if isHere {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Look.accent)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
         .disabled(isHere)
         .accessibilityIdentifier("notebookDestination")
     }

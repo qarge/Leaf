@@ -54,7 +54,7 @@ extension SheetController {
         do {
             let days = Preferences.trashDaysKept
             if days > 0 {
-                try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * 86_400))
+                try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day))
             }
         } catch {
             Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")

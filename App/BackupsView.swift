@@ -71,7 +71,7 @@ final class BackupModel {
     func backUpIfDue(now: Date = Date()) {
         guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking else { return }
         reload()
-        if let last = backups.first, now.timeIntervalSince(last.created) < 86_400 { return }
+        if let last = backups.first, now.timeIntervalSince(last.created) < TimeInterval.day { return }
         isWorking = true
         Task {
             defer { isWorking = false }
@@ -94,7 +94,7 @@ final class BackupModel {
     func failureToShow(now: Date = Date()) -> String? {
         guard Preferences.store.bool(forKey: Preferences.dailyBackups), let failure = dailyFailure else { return nil }
         if let shown = Preferences.store.object(forKey: Preferences.backupFailureShown) as? Date,
-            now.timeIntervalSince(shown) < 86_400
+            now.timeIntervalSince(shown) < TimeInterval.day
         {
             return nil
         }

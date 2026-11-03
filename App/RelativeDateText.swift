@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import LeafCore
 import SwiftUI
 
 /// "5 minutes ago" for the last week, then the date. Kept current while it is on screen. A row lines its dates up
@@ -8,6 +9,9 @@ import SwiftUI
 struct RelativeDateText: View {
     let date: Date
     var alignment = Alignment.trailing
+
+    /// How long a date reads as relative ("5 minutes ago"), in seconds: a week.
+    private static let relativeFor = 7 * TimeInterval.day
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
@@ -20,7 +24,7 @@ struct RelativeDateText: View {
     }
 
     static func label(for date: Date, now: Date) -> String {
-        guard now.timeIntervalSince(date) >= 7 * 86_400 else {
+        guard now.timeIntervalSince(date) >= relativeFor else {
             return date.formatted(.relative(presentation: .named))
         }
         let sameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)

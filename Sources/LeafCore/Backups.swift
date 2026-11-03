@@ -172,7 +172,7 @@ public enum Backups {
             // Shares that keep no creation date have a modification date (or neither: then it is old).
             let values = try? item.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let created = values?.creationDate ?? values?.contentModificationDate ?? .distantPast
-            guard Date().timeIntervalSince(created) > 86_400 else { continue }
+            guard Date().timeIntervalSince(created) > TimeInterval.day else { continue }
             try? FileManager.default.removeItem(at: item)
         }
     }

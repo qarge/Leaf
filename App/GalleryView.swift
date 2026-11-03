@@ -1046,9 +1046,7 @@ private struct PlacesMenu: View {
         .background {
             // In flight it is a raised tile over the rows it passes, and settles into the menu as it lands.
             if notebook != nil, notebook == made {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Look.softFill)
-                    .shadow(color: Look.softShade, radius: 5, x: 1.5, y: 3)
+                RaisedFill(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isLifted: true)
             }
         }
         .overlay(alignment: .trailing) {

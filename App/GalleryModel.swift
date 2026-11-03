@@ -236,6 +236,20 @@ final class GalleryModel {
         }
     }
 
+    /// Makes a notebook named `name` and moves `note` into it, if there is one. Once the list of notebooks has it,
+    /// `then` gets the new notebook as the list spells it, or nil when none came (the name was taken, or the notebook
+    /// could not be made, which `onCreateNotebook` reports). The work writes, so nothing cancels it (CV-7.6).
+    func createNotebook(
+        named name: String, moving note: NoteSummary? = nil, then: @escaping (URL?) -> Void = { _ in }
+    ) {
+        let listed = Set(notebooks)
+        Task { [weak self] in
+            guard let self else { return }
+            await onCreateNotebook(name, note)
+            then(notebooks.first { !listed.contains($0) })
+        }
+    }
+
     /// Closes every card over the gallery: a question, a stack's, the notebook picker.
     func closeCards() {
         confirmation = nil

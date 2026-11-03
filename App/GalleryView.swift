@@ -914,7 +914,7 @@ private struct NotebookPickerCard: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         close()
-        Task { await model.onCreateNotebook(trimmed, note) }
+        model.createNotebook(named: trimmed, moving: note)
     }
 
     private func close() { model.notebookPicker = nil }
@@ -1167,16 +1167,17 @@ private struct PlacesMenu: View {
             guard !trimmed.isEmpty else { return endNewNotebook() }
             guard listedBefore == nil else { return }  // already being made
             listedBefore = Set(model.notebooks)
-            Task {
-                await model.onCreateNotebook(trimmed, nil)
-                // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
-                let notebook = model.notebooks.first { !(listedBefore?.contains($0) ?? true) }
-                withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
-                    listedBefore = nil
-                    namingNew = false
-                    made = notebook
-                } completion: {
-                    withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
+            // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
+            model.createNotebook(named: trimmed) { notebook in
+                // Only while the field still waits for this notebook.
+                if listedBefore != nil {
+                    withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
+                        listedBefore = nil
+                        namingNew = false
+                        made = notebook
+                    } completion: {
+                        withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
+                    }
                 }
                 onDone()
             }

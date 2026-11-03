@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import LeafCore
+import SwiftUI
+
+/// State of the notes gallery shown inside the sheet.
+@Observable
+final class GalleryModel {
+    enum Layout: String {
+        case grid
+        case list
+    }
+
+    /// Which notes the gallery shows: all of them (the notes folder and its notebooks), one notebook, the archive or
+    /// the trash.
+    enum Source: Hashable {
+        case notes
+        case notebook(URL)
+        case archive
+        case trash
+    }
+
+    /// Which of the shown notes stay in view: all, the pinned ones, or those with one colour label.
+    enum Filter: Hashable {
+        case all
+        case pinned
+        case color(NoteColor)
+    }
+
+    /// Something about to be deleted or put back in bulk, waiting for the owner's yes.
+    enum Confirmation {
+        case deleteForever([NoteSummary])
+        case deleteStack(TrashStack)
+        case emptyTrash
+        case restoreAll
+        /// The card asks whether the notes stay (in All Notes) or go to the trash with it.
+        case deleteNotebook(URL)
+    }
+
+    /// A notebook's notes in the trash, shown as one stack (ADR-0014).
+    struct Stack: Identifiable {
+        let stack: TrashStack
+        let notes: [NoteSummary]
+        var id: URL { stack.url }
+    }
+
+    /// A stack opened to choose which of its notes go back, and where.
+    struct StackChoice {
+        let stack: Stack
+        var chosen: Set<URL>
+        /// Back into the notebook they came from, or into All Notes.
+        var intoNotebook = true
+    }
+
+    var notes: [NoteSummary] = [] {
+        didSet { resort() }
+    }
+    /// The stacks in the trash; none anywhere else.
+    var stacks: [Stack] = [] {
+        didSet { resort() }
+    }
+    var stackChoice: StackChoice?
+    var source = Source.notes {
+        didSet { if source != .trash { stacks = [] } }
+    }
+    /// The notebooks, for the Show menu and for moving a note.
+    var notebooks: [URL] = []
+    /// The symbol a notebook shows instead of a folder, by its name; kept in Leaf's settings, so nothing is written
+    /// into the notes folder for it.
+    var notebookIcons = Preferences.store.dictionary(forKey: Preferences.notebookIcons) as? [String: String] ?? [:] {
+        didSet { Preferences.store.set(notebookIcons, forKey: Preferences.notebookIcons) }
+    }
+
+    /// The place's symbol: a notebook's own, when one was chosen.
+    func systemImage(for source: Source) -> String {
+        if case .notebook(let url) = source, let icon = notebookIcons[url.lastPathComponent] { return icon }
+        return source.systemImage
+    }
+
+    /// The icons a notebook can have, each with its name for VoiceOver.
+    static let notebookSymbols: [(symbol: String, label: LocalizedStringKey)] = [
+        ("folder", "Folder"), ("book.closed", "Book"), ("bookmark", "Bookmark"), ("briefcase", "Work"),
+        ("house", "Home"), ("person", "Person"), ("heart", "Heart"), ("star", "Star"), ("flag", "Flag"),
+        ("lightbulb", "Idea"), ("graduationcap", "Study"), ("paintpalette", "Art"), ("music.note", "Music"),
+        ("camera", "Photo"), ("airplane", "Travel"), ("cart", "Shopping"), ("dollarsign.circle", "Money"),
+        ("calendar", "Calendar"), ("checklist", "Checklist"), ("leaf", "Plant"), ("pawprint", "Pets"),
+        ("fork.knife", "Food"), ("dumbbell", "Fitness"), ("gamecontroller", "Games"), ("hammer", "Tools"),
+        ("globe", "World"), ("gift", "Gift"), ("cross.case", "Health"),
+    ]
+    var filter = Filter.all {
+        didSet { resort() }
+    }
+    var confirmation: Confirmation?
+    /// Choosing a notebook to move a note to, or naming a new one for it.
+    var notebookPicker: NotebookPicker?
+
+    struct NotebookPicker {
+        let note: NoteSummary
+    }
+
+    /// The notebook in view, where a new note goes.
+    var currentNotebook: URL? {
+        if case .notebook(let url) = source { url } else { nil }
+    }
+    /// ⌘F in the gallery: a query that narrows the notes to those containing every word of it.
+    var isSearching = false {
+        didSet { resort() }
+    }
+    var query = "" {
+        didSet { resort() }
+    }
+    var searchFocusRequest = 0
+    /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
+    var selection: URL?
+    /// Whether the selection shows its outline: only once it was chosen with the arrows. The note merely opened last
+    /// has none (the owner's request of 2026-10-06), and a right-click outlines its note only while its menu is open
+    /// (`GalleryView.outline`).
+    var selectionShown = false
+    var sortOrder =
+        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
+    {
+        didSet {
+            Preferences.store.set(sortOrder.rawValue, forKey: Preferences.gallerySortOrder)
+            resort()
+        }
+    }
+    var layout = Layout(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
+        didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
+    }
+    /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
+    var columns = 1
+    /// Bumped each time the gallery is shown, so the view takes keyboard focus again; the outline waits for a new
+    /// choice.
+    var focusRequest = 0 {
+        didSet { selectionShown = false }
+    }
+
+    @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
+    /// Pins the note into its own small window beside the sheet.
+    @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onHide: () -> Void = {}
+    @ObservationIgnored var onNewNote: () -> Void = {}
+    @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
+    /// Asks for another place's notes; `source` changes once they are read.
+    @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
+    @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
+    @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
+    /// Puts notes back from the trash: a stack's into their notebook (true) or into All Notes.
+    @ObservationIgnored var onRestoreNotes: ([NoteSummary], Bool) -> Void = { _, _ in }
+    @ObservationIgnored var onRestoreStack: (TrashStack) -> Void = { _ in }
+    @ObservationIgnored var onRestoreAll: () -> Void = {}
+    @ObservationIgnored var onDeleteForever: ([NoteSummary]) -> Void = { _ in }
+    @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
+    @ObservationIgnored var onEmptyTrash: () -> Void = {}
+    @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
+    @ObservationIgnored var onSetSelfDelete: (NoteSummary, Int?) -> Void = { _, _ in }
+    /// Moves a note into a notebook, or out of one (nil).
+    @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
+    /// Makes a notebook with this name and moves the note into it, if there is one; returns once the list of
+    /// notebooks has it.
+    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) async -> Void = { _, _ in }
+    @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
+    /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
+    @ObservationIgnored var onDeleteNotebook: (URL, Bool) -> Void = { _, _ in }
+
+    /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
+    /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
+    /// text (audit CP-5).
+    private(set) var sortedNotes: [NoteSummary] = []
+    /// The stacks as shown: those holding a note the search and the filter let through.
+    private(set) var shownStacks: [Stack] = []
+
+    private func resort() {
+        sortedNotes = sortOrder.sorted(notes.filter(isShown))
+        shownStacks = stacks.filter { $0.notes.contains(where: isShown) }
+    }
+
+    private func isShown(_ note: NoteSummary) -> Bool {
+        if isSearching, !query.isEmpty, !note.matches(query) { return false }
+        return switch filter {
+        case .all: true
+        case .pinned: note.pinned
+        case .color(let color): note.color == color
+        }
+    }
+
+    /// What the arrow keys go through: the stacks, then the notes.
+    private var selectable: [URL] { shownStacks.map(\.id) + sortedNotes.map(\.url) }
+
+    /// Shows the search field, or closes it and shows every note again.
+    func toggleSearch() {
+        if isSearching {
+            isSearching = false
+            query = ""
+        } else {
+            isSearching = true
+            searchFocusRequest += 1
+        }
+    }
+
+    /// Replaces the notes and keeps the selection on `preferred` (or the previous selection) if it still exists.
+    func update(_ notes: [NoteSummary], selecting preferred: URL? = nil) {
+        self.notes = notes
+        let items = selectable
+        let previous = selection
+        let wanted = preferred ?? selection
+        selection = items.contains { $0 == wanted } ? wanted : items.first
+        if selection != previous { selectionShown = false }
+    }
+
+    /// The first press only shows where the selection is; the next ones move it.
+    func moveSelection(by step: Int) {
+        let items = selectable
+        guard !items.isEmpty else { return }
+        guard selectionShown else {
+            selectionShown = true
+            return
+        }
+        let index = items.firstIndex { $0 == selection } ?? 0
+        selection = items[min(max(index + step, 0), items.count - 1)]
+    }
+
+    var selectedNote: NoteSummary? { sortedNotes.first { $0.url == selection } }
+    var selectedStack: Stack? { shownStacks.first { $0.id == selection } }
+
+    /// Opens the selected note, or the selected stack's card. Notes in the trash are only looked at; Restore makes
+    /// them notes again.
+    func openSelection() {
+        if let stack = selectedStack {
+            openStack(stack)
+        } else if source != .trash, let note = selectedNote {
+            onOpen(note)
+        }
+    }
+
+    /// Opens a stack's card with all of its notes chosen.
+    func openStack(_ stack: Stack) {
+        selection = stack.id
+        stackChoice = StackChoice(stack: stack, chosen: Set(stack.notes.map(\.url)))
+    }
+}
+
+extension GalleryModel.Source {
+    var systemImage: String {
+        switch self {
+        case .notes: "tray.full"
+        case .notebook: "folder"
+        case .archive: "archivebox"
+        case .trash: "trash"
+        }
+    }
+
+    /// A notebook's own name, never translated; the others' in the reader's language.
+    var name: Text {
+        switch self {
+        case .notes: Text("All Notes")
+        case .notebook(let url): Text(verbatim: url.lastPathComponent)
+        case .archive: Text("Archive")
+        case .trash: Text("Trash")
+        }
+    }
+}

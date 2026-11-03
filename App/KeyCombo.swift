@@ -3,27 +3,43 @@
 
 import SwiftUI
 
-/// A shortcut drawn as keyboard keys: "⇧⌘G" becomes ⇧ ⌘ G.
+/// A shortcut drawn as keyboard keys: "⇧⌘G" becomes ⇧ ⌘ G. The keys are drawn at the combo's size (DS-2.4).
 struct KeyCombo: View {
+    /// The keys' text, in points, unless the caller gives another size.
+    static let defaultSize: CGFloat = 12
+    /// Between two keys, in points.
+    private static let keyGap: CGFloat = 3
+    /// A key's padding beside its text, its least side and its corner's radius, as shares of the size: a key grows
+    /// with it (DS-2.3).
+    private static let paddingScale: CGFloat = 0.5
+    private static let sideScale: CGFloat = 1.9
+    private static let cornerScale: CGFloat = 0.42
+    /// A key's tones (DS-2.5): the text dark on the light cap whatever colour the text around it has, the cap, its
+    /// edge and the shadow under it, which drops this many points.
+    private static let capText = Color(nsColor: .labelColor).opacity(0.85)
+    private static let capFill = Color(nsColor: .textBackgroundColor).opacity(0.92)
+    private static let capEdge = Color.primary.opacity(0.12)
+    private static let capShadow = Color.black.opacity(0.2)
+    private static let capShadowDrop: CGFloat = 1.5
+
     let shortcut: String
-    var size: CGFloat = 12
+    var size = Self.defaultSize
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: Self.keyGap) {
             ForEach(Array(Self.keys(of: shortcut).enumerated()), id: \.offset) { _, key in
                 Text(verbatim: key)
                     .font(.system(size: size, weight: .semibold, design: .rounded))
-                    // Dark on the light key, whatever colour the text around it has.
-                    .foregroundStyle(Color(nsColor: .labelColor).opacity(0.85))
-                    .padding(.horizontal, size * 0.5)
-                    .frame(minWidth: size * 1.9, minHeight: size * 1.9)
+                    .foregroundStyle(Self.capText)
+                    .padding(.horizontal, size * Self.paddingScale)
+                    .frame(minWidth: size * Self.sideScale, minHeight: size * Self.sideScale)
                     .background {
-                        RoundedRectangle(cornerRadius: size * 0.42)
-                            .fill(Color(nsColor: .textBackgroundColor).opacity(0.92))
-                            .shadow(color: .black.opacity(0.2), radius: 0, y: 1.5)
+                        RoundedRectangle(cornerRadius: size * Self.cornerScale)
+                            .fill(Self.capFill)
+                            .shadow(color: Self.capShadow, radius: 0, y: Self.capShadowDrop)
                             .overlay(
-                                RoundedRectangle(cornerRadius: size * 0.42)
-                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                                RoundedRectangle(cornerRadius: size * Self.cornerScale)
+                                    .strokeBorder(Self.capEdge, lineWidth: Look.Stroke.thin))
                     }
             }
         }

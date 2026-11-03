@@ -41,13 +41,13 @@ struct GalleryView: View {
     @State private var menuEvents = MenuEvents()
     /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
     /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
-    /// went from the strip into the places menu (the owner's request of 2026-10-14): measured only once they were in
+    /// went from the strip into the places menu (the owner's request, 2026-10-14): measured only once they were in
     /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
     @State private var extrasBelow = false
 
     /// The strip at full size: its padding, six round buttons, the place capsule at its usual 222 points with its name,
     /// and the gaps. It is the sheet's narrowest, so no button in the strip changes size as the sheet narrows (the
-    /// owner's request of 2026-10-13: they shrank, and the capsule lost its name). Settings left the strip on
+    /// owner's request, 2026-10-13: they shrank, and the capsule lost its name). Settings left the strip on
     /// 2026-10-14, and the sheet kept its narrowest: five buttons leave 38 points to spare. The search field needs 150
     /// more to show what is typed; without that room it stands under the strip.
     nonisolated static let toolbarMinimum: CGFloat = 490
@@ -286,7 +286,7 @@ struct GalleryView: View {
                 GallerySearchField(model: model)
             }
             Spacer()
-            // Search in plain sight, not only behind ⌘F (the owner's request of 2026-10-06).
+            // Search in plain sight, not only behind ⌘F (the owner's request, 2026-10-06).
             SoftIconButton(
                 systemImage: "magnifyingglass", label: "Search", size: buttonSize, staysPressed: model.isSearching
             ) {
@@ -295,7 +295,7 @@ struct GalleryView: View {
             }
             .accessibilityIdentifier("gallerySearchButton")
             // A new note in the notebook in view, as ⌘N makes one; at the far right, where Settings were until the
-            // menu bar alone kept them (the owner's request of 2026-10-14).
+            // menu bar alone kept them (the owner's request, 2026-10-14).
             SoftIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
                 closeMenu()
                 model.onNewNote()
@@ -539,7 +539,7 @@ struct GalleryView: View {
 
     /// The outline, in the accent picked in Settings: around the note or stack whose right-click menu is open, or else
     /// around the selection once it was chosen with the arrows; nil for every other one. Read from the open menu, not
-    /// kept: however the menu closes, the outline goes with it (the owner's report of 2026-10-12, when a right-click
+    /// kept: however the menu closes, the outline goes with it (the owner's report, 2026-10-12, when a right-click
     /// set the selection's outline and nothing took it away).
     private func outline(_ url: URL) -> LinearGradient? {
         let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.isSelectionShown)
@@ -611,7 +611,7 @@ struct GalleryView: View {
             room: view.bounds.size)
     }
 
-    // A note's and a stack's menus say each action in a word or two (the owner's request of 2026-10-06): what they
+    // A note's and a stack's menus say each action in a word or two (the owner's request, 2026-10-06): what they
     // do is the same as the File menu's longer names.
 
     /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
@@ -705,7 +705,7 @@ struct GalleryView: View {
             case .archive:
                 ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
-                // Red like the cards that delete, whatever the accent (the owner's request of 2026-10-06).
+                // Red like the cards that delete, whatever the accent (the owner's request, 2026-10-06).
                 ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
             }
         return EmptyState(
@@ -847,7 +847,7 @@ private struct NoteRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
                 // A note with nothing under its title keeps the line, empty: every row is as tall as the others
-                // (the owner's request of 2026-10-06).
+                // (the owner's request, 2026-10-06).
                 Text(highlighted(note.preview(matching: query) ?? " ", query))
                     .font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
             }
@@ -939,7 +939,7 @@ private struct NotebookPickerCard: View {
 /// The places the gallery shows, dropping from its button: All Notes, the notebooks, the archive and the trash, then
 /// New Notebook…. A notebook's pencil turns its row into a field for a new name, with a small button that deletes it.
 /// New Notebook… turns into such a field, empty; once named, the field flies up to the notebook's place in the list
-/// and New Notebook… shows again under it (the owner's request of 2026-10-02).
+/// and New Notebook… shows again under it (the owner's request, 2026-10-02).
 private struct PlacesMenu: View {
     let model: GalleryModel
     /// At least as wide as the button it drops from.
@@ -1032,7 +1032,7 @@ private struct PlacesMenu: View {
     }
 
     /// A place to show, with no check: the chosen one's icon lights up. A notebook's pencil sits at the right end of
-    /// its row, inside the row's highlight (the owner's choice of 2026-10-01), and the trash's button in the same place.
+    /// its row, inside the row's highlight (the owner's choice, 2026-10-01), and the trash's button in the same place.
     private func place(_ source: GalleryModel.Source) -> some View {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
         let accessory = notebook != nil || source == .trash
@@ -1089,7 +1089,7 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// Restore All and Empty Trash, under the trash's row (the owner's request of 2026-10-14: they stood in the
+    /// Restore All and Empty Trash, under the trash's row (the owner's request, 2026-10-14: they stood in the
     /// strip). Each asks first, on the card over the gallery, wherever the gallery is. In Russian Restore is Finder's
     /// "Вернуть": "Восстановить" made the pair wider than the menu.
     private var trashActions: some View {
@@ -1121,7 +1121,7 @@ private struct PlacesMenu: View {
             }
         }
         // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
-        // neither grows nor moves left as they come (the owner's report of 2026-10-12).
+        // neither grows nor moves left as they come (the owner's report, 2026-10-12).
         .frame(width: notebook == renaming || notebook == iconsOf ? rowWidth : nil)
     }
 
@@ -1178,7 +1178,8 @@ private struct PlacesMenu: View {
         .accessibilityLabel(Text("Notebook icon"))
     }
 
-    /// New Notebook… as a field: Return makes the notebook, Esc or an empty name turns the field back into the button.
+    /// New Notebook… as a field: Return makes the notebook; Esc or an empty name turns the field back into the
+    /// button.
     private var newRow: some View {
         nameField(text: $newName, systemImage: "folder.badge.plus", isSelected: false, identifier: "newNotebookField") {
             let trimmed = newName.trimmingCharacters(in: .whitespaces)
@@ -1247,7 +1248,7 @@ private struct PlacesMenu: View {
     }
 
     /// The field is the notebook's row again at once, and the icons fold away under it: the field no longer waits for
-    /// them (the owner's request of 2026-10-13).
+    /// them (the owner's request, 2026-10-13).
     private func endRename() {
         renaming = nil
         withAnimation(Look.Motion.unfold) { iconsOf = nil }

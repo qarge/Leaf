@@ -114,7 +114,7 @@ final class GalleryModel {
     /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
     var selection: URL?
     /// Whether the selection shows its outline: only once it was chosen with the arrows. The note merely opened last
-    /// has none (the owner's request of 2026-10-06), and a right-click outlines its note only while its menu is open
+    /// has none (the owner's request, 2026-10-06), and a right-click outlines its note only while its menu is open
     /// (`GalleryView.outline`).
     var isSelectionShown = false
     var sortOrder =

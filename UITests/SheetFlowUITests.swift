@@ -825,7 +825,7 @@ final class SheetFlowUITests: XCTestCase {
         // A new note and back with the sheet's own shortcuts, so the sheet never hides on the way.
         func leaveAndComeBack() {
             app.typeKey("n", modifierFlags: .command)
-            XCTAssertTrue(waitUntil { !tiles.firstMatch.exists }, "a new note takes the gallery's place")
+            XCTAssertTrue(tiles.firstMatch.waitForNonExistence(timeout: 5), "a new note takes the gallery's place")
             app.typeKey("o", modifierFlags: .command)
             XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "the gallery comes back")
         }

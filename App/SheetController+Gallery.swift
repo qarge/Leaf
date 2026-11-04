@@ -183,7 +183,10 @@ extension SheetController {
     /// opened reads that folder instead, from the place the gallery holds now.
     func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
         guard let store else { return }
-        let wanted = source ?? gallery.source
+        var wanted = source ?? gallery.source
+        // A notebook of another notes folder (a place worked out before a folder switch) is never read through this
+        // store: its notes would be offered for deleting into this folder's trash. All Notes is read instead.
+        if case .notebook(let notebook) = wanted, !Backups.isInside(notebook, store.folder) { wanted = .notes }
         if source != nil { sourceSwitches += 1 }
         let ticket = sourceSwitches
         let summaries: [NoteSummary] =

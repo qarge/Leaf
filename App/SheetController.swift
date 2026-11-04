@@ -186,8 +186,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     var galleryReloading = false
     var galleryReloadAgain = false
     var sourceSwitches = 0
-    /// Counts the gallery's openings that wait for a place's notes: one that a later opening overtook leaves the
-    /// showing to it.
+    /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet
+    /// elsewhere meanwhile (hiding it, another screen): the opening shows the gallery only if nothing came after it.
     var galleryOpenings = 0
 
     override init() {
@@ -427,8 +427,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         // Another place comes in only with its notes, in one step, so it never stands empty or under the last
         // place's notes while they are read.
         await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
-        // An opening that a later opening overtook leaves the showing to it, with its own place and notes; a place
-        // switch that is not an opening (a notebook deleted, renamed) never stops one from showing.
+        // An opening that a later opening overtook leaves the showing to it, with its own place and notes; one the
+        // person moved on from (Esc, a note, Settings) shows nothing. A place switch that is not an opening (a notebook
+        // deleted, renamed) never stops one from showing.
         if !showAtOnce, opening == galleryOpenings { present(.gallery) }
     }
 
@@ -553,6 +554,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     }
 
     func present(_ newMode: Mode) {
+        if newMode != .gallery { galleryOpenings += 1 }  // an opening of the gallery still reading gives way
         let interval = signposter.beginInterval("ShowSheet")
         let opening = !sheetShown
         if mode != newMode {
@@ -750,6 +752,7 @@ final class SheetController: NSObject, NSWindowDelegate {
     /// Hides at once; saving and renaming continue in the background.
     func hide() {
         guard sheetShown else { return }
+        galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
         closeFind(returningFocus: false)
         closeOutline()
         closeMoreMenu()

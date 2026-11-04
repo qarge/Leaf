@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- An encrypted note no longer opens behind the hidden sheet. When the sheet hid while Touch ID or the password was still being tried, the note opened anyway and stayed open until the sheet was shown again; it now stays locked, and no stale “Wrong password.” waits for the next showing.
 - A note is no longer moved into another notes folder's trash. After the notes folder was changed in Settings while the gallery showed a notebook, the gallery could show that notebook of the old folder again, and deleting a note there moved it into the new folder's trash, which empties itself. The gallery now opens on All Notes of the new folder, and the store moves only notes of its own folder or archive.
 - A note encrypted on another Mac is no longer written back in plain text by Leaf here: when the plain version you were typing in meets the sealed one, the sealed file stays as it is, your text waits in the recovery journal and comes back next to the note as a copy at the next launch.
 - Text a save could not write is kept for the next launch in two more cases: when the note it belongs to was emptied and deleted, and when a launch could not recover it and could not set it aside either (the note's next save wrote over it).

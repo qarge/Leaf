@@ -49,19 +49,24 @@ extension SheetController {
         var password = typed
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
         guard let password else { return }  // cancelled
+        if Preferences.testingUnlockDelay > 0 { try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay)) }
         guard let key = try? await Self.key(opening: locked.body, password: password) else {
-            lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword
+            // A try that outlived the sheet leaves no problem waiting for its next showing.
+            if sheetShown { lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword }
             return
         }
-        // An edit from another Mac may have come meanwhile: it is the newest version that opens.
-        guard self.store === store, let current = note, current.id == locked.id, current.isLocked else { return }
+        // The sheet hid while the password was asked for or tried: the note stays locked, as a note locks when the sheet
+        // hides (ADR-0018). An edit from another Mac may have come meanwhile: it is the newest version that opens.
+        guard sheetShown, self.store === store, let current = note, current.id == locked.id, current.isLocked else {
+            return
+        }
         do {
             let unlocked = try await store.unlock(current, with: key)
-            guard note?.id == unlocked.id, note?.isLocked == true else { return }
+            guard sheetShown, note?.id == unlocked.id, note?.isLocked == true else { return }
             if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {
-            lockModel.problem = .wrongPassword  // the newer version is under another password
+            if sheetShown { lockModel.problem = .wrongPassword }  // the newer version is under another password
         }
     }
 

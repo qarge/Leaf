@@ -76,7 +76,7 @@ struct FindBarView: View {
                 .accessibilityIdentifier("replaceToggleButton")
                 SoftIconButton(
                     systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false,
-                    action: model.onClose
+                    action: model.onDismiss
                 )
                 .accessibilityIdentifier("findCloseButton")
             }
@@ -106,7 +106,7 @@ struct FindBarView: View {
         .onChange(of: model.query) { model.onQuery(model.query) }
         .onAppear { DispatchQueue.main.async { focus = .query } }  // once the field is there (CV-11.6)
         .onChange(of: model.focusRequest) { focus = .query }
-        .onExitCommand(perform: model.onClose)
+        .onExitCommand(perform: model.onDismiss)
     }
 
     private var counter: String {

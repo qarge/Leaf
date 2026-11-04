@@ -25,7 +25,7 @@ final class FindModel {
     @ObservationIgnored var onToggleReplace: () -> Void = {}
     @ObservationIgnored var onReplace: () -> Void = {}
     @ObservationIgnored var onReplaceAll: () -> Void = {}
-    @ObservationIgnored var onClose: () -> Void = {}
+    @ObservationIgnored var onDismiss: () -> Void = {}
 
     /// Shows where the find is: the match at the caret and how many there are.
     func showProgress(_ progress: (current: Int, total: Int)) {

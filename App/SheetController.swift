@@ -316,7 +316,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             find.showProgress(editor.findProgress)
         }
         find.onStep = { [weak self] step in self?.stepFind(step) }
-        find.onClose = { [weak self] in self?.closeFind() }
+        find.onDismiss = { [weak self] in self?.closeFind() }
         editor.openLink = { [weak self] action in self?.follow(action) }
         editor.storeImage = { [weak self] data, name, fileExtension in
             self?.storeImage(data, preferredName: name, fileExtension: fileExtension)

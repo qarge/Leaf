@@ -10,7 +10,7 @@ import os
 
 /// The floating sheet: one note in the live Markdown editor, the gallery of all notes, search or Settings, all in the
 /// same window.
-final class SheetController: NSObject, NSWindowDelegate {
+final class SheetController: NSObject {
     enum Mode {
         case editor
         case gallery
@@ -717,9 +717,12 @@ final class SheetController: NSObject, NSWindowDelegate {
             await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
         }
     }
+}
 
-    // MARK: NSWindowDelegate
+// MARK: NSWindowDelegate
 
+extension SheetController: NSWindowDelegate {
+    /// The sheet's close hides it; it is never closed.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         hide()
         return false

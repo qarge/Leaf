@@ -92,12 +92,15 @@ struct GalleryView: View {
     /// How far a new place's notes rise into view, in points.
     private static let placeRise: CGFloat = 10
 
-    /// A place switch (DS-2.15): the last place's notes fade out, ease in, and only then the new place's rise into
-    /// view with a fade, snappy, so the two never show through each other.
+    /// How long the last place fades alone before the new one comes in, in seconds: a third of its fade, so the two
+    /// overlap briefly.
+    private static let placeHandOver: TimeInterval = 0.05
+    /// A place switch, a hand-over (DS-2.15): the last place's notes start fading out at once, ease out, and while they
+    /// fade the new place's rise into view with a fade, snappy. 0.27 s in all, and never an empty frame between them.
     private static let placeSwitch = AnyTransition.asymmetric(
         insertion: .opacity.combined(with: .offset(y: placeRise))
-            .animation(.snappy(duration: Look.Motion.slow).delay(Look.Motion.quick)),
-        removal: .opacity.animation(.easeIn(duration: Look.Motion.quick)))
+            .animation(.snappy(duration: Look.Motion.standard).delay(placeHandOver)),
+        removal: .opacity.animation(.easeOut(duration: Look.Motion.quick)))
 
     /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
     private static let reorder = Animation.snappy(duration: Look.Motion.slow)
@@ -155,7 +158,7 @@ struct GalleryView: View {
                         .transition(Self.placeSwitch)
                 }
             }
-            .animation(.snappy(duration: Look.Motion.slow), value: model.source)
+            .animation(.snappy(duration: Look.Motion.standard), value: model.source)
             // Each card is modal for VoiceOver too: it reaches only the card, as the keyboard does.
             if let choice = model.stackChoice {
                 StackCard(model: model, choice: choice).accessibilityAddTraits(.isModal).zIndex(3)

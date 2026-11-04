@@ -79,17 +79,14 @@ struct LockedNoteView: View {
                 Text("Hint: \(hint)").font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
             switch model.problem {
-            case .wrongPassword?: problem(Text("Wrong password."))
-            case .keptDoesNotOpen?: problem(Text("The password kept for Touch ID does not open this note."))
+            case .wrongPassword?: MessageLine(kind: .error, text: Text("Wrong password."))
+            case .keptDoesNotOpen?:
+                MessageLine(kind: .error, text: Text("The password kept for Touch ID does not open this note."))
             case .mismatch?, nil: EmptyView()
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-    }
-
-    private func problem(_ text: Text) -> some View {
-        text.font(.leafCallout).foregroundStyle(.red).multilineTextAlignment(.center)
     }
 
     /// Return with an empty field asks Touch ID, so the lock opens from the keyboard alone.
@@ -161,7 +158,7 @@ struct EncryptCard: View {
             Text("The title and the pictures stay unencrypted.")
                 .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             if model.problem == .mismatch {
-                Text("The passwords don’t match.").font(.leafCallout).foregroundStyle(.red)
+                MessageLine(kind: .error, text: Text("The passwords don’t match."))
             }
             HStack(spacing: 10) {
                 SoftTextButton(title: "Cancel") { model.onCancelEncrypting() }

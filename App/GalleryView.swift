@@ -557,7 +557,8 @@ struct GalleryView: View {
                 colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
         return GalleryItem(
-            url: note.url, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
+            url: note.url, model: model, actions: actions,
+            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
             isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
             value: spokenValue(of: note), onMenu: onMenu, content: tile)
     }
@@ -592,7 +593,8 @@ struct GalleryView: View {
         let actions = actions(for: stack)
         let onMenu = { (windowPoint: CGPoint) in openItemMenu(at: windowPoint, for: stack.id, actions: actions) }
         return GalleryItem(
-            url: stack.id, model: model, actions: actions, cornerRadius: model.layout == .grid ? 16 : 12,
+            url: stack.id, model: model, actions: actions,
+            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
             isSelected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
             value: Text("\(stack.notes.count) notes"), onMenu: onMenu, content: tile)
     }
@@ -818,9 +820,11 @@ private struct NoteTile: View {
         }
         .padding(14)
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
+        .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.large))
         .overlay {
-            if let outline { RoundedRectangle(cornerRadius: 16).strokeBorder(outline, lineWidth: 2.5) }
+            if let outline {
+                RoundedRectangle(cornerRadius: Look.Radius.large).strokeBorder(outline, lineWidth: Look.Stroke.ring)
+            }
         }
     }
 }
@@ -856,9 +860,11 @@ private struct NoteRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 12))
+        .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
         .overlay {
-            if let outline { RoundedRectangle(cornerRadius: 12).strokeBorder(outline, lineWidth: 2.5) }
+            if let outline {
+                RoundedRectangle(cornerRadius: Look.Radius.medium).strokeBorder(outline, lineWidth: Look.Stroke.ring)
+            }
         }
     }
 }

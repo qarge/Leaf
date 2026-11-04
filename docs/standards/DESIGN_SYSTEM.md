@@ -253,13 +253,13 @@ selected tile's outline, the focus ring, the chosen gradient swatch, which had 2
 | Duration | Seconds | For |
 |---|---|---|
 | `quick` | 0.15 | hover, press, a fade out, a small change |
-| `standard` | 0.22 | menus, unfolding, the sheet sliding in and out, a switch |
-| `slow` | 0.35 | the place switch, the sort and the filter, the new notebook's flight, Welcome's steps |
+| `standard` | 0.22 | menus, unfolding, the sheet sliding in and out, a switch, a new place's notes coming in |
+| `slow` | 0.35 | the sort and the filter, the new notebook's flight, Welcome's steps |
 
 | Curve | For |
 |---|---|
-| ease out | something appearing |
-| ease in | something leaving |
+| ease out | something appearing, and something fading out: it fades from its first frame |
+| ease in | something moving away: the sheet sliding out |
 | snappy | something moving or changing size |
 
 No other springs and no ease-in-out: `snappy` is SwiftUI's `.snappy(duration:)` with its own small bounce, and
@@ -272,22 +272,28 @@ in its component from DS-2.14's durations and curves. A view never writes a dura
 `AnyTransition`. Where a row has two curves, the first is for coming in and the second for going; where DS-2.14 gives no
 curve (a change in place), it is ease out **(C)**.
 
+- **A hand-over overlaps.** When one view gives way to another in the same place (one place's notes to the next
+  place's, one Welcome step to the next), the old one starts fading at once and the new one starts coming in while the
+  old is still fading, so the two overlap briefly and there is never an empty frame. A view fading out uses ease out,
+  never ease in, so it fades from its first frame (the owner's choice, 2026-11-04).
+
 | Name | Duration | Curve | What it moves |
 |---|---|---|---|
 | `hover` | `quick` | ease out | a control's lift or highlight under the pointer |
 | `press` | `quick` | ease out | a control pressing in, and back |
 | `blend` (new) **(C)** | `quick` | ease out | a colour or a mark changing in place: the filter's colour, the chosen icon |
 | `menuIn` | `standard` | ease out | a menu: a 4-point drop and a fade |
-| `menuOut` **(C)** | `quick` | ease in | a menu: a fade |
+| `menuOut` **(C)** | `quick` | ease out | a menu: a fade |
 | `menu` | | | a menu's `.transition`: `menuIn` coming, `menuOut` going |
 | `unfold` | `standard` | snappy | rows moving apart for what unfolds under one, which fades in |
 
 - Built in their components from the same durations and curves, with no name of their own: a switch's knob (`standard`,
-  snappy); the place switch (`slow`: the new place rises 10 points with a fade, snappy; the old one fades, ease in); the
-  sort and the filter (`slow`, snappy: notes moving, coming and going); the new notebook's flight (`slow`, snappy);
-  Welcome's step (`slow`: the next one rises 12 points with a fade, ease out; the last one fades, ease in); the sheet's
-  slide (`standard`, through AppKit's ease out and ease in); a `MessageLine` (`quick`, a fade, ease out and ease in)
-  **(C)**.
+  snappy); the place switch (the old place fades out at `quick`, ease out; a third of the way into that fade the new
+  one rises 10 points with a fade at `standard`, snappy, and the strip's name and width move with it; 0.27 s in all);
+  the sort and the filter (`slow`, snappy: notes moving, coming and going); the new notebook's flight (`slow`, snappy);
+  Welcome's step (`slow`: the next one rises 12 points with a fade, ease out, as the last one fades out at `quick`,
+  ease out); the sheet's slide (`standard`, through AppKit's ease out and ease in); a `MessageLine` (`quick`, a fade
+  in and out, ease out) **(C)**.
 
 - Exceptions, constants of their own components: `InkSymbol` (out 0.18 ease in, in 0.26 ease out after 0.04, blur
   2.5; nothing else animates its frame, so the 0.3 ease-in-out around it goes **(C)**), and Welcome's backdrop, which is

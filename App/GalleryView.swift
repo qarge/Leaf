@@ -444,11 +444,12 @@ struct GalleryView: View {
                 if case .deleteNotebook = confirmation {
                     VStack(alignment: .leading, spacing: Look.Space.xxs) {
                         NotebookChoice(
-                            keepsNotes: true, title: "Only the notebook", detail: "Its notes move to All Notes.",
-                            choice: $keepsNotebookNotes)
+                            keeps: true, title: "Only the notebook", detail: "Its notes move to All Notes.",
+                            keepsNotes: $keepsNotebookNotes)
                         NotebookChoice(
-                            keepsNotes: false, title: "The notebook and its notes",
-                            detail: "They go to the trash together, and can be put back.", choice: $keepsNotebookNotes)
+                            keeps: false, title: "The notebook and its notes",
+                            detail: "They go to the trash together, and can be put back.",
+                            keepsNotes: $keepsNotebookNotes)
                     }
                 }
             } actions: {
@@ -759,16 +760,18 @@ struct GalleryView: View {
 
 /// One of the two answers when a notebook is deleted, with a round check: whether its notes stay, in All Notes.
 private struct NotebookChoice: View {
-    let keepsNotes: Bool
+    /// Whether this answer keeps the notes.
+    let keeps: Bool
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
-    @Binding var choice: Bool
+    /// The card's choice: whether the notes stay.
+    @Binding var keepsNotes: Bool
 
     var body: some View {
-        RoundCheck(title: Text(title), detail: Text(detail), state: choice == keepsNotes ? .all : .none) {
-            choice = keepsNotes
+        RoundCheck(title: Text(title), detail: Text(detail), state: keepsNotes == keeps ? .all : .none) {
+            keepsNotes = keeps
         }
-        .accessibilityIdentifier(keepsNotes ? "keepNotesChoice" : "trashNotesChoice")
+        .accessibilityIdentifier(keeps ? "keepNotesChoice" : "trashNotesChoice")
     }
 }
 
@@ -1036,12 +1039,6 @@ private struct PlacesMenu: View {
     private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
 
     private var isEditing: Bool { renaming != nil || isNamingNew }
-    /// Between a name field's icon and the field, in points.
-    private static let fieldGap = Look.Space.s
-    /// A name field at its narrowest, in points: what the narrowest menu leaves it.
-    private static let nameFieldMinWidth: CGFloat = 100
-    /// The most icons in a row of the notebook icon grid: seven, so its 28 icons make four even rows.
-    private static let iconColumns = 7
     private static let flying: AnyHashable = "new"
     /// How long what unfolds waits for the rows under it to slide away, in seconds.
     private static let unfoldWait: TimeInterval = 0.08
@@ -1056,16 +1053,51 @@ private struct PlacesMenu: View {
 
     var body: some View {
         MenuPanel(minWidth: isEditing ? max(minWidth, width) : minWidth) {
-            place(.notes)
+            placeRow(.notes)
             ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
-                notebookRow(notebook)
-                    .matchedGeometryEffect(id: notebook == made ? Self.flying : AnyHashable(notebook), in: rows)
-                    .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
-                    .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
+                // A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name
+                // as it was; the red bin asks whether to delete the notebook. The icons under the field change the
+                // notebook's icon at once.
+                VStack(alignment: .leading, spacing: Look.Space.xs) {
+                    if notebook == renaming {
+                        HStack(spacing: Look.Space.s) {
+                            NameField(
+                                text: $name, systemImage: model.systemImage(for: .notebook(notebook)),
+                                isSelected: model.source == .notebook(notebook), identifier: "notebookRenameField",
+                                isFocused: $isNaming, onSubmit: { rename(notebook) },
+                                onCancel: {
+                                    endRename()
+                                    onDone()
+                                })
+                            // The pencil's size; red, since it deletes.
+                            SoftIconButton(
+                                systemImage: "trash", label: "Delete Notebook", size: Look.IconButtonSize.small,
+                                isBordered: false, role: .destructive
+                            ) {
+                                onDelete(notebook)
+                            }
+                            .accessibilityIdentifier("deleteNotebookButton")
+                            .padding(.trailing, Look.Space.xs)  // where the pencil was, centre on centre
+                        }
+                    } else {
+                        placeRow(.notebook(notebook))
+                    }
+                    if notebook == iconsOf {
+                        // At their place throughout, faded or not, they showed through the moving rows.
+                        NotebookIconGrid(model: model, notebook: notebook, rowWidth: rowWidth)
+                            .transition(Self.unfolding)
+                    }
+                }
+                // As wide as the rows were before the rename began: the field and the icons never widen the menu, so
+                // it neither grows nor moves left as they come (the owner's report, 2026-10-12).
+                .frame(width: notebook == renaming || notebook == iconsOf ? rowWidth : nil)
+                .matchedGeometryEffect(id: notebook == made ? Self.flying : AnyHashable(notebook), in: rows)
+                .zIndex(notebook == made ? 1 : 0)  // over the rows it passes
+                .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
-            if isArchiveEnabled { place(.archive) }
+            if isArchiveEnabled { placeRow(.archive) }
             VStack(spacing: Look.Space.xs) {
-                place(.trash)
+                placeRow(.trash)
                 if showsTrashActions { trashActions.transition(Self.unfolding) }
             }
             // In the same stack as the rows, so the line is as wide as the widest of them.
@@ -1098,59 +1130,31 @@ private struct PlacesMenu: View {
         }
     }
 
-    /// A place to show, with no check: the chosen one's icon lights up. A notebook's pencil sits at the right end of
-    /// its row, inside the row's highlight (the owner's choice, 2026-10-01), and the trash's button in the same place.
-    private func place(_ source: GalleryModel.Source) -> some View {
+    /// A place's row, lit, flying or with its actions unfolded as the menu's state says.
+    private func placeRow(_ source: GalleryModel.Source) -> PlaceRow {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
-        let accessory = notebook != nil || source == .trash
-        return MenuRow(
-            title: source.name, systemImage: model.systemImage(for: source), isSelected: source == model.source,
-            accessory: .room(accessory ? 14 : 0), isLit: accessory && accessoryHovered == source
-        ) {
-            dismiss()
-            model.onSourceChange(source)
-        }
-        .background {
-            // In flight it is a raised tile over the rows it passes, and settles into the menu as it lands.
-            if notebook != nil, notebook == made {
-                RaisedFill(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isLifted: true)
-            }
-        }
-        .overlay(alignment: .trailing) {
-            if let notebook {
-                SoftIconButton(
-                    systemImage: "square.and.pencil", label: "Edit Notebook", size: Look.IconButtonSize.small,
-                    isBordered: false
-                ) {
-                    name = notebook.lastPathComponent
-                    isNamingNew = false
-                    // The field takes the row's place at once, exactly as tall (see `nameField`); only the icons
-                    // unfold under it. Faded into each other, the row and the field left a blank for a moment.
-                    renaming = notebook
-                    if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
-                    accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
-                    DispatchQueue.main.async {  // once the field is there
-                        isNaming = true
-                        withAnimation(Look.Motion.unfold) { iconsOf = notebook }
-                    }
-                }
-                .padding(.trailing, Look.Space.xs)
-                .onHover { accessoryHovered = $0 ? source : nil }
-                .accessibilityIdentifier("renameNotebookButton")
-            } else if source == .trash {
-                // Pressed in while Restore and Empty show under the row. Named for what it unfolds, with whether they
-                // show as its value (DS-3.26).
-                SoftIconButton(
-                    systemImage: "ellipsis", label: "Trash Actions", size: Look.IconButtonSize.small, isBordered: false,
-                    staysPressed: showsTrashActions
-                ) {
-                    withAnimation(Look.Motion.unfold) { showsTrashActions.toggle() }
-                }
-                .accessibilityValue(Text(showsTrashActions ? "Expanded" : "Collapsed"))
-                .padding(.trailing, Look.Space.xs)
-                .onHover { accessoryHovered = $0 ? source : nil }
-                .accessibilityIdentifier("trashActionsButton")
-            }
+        return PlaceRow(
+            model: model, source: source, isLit: accessoryHovered == source,
+            isFlying: notebook != nil && notebook == made, showsTrashActions: showsTrashActions,
+            onChoose: {
+                dismiss()
+                model.onSourceChange(source)
+            },
+            onHoverButton: { accessoryHovered = $0 ? source : nil }, onEdit: startRename,
+            onToggleTrashActions: { withAnimation(Look.Motion.unfold) { showsTrashActions.toggle() } })
+    }
+
+    /// A notebook's pencil: the field takes the row's place at once, exactly as tall (see `NameField`); only the icons
+    /// unfold under it. Faded into each other, the row and the field left a blank for a moment.
+    private func startRename(_ notebook: URL) {
+        name = notebook.lastPathComponent
+        isNamingNew = false
+        renaming = notebook
+        if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
+        accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
+        DispatchQueue.main.async {  // once the field is there
+            isNaming = true
+            withAnimation(Look.Motion.unfold) { iconsOf = notebook }
         }
     }
 
@@ -1175,144 +1179,44 @@ private struct PlacesMenu: View {
         .padding(.bottom, Look.Space.xs)
     }
 
-    /// A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name as it was;
-    /// the red bin asks whether to delete the notebook. The icons under the field change the notebook's icon at once.
-    private func notebookRow(_ notebook: URL) -> some View {
-        VStack(alignment: .leading, spacing: Look.Space.xs) {
-            if notebook == renaming { nameRow(notebook) } else { place(.notebook(notebook)) }
-            if notebook == iconsOf {
-                // At their place throughout, faded or not, they showed through the moving rows.
-                iconGrid(notebook).transition(Self.unfolding)
-            }
-        }
-        // As wide as the rows were before the rename began: the field and the icons never widen the menu, so it
-        // neither grows nor moves left as they come (the owner's report, 2026-10-12).
-        .frame(width: notebook == renaming || notebook == iconsOf ? rowWidth : nil)
-    }
-
     /// The rows' width inside the menu's padding, as measured before a rename began; nil until measured.
     private var rowWidth: CGFloat? { width > 2 * Look.Inset.menu ? width - 2 * Look.Inset.menu : nil }
-
-    private func nameRow(_ notebook: URL) -> some View {
-        HStack(spacing: Look.Space.s) {
-            nameField(
-                text: $name, systemImage: model.systemImage(for: .notebook(notebook)),
-                isSelected: model.source == .notebook(notebook), identifier: "notebookRenameField"
-            ) {
-                rename(notebook)
-            } cancel: {
-                endRename()
-                onDone()
-            }
-            // The pencil's size; red, since it deletes.
-            SoftIconButton(
-                systemImage: "trash", label: "Delete Notebook", size: Look.IconButtonSize.small, isBordered: false,
-                role: .destructive
-            ) {
-                onDelete(notebook)
-            }
-            .accessibilityIdentifier("deleteNotebookButton")
-            .padding(.trailing, Look.Space.xs)  // where the pencil was, centre on centre
-        }
-    }
-
-    /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one. They spread
-    /// over the row's whole width from its left edge, seven to a row (four even rows) or fewer where the menu is
-    /// narrower.
-    private func iconGrid(_ notebook: URL) -> some View {
-        let current = model.systemImage(for: .notebook(notebook))
-        let button = Look.IconButtonSize.medium
-        let room = rowWidth ?? Look.menuMinWidth
-        let columns = min(Self.iconColumns, max(1, Int((room + Look.Space.xxs) / (button + Look.Space.xxs))))
-        return LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(minimum: button), spacing: Look.Space.xxs), count: columns),
-            spacing: Look.Space.xs
-        ) {
-            ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
-                // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
-                // selected for VoiceOver.
-                SoftIconButton(
-                    systemImage: choice.symbol, label: choice.label, size: Look.IconButtonSize.medium,
-                    isBordered: false, tint: choice.symbol == current ? Look.accent : Look.muted,
-                    staysPressed: choice.symbol == current
-                ) {
-                    model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
-                }
-                .accessibilityIdentifier("notebookIconButton")
-            }
-        }
-        .padding(.bottom, Look.Space.xs)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Notebook icon"))
-    }
 
     /// New Notebook… as a field: Return makes the notebook; Esc or an empty name turns the field back into the
     /// button.
     private var newRow: some View {
-        nameField(text: $newName, systemImage: "folder.badge.plus", isSelected: false, identifier: "newNotebookField") {
-            let trimmed = newName.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { return endNewNotebook() }
-            guard listedBefore == nil else { return }  // already being made
-            listedBefore = Set(model.notebooks)
-            // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
-            model.createNotebook(named: trimmed) { notebook in
-                // Only while the field still waits for this notebook.
-                if listedBefore != nil {
-                    withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
-                        listedBefore = nil
-                        isNamingNew = false
-                        made = notebook
-                    } completion: {
-                        withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
-                    }
-                }
-                onDone()
-            }
-        } cancel: {
-            endNewNotebook()
-        }
+        NameField(
+            text: $newName, systemImage: "folder.badge.plus", isSelected: false, identifier: "newNotebookField",
+            isFocused: $isNaming, onSubmit: makeNotebook, onCancel: endNewNotebook
+        )
         .padding(.trailing, Look.Space.l)
+    }
+
+    /// Makes the notebook named in the field; an empty name turns the field back into the button.
+    private func makeNotebook() {
+        let trimmed = newName.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return endNewNotebook() }
+        guard listedBefore == nil else { return }  // already being made
+        listedBefore = Set(model.notebooks)
+        // The list's own spelling of the new notebook; none when the name was taken (the field just fades).
+        model.createNotebook(named: trimmed) { notebook in
+            // Only while the field still waits for this notebook.
+            if listedBefore != nil {
+                withAnimation(.snappy(duration: Look.Motion.slow)) {  // the flight (DS-2.15)
+                    listedBefore = nil
+                    isNamingNew = false
+                    made = notebook
+                } completion: {
+                    withAnimation(.easeOut(duration: Look.Motion.standard)) { made = nil }
+                }
+            }
+            onDone()
+        }
     }
 
     private func endNewNotebook() {
         withAnimation(Self.fade) { isNamingNew = false }
         onDone()
-    }
-
-    /// The row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
-    /// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
-    private func nameField(
-        text: Binding<String>, systemImage: String, isSelected: Bool, identifier: String,
-        submit: @escaping () -> Void, cancel: @escaping () -> Void
-    ) -> some View {
-        ZStack(alignment: .leading) {
-            // A space, so the unseen title is a line tall.
-            MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: isSelected, accessory: .room(0)) {
-            }
-            .hidden()
-            .accessibilityHidden(true)
-            HStack(spacing: Self.fieldGap) {
-                InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
-                    .font(.leafIcon)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
-                    .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
-                    .accessibilityHidden(true)
-                // The field's room, laid over below: 100 points at least, which the narrowest menu has.
-                Color.clear.frame(minWidth: Self.nameFieldMinWidth, maxHeight: 0)
-            }
-            .padding(.leading, Look.Inset.menuRow.leading)
-        }
-        .overlay(alignment: .leading) {
-            // As tall as the unseen row under it, so the menu never moves as the field comes and goes.
-            SoftField(title: "Notebook name", kind: .inRow) {
-                TextField("Notebook name", text: text)
-                    .focused($isNaming)
-                    .onSubmit(submit)
-                    .onExitCommand(perform: cancel)
-                    .accessibilityIdentifier(identifier)
-            }
-            .padding(.leading, Look.Inset.menuRow.leading + Look.rowIcon.width + Self.fieldGap)
-        }
     }
 
     /// The field is the notebook's row again at once, and the icons fold away under it: the field no longer waits for
@@ -1346,6 +1250,153 @@ private func highlighted(_ text: String, _ query: String) -> AttributedString {
         }
     }
     return attributed
+}
+
+/// A place in the places menu, with no check: the chosen one's icon lights up (DS-3.4). A notebook's pencil sits at
+/// the right end of its row, inside the row's highlight (the owner's choice, 2026-10-01), and the trash's button in
+/// the same place.
+private struct PlaceRow: View {
+    let model: GalleryModel
+    let source: GalleryModel.Source
+    /// The pointer is on the row's button: the row stays lit around it.
+    let isLit: Bool
+    /// The new notebook in flight: a raised tile over the rows it passes, settling into the menu as it lands.
+    let isFlying: Bool
+    /// Restore and Empty show under the trash's row: its button stays pressed in.
+    let showsTrashActions: Bool
+    let onChoose: () -> Void
+    /// The pointer came onto the row's button (true) or left it.
+    let onHoverButton: (Bool) -> Void
+    /// A notebook's pencil was pressed.
+    let onEdit: (URL) -> Void
+    let onToggleTrashActions: () -> Void
+
+    /// The room the row keeps at its end for its button, in points.
+    private static let buttonRoom: CGFloat = 14
+
+    private var notebook: URL? { if case .notebook(let url) = source { url } else { nil } }
+    private var hasButton: Bool { notebook != nil || source == .trash }
+
+    var body: some View {
+        MenuRow(
+            title: source.name, systemImage: model.systemImage(for: source), isSelected: source == model.source,
+            accessory: .room(hasButton ? Self.buttonRoom : 0), isLit: hasButton && isLit, action: onChoose
+        )
+        .background {
+            if isFlying { RaisedFill(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isLifted: true) }
+        }
+        .overlay(alignment: .trailing) {
+            if let notebook {
+                SoftIconButton(
+                    systemImage: "square.and.pencil", label: "Edit Notebook", size: Look.IconButtonSize.small,
+                    isBordered: false
+                ) {
+                    onEdit(notebook)
+                }
+                .padding(.trailing, Look.Space.xs)
+                .onHover(perform: onHoverButton)
+                .accessibilityIdentifier("renameNotebookButton")
+            } else if source == .trash {
+                // Pressed in while Restore and Empty show under the row. Named for what it unfolds, with whether they
+                // show as its value (DS-3.26).
+                SoftIconButton(
+                    systemImage: "ellipsis", label: "Trash Actions", size: Look.IconButtonSize.small, isBordered: false,
+                    staysPressed: showsTrashActions, action: onToggleTrashActions
+                )
+                .accessibilityValue(Text(showsTrashActions ? "Expanded" : "Collapsed"))
+                .padding(.trailing, Look.Space.xs)
+                .onHover(perform: onHoverButton)
+                .accessibilityIdentifier("trashActionsButton")
+            }
+        }
+    }
+}
+
+/// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one. They spread over
+/// the row's whole width from its left edge, seven to a row (four even rows) or fewer where the menu is narrower.
+private struct NotebookIconGrid: View {
+    let model: GalleryModel
+    let notebook: URL
+    /// The menu's rows' width; nil until measured.
+    let rowWidth: CGFloat?
+
+    /// The most icons in a row: seven, so the 28 icons make four even rows.
+    private static let columns = 7
+
+    var body: some View {
+        let current = model.systemImage(for: .notebook(notebook))
+        let button = Look.IconButtonSize.medium
+        let room = rowWidth ?? Look.menuMinWidth
+        let columns = min(Self.columns, max(1, Int((room + Look.Space.xxs) / (button + Look.Space.xxs))))
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(minimum: button), spacing: Look.Space.xxs), count: columns),
+            spacing: Look.Space.xs
+        ) {
+            ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
+                // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
+                // selected for VoiceOver.
+                SoftIconButton(
+                    systemImage: choice.symbol, label: choice.label, size: Look.IconButtonSize.medium,
+                    isBordered: false, tint: choice.symbol == current ? Look.accent : Look.muted,
+                    staysPressed: choice.symbol == current
+                ) {
+                    model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
+                }
+                .accessibilityIdentifier("notebookIconButton")
+            }
+        }
+        .padding(.bottom, Look.Space.xs)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Notebook icon"))
+    }
+}
+
+/// A row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
+/// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
+private struct NameField: View {
+    @Binding var text: String
+    let systemImage: String
+    let isSelected: Bool
+    let identifier: String
+    let isFocused: FocusState<Bool>.Binding
+    let onSubmit: () -> Void
+    let onCancel: () -> Void
+
+    /// Between the icon and the field, in points.
+    private static let gap = Look.Space.s
+    /// The field at its narrowest, in points: what the narrowest menu leaves it.
+    private static let minWidth: CGFloat = 100
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            // A space, so the unseen title is a line tall.
+            MenuRow(title: Text(verbatim: " "), systemImage: systemImage, isSelected: isSelected, accessory: .room(0)) {
+            }
+            .hidden()
+            .accessibilityHidden(true)
+            HStack(spacing: Self.gap) {
+                InkSymbol(systemImage)  // an icon picked under the field is redrawn in ink
+                    .font(.leafIcon)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.muted))
+                    .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
+                    .accessibilityHidden(true)
+                // The field's room, laid over below: 100 points at least, which the narrowest menu has.
+                Color.clear.frame(minWidth: Self.minWidth, maxHeight: 0)
+            }
+            .padding(.leading, Look.Inset.menuRow.leading)
+        }
+        .overlay(alignment: .leading) {
+            // As tall as the unseen row under it, so the menu never moves as the field comes and goes.
+            SoftField(title: "Notebook name", kind: .inRow) {
+                TextField("Notebook name", text: $text)
+                    .focused(isFocused)
+                    .onSubmit(onSubmit)
+                    .onExitCommand(perform: onCancel)
+                    .accessibilityIdentifier(identifier)
+            }
+            .padding(.leading, Look.Inset.menuRow.leading + Look.rowIcon.width + Self.gap)
+        }
+    }
 }
 
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.

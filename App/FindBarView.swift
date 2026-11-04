@@ -70,7 +70,8 @@ struct FindBarView: View {
                     staysPressed: model.isReplacing
                 ) {
                     model.onToggleReplace()
-                    if model.isReplacing { focus = .replacement }
+                    // The field comes with this change: asked at once, it is not there yet (CV-11.6).
+                    if model.isReplacing { DispatchQueue.main.async { focus = .replacement } }
                 }
                 .accessibilityIdentifier("replaceToggleButton")
                 SoftIconButton(
@@ -103,7 +104,7 @@ struct FindBarView: View {
         .shadow(color: Look.Shadow.menu.color, radius: Look.Shadow.menu.radius, y: Look.Shadow.menu.y)
         .pointerStyle(.default)
         .onChange(of: model.query) { model.onQuery(model.query) }
-        .onAppear { focus = .query }
+        .onAppear { DispatchQueue.main.async { focus = .query } }  // once the field is there (CV-11.6)
         .onChange(of: model.focusRequest) { focus = .query }
         .onExitCommand(perform: model.onClose)
     }

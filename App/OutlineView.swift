@@ -4,18 +4,6 @@
 import MarkdownEngine
 import SwiftUI
 
-/// What the sheet knows about the open note's shape: its headings and how long it is.
-@Observable
-final class NoteInfoModel {
-    var stats = TextStats("")
-    var headings: [Heading] = []
-    var isOutlineOpen = false
-    /// Counts jumps to a heading, so the outline button can bounce.
-    var jumps = 0
-
-    @ObservationIgnored var onJump: (Heading) -> Void = { _ in }
-}
-
 /// The outline panel: the note's headings, indented by level, and its length at the bottom. A click jumps.
 struct OutlineView: View {
     let model: NoteInfoModel

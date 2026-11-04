@@ -82,6 +82,8 @@ extension SheetController {
         guard let store else { return }
         do {
             let notebook = try await store.createNotebook(named: name)
+            // Another notes folder opened meanwhile: the note and the notebook belong to the old one.
+            guard self.store === store else { return }
             // A move reads the list again once the note is in; one that stops leaves that to this.
             if let summary, await move(summary, toNotebook: notebook) { return }
             await reloadGallery()

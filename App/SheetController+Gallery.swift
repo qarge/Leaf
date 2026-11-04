@@ -179,11 +179,10 @@ extension SheetController {
 
     /// Reads the notes of the place shown, or of `source`, into the gallery. Another place is switched to only once
     /// its notes are read, so the gallery never shows one place's notes, or its "empty" card, under another's name
-    /// for a moment. A read that ends after the gallery moved on is dropped; false when a later switch to another place
-    /// took over that way, so the caller does not show a gallery the later switch will show.
-    @discardableResult
-    func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async -> Bool {
-        guard let store else { return true }
+    /// for a moment. A read that ends after the gallery moved on is dropped; one that ends after another notes folder
+    /// opened reads that folder instead, from the place the gallery holds now.
+    func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
+        guard let store else { return }
         let wanted = source ?? gallery.source
         if source != nil { sourceSwitches += 1 }
         let ticket = sourceSwitches
@@ -200,17 +199,17 @@ extension SheetController {
                 stacks.append(GalleryModel.Stack(stack: stack, notes: await store.summaries(in: stack.url)))
             }
         }
-        guard self.store === store else { return true }
+        // Another notes folder opened meanwhile: the gallery, reset to its All Notes, must not stay empty.
+        guard self.store === store else { return await reloadGallery() }
         gallery.notebooks = store.notebooks()
         if source != nil {
-            guard ticket == sourceSwitches else { return false }  // a later choice wins
+            guard ticket == sourceSwitches else { return }  // a later choice wins
             gallery.source = wanted
         } else if gallery.source != wanted {
-            return true
+            return
         }
         gallery.stacks = stacks
         gallery.update(summaries, selecting: url)
-        return true
     }
 
     // MARK: Archive

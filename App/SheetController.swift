@@ -186,6 +186,9 @@ final class SheetController: NSObject, NSWindowDelegate {
     var galleryReloading = false
     var galleryReloadAgain = false
     var sourceSwitches = 0
+    /// Counts the gallery's openings that wait for a place's notes: one that a later opening overtook leaves the
+    /// showing to it.
+    var galleryOpenings = 0
 
     override init() {
         panel = SheetPanel(
@@ -406,6 +409,8 @@ final class SheetController: NSObject, NSWindowDelegate {
         let source = keepingPlace ? galleryPlaceOfOpenNote() : .notes
         let showAtOnce = gallery.source == source && !gallery.notes.isEmpty
         sourceSwitches += 1  // and a switch still reading its notes does not land after this
+        galleryOpenings += 1
+        let opening = galleryOpenings
         gallery.isSearching = false
         gallery.query = ""
         var shownSelection: URL?
@@ -421,9 +426,10 @@ final class SheetController: NSObject, NSWindowDelegate {
         let userMoved = showAtOnce && gallery.selection != shownSelection
         // Another place comes in only with its notes, in one step, so it never stands empty or under the last
         // place's notes while they are read.
-        let isLanded = await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
-        // An opening that a later one overtook leaves the showing to it, with its own place and notes.
-        if !showAtOnce, isLanded { present(.gallery) }
+        await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
+        // An opening that a later opening overtook leaves the showing to it, with its own place and notes; a place
+        // switch that is not an opening (a notebook deleted, renamed) never stops one from showing.
+        if !showAtOnce, opening == galleryOpenings { present(.gallery) }
     }
 
     /// Where the gallery opens: the notebook or the archive it showed, if the open note lives there (so Back from a

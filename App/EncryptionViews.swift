@@ -34,17 +34,6 @@ final class LockModel {
     @ObservationIgnored var onCancelEncrypting: () -> Void = {}
 }
 
-extension View {
-    /// A pressed-in capsule around a plain field, like the gallery's search.
-    fileprivate func fieldSurface() -> some View {
-        textFieldStyle(.plain)
-            .font(.leafBody)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 30)
-            .softInset(in: Capsule())
-    }
-}
-
 /// What the sheet shows in the editor's place while the note is locked: its title, Touch ID and the password.
 struct LockedNoteView: View {
     @Bindable var model: LockModel
@@ -75,12 +64,12 @@ struct LockedNoteView: View {
                 .accessibilityIdentifier("unlockWithTouchIDButton")
             }
             HStack(spacing: 8) {
-                SecureField("Password", text: $model.password)
-                    .fieldSurface()
-                    .focused($focused)
-                    .onSubmit(unlock)
-                    .accessibilityLabel(Text("Password"))
-                    .accessibilityIdentifier("unlockPasswordField")
+                SoftField(title: "Password") {
+                    SecureField("Password", text: $model.password)
+                        .focused($focused)
+                        .onSubmit(unlock)
+                        .accessibilityIdentifier("unlockPasswordField")
+                }
                 SoftTextButton(title: "Unlock", isProminent: !model.canUseKept, action: unlock)
                     .disabled(model.busy || model.password.isEmpty)
                     .accessibilityIdentifier("unlockButton")
@@ -151,23 +140,23 @@ struct EncryptCard: View {
             }
             .font(.leafBody).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             VStack(spacing: 8) {
-                SecureField("Password", text: $model.password)
-                    .fieldSurface()
-                    .focused($focus, equals: .password)
-                    .onSubmit { focus = .verify }
-                    .accessibilityLabel(Text("Password"))
-                    .accessibilityIdentifier("encryptPasswordField")
-                SecureField("Verify", text: $model.verify)
-                    .fieldSurface()
-                    .focused($focus, equals: .verify)
-                    .onSubmit(encrypt)
-                    .accessibilityLabel(Text("Verify the password"))
-                    .accessibilityIdentifier("encryptVerifyField")
-                TextField("Hint (optional)", text: $model.newHint)
-                    .fieldSurface()
-                    .focused($focus, equals: .hint)
-                    .onSubmit(encrypt)
-                    .accessibilityLabel(Text("Password hint"))
+                SoftField(title: "Password") {
+                    SecureField("Password", text: $model.password)
+                        .focused($focus, equals: .password)
+                        .onSubmit { focus = .verify }
+                        .accessibilityIdentifier("encryptPasswordField")
+                }
+                SoftField(title: "Verify the password") {
+                    SecureField("Verify", text: $model.verify)
+                        .focused($focus, equals: .verify)
+                        .onSubmit(encrypt)
+                        .accessibilityIdentifier("encryptVerifyField")
+                }
+                SoftField(title: "Password hint") {
+                    TextField("Hint (optional)", text: $model.newHint)
+                        .focused($focus, equals: .hint)
+                        .onSubmit(encrypt)
+                }
             }
             Text("The title and the pictures stay unencrypted.")
                 .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)

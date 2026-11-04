@@ -103,6 +103,14 @@
   - Each item reviewed (correctness only): two findings, neither taken (see HISTORY.md); `check-design.sh` 1681 → 1461.
   - Checks: 421 package tests, 34 of 34 UI tests, a clean Debug build without warnings, lint, headers, translations.
     Installed. Next: section 2.3, then section 3, the gallery first.
+- Phase 6, fourth session (2026-11-03 to 11-04).
+  - Section 2.3 done (20e1460 to f8bf09d) and section 3.1, the gallery, done (502ae11 to 7366619), one item per
+    commit; LeafCore's day (`TimeInterval.day`) done with it, and a bug a review found fixed (Create and Move).
+  - Reviews: `/code-review` (correctness only) on each item until the review agents hit the 5-hour usage limit; the
+    last ones checked by reading the diff and, for the view pieces, by the gallery's UI tests. `check-design.sh`
+    1461 → 1196.
+  - Checks: 421 package tests, 35 of 35 UI tests (the new mode-switch test among them), a Debug build without warnings, lint, headers, translations.
+    Installed. Next: section 3.2, the note in the sheet.
 
 ## Audit of 2026-10-01
 

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- The gallery is drawn with the shared look of the cleanup: its question cards, Move to Notebook and a trash stack's card are one kind of card over a dimmed gallery (Move to Notebook is wider, its places are menu rows, a stack card's two buttons stand together at the right); its fields are rounded boxes; the filter, a notebook's bin and its icons are round buttons like the others; spacing, corners, motion and the soft buttons' shadows come from one scale. Restore All answers Return; a deletion never does. Switching places now waits for the last place to fade before the next comes in.
 - Restore All and Empty Trash left the gallery's strip: the Trash row of the places menu has a … button, which shows Restore and Empty under it. Both still ask first.
 - The gallery has no Settings button: Settings open from the menu bar (the leaf's menu, or ⌘,). New Note sits at the far right of the strip, Search just left of it. Settings… in the menus has a new icon, a hex nut.
 - A note's colour label and pin stand together: before the title in the top left corner of a tile, and at the left of a row, centred on its height. A tile's date (and a trash stack's) starts at the left like the text above it.
@@ -94,6 +95,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- A menu or a card left open in the gallery no longer comes back over it after another screen was shown, where it could act on notes that had changed meanwhile; the notebook picker now closes with the sheet too.
+- Create and Move lists the new notebook at once even when the note could not be moved.
+- The gallery and its search take the keyboard reliably as they appear.
+- VoiceOver hears the trash's … button as Trash Actions, with whether its actions show, and no longer reads the decorative icons of menu rows and name fields.
 - A note encrypted on another Mac is no longer written back in plain text by Leaf here: when the plain version you were typing in meets the sealed one, the sealed file stays as it is, your text waits in the recovery journal and comes back next to the note as a copy at the next launch.
 - Text a save could not write is kept for the next launch in two more cases: when the note it belongs to was emptied and deleted, and when a launch could not recover it and could not set it aside either (the note's next save wrote over it).
 - A code block's button no longer keeps saying Copied after an edit below the block.

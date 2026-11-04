@@ -46,7 +46,7 @@ struct LockedNoteView: View {
         GeometryReader { proxy in
             ScrollView { lock.frame(minHeight: proxy.size.height) }
         }
-        .onAppear { DispatchQueue.main.async { focused = true } }
+        .onAppear { DispatchQueue.main.async { focused = true } }  // once the field is there (CV-11.6)
         .onChange(of: model.focusRequest) { focused = true }
     }
 
@@ -121,7 +121,7 @@ struct EncryptCard: View {
             }
         }
         .onExitCommand { model.onCancelEncrypting() }
-        .onAppear { DispatchQueue.main.async { focus = .password } }
+        .onAppear { DispatchQueue.main.async { focus = .password } }  // once the field is there (CV-11.6)
     }
 
     private var card: some View {

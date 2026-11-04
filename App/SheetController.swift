@@ -124,6 +124,8 @@ final class SheetController: NSObject {
     /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet
     /// elsewhere meanwhile (hiding it, another screen): the opening shows the gallery only if nothing came after it.
     var galleryOpenings = 0
+    /// A slide out is under way; showing again turns it round.
+    private var slidingOut = false
 
     override init() {
         panel = SheetPanel(
@@ -540,9 +542,6 @@ final class SheetController: NSObject {
     }
 
     // MARK: Sliding from an edge
-
-    /// A slide out is under way; showing again turns it round.
-    private var slidingOut = false
 
     private var pointerScreenArea: NSRect? {
         let pointer = NSEvent.mouseLocation

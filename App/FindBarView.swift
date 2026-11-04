@@ -16,17 +16,15 @@ struct FindBarView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
-                TextField("Find in note", text: $model.query)
-                    .textFieldStyle(.plain)
-                    .font(.leafBody)
-                    .foregroundStyle(model.isBroken ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-                    .focused($focus, equals: .query)
-                    .onSubmit { model.onStep(1) }
-                    .frame(minWidth: 60)
-                    .layoutPriority(-1)  // the field shrinks; the buttons stay
-                    .accessibilityLabel(Text("Find in note"))
-                    .accessibilityIdentifier("findField")
+                SoftField(title: "Find in note", systemImage: "magnifyingglass", kind: .bare) {
+                    TextField("Find in note", text: $model.query)
+                        .foregroundStyle(model.isBroken ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .focused($focus, equals: .query)
+                        .onSubmit { model.onStep(1) }
+                        .accessibilityIdentifier("findField")
+                }
+                .frame(minWidth: 60)
+                .layoutPriority(-1)  // the field shrinks; the buttons stay
                 Button {
                     model.isRegularExpression.toggle()
                     model.onQuery(model.query)
@@ -88,16 +86,14 @@ struct FindBarView: View {
             }
             if model.isReplacing {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.turn.down.right").foregroundStyle(Look.muted).accessibilityHidden(true)
-                    TextField("Replace with", text: $model.replacement)
-                        .textFieldStyle(.plain)
-                        .font(.leafBody)
-                        .frame(minWidth: 60)
-                        .layoutPriority(-1)
-                        .focused($focus, equals: .replacement)
-                        .onSubmit(model.onReplace)
-                        .accessibilityLabel(Text("Replace with"))
-                        .accessibilityIdentifier("replaceField")
+                    SoftField(title: "Replace with", systemImage: "arrow.turn.down.right", kind: .bare) {
+                        TextField("Replace with", text: $model.replacement)
+                            .focused($focus, equals: .replacement)
+                            .onSubmit(model.onReplace)
+                            .accessibilityIdentifier("replaceField")
+                    }
+                    .frame(minWidth: 60)
+                    .layoutPriority(-1)
                     SoftTextButton(title: "Replace", action: model.onReplace)
                         .accessibilityIdentifier("replaceButton")
                     SoftTextButton(title: "All", action: model.onReplaceAll)

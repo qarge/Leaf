@@ -23,6 +23,9 @@ extension SheetController {
             sticky.close()
         }
         self.store = store
+        // The gallery's place and notes belong to the folder left: it opens on All Notes of this one.
+        gallery.source = .notes
+        gallery.update([])
         editor.imageFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()

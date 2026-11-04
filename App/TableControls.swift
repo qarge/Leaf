@@ -11,13 +11,7 @@ import SwiftUI
 /// button at the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other
 /// menus: on a choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click
 /// menu inside a table hold the same commands.
-@MainActor
 final class TableControls {
-    @Observable final class Model {
-        var isOpen = false
-        var toggle: () -> Void = {}
-    }
-
     /// Every command with its name and symbol, in the order of the menus: the order of `TableAction.all`.
     static let commands: [(action: TableAction, title: LocalizedStringResource, symbol: String)] = [
         (.rowAbove, "Add Row Above", "rectangle.tophalf.inset.filled"),
@@ -34,7 +28,7 @@ final class TableControls {
 
     private let editor: MarkdownEditor
     private weak var container: NSView?
-    private let model = Model()
+    private let model = TableControlsModel()
     private lazy var button = ArrowCursorHostingView(rootView: AnyView(TableButton(model: model)))
     private var menu: ArrowCursorHostingView?
     private let events = MenuEvents()
@@ -46,7 +40,7 @@ final class TableControls {
     init(editor: MarkdownEditor, container: NSView) {
         self.editor = editor
         self.container = container
-        model.toggle = { [weak self] in self?.toggle() }
+        model.onToggle = { [weak self] in self?.toggle() }
         buttonAnchor.view = button
         editor.tableButton = button
         editor.textView.tableMenu = Self.menuItem()
@@ -144,12 +138,12 @@ final class TableControls {
 
 /// The table's round button, pressed in while its menu is open.
 private struct TableButton: View {
-    let model: TableControls.Model
+    let model: TableControlsModel
 
     var body: some View {
         SoftIconButton(
             systemImage: "ellipsis", label: "Table", size: Look.IconButtonSize.small, staysPressed: model.isOpen,
-            action: model.toggle
+            action: model.onToggle
         )
         .padding(4)
         .accessibilityIdentifier("tableButton")

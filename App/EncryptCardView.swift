@@ -85,7 +85,7 @@ struct EncryptCardView: View {
             return
         }
         guard model.password == model.verify else {
-            model.problem = .mismatch
+            model.showProblem(.mismatch)
             focus = .verify
             return
         }

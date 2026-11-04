@@ -760,7 +760,7 @@ final class SheetController: NSObject, NSWindowDelegate {
         editor.dismissCompletion()
         closeEncryptCard(returningFocus: false)
         lockModel.password = ""  // a password half typed into the lock goes with it
-        lockModel.problem = nil
+        lockModel.showProblem(nil)
         if !slideOut() { panel.orderOut(nil) }
         // Menus, bubbles and cards close with it: the sheet comes back with its screen, not with what floated on it.
         NotificationCenter.default.post(name: .sheetDidHide, object: nil)

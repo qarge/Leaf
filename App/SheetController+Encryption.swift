@@ -33,7 +33,7 @@ extension SheetController {
     func prepareLock(for note: Note) {
         lockModel.title = note.url.deletingPathExtension().lastPathComponent
         lockModel.hint = note.text[NoteCipher.hintKey]
-        lockModel.problem = nil
+        lockModel.showProblem(nil)
         lockModel.canUseKept = NotesPassword.isKept
         lockModel.touchID = NotesPassword.usesTouchID
     }
@@ -45,12 +45,12 @@ extension SheetController {
         guard let store, let locked = note, locked.isLocked, !lockModel.busy else { return }
         lockModel.busy = true
         defer { lockModel.busy = false }
-        lockModel.problem = nil
+        lockModel.showProblem(nil)
         var password = typed
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
         guard let password else { return }  // cancelled
         guard let key = try? await Self.key(opening: locked.body, password: password) else {
-            lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword
+            lockModel.showProblem(typed == nil ? .keptDoesNotOpen : .wrongPassword)
             return
         }
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
@@ -61,7 +61,7 @@ extension SheetController {
             if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {
-            lockModel.problem = .wrongPassword  // the newer version is under another password
+            lockModel.showProblem(.wrongPassword)  // the newer version is under another password
         }
     }
 
@@ -160,7 +160,7 @@ extension SheetController {
         lockModel.password = ""
         lockModel.verify = ""
         lockModel.newHint = NotesPassword.hint ?? ""
-        lockModel.problem = nil
+        lockModel.showProblem(nil)
         lockModel.keepsPassword = SecureEnclave.isAvailable && !Preferences.isTestingRun
         let card = ArrowCursorHostingView(rootView: AnyView(EncryptCardView(model: lockModel)))
         card.frame = NSRect(

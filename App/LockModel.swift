@@ -19,7 +19,8 @@ final class LockModel {
     var password = ""
     var verify = ""
     var newHint = ""
-    var problem: Problem?
+    /// What went wrong with the last try, shown under the field; nil once it is put right or tried again.
+    private(set) var problem: Problem?
     var busy = false
     /// A password is kept for Touch ID, and whether Touch ID (or the Mac's password) gives it.
     var canUseKept = false
@@ -32,4 +33,9 @@ final class LockModel {
     @ObservationIgnored var onUnlock: (String?) -> Void = { _ in }
     @ObservationIgnored var onEncrypt: (_ password: String, _ hint: String) -> Void = { _, _ in }
     @ObservationIgnored var onCancelEncrypting: () -> Void = {}
+
+    /// Shows what went wrong, or (nil) clears it.
+    func showProblem(_ problem: Problem?) {
+        self.problem = problem
+    }
 }

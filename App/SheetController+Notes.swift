@@ -23,6 +23,14 @@ extension SheetController {
             sticky.close()
         }
         self.store = store
+        // The gallery's place, notes, notebooks and cards belong to the folder left: it opens on All Notes of this one,
+        // and no notebook of the old folder is offered to go back to.
+        gallery.source = .notes
+        gallery.update([])
+        gallery.notebooks = store.notebooks()
+        gallery.confirmation = nil
+        gallery.stackChoice = nil
+        gallery.notebookPicker = nil
         editor.imageFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
@@ -44,6 +52,8 @@ extension SheetController {
             display(last)
             await restoreStickies()
             spotlight.refresh(from: store)
+            // A gallery in view, emptied above, shows this folder's notes.
+            if mode == .gallery { await reloadGallery() }
             let links = pendingLinks
             pendingLinks = []
             for link in links { await link() }

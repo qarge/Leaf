@@ -404,7 +404,6 @@ final class SheetController: NSObject, NSWindowDelegate {
         // flashes empty or shows the archive's notes under "Notes".
         let source = keepingPlace ? galleryPlaceOfOpenNote() : .notes
         let showAtOnce = gallery.source == source && !gallery.notes.isEmpty
-        gallery.source = source
         sourceSwitches += 1  // and a switch still reading its notes does not land after this
         gallery.isSearching = false
         gallery.query = ""
@@ -419,7 +418,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         // A note chosen with the arrows while the list caught up stays chosen (review RV-10); otherwise the
         // selection follows the open note, which the rename may have given a new file name.
         let userMoved = showAtOnce && gallery.selection != shownSelection
-        await reloadGallery(selecting: userMoved ? nil : note?.url)
+        // Another place comes in only with its notes, in one step, so it never stands empty or under the last
+        // place's notes while they are read.
+        await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
         if !showAtOnce { present(.gallery) }
     }
 

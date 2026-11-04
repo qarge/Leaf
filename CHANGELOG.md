@@ -95,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- A note is no longer moved into another notes folder's trash. After the notes folder was changed in Settings while the gallery showed a notebook, the gallery could show that notebook of the old folder again, and deleting a note there moved it into the new folder's trash, which empties itself. The gallery now opens on All Notes of the new folder, and the store moves only notes of its own folder or archive.
 - A menu or a card left open in the gallery no longer comes back over it after another screen was shown, where it could act on notes that had changed meanwhile; the notebook picker now closes with the sheet too.
 - Create and Move lists the new notebook at once even when the note could not be moved.
 - The gallery and its search take the keyboard reliably as they appear.

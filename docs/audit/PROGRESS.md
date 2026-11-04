@@ -111,6 +111,13 @@
     1461 → 1196.
   - Checks: 421 package tests, 35 of 35 UI tests (the new mode-switch test among them), a Debug build without warnings, lint, headers, translations.
     Installed. Next: section 3.2, the note in the sheet.
+- Phase 6, fifth session (2026-11-04).
+  - The owner's requests first: a fresh review of 502741d to 7366619 (nothing in the range, one older gap fixed,
+    bbd34f2); the place switch made a crossfade, DS-2.15 first (49c9202 to 0013e6d); a data bug found by the second
+    review fixed on `fix/gallery-place-2026-11-04`, test first, reviewed, waiting for the owner's word.
+  - Section 3.2: the find bar, the outline, the More menu and the table's model (ad64604 to 0cbd469).
+  - Checks: 421 package tests, 35 of 35 UI tests in one run, a Debug build without warnings, lint, headers, translations.
+    Installed. Next: the rest of section 3.2, from the table menu's strings.
 
 ## Audit of 2026-10-01
 

@@ -130,6 +130,18 @@
     reading when another folder opened showed it empty), fixed in 499cbac, which has its own review.
 - `fix/gallery-place-2026-11-04` merged into `main` (2e44fb3) and `main` into this branch (7a42038), at the owner's
   word (2026-11-04): 421 package tests, a Debug build without warnings, lint; installed.
+- Phase 6, sixth session (2026-11-04). Began with the review of the fifth session's waiting items (two findings,
+  fixed in 499cbac and, after its own review, 1e32b62). Then section 3.2: the table menu's strings (022b63d), and the
+  encryption views: fields, messages, files, names, the card on `OverlayCard` (a503710 to 80a8e62); then
+  `SheetController`'s helper types, its window delegate and `slidingOut` (e794951 to b983c87). Reviewed clean in fresh
+  subagents: 022b63d, a503710, 81d8aba, df304c0, b30b120, a42c299, ed4e24e, 80a8e62. A review found an exposure bug
+  outside its commit (an unlock still running as the sheet hid opened the note behind it): fixed test first on
+  `fix/unlock-after-hide-2026-11-04` (7033f83, in the worktree `../Leaf-fix-unlock`), its UI test failing without
+  the fix; it waits for a review and the owner's word before `main`.
+  - Stopped at the usage limit (the owner's rule). Waiting for a review in a fresh subagent: 1e32b62 (its review
+    stopped at the limit), e794951, 6f2370b, b983c87 and, on its own branch, 7033f83.
+  - Checks: 421 package tests, a Debug build without warnings, lint, headers, translations; the UI tests of the
+    gallery, the find bar, the outline, the fonts and encryption run per item. Installed.
 
 ## Audit of 2026-10-01
 

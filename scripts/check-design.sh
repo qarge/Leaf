@@ -295,9 +295,12 @@ for path, lines in FILES.items():
     for i, line in enumerate(lines):
         if len(line.raw) > 120 and line.comment:  # a longer line of code is swift-format's
             report(path, line.number, "CV-9.5", f"a line of {len(line.raw)} columns; 120 at most", line.raw)
+        # A text field a caller hands to SoftField, which draws it, opens on the line after `SoftField(`.
+        in_soft_field = i > 0 and "SoftField(" in lines[i - 1].code
         for rule_id, message, pattern, files, part in RULES:
             if files(path) and pattern.search(getattr(line, part)) and not (
-                    rule_id.startswith("DS") and look(path) and NAMED.match(line.code)):
+                    rule_id.startswith("DS") and look(path) and NAMED.match(line.code)) and not (
+                    in_soft_field and message.startswith("a stock text field")):
                 report(path, line.number, rule_id, message, line.raw)
         for match in RENAMED.finditer(line.blank):
             rule_id, new = RENAMES[match.group(1)]

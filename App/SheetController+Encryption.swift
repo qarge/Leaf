@@ -162,7 +162,7 @@ extension SheetController {
         lockModel.newHint = NotesPassword.hint ?? ""
         lockModel.problem = nil
         lockModel.keepsPassword = SecureEnclave.isAvailable && !Preferences.isTestingRun
-        let card = ArrowCursorHostingView(rootView: AnyView(EncryptCard(model: lockModel)))
+        let card = ArrowCursorHostingView(rootView: AnyView(EncryptCardView(model: lockModel)))
         card.frame = NSRect(
             x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - Look.toolbarHeight)
         card.autoresizingMask = [.width, .height]

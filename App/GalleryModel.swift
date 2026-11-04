@@ -54,34 +54,8 @@ final class GalleryModel {
         var returnsToNotebook = true
     }
 
-    var notes: [NoteSummary] = [] {
-        didSet { resort() }
-    }
-    /// The stacks in the trash; none anywhere else.
-    var stacks: [Stack] = [] {
-        didSet { resort() }
-    }
-    var stackChoice: StackChoice?
-    /// Whether the open stack's notes go back into their notebook or into All Notes, for the stack card's choice.
-    var returnsStackToNotebook: Bool {
-        get { stackChoice?.returnsToNotebook ?? true }
-        set { stackChoice?.returnsToNotebook = newValue }
-    }
-    var source = Source.notes {
-        didSet { if source != .trash { stacks = [] } }
-    }
-    /// The notebooks, for the Show menu and for moving a note.
-    var notebooks: [URL] = []
-    /// The symbol a notebook shows instead of a folder, by its name; kept in Leaf's settings, so nothing is written
-    /// into the notes folder for it.
-    var notebookIcons = Preferences.store.dictionary(forKey: Preferences.notebookIcons) as? [String: String] ?? [:] {
-        didSet { Preferences.store.set(notebookIcons, forKey: Preferences.notebookIcons) }
-    }
-
-    /// The place's symbol: a notebook's own, when one was chosen.
-    func systemImage(for source: Source) -> String {
-        if case .notebook(let url) = source, let icon = notebookIcons[url.lastPathComponent] { return icon }
-        return source.systemImage
+    struct NotebookPicker {
+        let note: NoteSummary
     }
 
     /// The icons a notebook can have, each with its name for VoiceOver.
@@ -94,35 +68,59 @@ final class GalleryModel {
         ("fork.knife", "Food"), ("dumbbell", "Fitness"), ("gamecontroller", "Games"), ("hammer", "Tools"),
         ("globe", "World"), ("gift", "Gift"), ("cross.case", "Health"),
     ]
+
+    var notes: [NoteSummary] = [] {
+        didSet { resort() }
+    }
+
+    /// The stacks in the trash; none anywhere else.
+    var stacks: [Stack] = [] {
+        didSet { resort() }
+    }
+
+    var stackChoice: StackChoice?
+
+    var source = Source.notes {
+        didSet { if source != .trash { stacks = [] } }
+    }
+
+    /// The notebooks, for the Show menu and for moving a note.
+    var notebooks: [URL] = []
+
+    /// The symbol a notebook shows instead of a folder, by its name; kept in Leaf's settings, so nothing is written
+    /// into the notes folder for it.
+    var notebookIcons = Preferences.store.dictionary(forKey: Preferences.notebookIcons) as? [String: String] ?? [:] {
+        didSet { Preferences.store.set(notebookIcons, forKey: Preferences.notebookIcons) }
+    }
+
     var filter = Filter.all {
         didSet { resort() }
     }
+
     var confirmation: Confirmation?
+
     /// Choosing a notebook to move a note to, or naming a new one for it.
     var notebookPicker: NotebookPicker?
 
-    struct NotebookPicker {
-        let note: NoteSummary
-    }
-
-    /// The notebook in view, where a new note goes.
-    var currentNotebook: URL? {
-        if case .notebook(let url) = source { url } else { nil }
-    }
     /// ⌘F in the gallery: a query that narrows the notes to those containing every word of it.
     var isSearching = false {
         didSet { resort() }
     }
+
     var query = "" {
         didSet { resort() }
     }
+
     var searchFocusRequest = 0
+
     /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
     var selection: URL?
+
     /// Whether the selection shows its outline: only once it was chosen with the arrows. The note merely opened last
     /// has none (the owner's request, 2026-10-06), and a right-click outlines its note only while its menu is open
     /// (`GalleryView.outline`).
     var isSelectionShown = false
+
     var sortOrder =
         NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
     {
@@ -131,53 +129,107 @@ final class GalleryModel {
             resort()
         }
     }
+
     var layout = LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
         didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
     }
+
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.
     var columns = 1
+
     /// Bumped each time the gallery is shown, so the view takes keyboard focus again; the outline waits for a new
     /// choice.
     var focusRequest = 0 {
         didSet { isSelectionShown = false }
     }
 
-    @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
-    /// Pins the note into its own small window beside the sheet.
-    @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onDismiss: () -> Void = {}
-    @ObservationIgnored var onNewNote: () -> Void = {}
-    @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
-    /// Asks for another place's notes; `source` changes once they are read.
-    @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
-    @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
-    @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
-    /// Puts notes back from the trash: a stack's into their notebook (true) or into All Notes.
-    @ObservationIgnored var onRestoreNotes: ([NoteSummary], Bool) -> Void = { _, _ in }
-    @ObservationIgnored var onRestoreStack: (TrashStack) -> Void = { _ in }
-    @ObservationIgnored var onRestoreAll: () -> Void = {}
-    @ObservationIgnored var onDeleteForever: ([NoteSummary]) -> Void = { _ in }
-    @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
-    @ObservationIgnored var onEmptyTrash: () -> Void = {}
-    @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
-    @ObservationIgnored var onSetSelfDelete: (NoteSummary, Int?) -> Void = { _, _ in }
-    /// Moves a note into a notebook, or out of one (nil).
-    @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
-    /// Makes a notebook with this name and moves the note into it, if there is one; returns once the list of
-    /// notebooks has it.
-    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) async -> Void = { _, _ in }
-    @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
-    /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
-    @ObservationIgnored var onDeleteNotebook: (URL, Bool) -> Void = { _, _ in }
-
     /// The notes as shown: filtered by the search and sorted. Kept rather than computed, because the view, the
     /// arrow keys and the selection read it several times per key press, and filtering reads every note's whole
     /// text (audit CP-5).
     private(set) var sortedNotes: [NoteSummary] = []
+
     /// The stacks as shown: those holding a note the search and the filter let through.
     private(set) var shownStacks: [Stack] = []
+
+    @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
+
+    @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
+
+    /// Pins the note into its own small window beside the sheet.
+    @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
+
+    @ObservationIgnored var onDismiss: () -> Void = {}
+
+    @ObservationIgnored var onNewNote: () -> Void = {}
+
+    @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
+
+    /// Asks for another place's notes; `source` changes once they are read.
+    @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
+
+    @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
+
+    @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
+
+    @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
+
+    /// Puts notes back from the trash: a stack's into their notebook (true) or into All Notes.
+    @ObservationIgnored var onRestoreNotes: ([NoteSummary], Bool) -> Void = { _, _ in }
+
+    @ObservationIgnored var onRestoreStack: (TrashStack) -> Void = { _ in }
+
+    @ObservationIgnored var onRestoreAll: () -> Void = {}
+
+    @ObservationIgnored var onDeleteForever: ([NoteSummary]) -> Void = { _ in }
+
+    @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
+
+    @ObservationIgnored var onEmptyTrash: () -> Void = {}
+
+    @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
+
+    @ObservationIgnored var onSetSelfDelete: (NoteSummary, Int?) -> Void = { _, _ in }
+
+    /// Moves a note into a notebook, or out of one (nil).
+    @ObservationIgnored var onMoveToNotebook: (NoteSummary, URL?) -> Void = { _, _ in }
+
+    /// Makes a notebook with this name and moves the note into it, if there is one; returns once the list of
+    /// notebooks has it.
+    @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) async -> Void = { _, _ in }
+
+    @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
+
+    /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
+    @ObservationIgnored var onDeleteNotebook: (URL, Bool) -> Void = { _, _ in }
+
+    // MARK: Places
+
+    /// The place's symbol: a notebook's own, when one was chosen.
+    func systemImage(for source: Source) -> String {
+        if case .notebook(let url) = source, let icon = notebookIcons[url.lastPathComponent] { return icon }
+        return source.systemImage
+    }
+
+    /// The notebook in view, where a new note goes.
+    var currentNotebook: URL? {
+        if case .notebook(let url) = source { url } else { nil }
+    }
+
+    /// Makes a notebook named `name` and moves `note` into it, if there is one. Once the list of notebooks has it,
+    /// `then` gets the new notebook as the list spells it, or nil when none came (the name was taken, or the notebook
+    /// could not be made, which `onCreateNotebook` reports). The work writes, so nothing cancels it (CV-7.6).
+    func createNotebook(
+        named name: String, moving note: NoteSummary? = nil, then: @escaping (URL?) -> Void = { _ in }
+    ) {
+        let listed = Set(notebooks)
+        Task { [weak self] in
+            guard let self else { return }
+            await onCreateNotebook(name, note)
+            then(notebooks.first { !listed.contains($0) })
+        }
+    }
+
+    // MARK: Search, sort and filter
 
     private func resort() {
         sortedNotes = sortOrder.sorted(notes.filter(isShown))
@@ -192,9 +244,6 @@ final class GalleryModel {
         case .color(let color): note.color == color
         }
     }
-
-    /// What the arrow keys go through: the stacks, then the notes.
-    private var selectable: [URL] { shownStacks.map(\.id) + sortedNotes.map(\.url) }
 
     /// Shows the search field, or closes it and shows every note again.
     func toggleSearch() {
@@ -217,6 +266,11 @@ final class GalleryModel {
         if selection != previous { isSelectionShown = false }
     }
 
+    // MARK: Selection
+
+    /// What the arrow keys go through: the stacks, then the notes.
+    private var selectable: [URL] { shownStacks.map(\.id) + sortedNotes.map(\.url) }
+
     /// The first press only shows where the selection is; the next ones move it.
     func moveSelection(by step: Int) {
         let items = selectable
@@ -230,6 +284,7 @@ final class GalleryModel {
     }
 
     var selectedNote: NoteSummary? { sortedNotes.first { $0.url == selection } }
+
     var selectedStack: Stack? { shownStacks.first { $0.id == selection } }
 
     /// Opens the selected note, or the selected stack's card. Notes in the trash are only looked at; Restore makes
@@ -242,18 +297,18 @@ final class GalleryModel {
         }
     }
 
-    /// Makes a notebook named `name` and moves `note` into it, if there is one. Once the list of notebooks has it,
-    /// `then` gets the new notebook as the list spells it, or nil when none came (the name was taken, or the notebook
-    /// could not be made, which `onCreateNotebook` reports). The work writes, so nothing cancels it (CV-7.6).
-    func createNotebook(
-        named name: String, moving note: NoteSummary? = nil, then: @escaping (URL?) -> Void = { _ in }
-    ) {
-        let listed = Set(notebooks)
-        Task { [weak self] in
-            guard let self else { return }
-            await onCreateNotebook(name, note)
-            then(notebooks.first { !listed.contains($0) })
-        }
+    // MARK: Cards
+
+    /// Whether the open stack's notes go back into their notebook or into All Notes, for the stack card's choice.
+    var returnsStackToNotebook: Bool {
+        get { stackChoice?.returnsToNotebook ?? true }
+        set { stackChoice?.returnsToNotebook = newValue }
+    }
+
+    /// Opens a stack's card with all of its notes chosen.
+    func openStack(_ stack: Stack) {
+        selection = stack.id
+        stackChoice = StackChoice(stack: stack, chosen: Set(stack.notes.map(\.url)))
     }
 
     /// Closes every card over the gallery: a question, a stack's, the notebook picker.
@@ -261,12 +316,6 @@ final class GalleryModel {
         confirmation = nil
         stackChoice = nil
         notebookPicker = nil
-    }
-
-    /// Opens a stack's card with all of its notes chosen.
-    func openStack(_ stack: Stack) {
-        selection = stack.id
-        stackChoice = StackChoice(stack: stack, chosen: Set(stack.notes.map(\.url)))
     }
 }
 

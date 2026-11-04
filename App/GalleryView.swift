@@ -4,9 +4,9 @@
 import LeafCore
 import SwiftUI
 
+/// The gallery: the notes of one place (All Notes, a notebook, the archive or the trash) as tiles or rows, under the
+/// strip that sorts, filters and searches them, with their menus and the cards that ask before a large change.
 struct GalleryView: View {
-    @Bindable var model: GalleryModel
-    @FocusState private var isFocused: Bool
     /// The menus that drop from the strip's buttons.
     private enum MenuKind {
         case sort
@@ -39,16 +39,6 @@ struct GalleryView: View {
         }
     }
 
-    @State private var openMenu: MenuKind?
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
-    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
-    /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
-    /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
-    /// every point of a resize made the whole gallery draw itself again each time.
-    @State private var itemMenu: ItemMenu?
-    /// Whether deleting a notebook keeps its notes, in All Notes; the card's first choice.
-    @State private var keepsNotebookNotes = true
-
     private struct ItemMenu {
         /// The note or stack it is for, outlined while it is open.
         let target: URL
@@ -59,16 +49,6 @@ struct GalleryView: View {
         let point: CGPoint
         let room: CGSize
     }
-    /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
-    @State private var anchor = ViewAnchor()
-    @State private var menuAnchors: [MenuKind: CGRect] = [:]
-    /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
-    @State private var menuEvents = MenuEvents()
-    /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
-    /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
-    /// went from the strip into the places menu (the owner's request, 2026-10-14): measured only once they were in
-    /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
-    @State private var extrasBelow = false
 
     /// The strip at full size: its padding, six round buttons, the place capsule at its usual 222 points with its name,
     /// and the gaps. It is the sheet's narrowest, so no button in the strip changes size as the sheet narrows (the
@@ -76,15 +56,82 @@ struct GalleryView: View {
     /// 2026-10-14, and the sheet kept its narrowest: five buttons leave 38 points to spare. The search field needs 150
     /// more to show what is typed; without that room it stands under the strip.
     nonisolated static let toolbarMinimum: CGFloat = 490
+
     private static let searchMinimum: CGFloat = 158
-    /// The gallery's coordinate space, in which the strip's buttons say where their menus drop from.
-    nonisolated private static let space = "gallery"
-    /// The place capsule's width, in points.
-    private static let placeWidth: CGFloat = 222
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
     nonisolated static let tileSide: CGFloat = 160
-    private let spacing = Look.Space.xl
+
+    /// The place capsule's width, in points.
+    private static let placeWidth: CGFloat = 222
+
+    /// The gallery's coordinate space, in which the strip's buttons say where their menus drop from.
+    nonisolated private static let space = "gallery"
+
+    /// Between tiles, rows and the gallery's edges, in points.
+    nonisolated private static let spacing = Look.Space.xl
+
+    /// The strip's round buttons.
+    private static let buttonSize = Look.IconButtonSize.large
+
+    private static let sortChoices: [ChoiceMenu<NoteSortOrder>.Choice] = [
+        .init(value: .modified, label: "Last Edited", systemImage: "clock.arrow.circlepath"),
+        .init(value: .created, label: "Date Created", systemImage: "calendar"),
+        .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
+    ]
+
+    private static let filterChoices: [ChoiceMenu<GalleryModel.Filter>.Choice] =
+        [
+            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
+            .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
+        ]
+        + NoteColor.allCases.map {
+            .init(value: .color($0), label: $0.label, systemImage: "circle.fill", tint: $0.swatch)
+        }
+
+    /// How far a new place's notes rise into view, in points.
+    private static let placeRise: CGFloat = 10
+
+    /// A place switch (DS-2.15): the last place's notes fade out, ease in, and only then the new place's rise into
+    /// view with a fade, snappy, so the two never show through each other.
+    private static let placeSwitch = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .offset(y: placeRise))
+            .animation(.snappy(duration: Look.Motion.slow).delay(Look.Motion.quick)),
+        removal: .opacity.animation(.easeIn(duration: Look.Motion.quick)))
+
+    /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
+    private static let reorder = Animation.snappy(duration: Look.Motion.slow)
+
+    @Bindable var model: GalleryModel
+
+    @State private var openMenu: MenuKind?
+
+    /// The menu a right-click on a note or a stack opened: its actions, where, in the gallery's coordinates, and the
+    /// gallery's size then. The size is taken at the click rather than kept up to date: state that changed with
+    /// every point of a resize made the whole gallery draw itself again each time.
+    @State private var itemMenu: ItemMenu?
+
+    /// Whether deleting a notebook keeps its notes, in All Notes; the card's first choice.
+    @State private var keepsNotebookNotes = true
+
+    /// The gallery's own AppKit view, to turn a click's window position into the gallery's coordinates.
+    @State private var anchor = ViewAnchor()
+
+    @State private var menuAnchors: [MenuKind: CGRect] = [:]
+
+    /// Clicks and scrolls while a menu is open, handled the way a Mac menu does.
+    @State private var menuEvents = MenuEvents()
+
+    /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
+    /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
+    /// went from the strip into the places menu (the owner's request, 2026-10-14): measured only once they were in
+    /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
+    @State private var extrasBelow = false
+
+    @FocusState private var isFocused: Bool
+
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
+    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
 
     var body: some View {
         let needed = Self.toolbarMinimum + (model.isSearching ? Self.searchMinimum : 0)
@@ -93,7 +140,7 @@ struct GalleryView: View {
                 toolbar
                 if extrasBelow, model.isSearching {
                     GallerySearchField(model: model, maxWidth: .infinity)
-                        .padding(.horizontal, spacing)
+                        .padding(.horizontal, Self.spacing)
                         .padding(.top, Look.Space.m)
                 }
                 // A place's notes come in as one, rising a little into view as the last place's fade; the strip's name
@@ -191,6 +238,8 @@ struct GalleryView: View {
         }
     }
 
+    // MARK: Notes
+
     /// The place's notes and stacks, or its empty card.
     @ViewBuilder
     private var places: some View {
@@ -200,14 +249,14 @@ struct GalleryView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     content
-                        .padding(spacing)
+                        .padding(Self.spacing)
                         // The sheet's width, never the content's: measured from a grid that had grown wider than a
                         // narrowing sheet, the columns never came down, and the grid slid past both edges. The grid
                         // keeps to the left; what is one step behind goes right.
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         // Measured inside, so a scroll bar that takes room leaves fewer columns.
-                        .onGeometryChange(for: Int.self) { [spacing] in
-                            max(1, Int(($0.size.width - spacing) / (Self.tileSide + spacing)))
+                        .onGeometryChange(for: Int.self) {
+                            max(1, Int(($0.size.width - Self.spacing) / (Self.tileSide + Self.spacing)))
                         } action: {
                             model.columns = $0
                         }
@@ -218,6 +267,227 @@ struct GalleryView: View {
             }
         }
     }
+
+    /// The notes and stacks, as tiles or as rows.
+    @ViewBuilder
+    private var content: some View {
+        let notes = model.sortedNotes
+        switch model.layout {
+        case .grid:
+            // As many fixed columns as fit, from the left: a wider sheet adds a column once there is room for it.
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.fixed(Self.tileSide), spacing: Self.spacing), count: model.columns),
+                spacing: Self.spacing
+            ) {
+                ForEach(model.shownStacks) { stack in
+                    item(stack) { StackTile(stack: stack, outline: outline(stack.id)) }
+                }
+                ForEach(notes) { note in
+                    item(note) { NoteTile(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
+                        .transition(filtered)
+                }
+            }
+            // As wide as its columns, not the gallery: a grid fills the width it is offered and centres fixed columns
+            // in it, so the tiles moved with every resize, and a column count one step behind a shrinking sheet
+            // pushed past both edges. Now the frame around it keeps it at the left.
+            .fixedSize(horizontal: true, vertical: false)
+        case .list:
+            LazyVStack(spacing: Look.Space.m) {
+                ForEach(model.shownStacks) { stack in
+                    item(stack) { StackRow(stack: stack, outline: outline(stack.id)) }
+                }
+                ForEach(notes) { note in
+                    item(note) { NoteRow(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
+                        .transition(filtered)
+                }
+            }
+        }
+    }
+
+    /// How a note leaves or comes back as the filter changes: it fades and shrinks a little, while the others glide
+    /// into their new places.
+    private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: 0.85)) }
+
+    /// The outline, in the accent picked in Settings: around the note or stack whose right-click menu is open, or else
+    /// around the selection once it was chosen with the arrows; nil for every other one. Read from the open menu, not
+    /// kept: however the menu closes, the outline goes with it (the owner's report, 2026-10-12, when a right-click
+    /// set the selection's outline and nothing took it away).
+    private func outline(_ url: URL) -> LinearGradient? {
+        let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.isSelectionShown)
+        return outlined ? Look.brand : nil
+    }
+
+    /// The words to highlight in the notes, if the gallery is being searched.
+    private var query: String { model.isSearching ? model.query : "" }
+
+    /// A note's tile or row as a gallery item: its click, its menu and what VoiceOver hears.
+    private func item<Tile: View>(_ note: NoteSummary, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
+        let actions = actions(for: note)
+        let labels = model.source != .trash && model.source != .archive
+        let onMenu = { (windowPoint: CGPoint) in
+            openItemMenu(
+                at: windowPoint, for: note.url, actions: actions,
+                colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
+        }
+        return GalleryItem(
+            url: note.url, model: model, actions: actions,
+            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
+            isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
+            value: spokenValue(of: note), onMenu: onMenu, content: tile)
+    }
+
+    /// The pin, the colour label and the hourglass are marks VoiceOver does not see, so their meaning goes before the
+    /// text (audit A11Y-2): "Pinned, Green, milk bread".
+    private func spokenValue(of note: NoteSummary) -> Text {
+        var value = Text(verbatim: note.preview)
+        func put(_ mark: Text) {
+            value = Text(
+                "\(mark), \(value)",
+                comment:
+                    "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+            )
+        }
+        if let deletes = goes(note) {
+            put(Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))"))
+        }
+        if note.encrypted { put(Text("Encrypted")) }
+        if let color = note.color { put(Text(color.label)) }
+        if note.pinned { put(Text("Pinned")) }
+        return value
+    }
+
+    /// The day a self-deleting note goes, where it can: never when pinned, nor from the archive or the trash.
+    private func goes(_ note: NoteSummary) -> Date? {
+        note.pinned || model.source == .archive || model.source == .trash ? nil : note.deletes
+    }
+
+    /// A stack's tile or row as a gallery item.
+    private func item<Tile: View>(_ stack: GalleryModel.Stack, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
+        let actions = actions(for: stack)
+        let onMenu = { (windowPoint: CGPoint) in openItemMenu(at: windowPoint, for: stack.id, actions: actions) }
+        return GalleryItem(
+            url: stack.id, model: model, actions: actions,
+            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
+            isSelected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
+            value: Text("\(stack.notes.count) notes"), onMenu: onMenu, content: tile)
+    }
+
+    private var emptyState: some View {
+        // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
+        let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
+        let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
+            switch model.source {
+            case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
+            case .notebook:
+                ("folder.fill", Look.Tile.notebook, "This notebook is empty", "Press ⌘N to write a note in it.")
+            case .archive:
+                ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
+            case .trash:
+                // Red like the cards that delete, whatever the accent (the owner's request, 2026-10-06).
+                ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
+            }
+        return EmptyState(
+            systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),
+            detail: hidden ? nil : Text(hint))
+    }
+
+    private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
+        guard !isCardOpen, !isMenuOpen else { return .ignored }  // the arrows move the caret in a notebook's name
+        let step = model.layout == .grid ? gridStep : listStep
+        guard step != 0 else { return .ignored }
+        model.moveSelection(by: step)
+        return .handled
+    }
+
+    // MARK: Toolbar
+
+    private var toolbar: some View {
+        SheetToolbar(onBackgroundTap: closeMenu) {
+            // One button: its icon shows the current layout, a click switches to the other one.
+            SoftIconButton(
+                systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
+                label: model.layout == .grid ? "Grid" : "List", size: Self.buttonSize
+            ) {
+                closeMenu()
+                model.layout = model.layout == .grid ? .list : .grid
+            }
+            // Named for what it does, the layout in view as its value: VoiceOver said "Grid", and a press gave a list.
+            .accessibilityLabel(Text("Layout"))
+            .accessibilityValue(Text(model.layout == .grid ? "Grid" : "List"))
+            .accessibilityIdentifier("layoutButton")
+            // The sort order's own icon, redrawn in ink as another is chosen.
+            MenuButton(
+                kind: .sort,
+                systemImage: Self.sortChoices.first { $0.value == model.sortOrder }?.systemImage ?? "calendar",
+                label: "Sort by", openMenu: $openMenu, anchors: $menuAnchors
+            ) { itemMenu = nil }
+            .accessibilityValue(
+                Self.sortChoices.first { $0.value == model.sortOrder }.map { Text($0.label) } ?? Text(verbatim: "")
+            )
+            .accessibilityIdentifier("sortButton")
+            filterButton
+            sourceButton
+            if model.isSearching, !extrasBelow {
+                GallerySearchField(model: model)
+            }
+            Spacer()
+            // Search in plain sight, not only behind ⌘F (the owner's request, 2026-10-06).
+            SoftIconButton(
+                systemImage: "magnifyingglass", label: "Search", size: Self.buttonSize, staysPressed: model.isSearching
+            ) {
+                closeMenu()
+                model.toggleSearch()
+            }
+            .accessibilityIdentifier("gallerySearchButton")
+            // A new note in the notebook in view, as ⌘N makes one; at the far right, where Settings were until the
+            // menu bar alone kept them (the owner's request, 2026-10-14).
+            SoftIconButton(systemImage: "square.and.pencil", label: "New Note", size: Self.buttonSize) {
+                closeMenu()
+                model.onNewNote()
+            }
+            .accessibilityIdentifier("galleryNewNoteButton")
+        }
+    }
+
+    /// The place in view, as a long capsule: its icon and its name. Its menu drops straight down from it, the
+    /// same rows of icon and name.
+    private var sourceButton: some View {
+        Button {
+            itemMenu = nil
+            openMenu = openMenu == .source ? nil : .source
+        } label: {
+            DropdownLabel(
+                systemImage: model.systemImage(for: model.source), title: model.source.name,
+                isOpen: openMenu == .source, width: Self.placeWidth)
+        }
+        .buttonStyle(SoftButtonStyle(shape: Capsule(), staysPressed: openMenu == .source))
+        .pointerStyle(.default)
+        .layoutPriority(1)  // it keeps its width while the space beside it shrinks; in a narrow sheet it gives way too
+        .help(Text("Show"))
+        .accessibilityLabel(Text("Show"))
+        .accessibilityValue(model.source.name)
+        .accessibilityIdentifier("sourceButton")
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: {
+            menuAnchors[.source] = $0
+        }
+    }
+
+    /// The filter in view by its icon alone, round like the buttons beside it, in the colour of its label (the owner's
+    /// request of 2026-10-13). Another icon is redrawn in ink; from one label to another, only the colour changes, and
+    /// it blends into the next.
+    private var filterButton: some View {
+        let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
+        return MenuButton(
+            kind: .filter, systemImage: current.systemImage, label: "Show only", tint: current.tint ?? Look.accent,
+            openMenu: $openMenu, anchors: $menuAnchors
+        ) { itemMenu = nil }
+        .accessibilityValue(Text(current.label))
+        .accessibilityIdentifier("filterButton")
+    }
+
+    // MARK: Menus
 
     private var isMenuOpen: Bool { openMenu != nil || itemMenu != nil }
 
@@ -281,109 +551,6 @@ struct GalleryView: View {
         itemMenu = nil
     }
 
-    private var toolbar: some View {
-        SheetToolbar(onBackgroundTap: closeMenu) {
-            // One button: its icon shows the current layout, a click switches to the other one.
-            SoftIconButton(
-                systemImage: model.layout == .grid ? "square.grid.2x2" : "list.bullet",
-                label: model.layout == .grid ? "Grid" : "List", size: buttonSize
-            ) {
-                closeMenu()
-                model.layout = model.layout == .grid ? .list : .grid
-            }
-            // Named for what it does, the layout in view as its value: VoiceOver said "Grid", and a press gave a list.
-            .accessibilityLabel(Text("Layout"))
-            .accessibilityValue(Text(model.layout == .grid ? "Grid" : "List"))
-            .accessibilityIdentifier("layoutButton")
-            // The sort order's own icon, redrawn in ink as another is chosen.
-            MenuButton(
-                kind: .sort,
-                systemImage: Self.sortChoices.first { $0.value == model.sortOrder }?.systemImage ?? "calendar",
-                label: "Sort by", openMenu: $openMenu, anchors: $menuAnchors
-            ) { itemMenu = nil }
-            .accessibilityValue(
-                Self.sortChoices.first { $0.value == model.sortOrder }.map { Text($0.label) } ?? Text(verbatim: "")
-            )
-            .accessibilityIdentifier("sortButton")
-            filterButton
-            sourceButton
-            if model.isSearching, !extrasBelow {
-                GallerySearchField(model: model)
-            }
-            Spacer()
-            // Search in plain sight, not only behind ⌘F (the owner's request, 2026-10-06).
-            SoftIconButton(
-                systemImage: "magnifyingglass", label: "Search", size: buttonSize, staysPressed: model.isSearching
-            ) {
-                closeMenu()
-                model.toggleSearch()
-            }
-            .accessibilityIdentifier("gallerySearchButton")
-            // A new note in the notebook in view, as ⌘N makes one; at the far right, where Settings were until the
-            // menu bar alone kept them (the owner's request, 2026-10-14).
-            SoftIconButton(systemImage: "square.and.pencil", label: "New Note", size: buttonSize) {
-                closeMenu()
-                model.onNewNote()
-            }
-            .accessibilityIdentifier("galleryNewNoteButton")
-        }
-    }
-
-    private let buttonSize = Look.IconButtonSize.large
-
-    /// The place in view, as a long capsule: its icon and its name. Its menu drops straight down from it, the
-    /// same rows of icon and name.
-    private var sourceButton: some View {
-        Button {
-            itemMenu = nil
-            openMenu = openMenu == .source ? nil : .source
-        } label: {
-            DropdownLabel(
-                systemImage: model.systemImage(for: model.source), title: model.source.name,
-                isOpen: openMenu == .source, width: 222)
-        }
-        .buttonStyle(SoftButtonStyle(shape: Capsule(), staysPressed: openMenu == .source))
-        .pointerStyle(.default)
-        .layoutPriority(1)  // it keeps its width while the space beside it shrinks; in a narrow sheet it gives way too
-        .help(Text("Show"))
-        .accessibilityLabel(Text("Show"))
-        .accessibilityValue(model.source.name)
-        .accessibilityIdentifier("sourceButton")
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named(Self.space))
-        } action: {
-            menuAnchors[.source] = $0
-        }
-    }
-
-    /// The filter in view by its icon alone, round like the buttons beside it, in the colour of its label (the owner's
-    /// request of 2026-10-13). Another icon is redrawn in ink; from one label to another, only the colour changes, and
-    /// it blends into the next.
-    private var filterButton: some View {
-        let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
-        return MenuButton(
-            kind: .filter, systemImage: current.systemImage, label: "Show only", tint: current.tint ?? Look.accent,
-            openMenu: $openMenu, anchors: $menuAnchors
-        ) { itemMenu = nil }
-        .accessibilityValue(Text(current.label))
-        .accessibilityIdentifier("filterButton")
-    }
-
-    private static let sortChoices: [ChoiceMenu<NoteSortOrder>.Choice] = [
-        .init(value: .modified, label: "Last Edited", systemImage: "clock.arrow.circlepath"),
-        .init(value: .created, label: "Date Created", systemImage: "calendar"),
-        .init(value: .title, label: "Title, A to Z", systemImage: "textformat"),
-    ]
-
-    private static let filterChoices: [ChoiceMenu<GalleryModel.Filter>.Choice] =
-        [
-            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
-            .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
-        ]
-        + NoteColor.allCases.map {
-            .init(value: .color($0), label: $0.label, systemImage: "circle.fill", tint: $0.swatch)
-        }
-
     /// The open menu of the strip: a plain panel under its button, drawn inside the sheet, closed by a click anywhere
     /// else. A new menu comes in anew rather than jumping there.
     @ViewBuilder
@@ -427,6 +594,114 @@ struct GalleryView: View {
             .id(kind)
             .transition(Look.Motion.menu)
         }
+    }
+
+    /// A note's or a stack's right-click menu: opens at the pointer, and to its left or above it where the gallery has
+    /// no room, like a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into
+    /// place. Opened again at another note, it comes in anew.
+    @ViewBuilder
+    private var rightClickMenu: some View {
+        if let menu = itemMenu {
+            let (point, room) = (menu.point, menu.room)
+            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu) }
+                .onGeometryChange(for: CGSize.self) {
+                    $0.size
+                } action: {
+                    menuEvents.menuSize = $0
+                }
+                .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
+                .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
+                .offset(x: point.x, y: point.y)
+                // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .id(menu.opening)
+                .transition(Look.Motion.menu)
+        }
+    }
+
+    /// How far a menu opened at `y` moves up: too low to fit, just enough to end at the bottom edge, as a Mac menu
+    /// does, rather than opening above the pointer; never past the top.
+    nonisolated private static func lift(at y: CGFloat, height: CGFloat, room: CGFloat) -> CGFloat {
+        max(0, min(y + height + 8 - room, y - 8))
+    }
+
+    /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
+    private func openItemMenu(
+        at windowPoint: CGPoint, for url: URL, actions: [ActionMenu.Item],
+        colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
+    ) {
+        guard let view = anchor.view else { return }
+        openMenu = nil
+        itemMenu = ItemMenu(
+            target: url, items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
+            room: view.bounds.size)
+    }
+
+    // A note's and a stack's menus say each action in a word or two (the owner's request, 2026-10-06): what they
+    // do is the same as the File menu's longer names.
+    /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
+    private func actions(for stack: GalleryModel.Stack) -> [ActionMenu.Item] {
+        [
+            .init(title: "Restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
+            .init(title: "Restore Some…", systemImage: "checklist") { model.openStack(stack) },
+            .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
+                model.confirmation = .deleteStack(stack.stack)
+            },
+        ]
+    }
+
+    /// What can be done with a note where it is: the same list in its menu and for VoiceOver.
+    private func actions(for note: NoteSummary) -> [ActionMenu.Item] {
+        let open = ActionMenu.Item(title: "Open", systemImage: "doc.text") {
+            model.selection = note.url
+            model.openSelection()
+        }
+        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
+        let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) {
+            model.onTrash(note)
+        }
+        switch model.source {
+        case .notes, .notebook:
+            let archive: [ActionMenu.Item] =
+                isArchiveEnabled
+                ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
+            // An encrypted note never goes to its own window: only the sheet, which locks it as it hides.
+            let sticky: [ActionMenu.Item] =
+                note.encrypted
+                ? [] : [.init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) }]
+            return [open] + sticky + [
+                note.pinned
+                    ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
+                    : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
+                .init(title: "Move to…", systemImage: "arrow.forward.folder") {
+                    model.notebookPicker = .init(note: note)
+                },
+                .deleteWhenUnused(days: note.deleteAfter, deletes: note.deletes) { model.onSetSelfDelete(note, $0) },
+            ] + archive + [finder, trash]
+        case .archive:
+            return [
+                open,
+                .init(title: "Unarchive", systemImage: "arrow.uturn.backward") { model.onUnarchive(note) },
+                finder, trash,
+            ]
+        case .trash:
+            return [
+                .init(title: "Restore", systemImage: "arrow.uturn.backward") {
+                    model.onRestoreNotes([note], true)
+                },
+                .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
+                    model.confirmation = .deleteForever([note])
+                },
+            ]
+        }
+    }
+
+    // MARK: Cards
+
+    /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys
+    /// wait.
+    private var isCardOpen: Bool {
+        model.notebookPicker != nil || model.confirmation != nil || model.stackChoice != nil
     }
 
     /// Asks before anything is deleted, or everything in the trash put back. A notebook's card also asks what becomes
@@ -506,256 +781,6 @@ struct GalleryView: View {
     }
 
     private func dismissConfirmation() { model.confirmation = nil }
-
-    /// The notes and stacks, as tiles or as rows.
-    @ViewBuilder
-    private var content: some View {
-        let notes = model.sortedNotes
-        switch model.layout {
-        case .grid:
-            // As many fixed columns as fit, from the left: a wider sheet adds a column once there is room for it.
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.fixed(Self.tileSide), spacing: spacing), count: model.columns),
-                spacing: spacing
-            ) {
-                ForEach(model.shownStacks) { stack in
-                    item(stack) { StackTile(stack: stack, outline: outline(stack.id)) }
-                }
-                ForEach(notes) { note in
-                    item(note) { NoteTile(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
-                        .transition(filtered)
-                }
-            }
-            // As wide as its columns, not the gallery: a grid fills the width it is offered and centres fixed columns
-            // in it, so the tiles moved with every resize, and a column count one step behind a shrinking sheet
-            // pushed past both edges. Now the frame around it keeps it at the left.
-            .fixedSize(horizontal: true, vertical: false)
-        case .list:
-            LazyVStack(spacing: Look.Space.m) {
-                ForEach(model.shownStacks) { stack in
-                    item(stack) { StackRow(stack: stack, outline: outline(stack.id)) }
-                }
-                ForEach(notes) { note in
-                    item(note) { NoteRow(note: note, outline: outline(note.url), deletes: goes(note), query: query) }
-                        .transition(filtered)
-                }
-            }
-        }
-    }
-
-    /// How far a new place's notes rise into view, in points.
-    private static let placeRise: CGFloat = 10
-    /// A place switch (DS-2.15): the last place's notes fade out, ease in, and only then the new place's rise into
-    /// view with a fade, snappy, so the two never show through each other.
-    private static let placeSwitch = AnyTransition.asymmetric(
-        insertion: .opacity.combined(with: .offset(y: placeRise))
-            .animation(.snappy(duration: Look.Motion.slow).delay(Look.Motion.quick)),
-        removal: .opacity.animation(.easeIn(duration: Look.Motion.quick)))
-
-    /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
-    private static let reorder = Animation.snappy(duration: Look.Motion.slow)
-
-    /// How a note leaves or comes back as the filter changes: it fades and shrinks a little, while the others glide
-    /// into their new places.
-    private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: 0.85)) }
-
-    /// The outline, in the accent picked in Settings: around the note or stack whose right-click menu is open, or else
-    /// around the selection once it was chosen with the arrows; nil for every other one. Read from the open menu, not
-    /// kept: however the menu closes, the outline goes with it (the owner's report, 2026-10-12, when a right-click
-    /// set the selection's outline and nothing took it away).
-    private func outline(_ url: URL) -> LinearGradient? {
-        let outlined = itemMenu.map { $0.target == url } ?? (url == model.selection && model.isSelectionShown)
-        return outlined ? Look.brand : nil
-    }
-
-    /// The words to highlight in the notes, if the gallery is being searched.
-    private var query: String { model.isSearching ? model.query : "" }
-
-    /// A note's tile or row as a gallery item: its click, its menu and what VoiceOver hears.
-    private func item<Tile: View>(_ note: NoteSummary, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
-        let actions = actions(for: note)
-        let labels = model.source != .trash && model.source != .archive
-        let onMenu = { (windowPoint: CGPoint) in
-            openItemMenu(
-                at: windowPoint, for: note.url, actions: actions,
-                colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
-        }
-        return GalleryItem(
-            url: note.url, model: model, actions: actions,
-            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
-            isSelected: outline(note.url) != nil, identifier: "noteTile", label: Text(verbatim: note.title),
-            value: spokenValue(of: note), onMenu: onMenu, content: tile)
-    }
-
-    /// The pin, the colour label and the hourglass are marks VoiceOver does not see, so their meaning goes before the
-    /// text (audit A11Y-2): "Pinned, Green, milk bread".
-    private func spokenValue(of note: NoteSummary) -> Text {
-        var value = Text(verbatim: note.preview)
-        func put(_ mark: Text) {
-            value = Text(
-                "\(mark), \(value)",
-                comment:
-                    "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
-            )
-        }
-        if let deletes = goes(note) {
-            put(Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))"))
-        }
-        if note.encrypted { put(Text("Encrypted")) }
-        if let color = note.color { put(Text(color.label)) }
-        if note.pinned { put(Text("Pinned")) }
-        return value
-    }
-
-    /// The day a self-deleting note goes, where it can: never when pinned, nor from the archive or the trash.
-    private func goes(_ note: NoteSummary) -> Date? {
-        note.pinned || model.source == .archive || model.source == .trash ? nil : note.deletes
-    }
-
-    /// A stack's tile or row as a gallery item.
-    private func item<Tile: View>(_ stack: GalleryModel.Stack, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
-        let actions = actions(for: stack)
-        let onMenu = { (windowPoint: CGPoint) in openItemMenu(at: windowPoint, for: stack.id, actions: actions) }
-        return GalleryItem(
-            url: stack.id, model: model, actions: actions,
-            cornerRadius: model.layout == .grid ? Look.Radius.large : Look.Radius.medium,
-            isSelected: outline(stack.id) != nil, identifier: "stackTile", label: Text(verbatim: stack.stack.name),
-            value: Text("\(stack.notes.count) notes"), onMenu: onMenu, content: tile)
-    }
-
-    /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
-    private func openItemMenu(
-        at windowPoint: CGPoint, for url: URL, actions: [ActionMenu.Item],
-        colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
-    ) {
-        guard let view = anchor.view else { return }
-        openMenu = nil
-        itemMenu = ItemMenu(
-            target: url, items: actions, colorLabel: colorLabel, point: view.convert(windowPoint, from: nil),
-            room: view.bounds.size)
-    }
-
-    // A note's and a stack's menus say each action in a word or two (the owner's request, 2026-10-06): what they
-    // do is the same as the File menu's longer names.
-
-    /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
-    private func actions(for stack: GalleryModel.Stack) -> [ActionMenu.Item] {
-        [
-            .init(title: "Restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
-            .init(title: "Restore Some…", systemImage: "checklist") { model.openStack(stack) },
-            .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
-                model.confirmation = .deleteStack(stack.stack)
-            },
-        ]
-    }
-
-    /// What can be done with a note where it is: the same list in its menu and for VoiceOver.
-    private func actions(for note: NoteSummary) -> [ActionMenu.Item] {
-        let open = ActionMenu.Item(title: "Open", systemImage: "doc.text") {
-            model.selection = note.url
-            model.openSelection()
-        }
-        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
-        let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) {
-            model.onTrash(note)
-        }
-        switch model.source {
-        case .notes, .notebook:
-            let archive: [ActionMenu.Item] =
-                isArchiveEnabled
-                ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
-            // An encrypted note never goes to its own window: only the sheet, which locks it as it hides.
-            let sticky: [ActionMenu.Item] =
-                note.encrypted
-                ? [] : [.init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) }]
-            return [open] + sticky + [
-                note.pinned
-                    ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
-                    : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
-                .init(title: "Move to…", systemImage: "arrow.forward.folder") {
-                    model.notebookPicker = .init(note: note)
-                },
-                .deleteWhenUnused(days: note.deleteAfter, deletes: note.deletes) { model.onSetSelfDelete(note, $0) },
-            ] + archive + [finder, trash]
-        case .archive:
-            return [
-                open,
-                .init(title: "Unarchive", systemImage: "arrow.uturn.backward") { model.onUnarchive(note) },
-                finder, trash,
-            ]
-        case .trash:
-            return [
-                .init(title: "Restore", systemImage: "arrow.uturn.backward") {
-                    model.onRestoreNotes([note], true)
-                },
-                .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
-                    model.confirmation = .deleteForever([note])
-                },
-            ]
-        }
-    }
-
-    /// A note's or a stack's right-click menu: opens at the pointer, and to its left or above it where the gallery has
-    /// no room, like a Mac menu. The alignment guides know the menu's size in its first frame, so it never jumps into
-    /// place. Opened again at another note, it comes in anew.
-    @ViewBuilder
-    private var rightClickMenu: some View {
-        if let menu = itemMenu {
-            let (point, room) = (menu.point, menu.room)
-            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu) }
-                .onGeometryChange(for: CGSize.self) {
-                    $0.size
-                } action: {
-                    menuEvents.menuSize = $0
-                }
-                .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
-                .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
-                .offset(x: point.x, y: point.y)
-                // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id(menu.opening)
-                .transition(Look.Motion.menu)
-        }
-    }
-
-    /// How far a menu opened at `y` moves up: too low to fit, just enough to end at the bottom edge, as a Mac menu
-    /// does, rather than opening above the pointer; never past the top.
-    nonisolated private static func lift(at y: CGFloat, height: CGFloat, room: CGFloat) -> CGFloat {
-        max(0, min(y + height + 8 - room, y - 8))
-    }
-
-    private var emptyState: some View {
-        // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
-        let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
-        let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
-            switch model.source {
-            case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
-            case .notebook:
-                ("folder.fill", Look.Tile.notebook, "This notebook is empty", "Press ⌘N to write a note in it.")
-            case .archive:
-                ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
-            case .trash:
-                // Red like the cards that delete, whatever the accent (the owner's request, 2026-10-06).
-                ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
-            }
-        return EmptyState(
-            systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),
-            detail: hidden ? nil : Text(hint))
-    }
-
-    /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys
-    /// wait.
-    private var isCardOpen: Bool {
-        model.notebookPicker != nil || model.confirmation != nil || model.stackChoice != nil
-    }
-
-    private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
-        guard !isCardOpen, !isMenuOpen else { return .ignored }  // the arrows move the caret in a notebook's name
-        let step = model.layout == .grid ? gridStep : listStep
-        guard step != 0 else { return .ignored }
-        model.moveSelection(by: step)
-        return .handled
-    }
 }
 
 /// One of the two answers when a notebook is deleted, with a round check: whether its notes stay, in All Notes.
@@ -1007,49 +1032,69 @@ private struct NotebookPickerCard: View {
 /// New Notebook… turns into such a field, empty; once named, the field flies up to the notebook's place in the list
 /// and New Notebook… shows again under it (the owner's request, 2026-10-02).
 private struct PlacesMenu: View {
-    let model: GalleryModel
-    /// At least as wide as the button it drops from.
-    let minWidth: CGFloat
-    let dismiss: () -> Void
-    /// A rename ended: the keyboard goes back to the gallery.
-    let onDone: () -> Void
-    /// Asks whether to delete the notebook.
-    let onDelete: (URL) -> Void
-    @State private var renaming: URL?
-    /// The notebook whose icons are under its rename field: they unfold once the field is there.
-    @State private var iconsOf: URL?
-    @State private var name = ""
-    @FocusState private var isNaming: Bool
-    /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
-    @State private var width: CGFloat = 0
-    /// The place whose button (a notebook's pencil, the trash's) is under the pointer: its row stays lit around it.
-    @State private var accessoryHovered: GalleryModel.Source?
-    /// Restore and Empty unfolded under the trash's row by its button.
-    @State private var showsTrashActions = false
-    /// While New Notebook… is a field, and what is typed there.
-    @State private var isNamingNew = false
-    @State private var newName = ""
-    /// The notebooks there were as a new one was named, while it is being made: one that appears meanwhile stays out
-    /// of the list until the field can fly to it, so it never shows twice.
-    @State private var listedBefore: Set<URL>?
-    /// The notebook just made, which takes the field's place in the flight.
-    @State private var made: URL?
-    @Namespace private var rows
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
-    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
-
-    private var isEditing: Bool { renaming != nil || isNamingNew }
     private static let flying: AnyHashable = "new"
+
     /// How long what unfolds waits for the rows under it to slide away, in seconds.
     private static let unfoldWait: TimeInterval = 0.08
+
     /// What unfolds under a row (a notebook's icons, the trash's buttons) comes in once the rows under it have mostly
     /// slid out of the way, and goes at once, so the rows slide back over nothing.
     private static let unfolding = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: Look.Motion.quick).delay(unfoldWait)), removal: .identity)
+
     /// New Notebook… turning into its field and back.
     private static let fade = Animation.easeOut(duration: Look.Motion.quick)
+
     /// The new notebook's field coming in.
     private static let fieldFade = AnyTransition.opacity.animation(fade)
+
+    let model: GalleryModel
+
+    /// At least as wide as the button it drops from.
+    let minWidth: CGFloat
+
+    let dismiss: () -> Void
+
+    /// A rename ended: the keyboard goes back to the gallery.
+    let onDone: () -> Void
+
+    /// Asks whether to delete the notebook.
+    let onDelete: (URL) -> Void
+
+    @State private var renaming: URL?
+
+    /// The notebook whose icons are under its rename field: they unfold once the field is there.
+    @State private var iconsOf: URL?
+
+    @State private var name = ""
+
+    /// The menu's width before a rename began, kept while the field is shown, so the menu does not narrow.
+    @State private var width: CGFloat = 0
+
+    /// The place whose button (a notebook's pencil, the trash's) is under the pointer: its row stays lit around it.
+    @State private var accessoryHovered: GalleryModel.Source?
+
+    /// Restore and Empty unfolded under the trash's row by its button.
+    @State private var showsTrashActions = false
+
+    /// While New Notebook… is a field, and what is typed there.
+    @State private var isNamingNew = false
+
+    @State private var newName = ""
+
+    /// The notebooks there were as a new one was named, while it is being made: one that appears meanwhile stays out
+    /// of the list until the field can fly to it, so it never shows twice.
+    @State private var listedBefore: Set<URL>?
+
+    /// The notebook just made, which takes the field's place in the flight.
+    @State private var made: URL?
+
+    @Namespace private var rows
+
+    @FocusState private var isNaming: Bool
+
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
+    private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
 
     var body: some View {
         MenuPanel(minWidth: isEditing ? max(minWidth, width) : minWidth) {
@@ -1130,6 +1175,8 @@ private struct PlacesMenu: View {
         }
     }
 
+    // MARK: Places
+
     /// A place's row, lit, flying or with its actions unfolded as the menu's state says.
     private func placeRow(_ source: GalleryModel.Source) -> PlaceRow {
         let notebook: URL? = if case .notebook(let url) = source { url } else { nil }
@@ -1142,20 +1189,6 @@ private struct PlacesMenu: View {
             },
             onHoverButton: { accessoryHovered = $0 ? source : nil }, onEdit: startRename,
             onToggleTrashActions: { withAnimation(Look.Motion.unfold) { showsTrashActions.toggle() } })
-    }
-
-    /// A notebook's pencil: the field takes the row's place at once, exactly as tall (see `NameField`); only the icons
-    /// unfold under it. Faded into each other, the row and the field left a blank for a moment.
-    private func startRename(_ notebook: URL) {
-        name = notebook.lastPathComponent
-        isNamingNew = false
-        renaming = notebook
-        if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
-        accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
-        DispatchQueue.main.async {  // once the field is there
-            isNaming = true
-            withAnimation(Look.Motion.unfold) { iconsOf = notebook }
-        }
     }
 
     /// Restore All and Empty Trash, under the trash's row (the owner's request, 2026-10-14: they stood in the
@@ -1179,8 +1212,42 @@ private struct PlacesMenu: View {
         .padding(.bottom, Look.Space.xs)
     }
 
+    // MARK: Renaming
+
+    private var isEditing: Bool { renaming != nil || isNamingNew }
+
     /// The rows' width inside the menu's padding, as measured before a rename began; nil until measured.
     private var rowWidth: CGFloat? { width > 2 * Look.Inset.menu ? width - 2 * Look.Inset.menu : nil }
+
+    /// A notebook's pencil: the field takes the row's place at once, exactly as tall (see `NameField`); only the icons
+    /// unfold under it. Faded into each other, the row and the field left a blank for a moment.
+    private func startRename(_ notebook: URL) {
+        name = notebook.lastPathComponent
+        isNamingNew = false
+        renaming = notebook
+        if iconsOf != nil { iconsOf = notebook }  // from another notebook's field: the icons come along
+        accessoryHovered = nil  // the field takes the row's place, so the pointer never leaves the pencil
+        DispatchQueue.main.async {  // once the field is there
+            isNaming = true
+            withAnimation(Look.Motion.unfold) { iconsOf = notebook }
+        }
+    }
+
+    /// The field is the notebook's row again at once, and the icons fold away under it: the field no longer waits for
+    /// them (the owner's request, 2026-10-13).
+    private func endRename() {
+        renaming = nil
+        withAnimation(Look.Motion.unfold) { iconsOf = nil }
+    }
+
+    private func rename(_ notebook: URL) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        endRename()
+        onDone()
+        if !trimmed.isEmpty, trimmed != notebook.lastPathComponent { model.onRenameNotebook(notebook, trimmed) }
+    }
+
+    // MARK: New notebook
 
     /// New Notebook… as a field: Return makes the notebook; Esc or an empty name turns the field back into the
     /// button.
@@ -1217,20 +1284,6 @@ private struct PlacesMenu: View {
     private func endNewNotebook() {
         withAnimation(Self.fade) { isNamingNew = false }
         onDone()
-    }
-
-    /// The field is the notebook's row again at once, and the icons fold away under it: the field no longer waits for
-    /// them (the owner's request, 2026-10-13).
-    private func endRename() {
-        renaming = nil
-        withAnimation(Look.Motion.unfold) { iconsOf = nil }
-    }
-
-    private func rename(_ notebook: URL) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        endRename()
-        onDone()
-        if !trimmed.isEmpty, trimmed != notebook.lastPathComponent { model.onRenameNotebook(notebook, trimmed) }
     }
 }
 

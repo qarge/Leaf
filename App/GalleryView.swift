@@ -852,10 +852,10 @@ private struct GalleryItem<Content: View>: View {
     private var spokenActions: [(name: Text, action: () -> Void)] {
         actions.flatMap { item in
             item.unfolds.isEmpty
-                ? [(Text(item.title), item.action)]
+                ? [(item.title, item.action)]
                 : item.unfolds.map {
                     let name = Text(
-                        "\(Text(item.title)): \(Text($0.title))",
+                        "\(item.title): \($0.title)",
                         comment:
                             "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)"
                     )

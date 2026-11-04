@@ -499,7 +499,8 @@ struct SettingsView: View {
             .init(value: EditorFont.serif.rawValue, label: "Serif"),
             .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
             .init(
-                value: family == nil ? "choose" : editorFont, label: "Choose…", verbatim: family,
+                value: family == nil ? "choose" : editorFont,
+                label: family.map { Text(verbatim: $0) } ?? Text("Choose…"), isName: family != nil,
                 action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
         ]
     }

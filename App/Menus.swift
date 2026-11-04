@@ -203,7 +203,7 @@ struct MenuSeparator: View {
 /// menus. An item's choices unfold under it; a note's colour label is chosen from swatches above the actions.
 struct ActionMenu: View {
     struct Item {
-        let title: LocalizedStringKey
+        let title: Text
         let systemImage: String
         var isDestructive = false
         /// A line above it.
@@ -243,7 +243,7 @@ struct ActionMenu: View {
             let item = items[index]
             if item.startsGroup { MenuSeparator() }
             MenuRow(
-                title: Text(item.title), systemImage: item.systemImage, detail: item.detail,
+                title: item.title, systemImage: item.systemImage, detail: item.detail,
                 isDestructive: item.isDestructive, isDisabled: item.isDisabled,
                 accessory: item.unfolds.isEmpty
                     ? Self.accessory(of: item, keepsCheckRoom: keepsCheckRoom) : .unfolds(isUnfolded: unfolded == index)
@@ -260,7 +260,7 @@ struct ActionMenu: View {
                     let choice = item.unfolds[index]
                     // No icon: its title stands under the item's.
                     MenuRow(
-                        title: Text(choice.title), detail: choice.detail, isDestructive: choice.isDestructive,
+                        title: choice.title, detail: choice.detail, isDestructive: choice.isDestructive,
                         isDisabled: choice.isDisabled,
                         accessory: Self.accessory(of: choice, keepsCheckRoom: keepsCheckRoom)
                     ) {
@@ -276,6 +276,19 @@ struct ActionMenu: View {
     /// A mode's check, the check's room in a menu that has one, or nothing.
     private static func accessory(of item: Item, keepsCheckRoom: Bool) -> MenuRow.Accessory {
         item.isChecked.map { .mode(isOn: $0) } ?? (keepsCheckRoom ? .check : .none)
+    }
+}
+
+extension ActionMenu.Item {
+    /// An item whose title is a string of the catalog, as most are.
+    init(
+        title: LocalizedStringKey, systemImage: String, isDestructive: Bool = false, startsGroup: Bool = false,
+        isDisabled: Bool = false, isChecked: Bool? = nil, unfolds: [ActionMenu.Item] = [], detail: Text? = nil,
+        action: @escaping () -> Void = {}
+    ) {
+        self.init(
+            title: Text(title), systemImage: systemImage, isDestructive: isDestructive, startsGroup: startsGroup,
+            isDisabled: isDisabled, isChecked: isChecked, unfolds: unfolds, detail: detail, action: action)
     }
 }
 

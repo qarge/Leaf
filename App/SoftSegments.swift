@@ -10,15 +10,13 @@ struct SoftSegments<Value: Hashable>: View {
         let value: Value
         /// An SF Symbol, or nil to show the label itself.
         var systemImage: String?
-        let label: LocalizedStringKey
-        /// A name that is not translated, such as a font's; `label` is then ignored.
-        var verbatim: String?
+        let label: Text
+        /// The label is a name of the user's, such as a font's: it gives way first in a narrow row.
+        var isName = false
         /// A segment that opens something, such as Choose…, instead of being chosen by a click or a drag. It shows as
         /// selected while `value` is the selection.
         var action: (() -> Void)?
         var identifier: String?
-
-        var text: Text { verbatim.map { Text(verbatim: $0) } ?? Text(label) }
     }
 
     /// Between the segments and the capsule's edge, in points: the capsule is a segment and this on each side high.
@@ -56,19 +54,19 @@ struct SoftSegments<Value: Hashable>: View {
                     if let systemImage = segment.systemImage, showsLabels {
                         HStack(spacing: Look.Space.s) {
                             Image(systemName: systemImage).frame(width: Look.rowIcon.width)
-                            segment.text
+                            segment.label
                         }
                         .padding(.leading, Look.Space.m)
                         .padding(.trailing, Look.Space.xl)
                     } else if let systemImage = segment.systemImage {
                         Image(systemName: systemImage).frame(width: Look.segmentHeight)  // a square
-                    } else if segment.verbatim != nil {
+                    } else if segment.isName {
                         // A name of the user's, such as a font's, gives way first, cut short in the middle.
-                        segment.text.lineLimit(1).truncationMode(.middle).padding(.horizontal, Look.Space.xl)
+                        segment.label.lineLimit(1).truncationMode(.middle).padding(.horizontal, Look.Space.xl)
                             .frame(idealWidth: Self.nameWidth, maxWidth: Self.nameMaxWidth)
                     } else {
                         // The fixed choices stay whole.
-                        segment.text.lineLimit(1).fixedSize().padding(.horizontal, Look.Space.xl)
+                        segment.label.lineLimit(1).fixedSize().padding(.horizontal, Look.Space.xl)
                     }
                 }
                 .font(.leafCallout.weight(.semibold))
@@ -94,11 +92,11 @@ struct SoftSegments<Value: Hashable>: View {
                     frames[index] = frame
                 }
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityLabel(segment.text)
+                .accessibilityLabel(segment.label)
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAction { choose(segment) }
-                .help(segment.text)
-                .layoutPriority(segment.verbatim == nil ? 0 : -1)
+                .help(segment.label)
+                .layoutPriority(segment.isName ? -1 : 0)
             }
         }
         .padding(Self.inset)
@@ -163,5 +161,15 @@ struct SoftSegments<Value: Hashable>: View {
         }
         selection = choices[min(max(index + offset, 0), choices.count - 1)].value
         return .handled
+    }
+}
+
+extension SoftSegments.Segment {
+    /// A segment whose label is a string of the catalog, as most are.
+    init(
+        value: Value, systemImage: String? = nil, label: LocalizedStringKey, action: (() -> Void)? = nil,
+        identifier: String? = nil
+    ) {
+        self.init(value: value, systemImage: systemImage, label: Text(label), action: action, identifier: identifier)
     }
 }

@@ -155,6 +155,15 @@ private struct TableButton: View {
 private struct TableMenu: View {
     let table: MarkdownEditor.TableAtCaret
     let perform: (TableAction) -> Void
+    /// The caret's column's alignment; a choice lines the column up. Left is the delimiter row's plain `---`: lined up
+    /// left, as a column with no colon already is.
+    @State private var alignment: TableAlignment
+
+    init(table: MarkdownEditor.TableAtCaret, perform: @escaping (TableAction) -> Void) {
+        self.table = table
+        self.perform = perform
+        _alignment = State(initialValue: table.alignment == .left ? .none : table.alignment)
+    }
 
     var body: some View {
         // Its header says which row and column the commands act on: the caret's cell.
@@ -166,26 +175,20 @@ private struct TableMenu: View {
             HStack {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
                 Spacer(minLength: Look.Space.xl)
-                SoftSegments(selection: alignment, segments: alignments)
+                SoftSegments(selection: $alignment, segments: alignments)
             }
             .padding(.horizontal, Look.Space.l)
             .padding(.vertical, Look.Space.xs)
             ActionMenu(items: items, dismiss: {})
         }
         .accessibilityIdentifier("tableMenu")
-    }
-
-    /// Left is the delimiter row's plain `---`: lined up left, as a column with no colon already is.
-    private var alignment: Binding<TableAlignment> {
-        Binding(get: { table.alignment == .left ? .none : table.alignment }, set: { perform(.align($0)) })
+        .onChange(of: alignment) { _, chosen in perform(.align(chosen)) }
     }
 
     private var alignments: [SoftSegments<TableAlignment>.Segment] {
         TableControls.commands.compactMap { command in
             guard case .align(let alignment) = command.action else { return nil }
-            return .init(
-                value: alignment, systemImage: command.symbol,
-                label: LocalizedStringKey(String(localized: command.title)))
+            return .init(value: alignment, systemImage: command.symbol, label: Text(command.title))
         }
     }
 
@@ -193,7 +196,7 @@ private struct TableMenu: View {
         TableControls.commands.compactMap { command in
             if case .align = command.action { return nil }
             return ActionMenu.Item(
-                title: LocalizedStringKey(String(localized: command.title)), systemImage: command.symbol,
+                title: Text(command.title), systemImage: command.symbol,
                 isDestructive: command.action == .deleteTable, startsGroup: command.action == .deleteRow,
                 isDisabled: !table.available.contains(command.action)
             ) { perform(command.action) }

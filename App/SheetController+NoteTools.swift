@@ -55,18 +55,24 @@ extension SheetController {
         panel.makeFirstResponder(editor.textView)
     }
 
+    /// How long typing pauses before the words are counted.
+    static let statsPause = Duration.milliseconds(400)
+
     /// Counts words a moment after typing stops, off the main thread.
-    func scheduleStats(after delay: Duration = .milliseconds(400)) {
+    func scheduleStats(after delay: Duration = statsPause) {
         statsTask?.cancel()
         statsTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             // The text is copied once typing pauses, not on every keystroke (audit CP-16).
             guard !Task.isCancelled, let text = self?.editor.text else { return }
-            let stats = await Task.detached { TextStats(text) }.value
+            let stats = await Self.stats(of: text)
             guard !Task.isCancelled else { return }
             self?.noteInfo.stats = stats
         }
     }
+
+    /// A note's words, characters and reading time, counted off the main thread (CV-7.2).
+    @concurrent nonisolated private static func stats(of text: String) async -> TextStats { TextStats(text) }
 
     // MARK: The More menu
 

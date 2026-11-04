@@ -420,8 +420,9 @@ final class SheetController: NSObject, NSWindowDelegate {
         let userMoved = showAtOnce && gallery.selection != shownSelection
         // Another place comes in only with its notes, in one step, so it never stands empty or under the last
         // place's notes while they are read.
-        await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
-        if !showAtOnce { present(.gallery) }
+        let isLanded = await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
+        // An opening that a later one overtook leaves the showing to it, with its own place and notes.
+        if !showAtOnce, isLanded { present(.gallery) }
     }
 
     /// Where the gallery opens: the notebook or the archive it showed, if the open note lives there (so Back from a

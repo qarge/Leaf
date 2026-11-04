@@ -7,7 +7,8 @@ import SwiftUI
 /// State of the notes gallery shown inside the sheet.
 @Observable
 final class GalleryModel {
-    enum Layout: String {
+    /// Tiles in a grid, or rows in a list.
+    enum LayoutStyle: String {
         case grid
         case list
     }
@@ -62,7 +63,7 @@ final class GalleryModel {
     }
     var stackChoice: StackChoice?
     /// Whether the open stack's notes go back into their notebook or into All Notes, for the stack card's choice.
-    var stackReturnsToNotebook: Bool {
+    var returnsStackToNotebook: Bool {
         get { stackChoice?.returnsToNotebook ?? true }
         set { stackChoice?.returnsToNotebook = newValue }
     }
@@ -130,7 +131,7 @@ final class GalleryModel {
             resort()
         }
     }
-    var layout = Layout(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
+    var layout = LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
         didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
     }
     /// Tiles per grid row, measured by the view, so ↑ and ↓ move a whole row.

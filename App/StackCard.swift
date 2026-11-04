@@ -43,7 +43,7 @@ struct StackCard: View {
                 Text("Put them back")
                 Spacer()
                 SoftSegments(
-                    selection: $model.stackReturnsToNotebook,
+                    selection: $model.returnsStackToNotebook,
                     segments: [
                         .init(value: true, systemImage: "folder", label: "Its notebook"),
                         .init(value: false, systemImage: "tray.full", label: "All Notes"),

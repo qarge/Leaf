@@ -35,16 +35,16 @@ extension SheetController {
         lockModel.hint = note.text[NoteCipher.hintKey]
         lockModel.showProblem(nil)
         lockModel.canUseKept = NotesPassword.isKept
-        lockModel.touchID = NotesPassword.usesTouchID
+        lockModel.usesTouchID = NotesPassword.usesTouchID
     }
 
     // MARK: Unlocking and locking
 
     /// The lock's Unlock: with the typed password, or (nil) with the one kept for Touch ID.
     func unlockNote(typed: String?) async {
-        guard let store, let locked = note, locked.isLocked, !lockModel.busy else { return }
-        lockModel.busy = true
-        defer { lockModel.busy = false }
+        guard let store, let locked = note, locked.isLocked, !lockModel.isWorking else { return }
+        lockModel.isWorking = true
+        defer { lockModel.isWorking = false }
         lockModel.showProblem(nil)
         var password = typed
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
@@ -110,9 +110,9 @@ extension SheetController {
     /// Seals the note in view under `password`. Typing waits meanwhile: a key pressed between the last save and the
     /// sealed one would be saved as the plain note, which the store refuses.
     func encrypt(with password: String, hint: String?) async {
-        guard let store, let start = note, !start.isEncrypted, !lockModel.busy else { return }
-        lockModel.busy = true
-        defer { lockModel.busy = false }
+        guard let store, let start = note, !start.isEncrypted, !lockModel.isWorking else { return }
+        lockModel.isWorking = true
+        defer { lockModel.isWorking = false }
         let key = await Self.newKey(password: password)
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }

@@ -67,7 +67,7 @@ struct EncryptCardView: View {
                 SoftTextButton(title: "Cancel") { model.onCancelEncrypting() }
                     .keyboardShortcut(.cancelAction)
                 SoftTextButton(title: "Encrypt", isProminent: true, action: encrypt)
-                    .disabled(model.busy)
+                    .disabled(model.isWorking)
                     .accessibilityIdentifier("encryptButton")
             }
             .padding(.top, 4)

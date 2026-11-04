@@ -21,10 +21,10 @@ final class LockModel {
     var newHint = ""
     /// What went wrong with the last try, shown under the field; nil once it is put right or tried again.
     private(set) var problem: Problem?
-    var busy = false
+    var isWorking = false
     /// A password is kept for Touch ID, and whether Touch ID (or the Mac's password) gives it.
     var canUseKept = false
-    var touchID = true
+    var usesTouchID = true
     /// The card can keep the password: a Secure Enclave, not a testing run.
     var keepsPassword = false
     var focusRequest = 0

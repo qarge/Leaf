@@ -6,7 +6,7 @@ import SwiftUI
 /// What the sheet shows in the editor's place while the note is locked: its title, Touch ID and the password.
 struct LockedNoteView: View {
     @Bindable var model: LockModel
-    @FocusState private var focused: Bool
+    @FocusState private var isFocused: Bool
 
     /// A sheet shorter than the lock (it can be 200 points high) scrolls it, so the field is never cut off. One scroll
     /// view at any height, centring the lock when it fits: two faces of `ViewThatFits` made the field anew as the sheet
@@ -15,8 +15,8 @@ struct LockedNoteView: View {
         GeometryReader { proxy in
             ScrollView { lock.frame(minHeight: proxy.size.height) }
         }
-        .onAppear { DispatchQueue.main.async { focused = true } }  // once the field is there (CV-11.6)
-        .onChange(of: model.focusRequest) { focused = true }
+        .onAppear { DispatchQueue.main.async { isFocused = true } }  // once the field is there (CV-11.6)
+        .onChange(of: model.focusRequest) { isFocused = true }
     }
 
     private var lock: some View {
@@ -27,20 +27,21 @@ struct LockedNoteView: View {
             Text("This note is encrypted.").font(.leafBody).foregroundStyle(Look.muted)
             if model.canUseKept {
                 SoftTextButton(
-                    title: model.touchID ? "Unlock with Touch ID" : "Unlock with Your Mac’s Password", isProminent: true
+                    title: model.usesTouchID ? "Unlock with Touch ID" : "Unlock with Your Mac’s Password",
+                    isProminent: true
                 ) { model.onUnlock(nil) }
-                .disabled(model.busy)
+                .disabled(model.isWorking)
                 .accessibilityIdentifier("unlockWithTouchIDButton")
             }
             HStack(spacing: 8) {
                 SoftField(title: "Password") {
                     SecureField("Password", text: $model.password)
-                        .focused($focused)
+                        .focused($isFocused)
                         .onSubmit(unlock)
                         .accessibilityIdentifier("unlockPasswordField")
                 }
                 SoftTextButton(title: "Unlock", isProminent: !model.canUseKept, action: unlock)
-                    .disabled(model.busy || model.password.isEmpty)
+                    .disabled(model.isWorking || model.password.isEmpty)
                     .accessibilityIdentifier("unlockButton")
             }
             .frame(maxWidth: 320)
@@ -60,7 +61,7 @@ struct LockedNoteView: View {
 
     /// Return with an empty field asks Touch ID, so the lock opens from the keyboard alone.
     private func unlock() {
-        guard !model.busy else { return }
+        guard !model.isWorking else { return }
         if !model.password.isEmpty {
             model.onUnlock(model.password)
         } else if model.canUseKept {

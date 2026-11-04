@@ -168,6 +168,10 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey("o", modifierFlags: [.command, .shift])
         let headings = app.buttons.matching(identifier: "outlineHeading")
         XCTAssertTrue(waitUntil { headings.count == 2 }, "headings: \(headings.count)")
+        // One line from one format: each count with its plural, the words of each part held together.
+        let stats = app.staticTexts["noteStats"]
+        let expected = "4\u{00A0}words · 19\u{00A0}characters · 1\u{00A0}min\u{00A0}read"
+        XCTAssertTrue(waitUntil { stats.value as? String == expected }, "\(stats.value ?? "")")
         headings.element(boundBy: 0).click()
         XCTAssertTrue(waitUntil { headings.count == 0 }, "a click jumps and closes the outline")
         editor.typeText("Title: ")

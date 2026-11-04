@@ -12,62 +12,6 @@
       "comment": "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)",
       "shouldTranslate": false
     },
-    "%lld characters": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld character"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld characters"
-                }
-              }
-            }
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "символов: %lld"
-          }
-        }
-      }
-    },
-    "%lld min read": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld min read"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld min read"
-                }
-              }
-            }
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "чтение: %lld мин"
-          }
-        }
-      }
-    },
     "%lld notes": {
       "localizations": {
         "en": {
@@ -172,21 +116,72 @@
         }
       }
     },
-    "%lld words": {
+    "%lld words · %lld characters · %lld min read": {
+      "comment": "The outline's statistics line: words, characters and minutes of reading, each counted as a number",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld word"
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@words@ · %#@characters@ · %#@minutes@"
+          },
+          "substitutions": {
+            "words": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg word"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg words"
+                    }
+                  }
                 }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld words"
+              }
+            },
+            "characters": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg character"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg characters"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg min read"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg min read"
+                    }
+                  }
                 }
               }
             }
@@ -195,7 +190,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Слов: %lld"
+            "value": "Слов: %1$lld · символов: %2$lld · чтение: %3$lld мин"
           }
         }
       }

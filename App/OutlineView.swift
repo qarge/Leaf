@@ -58,16 +58,13 @@ struct OutlineView: View {
         }
     }
 
-    /// Three parts, each with its own plural forms ("1 word", "2 words"), and non-breaking spaces inside each, so
-    /// "2 min read" wraps as a whole.
+    /// One line from one format (DS-4.7): each count with its own plural forms in English ("1 word", "2 words"),
+    /// and non-breaking spaces inside each part, so "2 min read" wraps as a whole.
     private var summary: String {
         let stats = model.stats
-        return [
-            String(localized: "\(stats.words) words"),
-            String(localized: "\(stats.characters) characters"),
-            String(localized: "\(stats.readingMinutes) min read"),
-        ]
-        .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
-        .joined(separator: " · ")
+        return String(
+            localized: "\(stats.words) words · \(stats.characters) characters · \(stats.readingMinutes) min read",
+            comment: "The outline's statistics line: words, characters and minutes of reading, each counted as a number"
+        )
     }
 }

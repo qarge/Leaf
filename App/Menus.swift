@@ -99,15 +99,22 @@ struct MenuRow: View {
     var accessory = Accessory.check
     /// Lit while the pointer is on the button laid over the row, so the row stays highlighted around it.
     var isLit = false
+    /// Off for a row with no icon at all, such as a heading in the outline: its title starts at the row's inset.
+    var keepsIconRoom = true
+    /// How much farther in the row starts, in points, such as a heading by its level in the outline.
+    var indent: CGFloat = 0
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Look.Space.l) {
-                icon
-                    // Lower than the text's line, so the text alone sets the row's height: a light bulb or a hammer
-                    // is up to 19 points tall, and its row grew past the others (the owner's report, 2026-10-12).
-                    .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)
+                if systemImage != nil || keepsIconRoom {
+                    icon
+                        // Lower than the text's line, so the text alone sets the row's height: a light bulb or a
+                        // hammer is up to 19 points tall, and its row grew past the others (the owner's report,
+                        // 2026-10-12).
+                        .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)
+                }
                 VStack(alignment: .leading, spacing: Look.Space.xxs) {
                     title
                         .font(.leafBody)
@@ -119,6 +126,7 @@ struct MenuRow: View {
                 trailing
             }
             .padding(Look.Inset.menuRow)
+            .padding(.leading, indent)
             .contentShape(Rectangle())
         }
         .buttonStyle(

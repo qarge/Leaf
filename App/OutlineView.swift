@@ -4,62 +4,58 @@
 import MarkdownEngine
 import SwiftUI
 
-/// The outline panel: the note's headings, indented by level, and its length at the bottom. A click jumps.
+/// The outline (DS-3.4): a menu of the note's headings, indented by level, and its length at the bottom. A click
+/// jumps.
 struct OutlineView: View {
+    /// The menu's width, in points: a long heading is cut short rather than widening it.
+    private static let width: CGFloat = 260
+    /// The headings' list at its tallest, in points: a longer one scrolls.
+    private static let listHeight: CGFloat = 300
+    /// How much farther in each heading level starts, in points.
+    private static let levelIndent: CGFloat = 14
+
     let model: NoteInfoModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Outline")
-                .font(.leafCaption)
-                .foregroundStyle(Look.faint)
-                .padding(.horizontal, 10)
-                .padding(.top, 6)
-                .padding(.bottom, 2)
-            if model.headings.isEmpty {
-                Text("No headings yet. Start a line with # to add one.")
-                    .font(.leafCallout)
-                    .foregroundStyle(Look.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 1) {
-                        ForEach(Array(model.headings.enumerated()), id: \.offset) { _, heading in
-                            Button {
-                                model.onJump(heading)
-                            } label: {
-                                Text(verbatim: heading.title)
-                                    .font(heading.level == 1 ? .leafBody.weight(.semibold) : .leafBody)
-                                    .lineLimit(1)
-                                    .padding(.leading, CGFloat(heading.level - 1) * 14 + 10)
-                                    .padding(.trailing, 10)
-                                    .padding(.vertical, 6)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
+        MenuPanel(title: Text("Outline")) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
+                if model.headings.isEmpty {
+                    Text("No headings yet. Start a line with # to add one.")
+                        .font(.leafCallout)
+                        .foregroundStyle(Look.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Look.Space.l)
+                        .padding(.vertical, Look.Space.s)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Look.Space.xxs) {
+                            ForEach(Array(model.headings.enumerated()), id: \.offset) { _, heading in
+                                MenuRow(
+                                    title: heading.level == 1
+                                        ? Text(verbatim: heading.title).fontWeight(.semibold)
+                                        : Text(verbatim: heading.title),
+                                    accessory: .none, keepsIconRoom: false,
+                                    indent: CGFloat(heading.level - 1) * Self.levelIndent
+                                ) {
+                                    model.onJump(heading)
+                                }
+                                .accessibilityIdentifier("outlineHeading")
                             }
-                            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
-                            .accessibilityIdentifier("outlineHeading")
                         }
                     }
+                    .frame(maxHeight: Self.listHeight)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxHeight: 300)
-                .fixedSize(horizontal: false, vertical: true)
+                MenuSeparator()
+                Text(summary)
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.muted)
+                    .padding(.horizontal, Look.Space.l)
+                    .padding(.bottom, Look.Space.s)
+                    .accessibilityIdentifier("noteStats")
             }
-            Divider().padding(.horizontal, 8).padding(.vertical, 4)
-            Text(summary)
-                .font(.leafCaption)
-                .foregroundStyle(Look.muted)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
-                .accessibilityIdentifier("noteStats")
+            .frame(width: Self.width - 2 * Look.Inset.menu, alignment: .leading)
         }
-        .padding(6)
-        .frame(width: 260)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-        .pointerStyle(.default)
     }
 
     /// Three parts, each with its own plural forms ("1 word", "2 words"), and non-breaking spaces inside each, so

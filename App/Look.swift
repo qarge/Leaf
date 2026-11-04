@@ -178,8 +178,8 @@ extension Look {
             .opacity.combined(with: .offset(y: -Space.xs)).animation(.easeOut(duration: standard))
         }
 
-        /// A menu going: it fades out.
-        static var menuOut: AnyTransition { .opacity.animation(.easeIn(duration: quick)) }
+        /// A menu going: it fades out from its first frame (DS-2.15).
+        static var menuOut: AnyTransition { .opacity.animation(.easeOut(duration: quick)) }
 
         /// A menu, a dropdown's or a note's: `menuIn` as it comes, `menuOut` as it goes.
         static var menu: AnyTransition { .asymmetric(insertion: menuIn, removal: menuOut) }

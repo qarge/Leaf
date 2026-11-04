@@ -28,7 +28,7 @@ struct MessageLine: View {
         .transition(
             .asymmetric(
                 insertion: .opacity.animation(.easeOut(duration: Look.Motion.quick)),
-                removal: .opacity.animation(.easeIn(duration: Look.Motion.quick))))
+                removal: .opacity.animation(.easeOut(duration: Look.Motion.quick))))
     }
 
     private var defaultImage: String {

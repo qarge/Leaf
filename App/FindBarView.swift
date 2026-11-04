@@ -5,25 +5,30 @@ import SwiftUI
 
 /// Find, and optionally replace, inside the note. It floats under the toolbar, over the text.
 struct FindBarView: View {
-    @Bindable var model: FindModel
-    @FocusState private var focus: Field?
-
     private enum Field {
         case query
         case replacement
     }
 
+    /// The bar's width, in points.
+    private static let width: CGFloat = 360
+    /// A field at its narrowest, in points: it gives way before the buttons do.
+    private static let fieldMinWidth: CGFloat = 60
+
+    @Bindable var model: FindModel
+    @FocusState private var focus: Field?
+
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(spacing: Look.Space.m) {
+            HStack(spacing: Look.Space.s) {
                 SoftField(title: "Find in note", systemImage: "magnifyingglass", kind: .bare) {
                     TextField("Find in note", text: $model.query)
-                        .foregroundStyle(model.isBroken ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .foregroundStyle(model.isBroken ? AnyShapeStyle(Look.danger) : AnyShapeStyle(.primary))
                         .focused($focus, equals: .query)
                         .onSubmit { model.onStep(1) }
                         .accessibilityIdentifier("findField")
                 }
-                .frame(minWidth: 60)
+                .frame(minWidth: Self.fieldMinWidth)
                 .layoutPriority(-1)  // the field shrinks; the buttons stay
                 // A text face, `.*`, in the accent while it is on (DS-3.2).
                 SoftIconButton(
@@ -75,14 +80,14 @@ struct FindBarView: View {
                 .accessibilityIdentifier("findCloseButton")
             }
             if model.isReplacing {
-                HStack(spacing: 6) {
+                HStack(spacing: Look.Space.s) {
                     SoftField(title: "Replace with", systemImage: "arrow.turn.down.right", kind: .bare) {
                         TextField("Replace with", text: $model.replacement)
                             .focused($focus, equals: .replacement)
                             .onSubmit(model.onReplace)
                             .accessibilityIdentifier("replaceField")
                     }
-                    .frame(minWidth: 60)
+                    .frame(minWidth: Self.fieldMinWidth)
                     .layoutPriority(-1)
                     SoftTextButton(title: "Replace", action: model.onReplace)
                         .accessibilityIdentifier("replaceButton")
@@ -92,10 +97,10 @@ struct FindBarView: View {
                 }
             }
         }
-        .padding(10)
-        .frame(width: 360)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 14))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .padding(Look.Space.l)
+        .frame(width: Self.width)
+        .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
+        .shadow(color: Look.Shadow.menu.color, radius: Look.Shadow.menu.radius, y: Look.Shadow.menu.y)
         .pointerStyle(.default)
         .onChange(of: model.query) { model.onQuery(model.query) }
         .onAppear { focus = .query }

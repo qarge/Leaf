@@ -130,7 +130,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     lazy var findBar = ArrowCursorHostingView(rootView: AnyView(FindBarView(model: find)))
     let noteInfo = NoteInfoModel()
     lazy var outlineView = ArrowCursorHostingView(rootView: AnyView(OutlineView(model: noteInfo)))
-    var outlineClickMonitor: Any?
+    /// Clicks while the outline is open: one beside it closes it (CV-11.8).
+    let outlineEvents = MenuEvents()
     var statsTask: Task<Void, Never>?
     let find = FindModel()
     private lazy var shortcutsView = topAligned(

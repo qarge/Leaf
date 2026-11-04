@@ -26,16 +26,11 @@ extension SheetController {
         outlineView.autoresizingMask = [.minXMargin, .minYMargin]
         container.addSubview(outlineView)
         // A click anywhere else closes it; the click still goes where it was aimed.
-        outlineClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            // Only Sendable facts cross into the main-actor check; the event itself goes on untouched.
-            let location = event.locationInWindow
-            let windowNumber = event.windowNumber
-            MainActor.assumeIsolated {
-                guard let self, windowNumber == self.panel.windowNumber else { return }
-                let inOutline = self.outlineView.bounds.contains(self.outlineView.convert(location, from: nil))
-                if !inOutline, !self.isOutlineButton(at: location) { self.closeOutline() }
-            }
-            return event
+        outlineEvents.start { [weak self] event in
+            guard let self, event.type == .leftMouseDown, event.windowNumber == panel.windowNumber else { return true }
+            let inOutline = outlineView.bounds.contains(outlineView.convert(event.locationInWindow, from: nil))
+            if !inOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
+            return true
         }
     }
 
@@ -43,8 +38,7 @@ extension SheetController {
         guard noteInfo.isOutlineOpen else { return }
         noteInfo.isOutlineOpen = false
         outlineView.removeFromSuperview()
-        if let outlineClickMonitor { NSEvent.removeMonitor(outlineClickMonitor) }
-        outlineClickMonitor = nil
+        outlineEvents.stop()
     }
 
     /// The outline button toggles by itself, so its own click must not close the panel first.

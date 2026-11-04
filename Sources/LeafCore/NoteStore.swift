@@ -499,6 +499,7 @@ public actor NoteStore {
 
     /// Moves a note out of the archive or the trash into `place`, named after its title again.
     private func moveOut(_ url: URL, into place: URL, untitledPrefix: String) throws -> URL {
+        try requireHeld(url)  // before the note is opened or renewed: nothing of another folder is touched
         let name: String
         var opened: Note?
         do {
@@ -1070,12 +1071,16 @@ public actor NoteStore {
         return try result.get()
     }
 
-    private func coordinatedMove(_ source: URL, to target: URL) throws {
-        // Only a file this store holds moves: one of another notes folder, shown by a gallery that still holds the
-        // folder left in Settings, would leave that folder for this one's trash, archive or notebooks.
-        guard Backups.isInside(source, folder) || Backups.isInside(source, archiveFolder) else {
-            throw NoteStoreError.notInStore(source)
+    /// Only a file this store holds moves: one of another notes folder, shown by a gallery that still holds the folder
+    /// left in Settings, would leave that folder for this one's trash, archive or notebooks.
+    private func requireHeld(_ url: URL) throws {
+        guard Backups.isInside(url, folder) || Backups.isInside(url, archiveFolder) else {
+            throw NoteStoreError.notInStore(url)
         }
+    }
+
+    private func coordinatedMove(_ source: URL, to target: URL) throws {
+        try requireHeld(source)
         // The journal's entries go first: when one cannot follow the note, the note stays where it is, and recovery
         // still finds it there (audit DS-8).
         var retargeted: [(file: URL, data: Data)] = []

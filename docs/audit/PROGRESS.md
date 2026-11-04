@@ -125,6 +125,9 @@
     `MenuRow`'s `keepsIconRoom` and `indent`), f52428f (the statistics line's format and catalog entry), d62239a (the
     outline's clicks through `MenuEvents`), 4bde3bc (the More menu's place), 8e73005 (the statistics' concurrent
     count), 0cbd469 (`TableControlsModel`). The merge 7a42038 changed only CHANGELOG.md and CLAUDE.md.
+  - Reviewed in a fresh subagent at the start of the sixth session (2026-11-04): eleven clean; two findings in
+    0013e6d (an opening overtaken by a switch that is not an opening never showed the gallery; an opening still
+    reading when another folder opened showed it empty), fixed in 499cbac, which has its own review.
 - `fix/gallery-place-2026-11-04` merged into `main` (2e44fb3) and `main` into this branch (7a42038), at the owner's
   word (2026-11-04): 421 package tests, a Debug build without warnings, lint; installed.
 

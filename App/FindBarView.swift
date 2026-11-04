@@ -25,24 +25,14 @@ struct FindBarView: View {
                 }
                 .frame(minWidth: 60)
                 .layoutPriority(-1)  // the field shrinks; the buttons stay
-                Button {
+                // A text face, `.*`, in the accent while it is on (DS-3.2).
+                SoftIconButton(
+                    face: .text(".*"), label: "Regular expression", size: Look.IconButtonSize.small, isBordered: false,
+                    tint: model.isRegularExpression ? Look.accent : Look.muted, staysPressed: model.isRegularExpression
+                ) {
                     model.isRegularExpression.toggle()
                     model.onQuery(model.query)
-                } label: {
-                    Text(verbatim: ".*")
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .foregroundStyle(
-                            model.isRegularExpression ? AnyShapeStyle(Look.brand) : AnyShapeStyle(Look.muted)
-                        )
-                        .frame(width: 26, height: 22)
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(
-                    SoftButtonStyle(shape: Capsule(), isRaised: false, staysPressed: model.isRegularExpression)
-                )
-                .help(Text("Regular expression"))
-                .accessibilityLabel(Text("Regular expression"))
-                .accessibilityAddTraits(model.isRegularExpression ? .isSelected : [])
                 .accessibilityIdentifier("regexButton")
                 HStack(spacing: 0) {
                     SoftIconButton(

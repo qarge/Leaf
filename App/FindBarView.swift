@@ -111,6 +111,10 @@ struct FindBarView: View {
     private var counter: String {
         model.isBroken
             ? String(localized: "Bad pattern")
-            : (model.total == 0 ? String(localized: "No matches") : "\(model.current)/\(model.total)")
+            : model.total == 0
+                ? String(localized: "No matches")
+                : String(
+                    localized: "\(model.current)/\(model.total)",
+                    comment: "The find bar's counter: the match at the caret, then how many there are")
     }
 }

@@ -200,6 +200,10 @@
         }
       }
     },
+    "%lld/%lld": {
+      "comment": "The find bar's counter: the match at the caret, then how many there are",
+      "shouldTranslate": false
+    },
     "30 days": {
       "localizations": {
         "ru": {

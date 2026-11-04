@@ -18,10 +18,11 @@ extension SheetController {
         present(.editor)
         noteInfo.headings = editor.headings
         noteInfo.isOutlineOpen = true
+        // It hangs under the strip at the right (DS-3.5).
         let size = outlineView.fittingSize
         outlineView.frame = NSRect(
-            x: container.bounds.width - size.width - 8,
-            y: container.bounds.height - Look.toolbarHeight - size.height - 4,
+            x: container.bounds.width - size.width - Look.Space.m,
+            y: container.bounds.height - Look.toolbarHeight - size.height - Look.Space.xs,
             width: size.width, height: size.height)
         outlineView.autoresizingMask = [.minXMargin, .minYMargin]
         container.addSubview(outlineView)
@@ -69,6 +70,9 @@ extension SheetController {
 
     // MARK: The More menu
 
+    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
+    private static let moreMenuShadowRoom: CGFloat = 16
+
     /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
     func toggleMoreMenu() {
         toolbarModel.isMoreOpen ? closeMoreMenu() : openMoreMenu()
@@ -77,7 +81,7 @@ extension SheetController {
     private func openMoreMenu() {
         guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
         closeOutline()
-        let room: CGFloat = 16  // around the menu, for its shadow
+        let room = Self.moreMenuShadowRoom
         let view = ArrowCursorHostingView(
             rootView: AnyView(
                 MenuPanel {
@@ -92,11 +96,10 @@ extension SheetController {
                 } action: { [weak self] in
                     self?.fitMoreMenu(to: $0)
                 }))
-        // Under the strip like the outline, its right edge under the button's, inside the sheet.
+        // It hangs under the strip at the right, like the outline (DS-3.5); the view is larger by its shadow's room.
         let size = view.fittingSize
-        let anchor = button.convert(button.bounds, to: container)
-        let x = min(max(4 - room, anchor.maxX + room - size.width), container.bounds.width - size.width + room - 4)
-        let top = container.bounds.height - Look.toolbarHeight - 4
+        let x = max(Look.Space.m - room, container.bounds.width - Look.Space.m + room - size.width)
+        let top = container.bounds.height - Look.toolbarHeight - Look.Space.xs
         view.frame = NSRect(x: x, y: top + room - size.height, width: size.width, height: size.height)
         view.autoresizingMask = [.minXMargin, .minYMargin]
         container.addSubview(view)

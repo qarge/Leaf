@@ -59,7 +59,7 @@ struct GalleryView: View {
 
     /// Tiles keep their size, square, whatever the sheet's width: a resize only changes how many fit in a row.
     nonisolated static let tileSide: CGFloat = 160
-    private let spacing: CGFloat = 12
+    private let spacing = Look.Space.xl
 
     var body: some View {
         let notes = model.sortedNotes
@@ -70,7 +70,7 @@ struct GalleryView: View {
                 if extrasBelow, model.isSearching {
                     GallerySearchField(model: model, maxWidth: .infinity)
                         .padding(.horizontal, spacing)
-                        .padding(.top, 8)
+                        .padding(.top, Look.Space.m)
                 }
                 // A place's notes come in as one, rising a little into view as the last place's fade; the strip's name
                 // and width move with them (the stack's animation on `source`, below), so a switch reads as one step,
@@ -507,7 +507,7 @@ struct GalleryView: View {
             // pushed past both edges. Now the frame around it keeps it at the left.
             .fixedSize(horizontal: true, vertical: false)
         case .list:
-            LazyVStack(spacing: 8) {
+            LazyVStack(spacing: Look.Space.m) {
                 ForEach(model.shownStacks) { stack in
                     item(stack) { StackRow(stack: stack, outline: outline(stack.id)) }
                 }
@@ -803,9 +803,9 @@ private struct NoteTile: View {
     var query = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: Look.Space.s) {
             // The label and the pin together in the top left corner, on the title's first line.
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.s) {
                 LabelDot(color: note.color)
                 if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
                 if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
@@ -818,7 +818,7 @@ private struct NoteTile: View {
             Spacer(minLength: 0)
             RelativeDateText(date: note.modified, alignment: .leading)
         }
-        .padding(14)
+        .padding(Look.Space.xl)
         .frame(width: GalleryView.tileSide, height: GalleryView.tileSide, alignment: .topLeading)
         .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.large))
         .overlay {
@@ -838,28 +838,28 @@ private struct NoteRow: View {
     var query = ""
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Look.Space.m) {
             // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
             if note.color != nil || note.pinned || deletes != nil || note.encrypted {
-                HStack(spacing: 5) {
+                HStack(spacing: Look.Space.s) {
                     LabelDot(color: note.color)
                     if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
                     if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
                     if note.encrypted { TileMark(systemImage: "lock.fill") }
                 }
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(1)
                 // A note with nothing under its title keeps the line, empty: every row is as tall as the others
                 // (the owner's request, 2026-10-06).
                 Text(highlighted(note.preview(matching: query) ?? " ", query))
                     .font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Look.Space.m)
             RelativeDateText(date: note.modified)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Look.Space.xl)
+        .padding(.vertical, Look.Space.l)
         .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
         .overlay {
             if let outline {
@@ -908,7 +908,7 @@ private struct NotebookPickerCard: View {
                 }
             }
             Divider()
-            HStack(spacing: 8) {
+            HStack(spacing: Look.Space.m) {
                 SoftField(title: "New notebook") {
                     TextField("New notebook", text: $name)
                         .onSubmit(create)
@@ -1003,7 +1003,7 @@ private struct PlacesMenu: View {
                     .transition(notebook == made ? .identity : .opacity)  // whole from the start of its flight
             }
             if isArchiveEnabled { place(.archive) }
-            VStack(spacing: 4) {
+            VStack(spacing: Look.Space.xs) {
                 place(.trash)
                 if showsTrashActions { trashActions.transition(Self.unfolding) }
             }
@@ -1073,7 +1073,7 @@ private struct PlacesMenu: View {
                         withAnimation(Look.Motion.unfold) { iconsOf = notebook }
                     }
                 }
-                .padding(.trailing, 4)
+                .padding(.trailing, Look.Space.xs)
                 .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("renameNotebookButton")
             } else if source == .trash {
@@ -1086,7 +1086,7 @@ private struct PlacesMenu: View {
                     withAnimation(Look.Motion.unfold) { showsTrashActions.toggle() }
                 }
                 .accessibilityValue(Text(showsTrashActions ? "Expanded" : "Collapsed"))
-                .padding(.trailing, 4)
+                .padding(.trailing, Look.Space.xs)
                 .onHover { accessoryHovered = $0 ? source : nil }
                 .accessibilityIdentifier("trashActionsButton")
             }
@@ -1097,7 +1097,7 @@ private struct PlacesMenu: View {
     /// strip). Each asks first, on the card over the gallery, wherever the gallery is. In Russian Restore is Finder's
     /// "Вернуть": "Восстановить" made the pair wider than the menu.
     private var trashActions: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Look.Space.m) {
             SoftTextButton(title: "trash-menu.restore") {
                 dismiss()
                 model.confirmation = .restoreAll
@@ -1111,13 +1111,13 @@ private struct PlacesMenu: View {
         }
         .fixedSize()
         .frame(maxWidth: .infinity)  // centred under the row
-        .padding(.bottom, 4)
+        .padding(.bottom, Look.Space.xs)
     }
 
     /// A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name as it was;
     /// the red bin asks whether to delete the notebook. The icons under the field change the notebook's icon at once.
     private func notebookRow(_ notebook: URL) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Look.Space.xs) {
             if notebook == renaming { nameRow(notebook) } else { place(.notebook(notebook)) }
             if notebook == iconsOf {
                 // At their place throughout, faded or not, they showed through the moving rows.
@@ -1130,10 +1130,10 @@ private struct PlacesMenu: View {
     }
 
     /// The rows' width inside the menu's padding, as measured before a rename began; nil until measured.
-    private var rowWidth: CGFloat? { width > 12 ? width - 12 : nil }
+    private var rowWidth: CGFloat? { width > 2 * Look.Inset.menu ? width - 2 * Look.Inset.menu : nil }
 
     private func nameRow(_ notebook: URL) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Look.Space.s) {
             nameField(
                 text: $name, systemImage: model.systemImage(for: .notebook(notebook)),
                 isSelected: model.source == .notebook(notebook), identifier: "notebookRenameField"
@@ -1151,7 +1151,7 @@ private struct PlacesMenu: View {
                 onDelete(notebook)
             }
             .accessibilityIdentifier("deleteNotebookButton")
-            .padding(.trailing, 4)  // where the pencil was, centre on centre
+            .padding(.trailing, Look.Space.xs)  // where the pencil was, centre on centre
         }
     }
 
@@ -1162,7 +1162,8 @@ private struct PlacesMenu: View {
         let current = model.systemImage(for: .notebook(notebook))
         let columns = min(7, max(1, Int(((rowWidth ?? 210) + 2) / 28)))  // a 26-point button and a 2-point gap each
         return LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: 2), count: columns), spacing: 4
+            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: Look.Space.xxs), count: columns),
+            spacing: Look.Space.xs
         ) {
             ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
                 // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
@@ -1177,7 +1178,7 @@ private struct PlacesMenu: View {
                 .accessibilityIdentifier("notebookIconButton")
             }
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, Look.Space.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Notebook icon"))
     }
@@ -1207,7 +1208,7 @@ private struct PlacesMenu: View {
         } cancel: {
             endNewNotebook()
         }
-        .padding(.trailing, 10)
+        .padding(.trailing, Look.Space.l)
     }
 
     private func endNewNotebook() {

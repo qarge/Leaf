@@ -53,13 +53,15 @@ extension SheetController {
         note = moved
     }
 
-    /// Moves a note into a notebook, or out of one. The open note is saved first and follows its file.
-    func move(_ summary: NoteSummary, toNotebook notebook: URL?) async {
-        guard let store, await closeSticky(showing: summary.url) else { return }
+    /// Moves a note into a notebook, or out of one, and says whether it did. The open note is saved first and follows
+    /// its file; a note whose window will not close, or whose text could not be saved, stays where it is.
+    @discardableResult
+    func move(_ summary: NoteSummary, toNotebook notebook: URL?) async -> Bool {
+        guard let store, await closeSticky(showing: summary.url) else { return false }
         let isOpen = summary.url.standardizedFileURL == note?.url.standardizedFileURL
         if isOpen {
             await flush(renaming: true)
-            guard !hasUnsavedChanges else { return }
+            guard !hasUnsavedChanges else { return false }
         }
         do {
             let source = isOpen ? note?.url ?? summary.url : summary.url
@@ -67,8 +69,10 @@ extension SheetController {
             if isOpen, self.store === store, let open = note { await followFile(of: open, in: store) }
             rememberCurrentNote()
             await reloadGallery(selecting: moved)
+            return true
         } catch {
             reportError(String(localized: "Leaf could not move the note"), error)
+            return false
         }
     }
 
@@ -78,11 +82,9 @@ extension SheetController {
         guard let store else { return }
         do {
             let notebook = try await store.createNotebook(named: name)
-            if let summary {
-                await move(summary, toNotebook: notebook)
-            } else {
-                await reloadGallery()
-            }
+            // A move reads the list again once the note is in; one that stops leaves that to this.
+            if let summary, await move(summary, toNotebook: notebook) { return }
+            await reloadGallery()
         } catch {
             reportError(String(localized: "Leaf could not make the notebook"), error)
         }

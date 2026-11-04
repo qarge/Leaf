@@ -118,6 +118,15 @@
   - Section 3.2: the find bar, the outline, the More menu and the table's model (ad64604 to 0cbd469).
   - Checks: 421 package tests, 35 of 35 UI tests in one run, a Debug build without warnings, lint, headers, translations.
     Installed. Next: the rest of section 3.2, from the table menu's strings.
+  - Waiting for a review in a fresh subagent (the owner's rule of 2026-11-04: the review agents hit the usage limit,
+    and these got no subagent review): 0013e6d (an overtaken opening of the gallery), 69b8fdc and 3b6e439 (the data
+    fix branch's last two, merged into `main` with 2e44fb3), b0bfd44 (the find counter's format), 10b8a75 (the find
+    fields' focus), 6f62383 (`onDismiss`), 986f579 (`NoteInfoModel` moved), b4fdba5 (the outline on `MenuPanel`,
+    `MenuRow`'s `keepsIconRoom` and `indent`), f52428f (the statistics line's format and catalog entry), d62239a (the
+    outline's clicks through `MenuEvents`), 4bde3bc (the More menu's place), 8e73005 (the statistics' concurrent
+    count), 0cbd469 (`TableControlsModel`). The merge 7a42038 changed only CHANGELOG.md and CLAUDE.md.
+- `fix/gallery-place-2026-11-04` merged into `main` (2e44fb3) and `main` into this branch (7a42038), at the owner's
+  word (2026-11-04): 421 package tests, a Debug build without warnings, lint; installed.
 
 ## Audit of 2026-10-01
 

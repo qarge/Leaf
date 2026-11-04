@@ -38,6 +38,9 @@ public enum NoteStoreError: Error, Equatable {
     /// A file in the recovery journal cannot be read. It may hold a note's unsaved text, so no note moves until it can
     /// be read, or until someone moves the file out of the journal's folder.
     case unreadableJournalEntry(URL)
+    /// The file is in neither this store's notes folder nor its archive, so the store never moves it: a note of
+    /// another folder would leave that folder for this one's trash, archive or notebooks.
+    case notInStore(URL)
 }
 
 extension NoteStoreError: LocalizedError {
@@ -50,7 +53,7 @@ extension NoteStoreError: LocalizedError {
                 localized:
                     "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
                 comment: "A move failed; the argument is the full path of the journal file to move away by hand")
-        case .notUTF8, .notInTrash, .notANotebook, .locked:
+        case .notUTF8, .notInTrash, .notANotebook, .locked, .notInStore:
             nil
         }
     }
@@ -1068,6 +1071,11 @@ public actor NoteStore {
     }
 
     private func coordinatedMove(_ source: URL, to target: URL) throws {
+        // Only a file this store holds moves: one of another notes folder, shown by a gallery that still holds the
+        // folder left in Settings, would leave that folder for this one's trash, archive or notebooks.
+        guard Backups.isInside(source, folder) || Backups.isInside(source, archiveFolder) else {
+            throw NoteStoreError.notInStore(source)
+        }
         // The journal's entries go first: when one cannot follow the note, the note stays where it is, and recovery
         // still finds it there (audit DS-8).
         var retargeted: [(file: URL, data: Data)] = []

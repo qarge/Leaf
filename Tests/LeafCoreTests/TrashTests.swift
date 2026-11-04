@@ -22,6 +22,22 @@ import Testing
         return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
     }
 
+    /// A note of another notes folder (a gallery still showing the folder left in Settings) is never moved into this
+    /// store's trash, archive or notebooks: the trash empties itself, and the note would be gone from both folders.
+    @Test func aNoteOfAnotherFolderIsNeverMovedIntoThisOne() async throws {
+        let note = try await savedNote("# Elsewhere\nkept")
+        let other = try TemporaryFolder()
+        let otherStore = NoteStore(folder: other.notes, recoveryFolder: other.recovery)
+        let notebook = try await otherStore.createNotebook(named: "Work")
+
+        await #expect(throws: NoteStoreError.notInStore(note.url)) { try await otherStore.moveToTrash(note.url) }
+        await #expect(throws: NoteStoreError.notInStore(note.url)) {
+            try await otherStore.move(note.url, toNotebook: notebook)
+        }
+        await #expect(throws: NoteStoreError.notInStore(note.url)) { try await otherStore.archive(note) }
+        #expect(FileManager.default.fileExists(atPath: note.url.path), "the note stays where it is")
+    }
+
     @Test func trashedNotesMoveIntoTheHiddenTrashFolder() async throws {
         let note = try await savedNote("# Old plan\nsteps")
         let before = try Data(contentsOf: note.url)

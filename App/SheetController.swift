@@ -243,7 +243,7 @@ final class SheetController: NSObject, NSWindowDelegate {
             guard let self else { return }
             autosaver.noteChanged()
             scheduleStats()
-            if find.isVisible { (find.current, find.total) = editor.findProgress }  // the matches moved with the text
+            if find.isVisible { find.showProgress(editor.findProgress) }  // the matches moved with the text
         }
         editor.onCancel = { [weak self] in  // Esc closes the outline first, then hides the sheet
             guard let self else { return }
@@ -308,12 +308,12 @@ final class SheetController: NSObject, NSWindowDelegate {
         find.onReplace = { [weak self] in
             guard let self else { return }
             _ = editor.replaceCurrentMatch(with: find.replacement)
-            (find.current, find.total) = editor.findProgress
+            find.showProgress(editor.findProgress)
         }
         find.onReplaceAll = { [weak self] in
             guard let self else { return }
             _ = editor.replaceAllMatches(with: find.replacement)
-            (find.current, find.total) = editor.findProgress
+            find.showProgress(editor.findProgress)
         }
         find.onStep = { [weak self] step in self?.stepFind(step) }
         find.onClose = { [weak self] in self?.closeFind() }

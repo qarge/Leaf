@@ -235,13 +235,13 @@ extension SheetController {
     func stepFind(_ step: Int) {
         guard find.isVisible else { return toggleFind() }
         editor.goToMatch(step: step)
-        (find.current, find.total) = editor.findProgress
+        find.showProgress(editor.findProgress)
     }
 
     func runFind(_ query: String) {
         editor.find(query, isRegularExpression: find.isRegularExpression)
-        find.isBroken = editor.findPatternIsBroken
-        (find.current, find.total) = editor.findProgress
+        find.showPattern(isBroken: editor.findPatternIsBroken)
+        find.showProgress(editor.findProgress)
     }
 
     func closeFind(returningFocus: Bool = true) {

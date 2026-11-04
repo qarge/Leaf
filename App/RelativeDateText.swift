@@ -10,6 +10,8 @@ struct RelativeDateText: View {
     let date: Date
     var alignment = Alignment.trailing
 
+    /// Every date's width, in points, so the dates of a list line up (DS-3.19).
+    private static let width: CGFloat = 92
     /// How long a date reads as relative ("5 minutes ago"), in seconds: a week.
     private static let relativeFor = 7 * TimeInterval.day
 
@@ -19,7 +21,7 @@ struct RelativeDateText: View {
                 .font(.leafCaption)
                 .foregroundStyle(Look.faint)
                 .lineLimit(1)
-                .frame(width: 92, alignment: alignment)
+                .frame(width: Self.width, alignment: alignment)
         }
     }
 

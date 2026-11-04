@@ -873,11 +873,14 @@ private struct NoteRow: View {
 private struct LabelDot: View {
     let color: NoteColor?
 
+    /// The dot's side, in points.
+    private static let side: CGFloat = 9
+
     var body: some View {
         if let color {
             Circle()
                 .fill(color.swatch)
-                .frame(width: 9, height: 9)
+                .frame(width: Self.side, height: Self.side)
                 .accessibilityLabel(Text(color.label))
         }
     }
@@ -981,6 +984,10 @@ private struct PlacesMenu: View {
     private var isEditing: Bool { renaming != nil || isNamingNew }
     /// Between a name field's icon and the field, in points.
     private static let fieldGap = Look.Space.s
+    /// A name field at its narrowest, in points: what the narrowest menu leaves it.
+    private static let nameFieldMinWidth: CGFloat = 100
+    /// The most icons in a row of the notebook icon grid: seven, so its 28 icons make four even rows.
+    private static let iconColumns = 7
     private static let flying: AnyHashable = "new"
     /// How long what unfolds waits for the rows under it to slide away, in seconds.
     private static let unfoldWait: TimeInterval = 0.08
@@ -1160,9 +1167,11 @@ private struct PlacesMenu: View {
     /// narrower.
     private func iconGrid(_ notebook: URL) -> some View {
         let current = model.systemImage(for: .notebook(notebook))
-        let columns = min(7, max(1, Int(((rowWidth ?? 210) + 2) / 28)))  // a 26-point button and a 2-point gap each
+        let button = Look.IconButtonSize.medium
+        let room = rowWidth ?? Look.menuMinWidth
+        let columns = min(Self.iconColumns, max(1, Int((room + Look.Space.xxs) / (button + Look.Space.xxs))))
         return LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(minimum: 26), spacing: Look.Space.xxs), count: columns),
+            columns: Array(repeating: GridItem(.flexible(minimum: button), spacing: Look.Space.xxs), count: columns),
             spacing: Look.Space.xs
         ) {
             ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
@@ -1235,7 +1244,7 @@ private struct PlacesMenu: View {
                     .frame(width: Look.rowIcon.width, height: Look.rowIcon.height)  // as in `MenuRow`
                     .accessibilityHidden(true)
                 // The field's room, laid over below: 100 points at least, which the narrowest menu has.
-                Color.clear.frame(minWidth: 100, maxHeight: 0)
+                Color.clear.frame(minWidth: Self.nameFieldMinWidth, maxHeight: 0)
             }
             .padding(.leading, Look.Inset.menuRow.leading)
         }
@@ -1288,8 +1297,11 @@ private func highlighted(_ text: String, _ query: String) -> AttributedString {
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.
 private struct GallerySearchField: View {
     @Bindable var model: GalleryModel
-    /// 240 in the strip; the whole width in the row under it.
-    var maxWidth: CGFloat = 240
+    /// `stripWidth` in the strip; the whole width in the row under it.
+    var maxWidth = Self.stripWidth
+
+    /// The field's width in the strip, in points.
+    private static let stripWidth: CGFloat = 240
     @FocusState private var isFocused: Bool
 
     var body: some View {

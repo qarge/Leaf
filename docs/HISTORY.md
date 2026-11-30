@@ -7,6 +7,16 @@ CLAUDE.md, [docs/standards/CONVENTIONS.md](standards/CONVENTIONS.md) and
 [docs/standards/DESIGN_SYSTEM.md](standards/DESIGN_SYSTEM.md); where this file and those disagree, those win. New
 entries go at the end of the section they belong to.
 
+## Status
+
+Moved verbatim from CLAUDE.md's Status section on 2026-12-01 (the owner's choice); keep it current.
+
+- **Stages.** Stage 1 (foundation) was done on 2026-09-16, Stage 2 (MVP) on 2026-09-18, Stage 3 on 2026-09-26. Stage 4 is in progress (the owner chose the order on 2026-09-29: reliability first); what it still lacks is on the roadmap in [README.md](../README.md#planned-features).
+- **Not yet checked by hand** (since Stage 1): the sheet over a full-screen app and on another Space; a notes folder in iCloud Drive; the emoji picker (the system viewer from the sheet too), IME and VoiceOver inside the non-activating panel.
+- **Encrypted notes** ([ADR-0018](adr/0018-encrypted-notes.md); the owner skipped the questions, so every choice there is Claude's, for the owner to review). Not built yet: changing the password, forgetting the kept one, notes tied to an app or a website.
+- **Audits** are in `docs/audit/` (reports, `PROGRESS.md`); the tags `pre-audit-baseline`, `pre-audit-2026-10-01` and `pre-cleanup-2026-10-27` mark the code before each.
+
+## By stage and by date
 
 - **Stage 1 (foundation): done** (2026-09-16). Not yet checked by hand:
   - the sheet over a full-screen app and on another Space;

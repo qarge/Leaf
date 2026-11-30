@@ -35,7 +35,8 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 - Priorities, in order: **data safety > responsiveness > features > looks.**
 - Ask instead of guessing when a requirement is ambiguous.
 - A cleanup is in progress ([docs/audit/CLEANUP-2026-10-27.md](docs/audit/CLEANUP-2026-10-27.md)): one code style and one look across the app; no new features until it is done.
-- Code follows [docs/standards/CONVENTIONS.md](docs/standards/CONVENTIONS.md); the look, the components and the UI's words follow [docs/standards/DESIGN_SYSTEM.md](docs/standards/DESIGN_SYSTEM.md). Read the one you need before you change anything.
+- Code follows [docs/standards/CONVENTIONS.md](docs/standards/CONVENTIONS.md); the look, the components and the UI's words follow [docs/standards/DESIGN_SYSTEM.md](docs/standards/DESIGN_SYSTEM.md). Read the one you need before you change anything. A rule changes in those documents first, then in the code; the sections below hold what they do not.
+- Path-scoped rules in `.claude/rules/` load when a session touches their files: `editor.md` (the editor, the sheet panel, `SheetController`) and `ui-tests.md` (writing UI tests).
 - EGM artifact directory: docs/egm
 - At the end of every stage:
   - all tests pass, the app builds and lint is clean;
@@ -65,15 +66,10 @@ git hook list commit-msg                      # lists no-claude-attribution-msg:
 
 ## Architecture (summary)
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](docs/adr/).
+Modules, layout and dependencies: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs in [docs/adr/](docs/adr/). Minimum macOS is 15; Swift 6 language mode with strict concurrency.
 
-- `Package.swift` (root) holds the testable logic. Modules are added only when they get code.
-  - `LeafCore` — notes on disk, frontmatter, `NoteStore` (safe save, recovery journal, conflict copies), `Autosaver`, `FolderWatcher`. Foundation only.
-  - `LeafCrashWriter` — helper executable used only by the crash tests.
-  - `MarkdownEngine` — own incremental parser (`MarkdownDocument`), Foundation only. The supported dialect and deviations are listed in `docs/ARCHITECTURE.md#markdown-dialect-markdownengine`. Any change must keep the randomized incremental-vs-fresh equivalence test passing.
-  - `Editor` — `MarkdownEditor`: a live-preview NSTextView on TextKit 2 (AppKit, default MainActor isolation). It mirrors storage edits into `MarkdownDocument` and styles for display only. See `docs/ARCHITECTURE.md#live-preview-editor-editor`.
-- `project.yml` (XcodeGen) defines the app target `Leaf` (`App/`) and the UI tests `LeafUITests` (`UITests/`). The app is a thin AppKit layer: the sheet panel, hotkeys, menu bar and settings. `SheetController` is split by part into `App/SheetController+….swift` extensions; their stored properties live in the class body in `SheetController.swift`, and a member another part uses is internal, the rest private.
-- Minimum macOS is 15. Swift 6 language mode with strict concurrency.
+- `MarkdownEngine`: any change must keep the randomized incremental-vs-fresh equivalence test passing.
+- `SheetController` is split by part into `App/SheetController+….swift` extensions; their stored properties live in the class body in `SheetController.swift`, and a member another part uses is internal, the rest private.
 
 Storage invariants (see ADR-0005). Never weaken them:
 1. `.md` files in the user's folder are the source of truth. Every index is a cache.
@@ -84,17 +80,7 @@ Storage invariants (see ADR-0005). Never weaken them:
 
 ## Status
 
-- **Stages.** Stage 1 (foundation) was done on 2026-09-16, Stage 2 (MVP) on 2026-09-18, Stage 3 on 2026-09-26. Stage 4 is in progress (the owner chose the order on 2026-09-29: reliability first); what it still lacks is on the roadmap in [README.md](README.md#planned-features).
-- **History.** What was built, decided and fixed, stage by stage and request by request, is in [docs/HISTORY.md](docs/HISTORY.md) (the owner moved it out of this file on 2026-10-28). Add to it at the end of every batch of work.
-- **Not yet checked by hand** (since Stage 1): the sheet over a full-screen app and on another Space; a notes folder in iCloud Drive; the emoji picker (the system viewer from the sheet too), IME and VoiceOver inside the non-activating panel.
-- **Encrypted notes** ([ADR-0018](docs/adr/0018-encrypted-notes.md); the owner skipped the questions, so every choice there is Claude's, for the owner to review). Not built yet: changing the password, forgetting the kept one, notes tied to an app or a website.
-- **Audits** are in `docs/audit/` (reports, `PROGRESS.md`); the tags `pre-audit-baseline`, `pre-audit-2026-10-01` and `pre-cleanup-2026-10-27` mark the code before each.
-
-## Standards
-
-- **Code:** [docs/standards/CONVENTIONS.md](docs/standards/CONVENTIONS.md). Read it before writing or changing Swift.
-- **Look, components and the UI's words:** [docs/standards/DESIGN_SYSTEM.md](docs/standards/DESIGN_SYSTEM.md). Read it before changing anything a person sees or reads.
-- A rule changes in those documents first, then in the code. The sections below hold what they do not: product decisions, storage, safety and the editor's architecture, and working on the owner's Mac.
+Where the work stands (stages, what is not yet checked by hand, encrypted notes, audits): [docs/HISTORY.md#status](docs/HISTORY.md#status). The cleanup's progress and the items waiting for a review: [docs/audit/PROGRESS.md](docs/audit/PROGRESS.md). Add to HISTORY.md at the end of every batch of work.
 
 ## Product decisions (the owner's; never undo them)
 
@@ -152,18 +138,7 @@ Each of these guards against a loss an audit or a review found. Never weaken one
 
 ## Editor rules
 
-- Live-preview styling is display-only, via `NSTextContentStorageDelegate`. Never write styling into `NSTextStorage`.
-- Widgets are drawn by `nonisolated` `NSTextLayoutFragment` subclasses, not attachments.
-- Never touch `NSTextView.layoutManager`: it silently switches the view to TextKit 1.
-- Never use `NSIntersectionRange` to clamp a caret: it turns an empty range at the end of the text into `{0, 0}`.
-- For on-screen geometry use `MarkdownEditor.containerRect(of:)`, which lays out the viewport first. `enumerateTextSegments` and `firstRect(forCharacterRange:)` report wrong y positions for just-edited lines.
-- TextKit 2 reuses layout fragments on `invalidateLayout`: anything a fragment draws from `Decorations` (offsets, widths, hover) changes only through `invalidateDisplay`, which makes the paragraphs and fragments again.
-- The editor's find matches are recomputed on every edit and on `load()`; per-note caches (table widths, pictures, failed pictures) are reset in `load()`.
-- Tags and wiki links: `TagSyntax.isNameCharacter` is the one rule both the parser and the editor's suggestions use. `SheetController.refreshSuggestionSources()` fills `MarkdownEditor.noteTitles` and `knownTags` from the note summaries on every note switch, never per keystroke: a full scan is too slow.
-- New editing commands go into `EditCommands` as pure functions with before → after tests ([CONVENTIONS.md CV-13.9](docs/standards/CONVENTIONS.md#13-tests)).
-- Wide blocks: a table row off the caret is one line (`.byClipping`) drawn moved by its table's sideways offset; the row at the caret is raw Markdown and wraps, never moved, because the caret and selection are drawn where TextKit laid the text out. A click on a moved row places the caret itself (`sidewaysShift(at:)`), since AppKit's drag tracking would select towards the unmoved pointer. The caret's cell is counted by the pipes (`TableLine.cellIndex`), never by the parser's trimmed cell ranges: an empty cell's range lies after its spaces. A picture's room under its line is paragraph spacing (`ParagraphStyler`, `DecoratedLayoutFragment.room`); its frame starts under the fragment's last line of text.
-- Scrolling is Leaf's own (the owner's request, 2026-09-29): `SheetPanel.sendEvent` hands every scroll-wheel event to `DirectScrolling` (Editor) and never to the views. It moves the innermost scroll view under the pointer that has room, exactly by the event's delta, clamped to the clip view's travel (its own `contentInsets` included); sideways deltas move only a table or a picture wider than the text. Momentum is applied the same way (the owner wants the glide), so a swipe glides and stops dead at an end, like hitting a wall; a gesture and its momentum stay with the scroll view they began in. Do not bring back elasticity tweaks, KVO or clip view subclasses: they fought AppKit's concurrent scrolling and drew the text twice.
-- `Spikes/TextKit2` is a throwaway benchmark harness. Keep it until the Editor has its own benchmarks.
+In [.claude/rules/editor.md](.claude/rules/editor.md), which loads when a session touches the editor, the sheet panel or `SheetController`. Read it before changing anything about text layout, drawing, the caret or scrolling.
 
 ## Working on the owner's Mac
 
@@ -172,13 +147,7 @@ Each of these guards against a loss an audit or a review found. Never weaken one
 - Debug builds started with `-recoveryFolderPath` (UI tests, manual checks) keep the settings, the last note, carets and gallery choices in the `io.github.qarge.Leaf.testing` defaults domain (`Preferences.store`), so they never touch the owner's values; the notes folder stays in the standard domain, where launch arguments land. They share the bundle ID with the installed Leaf, so they must not touch anything keyed by it outside their own folders and defaults domain. Testing runs (`Preferences.isTestingRun`) skip the sheet's frame autosave and Spotlight, and never call `UNUserNotificationCenter` (the notification settings belong to the bundle ID); they log "Reminder due (testing run, not shown)" instead.
 - KeyboardShortcuts keeps shortcuts in the standard defaults domain, shared with the installed Leaf even in testing runs: UI tests never record a shortcut, and manual checks never press a recorder's reset button (it writes to the owner's defaults); to look at it, show it in a local Debug build that is never committed. Frame autosave (`NSWindow Frame Sheet`) also writes to the standard domain in testing runs: a check that resizes the sheet calls `setFrameAutosaveName("")` first.
 - An ad-hoc Leaf gets no notification prompt: macOS refuses until notifications are turned on for Leaf in System Settings, and Leaf says so once per run (`showNotificationsOffAlert`).
-- UI tests:
-  - launch with `-resetTestingSettings YES` (except a relaunch that checks remembered state) and `-welcomeShown YES`, with the Mac's text substitutions off, and restore the clipboard;
-  - never press global-looking shortcuts that other apps may own, and never open URLs (`XCUIApplication.open`, `open`): LaunchServices starts extra copies of Leaf; use `-testingLinks`;
-  - never type non-ASCII (`typeText`): it switches on the "Unicode Hex Input" layout and leaves it in the owner's input sources; put the text on `NSPasteboard` and press ⌘V. Typing goes through the active keyboard layout: switch to ABC with `TISSelectInputSource` before a run that types, and put the owner's back after;
-  - open the leaf's menu only through `chooseFromStatusMenu` (its items exist while it is closed: wait for `isHittable`, click by coordinate); scope queries for menu bar items to the status item, since main-menu items get identifiers from their selector names;
-  - Settings are a lazy stack (scroll a card into view before looking for its controls), and a `Text` given an `accessibilityLabel` shows it as the static text's `value`, not its `label`;
-  - they need the owner to authenticate Automation Mode; when that times out, check flows by hand with System Events (see memory notes).
+- UI tests: how to write them is in [.claude/rules/ui-tests.md](.claude/rules/ui-tests.md) (loads with `UITests/`). They need the owner to authenticate Automation Mode; when that times out, check flows by hand with System Events (see memory notes).
 - Manual checks: take the window's frame from CGWindowList right before every click (the sheet is movable by its background, so it drifts), or the click lands in the owner's apps or flips a setting. System Events types through the active layout too, and its `click at` is an Accessibility press, not a mouse event; post a `CGEvent` to test mouse monitors.
 - Profiling: never `xctrace record --launch` (it starts `/Applications/Leaf.app`, not the build); launch the build yourself and `--attach`. Release builds carry no `get-task-allow` (audit SEC-9): profile a Debug build, or build Release with `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES` to attach.
 - CI runs on GitHub (`macos-26`) on every push to `main`. It was red from 2026-09-21 without anyone noticing: after a push, look at it (`gh run list --branch main`). The owner pushes; Claude never pushes without confirmation.

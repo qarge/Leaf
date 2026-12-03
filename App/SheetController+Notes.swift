@@ -77,7 +77,7 @@ extension SheetController {
         guard self.store === store else { return }
         reminders.start(with: summaries)
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
-            Task { @MainActor in await self?.handleExternalChanges(urls) }
+            Task { await self?.handleExternalChanges(urls) }
         }
         backups.backUpIfDue()
         if backupTimer == nil {

@@ -41,7 +41,7 @@ extension SheetController {
             }
         } catch {
             // The journal could not be read: its text waits for the next launch, set aside before any save.
-            Log.app.error("Could not recover unsaved text: \(error.localizedDescription, privacy: .private)")
+            Log.storage.error("Could not recover unsaved text: \(error.localizedDescription, privacy: .private)")
             reportRecoveryError()
         }
         // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
@@ -58,7 +58,6 @@ extension SheetController {
             pendingLinks = []
             for link in links { await link() }
         } catch {
-            Log.app.error("Could not open a note: \(error.localizedDescription, privacy: .private)")
             reportError(String(localized: "Leaf could not open the note"), error)
         }
         do {
@@ -67,7 +66,8 @@ extension SheetController {
                 try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day))
             }
         } catch {
-            Log.app.error("Could not clean up the trash: \(String(describing: error), privacy: .private)")
+            Log.storage.error(
+                "Could not empty old notes from the trash: \(error.localizedDescription, privacy: .private)")
         }
         await trashSelfDeletedNotes()
         let summaries = await store.allSummaries()
@@ -106,7 +106,7 @@ extension SheetController {
             self.note = renamed
             rememberCurrentNote()
         } catch {
-            Log.app.error("Rename failed: \(error.localizedDescription, privacy: .private)")
+            Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -213,7 +213,7 @@ extension SheetController {
         do {
             try await store.deleteIfBlank(previous)
         } catch {
-            Log.app.error("Could not delete an empty note: \(error.localizedDescription, privacy: .private)")
+            Log.storage.error("Could not delete an empty note: \(error.localizedDescription, privacy: .private)")
         }
         return true
     }

@@ -35,14 +35,14 @@ extension SheetController {
         do {
             let outcomes = try await store.recoverPendingSaves()
             if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {
-                showRecoveryFailedAlert()
+                reportRecoveryError()
             } else if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
                 showRecoveryAlert()
             }
         } catch {
             // The journal could not be read: its text waits for the next launch, set aside before any save.
             Log.app.error("Could not recover unsaved text: \(error.localizedDescription, privacy: .private)")
-            showRecoveryFailedAlert()
+            reportRecoveryError()
         }
         // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
         guard self.store === store else { return }

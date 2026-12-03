@@ -114,7 +114,8 @@ extension SheetController {
         presentAlert(alert)
     }
 
-    func showRecoveryFailedAlert() {
+    /// Text from the recovery journal could not be written back at launch: it waits, safe, for the next one.
+    func reportRecoveryError() {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not restore unsaved text yet")

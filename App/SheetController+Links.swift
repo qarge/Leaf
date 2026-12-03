@@ -20,12 +20,10 @@ extension SheetController {
         case .revealInFinder(let url):
             guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
                 let alert = NSAlert()
-                alert.window.sharingType = panel.sharingType
                 alert.alertStyle = .informational
                 alert.messageText = String(localized: "The file is not there")
                 alert.informativeText = url.path(percentEncoded: false)
-                alert.beginSheetModal(for: panel)
-                return
+                return presentAlert(alert)
             }
             NSWorkspace.shared.activateFileViewerSelecting([url])  // shown, never opened or run
             if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
@@ -39,20 +37,18 @@ extension SheetController {
             }
             // Starting a note writes, so it asks first, like other schemes (audit ED-15).
             let alert = NSAlert()
-            alert.window.sharingType = panel.sharingType
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Start a note with this link's text?")
             alert.informativeText = url.absoluteString
             alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
             alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""
             alert.buttons[0].keyEquivalent = "\r"
-            alert.beginSheetModal(for: panel) { [weak self] response in
+            presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
                 Task { await self?.perform(link) }
             }
         case .confirm(let url):
             let alert = NSAlert()
-            alert.window.sharingType = panel.sharingType
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Open this link in another app?")
             alert.informativeText = url.absoluteString
@@ -60,7 +56,7 @@ extension SheetController {
             let open = alert.addButton(withTitle: String(localized: "Open Link"))
             open.keyEquivalent = ""
             alert.buttons[0].keyEquivalent = "\r"
-            alert.beginSheetModal(for: panel) { [weak self] response in
+            presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
                 NSWorkspace.shared.open(url)
                 if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }

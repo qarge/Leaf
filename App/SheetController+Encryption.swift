@@ -49,6 +49,7 @@ extension SheetController {
         var password = typed
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
         guard let password else { return }  // cancelled
+        // Whatever the failure, this password does not open the block: the lock says so, and nothing is written.
         guard let key = try? await Self.key(opening: locked.body, password: password) else {
             lockModel.showProblem(typed == nil ? .keptDoesNotOpen : .wrongPassword)
             return
@@ -154,7 +155,7 @@ extension SheetController {
 
     // MARK: The card
 
-    func openEncryptCard() {
+    private func openEncryptCard() {
         guard encryptCard == nil else { return }
         present(.editor)
         lockModel.password = ""

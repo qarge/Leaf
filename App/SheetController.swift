@@ -133,6 +133,8 @@ final class SheetController: NSObject {
     var galleryOpenings = 0
     /// A slide out is under way; showing again turns it round.
     private var isSlidingOut = false
+    /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
+    private var slideOuts = 0
     /// The block observers' tokens, each with its centre, removed when the controller goes (CV-7.5).
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
 
@@ -609,6 +611,8 @@ final class SheetController: NSObject {
         else { return false }
         let frames = Preferences.edge.frames(for: panel.frame.size, in: screen)
         isSlidingOut = true
+        slideOuts += 1
+        let slide = slideOuts
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Look.Motion.quick
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -616,7 +620,7 @@ final class SheetController: NSObject {
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.isSlidingOut else { return }  // shown again meanwhile
+                guard let self, self.isSlidingOut, slide == self.slideOuts else { return }  // shown again meanwhile
                 self.isSlidingOut = false
                 self.panel.orderOut(nil)
                 self.panel.alphaValue = 1

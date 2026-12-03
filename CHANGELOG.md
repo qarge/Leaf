@@ -98,7 +98,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A ⌘-clicked link's question (open it in another app, or start a note with its text) and "The file is not there" show in a note's own window too; while the sheet was hidden, nothing showed.
 - A `leaf:` link, a reminder or a Spotlight result whose note cannot be found says so, and where it may be, instead of only beeping.
-- When the sheet hides and no other app is known to go back to, the keyboard goes to the Finder and the notes' own windows stay on screen; Leaf used to hide itself and them with it.
+- When the sheet hides and no other app is known to go back to, the keyboard goes to the app with the frontmost window (the Finder when there is none), and the notes' own windows stay on screen; Leaf used to hide itself and them with it.
+- After a save panel or the emoji viewer, the app a ⌘-clicked link opens stays in front: the app you came from could come up over it. A link no app can open no longer hides the sheet.
+- Hiding, showing and hiding the sheet again within its slide no longer takes it off screen before it has slid away.
+- The gallery no longer shows a note's preview from before Leaf put back its unsaved text, when it was opened at launch or right after a notes folder switch.
 - Going back from Settings to the gallery no longer brings the sheet back when it was hidden, or a note shown, while the gallery's notes were read.
 - With one notes folder inside another (`~/Notes` and `~/Notes/Work`), the gallery no longer shows the inner folder, or a folder inside a notebook, as a notebook after switching between them.
 - A note is no longer moved into another notes folder's trash. After the notes folder was changed in Settings while the gallery showed a notebook, the gallery could show that notebook of the old folder again, and deleting a note there moved it into the new folder's trash, which empties itself. The gallery now opens on All Notes of the new folder, and the store moves only notes of its own folder or archive.

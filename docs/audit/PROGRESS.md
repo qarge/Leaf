@@ -161,7 +161,25 @@
     clean, 424 package tests; waits for the owner's word before `main`. Merged into this branch, its `sheetShown`
     becomes `isSheetShown` and `lockModel.busy`/`problem` become `isWorking`/`showProblem`.
   - Checks: 423 package tests, a Debug build without warnings, lint, headers, translations. UI tests not run this
-    session. Installed. Next: section 3.3, Settings.
+    session. Installed.
+- Known issues, before section 3.3 (2026-12-04, the owner's request). On this branch: the end of a slide out turned
+  round (98a1980); the keyboard to the app with the frontmost window rather than the Finder (866b06d); an opened
+  link's app keeping the keyboard (9f5c6ce); a gallery read that overlapped the replay of unsaved text (b4038da,
+  c812237; the backlog item of 2026-11-04). On `fix/unlock-after-hide-2026-11-04`: a pin crossing an unlock, in both
+  orders (69522e2, ae990dc, 4936ea5), and an unlock counting a note written plain since as sealed (ef11397).
+  - Reviewed in fresh subagents (reviews 7 to 9), nothing waits. Fixed from them: ae990dc (important: in the other
+    order, what was typed went unsaved), c812237, ef11397 (its test failing first), 4936ea5.
+  - Store tests: `anUnlockRedoneOnAPinnedVersionKeepsThePin` (fails when the older version opens) and
+    `aLateUnlockLeavesAPlainNoteSaveable`. The app-layer fixes have no unit test, since the package tests cannot reach
+    `SheetController`: built, reviewed, and `appInFront` run on its own. UI tests not run.
+  - Deferred minors: an invisible or 1×1 window of a regular app above the front window would take the keyboard
+    (866b06d); with Leaf active after a save panel, a link handler that opens in the background, or Show in Finder of
+    a file deleted since the gallery listed it, leaves Leaf active with no window (9f5c6ce).
+  - Found, older: own keys lost when they cross a save, a rename or the lock after hiding, and a lock after hiding
+    that the sheet's return leaves half done. Both in the backlog's section 0, for their own fix branch.
+  - The fix branch: 426 package tests, a Debug build without warnings, lint; it waits for the owner's word.
+  - Checks: 423 package tests, a Debug build without warnings, lint, headers, translations. Installed. Next: section
+    3.3, Settings.
 
 ## Audit of 2026-10-01
 

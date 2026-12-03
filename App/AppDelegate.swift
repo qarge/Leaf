@@ -279,6 +279,16 @@ enum Preferences {
         #endif
     }
 
+    /// A testing run's pause before a note is unlocked, in seconds (`-testingUnlockDelay`), so a UI test can hide the
+    /// sheet while the password is tried. Zero in any other run.
+    static var testingUnlockDelay: TimeInterval {
+        #if DEBUG
+            isTestingRun ? UserDefaults.standard.double(forKey: "testingUnlockDelay") : 0
+        #else
+            0
+        #endif
+    }
+
     /// Debug builds started by the UI tests with `-resetTestingSettings YES` begin from the default settings.
     static func resetTestingSettingsIfAsked() {
         #if DEBUG

@@ -612,12 +612,30 @@ public actor NoteStore {
         var unlocked = note
         unlocked.text.body = try NoteCipher.open(note.body, with: key)
         unlocked.lock = key
-        // The base is what the file says, opened: the lines `open` added in memory (an id) are not in it.
+        // The base is what the file says, opened: the lines `open` added in memory (an id) are not in it. A plain base
+        // is already opened, or was written plain since (Remove Encryption): then the file is not counted as sealed
+        // again, or every save of the plain note would be refused.
         var base = NoteText(parsing: baseTexts[note.id] ?? note.text.text)
-        if NoteCipher.isSealed(base.body) { base.body = unlocked.body }
+        if NoteCipher.isSealed(base.body) {
+            base.body = unlocked.body
+            encrypted.insert(note.id)
+        }
         baseTexts[note.id] = base.text
-        encrypted.insert(note.id)
         return unlocked
+    }
+
+    /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran): the plain
+    /// text leaves the store, and the base is again the sealed text `locked` holds, as before `unlock`.
+    public func forgetUnlock(of locked: Note) {
+        // A save since the unlock (a pin of the locked note) left a sealed base already, and a plain version read from
+        // disk meanwhile (the encryption taken away elsewhere) is the base it should be.
+        guard let text = baseTexts[locked.id], NoteCipher.isSealed(locked.body), encrypted.contains(locked.id) else {
+            return
+        }
+        var base = NoteText(parsing: text)
+        guard !NoteCipher.isSealed(base.body) else { return }
+        base.body = locked.body
+        baseTexts[locked.id] = base.text
     }
 
     /// The note locked again: its body sealed with its key, the plain text and the key gone from the store. Save it

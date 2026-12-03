@@ -49,19 +49,35 @@ extension SheetController {
         var password = typed
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
         guard let password else { return }  // cancelled
+        if Preferences.testingUnlockDelay > 0 { try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay)) }
+        // The sheet hid, or another note or notes folder came, while the password was asked for or tried: the note stays
+        // locked, as a note locks when the sheet hides (ADR-0018), and a problem shows only under its own lock.
+        func isLockInView() -> Bool {
+            sheetShown && self.store === store && note?.id == locked.id && note?.isLocked == true
+        }
         guard let key = try? await Self.key(opening: locked.body, password: password) else {
-            lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword
+            if isLockInView() { lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword }
             return
         }
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
-        guard self.store === store, let current = note, current.id == locked.id, current.isLocked else { return }
+        guard isLockInView(), var current = note else { return }
         do {
-            let unlocked = try await store.unlock(current, with: key)
-            guard note?.id == unlocked.id, note?.isLocked == true else { return }
+            var unlocked = try await store.unlock(current, with: key)
+            // Only the frontmatter changed meanwhile (a pin, a colour): the same block opens again with it, so that
+            // the note shown, and the base its saves merge over, are the newest.
+            while isLockInView(), let newer = note, newer.text != current.text, newer.body == current.body {
+                await store.forgetUnlock(of: current)
+                current = newer
+                unlocked = try await store.unlock(current, with: key)
+            }
+            // A newer version read from disk meanwhile (another Mac's edit) is in view: opening this older one would
+            // save over that edit. The lock stays for another try. Its plain text leaves the store again, as when the
+            // note locks.
+            guard isLockInView(), note?.text == current.text else { return await store.forgetUnlock(of: current) }
             if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {
-            lockModel.problem = .wrongPassword  // the newer version is under another password
+            if isLockInView() { lockModel.problem = .wrongPassword }  // the newer version is under another password
         }
     }
 

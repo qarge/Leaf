@@ -177,7 +177,9 @@
     a file deleted since the gallery listed it, leaves Leaf active with no window (9f5c6ce).
   - Found, older: own keys lost when they cross a save, a rename or the lock after hiding, and a lock after hiding
     that the sheet's return leaves half done. Both in the backlog's section 0, for their own fix branch.
-  - The fix branch: 426 package tests, a Debug build without warnings, lint; it waits for the owner's word.
+  - The fix branch merged into `main` (51d00b8) and `main` into this branch, at the owner's word (2026-12-04): its
+    `sheetShown` became `isSheetShown` and `lockModel`'s `problem` became `showProblem`; 427 package tests, the app
+    and the UI tests build. Its UI test (an unlock still running as the sheet hides) not run since the merge.
   - Checks: 423 package tests, a Debug build without warnings, lint, headers, translations. Installed. Next: section
     3.3, Settings.
 

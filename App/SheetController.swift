@@ -738,11 +738,11 @@ final class SheetController: NSObject {
             self.outsideClickMonitor = nil
         }
         // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
-        // another window is open. With none known, or quit since, the Finder takes it, as when an app hides. Hiding
-        // Leaf for that hid the notes' own windows too (CV-6.5).
+        // another window is open. With none known, or quit since, the app of the frontmost window takes it, as when an
+        // app hides, or the Finder. Hiding Leaf for that hid the notes' own windows too (CV-6.5).
         if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
             let back =
-                lastOtherApp.flatMap { $0.isTerminated ? nil : $0 }
+                lastOtherApp.flatMap { $0.isTerminated ? nil : $0 } ?? Self.appInFront()
                 ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
             back?.activate(from: .current, options: [])
         }
@@ -750,6 +750,22 @@ final class SheetController: NSObject {
             await flush(renaming: true)
             await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
         }
+    }
+
+    /// The app of the frontmost window on screen that is not Leaf's: the one macOS gives the keyboard to when an app
+    /// hides. Window owners need no screen-recording permission, only window titles do.
+    private static func appInFront() -> NSRunningApplication? {
+        let windows =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
+                owner != ProcessInfo.processInfo.processIdentifier,
+                let app = NSRunningApplication(processIdentifier: owner), app.activationPolicy == .regular
+            else { continue }
+            return app
+        }
+        return nil
     }
 }
 

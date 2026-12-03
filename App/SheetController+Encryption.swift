@@ -68,12 +68,12 @@ extension SheetController {
     /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again and typed
     /// into meanwhile, it stays unlocked until the next time.
     func lockNoteAfterHiding() async {
-        guard let store, let open = note, open.lock != nil, !sheetShown, await settleEdits(), self.store === store,
+        guard let store, let open = note, open.lock != nil, !isSheetShown, await settleEdits(), self.store === store,
             let current = note, current.id == open.id, current.lock != nil
         else { return }
         do {
             let locked = try await store.lock(current)
-            guard !sheetShown, autosaver.isIdle, note?.id == locked.id, note?.lock != nil else { return }
+            guard !isSheetShown, autosaver.isIdle, note?.id == locked.id, note?.lock != nil else { return }
             display(locked)
         } catch {
             Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
@@ -127,7 +127,7 @@ extension SheetController {
             if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
             NotesPassword.keep(password, hint: hint)
             closeEncryptCard()
-            if !sheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
+            if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
         }
@@ -177,6 +177,6 @@ extension SheetController {
         encryptCard = nil
         lockModel.password = ""
         lockModel.verify = ""
-        if returningFocus, mode == .editor, sheetShown { focusNoteContent() }
+        if returningFocus, mode == .editor, isSheetShown { focusNoteContent() }
     }
 }

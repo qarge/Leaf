@@ -493,7 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The status menu's Open Leaf: like the main shortcut, but it never hides a sheet that is already up.
     @objc private func openSheet() {
-        if !sheet.sheetShown { sheet.toggle() }
+        if !sheet.isSheetShown { sheet.toggle() }
     }
 
     @objc private func hideSheet() {

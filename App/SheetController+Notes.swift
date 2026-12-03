@@ -258,7 +258,7 @@ extension SheetController {
 
     /// Shows `note` with `selection`, or with the caret where it was last left.
     func display(_ note: Note, selection: NSRange? = nil) {
-        if !walkingHistory { record(note.id) }
+        if !isWalkingHistory { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
@@ -310,7 +310,7 @@ extension SheetController {
             spotlight.refresh(from: store)
             reminders.refresh(from: store)
         }
-        if mode == .gallery, sheetShown { await reloadGalleryForOutsideChanges() }
+        if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
         let path = note.url.resolvingSymlinksInPath().path
         guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
@@ -401,8 +401,8 @@ extension SheetController {
         var index = historyIndex + step
         while history.indices.contains(index) {
             if let url = await store.url(forNoteID: history[index]) {
-                walkingHistory = true
-                defer { walkingHistory = false }
+                isWalkingHistory = true
+                defer { isWalkingHistory = false }
                 await open(url)
                 if note?.id == history[index] { historyIndex = index }
                 return
@@ -435,7 +435,7 @@ extension SheetController {
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.
     func rememberCaret() {
-        guard let note, !note.isLocked, mode == .editor || !sheetShown else { return }
+        guard let note, !note.isLocked, mode == .editor || !isSheetShown else { return }
         let id = note.id.uuidString
         var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         positions.removeAll { $0["id"] as? String == id }

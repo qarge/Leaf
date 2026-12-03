@@ -119,20 +119,20 @@ final class SheetController: NSObject {
     /// The notes opened in this session, by id (a rename or a move keeps them), and where ⌘[ and ⌘] stand.
     var history: [UUID] = []
     var historyIndex = -1
-    var walkingHistory = false
+    var isWalkingHistory = false
     /// The notes being opened, by resolved path (`holdOpening`).
     var notesOpening: [String] = []
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
     var suggestionScan: Task<Void, Never>?
-    var galleryReloading = false
-    var galleryReloadAgain = false
+    var isGalleryReloading = false
+    var shouldReloadGalleryAgain = false
     var sourceSwitches = 0
     /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet
     /// elsewhere meanwhile (hiding it, another screen): the opening shows the gallery only if nothing came after it.
     var galleryOpenings = 0
     /// A slide out is under way; showing again turns it round.
-    private var slidingOut = false
+    private var isSlidingOut = false
     /// The block observers' tokens, each with its centre, removed when the controller goes (CV-7.5).
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
 
@@ -325,7 +325,7 @@ final class SheetController: NSObject {
 
     /// The main shortcut: hides the sheet, or shows what Settings chose for it (the last note by default).
     func toggle() {
-        guard !sheetShown else { return hide() }
+        guard !isSheetShown else { return hide() }
         guard Preferences.welcomeWasShown else { return show() }
         switch Preferences.opening {
         case .lastPlace: showLastPlace()
@@ -349,17 +349,17 @@ final class SheetController: NSObject {
         Task { [weak self] in await self?.reloadGallery() }
     }
 
-    /// Shows the gallery, or goes back to the note if the gallery is already showing. `keepingPlace` false opens it on
+    /// Shows the gallery, or goes back to the note if the gallery is already showing. `keepsPlace` false opens it on
     /// all the notes even from a note in a notebook, as a search does.
-    func toggleGallery(keepingPlace: Bool = true) async {
-        if sheetShown, mode == .gallery {
+    func toggleGallery(keepsPlace: Bool = true) async {
+        if isSheetShown, mode == .gallery {
             present(.editor)
             return
         }
         // With the notes already known, the gallery shows at once and catches up after the save and the folder
         // scan, instead of making the shortcut wait for both (audit CP-4). The first time, it waits, so it never
         // flashes empty or shows the archive's notes under "Notes".
-        let source = keepingPlace ? galleryPlaceOfOpenNote() : .notes
+        let source = keepsPlace ? galleryPlaceOfOpenNote() : .notes
         let showAtOnce = gallery.source == source && !gallery.notes.isEmpty
         sourceSwitches += 1  // and a switch still reading its notes does not land after this
         galleryOpenings += 1
@@ -401,7 +401,7 @@ final class SheetController: NSObject {
 
     /// Shows the keyboard cheat sheet (⌘/), or goes back if it is already showing.
     func toggleShortcuts() {
-        if sheetShown, mode == .shortcuts { return closeOverlay() }
+        if isSheetShown, mode == .shortcuts { return closeOverlay() }
         shortcutsFromSettings = false
         presentOverlay(.shortcuts)
     }
@@ -424,7 +424,7 @@ final class SheetController: NSObject {
 
     /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
     func toggleMaximize() {
-        if !sheetShown { show() }
+        if !isSheetShown { show() }
         guard let screen = panel.screen ?? NSScreen.main else { return }
         // Restore only while the sheet keeps the frame Leaf gave it: once it was moved or resized by hand, the
         // next press maximizes again instead of jumping back to an old frame (audit AP-6). Comparing with the
@@ -444,7 +444,7 @@ final class SheetController: NSObject {
     /// SwiftUI makes Settings the first time they show, which took a noticeable moment on the first ⌘, after
     /// launch. Made ahead, offscreen, while the sheet is away, they open at once.
     func prepareSettings() {
-        guard !sheetShown, settingsView.superview == nil else { return }
+        guard !isSheetShown, settingsView.superview == nil else { return }
         settingsView.frame = container.bounds
         settingsView.layoutSubtreeIfNeeded()
     }
@@ -461,7 +461,7 @@ final class SheetController: NSObject {
 
     /// ⌘P and the main shortcut's "Search": the gallery with its search field on.
     func searchGallery() async {
-        if mode != .gallery || !sheetShown { await toggleGallery(keepingPlace: false) }  // a search looks everywhere
+        if mode != .gallery || !isSheetShown { await toggleGallery(keepsPlace: false) }  // a search looks everywhere
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
@@ -474,8 +474,8 @@ final class SheetController: NSObject {
     }
 
     private func presentOverlay(_ overlay: Mode) {
-        let fromNote = !sheetShown || mode == .editor
-        if !sheetShown {
+        let fromNote = !isSheetShown || mode == .editor
+        if !isSheetShown {
             returnMode = .editor
         } else if mode == .editor || mode == .gallery {
             if mode == .editor { rememberCaret() }
@@ -517,7 +517,7 @@ final class SheetController: NSObject {
     func present(_ newMode: Mode) {
         if newMode != .gallery { galleryOpenings += 1 }  // an opening of the gallery still reading gives way
         let interval = signposter.beginInterval("ShowSheet")
-        let opening = !sheetShown
+        let opening = !isSheetShown
         if mode != newMode {
             if newMode != .editor {
                 closeFind(returningFocus: false)
@@ -532,7 +532,7 @@ final class SheetController: NSObject {
             case .welcome: show(welcomeView)
             }
         }
-        if !sheetShown {
+        if !isSheetShown {
             switch Preferences.placement {
             case .edge:
                 slideIn()
@@ -576,7 +576,7 @@ final class SheetController: NSObject {
     /// there.
     private func slideIn() {
         guard let area = pointerScreenArea else { return }
-        slidingOut = false
+        isSlidingOut = false
         let frames = Preferences.edge.frames(for: panel.frame.size, in: area)
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.setFrame(frames.shown, display: false)
@@ -601,7 +601,7 @@ final class SheetController: NSObject {
             let screen = panel.screen?.visibleFrame
         else { return false }
         let frames = Preferences.edge.frames(for: panel.frame.size, in: screen)
-        slidingOut = true
+        isSlidingOut = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Look.Motion.quick
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -609,8 +609,8 @@ final class SheetController: NSObject {
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.slidingOut else { return }  // shown again meanwhile
-                self.slidingOut = false
+                guard let self, self.isSlidingOut else { return }  // shown again meanwhile
+                self.isSlidingOut = false
                 self.panel.orderOut(nil)
                 self.panel.alphaValue = 1
                 // Past the edge may be on the next display; the remembered frame stays on this one.
@@ -633,18 +633,18 @@ final class SheetController: NSObject {
 
     /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
     /// above it; the other screens draw their own.
-    func show(_ view: NSView, withToolbar toolbar: Bool = false) {
+    func show(_ view: NSView, withToolbar hasToolbar: Bool = false) {
         tableControls?.close()
         closeMoreMenu()
         closeEncryptCard(returningFocus: false)
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
-        let bar = toolbar ? Look.toolbarHeight : 0
+        let bar = hasToolbar ? Look.toolbarHeight : 0
         view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - bar)
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
-        guard toolbar else { return }
+        guard hasToolbar else { return }
         editorToolbar.frame = NSRect(
             x: 0, y: container.bounds.height - bar, width: container.bounds.width, height: bar)
         editorToolbar.autoresizingMask = [.width, .minYMargin]
@@ -694,7 +694,7 @@ final class SheetController: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
-                guard let self, self.sheetShown, !NSApp.isActive,
+                guard let self, self.isSheetShown, !NSApp.isActive,
                     Preferences.isOn(Preferences.hideOnOutsideClick)
                 else { return }
                 self.hide()
@@ -702,14 +702,14 @@ final class SheetController: NSObject {
         }
     }
 
-    var isVisible: Bool { sheetShown }
+    var isVisible: Bool { isSheetShown }
 
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
-    var sheetShown: Bool { panel.isVisible && !slidingOut }
+    var isSheetShown: Bool { panel.isVisible && !isSlidingOut }
 
     /// Hides at once; saving and renaming continue in the background.
     func hide() {
-        guard sheetShown else { return }
+        guard isSheetShown else { return }
         galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
         closeFind(returningFocus: false)
         closeOutline()

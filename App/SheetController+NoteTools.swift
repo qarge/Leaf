@@ -205,7 +205,7 @@ extension SheetController {
 
     /// Shows the find field above the note (⌘F), or closes it if it is already showing.
     func toggleFind() {
-        if mode == .gallery, sheetShown {
+        if mode == .gallery, isSheetShown {
             gallery.toggleSearch()
             if gallery.isSearching { focusGallerySearch() }
             return

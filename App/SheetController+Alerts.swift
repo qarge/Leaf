@@ -33,7 +33,7 @@ extension SheetController {
     /// own windows too (AP-9, AP-11).
     private func presentAlert(_ alert: NSAlert) {
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
-        guard !sheetShown else { return alert.beginSheetModal(for: panel) }
+        guard !isSheetShown else { return alert.beginSheetModal(for: panel) }
         waitingAlerts.append(alert)
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
         // with it all main-actor work (saves, opening notes), until it is answered.
@@ -49,7 +49,7 @@ extension SheetController {
             alert.runModal()
             waitingAlerts.removeFirst()
         }
-        if !sheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
     }
 
     func reportSaveError(_ error: any Error) {

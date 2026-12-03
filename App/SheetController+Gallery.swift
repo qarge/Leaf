@@ -165,16 +165,16 @@ extension SheetController {
     /// A sync can bring changes in quick bursts. While one reload runs, the next ones collapse into a single
     /// reload after it, instead of a full folder scan per burst (audit CP-12).
     func reloadGalleryForOutsideChanges() async {
-        guard !galleryReloading else {
-            galleryReloadAgain = true
+        guard !isGalleryReloading else {
+            shouldReloadGalleryAgain = true
             return
         }
-        galleryReloading = true
-        defer { galleryReloading = false }
+        isGalleryReloading = true
+        defer { isGalleryReloading = false }
         repeat {
-            galleryReloadAgain = false
+            shouldReloadGalleryAgain = false
             await reloadGallery()
-        } while galleryReloadAgain
+        } while shouldReloadGalleryAgain
     }
 
     /// Reads the notes of the place shown, or of `source`, into the gallery. Another place is switched to only once

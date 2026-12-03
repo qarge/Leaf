@@ -10,10 +10,13 @@ enum SheetError: LocalizedError, Sendable {
     /// The note a link, a reminder or a Spotlight result names is not among the notes folder's notes: an archived
     /// one is not looked for.
     case noteNotFound
+    /// Work that needs the notes folder asked before it was open.
+    case noNotesFolder
 
     var errorDescription: String? {
         switch self {
         case .notebookNameTaken: String(localized: "A notebook or folder with that name already exists.")
+        case .noNotesFolder: String(localized: "The notes folder is not open yet.")
         case .noteNotFound:
             String(
                 localized:

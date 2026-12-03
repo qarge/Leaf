@@ -372,7 +372,7 @@ extension SheetController {
 
     /// A backup of the notes as they are now, the note being written saved first (ADR-0013).
     func backUp(_ reason: Backups.Reason) async throws -> Backups.Backup {
-        guard let store else { throw CocoaError(.fileNoSuchFile) }
+        guard let store else { throw SheetError.noNotesFolder }
         await flush()
         return try await Backups.make(
             notesFolder: store.folder, archiveFolder: store.archiveFolder, into: backups.folder, reason: reason)
@@ -382,7 +382,7 @@ extension SheetController {
     /// and a restore never starts over text that could not be saved; the notes as they are now are backed up; then
     /// the notes folder is opened again, so the note in view reads its file anew instead of one moved to the trash.
     func restore(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
-        guard let store else { throw CocoaError(.fileNoSuchFile) }
+        guard let store else { throw SheetError.noNotesFolder }
         let folder = backups.folder
         await flush(renaming: true)
         guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }

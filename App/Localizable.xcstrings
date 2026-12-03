@@ -4461,6 +4461,16 @@
         }
       }
     },
+    "The notes folder is not open yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка заметок ещё не открыта."
+          }
+        }
+      }
+    },
     "The password kept for Touch ID does not open this note.": {
       "localizations": {
         "ru": {

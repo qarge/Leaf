@@ -424,13 +424,18 @@ extension SheetController {
         suggestionScan = Task { [weak self] in
             let notes = await store.allSummaries()
             guard !Task.isCancelled else { return }
-            let sources = await Task.detached {
-                (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })
-            }.value
+            let sources = await Self.suggestionSources(in: notes)
             guard !Task.isCancelled else { return }
             self?.editor.noteTitles = sources.titles
             self?.editor.knownTags = sources.tags
         }
+    }
+
+    /// Every note's title and tags, read off the main thread: parsing all the notes takes a while.
+    @concurrent nonisolated private static func suggestionSources(
+        in notes: [NoteSummary]
+    ) async -> (titles: [String], tags: [String]) {
+        (titles: notes.map(\.title), tags: notes.flatMap { MarkdownDocument($0.body).tags })
     }
 
     /// Remembers where the caret is in the current note, so reopening the note continues there.
@@ -501,7 +506,7 @@ extension SheetController {
         return reserved.relativePath
     }
 
-    @concurrent private static func write(_ picture: PastedPicture, to url: URL) async throws {
+    @concurrent nonisolated private static func write(_ picture: PastedPicture, to url: URL) async throws {
         try Attachments.write(try picture.data(), to: url)
     }
 }

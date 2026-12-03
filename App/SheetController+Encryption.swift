@@ -50,23 +50,25 @@ extension SheetController {
         if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
         guard let password else { return }  // cancelled
         if Preferences.testingUnlockDelay > 0 { try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay)) }
+        // The sheet hid, or another note or notes folder came, while the password was asked for or tried: the note stays
+        // locked, as a note locks when the sheet hides (ADR-0018), and a problem shows only under its own lock.
+        func isLockInView() -> Bool {
+            sheetShown && self.store === store && note?.id == locked.id && note?.isLocked == true
+        }
         guard let key = try? await Self.key(opening: locked.body, password: password) else {
-            // A try that outlived the sheet leaves no problem waiting for its next showing.
-            if sheetShown { lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword }
+            if isLockInView() { lockModel.problem = typed == nil ? .keptDoesNotOpen : .wrongPassword }
             return
         }
-        // The sheet hid while the password was asked for or tried: the note stays locked, as a note locks when the sheet
-        // hides (ADR-0018). An edit from another Mac may have come meanwhile: it is the newest version that opens.
-        guard sheetShown, self.store === store, let current = note, current.id == locked.id, current.isLocked else {
-            return
-        }
+        // An edit from another Mac may have come meanwhile: it is the newest version that opens.
+        guard isLockInView(), let current = note else { return }
         do {
             let unlocked = try await store.unlock(current, with: key)
-            guard sheetShown, note?.id == unlocked.id, note?.isLocked == true else { return }
+            // Its plain text leaves the store again, as when the note locks.
+            guard isLockInView() else { return await store.forgetUnlock(of: current) }
             if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {
-            if sheetShown { lockModel.problem = .wrongPassword }  // the newer version is under another password
+            if isLockInView() { lockModel.problem = .wrongPassword }  // the newer version is under another password
         }
     }
 

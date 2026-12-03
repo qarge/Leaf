@@ -100,6 +100,25 @@ import Testing
         #expect(text.body == sealed, "byte for byte")
     }
 
+    @Test func anUnlockTakenBackLeavesNoPlainTextInTheStore() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let file = try readString(note.url)
+        try ("---\nmood: calm\nplace: home\n" + file.dropFirst(4)).write(
+            to: note.url, atomically: true, encoding: .utf8)
+        let locked = try await store.open(note.url)
+        _ = try await store.unlock(locked, with: lock)
+        await store.forgetUnlock(of: locked)  // the sheet hid before the note could show
+        // Another Mac changes a line far from where the pin goes.
+        let outside = try readString(note.url).replacingOccurrences(of: "mood: calm", with: "mood: glad")
+        try outside.write(to: note.url, atomically: true, encoding: .utf8)
+
+        let pinned = try await store.setPinned(true, for: locked)
+        #expect(try folder.markdownFiles().count == 1, "merged over the sealed base, no conflict copy")
+        let text = NoteText(parsing: try readString(pinned.url))
+        #expect(text["pinned"] == "true" && text["mood"] == "glad")
+        #expect(text.body == locked.body, "byte for byte")
+    }
+
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

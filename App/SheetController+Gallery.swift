@@ -38,9 +38,9 @@ extension SheetController {
                         note = opened
                         // An edit made elsewhere that the change's save merged in: shown, as below.
                         if opened.body != shown.body { await showMerged(opened, sent: shown) }
-                    } else {
-                        await store.forgetUnlock(of: changed)  // gone from view meanwhile: its plain text goes too
-                    }
+                    } else if note?.id != changed.id || note?.lock == nil {
+                        await store.forgetUnlock(of: changed)  // gone from view or locked meanwhile: so is its text
+                    }  // saved meanwhile, still open: that save left the base right
                 } else if note?.id == changed.id {
                     note = changed
                     // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save

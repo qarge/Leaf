@@ -30,11 +30,11 @@ extension SheetController {
     /// Shows an alert on the sheet while it is up. While the sheet is hidden, the alert comes on its own once the
     /// current work is done, so it never holds up its caller, and alerts that arrive meanwhile wait their turn.
     /// Afterwards the keyboard goes back to the app the user was in (audit AP-8); hiding Leaf for that hid the notes'
-    /// own windows too (AP-9, AP-11).
-    private func presentAlert(_ alert: NSAlert) {
+    /// own windows too (AP-9, AP-11). A question hands the button pressed to `answer` (CV-6.5).
+    func presentAlert(_ alert: NSAlert, answer: ((NSApplication.ModalResponse) -> Void)? = nil) {
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
-        guard !isSheetShown else { return alert.beginSheetModal(for: panel) }
-        waitingAlerts.append(alert)
+        guard !isSheetShown else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
+        waitingAlerts.append((alert, answer))
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
         // with it all main-actor work (saves, opening notes), until it is answered.
         if waitingAlerts.count == 1 {
@@ -45,11 +45,15 @@ extension SheetController {
     private func showWaitingAlerts() {
         let previous = NSWorkspace.shared.frontmostApplication
         NSApp.activate()  // an alert of its own needs Leaf active
-        while let alert = waitingAlerts.first {
-            alert.runModal()
+        var answers: [() -> Void] = []
+        while let waiting = waitingAlerts.first {
+            let response = waiting.alert.runModal()
             waitingAlerts.removeFirst()
+            if let answer = waiting.answer { answers.append { answer(response) } }
         }
         if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
+        for answer in answers { answer() }
     }
 
     func reportSaveError(_ error: any Error) {

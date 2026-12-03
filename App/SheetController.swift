@@ -98,7 +98,7 @@ final class SheetController: NSObject {
     var watcher: FolderWatcher?
     var isShowingSaveError = false
     /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).
-    var waitingAlerts: [NSAlert] = []
+    var waitingAlerts: [(alert: NSAlert, answer: ((NSApplication.ModalResponse) -> Void)?)] = []
     /// The last other app that became active: the one the user was in before Leaf, which gets the keyboard back.
     private var lastOtherApp = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")

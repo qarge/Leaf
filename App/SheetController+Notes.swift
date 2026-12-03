@@ -10,8 +10,12 @@ import os
 
 /// The note in the sheet: opening, switching, saving and merging, new notes, back and forward.
 extension SheetController {
-    /// How often the daily backup and the self-deleting notes are looked at while Leaf runs.
+    /// How often the daily backup and the self-deleting notes are looked at while Leaf runs, in seconds.
     private static let upkeepInterval: TimeInterval = 30 * 60
+    /// The most steps Back and Forward remember, a count.
+    private static let historyLimit = 100
+    /// The most notes whose caret is remembered, a count.
+    private static let caretsKept = 200
 
     // MARK: Opening and saving
 
@@ -392,7 +396,7 @@ extension SheetController {
         guard history.indices.contains(historyIndex) ? history[historyIndex] != id : true else { return }
         history.removeSubrange(min(historyIndex + 1, history.count)...)
         history.append(id)
-        if history.count > 100 { history.removeFirst(history.count - 100) }
+        if history.count > Self.historyLimit { history.removeFirst(history.count - Self.historyLimit) }
         historyIndex = history.count - 1
     }
 
@@ -450,7 +454,7 @@ extension SheetController {
         var positions = Preferences.store.array(forKey: Preferences.caretPositions) as? [[String: Any]] ?? []
         positions.removeAll { $0["id"] as? String == id }
         positions.insert(["id": id, "location": editor.textView.selectedRange().location], at: 0)
-        Preferences.store.set(Array(positions.prefix(200)), forKey: Preferences.caretPositions)
+        Preferences.store.set(Array(positions.prefix(Self.caretsKept)), forKey: Preferences.caretPositions)
     }
 
     private func savedCaret(for id: UUID) -> NSRange? {

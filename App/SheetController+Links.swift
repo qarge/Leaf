@@ -27,11 +27,11 @@ extension SheetController {
             }
             showInFinder(url)
         case .openNote(let name):
-            Task { await openWikiLink(name) }
+            Task { [weak self] in await self?.openWikiLink(name) }
         case .leafCommand(let url, let asksFirst):
             guard let link = LeafLink(url) else { return NSSound.beep() }
             guard asksFirst else {
-                Task { await perform(link) }
+                Task { [weak self] in await self?.perform(link) }
                 return
             }
             // Starting a note writes, so it asks first, like other schemes (audit ED-15).
@@ -90,11 +90,11 @@ extension SheetController {
     /// Carries out a `leaf:` link or a Shortcuts action, after the ones before it. Text goes in through the editor,
     /// like pasting, so it is journaled and saved like typing.
     func perform(_ link: LeafLink) async {
-        guard store != nil, note != nil else { return pendingLinks.append { await self.perform(link) } }
+        guard store != nil, note != nil else { return pendingLinks.append { [weak self] in await self?.perform(link) } }
         let previous = linkInProgress
-        let current = Task {
+        let current = Task { [weak self] in
             await previous?.value
-            await followLink(link)
+            await self?.followLink(link)
         }
         linkInProgress = current
         await current.value
@@ -122,7 +122,9 @@ extension SheetController {
     /// by its id, else where it was. A click that starts Leaf waits for the notes folder, as links do.
     func openReminder(noteID: UUID?, path: String?, line: String?) async {
         guard let store, note != nil else {
-            return pendingLinks.append { await self.openReminder(noteID: noteID, path: path, line: line) }
+            return pendingLinks.append { [weak self] in
+                await self?.openReminder(noteID: noteID, path: path, line: line)
+            }
         }
         var url = path.map { URL(filePath: $0) }
         if let noteID, let found = await store.url(forNoteID: noteID) { url = found }
@@ -140,7 +142,9 @@ extension SheetController {
 
     /// A note chosen in Spotlight: its file, if it is still one of this folder's notes.
     func openFromSpotlight(_ path: String) async {
-        guard let store, note != nil else { return pendingLinks.append { await self.openFromSpotlight(path) } }
+        guard let store, note != nil else {
+            return pendingLinks.append { [weak self] in await self?.openFromSpotlight(path) }
+        }
         let url = URL(filePath: path)
         guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else {
             return reportMissingNote()

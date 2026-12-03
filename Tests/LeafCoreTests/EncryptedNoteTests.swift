@@ -159,6 +159,20 @@ import Testing
         #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\none\ntwo\nthree")
     }
 
+    /// An unlock of a version read before Remove Encryption, landing after it, does not count the plain file as sealed.
+    @Test func aLateUnlockLeavesAPlainNoteSaveable() async throws {
+        let note = try await encryptedNote("# Diary\none")
+        let locked = try await store.open(note.url)
+        var plain = try await store.removeEncryption(try await store.unlock(locked, with: lock))
+        _ = try await store.unlock(locked, with: lock)
+        await store.forgetUnlock(of: locked)
+
+        plain.body = "# Diary\none\ntwo"
+        let saved = try await store.save(plain)
+        #expect(saved.body == "# Diary\none\ntwo")
+        #expect(try readString(note.url).hasSuffix("# Diary\none\ntwo"))
+    }
+
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

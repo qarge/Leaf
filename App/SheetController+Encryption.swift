@@ -63,8 +63,10 @@ extension SheetController {
         guard isLockInView(), let current = note else { return }
         do {
             let unlocked = try await store.unlock(current, with: key)
-            // Its plain text leaves the store again, as when the note locks.
-            guard isLockInView() else { return await store.forgetUnlock(of: current) }
+            // A newer version read from disk meanwhile (another Mac's edit) is in view: opening this older one would
+            // save over that edit. The lock stays for another try. Its plain text leaves the store again, as when the
+            // note locks.
+            guard isLockInView(), note?.text == current.text else { return await store.forgetUnlock(of: current) }
             if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {

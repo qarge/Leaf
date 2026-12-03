@@ -204,7 +204,8 @@ struct MenuSeparator: View {
 struct ActionMenu: View {
     struct Item {
         let title: Text
-        let systemImage: String
+        /// None for a choice that unfolds under an item.
+        let systemImage: String?
         var isDestructive = false
         /// A line above it.
         var startsGroup = false
@@ -282,13 +283,27 @@ struct ActionMenu: View {
 extension ActionMenu.Item {
     /// An item whose title is a string of the catalog, as most are.
     init(
-        title: LocalizedStringKey, systemImage: String, isDestructive: Bool = false, startsGroup: Bool = false,
+        title: LocalizedStringKey, systemImage: String?, isDestructive: Bool = false, startsGroup: Bool = false,
         isDisabled: Bool = false, isChecked: Bool? = nil, unfolds: [ActionMenu.Item] = [], detail: Text? = nil,
         action: @escaping () -> Void = {}
     ) {
         self.init(
             title: Text(title), systemImage: systemImage, isDestructive: isDestructive, startsGroup: startsGroup,
             isDisabled: isDisabled, isChecked: isChecked, unfolds: unfolds, detail: detail, action: action)
+    }
+
+    /// Delete When Unused, its choices unfolding under it (the owner's choice of 2026-10-15): never, or after a day,
+    /// a week or a month without an edit. `deletes` is the day the note goes, shown under the name.
+    static func deleteWhenUnused(days: Int?, deletes: Date?, choose: @escaping (Int?) -> Void) -> Self {
+        let choices: [(days: Int?, title: LocalizedStringKey)] = [
+            (nil, "Never"), (1, "After a Day"), (7, "After a Week"), (30, "After a Month"),
+        ]
+        return .init(
+            title: "Delete When Unused", systemImage: "hourglass",
+            unfolds: choices.map { choice in
+                .init(title: choice.title, systemImage: nil, isChecked: choice.days == days) { choose(choice.days) }
+            },
+            detail: deletes.map { Text("Goes to the trash on \($0, format: .dateTime.day().month(.wide))") })
     }
 }
 

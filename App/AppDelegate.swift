@@ -351,6 +351,10 @@ enum Theme: String, CaseIterable {
 
 enum Log {
     static let app = Logger(subsystem: "Leaf", category: "App")
+    /// The window, its modes, links, sticky notes, export, alerts (CV-8.2).
+    static let sheet = Logger(subsystem: "Leaf", category: "Sheet")
+    /// Notes, saves, the journal, the folder, trash, archive, notebooks, import (CV-8.2).
+    static let storage = Logger(subsystem: "Leaf", category: "Storage")
 }
 
 @main

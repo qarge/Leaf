@@ -13,7 +13,9 @@ extension SheetController {
     /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
     /// the save alert does until a save succeeds (audit AP-2).
     func reportError(_ title: String, _ error: any Error) {
-        Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .private)")
+        Log.sheet.error(
+            "Could not carry out an action (\(title, privacy: .private)): \(error.localizedDescription, privacy: .private)"
+        )
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
@@ -51,7 +53,7 @@ extension SheetController {
     }
 
     func reportSaveError(_ error: any Error) {
-        Log.app.error("Save failed: \(error.localizedDescription, privacy: .private)")
+        Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
         guard !isShowingSaveError else { return }
         isShowingSaveError = true
         let alert = NSAlert()
@@ -65,7 +67,7 @@ extension SheetController {
     }
 
     func reportOpenError(_ error: any Error, url: URL) {
-        Log.app.error("Open failed: \(error.localizedDescription, privacy: .private)")
+        Log.storage.error("Could not open the note: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")

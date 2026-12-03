@@ -100,6 +100,79 @@ import Testing
         #expect(text.body == sealed, "byte for byte")
     }
 
+    @Test func anUnlockTakenBackLeavesNoPlainTextInTheStore() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let file = try readString(note.url)
+        try ("---\nmood: calm\nplace: home\n" + file.dropFirst(4)).write(
+            to: note.url, atomically: true, encoding: .utf8)
+        let locked = try await store.open(note.url)
+        _ = try await store.unlock(locked, with: lock)
+        await store.forgetUnlock(of: locked)  // the sheet hid before the note could show
+        // Another Mac changes a line far from where the pin goes.
+        let outside = try readString(note.url).replacingOccurrences(of: "mood: calm", with: "mood: glad")
+        try outside.write(to: note.url, atomically: true, encoding: .utf8)
+
+        let pinned = try await store.setPinned(true, for: locked)
+        #expect(try folder.markdownFiles().count == 1, "merged over the sealed base, no conflict copy")
+        let text = NoteText(parsing: try readString(pinned.url))
+        #expect(text["pinned"] == "true" && text["mood"] == "glad")
+        #expect(text.body == locked.body, "byte for byte")
+    }
+
+    @Test func anUnlockTakenBackLeavesAPlainVersionFromDiskAlone() async throws {
+        let note = try await encryptedNote("# Diary\none\ntwo\nthree")
+        let locked = try await store.open(note.url)
+        _ = try await store.unlock(locked, with: lock)
+        // Meanwhile another Mac took the encryption away, and the sheet showed that version.
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let plain = try await other.removeEncryption(try await other.unlock(try await other.open(note.url), with: lock))
+        var shown = try #require(try await store.reloadIfChanged(locked))
+        await store.acceptDiskVersion(of: note.id)
+        await store.forgetUnlock(of: locked)
+
+        var theirs = plain
+        theirs.body = "# Diary\none\ntwo\nthree\nfour"
+        _ = try await other.save(theirs)
+        shown.body = "# Diary\nONE\ntwo\nthree"
+        let saved = try await store.save(shown)
+        #expect(try folder.markdownFiles().count == 1, "merged over the plain base, no conflict copy")
+        #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
+    }
+
+    /// A pin and an unlock of the same note cross: the sheet opens the pinned version with the same key, whether its
+    /// unlock found the note pinned (`unlockNote`) or the pin found it unlocked (`change`).
+    @Test(arguments: [false, true]) func anUnlockRedoneOnAPinnedVersionKeepsThePin(pinLandsFirst: Bool) async throws {
+        let note = try await encryptedNote("# Diary\none\ntwo")
+        let locked = try await store.open(note.url)
+        var pinned = locked
+        if pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        _ = try await store.unlock(locked, with: lock)
+        if !pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        await store.forgetUnlock(of: locked)
+        var opened = try await store.unlock(pinned, with: lock)
+        opened.body = "# Diary\none\ntwo\nthree"
+        _ = try await store.save(opened)
+
+        #expect(try folder.markdownFiles().count == 1, "no conflict copy")
+        let text = NoteText(parsing: try readString(note.url))
+        #expect(text["pinned"] == "true")
+        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\none\ntwo\nthree")
+    }
+
+    /// An unlock of a version read before Remove Encryption, landing after it, does not count the plain file as sealed.
+    @Test func aLateUnlockLeavesAPlainNoteSaveable() async throws {
+        let note = try await encryptedNote("# Diary\none")
+        let locked = try await store.open(note.url)
+        var plain = try await store.removeEncryption(try await store.unlock(locked, with: lock))
+        _ = try await store.unlock(locked, with: lock)
+        await store.forgetUnlock(of: locked)
+
+        plain.body = "# Diary\none\ntwo"
+        let saved = try await store.save(plain)
+        #expect(saved.body == "# Diary\none\ntwo")
+        #expect(try readString(note.url).hasSuffix("# Diary\none\ntwo"))
+    }
+
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

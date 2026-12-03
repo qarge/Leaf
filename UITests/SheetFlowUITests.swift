@@ -1145,6 +1145,42 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// An unlock still running as the sheet hides leaves the note locked: it locks as the sheet hides, and a password
+    /// tried meanwhile must not open it behind the hidden sheet (ADR-0018).
+    @MainActor
+    func testAnUnlockStillRunningAsTheSheetHidesLeavesTheNoteLocked() {
+        let app = launchLeaf(arguments: ["-testingUnlockDelay", "8"])
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1")
+        app.buttons["encryptButton"].click()
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked as the sheet hid")
+        field.click()
+        field.typeText("pw1\r")
+        field.typeKey(.escape, modifierFlags: [])  // hidden while the password is tried
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the sheet hid")
+        XCTAssertFalse(app.textViews["noteEditor"].waitForExistence(timeout: 10), "nothing opens behind it")
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "shown again, the note is still locked")
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

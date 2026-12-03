@@ -142,6 +142,26 @@
     stopped at the limit), e794951, 6f2370b, b983c87 and, on its own branch, 7033f83.
   - Checks: 421 package tests, a Debug build without warnings, lint, headers, translations; the UI tests of the
     gallery, the find bar, the outline, the fonts and encryption run per item. Installed.
+- Phase 6, seventh session (2026-12-03 to 12-04). Began with the review of the sixth session's waiting items in fresh
+  subagents: e794951, 6f2370b and b983c87 clean; 1e32b62 two findings, fixed in c517687 (Back from Settings gives way
+  to a hide) and eb6de08 (`NoteStore.holdsNotebook`, nested notes folders); 7033f83 three findings, fixed on its branch
+  in 1dbe78a, whose own review found two more, fixed in 40561e4 (test first) and e7c2e27. Then the rest of section 3.2,
+  one item per commit: `SheetController` (aa2f211 to dcdba2c), the alerts (eabcdb7 to 850f14f), Export and Links
+  (ca19f7b to 7dab8d9), the notes part (91e4f6d to 8817a1e), Gallery, Encryption and SelfDelete (480f9b4 to
+  ce66d49). Section 3.2 is done.
+  - Every item reviewed in a fresh subagent (six reviews, correctness only); nothing waits. Findings fixed: two minors of
+    the fourth review (d5f2a4e, the notice's style; 7249c9a, the missing note's reason named the archive wrongly).
+    Deferred minors: with no last app known, the Finder fallback raises a Finder window over one in use (e9c2b0a); a
+    pin landing during an unlock makes it quietly not open (e7c2e27, no data risk); after a save panel left Leaf
+    active, `hide()`'s handover can race the app a link opened (older than this session).
+  - Looks: the slide's speed checked by the owner (made faster, then "Right speed"); at the owner's word ("you can
+    check") Claude checked the link alerts (09de231), the `file:` link (ada8bf3) and the missing-note alert (532322e)
+    in a Debug build on a temporary folder, by screenshots and posted ⌘-clicks.
+  - `fix/unlock-after-hide-2026-11-04` (7033f83, 1dbe78a, 40561e4, e7c2e27; worktree `../Leaf-fix-unlock`): reviewed
+    clean, 424 package tests; waits for the owner's word before `main`. Merged into this branch, its `sheetShown`
+    becomes `isSheetShown` and `lockModel.busy`/`problem` become `isWorking`/`showProblem`.
+  - Checks: 423 package tests, a Debug build without warnings, lint, headers, translations. UI tests not run this
+    session. Installed. Next: section 3.3, Settings.
 
 ## Audit of 2026-10-01
 

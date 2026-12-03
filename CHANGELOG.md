@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- The sheet slides in and out faster, in 0.15 s each way.
 - The gallery is drawn with the shared look of the cleanup: its question cards, Move to Notebook and a trash stack's card are one kind of card over a dimmed gallery (Move to Notebook is wider, its places are menu rows, a stack card's two buttons stand together at the right); its fields are rounded boxes; the filter, a notebook's bin and its icons are round buttons like the others; spacing, corners, motion and the soft buttons' shadows come from one scale. Restore All answers Return; a deletion never does. Switching places is a quick crossfade: the last place fades out as the next rises in, with no empty moment between them, and opening the gallery on another place waits for that place's notes. Menus and messages fade out from their first frame.
 - Restore All and Empty Trash left the gallery's strip: the Trash row of the places menu has a … button, which shows Restore and Empty under it. Both still ask first.
 - The gallery has no Settings button: Settings open from the menu bar (the leaf's menu, or ⌘,). New Note sits at the far right of the strip, Search just left of it. Settings… in the menus has a new icon, a hex nut.
@@ -95,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- A ⌘-clicked link's question (open it in another app, or start a note with its text) and "The file is not there" show in a note's own window too; while the sheet was hidden, nothing showed.
+- A `leaf:` link, a reminder or a Spotlight result whose note cannot be found says so, and where it may be, instead of only beeping.
+- When the sheet hides and no other app is known to go back to, the keyboard goes to the Finder and the notes' own windows stay on screen; Leaf used to hide itself and them with it.
+- Going back from Settings to the gallery no longer brings the sheet back when it was hidden, or a note shown, while the gallery's notes were read.
+- With one notes folder inside another (`~/Notes` and `~/Notes/Work`), the gallery no longer shows the inner folder, or a folder inside a notebook, as a notebook after switching between them.
 - A note is no longer moved into another notes folder's trash. After the notes folder was changed in Settings while the gallery showed a notebook, the gallery could show that notebook of the old folder again, and deleting a note there moved it into the new folder's trash, which empties itself. The gallery now opens on All Notes of the new folder, and the store moves only notes of its own folder or archive.
 - A menu or a card left open in the gallery no longer comes back over it after another screen was shown, where it could act on notes that had changed meanwhile; the notebook picker now closes with the sheet too.
 - Create and Move lists the new notebook at once even when the note could not be moved.

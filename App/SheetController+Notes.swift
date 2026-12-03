@@ -466,22 +466,29 @@ extension SheetController {
 
     // MARK: Pictures
 
-    /// A pasted or dropped picture: its name in the notes folder's `attachments` is claimed at once and written into
-    /// the note as a relative link, so the note and its pictures travel together. Reading, converting and writing
-    /// the picture happen off the main thread, so a large one never stalls typing (audit CP-10).
+    /// The editors' `storeImage`: the pasted or dropped picture's link, or nil, which leaves the paste to the text
+    /// view, when there is no notes folder or its place could not be claimed; that failure is reported.
     func storeImage(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor? = nil
     ) -> String? {
-        let editor = editor ?? self.editor
-        guard let store else { return nil }
-        let reserved: (url: URL, relativePath: String)
         do {
-            reserved = try Attachments.reserve(
-                preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+            return try claimPicture(
+                picture, preferredName: preferredName, fileExtension: fileExtension, into: editor ?? self.editor)
         } catch {
             reportError(String(localized: "Leaf could not add the picture"), error)
             return nil
         }
+    }
+
+    /// A picture's name in the notes folder's `attachments` is claimed at once and written into the note as a
+    /// relative link, so the note and its pictures travel together; nil without a notes folder. Reading, converting
+    /// and writing the picture happen off the main thread, so a large one never stalls typing (audit CP-10).
+    private func claimPicture(
+        _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor
+    ) throws -> String? {
+        guard let store else { return nil }
+        let reserved = try Attachments.reserve(
+            preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
         Task {
             do {
                 try await Self.write(picture, to: reserved.url)

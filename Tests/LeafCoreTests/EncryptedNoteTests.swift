@@ -119,6 +119,26 @@ import Testing
         #expect(text.body == locked.body, "byte for byte")
     }
 
+    @Test func anUnlockTakenBackLeavesAPlainVersionFromDiskAlone() async throws {
+        let note = try await encryptedNote("# Diary\none\ntwo\nthree")
+        let locked = try await store.open(note.url)
+        _ = try await store.unlock(locked, with: lock)
+        // Meanwhile another Mac took the encryption away, and the sheet showed that version.
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let plain = try await other.removeEncryption(try await other.unlock(try await other.open(note.url), with: lock))
+        var shown = try #require(try await store.reloadIfChanged(locked))
+        await store.acceptDiskVersion(of: note.id)
+        await store.forgetUnlock(of: locked)
+
+        var theirs = plain
+        theirs.body = "# Diary\none\ntwo\nthree\nfour"
+        _ = try await other.save(theirs)
+        shown.body = "# Diary\nONE\ntwo\nthree"
+        let saved = try await store.save(shown)
+        #expect(try folder.markdownFiles().count == 1, "merged over the plain base, no conflict copy")
+        #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
+    }
+
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

@@ -623,8 +623,11 @@ public actor NoteStore {
     /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran): the plain
     /// text leaves the store, and the base is again the sealed text `locked` holds, as before `unlock`.
     public func forgetUnlock(of locked: Note) {
-        // A save since the unlock (a pin of the locked note) left a sealed base already.
-        guard let text = baseTexts[locked.id], NoteCipher.isSealed(locked.body) else { return }
+        // A save since the unlock (a pin of the locked note) left a sealed base already, and a plain version read from
+        // disk meanwhile (the encryption taken away elsewhere) is the base it should be.
+        guard let text = baseTexts[locked.id], NoteCipher.isSealed(locked.body), encrypted.contains(locked.id) else {
+            return
+        }
         var base = NoteText(parsing: text)
         guard !NoteCipher.isSealed(base.body) else { return }
         base.body = locked.body

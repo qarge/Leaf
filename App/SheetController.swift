@@ -720,13 +720,13 @@ final class SheetController: NSObject {
             self.outsideClickMonitor = nil
         }
         // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
-        // another window is open. Hiding Leaf for that hid the notes' own windows too.
+        // another window is open. With none known, or quit since, the Finder takes it, as when an app hides. Hiding
+        // Leaf for that hid the notes' own windows too (CV-6.5).
         if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-            if let lastOtherApp, !lastOtherApp.isTerminated {
-                lastOtherApp.activate(from: .current, options: [])
-            } else {
-                NSApp.hide(nil)
-            }
+            let back =
+                lastOtherApp.flatMap { $0.isTerminated ? nil : $0 }
+                ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+            back?.activate(from: .current, options: [])
         }
         Task {  // holds the controller on purpose: what was typed is saved and the note locks, whatever comes after
             await flush(renaming: true)

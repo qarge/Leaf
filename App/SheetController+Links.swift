@@ -15,8 +15,7 @@ extension SheetController {
     func follow(_ action: LinkAction) {
         switch action {
         case .open(let url):
-            NSWorkspace.shared.open(url)
-            stepAside()
+            if NSWorkspace.shared.open(url) { stepAside() }  // nothing opened: nothing to step aside for
         case .revealInFinder(let url):
             guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
                 let alert = NSAlert()
@@ -57,8 +56,7 @@ extension SheetController {
             alert.buttons[0].keyEquivalent = "\r"
             presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
-                NSWorkspace.shared.open(url)
-                self?.stepAside()
+                if NSWorkspace.shared.open(url) { self?.stepAside() }
             }
         }
     }

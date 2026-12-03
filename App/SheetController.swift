@@ -319,8 +319,9 @@ final class SheetController: NSObject {
     }
 
     /// Something opened in another app takes the user there: the sheet hides, when Settings ask for that (CV-14.17).
+    /// The app opened takes the keyboard: handed back to the last app as well, that one could come in front of it.
     func stepAside() {
-        if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+        if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide(returningKeyboard: false) }
     }
 
     /// The sheet has no title bar of its own, so its views start at the very top of the window.
@@ -718,8 +719,9 @@ final class SheetController: NSObject {
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
     var isSheetShown: Bool { panel.isVisible && !isSlidingOut }
 
-    /// Hides at once; saving and renaming continue in the background.
-    func hide() {
+    /// Hides at once; saving and renaming continue in the background. `returningKeyboard` false leaves the keyboard
+    /// to an app the sheet just opened.
+    func hide(returningKeyboard: Bool = true) {
         guard isSheetShown else { return }
         galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
         closeFind(returningFocus: false)
@@ -740,7 +742,7 @@ final class SheetController: NSObject {
         // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
         // another window is open. With none known, or quit since, the app of the frontmost window takes it, as when an
         // app hides, or the Finder. Hiding Leaf for that hid the notes' own windows too (CV-6.5).
-        if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+        if returningKeyboard, NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
             let back =
                 lastOtherApp.flatMap { $0.isTerminated ? nil : $0 } ?? Self.appInFront()
                 ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first

@@ -30,7 +30,18 @@ extension SheetController {
                 guard var current = note, !hasUnsavedChanges else { return }
                 if !current.isLocked { current.body = editor.text }  // a locked note keeps its sealed body
                 let changed = try await apply(store, current)
-                if note?.id == changed.id {
+                if current.isLocked, let shown = note, shown.id == changed.id, let key = shown.lock {
+                    // Unlocked while the change was written (`unlockNote`): the changed version opens with the same
+                    // key. Taking the sealed one would leave its plain text in an editor whose saves skip it.
+                    let opened = try await store.unlock(changed, with: key)
+                    if note == shown {
+                        note = opened
+                        // An edit made elsewhere that the change's save merged in: shown, as below.
+                        if opened.body != shown.body { await showMerged(opened, sent: shown) }
+                    } else {
+                        await store.forgetUnlock(of: changed)  // gone from view meanwhile: its plain text goes too
+                    }
+                } else if note?.id == changed.id {
                     note = changed
                     // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
                     // would write the editor's older text over it.

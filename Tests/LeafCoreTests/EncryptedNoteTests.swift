@@ -139,7 +139,8 @@ import Testing
         #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
     }
 
-    /// The sheet's unlock found the note pinned meanwhile and opens the pinned version again with the same key.
+    /// A pin and an unlock of the same note cross: the sheet opens the pinned version with the same key, whether its
+    /// unlock found the note pinned (`unlockNote`) or the pin found it unlocked (`change`).
     @Test(arguments: [false, true]) func anUnlockRedoneOnAPinnedVersionKeepsThePin(pinLandsFirst: Bool) async throws {
         let note = try await encryptedNote("# Diary\none\ntwo")
         let locked = try await store.open(note.url)

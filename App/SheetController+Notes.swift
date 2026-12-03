@@ -10,6 +10,9 @@ import os
 
 /// The note in the sheet: opening, switching, saving and merging, new notes, back and forward.
 extension SheetController {
+    /// How often the daily backup and the self-deleting notes are looked at while Leaf runs.
+    private static let upkeepInterval: TimeInterval = 30 * 60
+
     // MARK: Opening and saving
 
     /// Switches to a notes folder: finishes saving the current note, replays interrupted saves, opens the last note.
@@ -78,12 +81,14 @@ extension SheetController {
         }
         backups.backUpIfDue()
         if backupTimer == nil {
-            backupTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: Self.upkeepInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.backups.backUpIfDue()
                     Task { await self?.trashSelfDeletedNotes() }
                 }
             }
+            RunLoop.main.add(timer, forMode: .common)  // also while a menu is open or an alert waits
+            backupTimer = timer
         }
     }
 

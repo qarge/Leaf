@@ -4401,6 +4401,16 @@
         }
       }
     },
+    "The note is no longer in the notes folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки больше нет в папке заметок."
+          }
+        }
+      }
+    },
     "The note opened after": {
       "localizations": {
         "ru": {

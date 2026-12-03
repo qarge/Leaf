@@ -7,10 +7,13 @@ import Foundation
 enum SheetError: LocalizedError, Sendable {
     /// Another notebook or folder in the notes folder already has the name chosen.
     case notebookNameTaken
+    /// The note a link, a reminder or a Spotlight result names is not among the notes folder's notes.
+    case noteNotFound
 
     var errorDescription: String? {
         switch self {
         case .notebookNameTaken: String(localized: "A notebook or folder with that name already exists.")
+        case .noteNotFound: String(localized: "The note is no longer in the notes folder.")
         }
     }
 }

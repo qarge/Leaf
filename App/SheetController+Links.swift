@@ -109,7 +109,7 @@ extension SheetController {
             }
             if let wanted { await open(wanted.url) } else { await searchGallery(for: title) }
         case .openNoteID(let id):
-            guard let url = await store.url(forNoteID: id) else { return NSSound.beep() }
+            guard let url = await store.url(forNoteID: id) else { return reportMissingNote() }
             await open(url)
         case .newNote(let text):
             if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
@@ -126,7 +126,7 @@ extension SheetController {
         }
         var url = path.map { URL(filePath: $0) }
         if let noteID, let found = await store.url(forNoteID: noteID) { url = found }
-        guard let url, FileManager.default.fileExists(atPath: url.path) else { return NSSound.beep() }
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return reportMissingNote() }
         await open(url, selecting: { text in line.flatMap { FindMatches.line($0, in: text) } })
     }
 
@@ -142,7 +142,14 @@ extension SheetController {
     func openFromSpotlight(_ path: String) async {
         guard let store, note != nil else { return pendingLinks.append { await self.openFromSpotlight(path) } }
         let url = URL(filePath: path)
-        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else { return NSSound.beep() }
+        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else {
+            return reportMissingNote()
+        }
         await open(url)
+    }
+
+    /// A link, a reminder or a Spotlight result named a note the notes folder no longer holds (CV-6.1).
+    private func reportMissingNote() {
+        reportError(String(localized: "Leaf could not open the note"), SheetError.noteNotFound)
     }
 }

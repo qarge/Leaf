@@ -64,7 +64,7 @@ extension SheetController {
     }
 
     /// A ⌘-clicked `[[wiki link]]`: the note with that title, or a new note under that name.
-    func openWikiLink(_ name: String) async {
+    private func openWikiLink(_ name: String) async {
         guard let store else { return }
         let wanted = name.trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return }
@@ -94,13 +94,13 @@ extension SheetController {
         let previous = linkInProgress
         let current = Task {
             await previous?.value
-            await carryOut(link)
+            await followLink(link)
         }
         linkInProgress = current
         await current.value
     }
 
-    private func carryOut(_ link: LeafLink) async {
+    private func followLink(_ link: LeafLink) async {
         guard let store else { return }
         switch link {
         case .openNote(let title):

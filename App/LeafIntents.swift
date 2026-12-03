@@ -8,7 +8,7 @@ import LeafCore
 /// Leaf's actions in the Shortcuts app. Each is a `LeafLink` carried out by the sheet, like a `leaf:` link: they
 /// open, search or start a note, and never delete or overwrite.
 @MainActor
-private func carryOut(_ link: LeafLink) {
+private func carryOutIntent(_ link: LeafLink) {
     (NSApp.delegate as? AppDelegate)?.perform(link)
 }
 
@@ -19,7 +19,7 @@ struct NewNoteIntent: AppIntent {
     @Parameter(title: "Text") var text: String?
 
     @MainActor func perform() async throws -> some IntentResult {
-        carryOut(.newNote(text: text ?? ""))
+        carryOutIntent(.newNote(text: text ?? ""))
         return .result()
     }
 }
@@ -32,7 +32,7 @@ struct OpenNoteIntent: AppIntent {
     @Parameter(title: "Title") var noteTitle: String
 
     @MainActor func perform() async throws -> some IntentResult {
-        carryOut(.openNote(title: noteTitle))
+        carryOutIntent(.openNote(title: noteTitle))
         return .result()
     }
 }
@@ -44,7 +44,7 @@ struct SearchNotesIntent: AppIntent {
     @Parameter(title: "Text") var query: String
 
     @MainActor func perform() async throws -> some IntentResult {
-        carryOut(.search(query))
+        carryOutIntent(.search(query))
         return .result()
     }
 }

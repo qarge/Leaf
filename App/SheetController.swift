@@ -588,7 +588,7 @@ final class SheetController: NSObject {
             panel.alphaValue = 0
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Look.Motion.standard
+            context.duration = Look.Motion.quick
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().setFrame(frames.shown, display: true)
             panel.animator().alphaValue = 1
@@ -603,7 +603,7 @@ final class SheetController: NSObject {
         let frames = Preferences.edge.frames(for: panel.frame.size, in: screen)
         slidingOut = true
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Look.Motion.standard
+            context.duration = Look.Motion.quick
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().setFrame(frames.hidden, display: true)
             panel.animator().alphaValue = 0

@@ -158,9 +158,9 @@ extension Look {
 extension Look {
     /// Durations, curves and the animations several components share (DS-2.14, DS-2.15).
     enum Motion {
-        /// Hover, press, a fade out, a small change, in seconds.
+        /// Hover, press, a fade out, a small change, the sheet sliding in and out, in seconds.
         static let quick: TimeInterval = 0.15
-        /// Menus, unfolding, the sheet sliding in and out, a switch, in seconds.
+        /// Menus, unfolding, a switch, in seconds.
         static let standard: TimeInterval = 0.22
         /// The place switch, the sort and the filter, the new notebook's flight, Welcome's steps, in seconds.
         static let slow: TimeInterval = 0.35

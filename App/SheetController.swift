@@ -484,9 +484,16 @@ final class SheetController: NSObject {
             Task { await toggleGallery() }  // saves the note first, as going to the gallery always does
             return
         }
-        Task {
-            if returnMode == .gallery { await reloadGallery() }
-            present(returnMode)
+        let back = returnMode
+        guard back == .gallery else { return present(back) }
+        // Back to the gallery waits for its notes like any opening of it, and gives way as one does (`toggleGallery`):
+        // hidden or taken elsewhere meanwhile, the sheet does not come back.
+        galleryOpenings += 1
+        let opening = galleryOpenings
+        Task { [weak self] in
+            await self?.reloadGallery()
+            guard let self, opening == galleryOpenings else { return }
+            present(.gallery)
         }
     }
 

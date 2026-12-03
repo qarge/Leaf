@@ -123,9 +123,7 @@ extension SheetController {
             // The notebook in view keeps showing under its new name; any other place stays as it is.
             await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notebook(renamed) : nil)
         } catch CocoaError.fileWriteFileExists {
-            reportError(
-                String(localized: "Leaf could not rename the notebook"),
-                Explanation(String(localized: "A notebook or folder with that name already exists.")))
+            reportError(String(localized: "Leaf could not rename the notebook"), SheetError.notebookNameTaken)
         } catch {
             reportError(String(localized: "Leaf could not rename the notebook"), error)
         }
@@ -146,14 +144,7 @@ extension SheetController {
                 await followFile(of: open, in: store)
                 rememberCurrentNote()
             }
-            if !folderGone {
-                reportError(
-                    keepingNotes
-                        ? String(localized: "The notes are in All Notes")
-                        : String(localized: "The notes are in the trash"),
-                    Explanation(
-                        String(localized: "The folder stays in the notes folder, because it holds other files.")))
-            }
+            if !folderGone { showFolderKeptAlert(hasTrashedNotes: !keepingNotes) }
         } catch {
             reportError(String(localized: "Leaf could not delete the notebook"), error)
         }

@@ -10,12 +10,6 @@ import os
 
 /// Errors and recovery reports.
 extension SheetController {
-    /// A reason Leaf gives in words of its own, shown by `reportError`.
-    struct Explanation: LocalizedError {
-        let errorDescription: String?
-        init(_ text: String) { errorDescription = text }
-    }
-
     /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
     /// the save alert does until a save succeeds (audit AP-2).
     func reportError(_ title: String, _ error: any Error) {
@@ -93,6 +87,18 @@ extension SheetController {
             localized:
                 "Turn on notifications for Leaf in System Settings → Notifications, and your reminders will show."
         )
+        presentAlert(alert)
+    }
+
+    /// A notebook went, but its folder stays because it holds other files: where its notes are, and why the folder
+    /// is still there. A notice, not a failure.
+    func showFolderKeptAlert(hasTrashedNotes: Bool) {
+        let alert = NSAlert()
+        alert.messageText =
+            hasTrashedNotes
+            ? String(localized: "The notes are in the trash") : String(localized: "The notes are in All Notes")
+        alert.informativeText = String(
+            localized: "The folder stays in the notes folder, because it holds other files.")
         presentAlert(alert)
     }
 

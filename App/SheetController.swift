@@ -126,6 +126,8 @@ final class SheetController: NSObject {
     var galleryOpenings = 0
     /// A slide out is under way; showing again turns it round.
     private var slidingOut = false
+    /// The block observers' tokens, each with its centre, removed when the controller goes (CV-7.5).
+    private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
 
     override init() {
         panel = SheetPanel(
@@ -264,7 +266,8 @@ final class SheetController: NSObject {
         }
         editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
-        NSWorkspace.shared.notificationCenter.addObserver(
+        let workspace = NSWorkspace.shared.notificationCenter
+        let activation = workspace.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -274,19 +277,25 @@ final class SheetController: NSObject {
         }
         // Notes whose day came while the Mac slept go when it wakes. Timers stand still while it sleeps, and a
         // reminder's time is the clock's: reminders are looked at again on waking and when the clock or zone changes.
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
+        let wake = workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) {
+            [weak self] _ in
             MainActor.assumeIsolated {
                 _ = Task { await self?.trashSelfDeletedNotes() }
                 self?.refreshReminders()
             }
         }
+        observers = [(workspace, activation), (workspace, wake)]
         for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            let clock = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+                [weak self] _ in
                 MainActor.assumeIsolated { self?.refreshReminders() }
             }
+            observers.append((.default, clock))
         }
+    }
+
+    isolated deinit {
+        for (center, token) in observers { center.removeObserver(token) }
     }
 
     private func refreshReminders() {

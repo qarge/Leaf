@@ -60,9 +60,16 @@ extension SheetController {
             return
         }
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
-        guard isLockInView(), let current = note else { return }
+        guard isLockInView(), var current = note else { return }
         do {
-            let unlocked = try await store.unlock(current, with: key)
+            var unlocked = try await store.unlock(current, with: key)
+            // Only the frontmatter changed meanwhile (a pin, a colour): the same block opens again with it, so that
+            // the note shown, and the base its saves merge over, are the newest.
+            while isLockInView(), let newer = note, newer.text != current.text, newer.body == current.body {
+                await store.forgetUnlock(of: current)
+                current = newer
+                unlocked = try await store.unlock(current, with: key)
+            }
             // A newer version read from disk meanwhile (another Mac's edit) is in view: opening this older one would
             // save over that edit. The lock stays for another try. Its plain text leaves the store again, as when the
             // note locks.

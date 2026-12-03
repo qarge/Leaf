@@ -139,6 +139,25 @@ import Testing
         #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
     }
 
+    /// The sheet's unlock found the note pinned meanwhile and opens the pinned version again with the same key.
+    @Test(arguments: [false, true]) func anUnlockRedoneOnAPinnedVersionKeepsThePin(pinLandsFirst: Bool) async throws {
+        let note = try await encryptedNote("# Diary\none\ntwo")
+        let locked = try await store.open(note.url)
+        var pinned = locked
+        if pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        _ = try await store.unlock(locked, with: lock)
+        if !pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        await store.forgetUnlock(of: locked)
+        var opened = try await store.unlock(pinned, with: lock)
+        opened.body = "# Diary\none\ntwo\nthree"
+        _ = try await store.save(opened)
+
+        #expect(try folder.markdownFiles().count == 1, "no conflict copy")
+        let text = NoteText(parsing: try readString(note.url))
+        #expect(text["pinned"] == "true")
+        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\none\ntwo\nthree")
+    }
+
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

@@ -19,6 +19,13 @@ final class SheetController: NSObject {
         case welcome
     }
 
+    /// The sheet's size until the person resizes it (AppKit keeps the size they choose).
+    private static let firstSize = NSSize(width: 520, height: 440)
+    /// The sheet is never lower than this.
+    private static let minimumHeight: CGFloat = 200
+    /// The sheet's material, behind the window (DS-2.11).
+    private static let material = NSVisualEffectView.Material.hudWindow
+
     let panel: SheetPanel
     /// The sheet's own background: a blur of what is behind the window, dimmed by the transparency setting.
     private let backdrop = NSVisualEffectView()
@@ -131,7 +138,7 @@ final class SheetController: NSObject {
 
     override init() {
         panel = SheetPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 440),
+            contentRect: NSRect(origin: .zero, size: Self.firstSize),
             styleMask: [.nonactivatingPanel, .titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         panel.level = .floating
@@ -142,7 +149,7 @@ final class SheetController: NSObject {
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: GalleryView.toolbarMinimum, height: 200)
+        panel.minSize = NSSize(width: GalleryView.toolbarMinimum, height: Self.minimumHeight)
         panel.center()
         // AppKit keeps the frame in the standard defaults, which testing runs share with the owner's Leaf.
         if !Preferences.isTestingRun { panel.setFrameAutosaveName("Sheet") }
@@ -159,7 +166,7 @@ final class SheetController: NSObject {
         panel.acceptsMouseMovedEvents = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        backdrop.material = .hudWindow
+        backdrop.material = Self.material
         backdrop.blendingMode = .behindWindow
         backdrop.state = .active
         for view in [backdrop, paper] {

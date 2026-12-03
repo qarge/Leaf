@@ -454,8 +454,9 @@ final class SheetController: NSObject {
         presentOverlay(.settings)
     }
 
-    /// The field exists once SwiftUI has built it, so it takes the keyboard on the next pass.
+    /// Gives the gallery's search field the keyboard.
     func focusGallerySearch() {
+        // On the next pass: the field is there only once SwiftUI has built it (CV-7.3).
         DispatchQueue.main.async { [weak self] in self?.gallery.searchFocusRequest += 1 }
     }
 

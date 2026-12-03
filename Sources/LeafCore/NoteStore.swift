@@ -666,6 +666,12 @@ public actor NoteStore {
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
+    /// Whether `notebook` is where this folder keeps its notebooks, directly inside it, even when it was deleted
+    /// meanwhile. One of another notes folder, nested in this one or holding it, is not.
+    public nonisolated func holdsNotebook(_ notebook: URL) -> Bool {
+        Self.isSameFolder(notebook.deletingLastPathComponent(), folder)
+    }
+
     /// Makes a notebook, or answers the one of that name that is already there.
     public func createNotebook(named name: String) throws -> URL {
         let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")

@@ -36,6 +36,21 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
+    @Test func aNotebookOfAnotherNotesFolderIsNotThisStores() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        let projects = work.appending(path: "Projects", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        let inWork = NoteStore(folder: work, recoveryFolder: folder.recovery)
+
+        #expect(store.holdsNotebook(work))
+        #expect(!store.holdsNotebook(folder.notes), "the notes folder itself")
+        #expect(!store.holdsNotebook(projects), "a folder in a notebook")
+        #expect(inWork.holdsNotebook(projects))
+        #expect(!inWork.holdsNotebook(work), "a notebook of the notes folder above")
+        try FileManager.default.removeItem(at: work)
+        #expect(store.holdsNotebook(work), "deleted meanwhile, it is still where this folder's notebooks are")
+    }
+
     @Test func aNoteMovesIntoANotebookAndBackByteForByte() async throws {
         let note = try await savedNote("# Plans\nsea")
         let before = try Data(contentsOf: note.url)

@@ -185,8 +185,9 @@ extension SheetController {
         guard let store else { return }
         var wanted = source ?? gallery.source
         // A notebook of another notes folder (a place worked out before a folder switch) is never read through this
-        // store: its notes would be offered for deleting into this folder's trash. All Notes is read instead.
-        if case .notebook(let notebook) = wanted, !Backups.isInside(notebook, store.folder) { wanted = .notes }
+        // store: its notes would be offered for deleting into this folder's trash. All Notes is read instead. A
+        // notebook's place decides, not a path prefix: the two folders may be nested.
+        if case .notebook(let notebook) = wanted, !store.holdsNotebook(notebook) { wanted = .notes }
         if source != nil { sourceSwitches += 1 }
         let ticket = sourceSwitches
         let summaries: [NoteSummary] =

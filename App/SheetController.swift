@@ -300,7 +300,7 @@ final class SheetController: NSObject {
     }
 
     /// The sheet has no title bar of its own, so its views start at the very top of the window.
-    func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
+    private func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
         view.safeAreaRegions = []
         return view
     }

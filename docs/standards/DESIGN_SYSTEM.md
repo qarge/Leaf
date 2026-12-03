@@ -252,8 +252,8 @@ selected tile's outline, the focus ring, the chosen gradient swatch, which had 2
 
 | Duration | Seconds | For |
 |---|---|---|
-| `quick` | 0.15 | hover, press, a fade out, a small change |
-| `standard` | 0.22 | menus, unfolding, the sheet sliding in and out, a switch, a new place's notes coming in |
+| `quick` | 0.15 | hover, press, a fade out, a small change, the sheet sliding in and out (the owner's choice, 2026-12-03) |
+| `standard` | 0.22 | menus, unfolding, a switch, a new place's notes coming in |
 | `slow` | 0.35 | the sort and the filter, the new notebook's flight, Welcome's steps |
 
 | Curve | For |

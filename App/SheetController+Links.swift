@@ -16,7 +16,7 @@ extension SheetController {
         switch action {
         case .open(let url):
             NSWorkspace.shared.open(url)
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+            stepAside()
         case .revealInFinder(let url):
             guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
                 let alert = NSAlert()
@@ -25,8 +25,7 @@ extension SheetController {
                 alert.informativeText = url.path(percentEncoded: false)
                 return presentAlert(alert)
             }
-            NSWorkspace.shared.activateFileViewerSelecting([url])  // shown, never opened or run
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+            showInFinder(url)
         case .openNote(let name):
             Task { await openWikiLink(name) }
         case .leafCommand(let url, let asksFirst):
@@ -59,7 +58,7 @@ extension SheetController {
             presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
                 NSWorkspace.shared.open(url)
-                if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
+                self?.stepAside()
             }
         }
     }

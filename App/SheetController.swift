@@ -309,9 +309,15 @@ final class SheetController: NSObject {
         if let store { reminders.refresh(from: store) }
     }
 
-    /// Shows a file or a folder in Finder; opening another app takes the user there, so the sheet steps aside.
-    private func showInFinder(_ url: URL) {
+    /// Shows a file or a folder in Finder, never opening or running it; Finder takes the user there, so the sheet
+    /// steps aside.
+    func showInFinder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
+        stepAside()
+    }
+
+    /// Something opened in another app takes the user there: the sheet hides, when Settings ask for that (CV-14.17).
+    func stepAside() {
         if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
     }
 

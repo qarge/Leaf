@@ -51,7 +51,7 @@ extension SheetController {
     }
 
     private func reportExportError(_ error: any Error) {
-        Log.app.error("Export failed: \(error.localizedDescription, privacy: .private)")
+        Log.sheet.error("Could not export the note: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not export the note")

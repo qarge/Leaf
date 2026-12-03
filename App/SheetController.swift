@@ -323,9 +323,9 @@ final class SheetController: NSObject {
         switch Preferences.opening {
         case .lastPlace: showLastPlace()
         case .lastNote: show()
-        case .gallery: Task { await toggleGallery() }
-        case .newNote: Task { await newNote() }
-        case .search: Task { await searchGallery() }
+        case .gallery: Task { [weak self] in await self?.toggleGallery() }
+        case .newNote: Task { [weak self] in await self?.newNote() }
+        case .search: Task { [weak self] in await self?.searchGallery() }
         }
     }
 
@@ -339,7 +339,7 @@ final class SheetController: NSObject {
     private func showLastPlace() {
         guard mode == .gallery else { return present(mode) }
         present(.gallery)
-        Task { await reloadGallery() }
+        Task { [weak self] in await self?.reloadGallery() }
     }
 
     /// Shows the gallery, or goes back to the note if the gallery is already showing. `keepingPlace` false opens it on
@@ -490,7 +490,8 @@ final class SheetController: NSObject {
         }
         if mode == .settings, settingsLeftNote {
             settingsLeftNote = false
-            Task { await toggleGallery() }  // saves the note first, as going to the gallery always does
+            // Saves the note first, as going to the gallery always does.
+            Task { [weak self] in await self?.toggleGallery() }
             return
         }
         let back = returnMode
@@ -658,7 +659,7 @@ final class SheetController: NSObject {
         editor.typewriterMode = Preferences.store.bool(forKey: Preferences.typewriterMode)
         // The archive switched off while the gallery shows it: All Notes instead.
         if !Preferences.isOn(Preferences.archiveEnabled), gallery.source == .archive {
-            Task { await reloadGallery(showing: .notes) }
+            Task { [weak self] in await self?.reloadGallery(showing: .notes) }
         }
         let inSpotlight = Preferences.isOn(Preferences.showInSpotlight)
         if inSpotlight != spotlightWasOn, let store {
@@ -727,7 +728,7 @@ final class SheetController: NSObject {
                 NSApp.hide(nil)
             }
         }
-        Task {
+        Task {  // holds the controller on purpose: what was typed is saved and the note locks, whatever comes after
             await flush(renaming: true)
             await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
         }

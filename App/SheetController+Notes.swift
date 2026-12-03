@@ -357,7 +357,7 @@ extension SheetController {
     /// valid during the call, so the text is copied at once.
     func captureNewNote(from pasteboard: NSPasteboard) {
         guard let text = pasteboard.string(forType: .string), !text.isEmpty else { return NSSound.beep() }
-        Task { await captureNewNote(copy: Self.pasteboard(holding: text)) }
+        Task { [weak self] in await self?.captureNewNote(copy: Self.pasteboard(holding: text)) }
     }
 
     /// Takes `copy` over and releases it.
@@ -503,13 +503,13 @@ extension SheetController {
         guard let store else { return nil }
         let reserved = try Attachments.reserve(
             preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
-        Task {
+        Task { [weak self] in  // the picture is written whatever becomes of the controller: the write is static
             do {
                 try await Self.write(picture, to: reserved.url)
                 editor.pictureSaved(at: reserved.relativePath)
             } catch {
                 try? FileManager.default.removeItem(at: reserved.url)  // Leaf's own empty claim
-                reportError(String(localized: "Leaf could not add the picture"), error)
+                self?.reportError(String(localized: "Leaf could not add the picture"), error)
             }
         }
         return reserved.relativePath

@@ -300,7 +300,7 @@ extension SheetController {
     }
 
     /// Puts notes back from the trash: a stack's into their notebook (made again when it is gone) or into All Notes.
-    func restore(_ notes: [NoteSummary], intoNotebook: Bool) async {
+    func restoreFromTrash(_ notes: [NoteSummary], intoNotebook: Bool) async {
         guard let store else { return }
         do {
             for summary in notes {
@@ -381,7 +381,7 @@ extension SheetController {
     /// Brings notes back from `backup` without losing anything (ADR-0013). The note being written is saved first,
     /// and a restore never starts over text that could not be saved; the notes as they are now are backed up; then
     /// the notes folder is opened again, so the note in view reads its file anew instead of one moved to the trash.
-    func restore(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
+    func restoreBackup(_ backup: Backups.Backup) async throws -> Backups.RestoreReport {
         guard let store else { throw SheetError.noNotesFolder }
         let folder = backups.folder
         await flush(renaming: true)

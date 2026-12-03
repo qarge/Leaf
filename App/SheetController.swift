@@ -237,13 +237,13 @@ final class SheetController: NSObject {
         }
         backups.onRestore = { [weak self] backup in
             guard let self else { throw CancellationError() }
-            return try await self.restore(backup)
+            return try await self.restoreBackup(backup)
         }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
         gallery.onRestoreNotes = { [weak self] notes, intoNotebook in
-            Task { await self?.restore(notes, intoNotebook: intoNotebook) }
+            Task { await self?.restoreFromTrash(notes, intoNotebook: intoNotebook) }
         }
         gallery.onRestoreStack = { [weak self] stack in Task { await self?.restoreStack(stack) } }
         gallery.onRestoreAll = { [weak self] in Task { await self?.restoreAll() } }

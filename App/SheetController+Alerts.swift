@@ -96,6 +96,7 @@ extension SheetController {
     /// is still there. A notice, not a failure.
     func showFolderKeptAlert(hasTrashedNotes: Bool) {
         let alert = NSAlert()
+        alert.alertStyle = .informational
         alert.messageText =
             hasTrashedNotes
             ? String(localized: "The notes are in the trash") : String(localized: "The notes are in All Notes")

@@ -355,6 +355,8 @@ enum Log {
     static let sheet = Logger(subsystem: "Leaf", category: "Sheet")
     /// Notes, saves, the journal, the folder, trash, archive, notebooks, import (CV-8.2).
     static let storage = Logger(subsystem: "Leaf", category: "Storage")
+    /// `NotesPassword`, Touch ID, sealing and opening notes (CV-8.2).
+    static let encryption = Logger(subsystem: "Leaf", category: "Encryption")
 }
 
 @main

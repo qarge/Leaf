@@ -218,7 +218,13 @@ extension SheetController {
         display(next, selection: selection)
         present(.editor)
         guard let previous, previous.id != next.id else { return true }
-        if previous.lock != nil { _ = try? await store.lock(previous) }  // its plain text leaves the store too
+        if previous.lock != nil {  // its plain text leaves the store too
+            do {
+                _ = try await store.lock(previous)
+            } catch {
+                Log.encryption.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
+            }
+        }
         do {
             try await store.deleteIfBlank(previous)
         } catch {
@@ -246,12 +252,16 @@ extension SheetController {
                 URL(filePath: $0).standardizedFileURL
             }
             if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
-                let note = try? await openHeld(url, in: store), note.id == id
+                let note = try? await openHeld(url, in: store), note.id == id  // moved since: found by its id next
             {
                 return note
             }
-            if let url = await store.url(forNoteID: id), let note = try? await openHeld(url, in: store) {
-                return note
+            if let url = await store.url(forNoteID: id) {
+                do {
+                    return try await openHeld(url, in: store)
+                } catch {  // a new note starts instead; the one that would not open stays as it is
+                    Log.storage.error("Could not open the last note: \(error.localizedDescription, privacy: .private)")
+                }
             }
         }
         return try await store.createNote(untitledPrefix: String(localized: "Untitled"))
@@ -331,9 +341,16 @@ extension SheetController {
             await flush()
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
-        guard let current = self.note, current.id == note.id,
-            let reloaded = try? await store.reloadIfChanged(current), self.note?.id == reloaded.id
-        else { return }
+        guard let current = self.note, current.id == note.id else { return }
+        let reloaded: Note?
+        do {
+            reloaded = try await store.reloadIfChanged(current)
+        } catch {
+            Log.storage.error(
+                "Could not read the note changed outside Leaf: \(error.localizedDescription, privacy: .private)")
+            return
+        }
+        guard let reloaded, self.note?.id == reloaded.id else { return }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return

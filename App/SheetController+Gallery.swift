@@ -171,9 +171,12 @@ extension SheetController {
     /// Reads the notes of the place shown, or of `source`, into the gallery. Another place is switched to only once
     /// its notes are read, so the gallery never shows one place's notes, or its "empty" card, under another's name
     /// for a moment. A read that ends after the gallery moved on is dropped; one that ends after another notes folder
-    /// opened reads that folder instead, from the place the gallery holds now.
+    /// opened reads that folder instead, from the place the gallery holds now. One that overlapped the replay of the
+    /// folder's interrupted saves reads again; one that ends before the replay shows for now, and `start` reads the
+    /// gallery in view again after it.
     func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
         guard let store else { return }
+        let wasRecovered = recoveredStore === store
         var wanted = source ?? gallery.source
         // A notebook of another notes folder (a place worked out before a folder switch) is never read through this
         // store: its notes would be offered for deleting into this folder's trash. All Notes is read instead. A
@@ -199,10 +202,11 @@ extension SheetController {
         gallery.notebooks = store.notebooks()
         if source != nil {
             guard ticket == sourceSwitches else { return }  // a later choice wins
-            gallery.source = wanted
         } else if gallery.source != wanted {
             return
         }
+        if !wasRecovered, recoveredStore === store { return await reloadGallery(selecting: url, showing: source) }
+        if source != nil { gallery.source = wanted }
         gallery.stacks = stacks
         gallery.update(summaries, selecting: url)
     }

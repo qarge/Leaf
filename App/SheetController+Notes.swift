@@ -51,6 +51,7 @@ extension SheetController {
             Log.storage.error("Could not recover unsaved text: \(error.localizedDescription, privacy: .private)")
             reportRecoveryError()
         }
+        recoveredStore = store
         // A second folder change may have started while this one waited: the newest one wins (audit CP-13).
         guard self.store === store else { return }
         do {

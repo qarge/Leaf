@@ -126,6 +126,9 @@ final class SheetController: NSObject {
     var pristineText = ""
     var suggestionScan: Task<Void, Never>?
     var isGalleryReloading = false
+    /// The notes folder whose interrupted saves `start` has replayed: a gallery read that began before that missed
+    /// what they wrote.
+    var recoveredStore: NoteStore?
     var shouldReloadGalleryAgain = false
     var sourceSwitches = 0
     /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet

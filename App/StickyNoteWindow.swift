@@ -160,10 +160,13 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
     func close() {
+        isClosed = true  // at once: the sheet may open the note before this window has finished saving
         Task {
-            guard await settle() else { return }
+            guard await settle() else {
+                isClosed = false  // the window stays, with what was typed
+                return
+            }
             watcher = nil
-            isClosed = true
             panel.orderOut(nil)
             onClosed(self)
         }

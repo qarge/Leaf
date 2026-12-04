@@ -148,7 +148,10 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
     /// the text could not be saved.
     func settle() async -> Bool {
-        repeat { await flush() } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
+        repeat {
+            await flush()
+            await Task.yield()  // a save that failed marks its text unsaved again only once the main actor runs it
+        } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
         return autosaver.isIdle
     }
 
@@ -231,8 +234,9 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             guard autosaver.isIdle else { return }
         }
         let current = note
-        // A pin or a save came while the file was read: the note is newer than `reloaded`, and the next save merges.
-        guard let reloaded = try? await store.reloadIfChanged(current), note == current else { return }
+        guard let reloaded = try? await store.reloadIfChanged(current) else { return }
+        // A pin or a save came while the file was read: the note is newer than `reloaded`, so the file is read again.
+        guard note == current else { return await reloadIfChanged(urls) }
         if !autosaver.isIdle {  // typed while the file was read: the next save merges
             await flush()
             return

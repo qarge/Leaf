@@ -32,7 +32,8 @@ extension SheetController {
             return NSSound.beep()
         }
         await flush(renaming: true)
-        guard autosaver.isIdle, let store, note?.id == current.id else { return }
+        // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
+        guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
         let release = holdOpening(url)  // between the sheet and the window, neither names it
         defer { release() }

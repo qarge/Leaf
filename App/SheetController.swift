@@ -317,6 +317,8 @@ final class SheetController: NSObject {
     /// Shows a file or a folder in Finder, never opening or running it; Finder takes the user there, so the sheet
     /// steps aside.
     func showInFinder(_ url: URL) {
+        // Gone since it was listed: Finder would not come forward, and the sheet would hide with the keyboard nowhere.
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return NSSound.beep() }
         NSWorkspace.shared.activateFileViewerSelecting([url])
         stepAside()
     }
@@ -764,14 +766,23 @@ final class SheetController: NSObject {
             CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
         for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            // A window no one can see (clear, or a sliver an app keeps for itself) is not the one in front.
+            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap {
+                CGRect(dictionaryRepresentation: $0 as CFDictionary)
+            }
             guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
                 owner != ProcessInfo.processInfo.processIdentifier,
+                (window[kCGWindowAlpha as String] as? Double ?? 0) > 0,
+                let bounds, min(bounds.width, bounds.height) >= smallestWindowInFront,
                 let app = NSRunningApplication(processIdentifier: owner), app.activationPolicy == .regular
             else { continue }
             return app
         }
         return nil
     }
+
+    /// The shortest side, in points, of a window `appInFront` counts as one a person sees.
+    private static let smallestWindowInFront: CGFloat = 50
 }
 
 // MARK: NSWindowDelegate

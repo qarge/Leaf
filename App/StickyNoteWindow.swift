@@ -126,7 +126,6 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         panel.makeFirstResponder(editor.textView)
     }
 
-    var isIdle: Bool { autosaver.isIdle }
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Saves what was typed, and renames the file after the title.
@@ -146,11 +145,17 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         onChange()
     }
 
+    /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
+    /// the text could not be saved.
+    func settle() async -> Bool {
+        repeat { await flush() } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
+        return autosaver.isIdle
+    }
+
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
     func close() {
         Task {
-            await flush()
-            guard autosaver.isIdle else { return }
+            guard await settle() else { return }
             watcher = nil
             panel.orderOut(nil)
             onClosed(self)
@@ -226,7 +231,8 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             guard autosaver.isIdle else { return }
         }
         let current = note
-        guard let reloaded = try? await store.reloadIfChanged(current), note.id == reloaded.id else { return }
+        // A pin or a save came while the file was read: the note is newer than `reloaded`, and the next save merges.
+        guard let reloaded = try? await store.reloadIfChanged(current), note == current else { return }
         if !autosaver.isIdle {  // typed while the file was read: the next save merges
             await flush()
             return

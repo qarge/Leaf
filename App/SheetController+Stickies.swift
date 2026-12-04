@@ -19,8 +19,7 @@ extension SheetController {
     /// then the note stays where it is.
     func closeSticky(showing url: URL) async -> Bool {
         guard let sticky = sticky(showing: url) else { return true }
-        await sticky.flush()
-        guard sticky.isIdle else { return false }
+        guard await sticky.settle() else { return false }
         sticky.close()
         return true
     }
@@ -87,8 +86,7 @@ extension SheetController {
 
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        await sticky.flush()
-        guard sticky.isIdle else { return }
+        guard await sticky.settle() else { return }
         let url = sticky.note.url
         sticky.close()
         stickies.removeAll { $0 === sticky }

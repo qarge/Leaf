@@ -324,7 +324,8 @@ extension SheetController {
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
         guard let current = self.note, current.id == note.id,
-            let reloaded = try? await store.reloadIfChanged(current), self.note?.id == reloaded.id
+            let reloaded = try? await store.reloadIfChanged(current),
+            self.note == current  // a pin, the lock or a save came while the file was read: what is in view is newer
         else { return }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()

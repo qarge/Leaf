@@ -25,11 +25,11 @@ extension SheetController {
         do {
             if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
-            } else if url.standardizedFileURL == note?.url.standardizedFileURL {
+            } else if let inView = note, url.standardizedFileURL == inView.url.standardizedFileURL {
                 // In turn with the editor's saves and the lock: a save asked for meanwhile reads the changed note
                 // rather than writing the older keys over it, and the change writes what was typed.
                 try await autosaver.inTurn {
-                    guard var current = note, url.standardizedFileURL == current.url.standardizedFileURL else {
+                    guard var current = note, current.id == inView.id else {
                         _ = try await apply(store, try await store.open(url))  // another note came while it waited
                         return
                     }

@@ -182,6 +182,28 @@
     and the UI tests build. Its UI test (an unlock still running as the sheet hides) not run since the merge.
   - Checks: 423 package tests, a Debug build without warnings, lint, headers, translations. Installed. Next: section
     3.3, Settings.
+- Known issues, second pass (2026-12-04, the owner's request "first fix any known issues"). On this branch (51847ff):
+  the keyboard skips clear windows and ones under 50 points, and Show in Finder of a file gone beeps and keeps the
+  sheet. On `fix/own-keys-2026-12-04`, from `main` (fba52ba..3f0b26d; merged at the owner's word, d66f883), the two older bugs of section 0: Leaf's own
+  keys lost when their change crossed a save, a rename or the lock after hiding, and the lock after hiding left half
+  done. The writes of a note now take turns (`Autosaver.inTurn`): the own keys' changes in the sheet and in a note's
+  window, the lock after hiding (`Note.locked()`, shown with no await after its checks), Encrypt and Remove
+  Encryption; a rename takes only the place, a reload only an unchanged note.
+  - Reviewed in fresh subagents (reviews 10 to 15). Fixed from them: Remove Encryption overtaken by the lock after
+    hiding (a regression of the branch) and reloads that assigned after checking only the id (ca79789); a window's
+    `settle` that could spin on a failed save, a dropped reload never read again (8005c65); a closed window still
+    taking an outside edit as the base (9497548; set as it starts closing, 9cbe77f; closes counted, 3f0b26d).
+  - Tests first: `Autosaver` (a save waits for another write, a write waits for the save, a failed write is no failed
+    save) and `aNoteLockedInTheSheetLeavesNoPlainTextInTheStore`, each seen failing. The app-layer changes have no
+    unit test (the package tests cannot reach `SheetController`): built, reviewed.
+  - Left: a link handler that opens in the background still leaves Leaf active with no window, after a save panel
+    (no signal tells it from an app still launching, and a timed hand-back brings back the race of 9f5c6ce). Deferred
+    minors: after a failed save, Open as Sticky Note may skip the rename (the window renames it when it closes); the
+    lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn (unreachable today: the sheet is hidden).
+    Older, found by review 13, in the backlog's section 0: a gallery pin of a note still opening, and `open` leaving
+    `pendingDisk`.
+  - Checks: 430 package tests (also on `main` after the merge), Debug builds of both branches without warnings,
+    lint, headers; the UI tests of the lock after hiding (both) and of the labels passed on the fix branch.
 
 ## Audit of 2026-10-01
 

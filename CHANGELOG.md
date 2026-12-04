@@ -98,7 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A ⌘-clicked link's question (open it in another app, or start a note with its text) and "The file is not there" show in a note's own window too; while the sheet was hidden, nothing showed.
 - A `leaf:` link, a reminder or a Spotlight result whose note cannot be found says so, and where it may be, instead of only beeping.
-- When the sheet hides and no other app is known to go back to, the keyboard goes to the app with the frontmost window (the Finder when there is none), and the notes' own windows stay on screen; Leaf used to hide itself and them with it.
+- When the sheet hides and no other app is known to go back to, the keyboard goes to the app with the frontmost window you can see (the Finder when there is none), and the notes' own windows stay on screen; Leaf used to hide itself and them with it.
+- Show in Finder for a note deleted since the gallery listed it beeps and leaves the sheet up, instead of hiding it with the keyboard going nowhere.
 - After a save panel or the emoji viewer, the app a ⌘-clicked link opens stays in front: the app you came from could come up over it. A link no app can open no longer hides the sheet.
 - Hiding, showing and hiding the sheet again within its slide no longer takes it off screen before it has slid away.
 - The gallery no longer shows a note's preview from before Leaf put back its unsaved text, when it was opened at launch or right after a notes folder switch.

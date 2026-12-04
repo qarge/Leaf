@@ -1,6 +1,6 @@
 # Encrypted notes: Touch ID by default, a password per note: design
 
-Date: 2026-12-04. Status: written for the owner's approval. Changes [ADR-0018](../../adr/0018-encrypted-notes.md),
+Date: 2026-12-04. Status: approved by the owner on 2026-12-04. Changes [ADR-0018](../../adr/0018-encrypted-notes.md),
 whose choices were Claude's, made for the owner to review; this is that review.
 
 ## Why

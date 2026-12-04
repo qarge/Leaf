@@ -84,16 +84,21 @@ extension SheetController {
         }
     }
 
-    /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again and typed
+    /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again or typed
     /// into meanwhile, it stays unlocked until the next time.
     func lockNoteAfterHiding() async {
-        guard let store, let open = note, open.lock != nil, !isSheetShown, await settleEdits(), self.store === store,
-            let current = note, current.id == open.id, current.lock != nil
-        else { return }
+        guard let store, note?.lock != nil, !isSheetShown, await settleEdits(), self.store === store else { return }
         do {
-            let locked = try await store.lock(current)
-            guard !isSheetShown, autosaver.isIdle, note?.id == locked.id, note?.lock != nil else { return }
-            display(locked)
+            // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
+            // of them lands on the lock with the unlocked one.
+            try await autosaver.inTurn {
+                guard !isSheetShown, !hasUnsavedChanges, self.store === store, let current = note, current.lock != nil
+                else { return }
+                // Shown at once, with no await since the checks: the sheet cannot have come back in between.
+                let locked = try current.locked()
+                display(locked)
+                await store.forgetUnlock(of: locked)  // its plain text leaves the store too
+            }
         } catch {
             Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }
@@ -135,15 +140,20 @@ extension SheetController {
         let key = await Self.newKey(password: password)
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store, var current = note, current.id == start.id,
-            !current.isEncrypted
-        else { return }
-        current.body = editor.text
+        guard await settleEdits(), self.store === store else { return }
         do {
-            let encrypted = try await store.encrypt(current, with: key, hint: hint)
-            guard note?.id == encrypted.id else { return }
-            note = encrypted
-            if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
+            // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
+            // the key, and none of them is written over the sealed note with an older copy.
+            let sealed = try await autosaver.inTurn {
+                guard var current = note, current.id == start.id, !current.isEncrypted else { return false }
+                current.body = editor.text
+                let encrypted = try await store.encrypt(current, with: key, hint: hint)
+                guard note?.id == encrypted.id else { return false }
+                note = encrypted
+                if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
+                return true
+            }
+            guard sealed else { return }
             NotesPassword.keep(password, hint: hint)
             closeEncryptCard()
             if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
@@ -157,15 +167,18 @@ extension SheetController {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store, var current = note, current.id == start.id,
-            current.lock != nil
-        else { return }
-        current.body = editor.text
+        guard await settleEdits(), self.store === store else { return }
         do {
-            let plain = try await store.removeEncryption(current)
-            guard note?.id == plain.id else { return }
-            note = plain
-            if plain.body != current.body { await showMerged(plain, sent: current) }
+            // In turn with the saves and the lock after hiding: the lock cannot come over the plain note while it is
+            // written, and a pin asked for meanwhile does not seal it again with the old key.
+            try await autosaver.inTurn {
+                guard var current = note, current.id == start.id, current.lock != nil else { return }
+                current.body = editor.text
+                let plain = try await store.removeEncryption(current)
+                guard note?.id == plain.id else { return }
+                note = plain
+                if plain.body != current.body { await showMerged(plain, sent: current) }
+            }
         } catch {
             reportError(String(localized: "Leaf could not remove the encryption"), error)
         }

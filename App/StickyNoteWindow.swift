@@ -34,9 +34,11 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     private let store: NoteStore
     private let title = StickyTitle()
     private var watcher: FolderWatcher?
-    /// Closed, its note handed back: an outside edit is the sheet's to read then, or it would become the base the
-    /// sheet's next save goes over without a merge.
-    private var isClosed = false
+    /// Closing or closed, its note handed back: an outside edit is the sheet's to read then, or it would become the
+    /// base the sheet's next save goes over without a merge.
+    private var isClosed: Bool { closesUnderway > 0 }
+    /// `close()` calls not given up: one whose text could not be saved leaves the others counted.
+    private var closesUnderway = 0
     private lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.save() }
         autosaver.onError = { [weak self] error in self?.onError(error) }
@@ -160,10 +162,10 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
     func close() {
-        isClosed = true  // at once: the sheet may open the note before this window has finished saving
+        closesUnderway += 1  // at once: the sheet may open the note before this window has finished saving
         Task {
             guard await settle() else {
-                isClosed = false  // the window stays, with what was typed
+                closesUnderway -= 1  // the window stays, with what was typed
                 return
             }
             watcher = nil
@@ -238,7 +240,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         guard !isClosed, urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
         if !autosaver.isIdle {
             await flush()
-            guard autosaver.isIdle else { return }
+            guard autosaver.isIdle, !isClosed else { return }
         }
         let current = note
         guard let reloaded = try? await store.reloadIfChanged(current), !isClosed else { return }

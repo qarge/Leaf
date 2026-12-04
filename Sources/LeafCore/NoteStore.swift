@@ -24,6 +24,16 @@ public struct Note: Sendable, Equatable, Identifiable {
     public var created: Date? {
         text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) }
     }
+
+    /// The note locked again: its body sealed with its key, and the key gone. Neither the file nor the store changes;
+    /// `NoteStore.forgetUnlock` then takes the plain text out of the store.
+    public func locked() throws -> Note {
+        guard let lock else { return self }
+        var locked = self
+        locked.text.body = try NoteCipher.seal(body, with: lock)
+        locked.lock = nil
+        return locked
+    }
 }
 
 public enum NoteStoreError: Error, Equatable {
@@ -624,8 +634,9 @@ public actor NoteStore {
         return unlocked
     }
 
-    /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran): the plain
-    /// text leaves the store, and the base is again the sealed text `locked` holds, as before `unlock`.
+    /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran), or the unlock
+    /// of a note the sheet has locked again (`Note.locked()`): the plain text leaves the store, and the base is again
+    /// the sealed text `locked` holds, as before `unlock`.
     public func forgetUnlock(of locked: Note) {
         // A save since the unlock (a pin of the locked note) left a sealed base already, and a plain version read from
         // disk meanwhile (the encryption taken away elsewhere) is the base it should be.
@@ -641,10 +652,8 @@ public actor NoteStore {
     /// The note locked again: its body sealed with its key, the plain text and the key gone from the store. Save it
     /// first; a save of the locked note changes only its frontmatter.
     public func lock(_ note: Note) throws -> Note {
-        guard let key = note.lock else { return note }
-        var locked = note
-        locked.text.body = try NoteCipher.seal(note.body, with: key)
-        locked.lock = nil
+        guard note.lock != nil else { return note }
+        let locked = try note.locked()
         baseTexts[note.id] = locked.text.text
         return locked
     }

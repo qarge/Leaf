@@ -171,6 +171,12 @@ extension SheetController {
                         Task { await self?.encryptNote() }
                     },
             ]
+            if note?.lock?.hasPassword == true {
+                items.append(
+                    .init(title: "Change Password…", systemImage: "key") { [weak self] in
+                        DispatchQueue.main.async { self?.openChangePasswordCard() }  // the card once the menu is gone
+                    })
+            }
         }
         items += [
             .deleteWhenUnused(

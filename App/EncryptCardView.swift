@@ -11,30 +11,32 @@ struct EncryptCardView: View {
     @FocusState private var focus: Field?
 
     private var asksPassword: Bool { model.cardPurpose != .touchIDNotice }
+    private var isChanging: Bool { model.cardPurpose == .changePassword }
 
     var body: some View {
         OverlayCard(
-            kind: .question, systemImage: "lock.fill", colors: Look.Tile.accent, title: Text("Encrypt the note"),
-            detail: detail, onCancel: model.onCancelEncrypting
+            kind: .question, systemImage: isChanging ? "key.fill" : "lock.fill", colors: Look.Tile.accent,
+            title: isChanging ? Text("Change the password") : Text("Encrypt the note"), detail: detail,
+            onCancel: model.onCancelEncrypting
         ) {
             if model.cardPurpose == .newPassword(alsoTouchID: true) {
-                Text(
-                    model.usesTouchID
-                        ? "Touch ID also opens it on this Mac." : "Your Mac’s password also opens it here."
-                )
-                .font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+                (model.usesTouchID
+                    ? Text("Touch ID also opens it on this Mac.") : Text("Your Mac’s password also opens it here."))
+                    .font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
             if asksPassword { fields }
-            Text("The title and the pictures stay unencrypted.")
-                .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+            if !isChanging {
+                Text("The title and the pictures stay unencrypted.")
+                    .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+            }
             if model.problem == .mismatch {
                 MessageLine(kind: .error, text: Text("The passwords don’t match."))
             }
         } actions: {
-            SoftTextButton(title: "Encrypt", isProminent: true, action: encrypt)
+            SoftTextButton(title: isChanging ? "Change Password" : "Encrypt", isProminent: true, action: encrypt)
                 .disabled(model.isWorking)
                 .keyboardShortcut(asksPassword ? nil : .defaultAction)  // undone by Remove Encryption (DS-3.7)
-                .accessibilityIdentifier("encryptButton")
+                .accessibilityIdentifier(isChanging ? "changePasswordButton" : "encryptButton")
         }
         .onExitCommand { model.onCancelEncrypting() }
         .onAppear { DispatchQueue.main.async { focus = asksPassword ? .password : nil } }  // once it is there (CV-11.6)
@@ -50,8 +52,10 @@ struct EncryptCardView: View {
                 : Text(
                     "Your Mac’s password opens this note on this Mac only. If this Mac is erased or replaced, no one can open it, not even Leaf."
                 )
-        case .newPassword, .changePassword:
+        case .newPassword:
             Text("If the password is lost, no one can open this note, not even Leaf.")
+        case .changePassword:
+            Text("The old password will open only copies made before now, such as backups.")
         }
     }
 

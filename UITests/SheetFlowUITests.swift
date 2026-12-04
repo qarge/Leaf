@@ -1224,6 +1224,63 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Change Password… in the More menu seals the note for a new password and hint: the old one opens it no more
+    /// (ADR-0019).
+    @MainActor
+    func testChangingThePasswordLocksOutTheOldOne() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+
+        app.buttons["moreButton"].click()
+        let change = app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5), "the More menu offers it for a note with a password")
+        change.click()
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for the new password")
+        XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in")
+        password.click()
+        password.typeText("pw2")
+        verify.click()
+        verify.typeText("pw2")
+        let hint = app.textFields["encryptHintField"]
+        hint.click()
+        hint.typeText("new hint")
+        let before = notesText()
+        app.buttons["changePasswordButton"].click()
+        XCTAssertTrue(waitUntil { self.notesText() != before }, "the note was written again")
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked as the sheet hid")
+        field.click()
+        field.typeText("pw1\r")
+        XCTAssertTrue(
+            app.staticTexts["Wrong password."].waitForExistence(timeout: 5), "the old password opens it no more")
+        XCTAssertTrue(app.staticTexts["Hint: new hint"].waitForExistence(timeout: 5))
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw2\r")
+        let reopened = app.textViews["noteEditor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5), "the new password opens it")
+        XCTAssertEqual(reopened.value as? String, "Diary\nsecret words")
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

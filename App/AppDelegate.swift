@@ -589,6 +589,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleEncryption() }
     }
 
+    @objc private func changePassword() {
+        sheet.openChangePasswordCard()
+    }
+
     @objc private func archiveNote() {
         Task { await sheet.archiveNote() }
     }
@@ -831,6 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
+        add(String(localized: "Change Password…"), "key", #selector(changePassword), key: "", to: fileMenu)
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
@@ -937,6 +942,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
             menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
             return sheet.note.map { !$0.isLocked } ?? false
+        case #selector(changePassword):
+            menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password
+            return !menuItem.isHidden
         case #selector(openInWindow):
             return sheet.note?.isEncrypted != true  // an encrypted note stays in the sheet (ADR-0018)
         case #selector(exportNote(_:)), #selector(copyAsRichText):

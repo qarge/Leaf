@@ -180,7 +180,8 @@ extension SheetController {
         case .newPassword(let alsoTouchID):
             await encrypt(with: password, hint: hint, touchID: alsoTouchID)
         case .changePassword:
-            break  // Task 4
+            guard let password else { return }
+            await changePassword(to: password, hint: hint)
         }
     }
 
@@ -220,6 +221,53 @@ extension SheetController {
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
         }
+    }
+
+    /// More → Change Password…, File → Change Password…: the card asks for the unlocked note's new password and hint.
+    func openChangePasswordCard() {
+        guard note?.lock?.hasPassword == true else { return NSSound.beep() }
+        openEncryptCard(.changePassword)
+    }
+
+    /// Seals the unlocked note in view for a new password, with a new note key, so the old password opens only copies
+    /// made before (ADR-0019); its Touch ID opening, if any, is sealed again without a touch. Typing waits meanwhile, as
+    /// in `encrypt`.
+    func changePassword(to password: String, hint: String?) async {
+        guard let store, let start = note, let old = start.lock, old.hasPassword, !lockModel.isWorking else { return }
+        lockModel.isWorking = true
+        defer { lockModel.isWorking = false }
+        let key: NoteLock
+        do {
+            key = try await Self.changedKey(of: old, to: password)
+        } catch {
+            return reportError(String(localized: "Leaf could not change the password"), error)
+        }
+        editor.textView.isEditable = false
+        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+        guard await settleEdits(), self.store === store else { return }
+        do {
+            // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
+            let changed = try await autosaver.inTurn {
+                guard var current = note, current.id == start.id, current.lock == old else { return false }
+                current.body = editor.text
+                let rewritten = try await store.changeLock(current, to: key, hint: hint)
+                guard note?.id == rewritten.id else { return false }
+                note = rewritten
+                if rewritten.body != current.body { await showMerged(rewritten, sent: current) }
+                return true
+            }
+            guard changed else { return }
+            closeEncryptCard()
+            if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was written
+        } catch {
+            reportError(String(localized: "Leaf could not change the password"), error)
+        }
+    }
+
+    @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws
+        -> NoteLock
+    {
+        try NoteCipher.changingPassword(of: lock, to: password)
     }
 
     /// More → Remove Encryption: the unlocked note is written in plain text again.

@@ -811,6 +811,36 @@
         }
       }
     },
+    "Change Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль"
+          }
+        }
+      }
+    },
+    "Change Password…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль…"
+          }
+        }
+      }
+    },
+    "Change the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль"
+          }
+        }
+      }
+    },
     "Check spelling": {
       "localizations": {
         "ru": {
@@ -2261,6 +2291,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не смог изменить заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not change the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось сменить пароль"
           }
         }
       }
@@ -4467,6 +4507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Папка заметок ещё не открыта."
+          }
+        }
+      }
+    },
+    "The old password will open only copies made before now, such as backups.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Старый пароль откроет только копии, сделанные раньше, например резервные."
           }
         }
       }

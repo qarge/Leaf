@@ -19,8 +19,7 @@ extension SheetController {
     /// then the note stays where it is.
     func closeSticky(showing url: URL) async -> Bool {
         guard let sticky = sticky(showing: url) else { return true }
-        await sticky.flush()
-        guard sticky.isIdle else { return false }
+        guard await sticky.settle() else { return false }
         sticky.close()
         return true
     }
@@ -33,7 +32,8 @@ extension SheetController {
             return NSSound.beep()
         }
         await flush(renaming: true)
-        guard autosaver.isIdle, let store, note?.id == current.id else { return }
+        // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
+        guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
         let release = holdOpening(url)  // between the sheet and the window, neither names it
         defer { release() }
@@ -87,8 +87,7 @@ extension SheetController {
 
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        await sticky.flush()
-        guard sticky.isIdle else { return }
+        guard await sticky.settle() else { return }
         let url = sticky.note.url
         sticky.close()
         stickies.removeAll { $0 === sticky }

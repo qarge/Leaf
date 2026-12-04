@@ -119,6 +119,27 @@ import Testing
         #expect(text.body == locked.body, "byte for byte")
     }
 
+    /// The sheet locks its note after hiding with `Note.locked()`, shown at once, then has the store forget the plain
+    /// text: a pin of the locked note then merges with an edit from another Mac over the sealed base, as after `lock`.
+    @Test func aNoteLockedInTheSheetLeavesNoPlainTextInTheStore() async throws {
+        let note = try await encryptedNote("# Diary\nsecret")
+        let locked = try note.locked()
+        #expect(locked.isLocked && !locked.body.contains("secret"))
+        var frontmatter = note.text
+        frontmatter.body = locked.body
+        #expect(locked.text == frontmatter, "only the body changes")
+        await store.forgetUnlock(of: locked)
+        // Another Mac adds a line to the frontmatter.
+        let file = try readString(note.url)
+        try ("---\nmood: glad\n" + file.dropFirst(4)).write(to: note.url, atomically: true, encoding: .utf8)
+
+        let pinned = try await store.setPinned(true, for: locked)
+        #expect(try folder.markdownFiles().count == 1, "merged over the sealed base, no conflict copy")
+        let text = NoteText(parsing: try readString(pinned.url))
+        #expect(text["pinned"] == "true" && text["mood"] == "glad")
+        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\nsecret")
+    }
+
     @Test func anUnlockTakenBackLeavesAPlainVersionFromDiskAlone() async throws {
         let note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let locked = try await store.open(note.url)

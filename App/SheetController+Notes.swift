@@ -101,9 +101,10 @@ extension SheetController {
         note.body = editor.text
         do {
             let renamed = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
-            // Another note may have been opened while the file was renamed; it stays the one in view.
-            guard self.note?.id == renamed.id else { return }
-            self.note = renamed
+            // Another note may have been opened while the file was renamed; it stays the one in view. Only the place is
+            // taken: `renamed` holds the keys from before, and a pin or a colour may have come since.
+            guard let open = self.note, open.id == renamed.id else { return }
+            await followFile(of: open, in: store)
             rememberCurrentNote()
         } catch {
             Log.app.error("Rename failed: \(error.localizedDescription, privacy: .private)")
@@ -322,9 +323,10 @@ extension SheetController {
             await flush()
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
-        guard let current = self.note, current.id == note.id,
-            let reloaded = try? await store.reloadIfChanged(current), self.note?.id == reloaded.id
+        guard let current = self.note, current.id == note.id, let reloaded = try? await store.reloadIfChanged(current)
         else { return }
+        // A pin, the lock or a save came while the file was read: what is in view is newer, so the file is read again.
+        guard self.note == current else { return await handleExternalChanges(urls) }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return

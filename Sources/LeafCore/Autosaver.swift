@@ -67,6 +67,23 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         }
     }
 
+    /// Runs `write`, another write of the same file (a pin, the lock), in turn with the saves: after the save running,
+    /// and before any save asked for meanwhile, which then reads what `write` left. `isIdle` is false until it ends.
+    /// What it throws goes to the caller, not to `onError`: no save failed. Not re-entrant: `write` must not wait for
+    /// this autosaver (`flush`, another `inTurn`), which waits for it.
+    public func inTurn<T>(_ write: @MainActor () async throws -> T) async throws -> T {
+        let previous = inFlight
+        let (turn, endTurn) = AsyncStream<Void>.makeStream()
+        inFlight = Task<Void, any Error> { for await _ in turn {} }  // what the next save waits for
+        savesRunning += 1
+        defer {
+            savesRunning -= 1
+            endTurn.finish()
+        }
+        _ = try? await previous?.value  // a failed save is reported already, and its text stays unsaved
+        return try await write()
+    }
+
     private func scheduleSave(after delay: Duration) -> Task<Void, Never> {
         let deadline = clock.now.advanced(by: delay)  // fixed now, not when the task starts running
         return Task { [clock] in

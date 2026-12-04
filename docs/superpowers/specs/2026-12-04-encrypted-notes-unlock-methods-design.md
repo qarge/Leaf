@@ -151,13 +151,10 @@ later version with an old copy of the file.)
 ### Saves, merges and other Macs
 
 - An unlocked note carries its note key and its openings; every save seals the body anew under the same header.
-- When a save meets a version changed elsewhere that the note key opens (its text edited there), the plain texts
-  merge as today, and the openings on disk win.
-- A version the note key cannot open (its password changed on another Mac, or the note encrypted again there)
-  **stays the file**: what this Mac had unsaved goes to a conflict copy sealed with this Mac's key, and the note in
-  the sheet shows the lock of the version on disk. This changes ADR-0018's rule, which kept the other version as
-  the copy and wrote ours over it: a password changed on one Mac is never undone by a save on another (Claude's
-  call). Nothing is dropped either way.
+- Merges stay as ADR-0018 has them: a version the note key opens merges as plain text; one it cannot open (its
+  password changed, or the note encrypted again, somewhere else) is kept as a conflict copy, still sealed, and ours
+  is written. (Planning, 2026-12-04: the call to let the version on disk win instead was dropped, because only this
+  Mac runs Leaf, so another Mac's password change cannot meet a save here; nothing is dropped either way.)
 
 ### What happens to the old notes password
 

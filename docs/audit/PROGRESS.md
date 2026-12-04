@@ -200,9 +200,10 @@
     (no signal tells it from an app still launching, and a timed hand-back brings back the race of 9f5c6ce). Deferred
     minors: after a failed save, Open as Sticky Note may skip the rename (the window renames it when it closes); the
     lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn (unreachable today: the sheet is hidden).
-    Older, found by review 13, in the backlog's section 0: a gallery pin of a note still opening, and `open` leaving
-    `pendingDisk`.
-  - Checks: 430 package tests (also on `main` after the merge), Debug builds of both branches without warnings,
+    Older, found by reviews 13 and 15, in the backlog's section 0: a gallery pin of a note still opening, `open`
+    leaving `pendingDisk`, and Open in the Sheet dropping a window whose last save fails.
+  - Merged `main` into this branch (the lock after hiding takes `isSheetShown`; a reload's read error stays logged).
+  - Checks: 430 package tests (431 here after the merge), Debug builds of both branches without warnings,
     lint, headers; the UI tests of the lock after hiding (both) and of the labels passed on the fix branch.
 
 ## Audit of 2026-10-01

@@ -133,11 +133,17 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     func flush() async {
         do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
         guard FileManager.default.fileExists(atPath: note.url.path) else { return }
-        note.body = editor.text
-        if let renamed = try? await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled")) {
-            note = renamed
-            onChange()
-        }
+        var titled = note
+        titled.body = editor.text
+        guard (try? await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))) != nil
+        else { return }
+        // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
+        // the store answered with since names the new place already.
+        let open = note
+        let moved = await store.current(open)
+        guard note == open else { return }
+        note = moved
+        onChange()
     }
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
@@ -163,16 +169,17 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     func restyle(_ style: EditorStyle) { editor.style = style }
 
     /// Sets one of Leaf's own frontmatter keys (a pin, a colour) through this window's note, so the window's next save
-    /// keeps it instead of writing its older copy over it (audit DS-16).
+    /// keeps it instead of writing its older copy over it (audit DS-16). In turn with the saves: one asked for
+    /// meanwhile reads the changed note, and the change writes what was typed.
     func change(_ apply: (Note) async throws -> Note) async throws {
-        await flush()
-        guard autosaver.isIdle else { return }
-        var current = note
-        current.body = editor.text
-        let changed = try await apply(current)
-        guard changed.id == note.id else { return }
-        note = changed
-        if changed.body != current.body { await showMerged(changed, sent: current) }
+        try await autosaver.inTurn {
+            var current = note
+            current.body = editor.text
+            let changed = try await apply(current)
+            guard changed.id == note.id else { return }
+            note = changed
+            if changed.body != current.body { await showMerged(changed, sent: current) }
+        }
     }
 
     // MARK: Saving

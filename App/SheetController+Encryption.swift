@@ -81,16 +81,21 @@ extension SheetController {
         }
     }
 
-    /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again and typed
+    /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again or typed
     /// into meanwhile, it stays unlocked until the next time.
     func lockNoteAfterHiding() async {
-        guard let store, let open = note, open.lock != nil, !sheetShown, await settleEdits(), self.store === store,
-            let current = note, current.id == open.id, current.lock != nil
-        else { return }
+        guard let store, note?.lock != nil, !sheetShown, await settleEdits(), self.store === store else { return }
         do {
-            let locked = try await store.lock(current)
-            guard !sheetShown, autosaver.isIdle, note?.id == locked.id, note?.lock != nil else { return }
-            display(locked)
+            // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
+            // of them lands on the lock with the unlocked one.
+            try await autosaver.inTurn {
+                guard !sheetShown, !hasUnsavedChanges, self.store === store, let current = note, current.lock != nil
+                else { return }
+                // Shown at once, with no await since the checks: the sheet cannot have come back in between.
+                let locked = try current.locked()
+                display(locked)
+                await store.forgetUnlock(of: locked)  // its plain text leaves the store too
+            }
         } catch {
             Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }

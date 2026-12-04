@@ -26,26 +26,32 @@ extension SheetController {
             if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
             } else if url.standardizedFileURL == note?.url.standardizedFileURL {
-                await flush()  // the open note is saved with the editor's text, so nothing typed is overwritten
-                guard var current = note, !hasUnsavedChanges else { return }
-                if !current.isLocked { current.body = editor.text }  // a locked note keeps its sealed body
-                let changed = try await apply(store, current)
-                if current.isLocked, let shown = note, shown.id == changed.id, let key = shown.lock {
-                    // Unlocked while the change was written (`unlockNote`): the changed version opens with the same
-                    // key. Taking the sealed one would leave its plain text in an editor whose saves skip it.
-                    let opened = try await store.unlock(changed, with: key)
-                    if note == shown {
-                        note = opened
-                        // An edit made elsewhere that the change's save merged in: shown, as below.
-                        if opened.body != shown.body { await showMerged(opened, sent: shown) }
-                    } else if note?.id != changed.id || note?.lock == nil {
-                        await store.forgetUnlock(of: changed)  // gone from view or locked meanwhile: so is its text
-                    }  // saved meanwhile, still open: that save left the base right
-                } else if note?.id == changed.id {
-                    note = changed
-                    // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
-                    // would write the editor's older text over it.
-                    if !changed.isLocked, changed.body != current.body { await showMerged(changed, sent: current) }
+                // In turn with the editor's saves and the lock: a save asked for meanwhile reads the changed note
+                // rather than writing the older keys over it, and the change writes what was typed.
+                try await autosaver.inTurn {
+                    guard var current = note, url.standardizedFileURL == current.url.standardizedFileURL else {
+                        _ = try await apply(store, try await store.open(url))  // another note came while it waited
+                        return
+                    }
+                    if !current.isLocked { current.body = editor.text }  // a locked note keeps its sealed body
+                    let changed = try await apply(store, current)
+                    if current.isLocked, let shown = note, shown.id == changed.id, let key = shown.lock {
+                        // Unlocked while the change was written (`unlockNote`): the changed version opens with the
+                        // same key. Taking the sealed one would leave its plain text in an editor whose saves skip it.
+                        let opened = try await store.unlock(changed, with: key)
+                        if note == shown {
+                            note = opened
+                            // An edit made elsewhere that the change's save merged in: shown, as below.
+                            if opened.body != shown.body { await showMerged(opened, sent: shown) }
+                        } else if note?.id != changed.id || note?.lock == nil {
+                            await store.forgetUnlock(of: changed)  // gone from view or locked meanwhile: so is its text
+                        }  // saved meanwhile, still open: that save left the base right
+                    } else if note?.id == changed.id {
+                        note = changed
+                        // The change saves, and a save can merge in an edit made elsewhere: show it, or the next save
+                        // would write the editor's older text over it.
+                        if !changed.isLocked, changed.body != current.body { await showMerged(changed, sent: current) }
+                    }
                 }
             } else {
                 _ = try await apply(store, try await store.open(url))
@@ -58,7 +64,7 @@ extension SheetController {
 
     /// The open note at the place the store moved its file to. Another note may have opened while the store
     /// answered: only the same note, unchanged meanwhile, takes the answer (a newer one came from the store already).
-    private func followFile(of open: Note, in store: NoteStore) async {
+    func followFile(of open: Note, in store: NoteStore) async {
         let moved = await store.current(open)
         guard self.store === store, note == open else { return }
         note = moved

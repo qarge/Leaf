@@ -1181,6 +1181,49 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A note with only a password shows its field at once, and nothing else: no Touch ID button, and its hint only
+    /// after a wrong password (ADR-0019).
+    @MainActor
+    func testAHintShowsOnlyAfterAWrongPassword() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in from before")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1")
+        let hint = app.textFields["encryptHintField"]
+        hint.click()
+        hint.typeText("first pet")
+        app.buttons["encryptButton"].click()
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "a password-only note shows its field at once")
+        XCTAssertFalse(app.buttons["unlockWithTouchIDButton"].exists, "Touch ID cannot open it")
+        XCTAssertFalse(app.staticTexts["Hint: first pet"].exists, "no hint before a wrong password")
+        field.click()
+        field.typeText("nope\r")
+        XCTAssertTrue(app.staticTexts["Wrong password."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Hint: first pet"].waitForExistence(timeout: 5), "the hint after a wrong one")
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw1\r")
+        let reopened = app.textViews["noteEditor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5), "its password opens it")
+        XCTAssertEqual(reopened.value as? String, "Diary\nsecret words")
+        app.terminate()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

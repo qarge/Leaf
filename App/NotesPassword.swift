@@ -6,11 +6,11 @@ import Foundation
 import LocalAuthentication
 import os
 
-/// The encrypted notes' password, kept on this Mac for Touch ID (ADR-0018). It is sealed to a Secure Enclave key that
-/// works only after Touch ID or the Mac's password: an ephemeral key's agreement with it, through HKDF, gives the
-/// AES-GCM key. The Keychain that Touch ID can guard needs an entitlement an ad-hoc signed Leaf does not have
-/// (-34018, the spike of 2026-10-17); the enclave key does not. What is kept opens only on this Mac's enclave, so it
-/// lives in Leaf's defaults. Testing runs keep nothing, so they never ask for Touch ID.
+/// The one notes password an earlier Leaf kept on this Mac for Touch ID (ADR-0018). Nothing is encrypted with it any
+/// more (ADR-0019): it only opens version 1 notes through Touch ID. It is sealed to a Secure Enclave key that works only
+/// after Touch ID or the Mac's password: an ephemeral key's agreement with it, through HKDF, gives the AES-GCM key. The
+/// Keychain that Touch ID can guard needs an entitlement an ad-hoc signed Leaf does not have (-34018, the spike of
+/// 2026-10-17); the enclave key does not. Testing runs read nothing kept, so they never ask for Touch ID.
 enum NotesPassword {
     private static let preferencesKey = "notesPassword"
 
@@ -31,45 +31,13 @@ enum NotesPassword {
     /// A password is kept, so Touch ID (or the Mac's password) gives it.
     static var isKept: Bool { kept != nil }
 
-    /// The hint kept with the password, for notes encrypted with it through Touch ID.
-    static var hint: String? { Preferences.store.dictionary(forKey: preferencesKey)?["hint"] as? String }
-
-    /// What unlocks the kept password: Touch ID, or the Mac's password where there is no sensor.
-    static var usesTouchID: Bool {
-        let context = LAContext()
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-        return context.biometryType == .touchID
-    }
-
-    /// Keeps `password` when none is kept yet and this Mac has a Secure Enclave. Making the key asks for nothing.
-    static func keep(_ password: String, hint: String?) {
-        guard !Preferences.isTestingRun, kept == nil, SecureEnclave.isAvailable else { return }
-        do {
-            guard
-                let access = SecAccessControlCreateWithFlags(
-                    nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)
-            else { return }
-            let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
-            let ephemeral = P256.KeyAgreement.PrivateKey()
-            let box = try AES.GCM.seal(
-                Data(password.utf8), using: try boxKey(ephemeral.sharedSecretFromKeyAgreement(with: key.publicKey)))
-            var entry: [String: Any] = [
-                "key": key.dataRepresentation, "ephemeral": ephemeral.publicKey.rawRepresentation, "box": box.combined!,
-            ]
-            if let hint, !hint.isEmpty { entry["hint"] = hint }
-            Preferences.store.set(entry, forKey: preferencesKey)
-        } catch {
-            Log.app.error("Could not keep the notes password: \(error.localizedDescription, privacy: .private)")
-        }
-    }
-
     static func forget() {
         Preferences.store.removeObject(forKey: preferencesKey)
     }
 
     /// The kept password, once Touch ID or the Mac's password allows it; nil when none is kept or the person
     /// cancelled. `reason` ends the system's sentence "Leaf is trying to …". Kept data this Mac's enclave cannot open
-    /// (restored from another Mac) is forgotten, so the next typed password is kept instead.
+    /// (restored from another Mac) is forgotten: it can never open anything here.
     static func password(reason: String) async -> String? {
         guard let kept else { return nil }
         switch await open(kept, reason: reason) {

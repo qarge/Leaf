@@ -2,13 +2,13 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
-import CryptoKit
 import LeafCore
+import LocalAuthentication
 import SwiftUI
 import os
 
-/// Encrypted notes in the sheet (ADR-0018): the lock in the editor's place, unlocking, locking again when the sheet
-/// hides, and encrypting a note or taking its encryption away.
+/// Encrypted notes in the sheet (ADR-0018, ADR-0019): the lock in the editor's place, unlocking with Touch ID or the
+/// note's password, locking again when the sheet hides, and encrypting a note or taking its encryption away.
 extension SheetController {
     /// What stands under the strip in the editor's mode: the note, or its lock while it is locked.
     var noteContent: NSView { note?.isLocked == true ? lockView : editor.scrollView }
@@ -29,37 +29,41 @@ extension SheetController {
         }
     }
 
-    /// The lock's words for the note now in view.
+    /// The lock for the note now in view: only the ways it opens, read from its block without a touch.
     func prepareLock(for note: Note) {
+        let body = note.body
+        let version = NoteCipher.version(of: body)
+        let enclave = NoteCipher.enclaveOpening(of: body)
         lockModel.title = note.url.deletingPathExtension().lastPathComponent
         lockModel.hint = note.text[NoteCipher.hintKey]
-        lockModel.showProblem(nil)
-        lockModel.canUseKept = NotesPassword.isKept
-        lockModel.usesTouchID = NotesPassword.usesTouchID
+        lockModel.reset()
+        lockModel.isFromNewerLeaf = version.map { !NoteCipher.knownVersions.contains($0) } ?? false
+        lockModel.hasPassword = NoteCipher.hasPassword(body)
+        lockModel.canUseTouchID = enclave.map(NoteEnclave.canOpen) ?? (version == 1 && NotesPassword.isKept)
+        lockModel.opensElsewhere = enclave != nil && !lockModel.canUseTouchID
+        lockModel.showsPasswordField = lockModel.hasPassword && !lockModel.canUseTouchID
+        lockModel.usesTouchID = NoteEnclave.usesTouchID
     }
 
     // MARK: Unlocking and locking
 
-    /// The lock's Unlock: with the typed password, or (nil) with the one kept for Touch ID.
+    /// The lock's Unlock: with the typed password, or (nil) with Touch ID. A password that opens is never kept.
     func unlockNote(typed: String?) async {
         guard let store, let locked = note, locked.isLocked, !lockModel.isWorking else { return }
         lockModel.isWorking = true
         defer { lockModel.isWorking = false }
         lockModel.showProblem(nil)
-        var password = typed
-        if password == nil { password = await NotesPassword.password(reason: String(localized: "unlock the note")) }
-        guard let password else { return }  // cancelled
-        if Preferences.testingUnlockDelay > 0 {
-            try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay))  // cancelled, it only ends sooner
-        }
-        // The sheet hid, or another note or notes folder came, while the password was asked for or tried: the note stays
-        // locked, as a note locks when the sheet hides (ADR-0018), and a problem shows only under its own lock.
+        // The sheet hid, or another note or notes folder came, while Touch ID asked or the password was tried: the note
+        // stays locked, as a note locks when the sheet hides (ADR-0018), and a problem shows only under its own lock.
         func isLockInView() -> Bool {
             isSheetShown && self.store === store && note?.id == locked.id && note?.isLocked == true
         }
-        // Whatever the failure, this password does not open the block: the lock says so, and nothing is written.
-        guard let key = try? await Self.key(opening: locked.body, password: password) else {
-            if isLockInView() { lockModel.showProblem(typed == nil ? .keptDoesNotOpen : .wrongPassword) }
+        guard let outcome = await key(opening: locked, typed: typed) else { return }  // Touch ID cancelled
+        let key: NoteLock
+        switch outcome {
+        case .success(let opened): key = opened
+        case .failure(let problem):
+            if isLockInView() { lockModel.showProblem(problem) }
             return
         }
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
@@ -77,7 +81,6 @@ extension SheetController {
             // save over that edit. The lock stays for another try. Its plain text leaves the store again, as when the
             // note locks.
             guard isLockInView(), note?.text == current.text else { return await store.forgetUnlock(of: current) }
-            if let typed { NotesPassword.keep(typed, hint: current.text[NoteCipher.hintKey]) }
             display(unlocked)
         } catch {
             if isLockInView() { lockModel.showProblem(.wrongPassword) }  // the newer version is under another password
@@ -104,12 +107,45 @@ extension SheetController {
         }
     }
 
+    /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
+    /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
+    private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
+        if Preferences.testingUnlockDelay > 0 {
+            try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay))  // cancelled, it only ends sooner
+        }
+        if let typed {
+            // Whatever the failure, this password does not open the block: the lock says so, and nothing is written.
+            guard let key = try? await Self.key(opening: locked.body, password: typed) else {
+                return .failure(.wrongPassword)
+            }
+            return .success(key)
+        }
+        let reason = String(localized: "unlock “\(lockModel.title)”")
+        guard NoteCipher.version(of: locked.body) != 1 else {
+            guard let kept = await NotesPassword.password(reason: reason) else { return nil }
+            guard let key = try? await Self.key(opening: locked.body, password: kept) else {
+                return .failure(.keptDoesNotOpen)
+            }
+            return .success(key)
+        }
+        switch await NoteEnclave.lock(opening: locked.body, reason: reason) {
+        case .success(let key): return .success(key)
+        case .failure(let error as LAError):
+            Log.app.info("Touch ID opened nothing: \(error.code.rawValue, privacy: .public)")
+            return nil
+        case .failure(let error):
+            Log.app.error("Touch ID could not open the note: \(String(describing: error), privacy: .public)")
+            return .failure(.touchIDCannotOpen)
+        }
+    }
+
     @concurrent nonisolated private static func key(opening body: String, password: String) async throws -> NoteLock {
         try NoteCipher.lock(opening: body, password: password)
     }
 
-    @concurrent nonisolated private static func newKey(password: String) async -> NoteLock {
-        NoteCipher.newLock(password: password)
+    @concurrent nonisolated private static func newKey(password: String?, enclave: EnclaveRecipient?) async -> NoteLock
+    {
+        NoteCipher.newLock(password: password, enclave: enclave)
     }
 
     // MARK: Encrypting
@@ -119,25 +155,50 @@ extension SheetController {
         if note?.lock != nil { await removeEncryption() } else { await encryptNote() }
     }
 
-    /// Encrypts the note in view with the kept password, after Touch ID; with none kept, the card asks for one.
+    /// Encrypts the note in view the way Settings choose: with Touch ID at once (after a word the first time), or with
+    /// a password the card asks for. Nothing is filled in from before.
     func encryptNote() async {
         guard let current = note, !current.isEncrypted else { return NSSound.beep() }
         present(.editor)
-        guard NotesPassword.isKept else { return openEncryptCard() }
-        guard let password = await NotesPassword.password(reason: String(localized: "encrypt the note")) else {
-            if !NotesPassword.isKept { openEncryptCard() }  // what was kept is unusable here: ask instead
-            return
+        switch Preferences.effectiveEncryptionMethod {
+        case .touchID:
+            guard Preferences.store.bool(forKey: Preferences.touchIDNoticeShown) else {
+                return openEncryptCard(.touchIDNotice)
+            }
+            await encrypt(with: nil, hint: nil, touchID: true)
+        case .password: openEncryptCard(.newPassword(alsoTouchID: false))
+        case .both: openEncryptCard(.newPassword(alsoTouchID: true))
         }
-        await encrypt(with: password, hint: NotesPassword.hint)
     }
 
-    /// Seals the note in view under `password`. Typing waits meanwhile: a key pressed between the last save and the
-    /// sealed one would be saved as the plain note, which the store refuses.
-    func encrypt(with password: String, hint: String?) async {
-        guard let store, let start = note, !start.isEncrypted, !lockModel.isWorking else { return }
+    /// The card's button, for what the card was opened for.
+    func submitEncryptCard(password: String?, hint: String) async {
+        switch lockModel.cardPurpose {
+        case .touchIDNotice:
+            Preferences.store.set(true, forKey: Preferences.touchIDNoticeShown)
+            await encrypt(with: nil, hint: nil, touchID: true)
+        case .newPassword(let alsoTouchID):
+            await encrypt(with: password, hint: hint, touchID: alsoTouchID)
+        case .changePassword:
+            break  // Task 4
+        }
+    }
+
+    /// Seals the note in view for `password` and, when `touchID`, for this Mac's enclave. Typing waits meanwhile: a key
+    /// pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
+    func encrypt(with password: String?, hint: String?, touchID: Bool) async {
+        guard let store, let start = note, !start.isEncrypted, password != nil || touchID, !lockModel.isWorking else {
+            return
+        }
         lockModel.isWorking = true
         defer { lockModel.isWorking = false }
-        let key = await Self.newKey(password: password)
+        let enclave: EnclaveRecipient?
+        do {
+            enclave = touchID ? try NoteEnclave.newRecipient() : nil  // asks nothing
+        } catch {
+            return reportError(String(localized: "Leaf could not encrypt the note"), error)
+        }
+        let key = await Self.newKey(password: password, enclave: enclave)
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
         guard await settleEdits(), self.store === store else { return }
@@ -154,7 +215,6 @@ extension SheetController {
                 return true
             }
             guard sealed else { return }
-            NotesPassword.keep(password, hint: hint)
             closeEncryptCard()
             if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
         } catch {
@@ -186,14 +246,15 @@ extension SheetController {
 
     // MARK: The card
 
-    private func openEncryptCard() {
+    private func openEncryptCard(_ purpose: EncryptCardPurpose) {
         guard encryptCard == nil else { return }
         present(.editor)
+        lockModel.cardPurpose = purpose
         lockModel.password = ""
         lockModel.verify = ""
-        lockModel.newHint = NotesPassword.hint ?? ""
+        lockModel.newHint = ""
         lockModel.showProblem(nil)
-        lockModel.keepsPassword = SecureEnclave.isAvailable && !Preferences.isTestingRun
+        lockModel.usesTouchID = NoteEnclave.usesTouchID
         let card = ArrowCursorHostingView(rootView: AnyView(EncryptCardView(model: lockModel)))
         card.frame = NSRect(
             x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - Look.toolbarHeight)

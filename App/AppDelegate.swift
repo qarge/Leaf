@@ -157,6 +157,14 @@ enum SheetEdge: String {
     }
 }
 
+/// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
+enum EncryptionMethod: String {
+    case touchID
+    case password
+    /// Touch ID on this Mac, and the note's password anywhere.
+    case both
+}
+
 enum Preferences {
     static let notesFolderPath = "notesFolderPath"
     static let recoveryFolderPath = "recoveryFolderPath"  // Debug builds only, for UI tests
@@ -215,6 +223,16 @@ enum Preferences {
     static let backupFailureShown = "backupFailureShown"
     /// Reminders due up to this moment have been shown (`ReminderClock`).
     static let remindersCheckedUpTo = "remindersCheckedUpTo"
+    /// How new notes are encrypted (`EncryptionMethod`); Touch ID until another is chosen.
+    static let encryptionMethod = "encryptionMethod"
+    /// Set once the card saying that a Touch ID note opens only on this Mac was confirmed.
+    static let touchIDNoticeShown = "touchIDNoticeShown"
+
+    /// How a note is encrypted now: Password wherever Touch ID cannot be used (no Secure Enclave, a testing run).
+    static var effectiveEncryptionMethod: EncryptionMethod {
+        guard NoteEnclave.isAvailable else { return .password }
+        return EncryptionMethod(rawValue: store.string(forKey: encryptionMethod) ?? "") ?? .touchID
+    }
 
     /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
     /// any sync that could carry a deletion into them (ADR-0013). Testing runs keep theirs beside their recovery folder.

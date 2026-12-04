@@ -1953,6 +1953,16 @@
         }
       }
     },
+    "If the password is lost, no one can open this note, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если пароль потерян, эту заметку не откроет никто, даже Leaf."
+          }
+        }
+      }
+    },
     "Import": {
       "localizations": {
         "ru": {
@@ -2491,16 +2501,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сначала Leaf сделает копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
-          }
-        }
-      }
-    },
-    "Leaf keeps it on this Mac for Touch ID.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaf хранит его на этом Mac для Touch ID."
           }
         }
       }
@@ -4601,6 +4601,26 @@
         }
       }
     },
+    "This note opens only on the Mac that encrypted it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка открывается только на том Mac, где её зашифровали."
+          }
+        }
+      }
+    },
+    "This note was encrypted by a newer version of Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка зашифрована более новой версией Leaf."
+          }
+        }
+      }
+    },
     "This notebook is empty": {
       "localizations": {
         "ru": {
@@ -4697,6 +4717,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сверху"
+          }
+        }
+      }
+    },
+    "Touch ID also opens it on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac её также открывает Touch ID."
+          }
+        }
+      }
+    },
+    "Touch ID cannot open this note on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID не может открыть эту заметку на этом Mac."
+          }
+        }
+      }
+    },
+    "Touch ID opens this note on this Mac only. If this Mac is erased or replaced, no one can open it, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID открывает эту заметку только на этом Mac. Если этот Mac сотрут или заменят, её не откроет никто, даже Leaf."
           }
         }
       }
@@ -4892,12 +4942,12 @@
         }
       }
     },
-    "Use one password for all your encrypted notes. If it is lost, no one can open them, not even Leaf.": {
+    "Use Password…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте один пароль для всех зашифрованных заметок. Если он потерян, их не откроет никто, даже Leaf."
+            "value": "Ввести пароль…"
           }
         }
       }
@@ -5152,6 +5202,26 @@
         }
       }
     },
+    "Your Mac’s password also opens it here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь её также открывает пароль Mac."
+          }
+        }
+      }
+    },
+    "Your Mac’s password opens this note on this Mac only. If this Mac is erased or replaced, no one can open it, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac открывает эту заметку только на этом Mac. Если этот Mac сотрут или заменят, её не откроет никто, даже Leaf."
+          }
+        }
+      }
+    },
     "Your notes are plain Markdown files in %@.": {
       "localizations": {
         "ru": {
@@ -5202,16 +5272,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать"
-          }
-        }
-      }
-    },
-    "encrypt the note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "зашифровать заметку"
           }
         }
       }
@@ -5589,12 +5649,12 @@
         }
       }
     },
-    "unlock the note": {
+    "unlock “%@”": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "открыть заметку"
+            "value": "открыть «%@»"
           }
         }
       }

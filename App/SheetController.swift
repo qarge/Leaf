@@ -206,7 +206,9 @@ final class SheetController: NSObject {
         }
         noteInfo.onJump = { [weak self] heading in self?.jump(to: heading) }
         lockModel.onUnlock = { [weak self] typed in Task { await self?.unlockNote(typed: typed) } }
-        lockModel.onEncrypt = { [weak self] password, hint in Task { await self?.encrypt(with: password, hint: hint) } }
+        lockModel.onEncrypt = { [weak self] password, hint in
+            Task { await self?.submitEncryptCard(password: password, hint: hint) }
+        }
         lockModel.onCancelEncrypting = { [weak self] in self?.closeEncryptCard() }
         gallery.onOpen = { [weak self] summary in Task { await self?.open(summary) } }
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }

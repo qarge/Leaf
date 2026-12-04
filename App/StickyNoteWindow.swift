@@ -34,6 +34,9 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     private let store: NoteStore
     private let title = StickyTitle()
     private var watcher: FolderWatcher?
+    /// Closed, its note handed back: an outside edit is the sheet's to read then, or it would become the base the
+    /// sheet's next save goes over without a merge.
+    private var isClosed = false
     private lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.save() }
         autosaver.onError = { [weak self] error in self?.onError(error) }
@@ -160,6 +163,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         Task {
             guard await settle() else { return }
             watcher = nil
+            isClosed = true
             panel.orderOut(nil)
             onClosed(self)
         }
@@ -228,13 +232,13 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
     private func reloadIfChanged(_ urls: [URL]) async {
         let path = note.url.resolvingSymlinksInPath().path
-        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        guard !isClosed, urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
         if !autosaver.isIdle {
             await flush()
             guard autosaver.isIdle else { return }
         }
         let current = note
-        guard let reloaded = try? await store.reloadIfChanged(current) else { return }
+        guard let reloaded = try? await store.reloadIfChanged(current), !isClosed else { return }
         // A pin or a save came while the file was read: the note is newer than `reloaded`, so the file is read again.
         guard note == current else { return await reloadIfChanged(urls) }
         if !autosaver.isIdle {  // typed while the file was read: the next save merges

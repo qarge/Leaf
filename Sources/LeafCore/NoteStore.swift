@@ -105,8 +105,8 @@ public actor NoteStore {
     /// The text of that same version, the common ancestor for a three-way merge.
     private var baseTexts: [UUID: String] = [:]
     /// The version `reloadIfChanged` read last, which becomes the base once the editor shows it (`acceptDiskVersion`),
-    /// and the note it answered with.
-    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, note: Note)] = [:]
+    /// and the text of the note it answered with (not the note: it would keep the key).
+    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, shown: NoteText)] = [:]
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
@@ -576,9 +576,8 @@ public actor NoteStore {
         var text = disk
         text["id"] = note.id.uuidString
         if text["created"] == nil { text["created"] = note.text["created"] }
-        let reloaded = Note(id: note.id, url: note.url, text: text, lock: lock)
-        pendingDisk[note.id] = (digest, disk.text, sealed, reloaded)
-        return reloaded
+        pendingDisk[note.id] = (digest, disk.text, sealed, text)
+        return Note(id: note.id, url: note.url, text: text, lock: lock)
     }
 
     /// Summaries of the notes in `folder` (the notes folder unless given; not subfolders or hidden files), unsorted.
@@ -887,7 +886,7 @@ public actor NoteStore {
     /// read since by another reader is not the one in view: it stays a change made outside, merged at the next save.
     public func acceptDiskVersion(of reloaded: Note) {
         let id = reloaded.id
-        guard let disk = pendingDisk[id], disk.note == reloaded else { return }
+        guard let disk = pendingDisk[id], disk.shown == reloaded.text else { return }
         pendingDisk[id] = nil
         bases[id] = disk.digest
         baseTexts[id] = disk.text

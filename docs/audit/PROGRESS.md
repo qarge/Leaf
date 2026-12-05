@@ -266,7 +266,12 @@
   - [x] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory. Both drop the note's
     `pendingDisk` entry; the base stays, so the next `reloadIfChanged` reads the file again. Test first
     (`aNoteLockedAgainKeepsNoPlainTextOfAVersionReadMeanwhile`, both paths, reads the store's memory with `dump`).
-  - [ ] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor).
+  - [x] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor). Each read has a token in
+    `imagesBeingLoaded`; `load()`, another folder and `pictureSaved` forget the reads under way. Tests first:
+    `aPictureReadForTheFolderBeforeIsNotShown` (it showed the old folder's file), `aPictureReadForTheNoteBeforeIsNotKept`
+    and `aPictureSavedWhileItIsBeingReadIsReadAgain` (found on the way). Ruling: `images` stays filtered, not reset,
+    against the backlog's wording; a reset made a note read again after an outside edit jump while its pictures came
+    back. Rule in `.claude/rules/editor.md` reworded to match.
   - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
   - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).
   - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).

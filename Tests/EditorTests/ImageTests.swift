@@ -10,13 +10,15 @@ import Testing
 @MainActor
 @Suite struct ImageTests {
     /// A tiny red PNG, written to a temporary folder.
-    private static func pngFolder(named name: String = "pic.png") throws -> URL {
+    private static func pngFolder(named name: String = "pic.png", width: CGFloat = 40, height: CGFloat = 20) throws
+        -> URL
+    {
         let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let image = NSImage(size: NSSize(width: 40, height: 20))
+        let image = NSImage(size: NSSize(width: width, height: height))
         image.lockFocus()
         NSColor.red.setFill()
-        NSRect(x: 0, y: 0, width: 40, height: 20).fill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
         image.unlockFocus()
         let data = try #require(
             NSBitmapImageRep(data: image.tiffRepresentation!)?.representation(using: .png, properties: [:]))
@@ -65,6 +67,48 @@ import Testing
         #expect(shown.size.width <= 300)
         #expect(editor.image(for: "missing.png", width: 300) == nil)
         #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
+    }
+
+    /// A picture read for another notes folder is dropped when it arrives: the same name there is another file.
+    @Test func aPictureReadForTheFolderBeforeIsNotShown() async throws {
+        let wide = try Self.pngFolder(width: 40, height: 20)
+        let tall = try Self.pngFolder(width: 20, height: 40)
+        defer { for folder in [wide, tall] { try? FileManager.default.removeItem(at: folder) } }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = wide
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first folder")
+        editor.imageFolder = tall
+        editor.load("![](pic.png)")
+        let shown = try await Self.picture(of: editor)
+        #expect(shown.size.height > shown.size.width, "the second folder's picture")
+    }
+
+    /// A picture read for the note before is dropped when it arrives: decoded pictures are large (audit CP-6).
+    @Test func aPictureReadForTheNoteBeforeIsNotKept() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first note")
+        editor.load("no pictures")
+        try await Task.sleep(for: .milliseconds(500))
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "not kept for a note that did not show it")
+        _ = try await Self.picture(of: editor)
+    }
+
+    private static func picture(of editor: MarkdownEditor, source: String = "pic.png") async throws
+        -> Decorations.Image
+    {
+        for _ in 0..<100 {
+            if let picture = editor.image(for: source, width: 300) { return picture }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try #require(editor.image(for: source, width: 300), "the picture arrives")
     }
 
     /// Audit ED-7: a copied web link is text, not a file to download on the main thread; copied spreadsheet
@@ -157,7 +201,7 @@ import Testing
         }
         #expect(editor.failedImages.contains("missing.png"))
         #expect(editor.image(for: "missing.png", width: 300) == nil)
-        #expect(!editor.imagesBeingLoaded.contains("missing.png"), "no second read")
+        #expect(editor.imagesBeingLoaded["missing.png"] == nil, "no second read")
 
         editor.load("![](missing.png)")  // opening the note again tries once more: the file may exist by now
         #expect(!editor.failedImages.contains("missing.png"))
@@ -265,6 +309,24 @@ import Testing
             shown = editor.image(for: source, width: 300)
         }
         #expect(shown != nil, "the picture shows once it is saved")
+    }
+
+    /// A read under way when the picture is saved may have found the file empty: it is not the one to wait for.
+    @Test func aPictureSavedWhileItIsBeingReadIsReadAgain() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Shot.png")
+        try Data().write(to: file)  // claimed, not written yet
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](Shot.png)")
+        #expect(editor.image(for: "Shot.png", width: 300) == nil, "being read")
+        try Data(contentsOf: Self.pngFolder().appending(path: "pic.png")).write(to: file)
+        editor.pictureSaved(at: "Shot.png")
+        #expect(editor.imagesBeingLoaded["Shot.png"] == nil, "the read under way is forgotten")
+        _ = try await Self.picture(of: editor, source: "Shot.png")
     }
 
     /// A picture 200 × 100 next to the notes, loaded into `editor` showing `text`.

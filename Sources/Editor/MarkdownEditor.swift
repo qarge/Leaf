@@ -36,6 +36,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var imageFolder: URL? {
         didSet {
             images.removeAll()
+            imagesBeingLoaded.removeAll()
+            failedImages.removeAll()
             invalidateDisplay(fullRange)
         }
     }
@@ -285,6 +287,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         images = images.filter { text.contains($0.key) }
+        imagesBeingLoaded.removeAll()
         failedImages.removeAll()
         isLoading = true
         document = MarkdownDocument(text)
@@ -548,7 +551,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     // MARK: Images
 
     private var images: [String: Decorations.Image] = [:]
-    private(set) var imagesBeingLoaded: Set<String> = []
+    /// The pictures being read, each by its own read: only a read still named here keeps what it found. Another text,
+    /// another folder or a picture saved since forgets the reads under way.
+    private(set) var imagesBeingLoaded: [String: UUID] = [:]
     /// Sources that could not be read or decoded; tried again only when a note is loaded (audit CP-7).
     private(set) var failedImages: Set<String> = []
 
@@ -563,15 +568,16 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// redrawn when it arrives.
     func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
         if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
-        guard !imagesBeingLoaded.contains(source), !failedImages.contains(source),
+        guard imagesBeingLoaded[source] == nil, !failedImages.contains(source),
             let url = Self.pictureURL(for: source, in: imageFolder)
         else { return nil }
-        imagesBeingLoaded.insert(source)
+        let read = UUID()
+        imagesBeingLoaded[source] = read
         Task { [weak self] in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
             let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, scale: scale) }.value
-            guard let self else { return }
-            imagesBeingLoaded.remove(source)
+            guard let self, imagesBeingLoaded[source] == read else { return }
+            imagesBeingLoaded[source] = nil
             guard let loaded else {
                 failedImages.insert(source)
                 return
@@ -721,6 +727,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// lines showing it draw it now.
     public func pictureSaved(at relativePath: String) {
         let source = Self.markdownPath(relativePath)
+        imagesBeingLoaded[source] = nil  // a read under way may have found the file still empty
         failedImages.remove(source)
         images[source] = nil
         redrawLines(showing: source)

@@ -346,13 +346,13 @@ extension SheetController {
         }
         if reloaded.isLocked {  // sealed, here or on another Mac: its lock shows, never the block
             display(reloaded)
-            await store.acceptDiskVersion(of: reloaded.id)
+            await store.acceptDiskVersion(of: reloaded)
             return
         }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         self.note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
-        await store.acceptDiskVersion(of: reloaded.id)
+        await store.acceptDiskVersion(of: reloaded)
     }
 
     // MARK: New notes

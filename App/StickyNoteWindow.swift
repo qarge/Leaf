@@ -261,7 +261,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
-        await store.acceptDiskVersion(of: reloaded.id)
+        await store.acceptDiskVersion(of: reloaded)
     }
 
     // MARK: Window

@@ -465,7 +465,7 @@ import os
         let reloaded = try #require(try await store.reloadIfChanged(note))
         #expect(reloaded.body == "external")
         #expect(reloaded.id == note.id)
-        await store.acceptDiskVersion(of: note.id)
+        await store.acceptDiskVersion(of: reloaded)
         #expect(try await store.reloadIfChanged(reloaded) == nil)
 
         // If the editor could not take the reloaded text after all, the external version must not be lost.
@@ -484,24 +484,40 @@ import os
         #expect(try folder.markdownFiles().count == 1)
     }
 
-    @Test func anOpenDropsAVersionReadBeforeIt() async throws {
+    /// The note's file as another app or Mac writes it: the same frontmatter (its id), another body.
+    private func writeOutside(_ body: String, over note: Note) throws {
+        var outside = note.text
+        outside.body = body
+        try Data(outside.text.utf8).write(to: note.url)
+    }
+
+    @Test func anOpenBetweenAReadAndItsAcceptLeavesTheReadVersionTheBase() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.body = "mine"
         note = try await store.save(note)
-        func writeOutside(_ body: String) throws {
-            var outside = note.text
-            outside.body = body
-            try Data(outside.text.utf8).write(to: note.url)
-        }
-        try writeOutside("read by a reload")
-        _ = try #require(try await store.reloadIfChanged(note))
-        try writeOutside("read by the open")
-        let opened = try await store.open(note.url)
-        #expect(opened.id == note.id)
+        try writeOutside("read by a reload", over: note)
+        let shown = try #require(try await store.reloadIfChanged(note))
+        try writeOutside("read by an open", over: note)
+        #expect(try await store.open(note.url).id == note.id)  // an open that is not shown (a window that gave up)
 
-        // The reload's reader gives its version as shown after the open: the base stays the one the open read.
-        await store.acceptDiskVersion(of: note.id)
-        #expect(try await store.reloadIfChanged(opened) == nil)
+        // The editor shows what the reload read: the newer file is still a change made outside, merged at the next
+        // save, never written over as if it were in view.
+        await store.acceptDiskVersion(of: shown)
+        #expect(try await store.reloadIfChanged(shown)?.body == "read by an open")
+    }
+
+    @Test func aReaderTakesOnlyTheVersionItRead() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "mine"
+        note = try await store.save(note)
+        try writeOutside("first edit", over: note)
+        let first = try #require(try await store.reloadIfChanged(note))
+        try writeOutside("second edit", over: note)
+        _ = try #require(try await store.reloadIfChanged(note))  // a second reader, while the first one runs
+
+        // The first reader shows its version: the second edit is not in view, so it stays a change made outside.
+        await store.acceptDiskVersion(of: first)
+        #expect(try await store.reloadIfChanged(first)?.body == "second edit")
     }
 
     @Test func concurrentSavesNeverInterleaveOrConflict() async throws {

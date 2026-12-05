@@ -181,8 +181,8 @@ struct SettingsView: View {
                         ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
                     }
                     card("Storage", icon: "folder.fill", colors: Look.Tile.storage) {
-                        folderRow(
-                            "Notes", path: notesFolderPath,
+                        FolderRow(
+                            title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
                             chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
@@ -191,8 +191,8 @@ struct SettingsView: View {
                                 .accessibilityIdentifier("archiveSwitch")
                         }
                         if archiveEnabled {
-                            folderRow(
-                                "Archive folder",
+                            FolderRow(
+                                title: "Archive folder",
                                 path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
                                 chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
@@ -505,7 +505,7 @@ struct SettingsView: View {
 
     private func chooseBackupFolder() {
         guard
-            let url = chooseFolder(
+            let url = FolderRow.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
         let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
@@ -574,24 +574,6 @@ struct SettingsView: View {
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// - Parameter chooseName: what VoiceOver calls the Choose… button: what a press does (DS-3.26).
-    private func folderRow(
-        _ title: LocalizedStringKey, path: String, detail: LocalizedStringKey, chooseName: LocalizedStringKey,
-        choose: @escaping () -> Void
-    ) -> some View {
-        SettingRow(title, detail: detail) {
-            HStack(spacing: 8) {
-                Text((path as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(Look.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 170, alignment: .trailing)
-                    .help(path)
-                SoftTextButton(title: "Choose…", action: choose).accessibilityLabel(chooseName)
-            }
-        }
-    }
-
     private var archiveDefaultPath: String {
         URL(filePath: notesFolderPath).appending(path: "Archive").path
     }
@@ -599,7 +581,9 @@ struct SettingsView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard let url = chooseFolder(String(localized: "Choose a folder for your notes"), from: notesFolderPath),
+        guard
+            let url = FolderRow.chooseFolder(
+                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
             url.path != notesFolderPath
         else { return }
         notesFolderPath = url.path
@@ -608,23 +592,11 @@ struct SettingsView: View {
 
     private func chooseArchiveFolder() {
         let current = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        guard let url = chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
+        guard let url = FolderRow.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
         archiveFolderPath = url.path
         onNotesFolderChange(URL(filePath: notesFolderPath))
-    }
-
-    private func chooseFolder(_ message: String, from path: String) -> URL? {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.message = message
-        panel.directoryURL = URL(filePath: path)
-        // The sheet never activates the app, but a modal open panel needs it.
-        NSApp.activate()
-        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {

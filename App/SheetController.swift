@@ -83,7 +83,10 @@ final class SheetController: NSObject {
             rootView: ShortcutsView(
                 onBack: { [weak self] in self?.closeOverlay() }, onHide: { [weak self] in self?.hide() })))
     private lazy var welcomeView = topAligned(
-        NSHostingView(rootView: WelcomeView(onStart: { [weak self] in self?.finishWelcome() })))
+        NSHostingView(
+            rootView: WelcomeView(
+                onStart: { [weak self] in self?.finishWelcome() },
+                onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
     var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor

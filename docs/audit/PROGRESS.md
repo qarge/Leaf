@@ -364,6 +364,8 @@
       - [x] The look page offers Settings' choices in `SettingRow`s: the accent colour, and all five fonts with the
         chooser over the tour (`EditorFontPicker`, Settings' and Welcome's; `testWelcomeLookOffersSettingsChoices`,
         seen failing). Arrows and Return never turn the page under the chooser.
+      - [x] The last page shows the notes folder with Choose…, Settings' row (`FolderRow`, now one view with the open
+        panel for both; `testWelcomeOffersTheNotesFolder`, seen failing).
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

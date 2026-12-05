@@ -937,6 +937,24 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome's last page shows the notes folder and offers to choose another (the owner's look of 2026-12-05). Not
+    /// pressed: it opens a modal panel.
+    @MainActor
+    func testWelcomeOffersTheNotesFolder() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for _ in 0..<5 {  // clicks: the second page holds a recorder
+            app.buttons["welcomeNext"].click()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        let sheet = app.dialogs.firstMatch
+        XCTAssertTrue(sheet.buttons["startWritingButton"].exists, "the last page")
+        XCTAssertTrue(sheet.buttons["Choose Notes Folder"].exists, "a folder can be chosen")
+        let path = sheet.staticTexts.matching(NSPredicate(format: "value ENDSWITH %@", "/notes")).firstMatch
+        XCTAssertTrue(path.exists, "the folder in use is named")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

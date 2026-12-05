@@ -9,6 +9,8 @@ import SwiftUI
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
     let onStart: () -> Void
+    /// After another notes folder was chosen, as from Settings.
+    let onNotesFolderChange: (URL) -> Void
 
     private enum Step: Int, CaseIterable {
         case hello, summon, shortcuts, look, inside, ready
@@ -188,8 +190,7 @@ struct WelcomeView: View {
         case .ready:
             heading(
                 showsArt: showsArt,
-                "You're all set",
-                "Your notes are plain Markdown files in \((notesFolderPath as NSString).abbreviatingWithTildeInPath)."
+                "You're all set", "Your notes are plain Markdown files, in a folder you choose."
             ) {
                 ZStack {
                     Circle().fill(.white.opacity(0.18)).frame(width: 118, height: 118)
@@ -198,6 +199,13 @@ struct WelcomeView: View {
                     Image(systemName: "checkmark").font(.system(size: 40, weight: .bold))
                 }
                 .accessibilityHidden(true)  // a picture; VoiceOver called the check "Selected"
+            } content: {
+                glassCard {  // the owner's look of 2026-12-05
+                    FolderRow(
+                        title: "Notes", path: notesFolderPath,
+                        detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
+                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                }
             }
         }
     }
@@ -291,6 +299,16 @@ struct WelcomeView: View {
 
     private func currentShortcut(_ name: KeyboardShortcuts.Name) -> String {
         name.label
+    }
+
+    private func chooseNotesFolder() {
+        guard
+            let url = FolderRow.chooseFolder(
+                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
+            url.path != notesFolderPath
+        else { return }
+        notesFolderPath = url.path
+        onNotesFolderChange(url)
     }
 
     private func go(_ delta: Int) {

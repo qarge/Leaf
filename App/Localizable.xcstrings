@@ -5432,12 +5432,12 @@
         }
       }
     },
-    "Your notes are plain Markdown files in %@.": {
+    "Your notes are plain Markdown files, in a folder you choose.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваши заметки — обычные файлы Markdown в %@."
+            "value": "Ваши заметки — обычные файлы Markdown в выбранной вами папке."
           }
         }
       }

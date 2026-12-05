@@ -244,6 +244,9 @@
     `moveToSheet` names the path before the window's rename; `switchTo`'s window check compares paths only; a pending
     version's plain text outlives `lock` and `forgetUnlock` in memory.
   - Checks: 432 package tests, 37 of 37 UI tests, Debug build without warnings, lint, headers, translations.
+  - Merged into `main` at the owner's word (1eac257) and into this branch (1457fc1; CLAUDE.md's new rule moved into
+    "Storage and data rules"): 445 package tests, 42 of 42 UI tests, Debug build without warnings, lint, headers,
+    translations; installed. Not pushed.
 
 ## Audit of 2026-10-01
 

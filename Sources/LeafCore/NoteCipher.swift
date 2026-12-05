@@ -123,6 +123,12 @@ public enum NoteCipher {
     /// Whether a password opens the sealed `body`.
     public static func hasPassword(_ body: String) -> Bool { block(of: body)?.hasPassword ?? false }
 
+    /// Whether the sealed `body` is of a version this Leaf reads but nothing in it can open it: damaged.
+    public static func isDamaged(_ body: String) -> Bool {
+        guard let blob = blob(of: body), let version = blob.first, knownVersions.contains(version) else { return false }
+        return parse(blob)?.openings.isEmpty ?? true
+    }
+
     /// The sealed `body`'s Touch ID opening, if it has one.
     public static func enclaveOpening(of body: String) -> EnclaveOpening? {
         block(of: body)?.openings.lazy.compactMap { if case .enclave(let opening) = $0 { opening } else { nil } }.first

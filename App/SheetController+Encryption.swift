@@ -38,6 +38,7 @@ extension SheetController {
         lockModel.hint = note.text[NoteCipher.hintKey]
         lockModel.reset()
         lockModel.isFromNewerLeaf = version.map { !NoteCipher.knownVersions.contains($0) } ?? false
+        lockModel.isDamaged = NoteCipher.isDamaged(body)
         lockModel.hasPassword = NoteCipher.hasPassword(body)
         lockModel.canUseTouchID = enclave.map(NoteEnclave.canOpen) ?? (version == 1 && NotesPassword.isKept)
         lockModel.opensElsewhere = enclave != nil && !lockModel.canUseTouchID

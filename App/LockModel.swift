@@ -47,6 +47,8 @@ final class LockModel {
     var opensElsewhere = false
     /// The note's block is of a version this Leaf cannot open.
     var isFromNewerLeaf = false
+    /// The note's block is of a version this Leaf reads, but nothing in it opens it.
+    var isDamaged = false
     var showsPasswordField = false
     var cardPurpose = EncryptCardPurpose.newPassword(alsoTouchID: false)
     var focusRequest = 0

@@ -4711,6 +4711,16 @@
         }
       }
     },
+    "This note’s encrypted text is damaged, so Leaf cannot open it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрованный текст этой заметки повреждён, и Leaf не может её открыть."
+          }
+        }
+      }
+    },
     "This notebook is empty": {
       "localizations": {
         "ru": {

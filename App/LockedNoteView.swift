@@ -28,6 +28,9 @@ struct LockedNoteView: View {
             if model.isFromNewerLeaf {
                 Text("This note was encrypted by a newer version of Leaf.").font(.leafBody).foregroundStyle(Look.muted)
                     .multilineTextAlignment(.center)
+            } else if model.isDamaged {
+                Text("This note’s encrypted text is damaged, so Leaf cannot open it.").font(.leafBody)
+                    .foregroundStyle(Look.muted).multilineTextAlignment(.center)
             } else {
                 ways
             }

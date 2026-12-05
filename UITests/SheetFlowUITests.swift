@@ -1446,6 +1446,25 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A sealed note whose block is damaged says so under its lock: it had nothing to press and no word why.
+    @MainActor
+    func testADamagedEncryptedNoteSaysSo() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let damaged = "-----BEGIN LEAF ENCRYPTED NOTE-----\nAgA=\n-----END LEAF ENCRYPTED NOTE-----\n"  // no opening
+        try damaged.write(to: notes.appending(path: "Broken.md"), atomically: true, encoding: .utf8)
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let saying = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "is damaged", "is damaged")
+        XCTAssertTrue(app.staticTexts.matching(saying).firstMatch.waitForExistence(timeout: 5), "the lock says why")
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
+        app.terminate()
+    }
+
     /// An unlock still running as the sheet hides leaves the note locked: it locks as the sheet hides, and a password
     /// tried meanwhile must not open it behind the hidden sheet (ADR-0018).
     @MainActor

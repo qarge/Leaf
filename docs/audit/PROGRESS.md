@@ -311,7 +311,10 @@
   - [x] 14. The one-time Touch ID card is marked shown before the encryption succeeds. `encrypt` answers whether it
     sealed the note, and the card is marked shown only then. No test: testing runs never use Touch ID
     (`NoteEnclave.isAvailable`); the five encryption UI tests pass.
-  - [ ] 15. A damaged version 2 block shows a lock with no word why.
+  - [x] 15. A damaged version 2 block shows a lock with no word why. `NoteCipher.isDamaged` (a known version that
+    does not parse, or holds no opening this Leaf reads); the lock says "This note’s encrypted text is damaged, so
+    Leaf cannot open it." Tests first (`aDamagedVersion2BlockStaysSealedAndNeverOpens`,
+    `testADamagedEncryptedNoteSaysSo`).
   - [ ] 16. The reader takes only the first enclave opening.
   - [ ] 17. A Both note on another Mac says it opens only on the first.
   - [ ] 18. The enclave key is made on the main thread.

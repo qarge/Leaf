@@ -58,6 +58,8 @@ import Testing
         #expect(lines.last == "-----END LEAF ENCRYPTED NOTE-----")
         #expect(lines.dropFirst().dropLast().allSatisfy { $0.count <= 64 })
         #expect(sealed.hasSuffix("\n"))
+        #expect(!NoteCipher.isDamaged(sealed))
+        #expect(!NoteCipher.isDamaged("secret"), "plain text is not sealed at all")
     }
 
     @Test func eachSealDrawsANewNonceWithTheSameKey() throws {
@@ -192,6 +194,7 @@ import Testing
         #expect(NoteCipher.version(of: newer) == 3)
         #expect(!NoteCipher.hasPassword(newer))
         #expect(NoteCipher.enclaveOpening(of: newer) == nil)
+        #expect(!NoteCipher.isDamaged(newer), "of a newer Leaf, not damaged")
         #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: newer, password: "pw") }
     }
 
@@ -213,11 +216,13 @@ import Testing
         return [noOpening, moreThanFour, lengthPastTheEnd, absurdRounds, cutAfterOpenings]
     }()
 
-    /// A damaged or hostile block stays locked: it never crashes, and never derives a key for minutes.
+    /// A damaged or hostile block stays locked: it never crashes, and never derives a key for minutes. The lock says
+    /// it is damaged: it has no way to open to offer.
     @Test(arguments: damagedBlocks)
     func aDamagedVersion2BlockStaysSealedAndNeverOpens(_ blob: Data) {
         let body = NoteCipher.armor(blob)
         #expect(NoteCipher.isSealed(body))
+        #expect(NoteCipher.isDamaged(body))
         #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: body, password: "pw") }
         #expect(throws: NoteCipherError.cannotOpen) {
             try NoteCipher.lock(opening: body, agreeing: Self.agreeing(with: P256.KeyAgreement.PrivateKey()))

@@ -211,6 +211,7 @@ public actor NoteStore {
         }
         bases[id!] = SHA256.hash(data: data)
         baseTexts[id!] = string
+        pendingDisk[id!] = nil  // read before this, it must not become the base later
         urls[id!] = url
         if NoteCipher.isSealed(text.body) { encrypted.insert(id!) } else { encrypted.remove(id!) }
         return Note(id: id!, url: url, text: text)

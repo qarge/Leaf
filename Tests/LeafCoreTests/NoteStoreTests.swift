@@ -484,6 +484,26 @@ import os
         #expect(try folder.markdownFiles().count == 1)
     }
 
+    @Test func anOpenDropsAVersionReadBeforeIt() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "mine"
+        note = try await store.save(note)
+        func writeOutside(_ body: String) throws {
+            var outside = note.text
+            outside.body = body
+            try Data(outside.text.utf8).write(to: note.url)
+        }
+        try writeOutside("read by a reload")
+        _ = try #require(try await store.reloadIfChanged(note))
+        try writeOutside("read by the open")
+        let opened = try await store.open(note.url)
+        #expect(opened.id == note.id)
+
+        // The reload's reader gives its version as shown after the open: the base stays the one the open read.
+        await store.acceptDiskVersion(of: note.id)
+        #expect(try await store.reloadIfChanged(opened) == nil)
+    }
+
     @Test func concurrentSavesNeverInterleaveOrConflict() async throws {
         let note = try await store.createNote(untitledPrefix: "Untitled")
         let bodies = (0..<40).map { "save \($0) " + String(repeating: "🍃", count: 5_000) }

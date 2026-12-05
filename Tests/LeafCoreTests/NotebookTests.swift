@@ -36,6 +36,20 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
+    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: the listing
+    /// did not follow a link at the folder's own place, and showed nothing.
+    @Test func aNotesFolderThatIsALinkListsItsNotes() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        _ = try await savedNote("# Here")
+        _ = try await savedNote("# There", in: work)
+        let link = folder.url.appending(path: "Link to notes")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        let linked = NoteStore(folder: link, recoveryFolder: folder.recovery)
+        #expect(linked.notebooks().map(name) == ["Work"])
+        let titles = await linked.allSummaries().map(\.title).sorted()
+        #expect(titles == ["Here", "There"])
+    }
+
     @Test func aNotebookOfAnotherNotesFolderIsNotThisStores() async throws {
         let work = try await store.createNotebook(named: "Work")
         let projects = work.appending(path: "Projects", directoryHint: .isDirectory)

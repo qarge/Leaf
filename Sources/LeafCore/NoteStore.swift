@@ -698,10 +698,7 @@ public actor NoteStore {
     /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
     /// pictures' `attachments` folder and the archive are not notebooks.
     public nonisolated func notebooks() -> [URL] {
-        let items =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey], options: [.skipsHiddenFiles]))
-            ?? []
+        let items = Self.items(in: folder, prefetching: [.isDirectoryKey, .isPackageKey])
         return
             items
             .filter { url in
@@ -794,14 +791,18 @@ public actor NoteStore {
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
     public static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) -> [URL] {
-        let files =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: keys + [.isRegularFileKey], options: [.skipsHiddenFiles]))
-            ?? []
-        return files.filter {
+        items(in: folder, prefetching: keys + [.isRegularFileKey]).filter {
             $0.pathExtension.lowercased() == "md"
                 && (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         }
+    }
+
+    /// The items of `folder`, hidden ones left out, listed through its resolved path: a folder that is itself a link
+    /// (a notes folder chosen through one) lists nothing otherwise. Listings name resolved paths anyway (`/private/var`
+    /// for `/var`).
+    static func items(in folder: URL, prefetching keys: [URLResourceKey]) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(
+            at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
     }
 
     /// Pins or unpins a note (the `pinned` frontmatter key) and saves it. The file keeps its modification date:

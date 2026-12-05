@@ -292,7 +292,10 @@
     layout pass of their own (0.26 ms each in debug, up to five per pointer move); the dependency is in their docs
     and the editor rule, guarded by `aResizeStartsOnlyWhereThePictureIsAfterAnEditAboveIt` (passed from the start).
   - Items 5-9 are not yet reviewed (one fresh review for the group).
-  - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).
+  - [x] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore). `NoteStore.items(in:)`
+    lists through the resolved path, for `notebooks()` and `noteFiles(in:)`; tests first
+    (`aNotesFolderThatIsALinkListsItsNotes`). Found on the way: a backup of such a folder always failed as unreadable
+    (`aNotesFolderThatIsALinkIsBackedUpWithItsNotes`); the backup's walk starts from the resolved path too.
   - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).
   - [ ] 12. After a failed save, Open as Sticky Note may skip the rename.
   - [ ] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn.

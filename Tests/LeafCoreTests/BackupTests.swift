@@ -63,6 +63,20 @@ import Testing
         #expect(try String(contentsOf: folder.notes.appending(path: "One.md"), encoding: .utf8) == "# One")
     }
 
+    /// A notes folder chosen through a link (a symlink to the real folder) is backed up with its notes, not as nothing.
+    @Test func aNotesFolderThatIsALinkIsBackedUpWithItsNotes() async throws {
+        try write("# One", to: "One.md")
+        try write("# Two", to: "Work/Two.md")
+        let link = folder.url.appending(path: "Link to notes")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        let backup = try await Backups.make(
+            notesFolder: link, archiveFolder: link.appending(path: "Archive"), into: backups, reason: .manual)
+        #expect(backup.noteCount == 2)
+        let copied = contents(of: backup.url)
+        #expect(copied["Notes/One.md"] == "# One")
+        #expect(copied["Notes/Work/Two.md"] == "# Two")
+    }
+
     @Test func anArchiveInsideTheNotesFolderIsCopiedWithTheNotes() async throws {
         try write("# Old", to: "Archive/Old 2026-09-01.md")
         let backup = try await Backups.make(

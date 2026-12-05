@@ -244,7 +244,8 @@ public enum Backups {
         var walkError: (any Error)?  // the walk stops at an error and its loop simply ends, so it is kept here
         guard
             let enumerator = FileManager.default.enumerator(
-                at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles],
+                at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles],  // through a link at `folder` itself, which the walk does not follow
                 errorHandler: { url, _ in
                     walkError = BackupError.unreadable(url)
                     return false

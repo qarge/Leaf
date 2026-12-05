@@ -308,7 +308,9 @@
     counts a save that has not read the text yet; the lock lets such a save go first, then locks. Test first
     (`aSaveWaitingBehindAWriteStillHasTextToSave`); the app path needs an edit while the sheet is hidden, so no UI
     test: the five lock and encryption UI tests pass.
-  - [ ] 14. The one-time Touch ID card is marked shown before the encryption succeeds.
+  - [x] 14. The one-time Touch ID card is marked shown before the encryption succeeds. `encrypt` answers whether it
+    sealed the note, and the card is marked shown only then. No test: testing runs never use Touch ID
+    (`NoteEnclave.isAvailable`); the five encryption UI tests pass.
   - [ ] 15. A damaged version 2 block shows a lock with no word why.
   - [ ] 16. The reader takes only the first enclave opening.
   - [ ] 17. A Both note on another Mac says it opens only on the first.

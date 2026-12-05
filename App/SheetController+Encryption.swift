@@ -176,9 +176,9 @@ extension SheetController {
     /// The card's button, for what the card was opened for.
     func submitEncryptCard(password: String?, hint: String) async {
         switch lockModel.cardPurpose {
-        case .touchIDNotice:
+        case .touchIDNotice:  // shown until a note is sealed after it: a failure shows the word again next time
+            guard await encrypt(with: nil, hint: nil, touchID: true) else { return }
             Preferences.store.set(true, forKey: Preferences.touchIDNoticeShown)
-            await encrypt(with: nil, hint: nil, touchID: true)
         case .newPassword(let alsoTouchID):
             await encrypt(with: password, hint: hint, touchID: alsoTouchID)
         case .changePassword:
@@ -189,9 +189,11 @@ extension SheetController {
 
     /// Seals the note in view for `password` and, when `touchID`, for this Mac's enclave. Typing waits meanwhile: a key
     /// pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
-    func encrypt(with password: String?, hint: String?, touchID: Bool) async {
+    /// Answers whether the note was sealed.
+    @discardableResult
+    func encrypt(with password: String?, hint: String?, touchID: Bool) async -> Bool {
         guard let store, let start = note, !start.isEncrypted, password != nil || touchID, !lockModel.isWorking else {
-            return
+            return false
         }
         lockModel.isWorking = true
         defer { lockModel.isWorking = false }
@@ -199,12 +201,13 @@ extension SheetController {
         do {
             enclave = touchID ? try NoteEnclave.newRecipient() : nil  // asks nothing
         } catch {
-            return reportError(String(localized: "Leaf could not encrypt the note"), error)
+            reportError(String(localized: "Leaf could not encrypt the note"), error)
+            return false
         }
         let key = await Self.newKey(password: password, enclave: enclave)
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return }
+        guard await settleEdits(), self.store === store else { return false }
         do {
             // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
             // the key, and none of them is written over the sealed note with an older copy.
@@ -217,11 +220,13 @@ extension SheetController {
                 if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
                 return true
             }
-            guard sealed else { return }
+            guard sealed else { return false }
             closeEncryptCard()
             if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
+            return true
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
+            return false
         }
     }
 

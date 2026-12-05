@@ -380,6 +380,10 @@
         new defaults instance at every read there, and the app listened to one Settings never wrote to. It is one
         instance now (`testTheThemeFollowsTheSetting`, seen failing). The installed Leaf uses `.standard` and was not
         touched.
+      - [x] The owner's second look (2026-12-05): Back painted like Next, Skip plain text again, the top row clear (no
+        strip), the tour opaque with no transparency row (the default stays 0.35), the fonts beside their name, and
+        the pictures back on the look and keys pages (`testWelcomeLookOffersSettingsChoices`,
+        `testWelcomePagesShowTheirPictures`, both seen failing). DS-3.3 and DS-3.16 changed first.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

@@ -16,8 +16,9 @@ struct WelcomeView: View {
         case hello, summon, shortcuts, look, inside, ready
     }
 
-    /// The pages' width at most, in points, so their lines stay short in a wide sheet.
-    private static let pageWidth: CGFloat = 440
+    /// The pages' width at most, in points, so their lines stay short in a wide sheet. Room for the five fonts
+    /// beside their name in a sheet of the first size.
+    private static let pageWidth: CGFloat = 480
     /// The footer's height at least, in points.
     private static let footerHeight: CGFloat = 64
     /// How far the next page rises into place, in points (DS-2.15).
@@ -25,6 +26,8 @@ struct WelcomeView: View {
     /// The hero symbols, over the accent's circle (DS-2.4).
     private static let leafSymbol = Font.system(size: 42, weight: .semibold)
     private static let checkSymbol = Font.system(size: 40, weight: .bold)
+    /// Skip's text: plain, over the backdrop (DS-3.3).
+    private static let skipInk = Color.white.opacity(0.9)
     /// The size the main shortcut's keys are drawn at, as the summon page's picture.
     private static let summonKeysSize: CGFloat = 24
 
@@ -34,24 +37,32 @@ struct WelcomeView: View {
     /// The font chooser, over the tour while it is open.
     @State private var fontChooser: FontChooserModel?
     @FocusState private var isFocused: Bool
-    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
-        .defaultTransparency
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
 
     var body: some View {
         ZStack {
+            // Opaque, whatever the transparency setting: the owner's choice of 2026-12-05.
             WelcomeBackdrop(hueShift: Double(step.rawValue) * WelcomeBackdrop.hueStep)
-                .opacity(1 - min(max(transparency, 0), 1))  // in place of the paper, which hides under the tour
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
 
             VStack(spacing: 0) {
-                SheetToolbar {
+                // Clear over the backdrop, not a toolbar strip (DS-3.16).
+                HStack {
                     Spacer(minLength: 0)
                     if step != .ready {
-                        SoftTextButton(title: "Skip", action: onStart).accessibilityIdentifier("welcomeSkip")
+                        Button("Skip", action: onStart)
+                            .buttonStyle(SoftButtonStyle(shape: Capsule(), isRaised: false))
+                            .font(.leafCallout.weight(.semibold))
+                            .foregroundStyle(Self.skipInk)
+                            .padding(.horizontal, Look.Space.l)
+                            .padding(.vertical, Look.Space.xs)
+                            .pointerStyle(.default)
+                            .accessibilityIdentifier("welcomeSkip")
                     }
                 }
+                .frame(height: Look.toolbarHeight)
+                .padding(.horizontal, Look.Inset.toolbar)
 
                 Spacer(minLength: 0)
                 // A page taller than the sheet pushed the toolbar and the footer past its edges (DS-3.17): one that
@@ -148,13 +159,10 @@ struct WelcomeView: View {
             WelcomePage("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
                 IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
-                ScreenCard {  // Settings' choices (the owner's look of 2026-12-05)
+                ScreenCard {  // Settings' choices, but the transparency (the owner's look of 2026-12-05)
                     SettingRow("Theme") { ThemePicker() }
                     SettingRow("Accent color") { GradientSwatches() }
                     SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
-                    SettingRow("Transparency") {
-                        SoftSlider(value: $transparency, label: "Transparency").frame(width: SoftSlider.rowWidth)
-                    }
                 }
             }
         case .inside:
@@ -162,7 +170,7 @@ struct WelcomeView: View {
                 IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {
-                    Grid(alignment: .leading, horizontalSpacing: Look.Space.xl, verticalSpacing: Look.Space.l) {
+                    Grid(alignment: .leading, horizontalSpacing: Look.Space.xl, verticalSpacing: Look.Space.m) {
                         ForEach(Self.insideKeys, id: \.key) { item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
@@ -202,7 +210,7 @@ struct WelcomeView: View {
             StepMark(step: step.rawValue, count: Step.allCases.count)
             HStack {
                 if step != .hello {
-                    SoftTextButton(title: "Back") { go(-1) }
+                    SoftTextButton(title: "Back", isProminent: true) { go(-1) }  // painted like Next (DS-3.3)
                         .accessibilityIdentifier("welcomeBack")
                 }
                 Spacer()
@@ -268,7 +276,7 @@ private struct WelcomePage<Art: View, Content: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: Look.Space.xxl) {
+        VStack(spacing: Look.Space.xl) {
             if showsArt { art }
             VStack(spacing: Look.Space.m) {
                 Text(title).font(.leafLargeTitle).foregroundStyle(Self.ink)

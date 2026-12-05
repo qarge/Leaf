@@ -956,10 +956,44 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
         let sheet = app.dialogs.firstMatch
         XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
-        // Under the name, side by side: beside it they stood in a column and the page had to scroll.
+        // In a row beside the name, as in Settings (the owner's look of 2026-12-05): they stood in a column, then
+        // under the name.
         XCTAssertEqual(sheet.buttons["Default"].frame.midY, sheet.buttons["Mono"].frame.midY, "the fonts in a row")
+        XCTAssertEqual(
+            sheet.buttons["Default"].frame.midY, sheet.staticTexts["Font"].frame.midY, accuracy: 4,
+            "beside their name")
+        // The tour is always opaque, so its transparency setting showed nothing: it lives in Settings alone.
+        XCTAssertFalse(sheet.descendants(matching: .any)["Transparency"].exists, "no transparency in the tour")
         sheet.buttons["Choose Font"].click()
         XCTAssertTrue(app.textFields["fontSearchField"].waitForExistence(timeout: 5), "the chooser opens over Welcome")
+        app.terminate()
+    }
+
+    /// Every page with a picture keeps it in a sheet of the first size (the owner's look of 2026-12-05): the look page
+    /// and the keys page left theirs out, short of room. A page that shows its picture has the toolbar, the picture
+    /// and a gap above its title.
+    @MainActor
+    func testWelcomePagesShowTheirPictures() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let sheet = app.dialogs.firstMatch
+        let titles = [
+            "Welcome to Leaf", nil, "Shortcuts that work everywhere", "Make it yours", "Inside the sheet",
+            "You're all set",
+        ]
+        var bare: [String] = []
+        for (page, title) in titles.enumerated() {
+            if let title {
+                let text = sheet.staticTexts[title]
+                XCTAssertTrue(text.waitForExistence(timeout: 3), title)
+                if text.frame.minY - sheet.frame.minY < 44 + 64 + 8 { bare.append(title) }
+            }
+            if page < titles.count - 1 {
+                app.buttons["welcomeNext"].click()  // clicks: the second page holds a recorder
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+        }
+        XCTAssertEqual(bare, [], "pages without their picture")
         app.terminate()
     }
 

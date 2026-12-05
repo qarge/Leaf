@@ -371,8 +371,8 @@ stays pressed while the menu is open, and the other buttons keep working.
   recorder, DS-3.10) and take hover and press from an unraised `SoftButtonStyle` (they had neither).
 
 **DS-3.3 Every capsule button with words is a `SoftTextButton`:** `leafBody` semibold, padding 14 → `xl` 12 by `s` 6,
-raised; `prominent` paints it in the accent, `role: .destructive` in red. Welcome's Skip is one too (it had its own
-capsule).
+raised; `prominent` paints it in the accent, `role: .destructive` in red. Welcome's Back is painted like its Next;
+its Skip is plain white text over the backdrop, with no capsule (the owner's choices, 2026-12-05).
 
 ### 3.3 Menus
 
@@ -488,8 +488,8 @@ notebook, a partly chosen group.
 ### 3.9 Screens, the gallery, icons and the menu bar
 
 **DS-3.16 Every screen begins with a `SheetToolbar`** of `toolbarHeight`, `Look.toolbarFill` ruled off by a line of
-`Look.hairline` at `Stroke.line`. Welcome has one too, in place of its own row **(C)**. Its empty parts drag the
-window. A sticky note's window has its own 34-point strip, a constant of `StickyNoteWindow`.
+`Look.hairline` at `Stroke.line`. Its empty parts drag the window. Welcome's top row is the exception: as tall, but
+clear over its backdrop, with no strip and no rule (the owner's choice, 2026-12-05). A sticky note's window has its own 34-point strip, a constant of `StickyNoteWindow`.
 
 **DS-3.17 Nothing reports a width larger than it is offered.** An overflowing child widens the whole screen, and
 `NSHostingView` centres it, so everything slides past both edges. `SheetToolbar` takes `minWidth: 0`; the gallery

@@ -872,6 +872,32 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome's step mark stays in the middle of the footer whichever buttons stand beside it, and VoiceOver reads
+    /// it; Back's name shows (it was white on its white capsule). Pages are turned with Next: one holds a recorder.
+    @MainActor
+    func testWelcomeFooterKeepsItsPlace() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let sheet = app.dialogs.firstMatch
+        let mark = sheet.descendants(matching: .any)["welcomeStep"]
+        let next = app.buttons["welcomeNext"]
+        var wrong: [String] = []
+        for page in 1...6 {
+            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
+            if !mark.waitForExistence(timeout: 2) {
+                wrong.append("page \(page): no step mark")
+            } else if abs(mark.frame.midX - sheet.frame.midX) > 1 || mark.label != "Step \(page) of 6" {
+                wrong.append(
+                    "page \(page): \(mark.label) at \(mark.frame.midX), the sheet's middle \(sheet.frame.midX)")
+            }
+            if page == 2 { XCTAssertTrue(hasInk(app.buttons["welcomeBack"], middleOnly: true), "Back's name shows") }
+            guard next.exists else { break }
+            next.click()
+        }
+        XCTAssertEqual(wrong, [])
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()
@@ -1843,10 +1869,18 @@ final class SheetFlowUITests: XCTestCase {
 
     /// Whether an element shows something on its background, such as its name: enough pixels far from its median
     /// brightness. A blank segment has only its fill and soft edges.
+    /// - Parameter middleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
+    ///   rounded ends cannot count.
     @MainActor
-    private func hasInk(_ element: XCUIElement) -> Bool {
-        guard let image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+    private func hasInk(_ element: XCUIElement, middleOnly: Bool = false) -> Bool {
+        guard var image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return false
+        }
+        if middleOnly {
+            let middle = CGRect(
+                x: image.width / 4, y: image.height / 4, width: image.width / 2, height: image.height / 2)
+            guard let cropped = image.cropping(to: middle) else { return false }
+            image = cropped
         }
         var pixels = [UInt8](repeating: 0, count: image.width * image.height)
         let drawn = pixels.withUnsafeMutableBytes { buffer in

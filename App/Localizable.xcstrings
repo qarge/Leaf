@@ -4339,6 +4339,16 @@
         }
       }
     },
+    "Step %lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаг %lld из %lld"
+          }
+        }
+      }
+    },
     "Sticky Note": {
       "localizations": {
         "ru": {

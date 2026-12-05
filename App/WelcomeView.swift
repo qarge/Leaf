@@ -195,28 +195,23 @@ struct WelcomeView: View {
         ]
     }
 
+    /// The step mark in the middle, whichever buttons stand beside it: between them, it moved with their widths.
     private var footer: some View {
-        HStack {
-            if step != .hello {
-                SoftTextButton(title: "Back") { go(-1) }
-                    .accessibilityIdentifier("welcomeBack")
-            }
-            Spacer()
-            HStack(spacing: 6) {
-                ForEach(Step.allCases, id: \.self) { item in
-                    Capsule()
-                        .fill(.white.opacity(item == step ? 0.95 : 0.4))
-                        .frame(width: item == step ? 20 : 7, height: 7)
+        ZStack {
+            stepMark
+            HStack {
+                if step != .hello {
+                    SoftTextButton(title: "Back") { go(-1) }
+                        .accessibilityIdentifier("welcomeBack")
                 }
-            }
-            .accessibilityHidden(true)
-            Spacer()
-            if step == .ready {
-                SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
-                    .accessibilityIdentifier("startWritingButton")
-            } else {
-                SoftTextButton(title: "Next", isProminent: true) { go(1) }
-                    .accessibilityIdentifier("welcomeNext")
+                Spacer()
+                if step == .ready {
+                    SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
+                        .accessibilityIdentifier("startWritingButton")
+                } else {
+                    SoftTextButton(title: "Next", isProminent: true) { go(1) }
+                        .accessibilityIdentifier("welcomeNext")
+                }
             }
         }
         .foregroundStyle(.primary)
@@ -226,6 +221,20 @@ struct WelcomeView: View {
     }
 
     // MARK: Pieces
+
+    /// A dot for each step, the current one long; VoiceOver hears which step of how many (DS-3.15).
+    private var stepMark: some View {
+        HStack(spacing: 6) {
+            ForEach(Step.allCases, id: \.self) { item in
+                Capsule()
+                    .fill(.white.opacity(item == step ? 0.95 : 0.4))
+                    .frame(width: item == step ? 20 : 7, height: 7)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text("Step \(step.rawValue + 1) of \(Step.allCases.count)"))
+        .accessibilityIdentifier("welcomeStep")
+    }
 
     private func heading(
         _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> some View,

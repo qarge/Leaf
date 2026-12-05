@@ -28,7 +28,9 @@ struct SoftTextButton: View {
         Button(action: action) {
             Text(title)
                 .font(.leafBody.weight(.semibold))
-                .foregroundStyle(paint != nil ? AnyShapeStyle(Self.paintedText) : AnyShapeStyle(.primary))
+                // The label colour, not the hierarchical `.primary`, which is whatever style is around: Welcome's white
+                // made Back white on its white capsule.
+                .foregroundStyle(paint != nil ? AnyShapeStyle(Self.paintedText) : AnyShapeStyle(Color.primary))
                 .shadow(
                     color: paint.map { $0.shade.opacity(Self.paintedTextShade) } ?? .clear,
                     radius: Self.paintedTextShadeOffset, y: Self.paintedTextShadeOffset

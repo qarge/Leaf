@@ -355,6 +355,10 @@
     the rules' mark and the reset button show there too (`testWelcomeFlagsAShortcutTheRulesFlag`, seen failing; the
     main shortcut is set for the run in the argument domain, as a quoted plist string, so nothing is recorded or
     written). Found on the way: item 27.
+    - The owner's look of Welcome (2026-12-05) asked for the whole tour to be finished:
+      - [x] The step mark stays in the middle (it moved with the buttons beside it) and VoiceOver reads it; Back's
+        name shows: `SoftTextButton`'s text took the hierarchical `.primary`, Welcome's white
+        (`testWelcomeFooterKeepsItsPlace`, seen failing).
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

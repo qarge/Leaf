@@ -25,6 +25,11 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
     public var isIdle: Bool { !hasUnsavedChanges && savesRunning == 0 }
     private var savesRunning = 0
 
+    /// Unsaved text, or text a save asked for has not read yet: it waits for a write in turn (`inTurn`). Check this in
+    /// a write that changes what the editor holds.
+    public var hasTextToSave: Bool { hasUnsavedChanges || savesWaiting > 0 }
+    private var savesWaiting = 0
+
     /// Called with the error of every failed save attempt.
     public var onError: ((any Error) -> Void)?
 
@@ -100,8 +105,10 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         maxDelayTask = nil
         hasUnsavedChanges = false
         let previous = inFlight
+        savesWaiting += 1
         let task = Task { @MainActor [save] in
             _ = try? await previous?.value
+            self.savesWaiting -= 1  // it reads the text now
             try await save()
         }
         inFlight = task

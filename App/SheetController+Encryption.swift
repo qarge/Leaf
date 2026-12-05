@@ -94,15 +94,18 @@ extension SheetController {
         do {
             // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
             // of them lands on the lock with the unlocked one.
-            try await autosaver.inTurn {
-                guard !isSheetShown, !isChangingPassword, !hasUnsavedChanges, self.store === store, let current = note,
-                    current.lock != nil
-                else { return }
+            let saveWaits = try await autosaver.inTurn {
+                // A save asked for meanwhile reads the editor after this turn: it goes first, or its text would go.
+                if autosaver.hasTextToSave { return true }
+                guard !isSheetShown, !isChangingPassword, self.store === store, let current = note, current.lock != nil
+                else { return false }
                 // Shown at once, with no await since the checks: the sheet cannot have come back in between.
                 let locked = try current.locked()
                 display(locked)
                 await store.forgetUnlock(of: locked)  // its plain text leaves the store too
+                return false
             }
+            if saveWaits { await lockNoteAfterHiding() }
         } catch {
             Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }

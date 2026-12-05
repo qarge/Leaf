@@ -140,6 +140,27 @@ import Testing
         #expect(autosaver.isIdle)
     }
 
+    /// A save asked for during a write in turn has taken the text (`hasUnsavedChanges` is false) but reads it only
+    /// after the write: until then the text is still to save, and a write that empties the editor (the lock) must not
+    /// go on.
+    @Test func aSaveWaitingBehindAWriteStillHasTextToSave() async throws {
+        let autosaver = makeAutosaver()
+        let counter = counter
+        let pin = Task { try await autosaver.inTurn { await withCheckedContinuation { counter.held = $0 } } }
+        #expect(await eventually { counter.held != nil })
+        #expect(!autosaver.hasTextToSave)
+        autosaver.noteChanged()
+        let flush = Task { try await autosaver.flush() }
+        #expect(await eventually { !autosaver.hasUnsavedChanges })
+        #expect(autosaver.hasTextToSave, "taken by a save that has not read it yet")
+
+        counter.held?.resume()
+        try await pin.value
+        try await flush.value
+        #expect(!autosaver.hasTextToSave)
+        #expect(counter.saves == 1)
+    }
+
     /// The other way round: a pin asked for while a save runs is written after it.
     @Test func anotherWriteWaitsForTheRunningSave() async throws {
         let autosaver = makeAutosaver()

@@ -304,7 +304,10 @@
     went through, the new note's flush renamed the file after its place was taken, and the window failed to open it
     ("Leaf could not open the note"). A failed save now stops the command, as in New Note; test first
     (`testStickyNoteAfterAFailedSaveOpensTheNote`, `-testingSettleDelay`).
-  - [ ] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn.
+  - [x] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn. `Autosaver.hasTextToSave`
+    counts a save that has not read the text yet; the lock lets such a save go first, then locks. Test first
+    (`aSaveWaitingBehindAWriteStillHasTextToSave`); the app path needs an edit while the sheet is hidden, so no UI
+    test: the five lock and encryption UI tests pass.
   - [ ] 14. The one-time Touch ID card is marked shown before the encryption succeeds.
   - [ ] 15. A damaged version 2 block shows a lock with no word why.
   - [ ] 16. The reader takes only the first enclave opening.

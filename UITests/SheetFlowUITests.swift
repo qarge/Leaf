@@ -896,6 +896,27 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A global shortcut that repeats another global one is flagged, though an in-sheet action has the other's title
+    /// too ("All notes"): the others were kept by title, and the in-sheet one took the global one's place. Both are
+    /// ⌃⌥G for this run only, in the argument domain.
+    @MainActor
+    func testAShortcutRepeatingAnotherGlobalOneIsFlagged() {
+        let sameKeys = #""{\"carbonKeyCode\":5,\"carbonModifiers\":6144}""#  // ⌃⌥G, a quoted plist string
+        let app = launchLeaf(arguments: [
+            "-welcomeShown", "NO", "-KeyboardShortcuts_newNote", sameKeys, "-KeyboardShortcuts_gallery", sameKeys,
+        ])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for _ in 0..<2 {  // clicks: the second page holds a recorder
+            app.buttons["welcomeNext"].click()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        let mark = app.dialogs.buttons.matching(
+            NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "New note", "Already used")
+        ).firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "New note says All notes has its keys")
+        app.terminate()
+    }
+
     /// Welcome's step mark stays in the middle of the footer whichever buttons stand beside it, and VoiceOver reads
     /// it; Back's name shows (it was white on its white capsule). Pages are turned with Next: one holds a recorder.
     @MainActor

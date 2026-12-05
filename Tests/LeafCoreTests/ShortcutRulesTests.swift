@@ -11,7 +11,7 @@ import Testing
 
     private func issues(
         _ key: Int, _ modifiers: ShortcutKeys.Modifiers, function: Bool = false, _ scope: ShortcutScope,
-        others: [String: ShortcutKeys] = [:]
+        others: [(title: String, keys: ShortcutKeys)] = []
     ) -> [ShortcutIssue] {
         ShortcutRules.issues(
             for: ShortcutKeys(key: key, modifiers: modifiers, isFunctionKey: function), scope: scope, others: others)
@@ -42,7 +42,9 @@ import Testing
     }
 
     @Test func twoLeafActionsCannotShareKeys() {
-        let taken = ["New note": ShortcutKeys(key: n, modifiers: [.control, .option], isFunctionKey: false)]
+        let taken = [
+            (title: "New note", keys: ShortcutKeys(key: n, modifiers: [.control, .option], isFunctionKey: false))
+        ]
         let found = issues(n, [.control, .option], .global, others: taken)
         #expect(found == [.alreadyUsed(by: "New note")])
         #expect(found.allSatisfy { $0.blocks })
@@ -50,9 +52,19 @@ import Testing
         #expect(
             issues(
                 n, [.command], .inSheet,
-                others: ["All notes": ShortcutKeys(key: n, modifiers: [.command], isFunctionKey: false)]) == [
+                others: [(title: "All notes", keys: ShortcutKeys(key: n, modifiers: [.command], isFunctionKey: false))])
+                == [
                     .alreadyUsed(by: "All notes")
                 ])
+    }
+
+    /// A global action and an in-sheet one share a title: the one with the keys still counts (PROGRESS item 27).
+    @Test func actionsWithOneTitleAllCount() {
+        let global = ShortcutKeys(key: n, modifiers: [.control, .option], isFunctionKey: false)
+        let inSheet = ShortcutKeys(key: n, modifiers: [.command], isFunctionKey: false)
+        let others = [(title: "All notes", keys: global), (title: "All notes", keys: inSheet)]
+        #expect(issues(n, [.control, .option], .global, others: others) == [.alreadyUsed(by: "All notes")])
+        #expect(issues(n, [.command], .inSheet, others: others) == [.alreadyUsed(by: "All notes")])
     }
 
     @Test func whatBlocksAndWhatOnlyWarns() {

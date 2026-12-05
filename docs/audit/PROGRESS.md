@@ -388,9 +388,11 @@
     `NoteEnclave.macID` and ADR-0019 do: the hardware UUID hashed, and the random value as what was planned first.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.
-  - [ ] 27. A global shortcut that repeats another global one is not flagged when an in-sheet action has the other's
+  - [x] 27. A global shortcut that repeats another global one is not flagged when an in-sheet action has the other's
     title ("New note", "All notes", "Today's note"): `issues(for:taken:)` keys the others by title, and the in-sheet
-    entry replaces the global one. Found with item 24. [bug]
+    entry replaces the global one. Found with item 24. [bug] `ShortcutRules.issues` takes the others as a list of
+    titles and keys now (`actionsWithOneTitleAllCount`; `testAShortcutRepeatingAnotherGlobalOneIsFlagged`, seen
+    failing). The recorder refused nothing there either: it asks the same rules.
 
 ## Audit of 2026-10-01
 

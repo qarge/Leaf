@@ -18,6 +18,7 @@ extension SheetController {
     /// Saves and closes the window of a note before the gallery moves it. False when its text could not be saved:
     /// then the note stays where it is.
     func closeSticky(showing url: URL) async -> Bool {
+        await waitWhileOpening(url)  // a note still opening is moved from where it shows
         guard let sticky = sticky(showing: url) else { return true }
         return await sticky.close().value
     }
@@ -33,6 +34,7 @@ extension SheetController {
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
+        guard !isOpening(url) else { return }  // chosen twice: the first one moves it
         let release = holdOpening(url)  // between the sheet and the window, neither names it
         defer { release() }
         guard await newNote() else { return }
@@ -41,6 +43,7 @@ extension SheetController {
 
     /// The gallery's Open as Sticky Note. The note in the sheet leaves it first, as with the menu command.
     func openInWindow(_ summary: NoteSummary) async {
+        await waitWhileOpening(summary.url)  // one reader at a time (`holdOpening`): then it is found where it shows
         if let sticky = sticky(showing: summary.url) { return sticky.show() }
         if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
             let wasGallery = mode == .gallery
@@ -51,14 +54,17 @@ extension SheetController {
         await openInWindow(summary.url, frame: nil)
     }
 
+    /// Reads a note into a new window. The caller waited while it opened elsewhere and found it shown nowhere, or holds it.
     func openInWindow(_ url: URL, frame: NSRect?) async {
         guard let store else { return }
         let release = holdOpening(url)
         defer { release() }
         do {
+            await Preferences.testingPause("testingWindowReadDelay")
             let opened = try await store.open(url)
             guard self.store === store, note?.id != opened.id, !opened.isEncrypted,
-                !stickies.contains(where: { $0.note.id == opened.id })
+                url.resolvingSymlinksInPath().path != note?.url.resolvingSymlinksInPath().path,  // a file with no id
+                sticky(showing: url) == nil, !stickies.contains(where: { $0.note.id == opened.id })
             else { return }
             let sticky = StickyNoteWindow(note: opened, store: store, frame: frame)
             sticky.onClosed = { [weak self] closed in
@@ -86,11 +92,19 @@ extension SheetController {
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
     /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        // Held from the window to the sheet's own hold: once the window has closed, neither names the note.
-        let release = holdOpening(sticky.note.url)
+        // Pressed again as the window closes, it would read the note into the sheet a second time.
+        guard !sticky.isClosed, let store else { return }
+        // Held from the window to the sheet: once the window has closed, neither names the note. A rename as the
+        // window saves moves the hold to the new place before the window lets go.
+        var release = holdOpening(sticky.note.url)
         defer { release() }
-        guard await sticky.close().value else { return }  // `onClosed` took it out of `stickies`
-        await open(sticky.note.url)
+        let closed = await sticky.close(handingOver: { [weak self] url in
+            guard let self else { return }
+            release()
+            release = holdOpening(url)
+        }).value
+        guard closed, self.store === store else { return }  // `onClosed` took it out of `stickies`
+        await readIntoSheet(sticky.note.url, in: store, selecting: { _ in nil })
     }
 
     func applyAppearance(to sticky: StickyNoteWindow) {
@@ -113,6 +127,10 @@ extension SheetController {
         for entry in entries {
             guard let id = entry["id"].flatMap(UUID.init(uuidString:)), note?.id != id,
                 let url = await store.url(forNoteID: id)
+            else { continue }
+            await waitWhileOpening(url)
+            guard self.store === store, sticky(showing: url) == nil,
+                url.resolvingSymlinksInPath().path != note?.url.resolvingSymlinksInPath().path
             else { continue }
             let frame = entry["frame"].map(NSRectFromString)
             let visible =

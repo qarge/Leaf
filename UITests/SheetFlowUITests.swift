@@ -992,8 +992,9 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// A note opened in its own window while it still opens into the sheet stays in the window only. Open in both, the
-    /// two editors had one base between them: either one's next save could go over the other's text.
+    /// A note chosen for its own window while it still opens into the sheet ends in the window only, once the sheet has
+    /// shown it (one reader at a time). Open in both, the two editors had one base between them: either one's next save
+    /// could go over the other's text.
     @MainActor
     func testANoteOpenedInAWindowWhileItOpensIntoTheSheetStaysThere() {
         let app = launchLeaf(arguments: ["-testingOpenDelay", "6"])
@@ -1011,8 +1012,8 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
             .firstMatch.click()
         let sticky = app.textViews["stickyEditor"]
-        XCTAssertTrue(sticky.waitForExistence(timeout: 5), "it opens in its own window")
-        Thread.sleep(forTimeInterval: 7)  // past the sheet's opening
+        XCTAssertTrue(sticky.waitForExistence(timeout: 15), "it opens in its own window")
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(sticky.exists, "the window stays")
         XCTAssertFalse(
             editor.exists && (editor.value as? String) == "Windowed", "the sheet does not open the note as well")
@@ -1045,6 +1046,67 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertFalse(sheetShowsTheNote(), "the sheet waits for it")
         XCTAssertTrue(waitUntil { !sticky.exists }, "the window closes")
         XCTAssertTrue(waitUntil { sheetShowsTheNote() }, "then the sheet shows the note")
+        app.terminate()
+    }
+
+    /// A note is read for one editor at a time. Sticky Note chosen while the note still opened into the sheet read it
+    /// a second time, after the sheet showed it: an edit made elsewhere in between became the base under the sheet's
+    /// older text, and the sheet's next save went over it.
+    @MainActor
+    func testANoteReadForAWindowAsTheSheetShowsItKeepsAnEditMadeElsewhere() throws {
+        try checkOneReaderAtATime(frontmatter: "---\nid: \(UUID().uuidString)\n---\n")
+    }
+
+    /// The same with a file that has no id, which takes a new one at every read: it opened in the sheet and in a window.
+    @MainActor
+    func testANoteWithNoIDOpensInOnePlaceOnly() throws {
+        try checkOneReaderAtATime(frontmatter: "")
+    }
+
+    /// Opens a note into the sheet, slowly, chooses Sticky Note on it meanwhile, and edits its file as the sheet shows
+    /// it: one editor ends up with the note, the edit made elsewhere in view, and keeps it when it saves.
+    @MainActor
+    private func checkOneReaderAtATime(frontmatter: String) throws {
+        let app = launchLeaf(arguments: [
+            "-testingOpenDelay", "3", "-testingWindowReadDelay", "8", "-testingReloadDelay", "12",
+        ])
+        let editor = showSheet(in: app)
+        let file = folder.appending(path: "notes/Shared.md")
+        try (frontmatter + "Shared\none").write(to: file, atomically: true, encoding: .utf8)
+        try "Other".write(to: folder.appending(path: "notes/Other.md"), atomically: true, encoding: .utf8)
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let shared = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Shared")).firstMatch
+
+        shared.click()  // it opens into the sheet, slowly
+        shared.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
+            .firstMatch.click()
+        Thread.sleep(forTimeInterval: 4.5)  // the sheet has shown the note; a window's read of it is still to come
+        try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "\none", with: "\none (outside)")
+            .write(to: file, atomically: true, encoding: .utf8)
+
+        let sticky = app.textViews["stickyEditor"]
+        func showsTheEdit(_ view: XCUIElement) -> Bool {
+            view.exists && (view.value as? String) == "Shared\none (outside)"
+        }
+        XCTAssertTrue(
+            waitUntil(timeout: 25) { showsTheEdit(sticky) || showsTheEdit(editor) },
+            "the note shows, with the edit made elsewhere")
+        let inWindow = showsTheEdit(sticky)
+        let shown = inWindow ? sticky : editor
+        shown.typeKey(.downArrow, modifierFlags: .command)
+        shown.typeText("\ntwo")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one (outside)\ntwo") == true },
+            "the edit made elsewhere stays: \(notesText())")
+        if inWindow {  // the sheet hides as the window comes forward: it is brought back to look
+            if !editor.exists { chooseFromStatusMenu("toggleSheet", in: app) }
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            XCTAssertFalse(
+                (editor.value as? String)?.hasPrefix("Shared") == true, "the sheet does not show the note as well")
+        }
         app.terminate()
     }
 

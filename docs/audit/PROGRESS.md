@@ -351,10 +351,16 @@
   - [x] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3). The first page's leaf was read as "Leaf"; the last
     page's check was already hidden, and icon tiles hide themselves (`testWelcomeShowsVoiceOverNoPictures`, seen failing
     on the first page only; the sheet is a dialog to XCUI, so `app.windows` finds nothing in it).
-  - [ ] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3).
+  - [x] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3). Welcome's rows are Settings' `ShortcutRecorderRow`s:
+    the rules' mark and the reset button show there too (`testWelcomeFlagsAShortcutTheRulesFlag`, seen failing; the
+    main shortcut is set for the run in the argument domain, as a quoted plist string, so nothing is recorded or
+    written). Found on the way: item 27.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.
+  - [ ] 27. A global shortcut that repeats another global one is not flagged when an in-sheet action has the other's
+    title ("New note", "All notes", "Today's note"): `issues(for:taken:)` keys the others by title, and the in-sheet
+    entry replaces the global one. Found with item 24. [bug]
 
 ## Audit of 2026-10-01
 

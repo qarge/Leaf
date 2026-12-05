@@ -15,6 +15,8 @@ struct WelcomeView: View {
     }
 
     @State private var step = Step.hello
+    /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
+    @State private var shortcutsChanged = 0
     @FocusState private var focused: Bool
     @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
     @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
@@ -253,13 +255,11 @@ struct WelcomeView: View {
             .glassSurface(in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func shortcutRow(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            KeyboardShortcuts.Recorder(for: name)
-                .shortcutValidation(name.validation)
-                .accessibilityLabel(Text(title))
+    /// Settings' row (DS-3.10): the rules' mark and the button that puts the default back.
+    private func shortcutRow(_ title: LocalizedStringResource, _ name: KeyboardShortcuts.Name) -> some View {
+        let _ = shortcutsChanged  // read so the marks follow every change
+        return ShortcutRecorderRow(name: name, title: title, keys: name.label, issues: name.issues()) {
+            shortcutsChanged += 1
         }
     }
 

@@ -853,6 +853,25 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome's recorders say what the rules say about a shortcut, as Settings' do (DS-3.10). The main shortcut is
+    /// its default ⌥Space, which the rules note, set for this run only in the argument domain: nothing is recorded or
+    /// written to the defaults, and the owner's own shortcut cannot change the test.
+    @MainActor
+    func testWelcomeFlagsAShortcutTheRulesFlag() {
+        let app = launchLeaf(arguments: [
+            "-welcomeShown", "NO", "-KeyboardShortcuts_toggleSheet",
+            // A quoted plist string: bare, the JSON is read as a broken plist and dropped.
+            #""{\"carbonKeyCode\":49,\"carbonModifiers\":2048}""#,
+        ])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        app.buttons["welcomeNext"].click()  // a click: the next page holds a recorder, which keys would reach
+        let mark = app.dialogs.buttons.matching(NSPredicate(format: "label == %@", "Show or hide the sheet")).firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "the rule's mark shows beside the recorder")
+        XCTAssertTrue(
+            (mark.value as? String)?.hasPrefix("⌥ keys also type") == true, "with its words: \(mark.value ?? "")")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

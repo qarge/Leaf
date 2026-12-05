@@ -272,6 +272,10 @@
     and `aPictureSavedWhileItIsBeingReadIsReadAgain` (found on the way). Ruling: `images` stays filtered, not reset,
     against the backlog's wording; a reset made a note read again after an outside edit jump while its pictures came
     back. Rule in `.claude/rules/editor.md` reworded to match.
+  - Stopped here on 2026-12-05 (usage limit). Items 1-4 are on `fix/one-place-2026-12-05` (worktree
+    `../Leaf-fix-data`), not merged; their review in a fresh subagent was stopped unfinished and must run again,
+    then CLAUDE.md's "one reader" rule and the CHANGELOG on that branch, the full UI suite, the owner's word to merge.
+    Items 5-8 are committed here and not yet reviewed (one fresh review for the group). Next: item 9, not started.
   - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
   - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).
   - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).

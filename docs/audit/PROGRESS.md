@@ -273,8 +273,20 @@
     against the backlog's wording; a reset made a note read again after an outside edit jump while its pictures came
     back. Rule in `.claude/rules/editor.md` reworded to match.
   - Stopped here on 2026-12-05 (usage limit). Items 1-4 are on `fix/one-place-2026-12-05` (worktree
-    `../Leaf-fix-data`), not merged; their review in a fresh subagent was stopped unfinished and must run again,
-    then CLAUDE.md's "one reader" rule and the CHANGELOG on that branch, the full UI suite, the owner's word to merge.
+    `../Leaf-fix-data`), not merged. Their review (fresh subagent) found nothing Critical or Important, no deadlock,
+    one hold released on every path; six minors. Re-graded by effect, three can drop an edit and are to be fixed test
+    first on that branch before the merge:
+    - `openCurrentNoteInWindow` (Stickies :30-37) awaits between its check and `holdOpening`: Sticky Note chosen twice
+      while the note opens reads it for two windows. Return when `notesOpening` already holds the path.
+    - `moveToSheet` run twice (double-click on Open in the Sheet before the window orders out) reads the note again
+      under the sheet's editor; keys typed during that read are lost. Return when the path is already held.
+    - `change`'s else branch (Gallery :61-63) and the gallery's `archive` (:261) read with `store.open` unheld; an
+      open of the same note meanwhile shows older frontmatter over a newer base. Hold the path in both.
+    Deferred minors: `openInWindow(summary)` does not check `self.store === store` after its wait (Stickies :45);
+    `openHeld` does not wait (folder switch plus a link); `settleNotes` waits only for windows (a notebook deleted while
+    one of its notes opens into the sheet); `checkOneReaderAtATime` passes either way if the Sticky Note click misses,
+    and the no-id "one place" check runs only on the window branch.
+    Then CLAUDE.md's "one reader" rule and the CHANGELOG on that branch, the full UI suite, the owner's word to merge.
     Items 5-8 are committed here and not yet reviewed (one fresh review for the group). Next: item 9, not started.
   - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
   - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).

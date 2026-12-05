@@ -332,7 +332,9 @@ enum Preferences {
         #endif
     }
 
-    static var store: UserDefaults {
+    /// One instance, made at the first read: the app listens for its changes by the instance (`didChangeNotification`),
+    /// and with a new one at every read, a testing run never heard Settings' (the theme stayed as it was).
+    static let store: UserDefaults = {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
                 let testing = UserDefaults(suiteName: testingDomain)
@@ -341,7 +343,7 @@ enum Preferences {
             }
         #endif
         return .standard
-    }
+    }()
 
     /// Leaf's bundle ID was a placeholder until the project got its owner, and settings,
     /// recorded shortcuts, the last note and the carets all live in the app's own defaults domain. On the first

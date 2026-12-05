@@ -819,6 +819,30 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The theme follows the setting at once, in a testing run too: there every read of the settings made a new
+    /// store, and the app listened to one Settings never wrote to (the owner's look of 2026-12-05).
+    @MainActor
+    func testTheThemeFollowsTheSetting() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("settings", in: app)
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let sheet = app.dialogs.firstMatch
+        let light = app.buttons["Light"]
+        let dark = app.buttons["Dark"]
+        for _ in 0..<5 where !dark.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
+        light.click()
+        Thread.sleep(forTimeInterval: 1)
+        let inLight = topBrightness(of: sheet)
+        dark.click()
+        Thread.sleep(forTimeInterval: 1)
+        let inDark = topBrightness(of: sheet)
+        XCTAssertLessThan(inDark, inLight - 60, "the sheet went dark")
+        light.click()
+        app.terminate()
+    }
+
     /// Welcome takes the keyboard as it shows, so the arrow keys turn its pages (CV-11.6). Only the first page's:
     /// the next one holds a shortcut recorder, which must never record in a test.
     @MainActor
@@ -1931,6 +1955,22 @@ final class SheetFlowUITests: XCTestCase {
     /// - Parameter middleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
     ///   rounded ends cannot count.
     @MainActor
+    /// How light the top strip of an element is, from 0 to 255: its toolbar on a screen.
+    private func topBrightness(of element: XCUIElement) -> Double {
+        guard let image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let strip = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height / 10))
+        else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: strip.width * strip.height)
+        pixels.withUnsafeMutableBytes { buffer in
+            CGContext(
+                data: buffer.baseAddress, width: strip.width, height: strip.height, bitsPerComponent: 8,
+                bytesPerRow: strip.width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            )?.draw(strip, in: CGRect(x: 0, y: 0, width: strip.width, height: strip.height))
+        }
+        return Double(pixels.reduce(0) { $0 + Int($1) }) / Double(max(pixels.count, 1))
+    }
+
     private func hasInk(_ element: XCUIElement, middleOnly: Bool = false) -> Bool {
         guard var image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return false

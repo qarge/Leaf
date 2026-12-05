@@ -376,6 +376,10 @@
         fades at `quick`; the hero circles take `Shadow.card`; every value is a token or a named constant; the theme
         row is Settings' (`ThemePicker`). No new test: a look change; the Welcome tests stayed green and the pages
         were checked in screenshots.
+      - [x] The theme did not change in a testing run (the owner's second look, 2026-12-05): `Preferences.store` made a
+        new defaults instance at every read there, and the app listened to one Settings never wrote to. It is one
+        instance now (`testTheThemeFollowsTheSetting`, seen failing). The installed Leaf uses `.standard` and was not
+        touched.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

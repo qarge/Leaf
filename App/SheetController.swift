@@ -334,8 +334,17 @@ final class SheetController: NSObject {
 
     /// Something opened in another app takes the user there: the sheet hides, when Settings ask for that (CV-14.17).
     /// The app opened takes the keyboard: handed back to the last app as well, that one could come in front of it.
-    func stepAside() {
-        if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide(returningKeyboard: false) }
+    /// One that never comes to the front (`AppBundle.isBackgroundOnly`) takes none, so it goes back to the last app,
+    /// or Leaf stayed active with no window (PROGRESS item 26).
+    private func stepAside(opener: URL? = nil) {
+        guard Preferences.isOn(Preferences.hideAfterOpeningElsewhere) else { return }
+        hide(returningKeyboard: opener.map(AppBundle.isBackgroundOnly) ?? false)
+    }
+
+    /// Opens `url` in the app that handles it, and steps aside when one did.
+    func openElsewhere(_ url: URL) {
+        guard NSWorkspace.shared.open(url) else { return }  // nothing opened: nothing to step aside for
+        stepAside(opener: NSWorkspace.shared.urlForApplication(toOpen: url))
     }
 
     /// The sheet has no title bar of its own, so its views start at the very top of the window.

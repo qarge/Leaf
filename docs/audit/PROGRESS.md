@@ -386,8 +386,12 @@
         `testWelcomePagesShowTheirPictures`, both seen failing). DS-3.3 and DS-3.16 changed first.
   - [x] 25. The encrypted notes spec and plan still describe a random Mac identifier. They now say what
     `NoteEnclave.macID` and ADR-0019 do: the hardware UUID hashed, and the random value as what was planned first.
-  - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
-    (no signal tells it from an app still launching); looked at again last.
+  - [x] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
+    (no signal tells it from an app still launching); looked at again last. The signal is the handler's own
+    Info.plist: one that says `LSBackgroundOnly` never comes forward, so the sheet hands the keyboard back as it
+    steps aside (`AppBundle.isBackgroundOnly`, `AppBundleTests`, seen failing on a stub; `openElsewhere`). A menu bar
+    handler (`LSUIElement`) keeps the keyboard as before: it may show a window of its own. No UI test: it would need
+    a background-only handler installed on the Mac.
   - [x] 27. A global shortcut that repeats another global one is not flagged when an in-sheet action has the other's
     title ("New note", "All notes", "Today's note"): `issues(for:taken:)` keys the others by title, and the in-sheet
     entry replaces the global one. Found with item 24. [bug] `ShortcutRules.issues` takes the others as a list of

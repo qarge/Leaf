@@ -24,8 +24,9 @@ extension SheetController {
         // A note opening into the sheet or a window was read before this change writes: changed beside it, the file
         // would take an edit made elsewhere meanwhile as the base, under the older text the opening then shows, and
         // that text's next save would go over the edit. It is changed where it shows, once it does.
-        await waitWhileOpening(url)
         guard let store else { return }
+        await waitWhileOpening(url)
+        guard self.store === store else { return }  // another notes folder opened meanwhile
         do {
             if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)

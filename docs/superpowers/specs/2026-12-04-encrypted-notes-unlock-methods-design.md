@@ -82,8 +82,10 @@ Two kinds of opening:
 - **This Mac (Touch ID):** a Secure Enclave P256 key made for this note (`.privateKeyUsage`, `.userPresence`; making
   it asks nothing), stored as the enclave's opaque blob with its public half; an ephemeral key's agreement with the
   public half through HKDF seals the note key, so a new note key can be sealed for it without a touch. Only this Mac's enclave, after Touch ID or the Mac's password, opens it. The opening also
-  carries a Mac identifier, a random value Leaf keeps in its defaults once per Mac, so the lock can tell without a
-  touch whether this Mac can open it. When that value is missing (defaults wiped), Leaf tries the enclave anyway.
+  carries a Mac identifier, the Mac's hardware UUID hashed (SHA-256 of "Leaf Mac <UUID>", 16 bytes, as ADR-0019 has
+  it), so the lock can tell without a touch whether this Mac can open it, and a note's file never shows the UUID. It
+  lasts as long as the logic board, and with it the enclave, does. When the system does not give the UUID, Leaf tries
+  the enclave anyway. (A random value kept in the defaults was planned first; wiped settings would have lost it.)
 
 A note holds at most one of each kind in this version. The hint stays in the frontmatter (`password-hint`, one of
 Leaf's own keys), present only when the note has a password opening and a hint was given.

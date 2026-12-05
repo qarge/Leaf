@@ -22,7 +22,8 @@ touches the enclave: the app hands it an agreement closure; tests use a software
 - Storage invariants and the encrypted notes rules of CLAUDE.md hold; the journal and the file only ever hold sealed
   bodies; a note sealed on disk is never written plain except by `removeEncryption`.
 - Values: block version 2; PBKDF2 `defaultRounds` 600,000, `roundsLimit` 1…10,000,000; 1…4 openings; HKDF-SHA256
-  with empty salt and `sharedInfo` `"Leaf note key"`, 32 bytes; a Mac identifier of 16 random bytes.
+  with empty salt and `sharedInfo` `"Leaf note key"`, 32 bytes; a Mac identifier of 16 bytes, the hardware UUID
+  hashed (`NoteEnclave.macID`, ADR-0019; a random value in the defaults was planned first).
 - Testing runs never make or use an enclave opening, and no test ever triggers Touch ID.
 - Every UI string has Russian in `App/Localizable.xcstrings` (`scripts/check-translations.sh`: 0 without Russian);
   strings no longer used are removed from the catalog.
@@ -181,13 +182,12 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   enum EncryptionMethod: String { case touchID, password, both }      // next to Preferences
   Preferences.encryptionMethod = "encryptionMethod"                   // in Preferences.store; default .touchID
   Preferences.touchIDNoticeShown = "touchIDNoticeShown"
-  Preferences.encryptionMacID = "encryptionMacID"
   static var Preferences.effectiveEncryptionMethod: EncryptionMethod // .password when !NoteEnclave.isAvailable
   enum NoteEnclave {
       static var isAvailable: Bool        // SecureEnclave.isAvailable && !Preferences.isTestingRun
       static var usesTouchID: Bool        // moved from NotesPassword
-      static var macID: Data?             // nil until the first enclave opening is made
-      static func newRecipient() throws -> EnclaveRecipient   // a new enclave key (.privateKeyUsage, .userPresence), asks nothing; makes macID if missing
+      static let macID: Data?             // the hardware UUID hashed; nil when the system does not give it
+      static func newRecipient() throws -> EnclaveRecipient   // a new enclave key (.privateKeyUsage, .userPresence), asks nothing
       static func lock(opening body: String, reason: String) async -> Result<NoteLock, any Error>   // off the main thread; asks Touch ID
   }
   enum EncryptCardPurpose: Equatable { case touchIDNotice, newPassword(alsoTouchID: Bool), changePassword }

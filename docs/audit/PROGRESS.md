@@ -384,7 +384,8 @@
         strip), the tour opaque with no transparency row (the default stays 0.35), the fonts beside their name, and
         the pictures back on the look and keys pages (`testWelcomeLookOffersSettingsChoices`,
         `testWelcomePagesShowTheirPictures`, both seen failing). DS-3.3 and DS-3.16 changed first.
-  - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
+  - [x] 25. The encrypted notes spec and plan still describe a random Mac identifier. They now say what
+    `NoteEnclave.macID` and ADR-0019 do: the hardware UUID hashed, and the random value as what was planned first.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.
   - [ ] 27. A global shortcut that repeats another global one is not flagged when an in-sheet action has the other's

@@ -291,5 +291,5 @@ new ephemeral key, for the old lock's enclave opening if it had one.
 - [x] **Step 1: Write** the ADR (the decision, the format, what replaced ADR-0018 and why) and the records.
 - [x] **Step 2: Run** every check of the Global Constraints once more.
 - [x] **Step 3: Commit** `docs: encrypted notes open with Touch ID or their own password (ADR-0019)`.
-- [ ] **Step 4: Final whole-branch review** by a fresh subagent on the most capable model, with this plan, the spec
+- [x] **Step 4: Final whole-branch review** by a fresh subagent on the most capable model, with this plan, the spec
   and the Review Focus; then one fix pass, the owner's word on merging into `cleanup/2026-10-27`, and install.

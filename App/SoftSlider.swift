@@ -9,6 +9,8 @@ struct SoftSlider: View {
     var range: ClosedRange<Double> = 0...1
     let label: LocalizedStringKey
 
+    /// Its width in a setting's row, in points.
+    static let rowWidth: CGFloat = 150
     /// The knob's side and the track's height, in points.
     private static let knob: CGFloat = 18
     private static let trackHeight: CGFloat = 8

@@ -3527,6 +3527,16 @@
         }
       }
     },
+    "Pick a folder in iCloud Drive to have them on every Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку в iCloud Drive, чтобы они были на всех Mac."
+          }
+        }
+      }
+    },
     "Pin": {
       "localizations": {
         "ru": {

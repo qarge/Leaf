@@ -123,6 +123,13 @@ struct ShortcutRecorderRow: View {
     }
 }
 
+extension ShortcutRecorderRow {
+    /// A row with the shortcut's own keys and what the rules say about it now, as Settings and Welcome show it.
+    init(_ name: KeyboardShortcuts.Name, title: LocalizedStringResource, onChange: @escaping () -> Void) {
+        self.init(name: name, title: title, keys: name.label, issues: name.issues(), onChange: onChange)
+    }
+}
+
 /// Cards in as many columns as fit, each card under the shortest column so far, so a short card is followed by the
 /// next one instead of a gap (a grid would align every row to its tallest card). One layout rather than a stack per
 /// column: when a resize changes the number of columns, the cards move but keep their views and recorders.

@@ -371,6 +371,11 @@
       - [x] A setting's control that would grow taller beside its name goes under it (`SettingRowLayout`): the five
         fonts stood in a column beside "Font" and the look page scrolled (`testWelcomeLookOffersSettingsChoices`'s
         row check, seen failing). Settings at the default size looked the same in screenshots.
+      - [x] The design system's pass over the tour (backlog 3.4): its toolbar is a `SheetToolbar` with Skip a
+        `SoftTextButton`; its cards are `ScreenCard`s; the step is `slow`, rising 12 with ease out as the last page
+        fades at `quick`; the hero circles take `Shadow.card`; every value is a token or a named constant; the theme
+        row is Settings' (`ThemePicker`). No new test: a look change; the Welcome tests stayed green and the pages
+        were checked in screenshots.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

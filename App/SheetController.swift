@@ -349,7 +349,7 @@ final class SheetController: NSObject {
     /// The main shortcut: hides the sheet, or shows what Settings chose for it (the last note by default).
     func toggle() {
         guard !isSheetShown else { return hide() }
-        guard Preferences.welcomeWasShown else { return show() }
+        guard Preferences.isWelcomeShown else { return show() }
         switch Preferences.opening {
         case .lastPlace: showLastPlace()
         case .lastNote: show()
@@ -361,7 +361,7 @@ final class SheetController: NSObject {
 
     /// Shows the sheet: the note, or the first-launch tour until it is done.
     func show() {
-        present(Preferences.welcomeWasShown ? .editor : .welcome)
+        present(Preferences.isWelcomeShown ? .editor : .welcome)
     }
 
     /// Shows the sheet as it was when it was hidden. The gallery keeps what it showed (the trash, a notebook, a

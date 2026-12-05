@@ -244,6 +244,7 @@ enum Preferences {
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35
+    static let defaultTheme = Theme.system
 
     static let defaultFontSize = 15.0
     /// The archive is on until it is switched off. A Boolean, so it is named as one (CV-3.1).
@@ -273,7 +274,7 @@ enum Preferences {
     }
 
     /// Whether the first-launch tour is done. UI tests pass `-welcomeShown YES` to skip it.
-    static var welcomeWasShown: Bool {
+    static var isWelcomeShown: Bool {
         store.bool(forKey: welcomeShown) || UserDefaults.standard.bool(forKey: welcomeShown)
     }
 
@@ -375,7 +376,7 @@ enum Theme: String, CaseIterable {
     case dark
 
     static var current: Theme {
-        Theme(rawValue: Preferences.store.string(forKey: Preferences.theme) ?? "") ?? .system
+        Theme(rawValue: Preferences.store.string(forKey: Preferences.theme) ?? "") ?? Preferences.defaultTheme
     }
 
     var appearance: NSAppearance? {
@@ -458,7 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await FontLibrary.registerAddedFonts(in: Preferences.fontsFolder) }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
-        if !Preferences.welcomeWasShown { sheet.showWelcome() }
+        if !Preferences.isWelcomeShown { sheet.showWelcome() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.sheet.prepareSettings() }
         #if DEBUG
             // UI tests hand links over here: opening a URL through LaunchServices starts more copies of Leaf.

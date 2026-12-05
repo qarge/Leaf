@@ -32,7 +32,6 @@ struct SettingsView: View {
     @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
     @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store) private var hideAfterOpening = true
     @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
-    @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
         .defaultTransparency
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
@@ -75,24 +74,14 @@ struct SettingsView: View {
                 LazyVStack(spacing: 12) {
                     shortcuts
                     card("Appearance", icon: "paintpalette.fill", colors: Look.Tile.appearance) {
-                        SettingRow("Theme") {
-                            SoftSegments(
-                                selection: $theme,
-                                segments: [
-                                    .init(
-                                        value: Theme.system.rawValue, systemImage: "circle.lefthalf.filled",
-                                        label: "System"),
-                                    .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
-                                    .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
-                                ])
-                        }
+                        SettingRow("Theme") { ThemePicker() }
                         SettingRow(
                             "Accent color", detail: "Buttons, switches and sliders, and the outline of the chosen note."
                         ) {
                             GradientSwatches()
                         }
                         SettingRow("Transparency", detail: "How much of what is behind the sheet shows through.") {
-                            SoftSlider(value: $transparency, label: "Transparency").frame(width: 150)
+                            SoftSlider(value: $transparency, label: "Transparency").frame(width: SoftSlider.rowWidth)
                         }
                         SettingRow(
                             "Hide from screen capture",
@@ -527,10 +516,7 @@ struct SettingsView: View {
     private var shortcuts: some View {
         card("Shortcuts", icon: "command", colors: Look.Tile.shortcuts) {
             let _ = shortcutsChanged  // read so the warnings follow every change
-            ShortcutRecorderRow(
-                name: .toggleSheet, title: "Show or hide the sheet", keys: KeyboardShortcuts.Name.toggleSheet.label,
-                issues: KeyboardShortcuts.Name.toggleSheet.issues()
-            ) { shortcutsChanged += 1 }
+            ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
             SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,

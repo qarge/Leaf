@@ -871,6 +871,56 @@
         }
       }
     },
+    "Choose Notes Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку заметок"
+          }
+        }
+      }
+    },
+    "Choose Archive Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку архива"
+          }
+        }
+      }
+    },
+    "Choose Backup Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку для копий"
+          }
+        }
+      }
+    },
+    "Choose Folder to Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку для импорта"
+          }
+        }
+      }
+    },
+    "Choose Font": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать шрифт"
+          }
+        }
+      }
+    },
     "Choose a folder for archived notes": {
       "localizations": {
         "ru": {

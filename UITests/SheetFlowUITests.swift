@@ -797,6 +797,28 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Settings' Choose… buttons are named for what a press does, for VoiceOver (DS-3.26): five of them read
+    /// "Choose…" alone.
+    @MainActor
+    func testSettingsChooseButtonsSayWhatTheyChoose() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("settings", in: app)
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        var missing = [
+            "Choose Notes Folder", "Choose Archive Folder", "Choose Font", "Choose Backup Folder",
+            "Choose Folder to Import",
+        ]
+        // A lazy stack: each card is there only while it is scrolled into view.
+        for _ in 0..<15 where !missing.isEmpty {
+            missing.removeAll { app.buttons[$0].exists }
+            settings.scroll(byDeltaX: 0, deltaY: -300)
+        }
+        XCTAssertEqual(missing, [], "not found by these names")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

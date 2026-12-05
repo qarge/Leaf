@@ -340,7 +340,10 @@
   - [x] 20. Settings on a Mac without a sensor still say "Touch ID notes". Settings' line and the lock's "cannot open"
     line name the Mac's password there (`NoteEnclave.usesTouchID`), as the segment and the Unlock button did. No test
     and no look: testing runs show the row for a Mac without an enclave, and the owner's Mac has a sensor.
-  - [ ] 21. The four "Choose…" buttons in Settings are named for what a press does (backlog 3.3).
+  - [x] 21. The four "Choose…" buttons in Settings are named for what a press does (backlog 3.3). Five, with the
+    archive folder's: VoiceOver hears Choose Notes Folder, Choose Archive Folder, Choose Font, Choose Backup Folder
+    and Choose Folder to Import; the buttons still read Choose… (`testSettingsChooseButtonsSayWhatTheyChoose`, seen
+    failing). Nothing changes on screen, so no look.
   - [ ] 22. Welcome: focus asked on the next pass (backlog 3).
   - [ ] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3).
   - [ ] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3).

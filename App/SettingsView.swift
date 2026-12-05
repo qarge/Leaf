@@ -191,7 +191,7 @@ struct SettingsView: View {
                         folderRow(
                             "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            choose: chooseNotesFolder)
+                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
                             SoftToggle(isOn: archiveSwitch, label: "Archive")
@@ -202,7 +202,7 @@ struct SettingsView: View {
                                 "Archive folder",
                                 path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                choose: chooseArchiveFolder)
+                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
                         }
                         SettingRow("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
                             SoftSegments(
@@ -367,6 +367,7 @@ struct SettingsView: View {
                 detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
             ) {
                 SoftTextButton(title: "Choose…", action: importer.importFolder)
+                    .accessibilityLabel("Choose Folder to Import")  // what a press does (DS-3.26)
                     .accessibilityIdentifier("importFolderButton")
             }
             SettingRow(
@@ -470,6 +471,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
                     SoftTextButton(title: "Choose…", action: chooseBackupFolder)
+                        .accessibilityLabel("Choose Backup Folder")
                         .accessibilityIdentifier("chooseBackupFolderButton")
                 }
             }
@@ -536,8 +538,9 @@ struct SettingsView: View {
             .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
             .init(
                 value: family == nil ? "choose" : editorFont,
-                label: family.map { Text(verbatim: $0) } ?? Text("Choose…"), isName: family != nil,
-                action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
+                label: family.map { Text(verbatim: $0) } ?? Text("Choose…"),
+                name: family == nil ? Text("Choose Font") : nil,
+                isName: family != nil, action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
         ]
     }
 
@@ -595,8 +598,10 @@ struct SettingsView: View {
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
+    /// - Parameter chooseName: what VoiceOver calls the Choose… button: what a press does (DS-3.26).
     private func folderRow(
-        _ title: LocalizedStringKey, path: String, detail: LocalizedStringKey, choose: @escaping () -> Void
+        _ title: LocalizedStringKey, path: String, detail: LocalizedStringKey, chooseName: LocalizedStringKey,
+        choose: @escaping () -> Void
     ) -> some View {
         SettingRow(title, detail: detail) {
             HStack(spacing: 8) {
@@ -606,7 +611,7 @@ struct SettingsView: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: 170, alignment: .trailing)
                     .help(path)
-                SoftTextButton(title: "Choose…", action: choose)
+                SoftTextButton(title: "Choose…", action: choose).accessibilityLabel(chooseName)
             }
         }
     }

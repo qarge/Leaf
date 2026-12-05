@@ -11,6 +11,8 @@ struct SoftSegments<Value: Hashable>: View {
         /// An SF Symbol, or nil to show the label itself.
         var systemImage: String?
         let label: Text
+        /// What VoiceOver calls it, when the label alone does not say what a press does (Choose…, DS-3.26).
+        var name: Text?
         /// The label is a name of the user's, such as a font's: it gives way first in a narrow row.
         var isName = false
         /// A segment that opens something, such as Choose…, instead of being chosen by a click or a drag. It shows as
@@ -92,7 +94,7 @@ struct SoftSegments<Value: Hashable>: View {
                     frames[index] = frame
                 }
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityLabel(segment.label)
+                .accessibilityLabel(segment.name ?? segment.label)
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAction { choose(segment) }
                 .help(segment.label)

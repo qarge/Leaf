@@ -59,7 +59,11 @@ extension SheetController {
                     }
                 }
             } else {
-                _ = try await apply(store, try await store.open(url))
+                let release = holdOpening(url)  // read and written before anyone else reads it
+                defer { release() }
+                let opened = try await store.open(url)
+                await Preferences.testingPause("testingChangeDelay")
+                _ = try await apply(store, opened)
             }
         } catch {
             reportError(failure, error)
@@ -259,9 +263,13 @@ extension SheetController {
     /// Archives a note from the gallery; the gallery stays on screen.
     func archive(_ summary: NoteSummary) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
+        await waitWhileOpening(summary.url)  // it began to open elsewhere as its window closed
+        guard self.store === store, sticky(showing: summary.url) == nil else { return }
         if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
             return await archiveNote()
         }
+        let release = holdOpening(summary.url)  // read and moved before anyone else reads it
+        defer { release() }
         do {
             _ = try await store.archive(try await store.open(summary.url))
         } catch {

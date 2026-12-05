@@ -36,7 +36,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     private var watcher: FolderWatcher?
     /// Closing or closed, its note handed back: an outside edit is the sheet's to read then, or it would become the
     /// base the sheet's next save goes over without a merge.
-    private var isClosed: Bool { closesUnderway > 0 }
+    var isClosed: Bool { closesUnderway > 0 }
     /// `close()` calls not given up: one whose text could not be saved leaves the others counted.
     private var closesUnderway = 0
     private lazy var autosaver: Autosaver<ContinuousClock> = {
@@ -161,9 +161,10 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     }
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away. Wait for
-    /// the answer, whether it closed, before the note opens elsewhere or moves.
+    /// the answer, whether it closed, before the note opens elsewhere or moves. `handingOver` is called with the note's
+    /// place, which a rename as it saves may have changed, right before the window lets go of it.
     @discardableResult
-    func close() -> Task<Bool, Never> {
+    func close(handingOver: ((URL) -> Void)? = nil) -> Task<Bool, Never> {
         closesUnderway += 1  // at once: the sheet may open the note before this window has finished saving
         return Task {
             await Preferences.testingPause("testingCloseDelay")
@@ -173,6 +174,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             }
             watcher = nil
             panel.orderOut(nil)
+            handingOver?(note.url)
             onClosed(self)
             return true
         }

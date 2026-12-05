@@ -180,6 +180,8 @@ extension SheetController {
     /// Opens a note with what `selection` finds in its text chosen.
     func open(_ url: URL, selecting selection: (String) -> NSRange?) async {
         guard let store else { return }
+        await waitWhileOpening(url)
+        guard self.store === store else { return }  // another notes folder opened meanwhile
         // A note is open in one place: in its own window, it is brought forward there.
         if let sticky = sticky(showing: url) { return sticky.show() }
         if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
@@ -189,6 +191,11 @@ extension SheetController {
         }
         let release = holdOpening(url)
         defer { release() }
+        await readIntoSheet(url, in: store, selecting: selection)
+    }
+
+    /// Reads a note into the sheet that the caller holds (`holdOpening`) and no editor shows.
+    func readIntoSheet(_ url: URL, in store: NoteStore, selecting selection: (String) -> NSRange?) async {
         await flush(renaming: true)
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
@@ -200,9 +207,14 @@ extension SheetController {
         }
     }
 
-    /// Keeps self-deleting notes away from a note while it opens (`trashSelfDeletedNotes`): until it is shown, neither
-    /// `note` nor a window names it. Set before the first await, so a check either sees it or ran first, and then the
-    /// open finds no file. Call what it returns when the note is shown or the open failed.
+    /// Marks a note as opening into the sheet or a window, until it is shown or the open failed, or as read and written
+    /// by the gallery where no editor shows it (a change of its keys, the archive): call what it returns then. Set
+    /// before the first await, after `waitWhileOpening` and the checks of where the note shows.
+    /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A second
+    ///   read would move the base under the editor that shows the note, and that editor's next save would go over an
+    ///   edit made elsewhere; a file without an `id` would open in two editors.
+    /// - Self-deleting notes stay away from it (`trashSelfDeletedNotes`): until it is shown, neither `note` nor a window
+    ///   names it. A check either sees the hold or ran first, and then the open finds no file.
     func holdOpening(_ url: URL) -> () -> Void {
         let path = url.resolvingSymlinksInPath().path
         notesOpening.append(path)
@@ -215,24 +227,24 @@ extension SheetController {
         }
     }
 
-    /// Returns once `url` is no longer opening into the sheet or a window (`holdOpening`).
+    /// Whether `url` is held (`holdOpening`).
+    func isOpening(_ url: URL) -> Bool { notesOpening.contains(url.resolvingSymlinksInPath().path) }
+
+    /// Returns once `url` is no longer held (`holdOpening`). Never call it while holding
+    /// `url` yourself: it would wait for itself.
     func waitWhileOpening(_ url: URL) async {
-        let path = url.resolvingSymlinksInPath().path
-        while notesOpening.contains(path) {
+        while isOpening(url) {
             await withCheckedContinuation { openingWaiters.append($0) }
         }
     }
 
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
-    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
-    /// another notes folder opened meanwhile, or when the note opened in its own window meanwhile (brought forward there).
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
+    /// when another notes folder opened meanwhile. A note read from a file is held while it opens (`holdOpening`), so no
+    /// window can open it meanwhile.
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         guard await settleEdits(), self.store === store else { return false }
-        if let sticky = sticky(showing: next.url) {  // a note is open in one place only
-            sticky.show()
-            return false
-        }
         let previous = note
         display(next, selection: selection)
         present(.editor)
@@ -360,6 +372,7 @@ extension SheetController {
             await flush()
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
+        await Preferences.testingPause("testingReloadDelay")
         guard let current = self.note, current.id == note.id else { return }
         let reloaded: Note?
         do {

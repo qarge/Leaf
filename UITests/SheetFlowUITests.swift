@@ -1049,6 +1049,78 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Open in the Sheet pressed again while the window closed read the note into the sheet a second time: what was
+    /// typed in the sheet before that read showed was saved, then left the view, and the next save went over it.
+    @MainActor
+    func testOpenInTheSheetPressedTwiceKeepsWhatIsTyped() {
+        let app = launchLeaf(arguments: ["-testingCloseDelay", "4", "-testingOpenDelay", "4"])
+        let editor = showSheet(in: app)
+        editor.typeText("Windowed")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
+            .firstMatch.click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
+
+        let openInSheet = app.buttons.matching(NSPredicate(format: "label == %@", "Open in the Sheet")).firstMatch
+        openInSheet.click()
+        Thread.sleep(forTimeInterval: 3)  // within the close's pause
+        XCTAssertTrue(sticky.exists, "the window is still closing")
+        openInSheet.click()
+        XCTAssertTrue(
+            waitUntil(timeout: 15) { editor.exists && (editor.value as? String) == "Windowed" }, "the sheet shows it")
+        editor.typeText("\nkept")
+        Thread.sleep(forTimeInterval: 4)  // past where a second read would show
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\nmore")
+        let file = folder.appending(path: "notes/Windowed.md")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("more") == true },
+            "saved: \(notesText())")
+        XCTAssertTrue(
+            (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Windowed\nkept\nmore") == true,
+            "what was typed stays: \(notesText())")
+        app.terminate()
+    }
+
+    /// A pin from the gallery reads the note, then writes it. An open of the same note in between read it too, and
+    /// showed it unpinned over the pinned file: the sheet's next save took the pin away.
+    @MainActor
+    func testAPinMadeAsTheNoteOpensStays() throws {
+        let app = launchLeaf(arguments: ["-testingChangeDelay", "4"])
+        let editor = showSheet(in: app)
+        let file = folder.appending(path: "notes/Pinned later.md")
+        try "Pinned later\none".write(to: file, atomically: true, encoding: .utf8)
+        try "Other".write(to: folder.appending(path: "notes/Other.md"), atomically: true, encoding: .utf8)
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let tile = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned later")).firstMatch
+        tile.rightClick()
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        tile.click()  // opens it while the pin is written
+
+        XCTAssertTrue(
+            waitUntil(timeout: 15) { editor.exists && (editor.value as? String) == "Pinned later\none" },
+            "the sheet shows the note")
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\ntwo")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one\ntwo") == true },
+            "saved: \(notesText())")
+        XCTAssertTrue(
+            (try? String(contentsOf: file, encoding: .utf8))?.contains("pinned: true") == true,
+            "the pin stays: \(notesText())")
+        app.terminate()
+    }
+
     /// A note is read for one editor at a time. Sticky Note chosen while the note still opened into the sheet read it
     /// a second time, after the sheet showed it: an edit made elsewhere in between became the base under the sheet's
     /// older text, and the sheet's next save went over it.

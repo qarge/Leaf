@@ -197,8 +197,9 @@ extension SheetController {
         }
     }
 
-    /// Marks a note as opening into the sheet or a window, until it is shown or the open failed: call what it returns
-    /// then. Set before the first await, after `waitWhileOpening` and the checks of where the note shows.
+    /// Marks a note as opening into the sheet or a window, until it is shown or the open failed, or as read and written
+    /// by the gallery where no editor shows it (a change of its keys, the archive): call what it returns then. Set
+    /// before the first await, after `waitWhileOpening` and the checks of where the note shows.
     /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A second
     ///   read would move the base under the editor that shows the note, and that editor's next save would go over an
     ///   edit made elsewhere; a file without an `id` would open in two editors.
@@ -216,11 +217,13 @@ extension SheetController {
         }
     }
 
-    /// Returns once `url` is no longer opening into the sheet or a window (`holdOpening`). Never call it while holding
+    /// Whether `url` is held (`holdOpening`).
+    func isOpening(_ url: URL) -> Bool { notesOpening.contains(url.resolvingSymlinksInPath().path) }
+
+    /// Returns once `url` is no longer held (`holdOpening`). Never call it while holding
     /// `url` yourself: it would wait for itself.
     func waitWhileOpening(_ url: URL) async {
-        let path = url.resolvingSymlinksInPath().path
-        while notesOpening.contains(path) {
+        while isOpening(url) {
             await withCheckedContinuation { openingWaiters.append($0) }
         }
     }

@@ -34,6 +34,7 @@ extension SheetController {
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
+        guard !isOpening(url) else { return }  // chosen twice: the first one moves it
         let release = holdOpening(url)  // between the sheet and the window, neither names it
         defer { release() }
         guard await newNote() else { return }
@@ -91,7 +92,8 @@ extension SheetController {
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
     /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        guard let store else { return }
+        // Pressed again as the window closes, it would read the note into the sheet a second time.
+        guard !sticky.isClosed, let store else { return }
         // Held from the window to the sheet: once the window has closed, neither names the note. A rename as the
         // window saves moves the hold to the new place before the window lets go.
         var release = holdOpening(sticky.note.url)

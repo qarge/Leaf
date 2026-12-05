@@ -2005,12 +2005,8 @@ final class SheetFlowUITests: XCTestCase {
         return true
     }
 
-    /// Whether an element shows something on its background, such as its name: enough pixels far from its median
-    /// brightness. A blank segment has only its fill and soft edges.
-    /// - Parameter middleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
-    ///   rounded ends cannot count.
-    @MainActor
     /// How light the top strip of an element is, from 0 to 255: its toolbar on a screen.
+    @MainActor
     private func topBrightness(of element: XCUIElement) -> Double {
         guard let image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil),
             let strip = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: image.height / 10))
@@ -2026,6 +2022,11 @@ final class SheetFlowUITests: XCTestCase {
         return Double(pixels.reduce(0) { $0 + Int($1) }) / Double(max(pixels.count, 1))
     }
 
+    /// Whether an element shows something on its background, such as its name: enough pixels far from its median
+    /// brightness. A blank segment has only its fill and soft edges.
+    /// - Parameter middleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
+    ///   rounded ends cannot count.
+    @MainActor
     private func hasInk(_ element: XCUIElement, middleOnly: Bool = false) -> Bool {
         guard var image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return false

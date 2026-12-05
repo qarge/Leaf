@@ -227,7 +227,7 @@
     opening; no fixed version 1 block from ADR-0018's code in the tests; the spec and plan still describe a random Mac
     identifier; the one-time Touch ID card is marked shown before the encryption succeeds.
   - Checks: 443 package tests, the 39 UI tests, Debug build without warnings, lint, headers, translations.
-  - Waiting: the owner's word on merging into this branch.
+  - Merged into this branch at the owner's word (2026-12-05, ae8a7dd); 443 package tests and the build pass here.
 
 ## Audit of 2026-10-01
 

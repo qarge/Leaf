@@ -33,15 +33,16 @@ extension SheetController {
     func prepareLock(for note: Note) {
         let body = note.body
         let version = NoteCipher.version(of: body)
-        let enclave = NoteCipher.enclaveOpening(of: body)
+        let enclaves = NoteCipher.enclaveOpenings(of: body)
         lockModel.title = note.url.deletingPathExtension().lastPathComponent
         lockModel.hint = note.text[NoteCipher.hintKey]
         lockModel.reset()
         lockModel.isFromNewerLeaf = version.map { !NoteCipher.knownVersions.contains($0) } ?? false
         lockModel.isDamaged = NoteCipher.isDamaged(body)
         lockModel.hasPassword = NoteCipher.hasPassword(body)
-        lockModel.canUseTouchID = enclave.map(NoteEnclave.canOpen) ?? (version == 1 && NotesPassword.isKept)
-        lockModel.opensElsewhere = enclave != nil && !lockModel.canUseTouchID
+        lockModel.canUseTouchID =
+            enclaves.isEmpty ? version == 1 && NotesPassword.isKept : enclaves.contains(where: NoteEnclave.canOpen)
+        lockModel.opensElsewhere = !enclaves.isEmpty && !lockModel.canUseTouchID
         lockModel.showsPasswordField = lockModel.hasPassword && !lockModel.canUseTouchID
         lockModel.usesTouchID = NoteEnclave.usesTouchID
     }

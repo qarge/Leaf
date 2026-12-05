@@ -24,7 +24,7 @@ enum NoteEnclave {
     /// This Mac's identifier in Touch ID openings: its hardware UUID, hashed, so a note's file never shows it. It stays
     /// as long as the logic board, and with it the Secure Enclave, does; wiped settings do not change it. Nil when
     /// the system does not say.
-    static let macID: Data? = {
+    nonisolated static let macID: Data? = {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
         defer { IOObjectRelease(service) }
         guard service != 0,
@@ -46,8 +46,10 @@ enum NoteEnclave {
 
     /// Whether this Mac's enclave should open `opening`: one made here, or any when this Mac's identifier cannot be
     /// read, so a note is never refused on a guess.
-    static func canOpen(_ opening: EnclaveOpening) -> Bool {
-        isAvailable && (macID == nil || macID == opening.macID)
+    static func canOpen(_ opening: EnclaveOpening) -> Bool { isAvailable && isThisMacs(opening) }
+
+    nonisolated private static func isThisMacs(_ opening: EnclaveOpening) -> Bool {
+        macID == nil || macID == opening.macID
     }
 
     /// The note's lock through its Touch ID opening, once Touch ID or the Mac's password allows it. `reason` ends the
@@ -58,6 +60,7 @@ enum NoteEnclave {
             let context = LAContext()
             context.localizedReason = reason
             return try NoteCipher.lock(opening: body) { opening in
+                guard isThisMacs(opening) else { return nil }  // another Mac's: its enclave key is not here
                 let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
                     dataRepresentation: opening.keyBlob, authenticationContext: context)
                 return try key.sharedSecretFromKeyAgreement(

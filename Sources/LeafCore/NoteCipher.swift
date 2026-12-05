@@ -129,9 +129,9 @@ public enum NoteCipher {
         return parse(blob)?.openings.isEmpty ?? true
     }
 
-    /// The sealed `body`'s Touch ID opening, if it has one.
-    public static func enclaveOpening(of body: String) -> EnclaveOpening? {
-        block(of: body)?.openings.lazy.compactMap { if case .enclave(let opening) = $0 { opening } else { nil } }.first
+    /// The sealed `body`'s Touch ID openings, one for each Mac it opens on with Touch ID.
+    public static func enclaveOpenings(of body: String) -> [EnclaveOpening] {
+        block(of: body)?.openings.compactMap { if case .enclave(let opening) = $0 { opening } else { nil } } ?? []
     }
 
     // MARK: Locks
@@ -156,14 +156,14 @@ public enum NoteCipher {
         throw NoteCipherError.cannotOpen
     }
 
-    /// The lock that opens `body` through its Touch ID opening: `agreeing` gives the enclave key's agreement with the
-    /// opening's ephemeral key (it asks for Touch ID in the app; tests use a software key). What `agreeing` throws (a
-    /// cancelled Touch ID) is thrown as it is.
-    public static func lock(opening body: String, agreeing: (EnclaveOpening) throws -> SharedSecret) throws -> NoteLock
+    /// The lock that opens `body` through one of its Touch ID openings: `agreeing` gives the enclave key's agreement
+    /// with the opening's ephemeral key (it asks for Touch ID in the app; tests use a software key), or nil for an
+    /// opening of another Mac, which is skipped. What `agreeing` throws (a cancelled Touch ID) is thrown as it is.
+    public static func lock(opening body: String, agreeing: (EnclaveOpening) throws -> SharedSecret?) throws -> NoteLock
     {
         let block = try parsedBlock(of: body)
         for case .enclave(let opening) in block.openings {
-            let secret = try agreeing(opening)
+            guard let secret = try agreeing(opening) else { continue }  // another Mac's
             guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave),
                 let lock = checked(NoteLock(key: key, header: block.header), opening: block)
             else { continue }
@@ -308,7 +308,7 @@ public enum NoteCipher {
 
     // MARK: Building a version 2 header
 
-    private static func lock(with key: SymmetricKey, password: String?, enclave: EnclaveRecipient?, rounds: UInt32)
+    static func lock(with key: SymmetricKey, password: String?, enclave: EnclaveRecipient?, rounds: UInt32)
         -> NoteLock
     {
         precondition(password != nil || enclave != nil, "a note is sealed for at least one way of opening it")

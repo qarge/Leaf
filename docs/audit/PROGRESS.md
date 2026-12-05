@@ -315,7 +315,10 @@
     does not parse, or holds no opening this Leaf reads); the lock says "This note’s encrypted text is damaged, so
     Leaf cannot open it." Tests first (`aDamagedVersion2BlockStaysSealedAndNeverOpens`,
     `testADamagedEncryptedNoteSaysSo`).
-  - [ ] 16. The reader takes only the first enclave opening.
+  - [x] 16. The reader takes only the first enclave opening. `NoteCipher.enclaveOpenings(of:)` reads them all; the
+    lock offers Touch ID when one is this Mac's, and `lock(opening:agreeing:)` skips another Mac's (`agreeing`
+    answers nil). Test first (`thisMacsTouchIDOpeningOpensWhereverItIsInTheBlock`); the six lock UI tests pass. Left
+    as it is: Leaf writes one Touch ID opening, so Change Password keeps one of several (a newer Leaf's note).
   - [ ] 17. A Both note on another Mac says it opens only on the first.
   - [ ] 18. The enclave key is made on the main thread.
   - [ ] 19. No fixed version 1 block from ADR-0018's code in the tests.

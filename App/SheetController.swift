@@ -179,6 +179,8 @@ final class SheetController: NSObject, NSWindowDelegate {
     var walkingHistory = false
     /// The notes being opened, by resolved path (`holdOpening`).
     var notesOpening: [String] = []
+    /// Waiting for an opening to end (`waitWhileOpening`): resumed whenever one does.
+    var openingWaiters: [CheckedContinuation<Void, Never>] = []
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
     var suggestionScan: Task<Void, Never>?

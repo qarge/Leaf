@@ -19,9 +19,7 @@ extension SheetController {
     /// then the note stays where it is.
     func closeSticky(showing url: URL) async -> Bool {
         guard let sticky = sticky(showing: url) else { return true }
-        guard await sticky.settle() else { return false }
-        sticky.close()
-        return true
+        return await sticky.close().value
     }
 
     /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
@@ -85,13 +83,14 @@ extension SheetController {
         }
     }
 
-    /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note.
+    /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
+    /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        guard await sticky.settle() else { return }
-        let url = sticky.note.url
-        sticky.close()
-        stickies.removeAll { $0 === sticky }
-        await open(url)
+        // Held from the window to the sheet's own hold: once the window has closed, neither names the note.
+        let release = holdOpening(sticky.note.url)
+        defer { release() }
+        guard await sticky.close().value else { return }  // `onClosed` took it out of `stickies`
+        await open(sticky.note.url)
     }
 
     func applyAppearance(to sticky: StickyNoteWindow) {

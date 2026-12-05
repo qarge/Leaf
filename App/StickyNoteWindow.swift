@@ -160,17 +160,21 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         return autosaver.isIdle
     }
 
-    /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
-    func close() {
+    /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away. Wait for
+    /// the answer, whether it closed, before the note opens elsewhere or moves.
+    @discardableResult
+    func close() -> Task<Bool, Never> {
         closesUnderway += 1  // at once: the sheet may open the note before this window has finished saving
-        Task {
+        return Task {
+            await Preferences.testingPause("testingCloseDelay")
             guard await settle() else {
                 closesUnderway -= 1  // the window stays, with what was typed
-                return
+                return false
             }
             watcher = nil
             panel.orderOut(nil)
             onClosed(self)
+            return true
         }
     }
 
@@ -250,11 +254,14 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             await flush()
             return
         }
-        guard !reloaded.isLocked else { return close() }  // encrypted elsewhere: only the sheet opens it (ADR-0018)
+        guard !reloaded.isLocked else {  // encrypted elsewhere: only the sheet opens it (ADR-0018)
+            close()
+            return
+        }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
-        await store.acceptDiskVersion(of: reloaded.id)
+        await store.acceptDiskVersion(of: reloaded)
     }
 
     // MARK: Window

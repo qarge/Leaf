@@ -183,6 +183,7 @@ extension SheetController {
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
+            await Preferences.testingPause("testingOpenDelay")
             await switchTo(next, in: store, selection: selection(next.body))
         } catch {
             reportOpenError(error, url: url)
@@ -196,16 +197,32 @@ extension SheetController {
         let path = url.resolvingSymlinksInPath().path
         notesOpening.append(path)
         return { [weak self] in
-            if let index = self?.notesOpening.firstIndex(of: path) { self?.notesOpening.remove(at: index) }
+            guard let self else { return }
+            if let index = notesOpening.firstIndex(of: path) { notesOpening.remove(at: index) }
+            let waiters = openingWaiters
+            openingWaiters = []
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+
+    /// Returns once `url` is no longer opening into the sheet or a window (`holdOpening`).
+    func waitWhileOpening(_ url: URL) async {
+        let path = url.resolvingSymlinksInPath().path
+        while notesOpening.contains(path) {
+            await withCheckedContinuation { openingWaiters.append($0) }
         }
     }
 
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
-    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
-    /// when another notes folder opened meanwhile.
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
+    /// another notes folder opened meanwhile, or when the note opened in its own window meanwhile (brought forward there).
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         guard await settleEdits(), self.store === store else { return false }
+        if let sticky = sticky(showing: next.url) {  // a note is open in one place only
+            sticky.show()
+            return false
+        }
         let previous = note
         display(next, selection: selection)
         present(.editor)
@@ -333,13 +350,13 @@ extension SheetController {
         }
         if reloaded.isLocked {  // sealed, here or on another Mac: its lock shows, never the block
             display(reloaded)
-            await store.acceptDiskVersion(of: reloaded.id)
+            await store.acceptDiskVersion(of: reloaded)
             return
         }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         self.note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
-        await store.acceptDiskVersion(of: reloaded.id)
+        await store.acceptDiskVersion(of: reloaded)
     }
 
     // MARK: New notes

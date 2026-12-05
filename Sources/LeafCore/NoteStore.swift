@@ -104,8 +104,9 @@ public actor NoteStore {
     private var bases: [UUID: SHA256.Digest?] = [:]
     /// The text of that same version, the common ancestor for a three-way merge.
     private var baseTexts: [UUID: String] = [:]
-    /// A version read by `reloadIfChanged`, which becomes the base once the editor shows it (`acceptDiskVersion`).
-    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String, sealed: Bool)] = [:]
+    /// The version `reloadIfChanged` read last, which becomes the base once the editor shows it (`acceptDiskVersion`),
+    /// and the text of the note it answered with (not the note: it would keep the key).
+    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, shown: NoteText)] = [:]
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
@@ -575,7 +576,7 @@ public actor NoteStore {
         var text = disk
         text["id"] = note.id.uuidString
         if text["created"] == nil { text["created"] = note.text["created"] }
-        pendingDisk[note.id] = (digest, disk.text, sealed)
+        pendingDisk[note.id] = (digest, disk.text, sealed, text)
         return Note(id: note.id, url: note.url, text: text, lock: lock)
     }
 
@@ -881,9 +882,12 @@ public actor NoteStore {
         baseTexts[note.id] = note.text.text
     }
 
-    /// Makes the version `reloadIfChanged` read the new base, once the editor shows it.
-    public func acceptDiskVersion(of id: UUID) {
-        guard let disk = pendingDisk.removeValue(forKey: id) else { return }
+    /// Makes the version `reloadIfChanged` answered with as `reloaded` the new base, once the editor shows it. A version
+    /// read since by another reader is not the one in view: it stays a change made outside, merged at the next save.
+    public func acceptDiskVersion(of reloaded: Note) {
+        let id = reloaded.id
+        guard let disk = pendingDisk[id], disk.shown == reloaded.text else { return }
+        pendingDisk[id] = nil
         bases[id] = disk.digest
         baseTexts[id] = disk.text
         if disk.sealed { encrypted.insert(id) } else { encrypted.remove(id) }

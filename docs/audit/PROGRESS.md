@@ -257,7 +257,9 @@
   - [ ] 3. `switchTo`'s window check compares paths only: a window that renamed its file; New Note reusing the name
     of a window's file deleted outside, and `captureNewNote` dropping the text.
   - [ ] 4. `moveToSheet` holds the path from before the window's rename.
-  - [ ] 5. Unmatched backtick runs scan to the line's end once each (backlog 5, `InlineParser`).
+  - [x] 5. Unmatched backtick runs scan to the line's end once each (backlog 5, `InlineParser`). The runs are read
+    once per line, by length (`BacktickRuns`); `backtickRunsOfEveryLength` failed first (65 times for a line 16 times
+    as long), now 11 times in debug, 0.13 ms in release.
   - [ ] 6. A link's scheme read by `LinkScheme.of` alone (backlog 5, Editor).
   - [ ] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory.
   - [ ] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor).

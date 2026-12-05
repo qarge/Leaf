@@ -80,6 +80,30 @@ import Testing
         #expect(long < .milliseconds(40) || long / short < 8, "\(unit): \(long), \(long / short) times 8,000")
     }
 
+    /// Backtick runs of every length, `` ` `` then ``` `` ``` and so on, none of them closed: each searched the rest of
+    /// the line for its closing run, about n·√n in all. Linear, a line 16 times as long takes about 16 times as long.
+    @Test func backtickRunsOfEveryLength() {
+        func line(_ length: Int) -> [UInt16] {
+            var text = ""
+            var run = 1
+            while text.utf16.count + run + 1 <= length {
+                text += String(repeating: "`", count: run) + "a"
+                run += 1
+            }
+            return Array(text.utf16)
+        }
+        func fastest(_ length: Int) -> Duration {
+            let units = line(length)
+            return (0..<3).map { _ in
+                ContinuousClock().measure { _ = InlineParser.parse(units, range: 0..<units.count) }
+            }.min()!
+        }
+        let short = fastest(4_000)
+        let long = fastest(64_000)
+        print("MarkdownEngine, 64,000 of backtick runs of every length: \(long), \(long / short) times 4,000")
+        #expect(long < .milliseconds(20) || long / short < 32, "\(long), \(long / short) times 4,000")
+    }
+
     @Test func urlEndingInManyParentheses() {
         assertLinear("http://a + ))))") { "http://a" + String(repeating: ")", count: $0) }
     }

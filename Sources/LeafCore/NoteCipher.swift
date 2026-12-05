@@ -24,11 +24,15 @@ public struct EnclaveRecipient: Sendable {
     let publicKey: P256.KeyAgreement.PublicKey
     let keyBlob: Data
 
+    /// Refuses a key the block's reader would skip (`NoteCipherError.unusableEnclaveKey`), so no note is sealed for it.
     /// - Parameters:
-    ///   - macID: The 16 bytes Leaf keeps once per Mac, so a lock can tell without a touch whether this Mac opens it.
+    ///   - macID: 16 bytes naming this Mac, so a lock can tell without a touch whether this Mac opens it.
     ///   - publicKey: The enclave key's public half.
-    ///   - keyBlob: The enclave key's `dataRepresentation`, which only this Mac's enclave can use.
-    public init(macID: Data, publicKey: P256.KeyAgreement.PublicKey, keyBlob: Data) {
+    ///   - keyBlob: The enclave key's `dataRepresentation`, which only this Mac's enclave can use; 1…1,024 bytes.
+    public init(macID: Data, publicKey: P256.KeyAgreement.PublicKey, keyBlob: Data) throws {
+        guard macID.count == 16, NoteCipher.keyBlobLimit.contains(keyBlob.count) else {
+            throw NoteCipherError.unusableEnclaveKey
+        }
         self.macID = macID
         self.publicKey = publicKey
         self.keyBlob = keyBlob
@@ -53,6 +57,9 @@ public enum NoteCipherError: Error, Equatable {
     case notSealed
     /// A wrong password, another note's key, another Mac's enclave, a block that was changed, or one of a newer Leaf.
     case cannotOpen
+    /// An enclave key the block's reader would skip (a blob over 1,024 bytes, an identifier not of 16 bytes): a note
+    /// sealed for it alone could never open.
+    case unusableEnclaveKey
 }
 
 /// Seals a note's body into one armored block and opens it again. Version 2 (ADR-0019): a random note key seals the
@@ -170,7 +177,7 @@ public enum NoteCipher {
             guard let publicKey = try? P256.KeyAgreement.PublicKey(rawRepresentation: opening.publicKey) else {
                 throw NoteCipherError.cannotOpen
             }
-            enclave = EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob)
+            enclave = try EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob)
         }
         return newLock(password: password, enclave: enclave, rounds: rounds)
     }

@@ -41,7 +41,7 @@ enum NoteEnclave {
                 nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)
         else { throw CocoaError(.featureUnsupported) }
         let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
-        return EnclaveRecipient(macID: macID, publicKey: key.publicKey, keyBlob: key.dataRepresentation)
+        return try EnclaveRecipient(macID: macID, publicKey: key.publicKey, keyBlob: key.dataRepresentation)
     }
 
     /// Whether this Mac's enclave should open `opening`: one made here, or any when this Mac's identifier cannot be

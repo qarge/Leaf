@@ -308,7 +308,7 @@ import Testing
 
     @Test func aNoteSealedForTheEnclaveKeepsItsOpeningsOnEverySave() async throws {
         let mac = P256.KeyAgreement.PrivateKey()
-        let recipient = EnclaveRecipient(
+        let recipient = try EnclaveRecipient(
             macID: Data(repeating: 1, count: 16), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.body = "# Diary\nfirst"

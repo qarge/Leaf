@@ -263,7 +263,9 @@
   - [x] 6. A link's scheme read by `LinkScheme.of` alone (backlog 5, Editor). `pictureURL` and `insertLink`; tests
     first (`aPictureSourceNamesAFileOnlyWithoutASchemeOrThroughFile`, a case in `links`). A `file:` picture needs a
     full path; `data:` and `https:host` are no longer looked for in the notes folder.
-  - [ ] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory.
+  - [x] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory. Both drop the note's
+    `pendingDisk` entry; the base stays, so the next `reloadIfChanged` reads the file again. Test first
+    (`aNoteLockedAgainKeepsNoPlainTextOfAVersionReadMeanwhile`, both paths, reads the store's memory with `dump`).
   - [ ] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor).
   - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
   - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).

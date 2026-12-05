@@ -141,6 +141,29 @@ import Testing
         #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\nsecret")
     }
 
+    /// A version read from disk while the note is unlocked holds its plain text until the editor shows it: the lock, or
+    /// an unlock taken back, leaves none of it in the store's memory.
+    @Test(arguments: [true, false])
+    func aNoteLockedAgainKeepsNoPlainTextOfAVersionReadMeanwhile(takingTheUnlockBack: Bool) async throws {
+        let note = try await encryptedNote("# Diary\nfirst")
+        let unlocked = try await store.unlock(try await store.open(note.url), with: lock)
+        // Another Mac adds a line; the sheet reads it, and locks before it shows it.
+        let elsewhere = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        var there = try await elsewhere.unlock(try await elsewhere.open(note.url), with: lock)
+        there.body = "# Diary\nfirst\nadded elsewhere"
+        _ = try await elsewhere.save(there)
+        #expect(try await store.reloadIfChanged(unlocked)?.body == "# Diary\nfirst\nadded elsewhere")
+        if takingTheUnlockBack {
+            await store.forgetUnlock(of: try unlocked.locked())
+        } else {
+            _ = try await store.lock(unlocked)
+        }
+        var memory = ""
+        dump(store, to: &memory)
+        #expect(memory.contains("Diary.md"), "the dump reaches the store's state")
+        #expect(!memory.contains("added elsewhere"))
+    }
+
     @Test func anUnlockTakenBackLeavesAPlainVersionFromDiskAlone() async throws {
         let note = try await encryptedNote("# Diary\none\ntwo\nthree")
         let locked = try await store.open(note.url)

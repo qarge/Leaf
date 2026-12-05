@@ -652,8 +652,10 @@ public actor NoteStore {
 
     /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran), or the unlock
     /// of a note the sheet has locked again (`Note.locked()`): the plain text leaves the store, and the base is again
-    /// the sealed text `locked` holds, as before `unlock`.
+    /// the sealed text `locked` holds, as before `unlock`. A version read from disk and not shown goes too: its plain
+    /// text is in it, and the base it would replace stays, so the next `reloadIfChanged` reads the file again.
     public func forgetUnlock(of locked: Note) {
+        pendingDisk[locked.id] = nil
         // A save since the unlock (a pin of the locked note) left a sealed base already, and a plain version read from
         // disk meanwhile (the encryption taken away elsewhere) is the base it should be.
         guard let text = baseTexts[locked.id], NoteCipher.isSealed(locked.body), encrypted.contains(locked.id) else {
@@ -671,6 +673,7 @@ public actor NoteStore {
         guard note.lock != nil else { return note }
         let locked = try note.locked()
         baseTexts[note.id] = locked.text.text
+        pendingDisk[note.id] = nil  // a version read from disk and not shown, as in `forgetUnlock`
         return locked
     }
 

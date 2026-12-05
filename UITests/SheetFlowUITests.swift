@@ -898,6 +898,27 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Every Welcome page fits the sheet: Skip and Next stay where the first page has them. The fifth page was taller
+    /// than the sheet and pushed them past its edges.
+    @MainActor
+    func testWelcomePagesFitTheSheet() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let skip = app.buttons["welcomeSkip"]
+        let next = app.buttons["welcomeNext"]
+        let first = (skip: skip.frame, next: next.frame)
+        var moved: [String] = []
+        for page in 2...5 {  // the last page has neither
+            next.click()
+            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
+            if skip.frame != first.skip || next.frame != first.next {
+                moved.append("page \(page): Skip \(skip.frame), Next \(next.frame)")
+            }
+        }
+        XCTAssertEqual(moved, [], "on the first page: Skip \(first.skip), Next \(first.next)")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

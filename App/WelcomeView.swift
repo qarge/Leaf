@@ -48,11 +48,17 @@ struct WelcomeView: View {
                 .padding(.horizontal, 12)
 
                 Spacer(minLength: 0)
-                page
-                    .id(step)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
-                    .frame(maxWidth: 440)
-                    .padding(.horizontal, 24)
+                // A page taller than the sheet pushed the toolbar and the footer past its edges (DS-3.17): one that
+                // does not fit leaves its art out, and one that still does not fit scrolls.
+                ViewThatFits(in: .vertical) {
+                    page(showsArt: true)
+                    page(showsArt: false)
+                    ScrollView { page(showsArt: false) }.scrollBounceBehavior(.basedOnSize)
+                }
+                .id(step)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 24)
                 Spacer(minLength: 0)
 
                 footer
@@ -82,10 +88,11 @@ struct WelcomeView: View {
     // MARK: Pages
 
     @ViewBuilder
-    private var page: some View {
+    private func page(showsArt: Bool) -> some View {
         switch step {
         case .hello:
             heading(
+                showsArt: showsArt,
                 "Welcome to Leaf",
                 "A sheet of paper that floats over everything. Write in Markdown; Leaf saves every keystroke."
             ) {
@@ -99,6 +106,7 @@ struct WelcomeView: View {
             }
         case .summon:
             heading(
+                showsArt: showsArt,
                 "Always one keystroke away",
                 "Press it in any app, even a full-screen one. Press it again, or Esc, and the sheet steps aside."
             ) {
@@ -110,7 +118,10 @@ struct WelcomeView: View {
                 }
             }
         case .shortcuts:
-            heading("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.") {
+            heading(
+                showsArt: showsArt, "Shortcuts that work everywhere",
+                "Keep them, or record your own. They also live in Settings."
+            ) {
                 IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: Look.TileSize.hero)
             } content: {
                 glassCard {
@@ -120,7 +131,10 @@ struct WelcomeView: View {
                 }
             }
         case .look:
-            heading("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
+            heading(
+                showsArt: showsArt, "Make it yours",
+                "Light or dark, see-through or solid, and the face you like to write in."
+            ) {
                 IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
                 glassCard {
@@ -155,7 +169,9 @@ struct WelcomeView: View {
                 }
             }
         case .inside:
-            heading("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
+            heading(
+                showsArt: showsArt, "Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time."
+            ) {
                 IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
                 glassCard {
@@ -171,6 +187,7 @@ struct WelcomeView: View {
             }
         case .ready:
             heading(
+                showsArt: showsArt,
                 "You're all set",
                 "Your notes are plain Markdown files in \((notesFolderPath as NSString).abbreviatingWithTildeInPath)."
             ) {
@@ -237,11 +254,11 @@ struct WelcomeView: View {
     }
 
     private func heading(
-        _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> some View,
+        showsArt: Bool, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> some View,
         @ViewBuilder content: () -> some View = { EmptyView() }
     ) -> some View {
         VStack(spacing: 16) {
-            art()
+            if showsArt { art() }
             VStack(spacing: 8) {
                 Text(title).font(.leafLargeTitle)
                 Text(subtitle)

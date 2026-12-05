@@ -359,6 +359,8 @@
       - [x] The step mark stays in the middle (it moved with the buttons beside it) and VoiceOver reads it; Back's
         name shows: `SoftTextButton`'s text took the hierarchical `.primary`, Welcome's white
         (`testWelcomeFooterKeepsItsPlace`, seen failing).
+      - [x] Every page fits the sheet: the fifth was taller and pushed Skip and the footer past its edges. A page
+        that does not fit leaves its art out, then scrolls (`testWelcomePagesFitTheSheet`, seen failing on it).
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

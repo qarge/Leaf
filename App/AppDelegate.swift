@@ -514,7 +514,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             alert.addButton(withTitle: String(localized: "Cancel"))
             // Not run here: a modal alert inside a task holds the main queue, and every save with it, until answered.
-            sheet.presentAlert(alert) { sender.reply(toApplicationShouldTerminate: $0 == .alertFirstButtonReturn) }
+            sheet.presentAlert(alert, onSheet: false) {
+                sender.reply(toApplicationShouldTerminate: $0 == .alertFirstButtonReturn)
+            }
         }
         return .terminateLater
     }

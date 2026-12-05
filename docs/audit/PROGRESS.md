@@ -296,7 +296,10 @@
   `open` gave it a new id when read through the other one (`isSameFile`,
   `aNoteOpenedThroughTheOtherSpellingOfALinkedFolderKeepsItsID`), and the gallery took the sheet's note for another,
   writing a pin beside the editor that its next save undid (paths compared through links,
-  `testAPinOfTheSheetsNoteStaysInALinkedNotesFolder`). Deferred minors: in a linked folder, the gallery does not
+  `testAPinOfTheSheetsNoteStaysInALinkedNotesFolder`). With the sheet up, the quit question was attached to it, and
+  an outside click hid it with the sheet while Leaf waited: it now always comes on its own (`presentAlert(onSheet:
+  false)`); no test, since a UI test cannot ask Leaf to quit with the sheet up without ⌘Q or AppleScript, and the
+  path it now takes is `testTheQuitQuestionLetsSavesGoOn`'s. Deferred minors: in a linked folder, the gallery does not
   select a note it moved (`GalleryModel.update` compares with `==`) and `lastNote`'s prefix test falls back to its
   search by id; Sticky Note still opens the old name when the first line is typed on while it runs, and a key typed
   during its first save makes it do nothing.

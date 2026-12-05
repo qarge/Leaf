@@ -161,9 +161,10 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     }
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away. Wait for
-    /// the answer, whether it closed, before the note opens elsewhere or moves.
+    /// the answer, whether it closed, before the note opens elsewhere or moves. `handingOver` is called with the note's
+    /// place, which a rename as it saves may have changed, right before the window lets go of it.
     @discardableResult
-    func close() -> Task<Bool, Never> {
+    func close(handingOver: ((URL) -> Void)? = nil) -> Task<Bool, Never> {
         closesUnderway += 1  // at once: the sheet may open the note before this window has finished saving
         return Task {
             await Preferences.testingPause("testingCloseDelay")
@@ -173,6 +174,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
             }
             watcher = nil
             panel.orderOut(nil)
+            handingOver?(note.url)
             onClosed(self)
             return true
         }

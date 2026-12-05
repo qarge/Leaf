@@ -42,7 +42,7 @@ extension SheetController {
         lockModel.hasPassword = NoteCipher.hasPassword(body)
         lockModel.canUseTouchID =
             enclaves.isEmpty ? version == 1 && NotesPassword.isKept : enclaves.contains(where: NoteEnclave.canOpen)
-        lockModel.opensElsewhere = !enclaves.isEmpty && !lockModel.canUseTouchID
+        lockModel.opensElsewhere = !enclaves.isEmpty && !lockModel.canUseTouchID && !lockModel.hasPassword
         lockModel.showsPasswordField = lockModel.hasPassword && !lockModel.canUseTouchID
         lockModel.usesTouchID = NoteEnclave.usesTouchID
     }

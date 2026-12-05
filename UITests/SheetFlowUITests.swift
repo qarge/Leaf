@@ -1465,6 +1465,45 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A note sealed for a password and for Touch ID on another Mac opens here with its password, and the lock does not
+    /// say it opens only on that Mac. (A testing run takes every Touch ID opening as another Mac's.)
+    @MainActor
+    func testANoteForBothWaysFromAnotherMacOpensWithItsPassword() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let sealed = [  // "Both\nsecret words", for the password pw1 and another Mac's enclave key
+            "-----BEGIN LEAF ENCRYPTED NOTE-----",
+            "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
+            "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
+            "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
+            "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
+            "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
+            "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
+            "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
+            "gv1vFT4=",
+            "-----END LEAF ENCRYPTED NOTE-----",
+        ]
+        try (sealed.joined(separator: "\n") + "\n").write(
+            to: notes.appending(path: "Both.md"), atomically: true, encoding: .utf8)
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the lock asks for the password")
+        let elsewhere = NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "only on the Mac", "only on the Mac")
+        XCTAssertFalse(app.staticTexts.matching(elsewhere).firstMatch.exists, "it opens here too")
+        field.click()
+        field.typeText("pw1\r")
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
+        XCTAssertEqual(editor.value as? String, "Both\nsecret words")
+        app.terminate()
+    }
+
     /// An unlock still running as the sheet hides leaves the note locked: it locks as the sheet hides, and a password
     /// tried meanwhile must not open it behind the hidden sheet (ADR-0018).
     @MainActor

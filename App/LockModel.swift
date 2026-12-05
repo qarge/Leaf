@@ -43,7 +43,7 @@ final class LockModel {
     var usesTouchID = true
     /// A password opens the note.
     var hasPassword = false
-    /// The note has a Touch ID opening this Mac cannot use.
+    /// The note opens only through Touch ID, and only on another Mac.
     var opensElsewhere = false
     /// The note's block is of a version this Leaf cannot open.
     var isFromNewerLeaf = false

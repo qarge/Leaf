@@ -1266,6 +1266,38 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// With the notes folder chosen through a link, a pin made in the gallery on the sheet's own note stays. The gallery
+    /// took the note's listed path (the real one) for another note's than the sheet's (through the link), and wrote the
+    /// pin beside the editor, whose next save could go over it.
+    @MainActor
+    func testAPinOfTheSheetsNoteStaysInALinkedNotesFolder() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let link = folder.appending(path: "Notes link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: notes)
+        let app = launchLeaf(notesFolder: link)
+        let editor = showSheet(in: app)
+        editor.typeText("Pinned\none")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Pinned\none") }, "saved: \(noteNames())")
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.rightClick()
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        XCTAssertTrue(waitUntil { self.notesText().contains("pinned: true") }, "pinned: \(notesText())")
+        tile.click()
+
+        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Pinned\none" }, "the sheet shows it")
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\ntwo")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("one\ntwo") }, "saved: \(notesText())")
+        XCTAssertTrue(self.notesText().contains("pinned: true"), "the pin stays: \(notesText())")
+        XCTAssertEqual(noteNames().count, 1, "no conflict copy: \(noteNames())")
+        app.terminate()
+    }
+
     /// A note is read for one editor at a time. Sticky Note chosen while the note still opened into the sheet read it
     /// a second time, after the sheet showed it: an edit made elsewhere in between became the base under the sheet's
     /// older text, and the sheet's next save went over it.
@@ -1694,11 +1726,14 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     /// - Parameter resettingSettings: starts from the default settings, so a choice left by a manual check or an
     ///   earlier test (what the main shortcut opens, hiding on outside clicks…) cannot change this test.
-    private func launchLeaf(resettingSettings: Bool = true, arguments: [String] = []) -> XCUIApplication {
+    /// - Parameter notesFolder: the notes folder as chosen; `notes` in the test's folder by default.
+    private func launchLeaf(resettingSettings: Bool = true, notesFolder: URL? = nil, arguments: [String] = [])
+        -> XCUIApplication
+    {
         let app = XCUIApplication()
         app.launchArguments =
             [
-                "-notesFolderPath", folder.appending(path: "notes").path,
+                "-notesFolderPath", (notesFolder ?? folder.appending(path: "notes")).path,
                 "-recoveryFolderPath", folder.appending(path: "recovery").path,
                 "-ApplePersistenceIgnoreState", "YES",
                 "-welcomeShown", "YES",  // the first-launch tour is checked by hand

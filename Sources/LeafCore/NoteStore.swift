@@ -197,7 +197,7 @@ public actor NoteStore {
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(url) }
         var text = NoteText(parsing: string)
         var id = text["id"].flatMap(UUID.init(uuidString:))
-        if let existing = id, let other = urls[existing], other.standardizedFileURL != url.standardizedFileURL,
+        if let existing = id, let other = urls[existing], !Self.isSameFile(other, url),  // through a link too
             FileManager.default.fileExists(atPath: other.path)
         {
             id = nil

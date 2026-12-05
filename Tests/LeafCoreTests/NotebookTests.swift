@@ -50,6 +50,21 @@ import Testing
         #expect(titles == ["Here", "There"])
     }
 
+    /// Through a linked notes folder a note has two spellings: the link's, which new notes and renames take from the
+    /// store's folder, and the real one, which listings give. Opened by the other, it is the same note, not a
+    /// duplicate given a new id (which the next save would write into it).
+    @Test func aNoteOpenedThroughTheOtherSpellingOfALinkedFolderKeepsItsID() async throws {
+        let link = folder.url.appending(path: "Link to notes")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        let linked = NoteStore(folder: link, recoveryFolder: folder.recovery)
+        var note = try await linked.createNote(untitledPrefix: "Untitled")
+        note.body = "# Here"
+        note = try await linked.save(note)
+        let listed = try #require(await linked.allSummaries().first?.url)
+        #expect(listed.path != note.url.path, "the two spellings")
+        #expect(try await linked.open(listed).id == note.id)
+    }
+
     @Test func aNotebookOfAnotherNotesFolderIsNotThisStores() async throws {
         let work = try await store.createNotebook(named: "Work")
         let projects = work.appending(path: "Projects", directoryHint: .isDirectory)

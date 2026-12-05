@@ -291,7 +291,15 @@
     with `characterIndexForInsertion(at:)` first, which lays the viewport out, so the clicks were right. Ruling: no
     layout pass of their own (0.26 ms each in debug, up to five per pointer move); the dependency is in their docs
     and the editor rule, guarded by `aResizeStartsOnlyWhereThePictureIsAfterAnEditAboveIt` (passed from the start).
-  - Items 5-9 are not yet reviewed (one fresh review for the group).
+  - Items 5-14 reviewed in a fresh subagent (2026-12-05): seven commits clean, three Important findings. Fixed, each
+  test seen failing: with a notes folder chosen through a link (reachable since item 10) a note has two spellings, so
+  `open` gave it a new id when read through the other one (`isSameFile`,
+  `aNoteOpenedThroughTheOtherSpellingOfALinkedFolderKeepsItsID`), and the gallery took the sheet's note for another,
+  writing a pin beside the editor that its next save undid (paths compared through links,
+  `testAPinOfTheSheetsNoteStaysInALinkedNotesFolder`). Deferred minors: in a linked folder, the gallery does not
+  select a note it moved (`GalleryModel.update` compares with `==`) and `lastNote`'s prefix test falls back to its
+  search by id; Sticky Note still opens the old name when the first line is typed on while it runs, and a key typed
+  during its first save makes it do nothing.
   - [x] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore). `NoteStore.items(in:)`
     lists through the resolved path, for `notebooks()` and `noteFiles(in:)`; tests first
     (`aNotesFolderThatIsALinkListsItsNotes`). Found on the way: a backup of such a folder always failed as unreadable

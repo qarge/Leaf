@@ -30,7 +30,8 @@ extension SheetController {
         do {
             if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
-            } else if let inView = note, url.standardizedFileURL == inView.url.standardizedFileURL {
+            } else if let inView = note, url.resolvingSymlinksInPath().path == inView.url.resolvingSymlinksInPath().path
+            {
                 // In turn with the editor's saves and the lock: a save asked for meanwhile reads the changed note
                 // rather than writing the older keys over it, and the change writes what was typed.
                 try await autosaver.inTurn {
@@ -84,7 +85,7 @@ extension SheetController {
     @discardableResult
     func move(_ summary: NoteSummary, toNotebook notebook: URL?) async -> Bool {
         guard let store, await closeSticky(showing: summary.url) else { return false }
-        let isOpen = summary.url.standardizedFileURL == note?.url.standardizedFileURL
+        let isOpen = summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path
         if isOpen {
             await flush(renaming: true)
             guard !hasUnsavedChanges else { return false }

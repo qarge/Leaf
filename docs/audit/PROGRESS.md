@@ -247,6 +247,39 @@
   - Merged into `main` at the owner's word (1eac257) and into this branch (1457fc1; CLAUDE.md's new rule moved into
     "Storage and data rules"): 445 package tests, 42 of 42 UI tests, Debug build without warnings, lint, headers,
     translations; installed. Not pushed.
+- Known issues, third pass (2026-12-05, the owner's request "go through all remaining bugs and issues, fix them one by
+  one in the correct order, and verify each fix"). Scope as in the first two passes: section 0's bugs, the deferred
+  minors of the reviews, and the backlog's `[bug]` items; the style items of sections 1 to 5 stay for phase 6. Order:
+  data, then security, then bugs, then looks. Data items on a fix branch from `main`, the rest here. Ticked when
+  committed and checked; reviewed in fresh subagents by group.
+  - [ ] 1. A `store.open` that is not shown moves the base of the editor that shows the note (section 0).
+  - [ ] 2. A note without an `id` opened in the sheet and in its window at once (section 0).
+  - [ ] 3. `switchTo`'s window check compares paths only: a window that renamed its file; New Note reusing the name
+    of a window's file deleted outside, and `captureNewNote` dropping the text.
+  - [ ] 4. `moveToSheet` holds the path from before the window's rename.
+  - [ ] 5. Unmatched backtick runs scan to the line's end once each (backlog 5, `InlineParser`).
+  - [ ] 6. A link's scheme read by `LinkScheme.of` alone (backlog 5, Editor).
+  - [ ] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory.
+  - [ ] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor).
+  - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
+  - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).
+  - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).
+  - [ ] 12. After a failed save, Open as Sticky Note may skip the rename.
+  - [ ] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn.
+  - [ ] 14. The one-time Touch ID card is marked shown before the encryption succeeds.
+  - [ ] 15. A damaged version 2 block shows a lock with no word why.
+  - [ ] 16. The reader takes only the first enclave opening.
+  - [ ] 17. A Both note on another Mac says it opens only on the first.
+  - [ ] 18. The enclave key is made on the main thread.
+  - [ ] 19. No fixed version 1 block from ADR-0018's code in the tests.
+  - [ ] 20. Settings on a Mac without a sensor still say "Touch ID notes".
+  - [ ] 21. The four "Choose…" buttons in Settings are named for what a press does (backlog 3.3).
+  - [ ] 22. Welcome: focus asked on the next pass (backlog 3).
+  - [ ] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3).
+  - [ ] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3).
+  - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
+  - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
+    (no signal tells it from an app still launching); looked at again last.
 
 ## Audit of 2026-10-01
 

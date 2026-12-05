@@ -981,7 +981,8 @@ final class SheetFlowUITests: XCTestCase {
         pin.click()
 
         XCTAssertTrue(
-            waitUntil { editor.exists && (editor.value as? String)?.hasPrefix("First") == true }, "the note shows")
+            waitUntil { editor.exists && (editor.value as? String) == "First\none (outside)" },
+            "the note shows, with the edit made elsewhere merged in by the pin")
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\ntwo")
         XCTAssertTrue(

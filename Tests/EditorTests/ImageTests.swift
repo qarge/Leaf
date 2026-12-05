@@ -187,6 +187,29 @@ import Testing
         #expect(editor.text == "![](pic.png)")
     }
 
+    /// A click reads where things are now: lines typed above a picture move it before the view draws again, and the
+    /// corner where it was no longer starts a resize. TextKit reports the old place until the viewport is laid out;
+    /// the hit tests rely on `characterIndexForInsertion(at:)`, which they call first, to lay it out.
+    @Test func aResizeStartsOnlyWhereThePictureIsAfterAnEditAboveIt() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("text\n![](pic.png)", selection: NSRange(location: 0, length: 0))
+        _ = editor.image(for: "pic.png", width: 300)
+        for _ in 0..<100 where editor.pictureFrames(inLineAt: 1) == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            editor.textView.layoutSubtreeIfNeeded()
+        }
+        let before = try #require(editor.pictureFrames(inLineAt: 1)?.picture)
+        editor.textView.insertText("a\nb\nc\nd\ne\nf\n", replacementRange: NSRange(location: 0, length: 0))
+        #expect(!editor.beginPictureResize(at: NSPoint(x: before.maxX - 2, y: before.maxY - 2)), "it moved down")
+        let after = try #require(editor.pictureFrames(inLineAt: 7)?.picture)
+        #expect(after.minY > before.maxY - 1)
+        #expect(editor.beginPictureResize(at: NSPoint(x: after.maxX - 2, y: after.maxY - 2)))
+    }
+
     /// Audit CP-7: a picture that cannot be read is not read again on every layout pass.
     @Test func aMissingPictureIsNotReadAgainAndAgain() async throws {
         let folder = try Self.pngFolder()

@@ -1039,7 +1039,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     private var resizeStart: (point: NSPoint, size: CGSize, line: Int)?
 
     /// Where the picture of a line is drawn in the text view, and how far it shows: a picture wider than the text is
-    /// cut at its edge.
+    /// cut at its edge. As laid out: right after an edit above it, until the viewport is laid out again, this is where
+    /// it was. The hit tests find the line with `characterIndexForInsertion(at:)` first, which lays the viewport out;
+    /// laying it out here as well (`containerRect(of:)`) would cost a pass on every pointer move.
     func pictureFrames(inLineAt index: Int) -> (picture: CGRect, visible: CGRect)? {
         let line = document.line(at: index)
         guard picture(inLineAt: index) != nil,
@@ -1470,6 +1472,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
     }
 
+    /// Reads the fence's frame as laid out: `handleClick` found the line with `characterIndexForInsertion(at:)`, which
+    /// lays the viewport out (see `pictureFrames`).
     private func copyButtonContains(_ point: NSPoint, fenceLine line: MarkdownDocument.Line) -> Bool {
         let location = textRange(NSRange(location: line.range.location, length: 0)).location
         guard let fragment = layoutManager.textLayoutFragment(for: location),

@@ -252,11 +252,25 @@
   minors of the reviews, and the backlog's `[bug]` items; the style items of sections 1 to 5 stay for phase 6. Order:
   data, then security, then bugs, then looks. Data items on a fix branch from `main`, the rest here. Ticked when
   committed and checked; reviewed in fresh subagents by group.
-  - [ ] 1. A `store.open` that is not shown moves the base of the editor that shows the note (section 0).
-  - [ ] 2. A note without an `id` opened in the sheet and in its window at once (section 0).
-  - [ ] 3. `switchTo`'s window check compares paths only: a window that renamed its file; New Note reusing the name
+  - [x] 1. A `store.open` that is not shown moves the base of the editor that shows the note (section 0).
+  - [x] 2. A note without an `id` opened in the sheet and in its window at once (section 0).
+  - [x] 3. `switchTo`'s window check compares paths only: a window that renamed its file; New Note reusing the name
     of a window's file deleted outside, and `captureNewNote` dropping the text.
-  - [ ] 4. `moveToSheet` holds the path from before the window's rename.
+  - [x] 4. `moveToSheet` holds the path from before the window's rename.
+    Items 1-4 on `fix/one-place-2026-12-05` (cceead1, 655d2bf, 5471f9e): every reader waits while the note is held,
+    finds it where it shows, then holds it. UI tests first for 1 and 2 (`checkOneReaderAtATime`, with and without an
+    id). Rulings: no test for 3 (New Note in the same minute as a window's file deleted outside: a test on the clock)
+    or 4 (the gap cannot be reached from a UI test). Reviewed in a fresh subagent: nothing Critical or Important, no
+    deadlock, one hold released on every path. Re-graded by effect, three of its minors could drop an edit and were
+    fixed test first (99c1391): Open in the Sheet pressed twice (`testOpenInTheSheetPressedTwiceKeepsWhatIsTyped`, it
+    lost what was typed), a pin from the gallery as the note opens (`testAPinMadeAsTheNoteOpensStays`, the pin was
+    lost; `-testingChangeDelay`), and Sticky Note chosen twice while the note opens (no test: the two reads land
+    milliseconds apart; it stops when the note is held). The gallery's archive holds the note too. Deferred minors:
+    `openInWindow(summary)` does not check `self.store === store` after its wait (Stickies :45); `openHeld` does not
+    wait (a folder switch plus a link); `settleNotes` waits only for windows (a notebook deleted while one of its
+    notes opens into the sheet); `checkOneReaderAtATime` passes either way if the Sticky Note click misses, and the
+    no-id "one place" check runs only on the window branch. Checks: 41 of 41 UI tests, package tests, lint, headers,
+    translations. Merged into `main` at the owner's word (e5a5d19) and into this branch (3431c33).
   - [x] 5. Unmatched backtick runs scan to the line's end once each (backlog 5, `InlineParser`). The runs are read
     once per line, by length (`BacktickRuns`); `backtickRunsOfEveryLength` failed first (65 times for a line 16 times
     as long), now 11 times in debug, 0.13 ms in release.
@@ -272,23 +286,12 @@
     and `aPictureSavedWhileItIsBeingReadIsReadAgain` (found on the way). Ruling: `images` stays filtered, not reset,
     against the backlog's wording; a reset made a note read again after an outside edit jump while its pictures came
     back. Rule in `.claude/rules/editor.md` reworded to match.
-  - Stopped here on 2026-12-05 (usage limit). Items 1-4 are on `fix/one-place-2026-12-05` (worktree
-    `../Leaf-fix-data`), not merged. Their review (fresh subagent) found nothing Critical or Important, no deadlock,
-    one hold released on every path; six minors. Re-graded by effect, three can drop an edit and are to be fixed test
-    first on that branch before the merge:
-    - `openCurrentNoteInWindow` (Stickies :30-37) awaits between its check and `holdOpening`: Sticky Note chosen twice
-      while the note opens reads it for two windows. Return when `notesOpening` already holds the path.
-    - `moveToSheet` run twice (double-click on Open in the Sheet before the window orders out) reads the note again
-      under the sheet's editor; keys typed during that read are lost. Return when the path is already held.
-    - `change`'s else branch (Gallery :61-63) and the gallery's `archive` (:261) read with `store.open` unheld; an
-      open of the same note meanwhile shows older frontmatter over a newer base. Hold the path in both.
-    Deferred minors: `openInWindow(summary)` does not check `self.store === store` after its wait (Stickies :45);
-    `openHeld` does not wait (folder switch plus a link); `settleNotes` waits only for windows (a notebook deleted while
-    one of its notes opens into the sheet); `checkOneReaderAtATime` passes either way if the Sticky Note click misses,
-    and the no-id "one place" check runs only on the window branch.
-    Then CLAUDE.md's "one reader" rule and the CHANGELOG on that branch, the full UI suite, the owner's word to merge.
-    Items 5-8 are committed here and not yet reviewed (one fresh review for the group). Next: item 9, not started.
-  - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).
+  - [x] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor). A probe
+    showed `pictureFrames` right after an edit reads the old place (y 32 for 184), but every hit test finds the line
+    with `characterIndexForInsertion(at:)` first, which lays the viewport out, so the clicks were right. Ruling: no
+    layout pass of their own (0.26 ms each in debug, up to five per pointer move); the dependency is in their docs
+    and the editor rule, guarded by `aResizeStartsOnlyWhereThePictureIsAfterAnEditAboveIt` (passed from the start).
+  - Items 5-9 are not yet reviewed (one fresh review for the group).
   - [ ] 10. A notes folder whose own path is a symlink lists nothing (backlog 5, LeafCore).
   - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).
   - [ ] 12. After a failed save, Open as Sticky Note may skip the rename.

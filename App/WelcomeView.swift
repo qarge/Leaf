@@ -93,6 +93,7 @@ struct WelcomeView: View {
                         .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
                     Image(systemName: "leaf.fill").font(.system(size: 42, weight: .semibold))
                 }
+                .accessibilityHidden(true)  // a picture (DS-3.26); VoiceOver read it as "Leaf"
             }
         case .summon:
             heading(

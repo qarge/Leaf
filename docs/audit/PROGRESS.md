@@ -348,7 +348,9 @@
     `testWelcomeTurnsAPageWithTheArrowKey` passed before the change too, at launch and after a hide and show:
     `present(.welcome)` hands the keyboard to Welcome's view itself. It stays as a guard; the tour no longer needs
     checking by hand for its keys (`launchLeaf` skips it unless a test passes `-welcomeShown`).
-  - [ ] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3).
+  - [x] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3). The first page's leaf was read as "Leaf"; the last
+    page's check was already hidden, and icon tiles hide themselves (`testWelcomeShowsVoiceOverNoPictures`, seen failing
+    on the first page only; the sheet is a dialog to XCUI, so `app.windows` finds nothing in it).
   - [ ] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3).
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass

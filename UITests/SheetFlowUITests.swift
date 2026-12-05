@@ -833,6 +833,26 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome's art is a picture, hidden from VoiceOver (DS-3.26). Pages are turned with Next, never with keys:
+    /// one holds a shortcut recorder.
+    @MainActor
+    func testWelcomeShowsVoiceOverNoPictures() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let next = app.buttons["welcomeNext"]
+        var shown: [String] = []
+        for page in 0..<6 {
+            let images = app.dialogs.images  // the sheet is a panel: a dialog to XCUI, not a window
+            if images.count > 0 { shown.append("page \(page): \(images.allElementsBoundByIndex.map(\.label))") }
+            guard next.exists else { break }
+            next.click()
+            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
+        }
+        XCTAssertTrue(app.buttons["startWritingButton"].exists, "the last page was reached")
+        XCTAssertEqual(shown, [], "pictures VoiceOver reads")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

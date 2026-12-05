@@ -397,6 +397,19 @@
     entry replaces the global one. Found with item 24. [bug] `ShortcutRules.issues` takes the others as a list of
     titles and keys now (`actionsWithOneTitleAllCount`; `testAShortcutRepeatingAnotherGlobalOneIsFlagged`, seen
     failing). The recorder refused nothing there either: it asks the same rules.
+  - Items 15-27, F1-F3 and the Welcome rework reviewed in two fresh subagents (2026-12-05): nothing Critical or
+    Important. Fixed: a doc comment `topBrightness` took from `hasInk` in the UI tests (abe3d18). Deferred minors:
+    `NoteEnclave.usesTouchID` reads `biometryType` without `canEvaluatePolicy`'s answer, so a sensor with no
+    finger enrolled is still named Touch ID while macOS asks for the password; the right password over a body
+    damaged in sync is told "Wrong password" (item 15 covers only blocks that do not parse); item 16's guards
+    (`isThisMacs` in `NoteEnclave.lock`, `canOpen` in the lock's offer) have no test, since testing runs use no
+    enclave; Change Password keeps the last Touch ID opening, not this Mac's (a newer Leaf's block); a
+    background-only handler that passes a link on (`AddressBookUrlForwarder` for `twitter:`) gets the hand-back
+    while the app it starts comes forward, the race of 9f5c6ce in a rare form; `testWelcomeTurnsAPageWithTheArrowKey`
+    is a guard, not proof of item 22.
+  - Checks at the end of the pass (2026-12-06): 461 package tests, lint, headers, translations (551 strings) and a
+    Debug build with no warnings. UI tests 62 of 62: 54 in the full run, then the last 8 again once the Mac's display,
+    which turned off at 23:58 during the run (black failure screenshots, `pmset -g log`), was on.
 
 ## Audit of 2026-10-01
 

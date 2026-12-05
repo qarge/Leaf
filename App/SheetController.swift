@@ -548,6 +548,9 @@ final class SheetController: NSObject {
                 closeOutline()
             }
             mode = newMode
+            // The tour's backdrop is its paper, as see-through as the paper (WelcomeView): over the paper, the
+            // transparency setting barely showed there.
+            paper.isHidden = newMode == .welcome
             switch newMode {
             case .editor: show(noteContent, withToolbar: true)
             case .gallery: show(galleryView)

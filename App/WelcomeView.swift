@@ -30,6 +30,7 @@ struct WelcomeView: View {
     var body: some View {
         ZStack {
             WelcomeBackdrop(hueShift: Double(step.rawValue) * 0.07)
+                .opacity(1 - min(max(transparency, 0), 1))  // in place of the paper, which hides under the tour
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
 

@@ -311,6 +311,16 @@ enum Preferences {
         #endif
     }
 
+    /// A testing run's pause in seconds, given as a launch argument (`-testingOpenDelay 6`), so a UI test can act while
+    /// something runs: a note opening, a window closing. Any other run goes on without suspending.
+    @MainActor
+    static func testingPause(_ name: String) async {
+        #if DEBUG
+            let seconds = isTestingRun ? UserDefaults.standard.double(forKey: name) : 0
+            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+        #endif
+    }
+
     /// Debug builds started by the UI tests with `-resetTestingSettings YES` begin from the default settings.
     static func resetTestingSettingsIfAsked() {
         #if DEBUG

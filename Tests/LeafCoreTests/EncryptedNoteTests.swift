@@ -149,7 +149,7 @@ import Testing
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
         let plain = try await other.removeEncryption(try await other.unlock(try await other.open(note.url), with: lock))
         var shown = try #require(try await store.reloadIfChanged(locked))
-        await store.acceptDiskVersion(of: note.id)
+        await store.acceptDiskVersion(of: shown)
         await store.forgetUnlock(of: locked)
 
         var theirs = plain

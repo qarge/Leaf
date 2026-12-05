@@ -36,6 +36,8 @@ final class SheetController: NSObject {
     let lockModel = LockModel()
     lazy var lockView = topAligned(NSHostingView(rootView: LockedNoteView(model: lockModel)))
     var encryptCard: NSView?
+    /// A password change is being made: the lock after hiding leaves the note to it, and it locks the note as it ends.
+    var isChangingPassword = false
     private var tableControls: TableControls?
     let gallery = GalleryModel()
     /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.

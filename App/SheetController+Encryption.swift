@@ -95,7 +95,8 @@ extension SheetController {
             // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
             // of them lands on the lock with the unlocked one.
             try await autosaver.inTurn {
-                guard !isSheetShown, !hasUnsavedChanges, self.store === store, let current = note, current.lock != nil
+                guard !isSheetShown, !isChangingPassword, !hasUnsavedChanges, self.store === store, let current = note,
+                    current.lock != nil
                 else { return }
                 // Shown at once, with no await since the checks: the sheet cannot have come back in between.
                 let locked = try current.locked()
@@ -110,9 +111,7 @@ extension SheetController {
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
     /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
     private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
-        if Preferences.testingUnlockDelay > 0 {
-            try? await Task.sleep(for: .seconds(Preferences.testingUnlockDelay))  // cancelled, it only ends sooner
-        }
+        await pauseForTesting()
         if let typed {
             // Whatever the failure, this password does not open the block: the lock says so, and nothing is written.
             guard let key = try? await Self.key(opening: locked.body, password: typed) else {
@@ -231,23 +230,35 @@ extension SheetController {
 
     /// Seals the unlocked note in view for a new password, with a new note key, so the old password opens only copies
     /// made before (ADR-0019); its Touch ID opening, if any, is sealed again without a touch. Typing waits meanwhile, as
-    /// in `encrypt`.
+    /// in `encrypt`. The sheet hiding meanwhile does not drop it: the note locks once it is written.
     func changePassword(to password: String, hint: String?) async {
         guard let store, let start = note, let old = start.lock, old.hasPassword, !lockModel.isWorking else { return }
         lockModel.isWorking = true
-        defer { lockModel.isWorking = false }
+        isChangingPassword = true
+        if await rewrite(start, from: old, to: password, hint: hint, in: store) { closeEncryptCard() }
+        isChangingPassword = false
+        lockModel.isWorking = false
+        if !isSheetShown { await lockNoteAfterHiding() }  // hidden meanwhile: it locks now
+    }
+
+    /// Writes the note for the new password; false when nothing was written.
+    private func rewrite(_ start: Note, from old: NoteLock, to password: String, hint: String?, in store: NoteStore)
+        async -> Bool
+    {
         let key: NoteLock
+        await pauseForTesting()
         do {
             key = try await Self.changedKey(of: old, to: password)
         } catch {
-            return reportError(String(localized: "Leaf could not change the password"), error)
+            reportError(String(localized: "Leaf could not change the password"), error)
+            return false
         }
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return }
+        guard await settleEdits(), self.store === store else { return false }
         do {
             // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
-            let changed = try await autosaver.inTurn {
+            return try await autosaver.inTurn {
                 guard var current = note, current.id == start.id, current.lock == old else { return false }
                 current.body = editor.text
                 let rewritten = try await store.changeLock(current, to: key, hint: hint)
@@ -256,12 +267,16 @@ extension SheetController {
                 if rewritten.body != current.body { await showMerged(rewritten, sent: current) }
                 return true
             }
-            guard changed else { return }
-            closeEncryptCard()
-            if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was written
         } catch {
             reportError(String(localized: "Leaf could not change the password"), error)
+            return false
         }
+    }
+
+    /// A testing run's `testingPasswordDelay`; nothing in any other run.
+    private func pauseForTesting() async {
+        guard Preferences.testingPasswordDelay > 0 else { return }
+        try? await Task.sleep(for: .seconds(Preferences.testingPasswordDelay))  // cancelled, it only ends sooner
     }
 
     @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws

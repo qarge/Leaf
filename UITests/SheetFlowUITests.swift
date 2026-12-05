@@ -991,6 +991,35 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Open in the Sheet opens the note there only once its window has closed, saved: a note is open in one place only.
+    /// Opened beside a window still closing, a key typed there whose save then failed kept the window open, unknown to
+    /// the sheet, with one base between two editors: either one's next save could go over the other's text.
+    @MainActor
+    func testOpenInTheSheetWaitsForTheWindowToClose() {
+        let app = launchLeaf(arguments: ["-testingCloseDelay", "4"])
+        let editor = showSheet(in: app)
+        editor.typeText("Windowed")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
+            .firstMatch.click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
+
+        app.buttons.matching(NSPredicate(format: "label == %@", "Open in the Sheet")).firstMatch.click()
+        func sheetShowsTheNote() -> Bool { editor.exists && (editor.value as? String)?.hasPrefix("Windowed") == true }
+        Thread.sleep(forTimeInterval: 1)  // within the close's pause
+        XCTAssertTrue(sticky.exists, "the window is still closing")
+        XCTAssertFalse(sheetShowsTheNote(), "the sheet waits for it")
+        XCTAssertTrue(waitUntil { !sticky.exists }, "the window closes")
+        XCTAssertTrue(waitUntil { sheetShowsTheNote() }, "then the sheet shows the note")
+        app.terminate()
+    }
+
     /// The text of every note file, for checks that do not care about names.
     private func notesText() -> String {
         noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }

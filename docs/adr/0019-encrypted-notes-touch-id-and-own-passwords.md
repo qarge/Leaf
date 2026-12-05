@@ -31,7 +31,9 @@ asked for encryption that never surprises, and decided (2026-12-04):
     the note key sealed with HKDF-SHA256 (info "Leaf note key") of the two keys' agreement · the enclave key's blob
     (1…1,024 bytes).
   - Each sealed note key is AES-GCM with the bytes `[2, kind]` authenticated. Openings of an unknown kind are
-    skipped; a damaged count, length or round count leaves the note sealed and unopened, never read as text.
+    skipped; a damaged count, length or round count leaves the note sealed and unopened, never read as text. The
+    writer refuses an enclave key the reader would skip (`NoteCipherError.unusableEnclaveKey`), so a note is never
+    sealed for a way in that cannot open it.
 - **Touch ID** (`NoteEnclave`, App): each note encrypted for Touch ID gets a Secure Enclave P256 key of its own
   (`.privateKeyUsage`, `.userPresence`). Making it, and sealing for its public half, ask nothing, so Encrypt seals at
   once; opening asks for Touch ID or the Mac's password, and the system's prompt names the note. A cancel changes

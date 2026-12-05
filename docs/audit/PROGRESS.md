@@ -217,7 +217,17 @@
     each seen failing; the two older encryption UI tests pass unchanged.
   - The owner checked Touch ID by hand (2026-12-05): the default path, Both and Change Password, "all as described";
     the file and the log confirmed it (version 2, a password and an enclave opening, a cancel as `LAError` −2).
-  - Waiting: the whole-branch review in a fresh subagent, then the owner's word on merging into this branch.
+  - Reviewed in a fresh subagent (2026-12-05): ready with fixes, no critical findings. Fixed, each test seen failing:
+    a Touch ID key the reader would skip is refused before anything is sealed (a31749e,
+    `anEnclaveKeyTheReaderWouldSkipIsRefusedBeforeAnythingIsSealed`); Change Password finishes when the sheet hides
+    meanwhile, and the note locks after it (15d408f, `testAPasswordChangeRunningAsTheSheetHidesIsStillWritten`;
+    `-testingUnlockDelay` is now `-testingPasswordDelay`). Deferred minors: the enclave key made on the main thread;
+    a damaged version 2 block shows a lock with no word why; a Both note on another Mac says it opens only on the
+    first; Settings on a Mac without a sensor still say "Touch ID notes"; the reader takes only the first enclave
+    opening; no fixed version 1 block from ADR-0018's code in the tests; the spec and plan still describe a random Mac
+    identifier; the one-time Touch ID card is marked shown before the encryption succeeds.
+  - Checks: 443 package tests, the 39 UI tests, Debug build without warnings, lint, headers, translations.
+  - Waiting: the owner's word on merging into this branch.
 
 ## Audit of 2026-10-01
 

@@ -260,7 +260,9 @@
   - [x] 5. Unmatched backtick runs scan to the line's end once each (backlog 5, `InlineParser`). The runs are read
     once per line, by length (`BacktickRuns`); `backtickRunsOfEveryLength` failed first (65 times for a line 16 times
     as long), now 11 times in debug, 0.13 ms in release.
-  - [ ] 6. A link's scheme read by `LinkScheme.of` alone (backlog 5, Editor).
+  - [x] 6. A link's scheme read by `LinkScheme.of` alone (backlog 5, Editor). `pictureURL` and `insertLink`; tests
+    first (`aPictureSourceNamesAFileOnlyWithoutASchemeOrThroughFile`, a case in `links`). A `file:` picture needs a
+    full path; `data:` and `https:host` are no longer looked for in the notes folder.
   - [ ] 7. A pending version's plain text outlives `lock` and `forgetUnlock` in memory.
   - [ ] 8. A picture load for the previous note writes after `load()` (backlog 5, Editor).
   - [ ] 9. Picture frames and the copy button's hit test without `containerRect(of:)` (backlog 5, Editor).

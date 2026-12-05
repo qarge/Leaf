@@ -142,6 +142,8 @@ import Testing
     @Test func links() {
         #expect(Self.run("see «Leaf»", Self.link) == "see [Leaf](‸)")
         #expect(Self.run("«https://example.com»", Self.link) == "[‸](https://example.com)")
+        #expect(
+            Self.run("«http://[bad»", Self.link) == "[‸](http://[bad)", "a scheme is read as everywhere (LinkScheme)")
         #expect(Self.run("‸", Self.link) == "[](‸)")
     }
 

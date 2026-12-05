@@ -599,14 +599,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             image: picture.image, size: CGSize(width: size.width.rounded(), height: size.height.rounded()))
     }
 
-    /// The file a picture's source names: a `file:` URL, an absolute path or a path in `folder`. The editor and the
-    /// export find pictures by the same rule.
+    /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
+    /// editor and the export find pictures by the same rule, and read the scheme as every link (`LinkScheme.of`).
     static func pictureURL(for source: String, in folder: URL?) -> URL? {
-        if let url = URL(string: source), url.scheme == "file" { return url }
-        guard !source.contains("://") else { return nil }  // pictures from the web are not fetched
-        let path = source.removingPercentEncoding ?? source
-        if path.hasPrefix("/") { return URL(filePath: path) }
-        return folder?.appending(path: path)
+        switch LinkScheme.of(source) {
+        case "file":
+            guard let path = URL(string: source)?.path(percentEncoded: false), path.hasPrefix("/") else { return nil }
+            return URL(filePath: path)
+        case .some: return nil  // pictures from the web, or behind any other scheme, are not fetched
+        case nil:
+            let path = source.removingPercentEncoding ?? source
+            return path.hasPrefix("/") ? URL(filePath: path) : folder?.appending(path: path)
+        }
     }
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory.

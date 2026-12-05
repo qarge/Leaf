@@ -24,6 +24,17 @@ import Testing
         return folder
     }
 
+    /// A picture's source is read like any link (`LinkScheme.of`): `file:`, in any case, names a file; any other scheme
+    /// names none, so `data:` and `https:host` are not looked for in the notes folder.
+    @Test func aPictureSourceNamesAFileOnlyWithoutASchemeOrThroughFile() {
+        let folder = URL(filePath: "/tmp/notes")
+        #expect(MarkdownEditor.pictureURL(for: "FILE:///tmp/x.png", in: folder)?.path == "/tmp/x.png")
+        #expect(MarkdownEditor.pictureURL(for: "data:image/png;base64,AAAA", in: folder) == nil)
+        #expect(MarkdownEditor.pictureURL(for: "https:example.com/x.png", in: folder) == nil)
+        #expect(MarkdownEditor.pictureURL(for: "pictures/x.png", in: folder)?.path == "/tmp/notes/pictures/x.png")
+        #expect(MarkdownEditor.pictureURL(for: "/tmp/x.png", in: folder)?.path == "/tmp/x.png")
+    }
+
     @Test func onlyALineThatHoldsNothingButThePictureShowsIt() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

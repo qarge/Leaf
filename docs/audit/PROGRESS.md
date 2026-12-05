@@ -368,6 +368,9 @@
         panel for both; `testWelcomeOffersTheNotesFolder`, seen failing).
       - [x] The transparency shows in the tour: its backdrop takes the paper's place and its see-through, and the
         paper hides under it. No test: XCUI cannot judge it; screenshots at 0 and 0.9 were compared by hand.
+      - [x] A setting's control that would grow taller beside its name goes under it (`SettingRowLayout`): the five
+        fonts stood in a column beside "Font" and the look page scrolled (`testWelcomeLookOffersSettingsChoices`'s
+        row check, seen failing). Settings at the default size looked the same in screenshots.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

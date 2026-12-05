@@ -932,6 +932,8 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
         let sheet = app.dialogs.firstMatch
         XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
+        // Under the name, side by side: beside it they stood in a column and the page had to scroll.
+        XCTAssertEqual(sheet.buttons["Default"].frame.midY, sheet.buttons["Mono"].frame.midY, "the fonts in a row")
         sheet.buttons["Choose Font"].click()
         XCTAssertTrue(app.textFields["fontSearchField"].waitForExistence(timeout: 5), "the chooser opens over Welcome")
         app.terminate()

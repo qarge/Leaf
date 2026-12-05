@@ -49,18 +49,20 @@ private struct SettingRowLayout: Layout {
     }
 
     /// The control is asked to fit beside the name first, so one that can give way (a long font name, a dropdown)
-    /// does, and only one that cannot goes under the name.
+    /// does, and only one that cannot goes under the name. One that would grow taller beside it goes under it too:
+    /// the five fonts stood in a column beside their name, and Welcome's look page had to scroll.
     private func arrange(_ width: CGFloat, _ subviews: Subviews) -> Arrangement {
         let titleWidth = min(subviews[0].sizeThatFits(.unspecified).width, minTitleWidth)
         let room = max(width - titleWidth - gap, 0)
         let control = subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
-        if control.width <= room + 0.5 {
+        let under = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        if control.width <= room + 0.5, control.height <= under.height + 0.5 {
             let title = subviews[0].sizeThatFits(ProposedViewSize(width: width - control.width - gap, height: nil))
             return Arrangement(isSideBySide: true, title: title, control: control)
         }
         return Arrangement(
             isSideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
-            control: subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)))
+            control: under)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

@@ -819,6 +819,20 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome takes the keyboard as it shows, so the arrow keys turn its pages (CV-11.6). Only the first page's:
+    /// the next one holds a shortcut recorder, which must never record in a test.
+    @MainActor
+    func testWelcomeTurnsAPageWithTheArrowKey() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        let hello = app.staticTexts["Welcome to Leaf"]
+        XCTAssertTrue(hello.waitForExistence(timeout: 5), "the tour shows at launch")
+        chooseFromStatusMenu("toggleSheet", in: app)  // hidden by the click on the status item, then shown again
+        XCTAssertTrue(waitUntil { hello.isHittable }, "the tour shows again")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Always one keystroke away"].waitForExistence(timeout: 5), "→ turns the page")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()
@@ -1758,14 +1772,15 @@ final class SheetFlowUITests: XCTestCase {
                 "-notesFolderPath", (notesFolder ?? folder.appending(path: "notes")).path,
                 "-recoveryFolderPath", folder.appending(path: "recovery").path,
                 "-ApplePersistenceIgnoreState", "YES",
-                "-welcomeShown", "YES",  // the first-launch tour is checked by hand
                 "-resetTestingSettings", resettingSettings ? "YES" : "NO",
                 // Typed text stays as typed, whatever the Mac's text settings. A new Mac (GitHub's runners) capitalizes
                 // and corrects by default: "one two" became "One two" and three tests failed there. Launch arguments
                 // last for the run only and are never saved.
                 "-NSAutomaticCapitalizationEnabled", "NO", "-NSAutomaticSpellingCorrectionEnabled", "NO",
                 "-NSAutomaticPeriodSubstitutionEnabled", "NO", "-NSAutomaticTextReplacementEnabled", "NO",
-            ] + arguments
+            ]
+            // The first-launch tour is skipped unless a test asks for it.
+            + (arguments.contains("-welcomeShown") ? [] : ["-welcomeShown", "YES"]) + arguments
         app.launch()
         return app
     }

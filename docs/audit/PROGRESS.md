@@ -344,7 +344,10 @@
     archive folder's: VoiceOver hears Choose Notes Folder, Choose Archive Folder, Choose Font, Choose Backup Folder
     and Choose Folder to Import; the buttons still read Choose… (`testSettingsChooseButtonsSayWhatTheyChoose`, seen
     failing). Nothing changes on screen, so no look.
-  - [ ] 22. Welcome: focus asked on the next pass (backlog 3).
+  - [x] 22. Welcome: focus asked on the next pass (backlog 3). Asked on the next pass, as CV-11.6 says. The new
+    `testWelcomeTurnsAPageWithTheArrowKey` passed before the change too, at launch and after a hide and show:
+    `present(.welcome)` hands the keyboard to Welcome's view itself. It stays as a guard; the tour no longer needs
+    checking by hand for its keys (`launchLeaf` skips it unless a test passes `-welcomeShown`).
   - [ ] 23. Welcome: the decorative art hidden from VoiceOver (backlog 3).
   - [ ] 24. Welcome: the recorder is a `ShortcutRecorder`, so a rule's warning shows (backlog 3).
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.

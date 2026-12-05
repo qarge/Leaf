@@ -61,7 +61,7 @@ struct WelcomeView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .onAppear { focused = true }
+        .onAppear { DispatchQueue.main.async { focused = true } }  // once it is there (CV-11.6)
         .onKeyPress(.rightArrow) {
             go(1)
             return .handled

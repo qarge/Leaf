@@ -416,6 +416,44 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "nothing unsaved: it quits without asking")
     }
 
+    /// Sticky Note on a note whose save fails does nothing until the text is saved, then opens it under its title's
+    /// name. The command went on once a save tried again went through, unrenamed: the next save renamed the file after
+    /// its place was taken, and the window looked for it where it no longer was.
+    @MainActor
+    func testStickyNoteAfterAFailedSaveOpensTheNote() throws {
+        let app = launchLeaf(arguments: ["-testingSettleDelay", "4"])
+        let editor = showSheet(in: app)
+        editor.typeText("Kept")
+        let notes = folder.appending(path: "notes")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
+        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
+        defer { try? FileManager.default.setAttributes(writable, ofItemAtPath: notes.path) }
+        editor.typeText(" more")
+        let ok = app.sheets.firstMatch.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
+        ok.click()
+        let stickyNote = app.buttons.matching(identifier: "noteMenuItem").matching(
+            NSPredicate(format: "label == %@", "Sticky Note")
+        ).firstMatch
+
+        app.buttons["moreButton"].click()
+        stickyNote.click()
+        Thread.sleep(forTimeInterval: 1)  // its save fails as well
+        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertFalse(sticky.waitForExistence(timeout: 8), "nothing opens before the text is saved")
+        XCTAssertFalse(app.sheets.firstMatch.exists, "and nothing fails")
+        XCTAssertEqual(editor.value as? String, "Kept more", "the note stays in the sheet")
+
+        app.buttons["moreButton"].click()
+        stickyNote.click()
+        XCTAssertTrue(sticky.waitForExistence(timeout: 15), "chosen again once saved, it opens")
+        XCTAssertEqual(sticky.value as? String, "Kept more")
+        XCTAssertEqual(noteNames(), ["Kept more.md"], "named after its title")
+        app.terminate()
+    }
+
     /// A daily backup that fails says so as the sheet opens, naming the folder it could not read, and once a day only:
     /// the next launch fails again without a word (CONVENTIONS.md CV-6.2).
     @MainActor

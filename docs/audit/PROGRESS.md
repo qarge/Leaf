@@ -300,7 +300,10 @@
     `presentAlert`, whose waiting alerts now run in the modal panel mode too (the only mode while Leaf waits to quit);
     test first (`testTheQuitQuestionLetsSavesGoOn`: no save ran while it asked). The full UI suite passed after the
     merge of `main` (47 of 47).
-  - [ ] 12. After a failed save, Open as Sticky Note may skip the rename.
+  - [x] 12. After a failed save, Open as Sticky Note may skip the rename. Worse than noted: once a save tried again
+    went through, the new note's flush renamed the file after its place was taken, and the window failed to open it
+    ("Leaf could not open the note"). A failed save now stops the command, as in New Note; test first
+    (`testStickyNoteAfterAFailedSaveOpensTheNote`, `-testingSettleDelay`).
   - [ ] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn.
   - [ ] 14. The one-time Touch ID card is marked shown before the encryption succeeds.
   - [ ] 15. A damaged version 2 block shows a lock with no word why.

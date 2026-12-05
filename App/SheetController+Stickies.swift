@@ -31,6 +31,9 @@ extension SheetController {
             return NSSound.beep()
         }
         await flush(renaming: true)
+        // A failed save skipped the rename: a later save would rename the file after its place is taken below.
+        guard !hasUnsavedChanges else { return }  // the failure is reported; the text stays in view
+        await Preferences.testingPause("testingSettleDelay")
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url

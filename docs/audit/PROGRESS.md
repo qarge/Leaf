@@ -228,6 +228,22 @@
     identifier; the one-time Touch ID card is marked shown before the encryption succeeds.
   - Checks: 443 package tests, the 39 UI tests, Debug build without warnings, lint, headers, translations.
   - Merged into this branch at the owner's word (2026-12-05, ae8a7dd); 443 package tests and the build pass here.
+- Phase 6, the backlog's section 0 (2026-12-05): its three open data bugs, under the plan's rule for bugs, on
+  `fix/data-2026-12-05` from `main`. A gallery pin, colour or Delete When Unused of a note still opening waits for it
+  to show (0ea3ea6, d87d5d1, e85d939); Open in the Sheet waits for the window to close, saved, and keeps the note held
+  (141db19, 50680bb); a reader takes only the version it was answered with as the base (4d70f67, fca7ead; 8ca768f
+  undone). The first review found a note opened in the sheet while it opened into its own window, fixed too
+  (7146027). Changelog and CLAUDE.md 46f26bc.
+  - Tests first, each seen failing: `anOpenBetweenAReadAndItsAcceptLeavesTheReadVersionTheBase`,
+    `aReaderTakesOnlyTheVersionItRead`, and the UI tests `testAPinOfANoteStillOpeningKeepsAnEditMadeElsewhere`,
+    `testOpenInTheSheetWaitsForTheWindowToClose`, `testANoteOpenedInAWindowWhileItOpensIntoTheSheetStaysThere`
+    (`-testingOpenDelay`, `-testingCloseDelay`, `Preferences.testingPause`).
+  - Reviewed twice in fresh subagents: the branch (R1 to R5, fixed), then the fixes (no regression). Two older bugs it
+    found are in the backlog's section 0: a file without an `id` opened in the sheet and a window at once, and an
+    open that is not shown moving the base of the editor that shows the note. Deferred minors: the hold in
+    `moveToSheet` names the path before the window's rename; `switchTo`'s window check compares paths only; a pending
+    version's plain text outlives `lock` and `forgetUnlock` in memory.
+  - Checks: 432 package tests, 37 of 37 UI tests, Debug build without warnings, lint, headers, translations.
 
 ## Audit of 2026-10-01
 

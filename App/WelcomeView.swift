@@ -17,9 +17,10 @@ struct WelcomeView: View {
     @State private var step = Step.hello
     /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
     @State private var shortcutsChanged = 0
+    /// The font chooser, over the tour while it is open.
+    @State private var fontChooser: FontChooserModel?
     @FocusState private var focused: Bool
     @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
-    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
         .defaultTransparency
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
@@ -70,19 +71,30 @@ struct WelcomeView: View {
         .focusEffectDisabled()
         .focused($focused)
         .onAppear { DispatchQueue.main.async { focused = true } }  // once it is there (CV-11.6)
+        .overlay {
+            if let fontChooser {
+                FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+            }
+        }
+        // Keys the chooser leaves alone never turn the page under it.
         .onKeyPress(.rightArrow) {
+            guard fontChooser == nil else { return .ignored }
             go(1)
             return .handled
         }
         .onKeyPress(.leftArrow) {
+            guard fontChooser == nil else { return .ignored }
             go(-1)
             return .handled
         }
         .onKeyPress(.return) {
+            guard fontChooser == nil else { return .ignored }
             step == .ready ? onStart() : go(1)
             return .handled
         }
         .onExitCommand(perform: onStart)
+        // What floats over the tour closes when the sheet hides, as in Settings.
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in fontChooser = nil }
     }
 
     // MARK: Pages
@@ -137,10 +149,8 @@ struct WelcomeView: View {
             ) {
                 IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
-                glassCard {
-                    HStack {
-                        Text("Theme")
-                        Spacer()
+                glassCard {  // Settings' choices (the owner's look of 2026-12-05)
+                    SettingRow("Theme") {
                         SoftSegments(
                             selection: $theme,
                             segments: [
@@ -151,20 +161,10 @@ struct WelcomeView: View {
                                 .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
                             ])
                     }
-                    HStack {
-                        Text("Font")
-                        Spacer()
-                        SoftSegments(
-                            selection: $editorFont,
-                            segments: [
-                                .init(value: EditorFont.system.rawValue, label: "Default"),
-                                .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
-                                .init(value: EditorFont.serif.rawValue, label: "Serif"),
-                            ])
-                    }
-                    HStack(spacing: 12) {
-                        Text("Transparency")
-                        SoftSlider(value: $transparency, label: "Transparency")
+                    SettingRow("Accent color") { GradientSwatches() }
+                    SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
+                    SettingRow("Transparency") {
+                        SoftSlider(value: $transparency, label: "Transparency").frame(width: 150)
                     }
                 }
             }

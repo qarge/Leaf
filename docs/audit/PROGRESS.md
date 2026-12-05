@@ -361,6 +361,9 @@
         (`testWelcomeFooterKeepsItsPlace`, seen failing).
       - [x] Every page fits the sheet: the fifth was taller and pushed Skip and the footer past its edges. A page
         that does not fit leaves its art out, then scrolls (`testWelcomePagesFitTheSheet`, seen failing on it).
+      - [x] The look page offers Settings' choices in `SettingRow`s: the accent colour, and all five fonts with the
+        chooser over the tour (`EditorFontPicker`, Settings' and Welcome's; `testWelcomeLookOffersSettingsChoices`,
+        seen failing). Arrows and Return never turn the page under the chooser.
   - [ ] 25. The encrypted notes spec and plan still describe a random Mac identifier.
   - [ ] 26. A link handler that opens in the background leaves Leaf active with no window: left in the second pass
     (no signal tells it from an app still launching); looked at again last.

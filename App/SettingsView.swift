@@ -37,7 +37,6 @@ struct SettingsView: View {
         .defaultTransparency
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
     @AppStorage(Preferences.showInSpotlight, store: Preferences.store) private var showInSpotlight = true
-    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
@@ -105,13 +104,7 @@ struct SettingsView: View {
                         ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
                     }
                     card("Writing", icon: "textformat", colors: Look.Tile.writing) {
-                        SettingRow("Font") {
-                            // Five choices side by side need about 400 points; a narrower sheet stacks them.
-                            ViewThatFits(in: .horizontal) {
-                                SoftSegments(selection: $editorFont, segments: fontChoices)
-                                SoftSegments(selection: $editorFont, segments: fontChoices, axis: .vertical)
-                            }
-                        }
+                        SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                         SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
                         }
@@ -525,23 +518,6 @@ struct SettingsView: View {
         backups.message = nil
         backups.folderPath = url.path
         backups.backUpIfDue()  // only when daily backups are on
-    }
-
-    /// The four faces every Mac has, then Choose…, which opens the font chooser and, once a family is chosen, shows
-    /// its name, selected.
-    private var fontChoices: [SoftSegments<String>.Segment] {
-        let family: String? = if case .family(let name) = EditorFont(rawValue: editorFont) { name } else { nil }
-        return [
-            .init(value: EditorFont.system.rawValue, label: "Default"),
-            .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
-            .init(value: EditorFont.serif.rawValue, label: "Serif"),
-            .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
-            .init(
-                value: family == nil ? "choose" : editorFont,
-                label: family.map { Text(verbatim: $0) } ?? Text("Choose…"),
-                name: family == nil ? Text("Choose Font") : nil,
-                isName: family != nil, action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
-        ]
     }
 
     // MARK: Shortcuts

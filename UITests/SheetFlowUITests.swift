@@ -919,6 +919,24 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Welcome's look page offers what Settings does: the accent colour and all five font choices, Choose… opening
+    /// the font chooser over the tour.
+    @MainActor
+    func testWelcomeLookOffersSettingsChoices() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for _ in 0..<3 {  // clicks: the second page holds a recorder
+            app.buttons["welcomeNext"].click()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
+        let sheet = app.dialogs.firstMatch
+        XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
+        sheet.buttons["Choose Font"].click()
+        XCTAssertTrue(app.textFields["fontSearchField"].waitForExistence(timeout: 5), "the chooser opens over Welcome")
+        app.terminate()
+    }
+
     @MainActor
     func testSettingsFromTheMenuBarGoBackToTheGallery() {
         let app = launchLeaf()

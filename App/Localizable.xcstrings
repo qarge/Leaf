@@ -2705,6 +2705,16 @@
         }
       }
     },
+    "Mac’s Password notes open only on this Mac. If it is erased or replaced, they cannot be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки с паролем Mac открываются только на этом Mac. Если его сотрут или заменят, их не открыть."
+          }
+        }
+      }
+    },
     "Made by hand": {
       "localizations": {
         "ru": {
@@ -5338,6 +5348,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Здесь её также открывает пароль Mac."
+          }
+        }
+      }
+    },
+    "Your Mac’s password cannot open this note on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac не может открыть эту заметку на этом Mac."
           }
         }
       }

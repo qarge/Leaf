@@ -78,7 +78,11 @@ struct LockedNoteView: View {
         case .keptDoesNotOpen?:
             MessageLine(kind: .error, text: Text("The password kept for Touch ID does not open this note."))
         case .touchIDCannotOpen?:
-            MessageLine(kind: .error, text: Text("Touch ID cannot open this note on this Mac."))
+            MessageLine(
+                kind: .error,
+                text: model.usesTouchID
+                    ? Text("Touch ID cannot open this note on this Mac.")
+                    : Text("Your Mac’s password cannot open this note on this Mac."))
         case .mismatch?, nil: EmptyView()
         }
         if model.showsHint, let hint = model.hint {

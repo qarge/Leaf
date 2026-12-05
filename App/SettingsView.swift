@@ -401,7 +401,9 @@ struct SettingsView: View {
             if NoteEnclave.isAvailable {
                 SettingRow(
                     "Encrypt new notes with",
-                    detail: "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened."
+                    detail: NoteEnclave.usesTouchID  // no sensor: the Mac's password stands for it
+                        ? "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened."
+                        : "Mac’s Password notes open only on this Mac. If it is erased or replaced, they cannot be opened."
                 ) {
                     SoftSegments(
                         selection: $encryptionMethod,

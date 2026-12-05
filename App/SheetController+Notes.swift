@@ -214,11 +214,15 @@ extension SheetController {
     }
 
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
-    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
-    /// when another notes folder opened meanwhile.
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
+    /// another notes folder opened meanwhile, or when the note opened in its own window meanwhile (brought forward there).
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         guard await settleEdits(), self.store === store else { return false }
+        if let sticky = sticky(showing: next.url) {  // a note is open in one place only
+            sticky.show()
+            return false
+        }
         let previous = note
         display(next, selection: selection)
         present(.editor)

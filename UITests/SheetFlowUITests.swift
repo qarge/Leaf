@@ -991,6 +991,33 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A note opened in its own window while it still opens into the sheet stays in the window only. Open in both, the
+    /// two editors had one base between them: either one's next save could go over the other's text.
+    @MainActor
+    func testANoteOpenedInAWindowWhileItOpensIntoTheSheetStaysThere() {
+        let app = launchLeaf(arguments: ["-testingOpenDelay", "6"])
+        let editor = showSheet(in: app)
+        editor.typeText("Windowed")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        let windowed = tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch
+
+        windowed.click()  // it opens into the sheet, slowly
+        windowed.rightClick()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
+            .firstMatch.click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5), "it opens in its own window")
+        Thread.sleep(forTimeInterval: 7)  // past the sheet's opening
+        XCTAssertTrue(sticky.exists, "the window stays")
+        XCTAssertFalse(
+            editor.exists && (editor.value as? String) == "Windowed", "the sheet does not open the note as well")
+        app.terminate()
+    }
+
     /// Open in the Sheet opens the note there only once its window has closed, saved: a note is open in one place only.
     /// Opened beside a window still closing, a key typed there whose save then failed kept the window open, unknown to
     /// the sheet, with one base between two editors: either one's next save could go over the other's text.

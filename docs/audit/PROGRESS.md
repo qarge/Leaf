@@ -324,7 +324,8 @@
     (`testANoteForBothWaysFromAnotherMacOpensWithItsPassword`).
   - [x] 18. The enclave key is made on the main thread. `NoteEnclave.newRecipient` is `@concurrent`; `encrypt`
     awaits it (`isWorking` already keeps a second press out). No test: testing runs never make an enclave key.
-  - [ ] 19. No fixed version 1 block from ADR-0018's code in the tests.
+  - [x] 19. No fixed version 1 block from ADR-0018's code in the tests. Sealed by 0e3a09e's own code in a temporary
+    worktree, kept in `aVersion1BlockFromTheFirstEncryptedNotesStillOpens` (passes: a guard, nothing was broken).
   - [ ] 20. Settings on a Mac without a sensor still say "Touch ID notes".
   - [ ] 21. The four "Choose…" buttons in Settings are named for what a press does (backlog 3.3).
   - [ ] 22. Welcome: focus asked on the next pass (backlog 3).

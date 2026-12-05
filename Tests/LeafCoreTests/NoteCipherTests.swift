@@ -122,6 +122,24 @@ import Testing
         #expect(NoteCipher.isSealed(sealed.replacingOccurrences(of: "\n", with: "\r\n")), "CRLF from another app")
     }
 
+    /// A block sealed by the code of ADR-0018 (commit 0e3a09e), kept as it was written: the version 1 tests above seal
+    /// with today's `version1Lock`, which would share a mistake with the reader.
+    @Test func aVersion1BlockFromTheFirstEncryptedNotesStillOpens() throws {
+        let sealed = """
+            -----BEGIN LEAF ENCRYPTED NOTE-----
+            AQAAA+gfP8wWbRrfMyU1uoxx/BSkI57zqSWph/CYC/ksK2u97rk2hwEYebYjda3o
+            dauk9XwBzDJDLq5KjWfzdFJvDIaOqbZlWcU=
+            -----END LEAF ENCRYPTED NOTE-----
+
+            """
+        #expect(NoteCipher.version(of: sealed) == 1)
+        #expect(NoteCipher.hasPassword(sealed))
+        #expect(!NoteCipher.isDamaged(sealed))
+        let lock = try NoteCipher.lock(opening: sealed, password: "correct horse")
+        #expect(try NoteCipher.open(sealed, with: lock) == "# Diary\nsecret words 🍃")
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: sealed, password: "wrong") }
+    }
+
     /// A damaged or hostile file must not keep Leaf deriving a key for hours.
     @Test func anAbsurdRoundCountIsNotSealed() throws {
         let version1 = NoteCipher.version1Lock(password: "correct horse", rounds: 1_000)

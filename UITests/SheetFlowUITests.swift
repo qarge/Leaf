@@ -820,7 +820,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// The theme follows the setting at once, in a testing run too: there every read of the settings made a new
-    /// store, and the app listened to one Settings never wrote to (the owner's look of 2026-12-05).
+    /// store, and the app listened to one Settings never wrote to (the owner's report, 2026-12-05).
     @MainActor
     func testTheThemeFollowsTheSetting() {
         let app = launchLeaf()
@@ -956,7 +956,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
         let sheet = app.dialogs.firstMatch
         XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
-        // In a row beside the name, as in Settings (the owner's look of 2026-12-05): they stood in a column, then
+        // In a row beside the name, as in Settings (the owner's report, 2026-12-05): they stood in a column, then
         // under the name.
         XCTAssertEqual(sheet.buttons["Default"].frame.midY, sheet.buttons["Mono"].frame.midY, "the fonts in a row")
         XCTAssertEqual(
@@ -969,7 +969,7 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Every page with a picture keeps it in a sheet of the first size (the owner's look of 2026-12-05): the look page
+    /// Every page with a picture keeps it in a sheet of the first size (the owner's report, 2026-12-05): the look page
     /// and the keys page left theirs out, short of room. A page that shows its picture has the toolbar, the picture
     /// and a gap above its title.
     @MainActor
@@ -997,7 +997,7 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Welcome's last page shows the notes folder and offers to choose another (the owner's look of 2026-12-05). Not
+    /// Welcome's last page shows the notes folder and offers to choose another (the owner's report, 2026-12-05). Not
     /// pressed: it opens a modal panel.
     @MainActor
     func testWelcomeOffersTheNotesFolder() {

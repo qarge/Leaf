@@ -41,7 +41,7 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            // Opaque, whatever the transparency setting: the owner's choice of 2026-12-05.
+            // Opaque, whatever the transparency setting (the owner's choice, 2026-12-05).
             WelcomeBackdrop(hueShift: Double(step.rawValue) * WelcomeBackdrop.hueStep)
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
@@ -159,7 +159,7 @@ struct WelcomeView: View {
             WelcomePage("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
                 IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
-                ScreenCard {  // Settings' choices, but the transparency (the owner's look of 2026-12-05)
+                ScreenCard {  // Settings' choices, but the transparency (the owner's choice, 2026-12-05)
                     SettingRow("Theme") { ThemePicker() }
                     SettingRow("Accent color") { GradientSwatches() }
                     SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
@@ -184,7 +184,7 @@ struct WelcomeView: View {
             WelcomePage("You're all set", "Your notes are plain Markdown files, in a folder you choose.") {
                 HeroMark(systemImage: "checkmark", font: Self.checkSymbol)
             } content: {
-                ScreenCard {  // the owner's look of 2026-12-05; the subtitle says what the files are
+                ScreenCard {  // the subtitle says what the files are (the owner's report, 2026-12-05)
                     FolderRow(
                         title: "Notes", path: notesFolderPath,
                         detail: "Pick a folder in iCloud Drive to have them on every Mac.",

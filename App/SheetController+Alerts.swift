@@ -32,9 +32,12 @@ extension SheetController {
         guard !isSheetShown else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
         waitingAlerts.append((alert, answer))
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
-        // with it all main-actor work (saves, opening notes), until it is answered.
+        // with it all main-actor work (saves, opening notes), until it is answered. The modal panel mode too: while
+        // Leaf waits to quit, the run loop runs in it only. Not while a menu is tracked.
         if waitingAlerts.count == 1 {
-            RunLoop.main.perform { [weak self] in MainActor.assumeIsolated { self?.showWaitingAlerts() } }
+            RunLoop.main.perform(inModes: [.default, .modalPanel]) { [weak self] in
+                MainActor.assumeIsolated { self?.showWaitingAlerts() }
+            }
         }
     }
 

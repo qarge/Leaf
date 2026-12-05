@@ -296,7 +296,10 @@
     lists through the resolved path, for `notebooks()` and `noteFiles(in:)`; tests first
     (`aNotesFolderThatIsALinkListsItsNotes`). Found on the way: a backup of such a folder always failed as unreadable
     (`aNotesFolderThatIsALinkIsBackedUpWithItsNotes`); the backup's walk starts from the resolved path too.
-  - [ ] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate).
+  - [x] 11. The quit alert runs `runModal()` inside a `Task` (backlog 3, AppDelegate). It goes through
+    `presentAlert`, whose waiting alerts now run in the modal panel mode too (the only mode while Leaf waits to quit);
+    test first (`testTheQuitQuestionLetsSavesGoOn`: no save ran while it asked). The full UI suite passed after the
+    merge of `main` (47 of 47).
   - [ ] 12. After a failed save, Open as Sticky Note may skip the rename.
   - [ ] 13. The lock's `!hasUnsavedChanges` cannot see a save queued behind its own turn.
   - [ ] 14. The one-time Touch ID card is marked shown before the encryption succeeds.

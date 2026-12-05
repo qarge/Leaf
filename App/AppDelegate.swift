@@ -513,8 +513,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             alert.addButton(withTitle: String(localized: "Cancel"))
-            NSApp.activate()
-            sender.reply(toApplicationShouldTerminate: alert.runModal() == .alertFirstButtonReturn)
+            // Not run here: a modal alert inside a task holds the main queue, and every save with it, until answered.
+            sheet.presentAlert(alert) { sender.reply(toApplicationShouldTerminate: $0 == .alertFirstButtonReturn) }
         }
         return .terminateLater
     }
@@ -690,8 +690,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = add(String(localized: "Settings…"), nil, #selector(showSettings), key: ",", to: menu)
         settings.identifier = NSUserInterfaceItemIdentifier("settings")
         settings.image = .settingsNut
-        add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
-            .target = nil
+        let quit = add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
+        quit.target = nil
+        quit.identifier = NSUserInterfaceItemIdentifier("quit")
         for entry in menu.items where !entry.isSeparatorItem { entry.showImageInTitle() }
         item.menu = menu
         return item

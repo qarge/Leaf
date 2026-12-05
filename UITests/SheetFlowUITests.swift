@@ -382,6 +382,40 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Quitting with text that could not be saved asks first, and Leaf goes on working while it asks: run inside a
+    /// task, the question held the main queue, and a save tried again meanwhile waited for the answer.
+    @MainActor
+    func testTheQuitQuestionLetsSavesGoOn() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Kept")
+        let notes = folder.appending(path: "notes")
+        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
+        let file = try XCTUnwrap(noteNames().first.map { notes.appending(path: $0) })
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
+        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
+        defer { try? FileManager.default.setAttributes(writable, ofItemAtPath: notes.path) }
+        editor.typeText("\nmore")
+        let ok = app.sheets.firstMatch.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
+        ok.click()
+
+        chooseFromStatusMenu("quit", in: app)
+        let quitAnyway = app.dialogs.buttons["Quit Anyway"]  // not its Touch Bar copy
+        XCTAssertTrue(quitAnyway.waitForExistence(timeout: 10), "quitting asks")
+        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
+        XCTAssertTrue(
+            waitUntil(timeout: 10) {
+                (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Kept\nmore") == true
+            },
+            "saved while it asks")
+        XCTAssertTrue(quitAnyway.exists, "still asking")
+        quitAnyway.typeKey(.escape, modifierFlags: [])  // Cancel
+        XCTAssertTrue(waitUntil { !quitAnyway.exists })
+        chooseFromStatusMenu("quit", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "nothing unsaved: it quits without asking")
+    }
+
     /// A daily backup that fails says so as the sheet opens, naming the folder it could not read, and once a day only:
     /// the next launch fails again without a word (CONVENTIONS.md CV-6.2).
     @MainActor

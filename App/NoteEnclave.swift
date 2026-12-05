@@ -34,8 +34,9 @@ enum NoteEnclave {
         return Data(SHA256.hash(data: Data("Leaf Mac \(uuid)".utf8)).prefix(16))
     }()
 
-    /// A new enclave key for a note encrypted now, named with this Mac's identifier.
-    static func newRecipient() throws -> EnclaveRecipient {
+    /// A new enclave key for a note encrypted now, named with this Mac's identifier. Off the main thread: the enclave
+    /// takes its time.
+    @concurrent static func newRecipient() async throws -> EnclaveRecipient {
         guard let macID,
             let access = SecAccessControlCreateWithFlags(
                 nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)

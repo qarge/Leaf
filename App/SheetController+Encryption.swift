@@ -201,7 +201,7 @@ extension SheetController {
         defer { lockModel.isWorking = false }
         let enclave: EnclaveRecipient?
         do {
-            enclave = touchID ? try NoteEnclave.newRecipient() : nil  // asks nothing
+            enclave = touchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
             return false

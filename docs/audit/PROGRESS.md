@@ -322,7 +322,8 @@
   - [x] 17. A Both note on another Mac says it opens only on the first. The lock says so only when no password opens
     the note; test first with a fixed block for a password and another Mac's Touch ID
     (`testANoteForBothWaysFromAnotherMacOpensWithItsPassword`).
-  - [ ] 18. The enclave key is made on the main thread.
+  - [x] 18. The enclave key is made on the main thread. `NoteEnclave.newRecipient` is `@concurrent`; `encrypt`
+    awaits it (`isWorking` already keeps a second press out). No test: testing runs never make an enclave key.
   - [ ] 19. No fixed version 1 block from ADR-0018's code in the tests.
   - [ ] 20. Settings on a Mac without a sensor still say "Touch ID notes".
   - [ ] 21. The four "Choose…" buttons in Settings are named for what a press does (backlog 3.3).

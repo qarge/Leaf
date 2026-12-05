@@ -48,6 +48,8 @@ struct SettingsView: View {
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
     @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
+    @AppStorage(Preferences.encryptionMethod, store: Preferences.store) private var encryptionMethod = EncryptionMethod
+        .touchID.rawValue
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -213,6 +215,7 @@ struct SettingsView: View {
                     }
                     templateCard
                     backupCard
+                    encryptionCard
                     importCard
                     card("General", icon: "gearshape.fill", colors: Look.Tile.general) {
                         SettingRow("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
@@ -388,6 +391,37 @@ struct SettingsView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: importer.message)
+    }
+
+    // MARK: Encrypted notes
+
+    /// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
+    private var encryptionCard: some View {
+        card("Encrypted Notes", icon: "lock.fill", colors: Look.Tile.accent) {
+            if NoteEnclave.isAvailable {
+                SettingRow(
+                    "Encrypt new notes with",
+                    detail: "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened."
+                ) {
+                    SoftSegments(
+                        selection: $encryptionMethod,
+                        segments: [
+                            .init(
+                                value: EncryptionMethod.touchID.rawValue,
+                                label: NoteEnclave.usesTouchID ? "Touch ID" : "Mac’s Password"),
+                            .init(value: EncryptionMethod.password.rawValue, label: "Password"),
+                            .init(value: EncryptionMethod.both.rawValue, label: "Both"),
+                        ])
+                }
+            } else {
+                SettingRow(
+                    "Encrypt new notes with",
+                    detail: "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here."
+                ) {
+                    Text("Password").foregroundStyle(Look.muted)
+                }
+            }
+        }
     }
 
     // MARK: Backups

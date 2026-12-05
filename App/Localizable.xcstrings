@@ -751,6 +751,16 @@
         }
       }
     },
+    "Both": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оба"
+          }
+        }
+      }
+    },
     "Brings notes back from a backup. Nothing is lost: newer text goes to the trash.": {
       "localizations": {
         "ru": {
@@ -1423,6 +1433,16 @@
         }
       }
     },
+    "Encrypt new notes with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шифровать новые заметки"
+          }
+        }
+      }
+    },
     "Encrypt the note": {
       "localizations": {
         "ru": {
@@ -1439,6 +1459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зашифрована"
+          }
+        }
+      }
+    },
+    "Encrypted Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрованные заметки"
           }
         }
       }
@@ -2661,6 +2691,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список"
+          }
+        }
+      }
+    },
+    "Mac’s Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac"
           }
         }
       }
@@ -4771,6 +4811,16 @@
         }
       }
     },
+    "Touch ID": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID"
+          }
+        }
+      }
+    },
     "Touch ID also opens it on this Mac.": {
       "localizations": {
         "ru": {
@@ -4787,6 +4837,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touch ID не может открыть эту заметку на этом Mac."
+          }
+        }
+      }
+    },
+    "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID нужен Secure Enclave этого Mac, а Leaf не может им здесь пользоваться."
+          }
+        }
+      }
+    },
+    "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки с Touch ID открываются только на этом Mac. Если его сотрут или заменят, их не открыть."
           }
         }
       }

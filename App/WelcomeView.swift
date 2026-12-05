@@ -156,7 +156,7 @@ struct WelcomeView: View {
                 }
             }
         case .look:
-            WelcomePage("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
+            WelcomePage("Make it yours", "Light or dark, the accent you like, and the face you like to write in.") {
                 IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {  // Settings' choices, but the transparency (the owner's choice, 2026-12-05)

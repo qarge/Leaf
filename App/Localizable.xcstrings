@@ -2705,12 +2705,12 @@
         }
       }
     },
-    "Light or dark, see-through or solid, and the face you like to write in.": {
+    "Light or dark, the accent you like, and the face you like to write in.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Светлый или тёмный, прозрачный или плотный — и шрифт, которым вам приятно писать."
+            "value": "Светлый или тёмный, цвет акцента по душе — и шрифт, которым вам приятно писать."
           }
         }
       }

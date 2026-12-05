@@ -157,6 +157,14 @@ enum SheetEdge: String {
     }
 }
 
+/// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
+enum EncryptionMethod: String {
+    case touchID
+    case password
+    /// Touch ID on this Mac, and the note's password anywhere.
+    case both
+}
+
 enum Preferences {
     static let notesFolderPath = "notesFolderPath"
     static let recoveryFolderPath = "recoveryFolderPath"  // Debug builds only, for UI tests
@@ -215,6 +223,16 @@ enum Preferences {
     static let backupFailureShown = "backupFailureShown"
     /// Reminders due up to this moment have been shown (`ReminderClock`).
     static let remindersCheckedUpTo = "remindersCheckedUpTo"
+    /// How new notes are encrypted (`EncryptionMethod`); Touch ID until another is chosen.
+    static let encryptionMethod = "encryptionMethod"
+    /// Set once the card saying that a Touch ID note opens only on this Mac was confirmed.
+    static let touchIDNoticeShown = "touchIDNoticeShown"
+
+    /// How a note is encrypted now: Password wherever Touch ID cannot be used (no Secure Enclave, a testing run).
+    static var effectiveEncryptionMethod: EncryptionMethod {
+        guard NoteEnclave.isAvailable else { return .password }
+        return EncryptionMethod(rawValue: store.string(forKey: encryptionMethod) ?? "") ?? .touchID
+    }
 
     /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
     /// any sync that could carry a deletion into them (ADR-0013). Testing runs keep theirs beside their recovery folder.
@@ -283,11 +301,11 @@ enum Preferences {
         #endif
     }
 
-    /// A testing run's pause before a note is unlocked, in seconds (`-testingUnlockDelay`), so a UI test can hide the
-    /// sheet while the password is tried. Zero in any other run.
-    static var testingUnlockDelay: TimeInterval {
+    /// A testing run's pause before a note is unlocked or its new password is made, in seconds
+    /// (`-testingPasswordDelay`), so a UI test can hide the sheet meanwhile. Zero in any other run.
+    static var testingPasswordDelay: TimeInterval {
         #if DEBUG
-            isTestingRun ? UserDefaults.standard.double(forKey: "testingUnlockDelay") : 0
+            isTestingRun ? UserDefaults.standard.double(forKey: "testingPasswordDelay") : 0
         #else
             0
         #endif
@@ -571,6 +589,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await sheet.toggleEncryption() }
     }
 
+    @objc private func changePassword() {
+        sheet.openChangePasswordCard()
+    }
+
     @objc private func archiveNote() {
         Task { await sheet.archiveNote() }
     }
@@ -813,6 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
+        add(String(localized: "Change Password…"), "key", #selector(changePassword), key: "", to: fileMenu)
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
@@ -919,6 +942,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
             menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
             return sheet.note.map { !$0.isLocked } ?? false
+        case #selector(changePassword):
+            menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password
+            return !menuItem.isHidden
         case #selector(openInWindow):
             return sheet.note?.isEncrypted != true  // an encrypted note stays in the sheet (ADR-0018)
         case #selector(exportNote(_:)), #selector(copyAsRichText):

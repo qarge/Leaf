@@ -612,9 +612,24 @@ public actor NoteStore {
     public func encrypt(_ note: Note, with key: NoteLock, hint: String?) throws -> Note {
         var note = note
         note.lock = key
-        let hint = hint?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        note.text[NoteCipher.hintKey] = hint?.isEmpty == false ? hint : nil
+        note.text[NoteCipher.hintKey] = Self.oneLine(hint)
         return try save(note)
+    }
+
+    /// Writes an unlocked note sealed under `key` (`NoteCipher.changingPassword`) with its new hint; a version on disk
+    /// is opened with the note's old key for the merge. It stays unlocked in memory, under `key`.
+    public func changeLock(_ note: Note, to key: NoteLock, hint: String?) throws -> Note {
+        guard let old = note.lock else { throw NoteStoreError.locked(note.url) }
+        var changed = note
+        changed.lock = key
+        changed.text[NoteCipher.hintKey] = Self.oneLine(hint)
+        return try writeNote(changed, opening: old)
+    }
+
+    /// A hint on one line, or nil when nothing is left of it.
+    private static func oneLine(_ hint: String?) -> String? {
+        let hint = hint?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return hint?.isEmpty == false ? hint : nil
     }
 
     /// Opens a locked note with its key (`NoteCipher.lock(opening:password:)`), so it can be shown and edited.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import Testing
 
@@ -9,6 +10,20 @@ import Testing
 @Suite struct NoteCipherTests {
     /// Few rounds, so the suite stays quick; the real count is tested once.
     let lock = NoteCipher.newLock(password: "correct horse", rounds: 1_000)
+    /// Stands in for this Mac's Secure Enclave key: the package tests cannot use the enclave.
+    let mac = P256.KeyAgreement.PrivateKey()
+
+    var recipient: EnclaveRecipient {
+        get throws {
+            try EnclaveRecipient(
+                macID: Data(repeating: 7, count: 16), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
+        }
+    }
+
+    /// What the app does with the enclave key: its agreement with the opening's ephemeral key.
+    static func agreeing(with key: P256.KeyAgreement.PrivateKey) -> (EnclaveOpening) throws -> SharedSecret {
+        { opening in try key.sharedSecretFromKeyAgreement(with: .init(rawRepresentation: opening.ephemeral)) }
+    }
 
     @Test(arguments: [
         "", "# Title\nline", "emoji 🍃 and Кириллица\r\nCRLF\r\n", String(repeating: "long ", count: 5_000),
@@ -19,6 +34,21 @@ import Testing
         #expect(!sealed.contains("Title") && !sealed.contains("emoji"))
         #expect(try NoteCipher.open(sealed, with: lock) == text)
         #expect(try NoteCipher.open(sealed, with: NoteCipher.lock(opening: sealed, password: "correct horse")) == text)
+    }
+
+    /// A Touch ID opening the reader would skip is never written: a note sealed for it alone would show a lock with no
+    /// way in (ADR-0019).
+    @Test func anEnclaveKeyTheReaderWouldSkipIsRefusedBeforeAnythingIsSealed() throws {
+        #expect(throws: NoteCipherError.unusableEnclaveKey) {
+            try EnclaveRecipient(macID: Data(count: 16), publicKey: mac.publicKey, keyBlob: Data(count: 1_025))
+        }
+        #expect(throws: NoteCipherError.unusableEnclaveKey) {
+            try EnclaveRecipient(macID: Data(count: 15), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
+        }
+        let largest = try EnclaveRecipient(
+            macID: Data(count: 16), publicKey: mac.publicKey, keyBlob: Data(count: 1_024))
+        let sealed = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: nil, enclave: largest))
+        #expect(NoteCipher.enclaveOpening(of: sealed)?.keyBlob.count == 1_024, "the largest blob still reads back")
     }
 
     @Test func theBodyIsOneArmoredBlock() throws {
@@ -43,9 +73,15 @@ import Testing
         #expect(throws: NoteCipherError.cannotOpen) {
             try NoteCipher.open(sealed, with: NoteCipher.newLock(password: "correct horse", rounds: 1_000))
         }
-        var blob = NoteCipher.blob(of: sealed)!
+        var blob = try #require(NoteCipher.blob(of: sealed))
         blob[blob.count - 1] ^= 1
         #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.open(NoteCipher.armor(blob), with: lock) }
+        var opening = try #require(NoteCipher.blob(of: sealed))
+        opening[10] ^= 1  // inside the password opening's salt
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.open(NoteCipher.armor(opening), with: lock) }
+        #expect(throws: NoteCipherError.cannotOpen) {
+            try NoteCipher.lock(opening: NoteCipher.armor(opening), password: "correct horse")
+        }
     }
 
     @Test func thePasswordIsTheSameInAnyUnicodeForm() throws {
@@ -56,8 +92,12 @@ import Testing
 
     @Test func theRealRoundCountIsWrittenAndRead() throws {
         let real = NoteCipher.newLock(password: "pw")
-        #expect(real.rounds == 600_000)
         let sealed = try NoteCipher.seal("text", with: real)
+        guard case .password(let rounds, _, _)? = NoteCipher.block(of: sealed)?.openings.first else {
+            Issue.record("no password opening")
+            return
+        }
+        #expect(rounds == 600_000)
         #expect(try NoteCipher.lock(opening: sealed, password: "pw") == real)
     }
 
@@ -81,8 +121,106 @@ import Testing
 
     /// A damaged or hostile file must not keep Leaf deriving a key for hours.
     @Test func anAbsurdRoundCountIsNotSealed() throws {
-        var blob = NoteCipher.blob(of: try NoteCipher.seal("x", with: lock))!
+        let version1 = NoteCipher.version1Lock(password: "correct horse", rounds: 1_000)
+        var blob = try #require(NoteCipher.blob(of: try NoteCipher.seal("x", with: version1)))
         blob.replaceSubrange(1..<5, with: [0xFF, 0xFF, 0xFF, 0xFF])
         #expect(!NoteCipher.isSealed(NoteCipher.armor(blob)))
+    }
+
+    // MARK: Ways of opening (version 2)
+
+    @Test func theEnclaveOpensANoteSealedForIt() throws {
+        let sealed = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: nil, enclave: try recipient))
+        let opened = try NoteCipher.lock(opening: sealed) { opening in
+            #expect(opening.keyBlob == Data("blob".utf8))
+            #expect(opening.macID == Data(repeating: 7, count: 16))
+            return try Self.agreeing(with: mac)(opening)
+        }
+        #expect(try NoteCipher.open(sealed, with: opened) == "secret")
+        #expect(!NoteCipher.hasPassword(sealed))
+        #expect(!opened.hasPassword)
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: sealed, password: "") }
+        #expect(throws: NoteCipherError.cannotOpen) {
+            try NoteCipher.lock(opening: sealed, agreeing: Self.agreeing(with: P256.KeyAgreement.PrivateKey()))
+        }
+    }
+
+    @Test func eitherWayOpensANoteSealedForBoth() throws {
+        let both = NoteCipher.newLock(password: "pw", enclave: try recipient, rounds: 1_000)
+        let sealed = try NoteCipher.seal("secret", with: both)
+        #expect(try NoteCipher.lock(opening: sealed, password: "pw") == both)
+        #expect(try NoteCipher.lock(opening: sealed, agreeing: Self.agreeing(with: mac)) == both)
+        #expect(NoteCipher.hasPassword(sealed) && both.hasPassword)
+        #expect(NoteCipher.enclaveOpening(of: sealed)?.macID == Data(repeating: 7, count: 16))
+        #expect(NoteCipher.version(of: sealed) == 2)
+    }
+
+    @Test func changingThePasswordLocksOutTheOldOneAndKeepsTheEnclave() throws {
+        let both = NoteCipher.newLock(password: "old", enclave: try recipient, rounds: 1_000)
+        let before = try NoteCipher.seal("before", with: both)
+        let changed = try NoteCipher.changingPassword(of: both, to: "new", rounds: 1_000)
+        let after = try NoteCipher.seal("after", with: changed)
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: after, password: "old") }
+        #expect(try NoteCipher.open(after, with: NoteCipher.lock(opening: after, password: "new")) == "after")
+        let throughTheEnclave = try NoteCipher.lock(opening: after, agreeing: Self.agreeing(with: mac))
+        #expect(try NoteCipher.open(after, with: throughTheEnclave) == "after")
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.open(before, with: changed) }
+    }
+
+    @Test func aVersion1BlockStillOpensAndStaysVersion1() throws {
+        let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
+        let sealed = try NoteCipher.seal("old", with: version1)
+        #expect(NoteCipher.version(of: sealed) == 1)
+        let opened = try NoteCipher.lock(opening: sealed, password: "pw")
+        #expect(opened == version1)
+        #expect(NoteCipher.version(of: try NoteCipher.seal("again", with: opened)) == 1)
+        #expect(NoteCipher.enclaveOpening(of: sealed) == nil)
+        #expect(NoteCipher.hasPassword(sealed) && opened.hasPassword)
+    }
+
+    @Test func changingAVersion1PasswordMakesVersion2() throws {
+        let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
+        let changed = try NoteCipher.changingPassword(of: version1, to: "new", rounds: 1_000)
+        let sealed = try NoteCipher.seal("text", with: changed)
+        #expect(NoteCipher.version(of: sealed) == 2)
+        #expect(try NoteCipher.open(sealed, with: NoteCipher.lock(opening: sealed, password: "new")) == "text")
+    }
+
+    @Test func aBlockOfANewerVersionIsSealedButNeverOpens() {
+        let newer = NoteCipher.armor(Data([3]) + Data(repeating: 0, count: 80))
+        #expect(NoteCipher.isSealed(newer))
+        #expect(NoteCipher.version(of: newer) == 3)
+        #expect(!NoteCipher.hasPassword(newer))
+        #expect(NoteCipher.enclaveOpening(of: newer) == nil)
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: newer, password: "pw") }
+    }
+
+    static func passwordOpening(rounds: UInt32) -> Data {
+        var opening = Data([1, 0, 4 + 16 + 60])
+        withUnsafeBytes(of: rounds.bigEndian) { opening.append(contentsOf: $0) }
+        return opening + Data(repeating: 0, count: 16 + 60)
+    }
+
+    static let box = Data(repeating: 0, count: 12 + 5 + 16)
+
+    static let damagedBlocks: [Data] = {
+        let fiveOpenings: Data = (0..<5).reduce(Data()) { all, _ in all + passwordOpening(rounds: 1_000) }
+        let noOpening: Data = Data([2, 0]) + box
+        let moreThanFour: Data = Data([2, 5]) + fiveOpenings + box
+        let lengthPastTheEnd: Data = Data([2, 1, 1, 0xFF, 0xFF]) + box
+        let absurdRounds: Data = Data([2, 1]) + passwordOpening(rounds: 0xFFFF_FFFF) + box
+        let cutAfterOpenings: Data = Data([2, 1]) + passwordOpening(rounds: 1_000)
+        return [noOpening, moreThanFour, lengthPastTheEnd, absurdRounds, cutAfterOpenings]
+    }()
+
+    /// A damaged or hostile block stays locked: it never crashes, and never derives a key for minutes.
+    @Test(arguments: damagedBlocks)
+    func aDamagedVersion2BlockStaysSealedAndNeverOpens(_ blob: Data) {
+        let body = NoteCipher.armor(blob)
+        #expect(NoteCipher.isSealed(body))
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: body, password: "pw") }
+        #expect(throws: NoteCipherError.cannotOpen) {
+            try NoteCipher.lock(opening: body, agreeing: Self.agreeing(with: P256.KeyAgreement.PrivateKey()))
+        }
     }
 }

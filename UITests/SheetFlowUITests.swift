@@ -1149,7 +1149,7 @@ final class SheetFlowUITests: XCTestCase {
     /// tried meanwhile must not open it behind the hidden sheet (ADR-0018).
     @MainActor
     func testAnUnlockStillRunningAsTheSheetHidesLeavesTheNoteLocked() {
-        let app = launchLeaf(arguments: ["-testingUnlockDelay", "8"])
+        let app = launchLeaf(arguments: ["-testingPasswordDelay", "8"])
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
         app.buttons["moreButton"].click()
@@ -1178,6 +1178,151 @@ final class SheetFlowUITests: XCTestCase {
         chooseFromStatusMenu("toggleSheet", in: app)
         XCTAssertTrue(field.waitForExistence(timeout: 5), "shown again, the note is still locked")
         XCTAssertFalse(app.textViews["noteEditor"].exists)
+        app.terminate()
+    }
+
+    /// A note with only a password shows its field at once, and nothing else: no Touch ID button, and its hint only
+    /// after a wrong password (ADR-0019).
+    @MainActor
+    func testAHintShowsOnlyAfterAWrongPassword() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in from before")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1")
+        let hint = app.textFields["encryptHintField"]
+        hint.click()
+        hint.typeText("first pet")
+        app.buttons["encryptButton"].click()
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "a password-only note shows its field at once")
+        XCTAssertFalse(app.buttons["unlockWithTouchIDButton"].exists, "Touch ID cannot open it")
+        XCTAssertFalse(app.staticTexts["Hint: first pet"].exists, "no hint before a wrong password")
+        field.click()
+        field.typeText("nope\r")
+        XCTAssertTrue(app.staticTexts["Wrong password."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Hint: first pet"].waitForExistence(timeout: 5), "the hint after a wrong one")
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw1\r")
+        let reopened = app.textViews["noteEditor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5), "its password opens it")
+        XCTAssertEqual(reopened.value as? String, "Diary\nsecret words")
+        app.terminate()
+    }
+
+    /// Change Password… in the More menu seals the note for a new password and hint: the old one opens it no more
+    /// (ADR-0019).
+    @MainActor
+    func testChangingThePasswordLocksOutTheOldOne() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+
+        app.buttons["moreButton"].click()
+        let change = app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5), "the More menu offers it for a note with a password")
+        change.click()
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for the new password")
+        XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in")
+        password.click()
+        password.typeText("pw2")
+        verify.click()
+        verify.typeText("pw2")
+        let hint = app.textFields["encryptHintField"]
+        hint.click()
+        hint.typeText("new hint")
+        let before = notesText()
+        app.buttons["changePasswordButton"].click()
+        XCTAssertTrue(waitUntil { self.notesText() != before }, "the note was written again")
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked as the sheet hid")
+        field.click()
+        field.typeText("pw1\r")
+        XCTAssertTrue(
+            app.staticTexts["Wrong password."].waitForExistence(timeout: 5), "the old password opens it no more")
+        XCTAssertTrue(app.staticTexts["Hint: new hint"].waitForExistence(timeout: 5))
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw2\r")
+        let reopened = app.textViews["noteEditor"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5), "the new password opens it")
+        XCTAssertEqual(reopened.value as? String, "Diary\nsecret words")
+        app.terminate()
+    }
+
+    /// A password change still running as the sheet hides is written all the same, and the note locks after it: the
+    /// new password opens it (ADR-0019).
+    @MainActor
+    func testAPasswordChangeRunningAsTheSheetHidesIsStillWritten() {
+        let app = launchLeaf(arguments: ["-testingPasswordDelay", "4"])
+        let editor = showSheet(in: app)
+        editor.typeText("Diary\nsecret words")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch.click()
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw2")
+        verify.click()
+        verify.typeText("pw2")
+        let before = notesText()
+        app.buttons["changePasswordButton"].click()
+        app.typeKey(.escape, modifierFlags: [])  // the card closes; the change goes on
+        XCTAssertTrue(password.waitForNonExistence(timeout: 3), "the card closed")
+        app.typeKey(.escape, modifierFlags: [])  // hidden while the new password is made
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 3), "the sheet hid")
+        XCTAssertTrue(waitUntil(timeout: 15) { self.notesText() != before }, "the change was written all the same")
+
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked once the change was written")
+        field.click()
+        field.typeText("pw2\r")
+        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 15), "the new password opens it")
         app.terminate()
     }
 

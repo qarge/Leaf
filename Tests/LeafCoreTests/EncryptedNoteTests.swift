@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import Testing
 
@@ -301,5 +302,77 @@ import Testing
         let named = Attachments.stillNamed(
             [picture], inFilesUnder: [folder.notes], skipping: picture.deletingLastPathComponent())
         #expect(named == nil, "unknown, so every picture stays")
+    }
+
+    // MARK: Ways of opening (ADR-0019)
+
+    @Test func aNoteSealedForTheEnclaveKeepsItsOpeningsOnEverySave() async throws {
+        let mac = P256.KeyAgreement.PrivateKey()
+        let recipient = try EnclaveRecipient(
+            macID: Data(repeating: 1, count: 16), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Diary\nfirst"
+        note = try await store.save(note)
+        note = try await store.encrypt(note, with: NoteCipher.newLock(password: nil, enclave: recipient), hint: nil)
+        for edit in 1...10 {
+            note.body = "# Diary\nedit \(edit)"
+            note = try await store.save(note)
+        }
+        let fresh = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let opened = try await fresh.open(note.url)
+        #expect(opened.isLocked)
+        let key = try NoteCipher.lock(opening: opened.body, agreeing: NoteCipherTests.agreeing(with: mac))
+        #expect(try await fresh.unlock(opened, with: key).body == "# Diary\nedit 10")
+        #expect(opened.text[NoteCipher.hintKey] == nil)
+        #expect(!NoteCipher.hasPassword(opened.body))
+    }
+
+    @Test func changingThePasswordRewritesTheNoteForTheNewOneAndItsHint() async throws {
+        let old = NoteCipher.newLock(password: "old", rounds: 1_000)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Diary\nsecret"
+        note.text["mood"] = "glad"
+        note = try await store.save(note)
+        note = try await store.encrypt(note, with: old, hint: "h1")
+        let new = try NoteCipher.changingPassword(of: old, to: "new", rounds: 1_000)
+        note = try await store.changeLock(note, to: new, hint: "h2")
+        #expect(note.lock == new)
+
+        let fresh = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let opened = try await fresh.open(note.url)
+        #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: opened.body, password: "old") }
+        let key = try NoteCipher.lock(opening: opened.body, password: "new")
+        #expect(try await fresh.unlock(opened, with: key).body == "# Diary\nsecret")
+        #expect(opened.text[NoteCipher.hintKey] == "h2")
+        #expect(opened.text["mood"] == "glad")
+        #expect(try folder.markdownFiles().count == 1, "no conflict copy")
+    }
+
+    @Test func aVersion1NoteStillOpensAndStaysVersion1() async throws {
+        let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Old\nfirst"
+        note = try await store.save(note)
+        note = try await store.encrypt(note, with: version1, hint: nil)
+        note.body = "# Old\nsecond"
+        note = try await store.save(note)
+        let body = NoteText(parsing: try readString(note.url)).body
+        #expect(NoteCipher.version(of: body) == 1)
+        #expect(try NoteCipher.open(body, with: NoteCipher.lock(opening: body, password: "pw")) == "# Old\nsecond")
+    }
+
+    @Test func aNoteFromANewerLeafStaysLocked() async throws {
+        let newer = NoteCipher.armor(Data([3]) + Data(repeating: 9, count: 80))
+        let url = folder.notes.appending(path: "Future.md")
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        try Data("---\nid: \(UUID().uuidString)\n---\n\(newer)".utf8).write(to: url)
+        var opened = try await store.open(url)
+        #expect(opened.isLocked)
+        let summary = try #require(await store.summaries().first)
+        #expect(summary.encrypted && summary.preview.isEmpty)
+        #expect(try await store.renameToMatchTitle(opened, untitledPrefix: "Untitled").url == url)
+        opened.body = "# Typed over it"
+        await #expect(throws: NoteStoreError.locked(url)) { try await store.save(opened) }
+        #expect(NoteText(parsing: try readString(url)).body == newer)
     }
 }

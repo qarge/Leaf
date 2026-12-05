@@ -13,7 +13,7 @@ Moved verbatim from CLAUDE.md's Status section on 2026-12-01 (the owner's choice
 
 - **Stages.** Stage 1 (foundation) was done on 2026-09-16, Stage 2 (MVP) on 2026-09-18, Stage 3 on 2026-09-26. Stage 4 is in progress (the owner chose the order on 2026-09-29: reliability first); what it still lacks is on the roadmap in [README.md](../README.md#planned-features).
 - **Not yet checked by hand** (since Stage 1): the sheet over a full-screen app and on another Space; a notes folder in iCloud Drive; the emoji picker (the system viewer from the sheet too), IME and VoiceOver inside the non-activating panel.
-- **Encrypted notes** ([ADR-0018](adr/0018-encrypted-notes.md); the owner skipped the questions, so every choice there is Claude's, for the owner to review). Not built yet: changing the password, forgetting the kept one, notes tied to an app or a website.
+- **Encrypted notes** ([ADR-0018](adr/0018-encrypted-notes.md), reviewed by the owner on 2026-12-04 and partly replaced by [ADR-0019](adr/0019-encrypted-notes-touch-id-and-own-passwords.md)): Touch ID by default, a password per note, Change Password. Not built: Touch ID added on a second Mac, forgetting the password an earlier Leaf kept, notes tied to an app or a website.
 - **Audits** are in `docs/audit/` (reports, `PROGRESS.md`); the tags `pre-audit-baseline`, `pre-audit-2026-10-01` and `pre-cleanup-2026-10-27` mark the code before each.
 
 ## By stage and by date

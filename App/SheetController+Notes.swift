@@ -183,6 +183,7 @@ extension SheetController {
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
+            await Preferences.testingPause("testingOpenDelay")
             await switchTo(next, in: store, selection: selection(next.body))
         } catch {
             reportOpenError(error, url: url)
@@ -196,7 +197,19 @@ extension SheetController {
         let path = url.resolvingSymlinksInPath().path
         notesOpening.append(path)
         return { [weak self] in
-            if let index = self?.notesOpening.firstIndex(of: path) { self?.notesOpening.remove(at: index) }
+            guard let self else { return }
+            if let index = notesOpening.firstIndex(of: path) { notesOpening.remove(at: index) }
+            let waiters = openingWaiters
+            openingWaiters = []
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+
+    /// Returns once `url` is no longer opening into the sheet or a window (`holdOpening`).
+    func waitWhileOpening(_ url: URL) async {
+        let path = url.resolvingSymlinksInPath().path
+        while notesOpening.contains(path) {
+            await withCheckedContinuation { openingWaiters.append($0) }
         }
     }
 

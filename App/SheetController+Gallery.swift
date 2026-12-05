@@ -21,6 +21,10 @@ extension SheetController {
     /// Changes one of Leaf's own frontmatter keys of a note (a pin, a colour label, Delete When Unused) and reloads
     /// the gallery.
     func change(_ url: URL, failure: String, _ apply: (NoteStore, Note) async throws -> Note) async {
+        // A note opening into the sheet or a window was read before this change writes: changed beside it, the file
+        // would take an edit made elsewhere meanwhile as the base, under the older text the opening then shows, and
+        // that text's next save would go over the edit. It is changed where it shows, once it does.
+        await waitWhileOpening(url)
         guard let store else { return }
         do {
             if let sticky = sticky(showing: url) {

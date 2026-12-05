@@ -953,6 +953,44 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A pin from the gallery of a note still opening into the sheet waits for it to show. Changed beside it, the file
+    /// took an edit made elsewhere as the base while the sheet showed the older text, and the sheet's next save went
+    /// over that edit.
+    @MainActor
+    func testAPinOfANoteStillOpeningKeepsAnEditMadeElsewhere() throws {
+        let app = launchLeaf(arguments: ["-testingOpenDelay", "6"])
+        let editor = showSheet(in: app)
+        editor.typeText("First\none")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Second")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let first = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "First")).firstMatch
+
+        first.click()  // it opens, slowly
+        // Another Mac edits the file while it opens, then the note is pinned from the gallery.
+        let file = folder.appending(path: "notes/First.md")
+        let onDisk = try String(contentsOf: file, encoding: .utf8)
+        try onDisk.replacingOccurrences(of: "\none", with: "\none (outside)").write(
+            to: file, atomically: true, encoding: .utf8)
+        first.rightClick()
+        let pin = app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Pin"))
+            .firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        pin.click()
+
+        XCTAssertTrue(
+            waitUntil { editor.exists && (editor.value as? String)?.hasPrefix("First") == true }, "the note shows")
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\ntwo")
+        XCTAssertTrue(
+            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one (outside)\ntwo") == true },
+            "the edit made elsewhere stays: \(notesText())")
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("pinned: true"), "and so does the pin")
+        app.terminate()
+    }
+
     /// The text of every note file, for checks that do not care about names.
     private func notesText() -> String {
         noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }

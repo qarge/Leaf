@@ -86,6 +86,9 @@ extension SheetController {
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
     /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
     private func moveToSheet(_ sticky: StickyNoteWindow) async {
+        // Held from the window to the sheet's own hold: once the window has closed, neither names the note.
+        let release = holdOpening(sticky.note.url)
+        defer { release() }
         guard await sticky.close().value else { return }  // `onClosed` took it out of `stickies`
         await open(sticky.note.url)
     }

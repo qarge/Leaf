@@ -1,6 +1,6 @@
 # Encrypted notes with Touch ID by default and a password per note: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Encrypted notes open only in the ways they were encrypted with (Touch ID on this Mac, the note's own
 password, or both), chosen in Settings, with no notes-wide password and no hint the person did not set.
@@ -107,7 +107,7 @@ HKDF-SHA256 of the agreement between `ephemeral` and the enclave key (kind 2). A
 skipped. `changingPassword` draws a new note key and seals it for the new password and, through `publicKey` and a
 new ephemeral key, for the old lock's enclave opening if it had one.
 
-- [ ] **Step 1: Write the failing tests.** Keep every existing test (the `newLock(password:rounds:)` calls now make
+- [x] **Step 1: Write the failing tests.** Keep every existing test (the `newLock(password:rounds:)` calls now make
   version 2); change `theRealRoundCountIsWrittenAndRead` to read the password opening's rounds from the parsed block
   (600,000) instead of `NoteLock.rounds`, and build `anAbsurdRoundCountIsNotSealed` from `version1Lock`. Add, with a
   software enclave `let mac = P256.KeyAgreement.PrivateKey()` and `EnclaveRecipient(macID: Data(repeating: 7, count:
@@ -129,12 +129,12 @@ new ephemeral key, for the old lock's enclave opening if it had one.
     end, a password opening with rounds `0xFFFF_FFFF`, a block cut after its openings. Each is sealed and every
     `lock(opening:…)` throws `.cannotOpen` at once.
   - In `aWrongPasswordOrAChangedByteDoesNotOpen`, also flip one byte inside the openings.
-- [ ] **Step 2: Run** `swift test --filter NoteCipherTests`. Expected: the new tests fail to compile or fail.
-- [ ] **Step 3: Implement** the interfaces above in `NoteCipher.swift`: one internal parser of the blob (version,
+- [x] **Step 2: Run** `swift test --filter NoteCipherTests`. Expected: the new tests fail to compile or fail.
+- [x] **Step 3: Implement** the interfaces above in `NoteCipher.swift`: one internal parser of the blob (version,
   header, openings, box) used by `isSealed`, `open`, both `lock(opening:)` and the readers; `blob(of:)` accepts any
   version byte, with today's checks for version 1.
-- [ ] **Step 4: Run** `swift test`. Expected: all pass.
-- [ ] **Step 5: Commit** `feat(core): a note's key sealed once per way of opening it`.
+- [x] **Step 4: Run** `swift test`. Expected: all pass.
+- [x] **Step 5: Commit** `feat(core): a note's key sealed once per way of opening it`.
 
 ### Task 2: The store changes a note's lock
 
@@ -148,7 +148,7 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   writes the note sealed with `key`, merging a version on disk through the note's old key, with the hint on one line
   (the same normalization as `encrypt`; nil or empty removes `password-hint`).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `aNoteSealedForTheEnclaveKeepsItsOpeningsOnEverySave`: encrypt with a software-enclave lock and no hint; save ten
     edits; a fresh `NoteStore` on the folder opens it locked; it unlocks through the closure; the file has no
     `password-hint` and `NoteCipher.hasPassword` is false.
@@ -159,11 +159,11 @@ new ephemeral key, for the old lock's enclave opening if it had one.
     version 1 and opens with its password.
   - `aNoteFromANewerLeafStaysLocked`: a file holding frontmatter and a version 3 block opens locked; its summary has
     no preview; `save` of it with a plain body throws `NoteStoreError.locked`; `renameToMatchTitle` keeps its name.
-- [ ] **Step 2: Run** `swift test --filter EncryptedNoteTests`. Expected: `changeLock` missing; the others may pass
+- [x] **Step 2: Run** `swift test --filter EncryptedNoteTests`. Expected: `changeLock` missing; the others may pass
   already (then they guard Task 1's behaviour through the store, which is their purpose).
-- [ ] **Step 3: Implement** `changeLock`.
-- [ ] **Step 4: Run** `swift test`. Expected: all pass.
-- [ ] **Step 5: Commit** `feat(core): a note's password can change`.
+- [x] **Step 3: Implement** `changeLock`.
+- [x] **Step 4: Run** `swift test`. Expected: all pass.
+- [x] **Step 5: Commit** `feat(core): a note's password can change`.
 
 ### Task 3: Encrypting and the lock in the app
 
@@ -216,18 +216,18 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   "If the password is lost, no one can open this note, not even Leaf.", plus "Touch ID also opens it on this Mac." for
   both. The old "one password for all your encrypted notes" and "Leaf keeps it on this Mac for Touch ID" lines go.
 
-- [ ] **Step 1: Write the failing UI test** `testAHintShowsOnlyAfterAWrongPassword`: encrypt with "pw1" and hint
+- [x] **Step 1: Write the failing UI test** `testAHintShowsOnlyAfterAWrongPassword`: encrypt with "pw1" and hint
   "first pet"; hide and show; `unlockWithTouchIDButton` absent, `unlockPasswordField` present, "Hint: first pet"
   absent; type "nope" → "Wrong password." and "Hint: first pet" appear; type "pw1" → the note opens. The existing
   two encryption tests stay as they are.
-- [ ] **Step 2: Run it** (quit the installed Leaf first): `xcodebuild test -scheme Leaf -destination
+- [x] **Step 2: Run it** (quit the installed Leaf first): `xcodebuild test -scheme Leaf -destination
   'platform=macOS' -only-testing:LeafUITests/SheetFlowUITests/testAHintShowsOnlyAfterAWrongPassword`. Expected: FAIL
   (the hint shows before any try).
-- [ ] **Step 3: Implement** the interfaces and behaviour above; Russian for every new string.
-- [ ] **Step 4: Run** the new test and `testAnEncryptedNoteLocksAsTheSheetHidesAndItsPasswordOpensIt`,
+- [x] **Step 3: Implement** the interfaces and behaviour above; Russian for every new string.
+- [x] **Step 4: Run** the new test and `testAnEncryptedNoteLocksAsTheSheetHidesAndItsPasswordOpensIt`,
   `testAnUnlockStillRunningAsTheSheetHidesLeavesTheNoteLocked`; then `swift test`, the Debug build, lint, headers,
   translations; `scripts/install.sh`. Expected: all pass, no warnings.
-- [ ] **Step 5: Commit** `feat(app): notes encrypted with Touch ID or their own password, and a quieter lock`.
+- [x] **Step 5: Commit** `feat(app): notes encrypted with Touch ID or their own password, and a quieter lock`.
 
 ### Task 4: Change Password
 
@@ -250,13 +250,13 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   `changePasswordButton`). The card's submit calls `changePassword` for `.changePassword` and `encrypt` otherwise
   (`touchID` true for `.touchIDNotice` and `.newPassword(alsoTouchID: true)`).
 
-- [ ] **Step 1: Write the failing UI test** `testChangingThePasswordLocksOutTheOldOne`: encrypt with "pw1"; More →
+- [x] **Step 1: Write the failing UI test** `testChangingThePasswordLocksOutTheOldOne`: encrypt with "pw1"; More →
   Change Password…; "pw2" twice, hint "new hint"; `changePasswordButton`; hide and show; "pw1" → "Wrong password."
   and "Hint: new hint"; "pw2" → the note opens with its text.
-- [ ] **Step 2: Run it.** Expected: FAIL (no menu item).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** it, the three encryption UI tests, `swift test`, build, lint, headers, translations; install.
-- [ ] **Step 5: Commit** `feat(app): a note's password can change`.
+- [x] **Step 2: Run it.** Expected: FAIL (no menu item).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** it, the three encryption UI tests, `swift test`, build, lint, headers, translations; install.
+- [x] **Step 5: Commit** `feat(app): a note's password can change`.
 
 ### Task 5: The setting
 
@@ -271,13 +271,13 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   `@AppStorage(Preferences.encryptionMethod, store: Preferences.store)`. Without the enclave (or in a testing run) the
   row shows "Password" and the detail "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here."
 
-- [ ] **Step 1: Implement** the card.
-- [ ] **Step 2: Run** the Debug build, lint, headers, translations, `swift test`; install. Expected: clean.
-- [ ] **Step 3: Owner check (AskUserQuestion, then verify from the defaults and the files):** Settings show the card
+- [x] **Step 1: Implement** the card.
+- [x] **Step 2: Run** the Debug build, lint, headers, translations, `swift test`; install. Expected: clean.
+- [x] **Step 3: Owner check (AskUserQuestion, then verify from the defaults and the files):** Settings show the card
   with Touch ID chosen; Encrypt a test note shows the notice once, then seals with nothing asked; hide and show: one
   Unlock with Touch ID, no password, no hint; Touch ID opens it. Both: the card asks a password; locked, Touch ID and
   Use Password… both open it. Change Password on it; Touch ID still opens it.
-- [ ] **Step 4: Commit** `feat(app): Settings choose how new notes are encrypted`.
+- [x] **Step 4: Commit** `feat(app): Settings choose how new notes are encrypted`.
 
 ### Task 6: Records
 
@@ -288,8 +288,8 @@ new ephemeral key, for the old lock's enclave opening if it had one.
   enclave opening), `docs/ARCHITECTURE.md` (if it names `NotesPassword`'s role), `CHANGELOG.md`, `docs/HISTORY.md`,
   `docs/audit/PROGRESS.md`, the spec's status line.
 
-- [ ] **Step 1: Write** the ADR (the decision, the format, what replaced ADR-0018 and why) and the records.
-- [ ] **Step 2: Run** every check of the Global Constraints once more.
-- [ ] **Step 3: Commit** `docs: encrypted notes open with Touch ID or their own password (ADR-0019)`.
+- [x] **Step 1: Write** the ADR (the decision, the format, what replaced ADR-0018 and why) and the records.
+- [x] **Step 2: Run** every check of the Global Constraints once more.
+- [x] **Step 3: Commit** `docs: encrypted notes open with Touch ID or their own password (ADR-0019)`.
 - [ ] **Step 4: Final whole-branch review** by a fresh subagent on the most capable model, with this plan, the spec
   and the Review Focus; then one fix pass, the owner's word on merging into `cleanup/2026-10-27`, and install.

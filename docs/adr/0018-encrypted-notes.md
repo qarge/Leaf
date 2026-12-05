@@ -1,7 +1,9 @@
 # ADR-0018: Encrypted notes seal the body with a password that Touch ID releases
 
-**Status:** Accepted, 2026-10-17. The owner asked for the roadmap's encrypted notes without questions; every choice
-below is Claude's call, made for them to review.
+**Status:** Accepted, 2026-10-17; the one notes password and its Touch ID are replaced by
+[ADR-0019](0019-encrypted-notes-touch-id-and-own-passwords.md) (2026-12-04), which keeps the store rules and opens
+the version 1 blocks this one writes. The owner asked for the roadmap's encrypted notes without questions; every
+choice below was Claude's call, made for them to review.
 
 ## Context
 The roadmap lists "Encrypted notes with Touch ID". Notes are plain `.md` files in a folder that may sync through

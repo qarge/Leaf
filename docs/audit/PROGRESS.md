@@ -205,6 +205,19 @@
   - Merged `main` into this branch (the lock after hiding takes `isSheetShown`; a reload's read error stays logged).
   - Checks: 430 package tests (431 here after the merge), Debug builds of both branches without warnings,
     lint, headers; the UI tests of the lock after hiding (both) and of the labels passed on the fix branch.
+- Encrypted notes redone (2026-12-04/05, the owner's request: Leaf showed a password and a hint they never set). The
+  cleanup's freeze on features is lifted for this work only. Design and plan approved by the owner
+  ([spec](../superpowers/specs/2026-12-04-encrypted-notes-unlock-methods-design.md),
+  [plan](../superpowers/plans/2026-12-04-encrypted-notes-unlock-methods.md), [ADR-0019](../adr/0019-encrypted-notes-touch-id-and-own-passwords.md)).
+  On `feature/encrypted-notes-2026-12-04`, from this branch: a key per note with its openings in the block (version 2),
+  `NoteStore.changeLock`, `NoteEnclave` (an enclave key per Touch ID note), the lock showing only the ways a note
+  opens, the one-time Touch ID card, Change Password…, Settings → Encrypted Notes.
+  - Tests first: the version 2 block (16 cipher tests, a software P256 key standing in for the enclave), the store
+    (4 new), the UI tests `testAHintShowsOnlyAfterAWrongPassword` and `testChangingThePasswordLocksOutTheOldOne`,
+    each seen failing; the two older encryption UI tests pass unchanged.
+  - The owner checked Touch ID by hand (2026-12-05): the default path, Both and Change Password, "all as described";
+    the file and the log confirmed it (version 2, a password and an enclave opening, a cancel as `LAError` −2).
+  - Waiting: the whole-branch review in a fresh subagent, then the owner's word on merging into this branch.
 
 ## Audit of 2026-10-01
 

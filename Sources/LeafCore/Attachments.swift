@@ -157,7 +157,7 @@ extension Attachments {
                     guard linksOnlySealed,
                         !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
                     else { return nil }
-                    continue
+                    // Its plain frontmatter is still read below: the sealed block is base64 and names nothing.
                 }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }

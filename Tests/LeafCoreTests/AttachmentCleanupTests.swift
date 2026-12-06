@@ -167,4 +167,23 @@ import Testing
             trustingVersion3: true)
         #expect(named == [x.url])
     }
+
+    @Test func aVersion3NotesPlainFrontmatterStillNamesAPicture() throws {
+        let a = try picture("a")
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        let body = try NoteCipher.seal("secret", with: lock)
+        _ = try write("---\npassword-hint: see attachments/a.png\n---\n" + body, to: "Secret.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [a])
+    }
+
+    @Test func aVersion3NoteNextToAPlainNoteThatLinksThePictureGivesIt() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        _ = try write("![](attachments/a.png)", to: "Plain.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [a])
+    }
 }

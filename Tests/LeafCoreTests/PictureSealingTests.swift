@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import CryptoKit
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+/// Sealing and unsealing a note's picture links (whole-note encryption design, 2026-12-06).
+@Suite struct PictureSealingTests {
+    let a = Data([1, 2, 3, 4, 5])
+    let b = Data([9, 8, 7])
+
+    func notes() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "leaf-sealing-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: Attachments.folder(in: folder), withIntermediateDirectories: true)
+        return folder
+    }
+
+    func put(_ data: Data, _ name: String, in notes: URL) throws -> URL {
+        let url = Attachments.folder(in: notes).appending(path: name)
+        try data.write(to: url)
+        return url
+    }
+
+    /// The sources of every `](…)` in a body.
+    func sources(_ body: String) -> [String] {
+        body.components(separatedBy: "](").dropFirst().map { String($0.prefix { $0 != ")" }) }
+    }
+
+    func sealedFiles(in notes: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: Attachments.folder(in: notes), includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == SealedPicture.fileExtension }
+    }
+
+    @Test func eachFileIsSealedOnce() throws {
+        let notes = try notes()
+        let aURL = try put(a, "a.png", in: notes)
+        let bURL = try put(b, "b.png", in: notes)
+        _ = try put(Data("pdf".utf8), "doc.pdf", in: notes)
+        let body = """
+            ![](attachments/a.png) ![x](attachments/a.png)
+            ![](attachments/b.png)
+            ![](https://example.com/p.png)
+            ![](/tmp/c.png)
+            [doc](attachments/doc.pdf)
+            """
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(try sealedFiles(in: notes).count == 2)
+        #expect(sealed.originals.map(\.lastPathComponent) == ["a.png", "b.png"])
+        #expect(sealed.leftPlain == 2)
+        #expect(sealed.otherFiles == 1)
+        #expect(sealed.body.contains("[doc](attachments/doc.pdf)"))
+        let links = sources(sealed.body).filter { $0.contains(".leafpic#key=") }
+        #expect(links.count == 3)
+        let expected = [aURL: a, bURL: b]
+        for (original, bytes) in expected {
+            #expect(try Data(contentsOf: original) == bytes)
+        }
+        // each copy opens to its original's bytes
+        var opened: [Data] = []
+        for link in links {
+            let parts = SealedPicture.parts(of: link)
+            let file = try Data(contentsOf: notes.appending(path: parts.path))
+            opened.append(try SealedPicture.open(file, with: #require(parts.key)).bytes)
+        }
+        #expect(opened == [a, a, b])
+        #expect(links[0] == links[1])
+    }
+
+    @Test func sealingNeverTouchesAnOriginal() throws {
+        let notes = try notes()
+        let aURL = try put(a, "a.png", in: notes)
+        let bURL = try put(b, "b.png", in: notes)
+        _ = try PictureSealing.sealLinks(in: "![](attachments/a.png) ![](attachments/b.png)", notesFolder: notes)
+        #expect(try Data(contentsOf: aURL) == a)
+        #expect(try Data(contentsOf: bURL) == b)
+    }
+
+    @Test func anEmptyClaimIsNotSealed() throws {
+        let notes = try notes()
+        _ = try put(Data(), "a.png", in: notes)
+        let body = "![](attachments/a.png)"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(sealed.body == body)
+        #expect(sealed.leftPlain == 1)
+        #expect(sealed.originals.isEmpty)
+        #expect(try sealedFiles(in: notes).isEmpty)
+        #expect(PictureSealing.plainLinks(in: body, notesFolder: notes).map(\.lastPathComponent) == ["a.png"])
+    }
+
+    @Test func aLinkInACodeBlockStaysText() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let body = "```\n![](attachments/a.png)\n```\n"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(sealed.body == body)
+        #expect(try sealedFiles(in: notes).isEmpty)
+    }
+
+    @Test func widthAndAltAreKept() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let sealed = try PictureSealing.sealLinks(in: "![Cat|300](attachments/a.png)", notesFolder: notes)
+        let pattern = #/^!\[Cat\|300\]\(attachments/[A-Za-z0-9]{10}\.leafpic#key=[A-Za-z0-9_-]{43}\)$/#
+        #expect(sealed.body.wholeMatch(of: pattern) != nil)
+    }
+
+    @Test func oddNamesRoundTrip() throws {
+        let notes = try notes()
+        let original = try put(a, "Фото 1.png", in: notes)
+        let link = "![](attachments/%D0%A4%D0%BE%D1%82%D0%BE%201.png)"
+        let sealed = try PictureSealing.sealLinks(in: link, notesFolder: notes)
+        #expect(sealed.originals.count == 1)
+        try FileManager.default.removeItem(at: original)
+        let back = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
+        #expect(back.body == link)
+        #expect(try Data(contentsOf: original) == a)
+        #expect(back.sealedCopies.count == 1)
+        // with the name taken meanwhile, the next free one is written and linked
+        let again = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
+        #expect(again.body == "![](attachments/%D0%A4%D0%BE%D1%82%D0%BE%201%202.png)")
+        #expect(try Data(contentsOf: Attachments.folder(in: notes).appending(path: "Фото 1 2.png")) == a)
+        #expect(try Data(contentsOf: original) == a)
+    }
+
+    @Test func twoLinksToOneSealedFileUnsealOnce() throws {
+        let notes = try notes()
+        let original = try put(a, "a.png", in: notes)
+        let sealed = try PictureSealing.sealLinks(
+            in: "![](attachments/a.png) ![](attachments/a.png)", notesFolder: notes)
+        try FileManager.default.removeItem(at: original)
+        let back = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
+        #expect(back.body == "![](attachments/a.png) ![](attachments/a.png)")
+        #expect(back.sealedCopies.count == 1)
+        let plain = try FileManager.default.contentsOfDirectory(
+            at: Attachments.folder(in: notes), includingPropertiesForKeys: nil
+        ).filter { $0.pathExtension == "png" }
+        #expect(plain.count == 1)
+    }
+
+    @Test func aSealedFileThatDoesNotOpenKeepsItsLink() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let sealed = try PictureSealing.sealLinks(in: "![](attachments/a.png)", notesFolder: notes)
+        let wrongKey = SealedPicture.parts(of: sources(sealed.body)[0]).path
+        let body = "![](\(SealedPicture.link(to: wrongKey, key: SealedPicture.newKey())))"
+        let back = try PictureSealing.unsealLinks(in: body, notesFolder: notes)
+        #expect(back.body == body)
+        #expect(back.sealedCopies.isEmpty)
+        // not sealed at all, and missing
+        _ = try put(a, "x.leafpic", in: notes)
+        let notSealed = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())))"
+        #expect(try PictureSealing.unsealLinks(in: notSealed, notesFolder: notes).body == notSealed)
+        let missing = "![](\(SealedPicture.link(to: "attachments/none.leafpic", key: SealedPicture.newKey())))"
+        #expect(try PictureSealing.unsealLinks(in: missing, notesFolder: notes).body == missing)
+    }
+
+    @Test func aCraftedNameCannotLeaveTheFolder() throws {
+        let notes = try notes()
+        let key = SealedPicture.newKey()
+        let file = try SealedPicture.seal(a, named: "../../evil.png", with: key)
+        _ = try put(file, "x.leafpic", in: notes)
+        let body = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: key)))"
+        let back = try PictureSealing.unsealLinks(in: body, notesFolder: notes)
+        let path = SealedPicture.parts(of: sources(back.body)[0]).path.removingPercentEncoding ?? ""
+        let written = notes.appending(path: path)
+        #expect(Backups.isInside(written, Attachments.folder(in: notes)))
+        #expect(written.pathExtension == "png")
+        #expect(try Data(contentsOf: written) == a)
+        #expect(
+            !FileManager.default.fileExists(atPath: notes.deletingLastPathComponent().appending(path: "evil.png").path))
+        // a name without an extension is refused: the link stays
+        let bare = try SealedPicture.seal(a, named: "noextension", with: key)
+        _ = try put(bare, "y.leafpic", in: notes)
+        let bareBody = "![](\(SealedPicture.link(to: "attachments/y.leafpic", key: key)))"
+        #expect(try PictureSealing.unsealLinks(in: bareBody, notesFolder: notes).body == bareBody)
+    }
+}

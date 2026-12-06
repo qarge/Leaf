@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import Foundation
+import MarkdownEngine
 
 /// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
@@ -49,6 +50,23 @@ public enum Attachments {
             }
             guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             suffix += 1
+        }
+    }
+
+    /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
+    /// editor, the exports and the sealing of a note's pictures find pictures by this one rule, and read the scheme as
+    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (whole-note
+    /// encryption design, 2026-12-06).
+    public static func pictureURL(for source: String, in folder: URL?) -> URL? {
+        let source = SealedPicture.parts(of: source).path
+        switch LinkScheme.of(source) {
+        case "file":
+            guard let path = URL(string: source)?.path(percentEncoded: false), path.hasPrefix("/") else { return nil }
+            return URL(filePath: path)
+        case .some: return nil  // pictures from the web, or behind any other scheme, are not fetched
+        case nil:
+            let path = source.removingPercentEncoding ?? source
+            return path.hasPrefix("/") ? URL(filePath: path) : folder?.appending(path: path)
         }
     }
 

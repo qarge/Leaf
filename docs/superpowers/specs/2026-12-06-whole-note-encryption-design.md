@@ -1,6 +1,6 @@
 # Encrypted notes sealed whole: design
 
-Date: 2026-12-06. Status: draft for the owner's review. Changes the "what is sealed" part of
+Date: 2026-12-06. Status: approved by the owner (2026-12-06). Changes the "what is sealed" part of
 [ADR-0018](../../adr/0018-encrypted-notes.md); [ADR-0019](../../adr/0019-encrypted-notes-touch-id-and-own-passwords.md)'s
 openings, keys and lock stand.
 

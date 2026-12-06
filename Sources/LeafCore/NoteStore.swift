@@ -79,6 +79,18 @@ public struct TrashStack: Sendable, Equatable {
     public var name: String { url.lastPathComponent }
 }
 
+/// What became of the plain originals of sealed pictures (whole-note encryption design, 2026-12-06).
+public struct PictureRemoval: Sendable, Equatable {
+    /// Deleted for good.
+    public var removed: [URL] = []
+    /// Another note or file names them: they stay.
+    public var namedElsewhere: [URL] = []
+    /// Could not be checked, or could not be deleted: they stay, remembered when asked, and are removed later.
+    public var heldBack: [URL] = []
+    /// The version 1 and 2 notes that keep them back: their links cannot be read.
+    public var olderNotes: [URL] = []
+}
+
 /// What happened to a save that was still in the recovery journal at launch.
 public enum RecoveryOutcome: Sendable, Equatable {
     /// The save had completed; only the journal entry was left behind.
@@ -134,6 +146,10 @@ public actor NoteStore {
     public nonisolated let archiveFolder: URL
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
+    /// The plain originals of sealed pictures held back until no note may name them: a JSON array of paths relative to
+    /// the notes folder, beside the recovery folder (never in it: recovery lists that folder). Losing it only leaves
+    /// those originals in place (whole-note encryption design, 2026-12-06).
+    nonisolated let heldBackList: URL
 
     /// Reads a note file before it is written over. Tests replace it to make a read fail.
     let readFile: @Sendable (URL) throws -> Data
@@ -142,14 +158,14 @@ public actor NoteStore {
     /// When a journal entry was written. Tests replace it to make the date unreadable.
     let entryDate: @Sendable (URL) throws -> Date
 
-    public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil) {
-        self.init(folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder) {
-            try Data(contentsOf: $0)
-        }
+    public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil) {
+        self.init(
+            folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder, heldBackList: heldBackList
+        ) { try Data(contentsOf: $0) }
     }
 
     init(
-        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil,
+        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil,
         readFile: @escaping @Sendable (URL) throws -> Data,
         discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
         entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate
@@ -157,6 +173,8 @@ public actor NoteStore {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
+        self.heldBackList =
+            heldBackList ?? recoveryFolder.deletingLastPathComponent().appending(path: "Held-back pictures.json")
         self.readFile = readFile
         self.discardPicture = discardPicture
         self.entryDate = entryDate
@@ -510,6 +528,122 @@ public actor NoteStore {
             texts.append(try remove(url))
         }
         return texts.count
+    }
+
+    // MARK: Plain originals of sealed pictures
+
+    /// Deletes for good each of `originals` that no file under the notes folder or the archive names, nor any of
+    /// `texts` (the open, unlocked note, which the files cannot show): not to the macOS Trash, where a readable copy
+    /// would defeat the encryption. While any file may name one and cannot be read (a version 1 or 2 note among them),
+    /// they all stay, held back and remembered on the list unless `remembering` is false (whole-note encryption
+    /// design, 2026-12-06).
+    public func removeOriginals(
+        _ originals: [URL], keepingThoseNamedIn texts: [String], remembering: Bool = true
+    ) -> PictureRemoval {
+        let removal = sweep(originals, keepingThoseNamedIn: texts)
+        if remembering {
+            let listed = heldBackPaths()
+            let added = removal.heldBack.map(heldBackPath).filter { !listed.contains($0) }
+            if !added.isEmpty { writeHeldBack(listed + added) }
+        }
+        return removal
+    }
+
+    /// Runs the same check on the originals the list holds and removes what now passes; the list keeps only what is
+    /// still held back. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note encryption
+    /// design, 2026-12-06).
+    @discardableResult
+    public func retryHeldBack(keepingThoseNamedIn texts: [String]) -> PictureRemoval {
+        let listed = heldBackPaths()
+        let removal = sweep(listed.map { folder.appending(path: $0) }, keepingThoseNamedIn: texts)
+        // Files gone meanwhile leave the list, and so do those another note now names: they are its pictures.
+        let paths = removal.heldBack.map(heldBackPath)
+        if paths != listed { writeHeldBack(paths) }
+        return removal
+    }
+
+    /// Sorts `originals` into removed, named elsewhere and held back. Only a regular file in `attachments` is ever
+    /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit.
+    private func sweep(_ originals: [URL], keepingThoseNamedIn texts: [String]) -> PictureRemoval {
+        var removal = PictureRemoval()
+        var seen: Set<String> = []
+        var unnamed: [URL] = []
+        for original in originals where isOriginal(original) && seen.insert(heldBackPath(original)).inserted {
+            if texts.contains(where: { Attachments.names(original.lastPathComponent, in: $0) }) {
+                removal.namedElsewhere.append(original)
+            } else {
+                unnamed.append(original)
+            }
+        }
+        guard !unnamed.isEmpty else { return removal }
+        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
+        guard
+            let named = Attachments.stillNamed(
+                unnamed, inFilesUnder: places, skipping: Attachments.folder(in: folder), trustingVersion3: true)
+        else {
+            removal.heldBack = unnamed
+            removal.olderNotes = olderEncryptedNotes()
+            return removal
+        }
+        for original in unnamed {
+            guard !named.contains(original) else {
+                removal.namedElsewhere.append(original)
+                continue
+            }
+            do {
+                try coordinatedWrite(original, options: .forDeleting) { url in
+                    guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }  // changed since it was checked
+                    try FileManager.default.removeItem(at: url)
+                }
+                removal.removed.append(original)
+            } catch {
+                // Tried again later; a file that is no longer a regular one in `attachments` is left alone instead.
+                if isOriginal(original) { removal.heldBack.append(original) }
+            }
+        }
+        return removal
+    }
+
+    /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.
+    private nonisolated func isOriginal(_ url: URL) -> Bool {
+        let attachments = Attachments.folder(in: folder)
+        let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType
+        return type == .typeRegular && Backups.isInside(url, attachments) && !Self.isSameFolder(url, attachments)
+    }
+
+    /// An original's path on the list, relative to the notes folder: `attachments/` and its path in there.
+    private nonisolated func heldBackPath(_ original: URL) -> String {
+        let depth = Attachments.folder(in: folder).standardizedFileURL.resolvingSymlinksInPath().pathComponents.count
+        let inside = original.standardizedFileURL.resolvingSymlinksInPath().pathComponents.dropFirst(depth)
+        return ([Attachments.folderName] + inside).joined(separator: "/")
+    }
+
+    /// The sealed notes of version 1 or 2 in the notes folder, its notebooks, the trash and its stacks, and the archive.
+    private nonisolated func olderEncryptedNotes() -> [URL] {
+        let places = [folder, trashFolder, archiveFolder] + notebooks() + trashStacks().map(\.url)
+        return places.flatMap { Self.noteFiles(in: $0) }.filter { note in
+            guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
+            let version = NoteCipher.version(of: NoteText(parsing: String(decoding: data, as: UTF8.self)).body)
+            return version == 1 || version == 2
+        }
+    }
+
+    /// The paths on the held-back list; a list that is missing or cannot be read holds none.
+    private func heldBackPaths() -> [String] {
+        guard let data = try? Data(contentsOf: heldBackList) else { return [] }  // no list: nothing held back
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []  // a damaged list only leaves originals
+    }
+
+    /// Writes the held-back list, or removes it when it would be empty.
+    private func writeHeldBack(_ paths: [String]) {
+        guard !paths.isEmpty else {
+            try? FileManager.default.removeItem(at: heldBackList)
+            return
+        }
+        // A list that cannot be written only leaves those originals in place.
+        try? FileManager.default.createDirectory(
+            at: heldBackList.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Self.safeWrite(JSONEncoder().encode(paths), to: heldBackList)
     }
 
     /// Moves an archived note back to the notes folder, named after its title again.
@@ -1243,10 +1377,12 @@ public actor NoteStore {
         a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
-    private func coordinatedWrite(_ url: URL, _ body: (URL) throws -> Void) throws {
+    private func coordinatedWrite(
+        _ url: URL, options: NSFileCoordinator.WritingOptions = .forReplacing, _ body: (URL) throws -> Void
+    ) throws {
         var coordinationError: NSError?
         var bodyError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+        NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &coordinationError) { url in
             do { try body(url) } catch { bodyError = error }
         }
         if let error = coordinationError ?? bodyError { throw error }

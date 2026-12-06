@@ -267,6 +267,27 @@ import Testing
         #expect(!exists(list), "the original is gone: its entry leaves the list")
     }
 
+    /// The same, while the folder is read for links: the file is looked at again right before it is removed.
+    @Test func aFileReplacedWhileTheFolderIsReadIsNeverRemoved() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: [])
+        try FileManager.default.removeItem(at: older)
+        let replacing = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            beforeRemovingOriginal: { url in
+                try? FileManager.default.removeItem(at: url)
+                try? Data("someone else's".utf8).write(to: url)
+            })
+
+        let retry = await replacing.retryHeldBack(keepingThoseNamedIn: [])
+
+        #expect(retry == PictureRemoval())
+        #expect(try Data(contentsOf: a) == Data("someone else's".utf8))
+        #expect(!exists(list), "the original is gone: its entry leaves the list")
+    }
+
     @Test func anUnreachableEntryIsKept() async throws {
         let b = try write("b", to: "attachments/Locked/b.png")
         let older = try olderNote(at: "Old.md")

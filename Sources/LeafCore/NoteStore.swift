@@ -112,6 +112,12 @@ struct HeldBackEntry: Codable, Hashable {
         return HeldBackEntry(
             path: path, inode: status.st_ino, created: Double(born.tv_sec) + Double(born.tv_nsec) / 1_000_000_000)
     }
+
+    /// Whether the file at `path` is still this one: false when it is gone, another, or cannot be looked at.
+    func isFile(at path: String) -> Bool {
+        guard let now = try? Self.current(at: path) else { return false }
+        return now.inode == inode && now.created == created
+    }
 }
 
 /// What happened to a save that was still in the recovery journal at launch.
@@ -180,6 +186,9 @@ public actor NoteStore {
     let discardPicture: @Sendable (URL) throws -> Void
     /// When a journal entry was written. Tests replace it to make the date unreadable.
     let entryDate: @Sendable (URL) throws -> Date
+    /// Runs after the check for links and before an original of a sealed picture is removed. Tests replace it to change
+    /// the file in between.
+    let beforeRemovingOriginal: @Sendable (URL) -> Void
 
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil) {
         self.init(
@@ -191,7 +200,8 @@ public actor NoteStore {
         folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil,
         readFile: @escaping @Sendable (URL) throws -> Data,
         discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
-        entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate
+        entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate,
+        beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in }
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
@@ -201,6 +211,7 @@ public actor NoteStore {
         self.readFile = readFile
         self.discardPicture = discardPicture
         self.entryDate = entryDate
+        self.beforeRemovingOriginal = beforeRemovingOriginal
     }
 
     /// A file's modification date; a file system that keeps none throws.
@@ -596,7 +607,7 @@ public actor NoteStore {
                 continue  // cannot be looked at now: it stays listed, for a later try
             }
         }
-        let removal = sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts)
+        let removal = sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts, heldAs: same)
         // Removed, named by another note (its picture now), or not a file to remove at all: it leaves the list.
         let stillHeld = Set(removal.heldBack)
         for entry in same where !stillHeld.contains(URL(filePath: entry.path)) { settled.insert(entry) }
@@ -605,8 +616,12 @@ public actor NoteStore {
     }
 
     /// Sorts `originals` into removed, named elsewhere and held back. Only a regular file in `attachments` is ever
-    /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit.
-    private func sweep(_ originals: [URL], keepingThoseNamedIn texts: [String]) -> PictureRemoval {
+    /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit. An
+    /// original the list held (`entries`) is removed only while it is still that file.
+    private func sweep(
+        _ originals: [URL], keepingThoseNamedIn texts: [String], heldAs entries: [HeldBackEntry] = []
+    ) -> PictureRemoval {
+        let held = Dictionary(entries.map { (URL(filePath: $0.path), $0) }, uniquingKeysWith: { first, _ in first })
         var removal = PictureRemoval()
         var seen: Set<String> = []
         var unnamed: [URL] = []
@@ -634,15 +649,22 @@ public actor NoteStore {
                 removal.namedElsewhere.append(original)
                 continue
             }
+            let entry = held[original]
+            beforeRemovingOriginal(original)
             do {
                 try coordinatedWrite(original, options: .forDeleting) { url in
-                    guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }  // changed since it was checked
+                    // Changed since it was checked: no longer a regular file in `attachments`, or another file in its
+                    // place while the folder was read.
+                    guard isOriginal(url), entry?.isFile(at: url.path) ?? true else {
+                        throw CocoaError(.fileNoSuchFile)
+                    }
                     try FileManager.default.removeItem(at: url)
                 }
                 removal.removed.append(original)
             } catch {
-                // Tried again later; a file that is no longer a regular one in `attachments` is left alone instead.
-                if isOriginal(original) { removal.heldBack.append(original) }
+                // Tried again later while it is still a regular file in `attachments` and the file held back; anything
+                // else is left alone.
+                if isOriginal(original), entry?.isFile(at: original.path) ?? true { removal.heldBack.append(original) }
             }
         }
         return removal

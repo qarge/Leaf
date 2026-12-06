@@ -116,7 +116,9 @@ extension Attachments {
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
     /// keeps a picture. `nil` when that cannot be known for sure — a file or a folder could not be read, or iCloud has
     /// not downloaded a file yet — and then every picture stays.
-    static func stillNamed(_ pictures: [URL], inFilesUnder places: [URL], skipping: URL) -> Set<URL>? {
+    static func stillNamed(
+        _ pictures: [URL], inFilesUnder places: [URL], skipping: URL, trustingVersion3: Bool = false
+    ) -> Set<URL>? {
         var unnamed = Set(pictures)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
         for place in places {
@@ -146,8 +148,17 @@ extension Attachments {
                 else { continue }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
-                // An encrypted note's links cannot be read: it may name any picture (ADR-0018).
-                if NoteCipher.isSealed(NoteText(parsing: text).body) { return nil }
+                // An encrypted note's links cannot be read: it may name any picture (ADR-0018). A version 3 note
+                // links no plain picture, only sealed ones, so it matters only when a sealed one is asked about and
+                // only to a caller that trusts that (whole-note encryption design, 2026-12-06).
+                let body = NoteText(parsing: text).body
+                if NoteCipher.isSealed(body) {
+                    let linksOnlySealed = trustingVersion3 && NoteCipher.version(of: body) == 3
+                    guard linksOnlySealed,
+                        !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
+                    else { return nil }
+                    continue
+                }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
             if unreadable { return nil }

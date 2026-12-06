@@ -20,7 +20,8 @@ let package = Package(
         .target(name: "MarkdownEngine"),
         .testTarget(name: "MarkdownEngineTests", dependencies: ["MarkdownEngine"]),
         .target(
-            name: "Editor", dependencies: ["MarkdownEngine"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+            name: "Editor", dependencies: ["MarkdownEngine", "LeafCore"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(
             name: "EditorTests", dependencies: ["Editor", "MarkdownEngine", "LeafCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]),

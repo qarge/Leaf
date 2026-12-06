@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import LeafCore
 import MarkdownEngine
 import UniformTypeIdentifiers
 
@@ -719,8 +720,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
     static func markdownPath(_ path: String) -> String {
-        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
-        return path.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? path
+        Attachments.linkPath(path)
     }
 
     /// The picture at `relativePath` has been written: a load that found the file still empty is forgotten, and the

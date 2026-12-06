@@ -115,4 +115,56 @@ import Testing
         #expect(!exists(gone))
         #expect(exists(photo))
     }
+
+    // MARK: Version 3 notes link no plain picture (whole-note encryption design, 2026-12-06)
+
+    private func sealedNote(version: UInt8, at path: String) throws {
+        var lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        if version == 2 { lock = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()) }
+        _ = try write(try NoteCipher.seal("secret", with: lock), to: path)
+    }
+
+    @Test func aVersion3NoteLinksNoPlainPicture() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [])
+    }
+
+    @Test func theSweepStillKeepsEverythingForAVersion3Note() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed([a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes))
+                == nil)
+    }
+
+    @Test func aVersion2NoteStillKeepsEveryPicture() throws {
+        let a = try picture("a")
+        try sealedNote(version: 2, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed(
+                [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+                trustingVersion3: true) == nil)
+    }
+
+    @Test func aSealedPictureIsKeptWhileAnyEncryptedNoteMayNameIt() throws {
+        let x = try Attachments.reserveSealed(in: folder.notes).url
+        try sealedNote(version: 3, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed(
+                [x], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+                trustingVersion3: true) == nil)
+    }
+
+    @Test func aPlainNoteLinkingASealedPictureKeepsIt() throws {
+        let x = try Attachments.reserveSealed(in: folder.notes)
+        let link = SealedPicture.link(to: x.relativePath, key: SealedPicture.newKey())
+        _ = try write("![](\(link))", to: "Plain.md")
+        let named = Attachments.stillNamed(
+            [x.url], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+            trustingVersion3: true)
+        #expect(named == [x.url])
+    }
 }

@@ -34,9 +34,9 @@ Stage 2 adds these package targets:
 | Target | Purpose | Depends on |
 |---|---|---|
 | `MarkdownEngine` (done) | own incremental Markdown parser producing semantic spans with UTF-16 ranges | Foundation |
-| `Editor` (done for Stage 2) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, AppKit |
+| `Editor` (done for Stage 2) | NSTextView (TextKit 2) live-preview editor with display-only styling from spans (ADR-0011) | MarkdownEngine, LeafCore, AppKit |
 
-The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → MarkdownEngine`. Package targets never import the app.
+The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → MarkdownEngine, LeafCore`. Package targets never import the app.
 
 ## Markdown dialect (MarkdownEngine)
 

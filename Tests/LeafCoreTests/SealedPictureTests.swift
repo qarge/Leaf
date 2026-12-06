@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import CryptoKit
+import Foundation
+import Testing
+
+@testable import LeafCore
+
+/// Sealed picture files (whole-note encryption design, 2026-12-06).
+@Suite struct SealedPictureTests {
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 1, 2, 3, 4])
+
+    @Test func aSealedPictureOpensWithItsKeyOnly() throws {
+        let key = SealedPicture.newKey()
+        let file = try SealedPicture.seal(png, named: "Фото 1.png", with: key)
+        let opened = try SealedPicture.open(file, with: key)
+        #expect(opened.name == "Фото 1.png")
+        #expect(opened.bytes == png)
+        #expect(throws: SealedPictureError.cannotOpen) { try SealedPicture.open(file, with: SealedPicture.newKey()) }
+    }
+
+    @Test func aChangedByteDoesNotOpen() throws {
+        let key = SealedPicture.newKey()
+        let file = try SealedPicture.seal(png, named: "a.png", with: key)
+        // magic, version, nonce, ciphertext, tag
+        for index in [0, 7, 8, 8 + 12 + 3, file.count - 1] {
+            var changed = file
+            changed[index] ^= 0x01
+            #expect(throws: SealedPictureError.self) { try SealedPicture.open(changed, with: key) }
+        }
+        #expect(throws: SealedPictureError.notSealed) { try SealedPicture.open(Data("x".utf8), with: key) }
+    }
+
+    @Test func theKeyTravelsInTheLink() throws {
+        let key = SealedPicture.newKey()
+        let link = SealedPicture.link(to: "attachments/abc.leafpic", key: key)
+        let parts = SealedPicture.parts(of: link)
+        #expect(parts.path == "attachments/abc.leafpic")
+        let original = key.withUnsafeBytes { Data($0) }
+        #expect(parts.key?.withUnsafeBytes { Data($0) } == original)
+        #expect(link.hasSuffix("#key=" + link.suffix(43)) && link.split(separator: "=").last?.count == 43)
+
+        let plain = SealedPicture.parts(of: "attachments/photo#1.png")
+        #expect(plain.path == "attachments/photo#1.png" && plain.key == nil)
+        let notSealedName = "attachments/a.png#key=" + String(repeating: "A", count: 43)
+        let whole = SealedPicture.parts(of: notSealedName)
+        #expect(whole.path == notSealedName && whole.key == nil)
+        let short = "attachments/a.leafpic#key=AAAA"
+        #expect(SealedPicture.parts(of: short).key == nil)
+    }
+
+    @Test func aSealedFileHoldsNoPlainBytes() throws {
+        let file = try SealedPicture.seal(png, named: "secret-name.png", with: SealedPicture.newKey())
+        #expect(file.range(of: png.prefix(16)) == nil)
+        #expect(file.range(of: Data("secret-name".utf8)) == nil)
+    }
+
+    @Test func aSealedNameIsRandomAndClaimed() throws {
+        let folder = try TemporaryFolder()
+        let first = try Attachments.reserveSealed(in: folder.notes)
+        let second = try Attachments.reserveSealed(in: folder.notes)
+        for path in [first.relativePath, second.relativePath] {
+            #expect(path.range(of: #"^attachments/[A-Za-z0-9]{10}\.leafpic$"#, options: .regularExpression) != nil)
+        }
+        #expect(first.relativePath != second.relativePath)
+        #expect(FileManager.default.fileExists(atPath: first.url.path))
+        #expect(FileManager.default.fileExists(atPath: second.url.path))
+    }
+
+    @Test func linkPathEncodesAsTheEditorDid() {
+        #expect(Attachments.linkPath("attachments/a (1).png") == "attachments/a%20%281%29.png")
+        #expect(Attachments.linkPath("attachments/photo#1.png") == "attachments/photo%231.png")
+        let link = SealedPicture.link(to: "attachments/abc.leafpic", key: SealedPicture.newKey())
+        #expect(Attachments.linkPath(link) == link)
+    }
+}

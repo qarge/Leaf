@@ -60,9 +60,16 @@ public enum PictureSealing {
     private static func fileInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
         guard let url = Attachments.pictureURL(for: source, in: notesFolder),
             Backups.isInside(url, Attachments.folder(in: notesFolder)),
-            (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+            (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         else { return nil }
         return url
+    }
+
+    /// The file `url` is, symlinks followed: two spellings of one file give one value.
+    private static func resolved(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+
+    private static func size(of url: URL) -> Int? {
+        try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
     }
 
     private static func isSealedSource(_ source: String) -> Bool {
@@ -89,28 +96,35 @@ public enum PictureSealing {
     /// One sealed copy (new key, fsynced) of each such file. Each copy is read back and opened, and it must match the
     /// original's bytes before any link to it is rewritten. Originals are never touched. When a copy fails, the
     /// copies this call wrote are removed and the error is thrown: the body is not rewritten.
-    public static func sealLinks(in body: String, notesFolder: URL) throws -> SealedLinks {
+    static func sealLinks(in body: String, notesFolder: URL, largest: Int) throws -> SealedLinks {
         var result = SealedLinks(body: body, originals: [], leftPlain: 0, otherFiles: 0)
         var copies: [String: (relativePath: String, key: String)?] = [:]  // by the original's path
         var written: [URL] = []
         var edits: [(range: NSRange, source: String)] = []
+        var stillNamedPlain: Set<String> = []  // files a link left plain names: never an original
         do {
             for link in links(in: body) {
                 if isSealedSource(link.source) { continue }
                 let url = fileInAttachments(link.source, notesFolder)
                 guard link.isPicture else {
-                    if let url, !isSealedFile(url) { result.otherFiles += 1 }
+                    if let url, !isSealedFile(url) {
+                        result.otherFiles += 1
+                        stillNamedPlain.insert(resolved(url))
+                    }
                     continue
                 }
                 guard let url, !isSealedFile(url) else {
                     result.leftPlain += 1
                     continue
                 }
-                let id = url.standardizedFileURL.resolvingSymlinksInPath().path
+                let id = resolved(url)
                 if copies[id] == nil {
-                    let bytes = try Data(contentsOf: url)
-                    if bytes.isEmpty {
-                        copies[id] = .some(nil)  // being written: stays plain
+                    // The copy is its size plus the prefix, nonce, tag, length and name; one over the cap is left plain.
+                    let overhead = 8 + 12 + 16 + 2 + url.lastPathComponent.utf8.count
+                    let fits = size(of: url).map { $0 + overhead <= largest } ?? false
+                    let bytes = fits ? try Data(contentsOf: url) : Data()
+                    if bytes.isEmpty {  // too large, or still being written: stays plain
+                        copies[id] = .some(nil)
                     } else {
                         let key = SealedPicture.newKey()
                         let sealed = try SealedPicture.seal(bytes, named: url.lastPathComponent, with: key)
@@ -124,6 +138,7 @@ public enum PictureSealing {
                     }
                 }
                 guard let copy = copies[id] ?? nil else {
+                    stillNamedPlain.insert(id)
                     result.leftPlain += 1
                     continue
                 }
@@ -133,6 +148,7 @@ public enum PictureSealing {
             for url in written { try? FileManager.default.removeItem(at: url) }
             throw error
         }
+        result.originals.removeAll { stillNamedPlain.contains(resolved($0)) }
         result.body = replacing(edits, in: body)
         return result
     }
@@ -142,7 +158,9 @@ public enum PictureSealing {
     /// a sealed file is trusted, since anyone can put one with its key into a note: the stored name is cleaned by
     /// `reserve` and its extension must be letters and digits; a file that does not open, or whose name is refused,
     /// keeps its link as written.
-    public static func unsealLinks(in body: String, notesFolder: URL) throws -> (body: String, sealedCopies: [URL]) {
+    static func unsealLinks(in body: String, notesFolder: URL, largest: Int) throws -> (
+        body: String, sealedCopies: [URL]
+    ) {
         var results: [String: (relativePath: String, sealed: URL)?] = [:]
         var written: [URL] = []
         var sealedCopies: [URL] = []
@@ -153,10 +171,11 @@ public enum PictureSealing {
                     let url = fileInAttachments(link.source, notesFolder), isSealedFile(url),
                     let key = SealedPicture.parts(of: link.source).key
                 else { continue }
-                let id = url.standardizedFileURL.resolvingSymlinksInPath().path
+                let id = resolved(url)
                 if results[id] == nil {
                     results[id] = .some(nil)
-                    if let file = try? Data(contentsOf: url), let opened = try? SealedPicture.open(file, with: key),
+                    if let length = size(of: url), length <= largest, let file = try? Data(contentsOf: url),
+                        let opened = try? SealedPicture.open(file, with: key),
                         let dot = opened.name.lastIndex(of: "."), dot != opened.name.startIndex
                     {
                         let base = String(opened.name[..<dot])
@@ -180,6 +199,13 @@ public enum PictureSealing {
             throw error
         }
         return (replacing(edits, in: body), sealedCopies)
+    }
+
+    public static func sealLinks(in body: String, notesFolder: URL) throws -> SealedLinks {
+        try sealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
+    }
+    public static func unsealLinks(in body: String, notesFolder: URL) throws -> (body: String, sealedCopies: [URL]) {
+        try unsealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
     }
 
     private static func replacing(_ edits: [(range: NSRange, source: String)], in body: String) -> String {

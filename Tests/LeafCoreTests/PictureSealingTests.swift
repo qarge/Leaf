@@ -178,4 +178,57 @@ import Testing
         let bareBody = "![](\(SealedPicture.link(to: "attachments/y.leafpic", key: key)))"
         #expect(try PictureSealing.unsealLinks(in: bareBody, notesFolder: notes).body == bareBody)
     }
+
+    @Test func aFileAPlainLinkStillNamesIsNotAnOriginal() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let body = "![](attachments/a.png) [dl](attachments/a.png)"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(sealed.originals.isEmpty)
+        #expect(sealed.otherFiles == 1)
+        #expect(sealed.body.hasSuffix("[dl](attachments/a.png)"))
+        #expect(sealed.body.contains(".leafpic#key="))
+    }
+
+    @Test func aSymlinkSpellingOfThatFileCountsToo() throws {
+        let notes = try notes()
+        let original = try put(a, "a.png", in: notes)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: notes).appending(path: "sym.png"), withDestinationURL: original)
+        let body = "![](attachments/a.png) [dl](attachments/sym.png)"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(sealed.originals.isEmpty)
+        #expect(sealed.body.hasSuffix("[dl](attachments/sym.png)"))
+    }
+
+    @Test func aPictureTooLargeToShowStaysPlain() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let body = "![](attachments/a.png)"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: 5)
+        #expect(sealed.body == body)
+        #expect(sealed.originals.isEmpty)
+        #expect(sealed.leftPlain == 1)
+        #expect(try sealedFiles(in: notes).isEmpty)
+        // a sealed file over the cap keeps its link
+        let ok = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        let back = try PictureSealing.unsealLinks(in: ok.body, notesFolder: notes, largest: 10)
+        #expect(back.body == ok.body)
+        #expect(back.sealedCopies.isEmpty)
+    }
+
+    @Test func aSealedCopyOneByteOverTheCapStaysPlain() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let body = "![](attachments/a.png)"
+        let overhead = 8 + 12 + 16 + 2 + "a.png".utf8.count
+        let over = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: a.count + overhead - 1)
+        #expect(over.body == body)
+        #expect(over.originals.isEmpty)
+        let fits = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: a.count + overhead)
+        #expect(fits.originals.count == 1)
+        // the copy is exactly at the cap
+        let copy = try #require(try sealedFiles(in: notes).first)
+        #expect(try Data(contentsOf: copy).count == a.count + overhead)
+    }
 }

@@ -9,6 +9,10 @@ import MarkdownEngine
 public enum Attachments {
     public static let folderName = "attachments"
 
+    /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
+    /// shows none, and sealing leaves none as it is (whole-note encryption design, 2026-12-06).
+    public static let largestPicture = 200 * 1024 * 1024
+
     public static func folder(in notesFolder: URL) -> URL {
         notesFolder.appending(path: folderName, directoryHint: .isDirectory)
     }

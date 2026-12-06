@@ -615,7 +615,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory.
-    nonisolated static let largestPicture = 200 * 1024 * 1024
+    nonisolated static let largestPicture = Attachments.largestPicture
 
     /// Only a regular file of a sane size is read: a note can name `/dev/zero` or a pipe, whose read never ends
     /// (audit SEC-4). Looks at the file without reading it.

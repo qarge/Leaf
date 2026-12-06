@@ -2020,6 +2020,137 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Encrypt seals the pictures a note shows and removes their plain originals for good (whole-note encryption
+    /// design, 2026-12-06).
+    @MainActor
+    func testEncryptingSealsThePicturesAndRemovesTheOriginals() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            "one sealed copy and no original: \(attachmentNames())")
+        let file = try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8)
+        XCTAssertFalse(file.contains("teal"), "the note names no plain picture")
+        XCTAssertTrue((editor.value as? String)?.contains(".leafpic#key=") == true, "\(editor.value ?? "")")
+        app.terminate()
+    }
+
+    /// Remove Encryption writes the picture back under its own name and removes the sealed copy.
+    @MainActor
+    func testRemovingEncryptionBringsThePictureBack() throws {
+        let png = try writePhotoNote()
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
+        app.buttons["moreButton"].click()
+        let remove = app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Remove Encryption")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the More menu offers it")
+        remove.click()
+        let teal = folder.appending(path: "notes/attachments/teal.png")
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames() == ["teal.png"] && (try? Data(contentsOf: teal)) == png },
+            "the picture is back with its bytes, and no sealed copy is left: \(attachmentNames())")
+        XCTAssertTrue(
+            waitUntil {
+                (try? String(contentsOf: self.folder.appending(path: "notes/Photo.md"), encoding: .utf8))?
+                    .contains("![](attachments/teal.png)") == true
+            }, "the note links it again")
+        XCTAssertEqual(editor.value as? String, "Photo\n![](attachments/teal.png)")
+        app.terminate()
+    }
+
+    /// Encrypt starts the editor's undo history afresh: an undo back to the removed plain link would show a missing
+    /// picture.
+    @MainActor
+    func testUndoAfterEncryptKeepsTheSealedLink() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app, typingFirst: "\nmore")
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.contains(".leafpic#key=") == true })
+        editor.typeKey("z", modifierFlags: .command)
+        let value = editor.value as? String ?? ""
+        XCTAssertTrue(value.contains(".leafpic#key="), value)
+        XCTAssertTrue(value.hasSuffix("\nmore"), "what was typed before stays: \(value)")
+        app.terminate()
+    }
+
+    /// A picture another note shows stays a plain file, and Leaf says so.
+    @MainActor
+    func testAPictureAnotherNoteShowsStaysAndLeafSaysSo() throws {
+        _ = try writePhotoNote(others: ["Other": "Other\n![](attachments/teal.png)"])
+        let app = launchLeaf()
+        _ = encryptPhoto(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says what stays readable")
+        let title = NSPredicate(
+            format: "label == %@ OR value == %@", "Some pictures stay readable", "Some pictures stay readable")
+        XCTAssertTrue(alert.staticTexts.matching(title).firstMatch.exists)
+        XCTAssertTrue(attachmentNames().contains("teal.png"), "\(attachmentNames())")
+        XCTAssertTrue(attachmentNames().contains { $0.hasSuffix(".leafpic") }, "\(attachmentNames())")
+        alert.buttons["OK"].click()
+        app.terminate()
+    }
+
+    /// Writes `notes/attachments/teal.png`, a 64×48 PNG, and `notes/Photo.md`, which shows it, with `others` (name →
+    /// text) next to it; answers the picture's bytes.
+    private func writePhotoNote(others: [String: String] = [:]) throws -> Data {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(
+            at: notes.appending(path: "attachments"), withIntermediateDirectories: true)
+        let image = NSImage(size: NSSize(width: 64, height: 48))
+        image.lockFocus()
+        NSColor.systemTeal.setFill()
+        NSRect(x: 0, y: 0, width: 64, height: 48).fill()
+        image.unlockFocus()
+        let png = try XCTUnwrap(
+            NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(
+                using: .png, properties: [:]))
+        try png.write(to: notes.appending(path: "attachments/teal.png"))
+        for (name, text) in others.merging(["Photo": "Photo\n![](attachments/teal.png)"], uniquingKeysWith: { $1 }) {
+            try text.write(to: notes.appending(path: "\(name).md"), atomically: true, encoding: .utf8)
+        }
+        return png
+    }
+
+    /// Opens Photo from the gallery, types `typingFirst` at its end, and encrypts it with the password pw1; answers its
+    /// editor.
+    @MainActor
+    private func encryptPhoto(in app: XCUIApplication, typingFirst typed: String = "") -> XCUIElement {
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Photo")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Photo\n") == true }, "Photo opens")
+        if !typed.isEmpty {
+            editor.typeKey(.downArrow, modifierFlags: .command)
+            editor.typeText(typed)
+        }
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") }, "the note is sealed")
+        XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
+        return editor
+    }
+
+    private func attachmentNames() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "notes/attachments").path)) ?? [])
+            .sorted()
+    }
+
     private func noteNames() -> [String] {
         let notes = folder.appending(path: "notes")
         return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])

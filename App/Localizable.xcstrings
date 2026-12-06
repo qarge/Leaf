@@ -12,6 +12,74 @@
       "comment": "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)",
       "shouldTranslate": false
     },
+    "%lld also shown by other notes.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки есть и в других заметках."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок есть и в других заметках."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка есть и в других заметках."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки есть и в других заметках."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld could not be checked now. Leaf tries again later.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинку сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notes": {
       "localizations": {
         "en": {
@@ -109,6 +177,145 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "Импортировано %lld заметки"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld other files the note links stay in Leaf’s attachments folder.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other file the note links stays in Leaf’s attachments folder."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other files the note links stay in Leaf’s attachments folder."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файла, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файлов, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld другой файл, на который ссылается заметка, остаётся в папке вложений Leaf."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файла, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld outside Leaf’s attachments folder or not stored on this Mac.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки вне папки вложений Leaf или не хранятся на этом Mac."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок вне папки вложений Leaf или не хранятся на этом Mac."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка вне папки вложений Leaf или не хранится на этом Mac."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки вне папки вложений Leaf или не хранятся на этом Mac."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld wait for older encrypted notes to be unlocked: %@. Leaf removes them afterwards by itself.": {
+      "comment": "Pictures of a note just encrypted that stay plain until the named older encrypted notes are unlocked once",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld waits for older encrypted notes to be unlocked: %2$@. Leaf removes it afterwards by itself."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld wait for older encrypted notes to be unlocked: %2$@. Leaf removes them afterwards by itself."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинок ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинка ждёт, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит её сам."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
                 }
               }
             }
@@ -4265,6 +4472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Меньше"
+          }
+        }
+      }
+    },
+    "Some pictures stay readable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые картинки остаются незашифрованными"
           }
         }
       }

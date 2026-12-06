@@ -195,47 +195,128 @@ extension SheetController {
         }
     }
 
-    /// Seals the note in view for `password` and, when `touchID`, for this Mac's enclave. Typing waits meanwhile: a key
-    /// pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
-    /// Answers whether the note was sealed.
+    /// Seals the note in view, and the pictures it shows, for `password` and, when `touchID`, for this Mac's enclave;
+    /// then removes the plain originals for good and says what stays readable (whole-note encryption design,
+    /// 2026-12-06). Answers whether the note in view was sealed.
     @discardableResult
     func encrypt(with password: String?, hint: String?, touchID: Bool) async -> Bool {
         guard let store, let start = note, !start.isEncrypted, password != nil || touchID, !lockModel.isWorking else {
             return false
         }
         lockModel.isWorking = true
-        defer { lockModel.isWorking = false }
+        let sealed = await seal(start, with: password, hint: hint, touchID: touchID, in: store)
+        lockModel.isWorking = false
+        guard let sealed else { return false }
+        if sealed.isInView {
+            closeEncryptCard()
+            if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
+        }
+        // Only once the sealed note is written: no other note, file or open editor may show an original removed.
+        let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: openTexts)
+        showStaysReadable(sealed.links, removal)
+        return sealed.isInView
+    }
+
+    /// Writes the note sealed, with its pictures sealed first; nil when nothing was written. Typing waits meanwhile: a
+    /// key pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
+    private func seal(_ start: Note, with password: String?, hint: String?, touchID: Bool, in store: NoteStore)
+        async -> (links: SealedLinks, isInView: Bool)?
+    {
         let enclave: EnclaveRecipient?
         do {
             enclave = touchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
-            return false
+            return nil
         }
         let key = await Self.newKey(password: password, enclave: enclave)
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return false }
+        guard await settleEdits(), self.store === store else { return nil }
         do {
             // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
             // the key, and none of them is written over the sealed note with an older copy.
-            let sealed = try await autosaver.inTurn {
-                guard var current = note, current.id == start.id, !current.isEncrypted else { return false }
-                current.body = editor.text
+            return try await autosaver.inTurn { () -> (links: SealedLinks, isInView: Bool)? in
+                guard var current = note, current.id == start.id, !current.isEncrypted else { return nil }
+                let typed = editor.text
+                // The sealed copies are written and checked before any link names them; a copy that fails stops it
+                // here, with the note still plain.
+                let links = try await Self.sealLinks(in: typed, notesFolder: store.folder)
+                current.body = links.body
                 let encrypted = try await store.encrypt(current, with: key, hint: hint)
-                guard note?.id == encrypted.id else { return false }
+                guard note?.id == encrypted.id else { return (links, false) }
                 note = encrypted
-                if encrypted.body != current.body { await showMerged(encrypted, sent: current) }
-                return true
+                if links.body != typed {
+                    showAfresh(encrypted, replacing: typed)
+                } else if encrypted.body != current.body {
+                    await showMerged(encrypted, sent: current)
+                }
+                return (links, true)
             }
-            guard sealed else { return false }
-            closeEncryptCard()
-            if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
-            return true
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
-            return false
+            return nil
         }
+    }
+
+    /// Shows the note Encrypt or Remove Encryption wrote with its links rewritten, with a new undo history as when it
+    /// is read from disk: an undo back to a removed link would show a missing picture (whole-note encryption design,
+    /// 2026-12-06). The editor is not editable meanwhile, so `typed` is still its text.
+    private func showAfresh(_ written: Note, replacing typed: String) {
+        let caret = TextMerge.position(editor.textView.selectedRange().location, from: typed, to: written.body)
+        display(written, selection: NSRange(location: caret, length: 0))
+    }
+
+    /// The text of the sheet's editor and of every sticky note's: a link typed or pasted there may not be saved yet.
+    private var openTexts: [String] { [editor.text] + stickies.map(\.editor.text) }
+
+    /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
+    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval) {
+        var lines: [String] = []
+        if !removal.namedElsewhere.isEmpty {
+            lines.append(String(localized: "\(removal.namedElsewhere.count) also shown by other notes."))
+        }
+        if links.leftPlain > 0 {
+            lines.append(
+                String(localized: "\(links.leftPlain) outside Leaf’s attachments folder or not stored on this Mac."))
+        }
+        if !removal.heldBack.isEmpty {
+            if removal.olderNotes.isEmpty {  // a note too large, one iCloud has not brought down, or a file unread
+                lines.append(
+                    String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
+            } else {
+                let titles = removal.olderNotes.map { $0.deletingPathExtension().lastPathComponent }
+                    .joined(separator: ", ")
+                lines.append(
+                    String(
+                        localized: """
+                            \(removal.heldBack.count) wait for older encrypted notes to be unlocked: \(titles). \
+                            Leaf removes them afterwards by itself.
+                            """))
+            }
+        }
+        if links.otherFiles > 0 {
+            lines.append(
+                String(localized: "\(links.otherFiles) other files the note links stay in Leaf’s attachments folder."))
+        }
+        guard !lines.isEmpty else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .informational  // the note is encrypted already: nothing to decide
+        alert.messageText = String(localized: "Some pictures stay readable")
+        alert.informativeText = lines.joined(separator: "\n")
+        presentAlert(alert)
+    }
+
+    @concurrent nonisolated private static func sealLinks(in body: String, notesFolder: URL) async throws
+        -> SealedLinks
+    {
+        try PictureSealing.sealLinks(in: body, notesFolder: notesFolder)
+    }
+
+    @concurrent nonisolated private static func unsealLinks(in body: String, notesFolder: URL) async throws
+        -> (body: String, sealedCopies: [URL])
+    {
+        try PictureSealing.unsealLinks(in: body, notesFolder: notesFolder)
     }
 
     /// More → Change Password…, File → Change Password…: the card asks for the unlocked note's new password and hint.
@@ -301,26 +382,41 @@ extension SheetController {
         try NoteCipher.changingPassword(of: lock, to: password)
     }
 
-    /// More → Remove Encryption: the unlocked note is written in plain text again.
+    /// More → Remove Encryption: the unlocked note is written in plain text again, its pictures as plain files under
+    /// their own names; then the sealed copies no other note links are removed (whole-note encryption design,
+    /// 2026-12-06).
     func removeEncryption() async {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
-        editor.textView.isEditable = false
-        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return }
+        let sealedCopies: [URL]
         do {
+            editor.textView.isEditable = false
+            defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+            guard await settleEdits(), self.store === store else { return }
             // In turn with the saves and the lock after hiding: the lock cannot come over the plain note while it is
             // written, and a pin asked for meanwhile does not seal it again with the old key.
-            try await autosaver.inTurn {
-                guard var current = note, current.id == start.id, current.lock != nil else { return }
-                current.body = editor.text
+            sealedCopies = try await autosaver.inTurn {
+                guard var current = note, current.id == start.id, current.lock != nil else { return [] }
+                let typed = editor.text
+                // The plain files are written before any link names them; one that fails stops it here, with the
+                // note still encrypted.
+                let unsealed = try await Self.unsealLinks(in: typed, notesFolder: store.folder)
+                current.body = unsealed.body
                 let plain = try await store.removeEncryption(current)
-                guard note?.id == plain.id else { return }
+                guard note?.id == plain.id else { return unsealed.sealedCopies }
                 note = plain
-                if plain.body != current.body { await showMerged(plain, sent: current) }
+                if unsealed.body != typed {
+                    showAfresh(plain, replacing: typed)
+                } else if plain.body != current.body {
+                    await showMerged(plain, sent: current)
+                }
+                return unsealed.sealedCopies
             }
         } catch {
             reportError(String(localized: "Leaf could not remove the encryption"), error)
+            return
         }
+        // Not remembered: another encrypted note may carry the same key in a copied link, so its copy waits for it.
+        _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: openTexts, remembering: false)
     }
 
     // MARK: The card

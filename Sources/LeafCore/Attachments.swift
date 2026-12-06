@@ -104,17 +104,22 @@ public enum Attachments {
 // MARK: Which notes link to a picture
 
 extension Attachments {
-    /// Larger files are not notes; a file this big is not read when looking for links.
+    /// A larger file is not read when looking for links: a note that large keeps every picture, any other is no note.
     static let largestLinkingFile = 16 * 1024 * 1024
 
-    /// Every way a note can write `name`: as it is and percent-encoded as Leaf writes paths, each in both Unicode
-    /// forms (a file name and the text naming it may differ there).
+    /// Every way a note can write `name`, from both of its Unicode forms (a file name and the text naming it may differ
+    /// there; a form is chosen before encoding, which leaves no letter to change): as it is, percent-encoded as Leaf
+    /// writes paths now (parentheses too, audit ED-14), and as Leaf wrote them before 2026-09-23 and Obsidian and
+    /// Typora still do (parentheses kept).
     static func spellings(of name: String) -> Set<String> {
-        let encoded = name.addingPercentEncoding(
-            withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()")))
+        let keepingParentheses = CharacterSet.urlPathAllowed
+        let encodingParentheses = keepingParentheses.subtracting(CharacterSet(charactersIn: "()"))
         return Set(
-            [name, encoded].compactMap(\.self).flatMap {
-                [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping]
+            [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping].flatMap { form in
+                [
+                    form, form.addingPercentEncoding(withAllowedCharacters: keepingParentheses),
+                    form.addingPercentEncoding(withAllowedCharacters: encodingParentheses),
+                ].compactMap(\.self)
             })
     }
 
@@ -165,9 +170,12 @@ extension Attachments {
                     continue
                 }
                 if name.hasSuffix(".icloud") { return nil }  // a note iCloud has not brought down: unknown
-                guard values.isRegularFile == true, !name.hasPrefix("."),
-                    (values.fileSize ?? 0) <= largestLinkingFile
-                else { continue }
+                guard values.isRegularFile == true, !name.hasPrefix(".") else { continue }
+                if (values.fileSize ?? 0) > largestLinkingFile {
+                    // A note too large to read may still name a picture: unknown. Any other file that large is no note.
+                    if file.pathExtension.lowercased() == "md" { return nil }
+                    continue
+                }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
                 // An encrypted note's links cannot be read: it may name any picture (ADR-0018). A version 3 note

@@ -91,6 +91,29 @@ public struct PictureRemoval: Sendable, Equatable {
     public var olderNotes: [URL] = []
 }
 
+/// An original on the held-back list, which every notes folder served by one recovery folder shares: where it is, and
+/// which file it is, so a file that later takes its name is never taken for it (whole-note encryption design,
+/// 2026-12-06).
+struct HeldBackEntry: Codable, Hashable {
+    /// Absolute and standardized.
+    var path: String
+    var inode: UInt64
+    /// The file's creation date, in seconds since 1970.
+    var created: Double
+
+    /// The file at `path` as it is now, a link itself and never its target; nil when nothing is there.
+    static func current(at path: String) throws -> HeldBackEntry? {
+        var status = stat()
+        guard lstat(path, &status) == 0 else {
+            if errno == ENOENT { return nil }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let born = status.st_birthtimespec
+        return HeldBackEntry(
+            path: path, inode: status.st_ino, created: Double(born.tv_sec) + Double(born.tv_nsec) / 1_000_000_000)
+    }
+}
+
 /// What happened to a save that was still in the recovery journal at launch.
 public enum RecoveryOutcome: Sendable, Equatable {
     /// The save had completed; only the journal entry was left behind.
@@ -146,9 +169,9 @@ public actor NoteStore {
     public nonisolated let archiveFolder: URL
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
-    /// The plain originals of sealed pictures held back until no note may name them: a JSON array of paths relative to
-    /// the notes folder, beside the recovery folder (never in it: recovery lists that folder). Losing it only leaves
-    /// those originals in place (whole-note encryption design, 2026-12-06).
+    /// The plain originals of sealed pictures held back until no note may name them: a JSON array of `HeldBackEntry`,
+    /// beside the recovery folder (never in it: recovery lists that folder), so shared by every notes folder. Losing it
+    /// only leaves those originals in place (whole-note encryption design, 2026-12-06).
     nonisolated let heldBackList: URL
 
     /// Reads a note file before it is written over. Tests replace it to make a read fail.
@@ -542,23 +565,42 @@ public actor NoteStore {
     ) -> PictureRemoval {
         let removal = sweep(originals, keepingThoseNamedIn: texts)
         if remembering {
-            let listed = heldBackPaths()
-            let added = removal.heldBack.map(heldBackPath).filter { !listed.contains($0) }
+            let listed = heldBackEntries()
+            // An original that cannot be looked at now is not remembered: it only stays in place.
+            let added = removal.heldBack.compactMap { try? HeldBackEntry.current(at: $0.standardizedFileURL.path) }
+                .filter { !listed.contains($0) }
             if !added.isEmpty { writeHeldBack(listed + added) }
         }
         return removal
     }
 
-    /// Runs the same check on the originals the list holds and removes what now passes; the list keeps only what is
-    /// still held back. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note encryption
-    /// design, 2026-12-06).
+    /// Runs the same check on this notes folder's originals on the list, each still the file that was held back, and
+    /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note
+    /// encryption design, 2026-12-06).
     @discardableResult
     public func retryHeldBack(keepingThoseNamedIn texts: [String]) -> PictureRemoval {
-        let listed = heldBackPaths()
-        let removal = sweep(listed.map { folder.appending(path: $0) }, keepingThoseNamedIn: texts)
-        // Files gone meanwhile leave the list, and so do those another note now names: they are its pictures.
-        let paths = removal.heldBack.map(heldBackPath)
-        if paths != listed { writeHeldBack(paths) }
+        let listed = heldBackEntries()
+        let attachments = Attachments.folder(in: folder)
+        var settled: Set<HeldBackEntry> = []
+        var same: [HeldBackEntry] = []
+        // Another notes folder's entries are not this store's to judge: they stay as they are.
+        for entry in listed where Backups.isInside(URL(filePath: entry.path), attachments) {
+            do {
+                // Gone, or another file under its name (the original went some other way): it leaves the list.
+                if try HeldBackEntry.current(at: entry.path) == entry {
+                    same.append(entry)
+                } else {
+                    settled.insert(entry)
+                }
+            } catch {
+                continue  // cannot be looked at now: it stays listed, for a later try
+            }
+        }
+        let removal = sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts)
+        // Removed, named by another note (its picture now), or not a file to remove at all: it leaves the list.
+        let stillHeld = Set(removal.heldBack)
+        for entry in same where !stillHeld.contains(URL(filePath: entry.path)) { settled.insert(entry) }
+        if !settled.isEmpty { writeHeldBack(listed.filter { !settled.contains($0) }) }
         return removal
     }
 
@@ -568,7 +610,9 @@ public actor NoteStore {
         var removal = PictureRemoval()
         var seen: Set<String> = []
         var unnamed: [URL] = []
-        for original in originals where isOriginal(original) && seen.insert(heldBackPath(original)).inserted {
+        for original in originals
+        where isOriginal(original) && seen.insert(original.standardizedFileURL.resolvingSymlinksInPath().path).inserted
+        {
             if texts.contains(where: { Attachments.names(original.lastPathComponent, in: $0) }) {
                 removal.namedElsewhere.append(original)
             } else {
@@ -611,13 +655,6 @@ public actor NoteStore {
         return type == .typeRegular && Backups.isInside(url, attachments) && !Self.isSameFolder(url, attachments)
     }
 
-    /// An original's path on the list, relative to the notes folder: `attachments/` and its path in there.
-    private nonisolated func heldBackPath(_ original: URL) -> String {
-        let depth = Attachments.folder(in: folder).standardizedFileURL.resolvingSymlinksInPath().pathComponents.count
-        let inside = original.standardizedFileURL.resolvingSymlinksInPath().pathComponents.dropFirst(depth)
-        return ([Attachments.folderName] + inside).joined(separator: "/")
-    }
-
     /// The sealed notes of version 1 or 2 in the notes folder, its notebooks, the trash and its stacks, and the archive.
     private nonisolated func olderEncryptedNotes() -> [URL] {
         let places = [folder, trashFolder, archiveFolder] + notebooks() + trashStacks().map(\.url)
@@ -628,22 +665,22 @@ public actor NoteStore {
         }
     }
 
-    /// The paths on the held-back list; a list that is missing or cannot be read holds none.
-    private func heldBackPaths() -> [String] {
+    /// The entries on the held-back list; a list that is missing or cannot be read holds none.
+    private func heldBackEntries() -> [HeldBackEntry] {
         guard let data = try? Data(contentsOf: heldBackList) else { return [] }  // no list: nothing held back
-        return (try? JSONDecoder().decode([String].self, from: data)) ?? []  // a damaged list only leaves originals
+        return (try? JSONDecoder().decode([HeldBackEntry].self, from: data)) ?? []  // a damaged list leaves originals
     }
 
     /// Writes the held-back list, or removes it when it would be empty.
-    private func writeHeldBack(_ paths: [String]) {
-        guard !paths.isEmpty else {
+    private func writeHeldBack(_ entries: [HeldBackEntry]) {
+        guard !entries.isEmpty else {
             try? FileManager.default.removeItem(at: heldBackList)
             return
         }
         // A list that cannot be written only leaves those originals in place.
         try? FileManager.default.createDirectory(
             at: heldBackList.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Self.safeWrite(JSONEncoder().encode(paths), to: heldBackList)
+        try? Self.safeWrite(JSONEncoder().encode(entries), to: heldBackList)
     }
 
     /// Moves an archived note back to the notes folder, named after its title again.

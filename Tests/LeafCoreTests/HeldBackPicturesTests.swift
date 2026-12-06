@@ -44,10 +44,15 @@ import Testing
 
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
-    /// The paths the list holds, or nil when there is no list.
-    private func listed() throws -> [String]? {
+    /// What the list holds, or nil when there is no list.
+    private func listed() throws -> [HeldBackEntry]? {
         guard exists(list) else { return nil }
-        return try JSONDecoder().decode([String].self, from: Data(contentsOf: list))
+        return try JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))
+    }
+
+    /// The list's entry for the file at `path` as it is now.
+    private func entry(_ path: String) throws -> HeldBackEntry {
+        try #require(try HeldBackEntry.current(at: path))
     }
 
     @Test func theListLiesBesideTheRecoveryFolder() {
@@ -97,7 +102,7 @@ import Testing
         #expect(removal.heldBack == [a])
         #expect(removal.olderNotes.map { $0.resolvingSymlinksInPath() } == [older.resolvingSymlinksInPath()])
         #expect(exists(a))
-        #expect(try listed() == ["attachments/a.png"])
+        #expect(try listed() == [entry(a.standardizedFileURL.path)])
 
         try await store.deleteForever(older)
         let retry = await store.retryHeldBack(keepingThoseNamedIn: [])
@@ -138,19 +143,23 @@ import Testing
         }
     }
 
-    /// The list is a file anyone can edit: only a regular file in `attachments` is ever removed through it.
+    /// The list is a file anyone can edit: only a regular file in this folder's `attachments` is ever removed through
+    /// it, and an entry outside it is another notes folder's, kept as it is.
     @Test func aListEntryOutsideAttachmentsIsNeverRemoved() async throws {
         let a = try picture("a")
         let note = try write("A note", to: "Note.md")
         let outside = folder.url.appending(path: "outside.md")
         try Data("outside".utf8).write(to: outside)
-        let link = Attachments.folder(in: folder.notes).appending(path: "link.png")
+        let attachments = Attachments.folder(in: folder.notes)
+        let link = attachments.appending(path: "link.png")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
         let inFolder = try write("b", to: "attachments/Folder/b.png")
-        let entries = [
-            "../outside.md", outside.path, "Note.md", "attachments/../Note.md", "attachments", "attachments/link.png",
-            "attachments/Folder", "attachments/a.png",
-        ]
+        let notes = folder.notes.path
+        let elsewhere = try [
+            "\(notes)/../outside.md", outside.path, note.path, "\(notes)/attachments/../Note.md", link.path,
+        ].map(entry)
+        let entries =
+            try elsewhere + [attachments.path, inFolder.deletingLastPathComponent().path, a.path].map(entry)
         try JSONEncoder().encode(entries).write(to: list)
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: [])
@@ -160,7 +169,7 @@ import Testing
         #expect(!exists(a))
         #expect(exists(note) && exists(outside) && exists(inFolder))
         #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)) != nil)
-        #expect(try listed() == nil)
+        #expect(try listed() == elsewhere, "only this folder's entries are settled")
     }
 
     @Test func anOriginalThatCannotBeRemovedIsHeldBack() async throws {
@@ -173,6 +182,106 @@ import Testing
 
         #expect(removal == PictureRemoval(heldBack: [a]))
         #expect(exists(a))
-        #expect(try listed() == ["attachments/a.png"])
+        #expect(try listed() == [entry(a.standardizedFileURL.path)])
+    }
+
+    // MARK: Every spelling a note may name a picture by
+
+    /// Leaf kept parentheses in links before 2026-09-23, and Obsidian and Typora still do.
+    @Test func anOldSpellingOfTheLinkKeepsThePicture() async throws {
+        let picture = try picture("image (1)")
+        try write("![](attachments/image%20(1).png)", to: "Plain.md")
+
+        let removal = await store.removeOriginals([picture], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(namedElsewhere: [picture]))
+        #expect(exists(picture))
+    }
+
+    @Test(arguments: [true, false]) func theOtherUnicodeFormOfANameKeepsThePicture(fileDecomposed: Bool) async throws {
+        let name = "Café.png"
+        let picture = Attachments.folder(in: folder.notes).appending(
+            path: fileDecomposed
+                ? name.decomposedStringWithCanonicalMapping : name.precomposedStringWithCanonicalMapping)
+        try FileManager.default.createDirectory(
+            at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("png".utf8).write(to: picture)
+        try write("![](attachments/\(fileDecomposed ? "Caf%C3%A9.png" : "Cafe%CC%81.png"))", to: "Plain.md")
+
+        let removal = await store.removeOriginals([picture], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(namedElsewhere: [picture]))
+        #expect(exists(picture))
+    }
+
+    /// A sparse file: over the limit without 16 MB written.
+    @Test func aNoteTooLargeToReadHoldsThePictureBack() async throws {
+        let a = try picture("a")
+        let large = try write("![](attachments/a.png)", to: "Large.md")
+        let handle = try FileHandle(forWritingTo: large)
+        try handle.truncate(atOffset: UInt64(Attachments.largestLinkingFile + 1))
+        try handle.close()
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal.heldBack == [a])
+        #expect(exists(a))
+    }
+
+    // MARK: The list names files, not paths alone
+
+    /// The list is shared by every notes folder: one store never acts on another folder's entries.
+    @Test func anEntryFromAnotherNotesFolderIsKeptAndNotActedOn() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: [])
+        try FileManager.default.removeItem(at: older)
+        let otherFolder = folder.url.appending(path: "Other notes")
+        let theirs = try Attachments.save(Data("png".utf8), preferredName: "a", fileExtension: "png", in: otherFolder)
+            .url
+        let other = NoteStore(
+            folder: otherFolder, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let retried = await other.retryHeldBack(keepingThoseNamedIn: [])
+        let ours = await store.retryHeldBack(keepingThoseNamedIn: [])
+
+        #expect(retried == PictureRemoval())
+        #expect(exists(theirs), "the other folder's picture was never held back")
+        #expect(ours.removed.map(\.lastPathComponent) == ["a.png"], "the entry stayed for its own folder")
+        #expect(!exists(a))
+    }
+
+    @Test func aNewFileUnderAHeldBackNameIsNeverRemoved() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: [])
+        try FileManager.default.removeItem(at: a)
+        try Data("someone else's".utf8).write(to: a)
+        try FileManager.default.removeItem(at: older)
+
+        let retry = await store.retryHeldBack(keepingThoseNamedIn: [])
+
+        #expect(retry == PictureRemoval())
+        #expect(try Data(contentsOf: a) == Data("someone else's".utf8))
+        #expect(!exists(list), "the original is gone: its entry leaves the list")
+    }
+
+    @Test func anUnreachableEntryIsKept() async throws {
+        let b = try write("b", to: "attachments/Locked/b.png")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([b], keepingThoseNamedIn: [])
+        try FileManager.default.removeItem(at: older)
+        let locked = b.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        let unreachable = await store.retryHeldBack(keepingThoseNamedIn: [])
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
+        let reached = await store.retryHeldBack(keepingThoseNamedIn: [])
+
+        #expect(unreachable == PictureRemoval())
+        #expect(reached.removed.map(\.lastPathComponent) == ["b.png"], "the entry waited until it could be reached")
+        #expect(!exists(b))
     }
 }

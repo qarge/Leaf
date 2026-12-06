@@ -266,7 +266,7 @@ import Testing
         #expect(NoteCipher.hasPassword(sealed) && opened.hasPassword)
     }
 
-    @Test func changingAVersion1PasswordMakesVersion2() throws {
+    @Test func changingAVersion1PasswordMakesVersion3() throws {
         let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
         let changed = try NoteCipher.changingPassword(of: version1, to: "new", rounds: 1_000)
         let sealed = try NoteCipher.seal("text", with: changed)

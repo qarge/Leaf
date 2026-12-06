@@ -64,4 +64,38 @@ import Testing
         let note = NoteText(parsing: text)
         #expect(try note.sealed(with: lock, keepingPlain: keys).opened(with: lock) == note)
     }
+
+    @Test func aContinuationAfterACommentOrBlankStaysWithItsPlainKey() throws {
+        for text in ["---\nid: X\n# c\n  - a\ntags: t\n---\nBody", "---\nid: X\n\n  note\ntags: t\n---\nBody"] {
+            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+            #expect(sealed.frontmatter.hasPrefix("---\nid: X\n  "), "the continuation stays plain with its key")
+            let opened = try sealed.opened(with: lock)
+            #expect(opened.body == "Body")
+            #expect(opened["id"] == "X" && opened["tags"] == "t")
+            #expect(opened.text.contains(text.contains("# c") ? "  - a\n" : "  note\n"))
+        }
+    }
+
+    @Test func aContinuationAfterACommentUnderAnInsideKeyGoesInside() throws {
+        let text = "---\ntags: t\n# c\n  - a\nid: X\n---\nBody"
+        let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+        #expect(sealed.frontmatter == "---\nid: X\n---\n")
+        let opened = try sealed.opened(with: lock)
+        #expect(opened.body == "Body" && opened["tags"] == "t")
+        #expect(opened.text == "---\nid: X\ntags: t\n# c\n  - a\n---\nBody")
+    }
+
+    @Test func everyLineKeepsItsOwnEnding() throws {
+        for text in ["---\nid: X\r\ntags: a\n---\nBody", "---\r\nid: X\ntags: a\r\n---\r\nBody"] {
+            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+            #expect(try sealed.opened(with: lock).text == text)
+        }
+    }
+
+    @Test func aByteOrderMarkTravelsWithTheOpeningFence() throws {
+        for text in ["\u{FEFF}---\nid: X\ntags: a\n---\nBody", "\u{FEFF}---\ntags: a\n---\nBody"] {
+            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+            #expect(try sealed.opened(with: lock).text == text)
+        }
+    }
 }

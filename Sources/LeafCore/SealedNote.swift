@@ -7,65 +7,56 @@ import Foundation
 /// own frontmatter lines as an inner `---` block, then the body; Leaf's own keys stay plain.
 extension NoteText {
     /// The note with its body sealed in `body`. A version 3 lock also seals every frontmatter line that is not one of
-    /// `keys` (or under one); an older lock seals the body only.
+    /// `keys` (or under one); an older lock seals the body only. Every line keeps its own line break.
     public func sealed(with lock: NoteLock, keepingPlain keys: Set<String>) throws -> NoteText {
         guard lock.version == 3 else {
             var note = self
             note.body = try NoteCipher.seal(body, with: lock)
             return note
         }
-        let newline = frontmatter.unicodeScalars.contains("\r") ? "\r\n" : "\n"
         var plain: [String] = []
         var inside: [String] = []
-        var keyIsPlain = false
-        for line in innerLines {
-            let content = line.hasSuffix("\r") ? String(line.dropLast()) : line
-            if let key = Self.plainKey(of: content) {
-                keyIsPlain = keys.contains(key)
-            } else if !(keyIsPlain && Self.continues(content)) {
-                keyIsPlain = false
+        var governingKeyIsPlain = false  // a continuation travels with the key line above it, past comments and blanks
+        for line in innerLines {  // each ends in "\r" when the line did
+            let content = Self.withoutReturn(line)
+            if let key = Self.keyName(of: content) {
+                governingKeyIsPlain = keys.contains(key)
+                if governingKeyIsPlain { plain.append(line + "\n") } else { inside.append(line + "\n") }
+            } else if Self.isContinuation(content), !Self.isSkippable(content), governingKeyIsPlain {
+                plain.append(line + "\n")
+            } else {
+                inside.append(line + "\n")
             }
-            if keyIsPlain { plain.append(content) } else { inside.append(content) }
         }
-        let fence = "---" + newline
-        let document = fence + inside.map { $0 + newline }.joined() + fence + body
+        let (opening, closing) = fences ?? ("---\n", "---\n")
+        // The BOM goes with the opening fence: plain while the plain block stays, else inside.
+        let bom = opening.hasPrefix("\u{FEFF}")
+        let innerOpening = bom && !plain.isEmpty ? String(opening.dropFirst()) : opening
         var note = self
-        note.body = try NoteCipher.seal(document, with: lock)
-        note.setFrontmatterLines(plain, newline: newline)
+        note.body = try NoteCipher.seal(innerOpening + inside.joined() + closing + body, with: lock)
+        note.setFrontmatterLines(plain, opening: opening, closing: closing)
         return note
     }
 
     /// The note with its body opened. Version 3 puts the inner frontmatter lines after the plain ones.
     public func opened(with lock: NoteLock) throws -> NoteText {
         let plain = try NoteCipher.open(body, with: lock)
+        var note = self
         guard NoteCipher.version(of: body) == 3 else {
-            var note = self
             note.body = plain
             return note
         }
         let inner = NoteText(parsing: plain)
-        let crlf = frontmatter.unicodeScalars.contains("\r") || inner.frontmatter.unicodeScalars.contains("\r")
-        let newline = crlf ? "\r\n" : "\n"
-        var note = self
+        let innerFences = inner.fences ?? ("---\n", "---\n")
+        let (opening, closing) = fences ?? innerFences
         note.body = inner.body
         note.setFrontmatterLines(
-            innerLines.map(Self.withoutReturn) + inner.innerLines.map(Self.withoutReturn), newline: newline)
+            (innerLines + inner.innerLines).map { $0 + "\n" },
+            opening: opening, closing: closing)
         return note
     }
 
     private static func withoutReturn(_ line: String) -> String {
         line.hasSuffix("\r") ? String(line.dropLast()) : line
-    }
-
-    /// The key a line starts, or nil for a comment, a blank line or a continuation.
-    private static func plainKey(of line: String) -> String? {
-        guard let first = line.first, !first.isWhitespace, first != "#", first != "-",
-            let colon = line.firstIndex(of: ":")
-        else { return nil }
-        return String(line[..<colon])
-    }
-
-    private static func continues(_ line: String) -> Bool {
-        line.first?.isWhitespace == true && !line.allSatisfy(\.isWhitespace) || line == "-" || line.hasPrefix("- ")
     }
 }

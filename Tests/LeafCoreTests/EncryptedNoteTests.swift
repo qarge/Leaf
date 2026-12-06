@@ -402,6 +402,57 @@ import Testing
         #expect(NoteText(parsing: try readString(copy))["color"] == "red")
     }
 
+    /// The same note unlocked again from its fresh block: the base is the file's own version, opened, never the file's
+    /// plain lines with the fresh block's inner ones, which would hold `tags` twice and let a merge drop it. An older
+    /// Leaf wrote the hint after the person's lines.
+    @Test(arguments: [false, true]) func aVersion2NoteUnlockedAgainAfterTheSheetLockedItLosesNoLine(hintAfterTags: Bool)
+        async throws
+    {
+        let url = folder.notes.appending(path: "Old.md")
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        let lines = hintAfterTags ? "tags: x\npassword-hint: h" : "password-hint: h\ntags: x"
+        let text = NoteText(
+            parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\n\(lines)\n---\n# Old")
+        let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+        try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
+        let relocked = try await store.unlock(try await store.open(url), with: version2).locked()
+        await store.forgetUnlock(of: relocked)
+        let key = try NoteCipher.lock(opening: relocked.body, password: "pw")
+        var unlocked = try await store.unlock(relocked, with: key)
+        // Another Mac gives it a colour.
+        try ("---\ncolor: red\n" + (try readString(url)).dropFirst(4)).write(to: url, atomically: true, encoding: .utf8)
+
+        unlocked.body = "# Old\nmore"
+        let saved = try await store.save(unlocked)
+        #expect(try folder.markdownFiles().count == 1, "merged, no conflict copy")
+        #expect(saved.text["tags"] == "x" && saved.text["color"] == "red")
+        let opened = try NoteText(parsing: try readString(url)).opened(with: lock)
+        #expect(opened["tags"] == "x" && opened["color"] == "red" && opened.body == "# Old\nmore")
+    }
+
+    /// An unlock of a version read from disk under another password that lands before the base takes it
+    /// (`acceptDiskVersion`): the base's own block does not open with that key and stays sealed, and a save over a
+    /// further change made elsewhere loses neither side.
+    @Test func anUnlockBeforeTheBaseTakesAVersionUnderAnotherPasswordLosesNothing() async throws {
+        let note = try await encryptedNote("# Diary\none\ntwo", tags: "x")
+        let locked = try await store.lock(note)
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
+        var theirs = try await other.changeLock(
+            try await other.unlock(try await other.open(note.url), with: lock), to: otherLock, hint: nil)
+        let shown = try #require(try await store.reloadIfChanged(locked))  // shown locked, not yet the base
+        var unlocked = try await store.unlock(shown, with: otherLock)
+        theirs.body = "# Diary\none\ntwo\nthree"
+        _ = try await other.save(theirs)
+
+        unlocked.body = "# Diary\nONE\ntwo"
+        _ = try await store.save(unlocked)
+        let texts = try folder.markdownFiles().map { try NoteText(parsing: readString($0)).opened(with: otherLock) }
+        #expect(texts.contains { $0.body.hasPrefix("# Diary\nONE\ntwo") }, "ours")
+        #expect(texts.contains { $0.body.hasSuffix("two\nthree") }, "theirs")
+        #expect(texts.allSatisfy { $0["tags"] == "x" })
+    }
+
     @Test func aChangeOnDiskToTheInnerFrontmatterMerges() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree", tags: "x")
         let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))

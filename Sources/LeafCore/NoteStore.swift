@@ -649,19 +649,22 @@ public actor NoteStore {
         var unlocked = note
         unlocked.text = try note.text.opened(with: key)
         unlocked.lock = key.sealingWhole ?? key
-        // The base is what the file says, opened: the lines `open` added in memory (an id) are not in it. The file's
-        // own text is kept for when the note locks again. A plain base is already opened, or was written plain since
-        // (Remove Encryption): then the file is not counted as sealed again, or every save of the plain note would be
-        // refused.
+        // The base is the file's own version, opened: the version the merge's change check names, without the lines
+        // `open` added in memory (an id). Its plain lines go only with its own block, never with the note's: a block
+        // sealed anew (`Note.locked()`) may hold lines the file has plain, and both together would hold them twice. A
+        // block this key does not open stays sealed, so a merge keeps a copy rather than guess. The file's text is kept
+        // for when the note locks again. A plain base is already opened, or was written plain since (Remove
+        // Encryption): then the file is not counted as sealed again, or every save of the plain note would be refused
+        // (whole-note encryption design, 2026-12-06).
         let file = baseTexts[note.id] ?? note.text.text
-        var base = NoteText(parsing: file)
+        let base = NoteText(parsing: file)
         if NoteCipher.isSealed(base.body) {
-            base.body = note.body
-            base = try base.opened(with: key)
-            sealedTexts[note.id] = file
             encrypted.insert(note.id)
+            if let opened = try? base.opened(with: key) {
+                baseTexts[note.id] = opened.text
+                sealedTexts[note.id] = file
+            }
         }
-        baseTexts[note.id] = base.text
         return unlocked
     }
 

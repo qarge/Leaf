@@ -86,10 +86,16 @@ public struct NoteText: Sendable, Equatable {
             }
     }
 
-    private var innerLines: [String] {
+    var innerLines: [String] {
         guard !frontmatter.isEmpty else { return [] }
         let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.dropFirst().prefix { !Self.isFence($0) }.map(String.init)
+    }
+
+    /// The frontmatter made of `lines` (no line breaks) between fences, or none when there are no lines.
+    mutating func setFrontmatterLines(_ lines: [String], newline: String) {
+        let fence = "---" + newline
+        frontmatter = lines.isEmpty ? "" : fence + lines.map { $0 + newline }.joined() + fence
     }
 
     /// Whether the lines between the fences are frontmatter: `key: value` lines (the colon followed by a space or

@@ -385,7 +385,7 @@ import Testing
     }
 
     @Test func aNoteFromANewerLeafStaysLocked() async throws {
-        let newer = NoteCipher.armor(Data([3]) + Data(repeating: 9, count: 80))
+        let newer = NoteCipher.armor(Data([4]) + Data(repeating: 9, count: 80))
         let url = folder.notes.appending(path: "Future.md")
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
         try Data("---\nid: \(UUID().uuidString)\n---\n\(newer)".utf8).write(to: url)

@@ -16,6 +16,19 @@ public struct NoteLock: Sendable, Equatable {
     public var hasPassword: Bool {
         NoteCipher.parse(header + Data(count: NoteCipher.boxOverhead))?.hasPassword ?? false
     }
+
+    /// The header's version byte.
+    public var version: UInt8 { header.first ?? 0 }
+
+    /// The same key and openings written as version 3, which seals the whole note; nil for version 1, which has no
+    /// note key to carry over (whole-note encryption design, 2026-12-06).
+    public var sealingWhole: NoteLock? {
+        switch version {
+        case 3: self
+        case 2: NoteLock(key: key, header: Data([3]) + header.dropFirst())
+        default: nil
+        }
+    }
 }
 
 /// This Mac's Secure Enclave key, as a note encrypted for Touch ID names it: sealing needs only its public half.
@@ -74,7 +87,7 @@ public enum NoteCipher {
     /// More rounds than a damaged or hostile file could ask for without keeping Leaf busy for minutes.
     static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
     /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
-    public static let knownVersions: ClosedRange<UInt8> = 1...2
+    public static let knownVersions: ClosedRange<UInt8> = 1...3
     static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
     static let end = "-----END LEAF ENCRYPTED NOTE-----"
     /// A version 1 header: version, rounds and salt.
@@ -271,7 +284,7 @@ public enum NoteCipher {
             return Block(
                 version: 1, header: blob.prefix(version1HeaderLength), openings: [opening],
                 box: blob.subdata(in: version1HeaderLength..<blob.count))
-        case 2:
+        case 2, 3:
             guard blob.count >= 2, openingsLimit.contains(blob[1]) else { return nil }
             var index = 2
             var openings: [Opening] = []
@@ -285,7 +298,8 @@ public enum NoteCipher {
             }
             guard blob.count - index >= boxOverhead else { return nil }
             return Block(
-                version: 2, header: blob.prefix(index), openings: openings, box: blob.subdata(in: index..<blob.count))
+                version: blob[0], header: blob.prefix(index), openings: openings,
+                box: blob.subdata(in: index..<blob.count))
         default:
             return nil
         }
@@ -351,7 +365,7 @@ public enum NoteCipher {
                 + sealKey(key, with: enclaveKey(secret), kind: .enclave) + enclave.keyBlob
             openings.append((.enclave, payload))
         }
-        var header = Data([2, UInt8(openings.count)])
+        var header = Data([3, UInt8(openings.count)])  // version 3 seals the whole note (design 2026-12-06)
         for (kind, payload) in openings {
             header.append(kind.rawValue)
             header.append(UInt8(payload.count >> 8))

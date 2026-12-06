@@ -173,7 +173,7 @@ import Testing
         #expect(try NoteCipher.lock(opening: sealed, on: nil, agreeing: Self.agreeing(with: mac)) == both)
         #expect(NoteCipher.hasPassword(sealed) && both.hasPassword)
         #expect(NoteCipher.enclaveOpenings(of: sealed).map(\.macID) == [Data(repeating: 7, count: 16)])
-        #expect(NoteCipher.version(of: sealed) == 2)
+        #expect(NoteCipher.version(of: sealed) == 3)
     }
 
     /// A block with Touch ID openings of several Macs (another Mac's first) opens through this Mac's, wherever it is:
@@ -270,14 +270,14 @@ import Testing
         let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
         let changed = try NoteCipher.changingPassword(of: version1, to: "new", rounds: 1_000)
         let sealed = try NoteCipher.seal("text", with: changed)
-        #expect(NoteCipher.version(of: sealed) == 2)
+        #expect(NoteCipher.version(of: sealed) == 3)
         #expect(try NoteCipher.open(sealed, with: NoteCipher.lock(opening: sealed, password: "new")) == "text")
     }
 
     @Test func aBlockOfANewerVersionIsSealedButNeverOpens() {
-        let newer = NoteCipher.armor(Data([3]) + Data(repeating: 0, count: 80))
+        let newer = NoteCipher.armor(Data([4]) + Data(repeating: 0, count: 80))
         #expect(NoteCipher.isSealed(newer))
-        #expect(NoteCipher.version(of: newer) == 3)
+        #expect(NoteCipher.version(of: newer) == 4)
         #expect(!NoteCipher.hasPassword(newer))
         #expect(NoteCipher.enclaveOpenings(of: newer).isEmpty)
         #expect(!NoteCipher.isDamaged(newer), "of a newer Leaf, not damaged")

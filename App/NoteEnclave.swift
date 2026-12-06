@@ -14,11 +14,13 @@ enum NoteEnclave {
     /// Touch ID notes can be made and opened here: a Secure Enclave, and not a testing run.
     static var isAvailable: Bool { SecureEnclave.isAvailable && !Preferences.isTestingRun }
 
-    /// What the enclave asks for: Touch ID, or the Mac's password where there is no sensor.
+    /// What the enclave asks for: Touch ID when it can be used now, or the Mac's password: where there is no sensor,
+    /// and where one has no finger enrolled, is locked out, or sits on a closed lid. `biometryType` alone names the
+    /// sensor whatever `canEvaluatePolicy` answers (review of items 15-27).
     static var usesTouchID: Bool {
         let context = LAContext()
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-        return context.biometryType == .touchID
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            && context.biometryType == .touchID
     }
 
     /// This Mac's identifier in Touch ID openings: its hardware UUID, hashed, so a note's file never shows it. It stays

@@ -570,13 +570,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
         if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
         guard imagesBeingLoaded[source] == nil, !failedImages.contains(source),
-            let url = Self.pictureURL(for: source, in: imageFolder)
+            Self.pictureURL(for: source, in: imageFolder) != nil
         else { return nil }
+        let folder = imageFolder
         let read = UUID()
         imagesBeingLoaded[source] = read
         Task { [weak self] in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
-            let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, scale: scale) }.value
+            let loaded = await Task.detached(priority: .userInitiated) { Self.load(source, in: folder, scale: scale) }
+                .value
             guard let self, imagesBeingLoaded[source] == read else { return }
             imagesBeingLoaded[source] = nil
             guard let loaded else {
@@ -608,7 +610,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
     /// editor and the export find pictures by the same rule, and read the scheme as every link (`LinkScheme.of`).
-    static func pictureURL(for source: String, in folder: URL?) -> URL? {
+    /// A sealed picture's `#key=` fragment is not part of the file's name (whole-note encryption design, 2026-12-06).
+    nonisolated static func pictureURL(for source: String, in folder: URL?) -> URL? {
+        let source = SealedPicture.parts(of: source).path
         switch LinkScheme.of(source) {
         case "file":
             guard let path = URL(string: source)?.path(percentEncoded: false), path.hasPrefix("/") else { return nil }
@@ -632,8 +636,24 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return (values.fileSize ?? 0) <= largestPicture
     }
 
-    private nonisolated static func load(_ url: URL, scale: CGFloat) -> LoadedImage? {
-        guard isReadablePicture(url), let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+    /// The bytes and the file name (a sealed picture's own name) of the picture `source` names; nil when missing, not a
+    /// regular file, over `largestPicture`, or sealed and not opened by the link's key. The one reader of the editor
+    /// and the exports: a sealed picture is opened in memory, its plain bytes never reach the disk (whole-note
+    /// encryption design, 2026-12-06).
+    nonisolated static func pictureData(for source: String, in folder: URL?) -> (bytes: Data, name: String)? {
+        guard let url = pictureURL(for: source, in: folder), isReadablePicture(url),
+            let file = try? Data(contentsOf: url, options: .mappedIfSafe)
+        else { return nil }
+        guard url.pathExtension.lowercased() == SealedPicture.fileExtension else {
+            return (file, url.lastPathComponent)
+        }
+        guard let key = SealedPicture.parts(of: source).key, let opened = try? SealedPicture.open(file, with: key)
+        else { return nil }
+        return (opened.bytes, opened.name)
+    }
+
+    private nonisolated static func load(_ pictureSource: String, in folder: URL?, scale: CGFloat) -> LoadedImage? {
+        guard let data = pictureData(for: pictureSource, in: folder)?.bytes,
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,

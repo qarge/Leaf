@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import LeafCore
 import MarkdownEngine
 import UniformTypeIdentifiers
 
@@ -70,14 +71,13 @@ public enum Export {
     /// The note as styled text, for the pasteboard and for PDF and RTF.
     /// - Parameter baseURL: the note's folder, so pictures stored next to the notes are found.
     public static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
-        var options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
+        let options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
             .documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue,
         ]
-        if let baseURL { options[.baseURL] = baseURL }
-        return try NSAttributedString(
-            // No web pictures: the import would download them on the main thread (audit ED-6).
-            data: Data(MarkdownDocument(body).htmlPage(title: title, webImages: false).utf8), options: options,
-            documentAttributes: nil)
+        // No web pictures: the import would download them on the main thread (audit ED-6). Stored ones come inside the
+        // page as `data:` addresses, so the import reads no file and a sealed picture is never written plain.
+        let page = MarkdownDocument(body).htmlPage(title: title, webImages: false) { dataAddress(of: $0, in: baseURL) }
+        return try NSAttributedString(data: Data(page.utf8), options: options, documentAttributes: nil)
     }
 
     /// Whether the note shows a picture stored on this Mac, so rich text has to be RTFD to carry it.
@@ -94,21 +94,18 @@ public enum Export {
     /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
     /// a picture from the web, a missing or oversized file, or a file that is not a picture.
     static func dataAddress(of source: String, in folder: URL?) -> String? {
-        guard let (url, mime) = storedPicture(source, in: folder), let data = try? Data(contentsOf: url) else {
-            return nil
-        }
+        guard let (data, mime) = storedPicture(source, in: folder) else { return nil }
         return "data:\(mime);base64,\(data.base64EncodedString())"
     }
 
-    /// The file and its media type when `source` names a picture stored on this Mac, no larger than the editor shows.
-    private static func storedPicture(_ source: String, in folder: URL?) -> (url: URL, mime: String)? {
-        guard let url = MarkdownEditor.pictureURL(for: source, in: folder),
-            let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
-            let mime = type.preferredMIMEType,
-            let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-            size <= MarkdownEditor.largestPicture
+    /// The bytes and media type when `source` names a picture stored on this Mac, no larger than the editor shows;
+    /// read through the editor's own reader, which opens sealed pictures (whole-note encryption design, 2026-12-06).
+    private static func storedPicture(_ source: String, in folder: URL?) -> (data: Data, mime: String)? {
+        guard let (data, name) = MarkdownEditor.pictureData(for: source, in: folder),
+            let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image),
+            let mime = type.preferredMIMEType
         else { return nil }
-        return (url, mime)
+        return (data, mime)
     }
 
     /// Copies the note to the pasteboard as rich text, pictures included (RTFD), with the Markdown as the plain-text
@@ -125,31 +122,38 @@ public enum Export {
         pasteboard.markAsCopiedHere()
     }
 
-    /// Laid out on paper by the print machinery, which paginates the text for us.
+    /// Laid out on paper in memory, one slice of the text view per page: a PDF print operation into memory makes one
+    /// page of its rectangle, and the print job that paginates writes a file, which a picture must never be put in
+    /// (whole-note encryption design, 2026-12-06).
     private static func pdf(_ text: NSAttributedString) throws -> Data {
-        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
-        for margin in [\NSPrintInfo.topMargin, \.bottomMargin, \.leftMargin, \.rightMargin] {
-            info[keyPath: margin] = 56
-        }
-        info.horizontalPagination = .fit
-        info.verticalPagination = .automatic
-        info.isHorizontallyCentered = false
-        info.isVerticallyCentered = false
-        let width = info.paperSize.width - info.leftMargin - info.rightMargin
-        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 1))
+        let margin: CGFloat = 56
+        var paper = CGRect(origin: .zero, size: NSPrintInfo.shared.paperSize)
+        let content = CGSize(width: paper.width - 2 * margin, height: paper.height - 2 * margin)
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: content.width, height: 1))
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.textStorage?.setAttributedString(text)
         view.sizeToFit()
 
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
-        info.jobDisposition = .save
-        info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = url
-        let operation = NSPrintOperation(view: view, printInfo: info)
-        operation.showsPrintPanel = false
-        operation.showsProgressPanel = false
-        guard operation.run() else { throw ExportError.couldNotRender }
-        defer { try? FileManager.default.removeItem(at: url) }
-        return try Data(contentsOf: url)
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+            let context = CGContext(consumer: consumer, mediaBox: &paper, nil)
+        else { throw ExportError.couldNotRender }
+        let pages = max(1, Int((view.frame.height / content.height).rounded(.up)))
+        for page in 0..<pages {
+            let slice = CGRect(x: 0, y: CGFloat(page) * content.height, width: content.width, height: content.height)
+            context.beginPDFPage(nil)
+            context.saveGState()
+            // The view is flipped: its origin is the content's top left corner.
+            context.translateBy(x: margin, y: paper.height - margin)
+            context.scaleBy(x: 1, y: -1)
+            context.clip(to: slice.offsetBy(dx: 0, dy: -slice.minY))
+            context.translateBy(x: 0, y: -slice.minY)
+            view.displayIgnoringOpacity(slice, in: NSGraphicsContext(cgContext: context, flipped: true))
+            context.restoreGState()
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
     }
 }

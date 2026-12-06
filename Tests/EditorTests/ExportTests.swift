@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import LeafCore
+import PDFKit
 import Testing
 
 @testable import Editor
@@ -115,6 +117,48 @@ import Testing
             }
         }
         #expect(pictures == 1)
+    }
+
+    /// A notes folder holding a sealed copy of the dot picture; its link and the PNG.
+    private func folderWithSealedPicture() throws -> (folder: URL, link: String, png: Data) {
+        let folder = try folderWithPicture()
+        let png = try Data(contentsOf: folder.appending(path: "attachments/dot.png"))
+        let key = SealedPicture.newKey()
+        try SealedPicture.seal(png, named: "dot.png", with: key).write(
+            to: folder.appending(path: "attachments/sealed.leafpic"))
+        return (folder, SealedPicture.link(to: "attachments/sealed.leafpic", key: key), png)
+    }
+
+    @Test func htmlCarriesASealedPictureAsData() throws {
+        let (folder, link, png) = try folderWithSealedPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let html = String(
+            decoding: try Export.data(.html, body: "![s](\(link))", title: "t", baseURL: folder), as: UTF8.self)
+        #expect(html.contains("data:image/png;base64," + png.base64EncodedString()))
+        #expect(!html.contains(".leafpic"))
+    }
+
+    @Test func richTextCarriesASealedPicture() throws {
+        let (folder, link, _) = try folderWithSealedPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let body = "Look ![s](\(link))"
+        #expect(Export.hasStoredPictures(body: body, baseURL: folder))
+        let text = try Export.attributedText(body: body, title: "t", baseURL: folder)
+        #expect(text.containsAttachments(in: NSRange(location: 0, length: text.length)))
+    }
+
+    @Test func aPDFLeavesNothingInTheTemporaryFolder() throws {
+        func pdfs() -> Set<String> {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []
+            return Set(names.filter { $0.hasSuffix(".pdf") })
+        }
+        let before = pdfs()
+        let body = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")
+        let data = try Export.data(.pdf, body: body, title: "t")
+        #expect(String(decoding: data.prefix(4), as: UTF8.self) == "%PDF")
+        #expect(pdfs() == before)
+        #expect((PDFDocument(data: data)?.pageCount ?? 0) > 1)
+        #expect(PDFDocument(data: data)?.string?.contains("Line 300 of the note") == true, "the text is drawn")
     }
 
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import CryptoKit
+import LeafCore
 import MarkdownEngine
 import Testing
 
@@ -67,6 +69,42 @@ import Testing
         #expect(shown.size.width <= 300)
         #expect(editor.image(for: "missing.png", width: 300) == nil)
         #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
+    }
+
+    /// A sealed picture in `attachments`, and the link that carries its key (whole-note encryption design, 2026-12-06).
+    private static func sealedFolder() throws -> (folder: URL, link: String, bare: String, png: Data) {
+        let plain = try pngFolder()
+        let png = try Data(contentsOf: plain.appending(path: "pic.png"))
+        let key = SealedPicture.newKey()
+        try FileManager.default.createDirectory(
+            at: plain.appending(path: "attachments"), withIntermediateDirectories: true)
+        try SealedPicture.seal(png, named: "pic.png", with: key).write(
+            to: plain.appending(path: "attachments/abc.leafpic"))
+        let bare = "attachments/abc.leafpic"
+        return (plain, SealedPicture.link(to: bare, key: key), bare, png)
+    }
+
+    @Test func aSealedPictureShowsWithTheKeyInItsLink() async throws {
+        let (folder, link, _, png) = try Self.sealedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(MarkdownEditor.pictureData(for: link, in: folder)?.bytes == png)
+        #expect(MarkdownEditor.pictureData(for: link, in: folder)?.name == "pic.png")
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](\(link))")
+        var picture: Decorations.Image?
+        for _ in 0..<100 where picture == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            picture = editor.image(for: link, width: 300)
+        }
+        #expect(picture != nil)
+    }
+
+    @Test func aSealedPictureWithoutItsKeyIsMissing() throws {
+        let (folder, _, bare, _) = try Self.sealedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(MarkdownEditor.pictureData(for: bare, in: folder) == nil)
     }
 
     /// A picture read for another notes folder is dropped when it arrives: the same name there is another file.

@@ -9,7 +9,8 @@ public struct Note: Sendable, Equatable, Identifiable {
     public let id: UUID
     public internal(set) var url: URL
     public internal(set) var text: NoteText
-    /// The key of an encrypted note while it is unlocked: `text` holds the plain body then, and every save seals it.
+    /// The key of an encrypted note while it is unlocked: `text` holds the whole plain note then, the person's own
+    /// frontmatter lines included, and every save seals it.
     public internal(set) var lock: NoteLock? = nil
 
     /// Encrypted and not unlocked: `body` is the sealed block, which `NoteStore.unlock` opens.
@@ -25,12 +26,12 @@ public struct Note: Sendable, Equatable, Identifiable {
         text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) }
     }
 
-    /// The note locked again: its body sealed with its key, and the key gone. Neither the file nor the store changes;
-    /// `NoteStore.forgetUnlock` then takes the plain text out of the store.
+    /// The note locked again: sealed with its key as a save seals it, and the key gone. Neither the file nor the store
+    /// changes; `NoteStore.forgetUnlock` then takes the plain text out of the store.
     public func locked() throws -> Note {
         guard let lock else { return self }
         var locked = self
-        locked.text.body = try NoteCipher.seal(body, with: lock)
+        locked.text = try text.sealed(with: lock, keepingPlain: NoteStore.ownKeys)
         locked.lock = nil
         return locked
     }
@@ -105,8 +106,14 @@ public actor NoteStore {
     /// The text of that same version, the common ancestor for a three-way merge.
     private var baseTexts: [UUID: String] = [:]
     /// The version `reloadIfChanged` read last, which becomes the base once the editor shows it (`acceptDiskVersion`),
-    /// and the text of the note it answered with (not the note: it would keep the key).
-    private var pendingDisk: [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, shown: NoteText)] = [:]
+    /// the text of the note it answered with (not the note: it would keep the key), and the file's text when `text` is
+    /// that version opened.
+    private var pendingDisk:
+        [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, shown: NoteText, file: String?)] = [:]
+    /// The file's text, as last read or written, while `baseTexts` holds it opened (an unlocked note): `forgetUnlock`
+    /// and `lock` make it the base again, so no line the person wrote stays in the store (whole-note encryption design,
+    /// 2026-12-06).
+    private var sealedTexts: [UUID: String] = [:]
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
@@ -212,6 +219,7 @@ public actor NoteStore {
         }
         bases[id!] = SHA256.hash(data: data)
         baseTexts[id!] = string
+        sealedTexts[id!] = nil
         urls[id!] = url
         if NoteCipher.isSealed(text.body) { encrypted.insert(id!) } else { encrypted.remove(id!) }
         return Note(id: id!, url: url, text: text)
@@ -269,6 +277,7 @@ public actor NoteStore {
         if let merged { note.text = NoteText(parsing: merged) }
         bases[note.id] = SHA256.hash(data: written)
         baseTexts[note.id] = note.text.text
+        sealedTexts[note.id] = note.lock == nil ? nil : String(decoding: written, as: UTF8.self)
         pendingDisk[note.id] = nil
         urls[note.id] = note.url
         if note.isEncrypted { encrypted.insert(note.id) } else { encrypted.remove(note.id) }
@@ -276,21 +285,21 @@ public actor NoteStore {
         return note
     }
 
-    /// The file's text: the note's own, its body sealed when it carries a key.
+    /// The file's text: the note's own, sealed when it carries a key, with only Leaf's own frontmatter lines left plain
+    /// (whole-note encryption design, 2026-12-06).
     private func sealed(_ text: NoteText, with key: NoteLock?) throws -> String {
         guard let key else { return text.text }
-        var text = text
-        text.body = try NoteCipher.seal(text.body, with: key)
-        return text.text
+        return try text.sealed(with: key, keepingPlain: Self.ownKeys).text
     }
 
     /// Ours and the version on disk merged over the base, or nil, and the disk's version is kept as a conflict copy
-    /// instead. A sealed version is merged as plain text when `key` opens it. Two sealed bodies are never merged line
-    /// by line, which would mix two ciphertexts: only where ours left the body as it was (a pin on a locked note).
+    /// instead. A sealed version is merged as plain text, its own frontmatter lines included, when `key` opens it. Two
+    /// sealed bodies are never merged line by line, which would mix two ciphertexts: only where ours left the body as
+    /// it was (a pin on a locked note).
     private static func merge(ancestor: String?, ours: NoteText, disk: Data, opening key: NoteLock?) -> String? {
         guard let ancestor, let raw = String(validating: disk, as: UTF8.self) else { return nil }
         var theirs = NoteText(parsing: raw)
-        if let key, let plain = try? NoteCipher.open(theirs.body, with: key) { theirs.body = plain }
+        if let key, let opened = try? theirs.opened(with: key) { theirs = opened }
         let sealed = NoteCipher.isSealed(ours.body)
         guard sealed == NoteCipher.isSealed(theirs.body),
             !sealed || NoteText(parsing: ancestor).body == ours.body
@@ -570,13 +579,13 @@ public actor NoteStore {
         let sealed = NoteCipher.isSealed(disk.body)
         var lock: NoteLock?
         if sealed, let key = note.lock {
-            disk.body = try NoteCipher.open(disk.body, with: key)
+            disk = try disk.opened(with: key)
             lock = key
         }
         var text = disk
         text["id"] = note.id.uuidString
         if text["created"] == nil { text["created"] = note.text["created"] }
-        pendingDisk[note.id] = (digest, disk.text, sealed, text)
+        pendingDisk[note.id] = (digest, disk.text, sealed, text, lock == nil ? nil : string)
         return Note(id: note.id, url: note.url, text: text, lock: lock)
     }
 
@@ -633,17 +642,23 @@ public actor NoteStore {
         return hint?.isEmpty == false ? hint : nil
     }
 
-    /// Opens a locked note with its key (`NoteCipher.lock(opening:password:)`), so it can be shown and edited.
+    /// Opens a locked note with its key (`NoteCipher.lock(opening:password:)`), so it can be shown and edited. The note
+    /// comes back under `key.sealingWhole`, so a version 2 note is sealed whole from its next save on; a version 1 note
+    /// keeps its key, and its frontmatter plain (whole-note encryption design, 2026-12-06).
     public func unlock(_ note: Note, with key: NoteLock) throws -> Note {
         var unlocked = note
-        unlocked.text.body = try NoteCipher.open(note.body, with: key)
-        unlocked.lock = key
-        // The base is what the file says, opened: the lines `open` added in memory (an id) are not in it. A plain base
-        // is already opened, or was written plain since (Remove Encryption): then the file is not counted as sealed
-        // again, or every save of the plain note would be refused.
-        var base = NoteText(parsing: baseTexts[note.id] ?? note.text.text)
+        unlocked.text = try note.text.opened(with: key)
+        unlocked.lock = key.sealingWhole ?? key
+        // The base is what the file says, opened: the lines `open` added in memory (an id) are not in it. The file's
+        // own text is kept for when the note locks again. A plain base is already opened, or was written plain since
+        // (Remove Encryption): then the file is not counted as sealed again, or every save of the plain note would be
+        // refused.
+        let file = baseTexts[note.id] ?? note.text.text
+        var base = NoteText(parsing: file)
         if NoteCipher.isSealed(base.body) {
-            base.body = unlocked.body
+            base.body = note.body
+            base = try base.opened(with: key)
+            sealedTexts[note.id] = file
             encrypted.insert(note.id)
         }
         baseTexts[note.id] = base.text
@@ -652,35 +667,47 @@ public actor NoteStore {
 
     /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran), or the unlock
     /// of a note the sheet has locked again (`Note.locked()`): the plain text leaves the store, and the base is again
-    /// the sealed text `locked` holds, as before `unlock`. A version read from disk and not shown goes too: its plain
-    /// text is in it, and the base it would replace stays, so the next `reloadIfChanged` reads the file again.
+    /// the file's sealed text (`lockedBase`). A version read from disk and not shown goes too: its plain text is in it,
+    /// and the base it would replace stays, so the next `reloadIfChanged` reads the file again.
     public func forgetUnlock(of locked: Note) {
         pendingDisk[locked.id] = nil
         // A save since the unlock (a pin of the locked note) left a sealed base already, and a plain version read from
-        // disk meanwhile (the encryption taken away elsewhere) is the base it should be.
-        guard let text = baseTexts[locked.id], NoteCipher.isSealed(locked.body), encrypted.contains(locked.id) else {
-            return
-        }
-        var base = NoteText(parsing: text)
-        guard !NoteCipher.isSealed(base.body) else { return }
-        base.body = locked.body
-        baseTexts[locked.id] = base.text
+        // disk meanwhile (the encryption taken away elsewhere) is the base it should be: neither keeps a sealed text.
+        guard NoteCipher.isSealed(locked.body), encrypted.contains(locked.id),
+            let file = sealedTexts.removeValue(forKey: locked.id)
+        else { return }
+        baseTexts[locked.id] = Self.lockedBase(file, showing: locked)
     }
 
-    /// The note locked again: its body sealed with its key, the plain text and the key gone from the store. Save it
-    /// first; a save of the locked note changes only its frontmatter.
+    /// The note locked again: sealed with its key, the plain text and the key gone from the store. Save it first; a
+    /// save of the locked note changes only its frontmatter.
     public func lock(_ note: Note) throws -> Note {
         guard note.lock != nil else { return note }
         let locked = try note.locked()
-        baseTexts[note.id] = locked.text.text
+        if let file = sealedTexts.removeValue(forKey: note.id) {
+            baseTexts[note.id] = Self.lockedBase(file, showing: locked)
+        }
         pendingDisk[note.id] = nil  // a version read from disk and not shown, as in `forgetUnlock`
         return locked
     }
 
-    /// Writes an unlocked note in plain text again, without its hint.
+    /// The base of a note locked again: the file's text as last read or written, with the block `locked` holds when
+    /// both have the same plain lines. `Note.locked()` seals anew, and a pin of it merges only over its own block; a
+    /// note whose lines go inside only now (a version 2 note not saved since its unlock) keeps the file's block, so a
+    /// change made elsewhere is kept as a conflict copy rather than merged over lines it never had (whole-note
+    /// encryption design, 2026-12-06).
+    private static func lockedBase(_ file: String, showing locked: Note) -> String {
+        var base = NoteText(parsing: file)
+        if base.frontmatter == locked.text.frontmatter { base.body = locked.body }
+        return base.text
+    }
+
+    /// Writes an unlocked note in plain text again, without its hint: Leaf's frontmatter lines first, then the
+    /// person's, as an unlock gives them (whole-note encryption design, 2026-12-06).
     public func removeEncryption(_ note: Note) throws -> Note {
         guard let key = note.lock else { return note }
         var plain = note
+        plain.text = try note.text.sealed(with: key, keepingPlain: Self.ownKeys).opened(with: key)
         plain.lock = nil
         plain.text[NoteCipher.hintKey] = nil
         return try writeNote(plain, opening: key)
@@ -871,6 +898,7 @@ public actor NoteStore {
         defer {
             bases[note.id] = nil
             baseTexts[note.id] = nil
+            sealedTexts[note.id] = nil
             urls[note.id] = nil
             encrypted.remove(note.id)
             // Only Leaf's own blank text goes with the note: text a save did not write waits for the next launch.
@@ -915,6 +943,7 @@ public actor NoteStore {
         pendingDisk[id] = nil
         bases[id] = disk.digest
         baseTexts[id] = disk.text
+        sealedTexts[id] = disk.file
         if disk.sealed { encrypted.insert(id) } else { encrypted.remove(id) }
     }
 

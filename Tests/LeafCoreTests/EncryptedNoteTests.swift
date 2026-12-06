@@ -19,8 +19,9 @@ import Testing
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
     }
 
-    private func encryptedNote(_ body: String, hint: String? = nil) async throws -> Note {
+    private func encryptedNote(_ body: String, hint: String? = nil, tags: String? = nil) async throws -> Note {
         var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.text["tags"] = tags  // a line of the person's own
         note.body = body
         note = try await store.save(note)
         note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
@@ -35,7 +36,7 @@ import Testing
         #expect(NoteCipher.isSealed(text.body))
         #expect(text["id"] == note.id.uuidString)
         #expect(text["password-hint"] == "the usual one", "one line")
-        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\nmy secret")
+        #expect(try text.opened(with: lock).body == "# Diary\nmy secret")
         #expect(note.body == "# Diary\nmy secret", "the note in memory stays unlocked")
         #expect(note.url.lastPathComponent == "Diary.md")
         #expect(folder.journalFiles().isEmpty)
@@ -138,7 +139,7 @@ import Testing
         #expect(try folder.markdownFiles().count == 1, "merged over the sealed base, no conflict copy")
         let text = NoteText(parsing: try readString(pinned.url))
         #expect(text["pinned"] == "true" && text["mood"] == "glad")
-        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\nsecret")
+        #expect(try text.opened(with: lock).body == "# Diary\nsecret")
     }
 
     /// A version read from disk while the note is unlocked holds its plain text until the editor shows it: the lock, or
@@ -201,7 +202,7 @@ import Testing
         #expect(try folder.markdownFiles().count == 1, "no conflict copy")
         let text = NoteText(parsing: try readString(note.url))
         #expect(text["pinned"] == "true")
-        #expect(try NoteCipher.open(text.body, with: lock) == "# Diary\none\ntwo\nthree")
+        #expect(try text.opened(with: lock).body == "# Diary\none\ntwo\nthree")
     }
 
     /// An unlock of a version read before Remove Encryption, landing after it, does not count the plain file as sealed.
@@ -230,7 +231,7 @@ import Testing
         #expect(saved.body == "# Diary\nONE\ntwo\nthree\nfour")
         #expect(saved.lock == lock)
         let file = NoteText(parsing: try readString(note.url))
-        #expect(try NoteCipher.open(file.body, with: lock) == "# Diary\nONE\ntwo\nthree\nfour")
+        #expect(try file.opened(with: lock).body == "# Diary\nONE\ntwo\nthree\nfour")
         #expect(try folder.markdownFiles().count == 1)
     }
 
@@ -248,8 +249,8 @@ import Testing
         #expect(files.count == 2)
         let copy = try #require(files.first { $0.lastPathComponent.contains("conflict") })
         let copied = NoteText(parsing: try readString(copy))
-        #expect(try NoteCipher.open(copied.body, with: otherLock) == "# Diary\none", "still sealed, by its password")
-        #expect(try NoteCipher.open(NoteText(parsing: try readString(note.url)).body, with: lock) == "# Diary\nmine")
+        #expect(try copied.opened(with: otherLock).body == "# Diary\none", "still sealed, by its password")
+        #expect(try NoteText(parsing: try readString(note.url)).opened(with: lock).body == "# Diary\nmine")
     }
 
     /// Sealed on another Mac while the plain version is open here: a save of that version is refused, and the file
@@ -327,6 +328,165 @@ import Testing
         #expect(named == nil, "unknown, so every picture stays")
     }
 
+    // MARK: Sealed whole (whole-note encryption design, 2026-12-06)
+
+    @Test func anEncryptedFileShowsOnlyLeafsKeys() async throws {
+        let note = try await encryptedNote("# Diary\nsecret", hint: "usual", tags: "x")
+        let file = try readString(note.url)
+        let created = try #require(note.text["created"])
+        #expect(
+            NoteText(parsing: file).frontmatter
+                == "---\nid: \(note.id.uuidString)\ncreated: \(created)\npassword-hint: usual\n---\n")
+        #expect(!file.contains("tags:"))
+        #expect(folder.journalFiles().isEmpty)
+    }
+
+    @Test func unlockingBringsTheOwnLinesBack() async throws {
+        let note = try await encryptedNote("# Diary\nsecret", tags: "x")
+        #expect(try await store.lock(note).text["tags"] == nil)
+        let unlocked = try await store.unlock(try await store.open(note.url), with: lock)
+        #expect(unlocked.text["tags"] == "x")
+        #expect(unlocked.body == "# Diary\nsecret")
+    }
+
+    @Test func aVersion2NoteBecomesVersion3AtItsNextSave() async throws {
+        let file = try await olderNoteSavedOnce(
+            sealedWith: NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()))
+        #expect(NoteCipher.version(of: file.body) == 3)
+        #expect(file["tags"] == nil)
+        let opened = try file.opened(with: lock)
+        #expect(opened["tags"] == "x" && opened.body == "# Old\nsecret")
+    }
+
+    @Test func aVersion1NoteKeepsItsFrontmatterPlain() async throws {
+        let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
+        let file = try await olderNoteSavedOnce(sealedWith: version1)
+        #expect(NoteCipher.version(of: file.body) == 1)
+        #expect(file["tags"] == "x")
+        #expect(try file.opened(with: version1).body == "# Old\nsecret")
+    }
+
+    /// A note an older Leaf sealed with `old`, `tags: x` plain: opened with its password, unlocked and saved once.
+    /// - Returns: the file's text after that save.
+    private func olderNoteSavedOnce(sealedWith old: NoteLock) async throws -> NoteText {
+        let url = folder.notes.appending(path: "Old.md")
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        let text = NoteText(parsing: "---\nid: \(UUID().uuidString)\ntags: x\n---\n# Old\nsecret")
+        try Data(try text.sealed(with: old, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
+        let opened = try await store.open(url)
+        let key = try NoteCipher.lock(opening: opened.body, password: "pw")
+        _ = try await store.save(try await store.unlock(opened, with: key))
+        return NoteText(parsing: try readString(url))
+    }
+
+    /// A version 2 note the sheet locks again before any save: its lines moved inside only in memory, so a pin of it
+    /// never merges over the file's plain lines, which would drop them; the other version is kept as a copy.
+    @Test func aVersion2NoteLockedBeforeItsFirstSaveLosesNoLine() async throws {
+        let url = folder.notes.appending(path: "Old.md")
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        let text = NoteText(
+            parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\ntags: x\n---\n# Old")
+        let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+        try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
+        let opened = try await store.open(url)
+        let relocked = try await store.unlock(opened, with: version2).locked()
+        await store.forgetUnlock(of: relocked)
+        // Another Mac gives it a colour.
+        try ("---\ncolor: red\n" + (try readString(url)).dropFirst(4)).write(to: url, atomically: true, encoding: .utf8)
+
+        let pinned = try await store.setPinned(true, for: relocked)
+        let files = try folder.markdownFiles()
+        #expect(files.count == 2)
+        #expect(try NoteText(parsing: try readString(pinned.url)).opened(with: lock)["tags"] == "x")
+        let copy = try #require(files.first { $0.lastPathComponent.contains("conflict") })
+        #expect(NoteText(parsing: try readString(copy))["color"] == "red")
+    }
+
+    @Test func aChangeOnDiskToTheInnerFrontmatterMerges() async throws {
+        var note = try await encryptedNote("# Diary\none\ntwo\nthree", tags: "x")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        var theirs = try await other.unlock(try await other.open(note.url), with: lock)
+        theirs.text["tags"] = "y"
+        theirs.body = "# Diary\none\ntwo\nTHREE"
+        _ = try await other.save(theirs)
+
+        note.body = "# Diary\nONE\ntwo\nthree"
+        let saved = try await store.save(note)
+        #expect(saved.text["tags"] == "y" && saved.body == "# Diary\nONE\ntwo\nTHREE")
+        #expect(try folder.markdownFiles().count == 1, "merged, no conflict copy")
+        let file = NoteText(parsing: try readString(note.url))
+        #expect(file["tags"] == nil)
+        let opened = try file.opened(with: lock)
+        #expect(opened["tags"] == "y" && opened.body == "# Diary\nONE\ntwo\nTHREE")
+    }
+
+    @Test func aPinOnALockedVersion3NoteKeepsTheInnerLines() async throws {
+        let note = try await encryptedNote("# Diary\nsecret", tags: "x")
+        let pinned = try await store.setPinned(true, for: try await store.open(note.url))
+        let file = NoteText(parsing: try readString(pinned.url))
+        #expect(file["pinned"] == "true" && file["tags"] == nil)
+        let unlocked = try await store.unlock(pinned, with: lock)
+        #expect(unlocked.text["tags"] == "x" && unlocked.text["pinned"] == "true")
+        #expect(unlocked.body == "# Diary\nsecret")
+    }
+
+    /// Lines of the person's own come back as they were, after Leaf's, whether the note was unlocked again in between.
+    @Test(arguments: [false, true]) func removingEncryptionWritesTheFrontmatterBack(unlockedAgain: Bool) async throws {
+        let id = UUID().uuidString
+        let url = folder.notes.appending(path: "Diary.md")
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        let created = "created: 2026-12-06T09:00:00Z"
+        try Data("---\ntags: x\n# mine\nid: \(id)\n\(created)\naliases:\n  - d\n---\n# Diary\nsecret".utf8).write(
+            to: url)
+        var note = try await store.encrypt(try await store.open(url), with: lock, hint: "usual")
+        #expect(!(try readString(url)).contains("tags:"))
+        if unlockedAgain {
+            _ = try await store.lock(note)
+            note = try await store.unlock(try await store.open(url), with: lock)
+        }
+        _ = try await store.removeEncryption(note)
+        #expect(
+            try readString(url) == "---\nid: \(id)\n\(created)\ntags: x\n# mine\naliases:\n  - d\n---\n# Diary\nsecret")
+    }
+
+    /// An unlock taken back leaves the file's sealed text as the base, with no line of the person's own in the store: a
+    /// pin of the locked note then merges with a change made elsewhere.
+    @Test func forgetUnlockLeavesTheSealedBase() async throws {
+        let note = try await encryptedNote("# Diary\nsecret", tags: "x")
+        let locked = try await store.open(note.url)
+        _ = try await store.unlock(locked, with: lock)
+        await store.forgetUnlock(of: locked)
+        var memory = ""
+        dump(store, to: &memory)
+        #expect(memory.contains("Diary.md"), "the dump reaches the store's state")
+        #expect(!memory.contains("tags: x"))
+        // Another Mac gives it a colour, far from where the pin goes.
+        let file = try readString(note.url)
+        try ("---\ncolor: red\n" + file.dropFirst(4)).write(to: note.url, atomically: true, encoding: .utf8)
+
+        let pinned = try await store.setPinned(true, for: locked)
+        #expect(try folder.markdownFiles().count == 1, "merged over the sealed base, no conflict copy")
+        let text = NoteText(parsing: try readString(pinned.url))
+        #expect(text["pinned"] == "true" && text["color"] == "red" && text["tags"] == nil)
+        #expect(text.body == locked.body, "byte for byte")
+    }
+
+    @Test func aConflictCopyOfAnEncryptedNoteHoldsNoOwnLines() async throws {
+        var note = try await encryptedNote("# Diary\none", tags: "x")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
+        _ = try await other.changeLock(
+            try await other.unlock(try await other.open(note.url), with: lock), to: otherLock, hint: nil)
+
+        note.body = "# Diary\nmine"
+        _ = try await store.save(note)
+        let files = try folder.markdownFiles()
+        #expect(files.count == 2, "two sealed versions are never merged")
+        for file in files { #expect(!(try readString(file)).contains("tags:"), "\(file.lastPathComponent)") }
+        let copy = try #require(files.first { $0.lastPathComponent.contains("conflict") })
+        #expect(try NoteText(parsing: try readString(copy)).opened(with: otherLock)["tags"] == "x")
+    }
+
     // MARK: Ways of opening (ADR-0019)
 
     @Test func aNoteSealedForTheEnclaveKeepsItsOpeningsOnEverySave() async throws {
@@ -365,9 +525,10 @@ import Testing
         let opened = try await fresh.open(note.url)
         #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: opened.body, password: "old") }
         let key = try NoteCipher.lock(opening: opened.body, password: "new")
-        #expect(try await fresh.unlock(opened, with: key).body == "# Diary\nsecret")
+        let unlocked = try await fresh.unlock(opened, with: key)
+        #expect(unlocked.body == "# Diary\nsecret")
         #expect(opened.text[NoteCipher.hintKey] == "h2")
-        #expect(opened.text["mood"] == "glad")
+        #expect(opened.text["mood"] == nil && unlocked.text["mood"] == "glad", "the person's line is sealed")
         #expect(try folder.markdownFiles().count == 1, "no conflict copy")
     }
 

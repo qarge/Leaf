@@ -144,7 +144,24 @@ import Testing
         let body = "Look ![s](\(link))"
         #expect(Export.hasStoredPictures(body: body, baseURL: folder))
         let text = try Export.attributedText(body: body, title: "t", baseURL: folder)
-        #expect(text.containsAttachments(in: NSRange(location: 0, length: text.length)))
+        var carried: [Data] = []
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            if let contents = (value as? NSTextAttachment)?.fileWrapper?.regularFileContents {
+                carried.append(contents)
+            }
+        }
+        #expect(carried.count == 1, "the import makes an attachment even for a broken picture, so look at its bytes")
+        #expect(carried.first.map { NSBitmapImageRep(data: $0)?.pixelsWide } == 2)
+    }
+
+    /// Reading no bytes: a sealed link counts when its file is a regular file, even one that cannot be opened.
+    @Test func storedPicturesAreFoundWithoutReadingThem() throws {
+        let (folder, link, _) = try folderWithSealedPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("not a sealed picture".utf8).write(to: folder.appending(path: "attachments/sealed.leafpic"))
+        #expect(Export.hasStoredPictures(body: "![s](\(link))", baseURL: folder))
+        #expect(!Export.hasStoredPictures(body: "![s](attachments/sealed.leafpic)", baseURL: folder), "no key")
+        #expect(Export.hasStoredPictures(body: "![d](attachments/dot.png)", baseURL: folder))
     }
 
     @Test func aPDFLeavesNothingInTheTemporaryFolder() throws {
@@ -159,6 +176,37 @@ import Testing
         #expect(pdfs() == before)
         #expect((PDFDocument(data: data)?.pageCount ?? 0) > 1)
         #expect(PDFDocument(data: data)?.string?.contains("Line 300 of the note") == true, "the text is drawn")
+    }
+
+    /// No line is cut in half at a page break: the content area's first and last pixel rows hold no ink.
+    @Test func aPDFBreaksPagesBetweenLines() throws {
+        let body = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")
+        let data = try Export.data(.pdf, body: body, title: "t")
+        let document = try #require(PDFDocument(data: data))
+        var cut: [Int] = []
+        for index in 0..<document.pageCount {
+            let page = try #require(document.page(at: index))
+            let box = page.bounds(for: .mediaBox)
+            let width = Int(box.width) * 2
+            let height = Int(box.height) * 2
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(.white)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.scaleBy(x: 2, y: 2)
+            page.draw(with: .mediaBox, to: context)
+            let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+            func ink(_ row: Int) -> Bool {
+                (0..<width).contains {
+                    let offset = row * width * 4 + $0 * 4
+                    return Int(pixels[offset]) + Int(pixels[offset + 1]) + Int(pixels[offset + 2]) < 3 * 160
+                }
+            }
+            if ink(56 * 2) || ink((Int(box.height) - 56) * 2 - 1) { cut.append(index) }
+        }
+        #expect(cut.isEmpty, "lines cut at the edge of pages \(cut)")
     }
 
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {

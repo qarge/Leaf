@@ -86,9 +86,20 @@ public enum Export {
         return (0..<document.lineCount).contains { line in
             document.spans(inLineAt: line).contains {
                 guard case .image(let source, _) = $0.kind else { return false }
-                return storedPicture(source, in: baseURL) != nil
+                return isStoredPicture(source, in: baseURL)
             }
         }
+    }
+
+    /// `storedPicture` without reading a byte, for the main thread: a plain file by its type and size, a sealed one by
+    /// its link's key and size (an evicted iCloud file is not downloaded, a sealed one not decrypted).
+    private static func isStoredPicture(_ source: String, in folder: URL?) -> Bool {
+        guard let url = MarkdownEditor.pictureURL(for: source, in: folder), MarkdownEditor.isReadablePicture(url)
+        else { return false }
+        if url.pathExtension.lowercased() == SealedPicture.fileExtension {
+            return SealedPicture.parts(of: source).key != nil
+        }
+        return UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
     }
 
     /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
@@ -139,20 +150,27 @@ public enum Export {
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
             let context = CGContext(consumer: consumer, mediaBox: &paper, nil)
         else { throw ExportError.couldNotRender }
-        let pages = max(1, Int((view.frame.height / content.height).rounded(.up)))
-        for page in 0..<pages {
-            let slice = CGRect(x: 0, y: CGFloat(page) * content.height, width: content.width, height: content.height)
+        // Each page ends where a line ends: the view moves a cut that would split one up to the line's top, as the
+        // print machinery does.
+        var top: CGFloat = 0
+        repeat {
+            var bottom = min(top + content.height, view.frame.height)
+            if bottom < view.frame.height {
+                view.adjustPageHeightNew(&bottom, top: top, bottom: bottom, limit: top + content.height * 0.8)
+            }
+            let slice = CGRect(x: 0, y: top, width: content.width, height: bottom - top)
             context.beginPDFPage(nil)
             context.saveGState()
             // The view is flipped: its origin is the content's top left corner.
             context.translateBy(x: margin, y: paper.height - margin)
             context.scaleBy(x: 1, y: -1)
-            context.clip(to: slice.offsetBy(dx: 0, dy: -slice.minY))
-            context.translateBy(x: 0, y: -slice.minY)
+            context.clip(to: slice.offsetBy(dx: 0, dy: -top))
+            context.translateBy(x: 0, y: -top)
             view.displayIgnoringOpacity(slice, in: NSGraphicsContext(cgContext: context, flipped: true))
             context.restoreGState()
             context.endPDFPage()
-        }
+            top = bottom
+        } while top < view.frame.height
         context.closePDF()
         return data as Data
     }

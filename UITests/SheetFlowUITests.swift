@@ -1742,19 +1742,7 @@ final class SheetFlowUITests: XCTestCase {
     func testANoteForBothWaysFromAnotherMacOpensWithItsPassword() throws {
         let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
-        let sealed = [  // "Both\nsecret words", for the password pw1 and another Mac's enclave key
-            "-----BEGIN LEAF ENCRYPTED NOTE-----",
-            "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
-            "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
-            "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
-            "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
-            "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
-            "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
-            "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
-            "gv1vFT4=",
-            "-----END LEAF ENCRYPTED NOTE-----",
-        ]
-        try (sealed.joined(separator: "\n") + "\n").write(
+        try (Self.sealedForBothWays.joined(separator: "\n") + "\n").write(
             to: notes.appending(path: "Both.md"), atomically: true, encoding: .utf8)
         let app = launchLeaf()
         _ = showSheet(in: app)
@@ -1772,6 +1760,47 @@ final class SheetFlowUITests: XCTestCase {
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
         XCTAssertEqual(editor.value as? String, "Both\nsecret words")
+        app.terminate()
+    }
+
+    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
+    private static let sealedForBothWays = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
+        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
+        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
+        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
+        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
+        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
+        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
+        "gv1vFT4=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// The right password over a body changed after sealing (a byte a sync flipped) says the note is damaged: it said
+    /// "Wrong password.", and the person could think the password forgotten (review of items 15-27).
+    @MainActor
+    func testTheRightPasswordOverADamagedNoteSaysItIsDamaged() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        var damaged = Self.sealedForBothWays
+        damaged[damaged.count - 2] = "hv1vFT4="  // a byte of the body's tag; the openings stay as they were
+        try (damaged.joined(separator: "\n") + "\n").write(
+            to: notes.appending(path: "Both.md"), atomically: true, encoding: .utf8)
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "only the body is damaged: the lock asks for the password")
+        field.click()
+        field.typeText("pw1\r")
+        let saying = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "is damaged", "is damaged")
+        XCTAssertTrue(app.staticTexts.matching(saying).firstMatch.waitForExistence(timeout: 5), "the lock says why")
+        XCTAssertFalse(app.staticTexts["Wrong password."].exists)
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
         app.terminate()
     }
 

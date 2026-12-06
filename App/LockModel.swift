@@ -23,6 +23,9 @@ final class LockModel {
         case keptDoesNotOpen
         /// Touch ID answered, and this Mac's enclave did not open the note.
         case touchIDCannotOpen
+        /// The note key opened, and the encrypted text did not: changed after it was sealed. The lock says the note is
+        /// damaged (`isDamaged`), never that the password is wrong (review of items 15-27).
+        case damaged
         case mismatch
     }
 
@@ -61,6 +64,7 @@ final class LockModel {
 
     /// Shows what went wrong, or (nil) clears it.
     func showProblem(_ problem: Problem?) {
+        if problem == .damaged { isDamaged = true }  // nothing else opens it: the lock says why and asks no more
         self.problem = problem
         if problem == .wrongPassword { showsHint = true }
     }

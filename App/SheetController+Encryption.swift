@@ -41,7 +41,7 @@ extension SheetController {
         lockModel.isDamaged = NoteCipher.isDamaged(body)
         lockModel.hasPassword = NoteCipher.hasPassword(body)
         lockModel.canUseTouchID =
-            enclaves.isEmpty ? version == 1 && NotesPassword.isKept : enclaves.contains(where: NoteEnclave.canOpen)
+            enclaves.isEmpty ? version == 1 && NotesPassword.isKept : NoteEnclave.canOpen(body)
         lockModel.opensElsewhere = !enclaves.isEmpty && !lockModel.canUseTouchID && !lockModel.hasPassword
         lockModel.showsPasswordField = lockModel.hasPassword && !lockModel.canUseTouchID
         lockModel.usesTouchID = NoteEnclave.usesTouchID
@@ -118,11 +118,14 @@ extension SheetController {
     private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
         await pauseForTesting()
         if let typed {
-            // Whatever the failure, this password does not open the block: the lock says so, and nothing is written.
-            guard let key = try? await Self.key(opening: locked.body, password: typed) else {
+            do {
+                return .success(try await Self.key(opening: locked.body, password: typed))
+            } catch NoteCipherError.damaged {
+                return .failure(.damaged)
+            } catch {
+                // Any other failure: this password does not open the block. The lock says so; nothing is written.
                 return .failure(.wrongPassword)
             }
-            return .success(key)
         }
         let reason = String(localized: "unlock “\(lockModel.title)”")
         guard NoteCipher.version(of: locked.body) != 1 else {
@@ -134,6 +137,7 @@ extension SheetController {
         }
         switch await NoteEnclave.lock(opening: locked.body, reason: reason) {
         case .success(let key): return .success(key)
+        case .failure(NoteCipherError.damaged): return .failure(.damaged)
         case .failure(let error as LAError):
             Log.app.info("Touch ID opened nothing: \(error.code.rawValue, privacy: .public)")
             return nil
@@ -149,7 +153,7 @@ extension SheetController {
 
     @concurrent nonisolated private static func newKey(password: String?, enclave: EnclaveRecipient?) async -> NoteLock
     {
-        NoteCipher.newLock(password: password, enclave: enclave)
+        NoteCipher.newLock(password: password, enclaves: enclave.map { [$0] } ?? [])
     }
 
     // MARK: Encrypting
@@ -292,7 +296,7 @@ extension SheetController {
     @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws
         -> NoteLock
     {
-        try NoteCipher.changingPassword(of: lock, to: password)
+        try NoteCipher.changingPassword(of: lock, to: password, on: NoteEnclave.macID)
     }
 
     /// More → Remove Encryption: the unlocked note is written in plain text again.

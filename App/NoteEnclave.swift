@@ -47,13 +47,9 @@ enum NoteEnclave {
         return try EnclaveRecipient(macID: macID, publicKey: key.publicKey, keyBlob: key.dataRepresentation)
     }
 
-    /// Whether this Mac's enclave should open `opening`: one made here, or any when this Mac's identifier cannot be
-    /// read, so a note is never refused on a guess.
-    static func canOpen(_ opening: EnclaveOpening) -> Bool { isAvailable && isThisMacs(opening) }
-
-    nonisolated private static func isThisMacs(_ opening: EnclaveOpening) -> Bool {
-        macID == nil || macID == opening.macID
-    }
+    /// Whether this Mac's enclave can open the sealed `body`: an opening made here, or any when this Mac's identifier
+    /// cannot be read, so a note is never refused on a guess.
+    static func canOpen(_ body: String) -> Bool { isAvailable && NoteCipher.opensWithTouchID(body, on: macID) }
 
     /// The note's lock through its Touch ID opening, once Touch ID or the Mac's password allows it. `reason` ends the
     /// system's sentence "Leaf is trying to …". A cancel fails with an `LAError`. Blocks while the system asks, so it
@@ -62,8 +58,7 @@ enum NoteEnclave {
         Result {
             let context = LAContext()
             context.localizedReason = reason
-            return try NoteCipher.lock(opening: body) { opening in
-                guard isThisMacs(opening) else { return nil }  // another Mac's: its enclave key is not here
+            return try NoteCipher.lock(opening: body, on: macID) { opening in
                 let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
                     dataRepresentation: opening.keyBlob, authenticationContext: context)
                 return try key.sharedSecretFromKeyAgreement(

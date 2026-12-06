@@ -336,7 +336,7 @@ import Testing
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.body = "# Diary\nfirst"
         note = try await store.save(note)
-        note = try await store.encrypt(note, with: NoteCipher.newLock(password: nil, enclave: recipient), hint: nil)
+        note = try await store.encrypt(note, with: NoteCipher.newLock(password: nil, enclaves: [recipient]), hint: nil)
         for edit in 1...10 {
             note.body = "# Diary\nedit \(edit)"
             note = try await store.save(note)
@@ -344,7 +344,7 @@ import Testing
         let fresh = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         let opened = try await fresh.open(note.url)
         #expect(opened.isLocked)
-        let key = try NoteCipher.lock(opening: opened.body, agreeing: NoteCipherTests.agreeing(with: mac))
+        let key = try NoteCipher.lock(opening: opened.body, on: nil, agreeing: NoteCipherTests.agreeing(with: mac))
         #expect(try await fresh.unlock(opened, with: key).body == "# Diary\nedit 10")
         #expect(opened.text[NoteCipher.hintKey] == nil)
         #expect(!NoteCipher.hasPassword(opened.body))

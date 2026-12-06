@@ -83,7 +83,7 @@ struct LockedNoteView: View {
                 text: model.usesTouchID
                     ? Text("Touch ID cannot open this note on this Mac.")
                     : Text("Your Mac’s password cannot open this note on this Mac."))
-        case .mismatch?, nil: EmptyView()
+        case .damaged?, .mismatch?, nil: EmptyView()
         }
         if model.showsHint, let hint = model.hint {
             Text("Hint: \(hint)").font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)

@@ -55,6 +55,8 @@ public struct EnclaveOpening: Sendable, Equatable {
 public enum NoteCipherError: Error, Equatable {
     /// The text is not one sealed block.
     case notSealed
+    /// A key that opens the block's note key, over a body that does not open: changed after it was sealed.
+    case damaged
     /// A wrong password, another note's key, another Mac's enclave, a block that was changed, or one of a newer Leaf.
     case cannotOpen
     /// An enclave key the block's reader would skip (a blob over 1,024 bytes, an identifier not of 16 bytes): a note
@@ -134,58 +136,81 @@ public enum NoteCipher {
         block(of: body)?.openings.compactMap { if case .enclave(let opening) = $0 { opening } else { nil } } ?? []
     }
 
+    /// Whether the sealed `body` has a Touch ID opening for `thisMac`, read without a touch. Any opening counts when
+    /// this Mac's identifier is unknown (nil), so a note is never refused on a guess.
+    public static func opensWithTouchID(_ body: String, on thisMac: Data?) -> Bool {
+        enclaveOpenings(of: body).contains { isFor(thisMac, $0) }
+    }
+
+    private static func isFor(_ thisMac: Data?, _ opening: EnclaveOpening) -> Bool {
+        thisMac == nil || opening.macID == thisMac
+    }
+
     // MARK: Locks
 
     /// A lock for a note encrypted now: a new note key, sealed for `password` and for `enclave`, whichever are given
     /// (at least one). A password is derived slowly on purpose: call it off the main thread.
-    public static func newLock(password: String?, enclave: EnclaveRecipient? = nil, rounds: UInt32 = defaultRounds)
-        -> NoteLock
-    {
-        lock(with: SymmetricKey(size: .bits256), password: password, enclave: enclave, rounds: rounds)
+    public static func newLock(
+        password: String?, enclaves: [EnclaveRecipient] = [], rounds: UInt32 = defaultRounds
+    ) -> NoteLock {
+        lock(with: SymmetricKey(size: .bits256), password: password, enclaves: enclaves, rounds: rounds)
     }
 
-    /// The lock that opens `body` with `password`, checked by opening it. Slow like `newLock`.
+    /// The lock that opens `body` with `password`, checked by opening it. Slow like `newLock`. Throws `damaged` when
+    /// the password opens the note key but the body does not open.
     public static func lock(opening body: String, password: String) throws -> NoteLock {
         let block = try parsedBlock(of: body)
+        var keyOpened = false
         for case .password(let rounds, let salt, let sealedKey) in block.openings {
             let derived = derive(password, salt: salt, rounds: rounds)
-            // Version 1 has no note key: the derived key seals the body itself.
-            let key = block.version == 1 ? derived : try? openKey(sealedKey, with: derived, kind: .password)
-            if let key, let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
-        }
-        throw NoteCipherError.cannotOpen
-    }
-
-    /// The lock that opens `body` through one of its Touch ID openings: `agreeing` gives the enclave key's agreement
-    /// with the opening's ephemeral key (it asks for Touch ID in the app; tests use a software key), or nil for an
-    /// opening of another Mac, which is skipped. What `agreeing` throws (a cancelled Touch ID) is thrown as it is.
-    public static func lock(opening body: String, agreeing: (EnclaveOpening) throws -> SharedSecret?) throws -> NoteLock
-    {
-        let block = try parsedBlock(of: body)
-        for case .enclave(let opening) in block.openings {
-            guard let secret = try agreeing(opening) else { continue }  // another Mac's
-            guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave),
-                let lock = checked(NoteLock(key: key, header: block.header), opening: block)
+            // Version 1 has no note key: the derived key seals the body itself, so a wrong one cannot be told apart.
+            guard let key = block.version == 1 ? derived : try? openKey(sealedKey, with: derived, kind: .password)
             else { continue }
-            return lock
+            if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
+            keyOpened = block.version != 1
         }
-        throw NoteCipherError.cannotOpen
+        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
     }
 
-    /// The lock for a new password: a new note key, so the old password opens only blocks sealed before; the Touch ID
-    /// opening, if `lock` has one, is sealed again for the same enclave key without a touch.
-    public static func changingPassword(of lock: NoteLock, to password: String, rounds: UInt32 = defaultRounds) throws
-        -> NoteLock
-    {
+    /// The lock that opens `body` through its Touch ID opening for `thisMac` (any, when nil): `agreeing` gives the
+    /// enclave key's agreement with the opening's ephemeral key (it asks for Touch ID in the app; tests use a software
+    /// key). Another Mac's opening is never handed to it: this Mac's enclave fails on that key, which would end the
+    /// search. What `agreeing` throws (a cancelled Touch ID) is thrown as it is; `damaged` as for a password.
+    public static func lock(
+        opening body: String, on thisMac: Data?, agreeing: (EnclaveOpening) throws -> SharedSecret
+    ) throws -> NoteLock {
+        let block = try parsedBlock(of: body)
+        var keyOpened = false
+        for case .enclave(let opening) in block.openings where isFor(thisMac, opening) {
+            let secret = try agreeing(opening)  // outside `try?`: a cancel is thrown, not taken for a failing key
+            guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave) else { continue }
+            if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
+            keyOpened = true
+        }
+        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
+    }
+
+    /// The lock for a new password: a new note key, so the old password opens only blocks sealed before. Every Touch
+    /// ID opening `lock` has is sealed again for its own enclave key without a touch, `thisMac`'s first, as many as
+    /// the block holds beside the password.
+    public static func changingPassword(
+        of lock: NoteLock, to password: String, on thisMac: Data? = nil, rounds: UInt32 = defaultRounds
+    ) throws -> NoteLock {
         guard let block = parse(lock.header + Data(count: boxOverhead)) else { throw NoteCipherError.cannotOpen }
-        var enclave: EnclaveRecipient?
+        var enclaves: [EnclaveRecipient] = []
         for case .enclave(let opening) in block.openings {
             guard let publicKey = try? P256.KeyAgreement.PublicKey(rawRepresentation: opening.publicKey) else {
                 throw NoteCipherError.cannotOpen
             }
-            enclave = try EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob)
+            let recipient = try EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob)
+            if thisMac != nil, opening.macID == thisMac {
+                enclaves.insert(recipient, at: 0)
+            } else {
+                enclaves.append(recipient)
+            }
         }
-        return newLock(password: password, enclave: enclave, rounds: rounds)
+        let room = Int(openingsLimit.upperBound) - 1
+        return newLock(password: password, enclaves: Array(enclaves.prefix(room)), rounds: rounds)
     }
 
     /// A version 1 lock, as ADR-0018 made them: only the tests make one now, to check those notes still open.
@@ -308,10 +333,12 @@ public enum NoteCipher {
 
     // MARK: Building a version 2 header
 
-    static func lock(with key: SymmetricKey, password: String?, enclave: EnclaveRecipient?, rounds: UInt32)
+    static func lock(with key: SymmetricKey, password: String?, enclaves: [EnclaveRecipient], rounds: UInt32)
         -> NoteLock
     {
-        precondition(password != nil || enclave != nil, "a note is sealed for at least one way of opening it")
+        precondition(password != nil || !enclaves.isEmpty, "a note is sealed for at least one way of opening it")
+        precondition(
+            (password == nil ? 0 : 1) + enclaves.count <= Int(openingsLimit.upperBound), "at most four openings")
         var openings: [(Kind, Data)] = []
         if let password {
             let salt = randomBytes(16)
@@ -320,7 +347,7 @@ public enum NoteCipher {
             payload += salt + sealKey(key, with: derive(password, salt: salt, rounds: rounds), kind: .password)
             openings.append((.password, payload))
         }
-        if let enclave {
+        for enclave in enclaves {
             let ephemeral = P256.KeyAgreement.PrivateKey()
             guard let secret = try? ephemeral.sharedSecretFromKeyAgreement(with: enclave.publicKey) else {
                 preconditionFailure("two valid P256 keys always agree")

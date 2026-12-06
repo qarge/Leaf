@@ -58,9 +58,17 @@ public enum PictureSealing {
 
     /// The file in `attachments` a source names: a regular file inside the folder, found by the editor's own rule.
     private static func fileInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
+        guard let url = namedInAttachments(source, notesFolder),
+            (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        else { return nil }
+        return url
+    }
+
+    /// What a source names inside `attachments`, of any kind (a symlink included, as the editor's rule finds it): a
+    /// plain link to it still needs the file it resolves to, though Leaf never seals a symlink itself.
+    private static func namedInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
         guard let url = Attachments.pictureURL(for: source, in: notesFolder),
-            Backups.isInside(url, Attachments.folder(in: notesFolder)),
-            (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+            Backups.isInside(url, Attachments.folder(in: notesFolder))
         else { return nil }
         return url
     }
@@ -106,14 +114,14 @@ public enum PictureSealing {
             for link in links(in: body) {
                 if isSealedSource(link.source) { continue }
                 let url = fileInAttachments(link.source, notesFolder)
+                let named = namedInAttachments(link.source, notesFolder)
                 guard link.isPicture else {
-                    if let url, !isSealedFile(url) {
-                        result.otherFiles += 1
-                        stillNamedPlain.insert(resolved(url))
-                    }
+                    if let named { stillNamedPlain.insert(resolved(named)) }
+                    if let url, !isSealedFile(url) { result.otherFiles += 1 }
                     continue
                 }
                 guard let url, !isSealedFile(url) else {
+                    if let named { stillNamedPlain.insert(resolved(named)) }
                     result.leftPlain += 1
                     continue
                 }

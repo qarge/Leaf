@@ -231,4 +231,42 @@ import Testing
         let copy = try #require(try sealedFiles(in: notes).first)
         #expect(try Data(contentsOf: copy).count == a.count + overhead)
     }
+
+    @Test func aSymlinkedPictureStaysPlain() throws {
+        let notes = try notes()
+        let big = try put(Data(count: 100_000), "big.png", in: notes)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: notes).appending(path: "sym.png"), withDestinationURL: big)
+        let body = "![](attachments/sym.png)"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: 1000)
+        #expect(sealed.body == body)
+        #expect(sealed.leftPlain == 1)
+        #expect(sealed.originals.isEmpty)
+        #expect(try sealedFiles(in: notes).isEmpty)
+        // and with no cap in the way
+        let uncapped = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(uncapped.body == body)
+        #expect(uncapped.originals.isEmpty)
+        // a symlinked sealed file is not unsealed
+        let key = SealedPicture.newKey()
+        let file = try put(try SealedPicture.seal(a, named: "a.png", with: key), "r.leafpic", in: notes)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: notes).appending(path: "s.leafpic"), withDestinationURL: file)
+        let link = "![](\(SealedPicture.link(to: "attachments/s.leafpic", key: key)))"
+        let back = try PictureSealing.unsealLinks(in: link, notesFolder: notes)
+        #expect(back.body == link)
+        #expect(back.sealedCopies.isEmpty)
+    }
+
+    @Test func aSymlinkLeftPlainKeepsItsTargetOutOfTheOriginals() throws {
+        let notes = try notes()
+        let big = try put(a, "big.png", in: notes)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: notes).appending(path: "sym.png"), withDestinationURL: big)
+        let sealed = try PictureSealing.sealLinks(
+            in: "![](attachments/sym.png) ![](attachments/big.png)", notesFolder: notes)
+        #expect(sealed.originals.isEmpty)
+        #expect(sealed.leftPlain == 1)
+        #expect(sealed.body.hasPrefix("![](attachments/sym.png) "))
+    }
 }

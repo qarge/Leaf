@@ -65,7 +65,9 @@ extension SheetController {
         switch outcome {
         case .success(let opened): key = opened
         case .failure(let problem):
-            if isLockInView() { lockModel.showProblem(problem) }
+            // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock (review of the
+            // deferred minors, 2026-12-06).
+            if isLockInView(), problem != .damaged || note?.body == locked.body { lockModel.showProblem(problem) }
             return
         }
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
@@ -296,7 +298,7 @@ extension SheetController {
     @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws
         -> NoteLock
     {
-        try NoteCipher.changingPassword(of: lock, to: password, on: NoteEnclave.macID)
+        try NoteCipher.changingPassword(of: lock, to: password)
     }
 
     /// More → Remove Encryption: the unlocked note is written in plain text again.

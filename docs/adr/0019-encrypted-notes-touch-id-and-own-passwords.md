@@ -43,12 +43,15 @@ asked for encryption that never surprises, and decided (2026-12-04):
 - **The lock shows only the ways the note opens:** Unlock with Touch ID (Return does the same) when this Mac can;
   Use Password… when the note also has a password; the field at once when the password is the only way; "opens only
   on the Mac that encrypted it" for a Touch ID note from another Mac; "encrypted by a newer version of Leaf" for a
-  block of an unknown version. The hint shows after the first wrong password.
+  block of an unknown version; "the encrypted text is damaged" when the key opens but the text does not (said only of
+  the version in view, and never of a version 1 note, whose password cannot be told from its text). The hint shows
+  after the first wrong password.
 - **Encrypting** follows Settings → Encrypted Notes (Touch ID by default; Password where there is no Secure
   Enclave). Touch ID seals at once, after a one-time card saying the note opens on this Mac only. Password and Both
   ask for the note's password twice and an optional hint; nothing is filled in from before.
 - **Change Password…** (More, File; an unlocked note with a password) makes a new note key: the body and every
-  opening are sealed anew, the Touch ID one through its public half without a touch, and the hint is rewritten. The
+  opening are sealed anew, every Touch ID one (this Mac's and other Macs') through its public half without a touch, and
+  the hint is rewritten. The
   old password then opens only copies made before (backups, Time Machine). The old password is not asked: the note is
   already open in the sheet.
 - **Version 1** (ADR-0018) notes still open, with their password or the password an earlier Leaf kept

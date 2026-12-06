@@ -410,6 +410,33 @@
   - Checks at the end of the pass (2026-12-06): 461 package tests, lint, headers, translations (551 strings) and a
     Debug build with no warnings. UI tests 62 of 62: 54 in the full run, then the last 8 again once the Mac's display,
     which turned off at 23:58 during the run (black failure screenshots, `pmset -g log`), was on.
+  - The six deferred minors (2026-12-06, the owner's "fix all the issues"):
+    - [x] `usesTouchID` honours `canEvaluatePolicy` (b077317). No test: LAContext's state is the hardware's.
+    - [x] The right password or Touch ID over a damaged body shows the lock's "damaged" line, not "Wrong password."
+      (`NoteCipherError.damaged`, 90e25d4; `theRightKeyOverADamagedBodySaysDamaged` and
+      `testTheRightPasswordOverADamagedNoteSaysItIsDamaged`, both seen failing).
+    - [x] Item 16's guards moved into LeafCore (`lock(opening:on:agreeing:)`, `opensWithTouchID(_:on:)`, 90e25d4):
+      `thisMacsTouchIDOpeningOpensWhereverItIsInTheBlock` puts another Mac's opening first with an agreement that
+      throws, seen failing. A cancel inside the enclave is thrown as it is (`whatTheEnclaveThrowsIsThrownAsItIs`,
+      seen failing: a `try?` would have swallowed it).
+    - [x] Change Password keeps every Touch ID opening (90e25d4;
+      `changingThePasswordKeepsEveryMacsTouchID`, seen failing).
+    - [x] Ruling, no change: the forwarder's race. The hand-back runs only while Leaf is active and asks with
+      `activate(from: .current)`, which carries Leaf's own activation: an app that came forward first is not pushed
+      back, and one that comes after wins. `NSApp.deactivate()` would act the same. Not checked on the Mac: it needs a
+      forwarded link opened in the owner's apps.
+    - [x] Ruling, no change: `testWelcomeTurnsAPageWithTheArrowKey` stays a guard. Item 22's change had no effect a
+      test can see; the test holds the arrow key's turn if it ever breaks.
+    - Review of b077317 and 90e25d4 (fresh subagent): nothing Critical or Important; four minors, handled in the
+      next commit. [x] "Damaged" is said only of the version tried, when it is still the one in view
+      (`testADamagedVersionReplacedDuringAnUnlockDoesNotHideTheNewLock`, seen failing). [x] `changingPassword`'s cap
+      and "this Mac's first" never acted (Change Password needs a password, so at most three Touch ID openings
+      come with it): removed, the precondition guards the limit. [x] ADR-0019 names the damaged line and every
+      Mac's Touch ID kept; CHANGELOG and HISTORY carry the fixes. [x] A test's header pulled into a `let`.
+    - [x] Ruling, no change: the mirror case after the key, where `store.unlock` meets a damaged version that came
+      in the moment after the key was found, says "Wrong password." once; the next try reads the version in view
+      and says "damaged". `NoteCipher.open` would need a third error for a window of a few milliseconds.
+    - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
 
 ## Audit of 2026-10-01
 

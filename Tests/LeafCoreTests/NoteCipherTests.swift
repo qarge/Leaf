@@ -184,10 +184,10 @@ import Testing
             macID: otherMac, publicKey: P256.KeyAgreement.PrivateKey().publicKey, keyBlob: Data("other".utf8))
         let key = SymmetricKey(size: .bits256)
         // Each header is the version, one opening and the opening itself: joined, they make one block of two.
-        let first = NoteCipher.lock(with: key, password: nil, enclaves: [elsewhere], rounds: 1_000).header.dropFirst(2)
-        let second = NoteCipher.lock(with: key, password: nil, enclaves: [try recipient], rounds: 1_000).header
-            .dropFirst(
-                2)
+        let headers = try [elsewhere, recipient].map {
+            NoteCipher.lock(with: key, password: nil, enclaves: [$0], rounds: 1_000).header
+        }
+        let (first, second) = (headers[0].dropFirst(2), headers[1].dropFirst(2))
         let sealed = try NoteCipher.seal("secret", with: NoteLock(key: key, header: Data([2, 2]) + first + second))
 
         #expect(NoteCipher.enclaveOpenings(of: sealed).map(\.macID) == [otherMac, Data(repeating: 7, count: 16)])

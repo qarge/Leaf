@@ -191,26 +191,20 @@ public enum NoteCipher {
     }
 
     /// The lock for a new password: a new note key, so the old password opens only blocks sealed before. Every Touch
-    /// ID opening `lock` has is sealed again for its own enclave key without a touch, `thisMac`'s first, as many as
-    /// the block holds beside the password.
-    public static func changingPassword(
-        of lock: NoteLock, to password: String, on thisMac: Data? = nil, rounds: UInt32 = defaultRounds
-    ) throws -> NoteLock {
+    /// ID opening `lock` has is sealed again for its own enclave key without a touch. A lock with a password has room
+    /// for them all: four openings at most, one of them the password.
+    public static func changingPassword(of lock: NoteLock, to password: String, rounds: UInt32 = defaultRounds) throws
+        -> NoteLock
+    {
         guard let block = parse(lock.header + Data(count: boxOverhead)) else { throw NoteCipherError.cannotOpen }
         var enclaves: [EnclaveRecipient] = []
         for case .enclave(let opening) in block.openings {
             guard let publicKey = try? P256.KeyAgreement.PublicKey(rawRepresentation: opening.publicKey) else {
                 throw NoteCipherError.cannotOpen
             }
-            let recipient = try EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob)
-            if thisMac != nil, opening.macID == thisMac {
-                enclaves.insert(recipient, at: 0)
-            } else {
-                enclaves.append(recipient)
-            }
+            enclaves.append(try EnclaveRecipient(macID: opening.macID, publicKey: publicKey, keyBlob: opening.keyBlob))
         }
-        let room = Int(openingsLimit.upperBound) - 1
-        return newLock(password: password, enclaves: Array(enclaves.prefix(room)), rounds: rounds)
+        return newLock(password: password, enclaves: enclaves, rounds: rounds)
     }
 
     /// A version 1 lock, as ADR-0018 made them: only the tests make one now, to check those notes still open.

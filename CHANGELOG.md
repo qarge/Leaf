@@ -107,7 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Locking a note while a save waits its turn lets that save go first.
 - The one-time word about Touch ID shows again until a note is sealed after it.
 - A damaged encrypted note says so under its lock. A note with Touch ID openings for several Macs opens with Touch ID on each; a note for both ways sealed on another Mac says it opens with its password here. Making a note's Touch ID key no longer holds up the sheet.
-- On a Mac without Touch ID, Settings and the lock name the Mac's password.
+- On a Mac without Touch ID, Settings and the lock name the Mac's password, also when Touch ID is there but cannot be used now (lid closed, no finger enrolled).
+- The right password over a damaged encrypted note says the note is damaged instead of "Wrong password", and a good version that arrives while it is tried keeps its own lock. Change Password keeps the Touch ID of every Mac the note opens on, and a cancelled Touch ID prompt is no longer taken for a failing key.
 - Locking an encrypted note again also drops the plain text of a version read from disk meanwhile.
 - A picture read for the note or the notes folder before no longer shows in the next one, and a picture saved while it was being read is read again.
 - A picture whose source is a web or `data:` address is no longer looked for as a file in the notes folder.

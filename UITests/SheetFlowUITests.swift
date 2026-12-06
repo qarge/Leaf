@@ -1804,6 +1804,41 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A good version that arrives while the right password is tried over a damaged one gets a lock of its own: the
+    /// old try's "damaged" hid the field over a note that opens (review of the deferred minors, 2026-12-06).
+    @MainActor
+    func testADamagedVersionReplacedDuringAnUnlockDoesNotHideTheNewLock() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let file = notes.appending(path: "Both.md")
+        var damaged = Self.sealedForBothWays
+        damaged[damaged.count - 2] = "hv1vFT4="  // a byte of the body's tag
+        try (damaged.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let app = launchLeaf(arguments: ["-testingPasswordDelay", "8"])
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.click()
+        field.typeText("pw1\r")
+        try (Self.sealedForBothWays.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let saying = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "is damaged", "is damaged")
+        // The old try ends about 8 s after Return; with the bug it says "damaged" then.
+        XCTAssertFalse(
+            app.staticTexts.matching(saying).firstMatch.waitForExistence(timeout: 15), "the new version opens")
+        XCTAssertTrue(field.exists)
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("pw1\r")
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 20), "its password opens it")
+        XCTAssertEqual(editor.value as? String, "Both\nsecret words")
+        app.terminate()
+    }
+
     /// An unlock still running as the sheet hides leaves the note locked: it locks as the sheet hides, and a password
     /// tried meanwhile must not open it behind the hidden sheet (ADR-0018).
     @MainActor

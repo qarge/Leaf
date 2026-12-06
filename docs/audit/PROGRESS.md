@@ -437,6 +437,8 @@
       in the moment after the key was found, says "Wrong password." once; the next try reads the version in view
       and says "damaged". `NoteCipher.open` would need a third error for a window of a few milliseconds.
     - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
+    - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
+      comment, a broken line in ADR-0019), fixed in the next commit.
 
 ## Audit of 2026-10-01
 

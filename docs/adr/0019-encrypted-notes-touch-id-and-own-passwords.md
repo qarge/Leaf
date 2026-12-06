@@ -50,10 +50,9 @@ asked for encryption that never surprises, and decided (2026-12-04):
   Enclave). Touch ID seals at once, after a one-time card saying the note opens on this Mac only. Password and Both
   ask for the note's password twice and an optional hint; nothing is filled in from before.
 - **Change Password…** (More, File; an unlocked note with a password) makes a new note key: the body and every
-  opening are sealed anew, every Touch ID one (this Mac's and other Macs') through its public half without a touch, and
-  the hint is rewritten. The
-  old password then opens only copies made before (backups, Time Machine). The old password is not asked: the note is
-  already open in the sheet.
+  opening are sealed anew, every Touch ID one (this Mac's and other Macs') through its public half without a touch,
+  and the hint is rewritten. The old password then opens only copies made before (backups, Time Machine). The old
+  password is not asked: the note is already open in the sheet.
 - **Version 1** (ADR-0018) notes still open, with their password or the password an earlier Leaf kept
   (`NotesPassword`, now only for this), and stay version 1 when saved; Change Password on one writes version 2.
   Nothing new is written as version 1, and the kept password is never used to encrypt again.

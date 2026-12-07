@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
@@ -307,6 +308,57 @@ import Testing
         #expect(unreachable == PictureRemoval())
         #expect(reached.removed.map(\.lastPathComponent) == ["b.png"], "the entry waited until it could be reached")
         #expect(!exists(b))
+    }
+
+    // MARK: The sweep (review of Task 8)
+
+    /// A quit between the check and a removal leaves every original on the list, for the next retry to finish.
+    @Test func everyOriginalIsListedBeforeAnyIsRemoved() async throws {
+        let a = try picture("a")
+        let b = try picture("b")
+        let expected = try Set([a, b].map { try entry($0.standardizedFileURL.path) })
+        let seen = OSAllocatedUnfairLock<[Set<HeldBackEntry>]>(initialState: [])
+        let list = self.list
+        let watching = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            beforeRemovingOriginal: { _ in
+                let entries = (try? JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))) ?? []
+                seen.withLock { $0.append(Set(entries)) }
+            })
+
+        let removal = await watching.removeOriginals([a, b], keepingThoseNamedIn: [])
+
+        #expect(Set(removal.removed.map(\.lastPathComponent)) == ["a.png", "b.png"])
+        #expect(seen.withLock { $0 }.first == expected, "both listed before the first removal")
+        #expect(try listed() == nil, "and off the list once removed")
+    }
+
+    /// The walk reads every note and file: a save goes on meanwhile.
+    @Test func aSaveIsNotHeldUpByTheWalk() async throws {
+        let a = try picture("a")
+        let walking = OSAllocatedUnfairLock(initialState: false)
+        let released = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+        let slow = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            lookingForLinks: {
+                walking.withLock { $0 = true }
+                _ = release.wait(timeout: .now() + 5)
+                released.withLock { $0 = true }
+            })
+        var note = try await slow.createNote(untitledPrefix: "Untitled")
+        let sweep = Task { await slow.removeOriginals([a], keepingThoseNamedIn: []) }
+        for _ in 0..<500 where !walking.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(walking.withLock { $0 }, "the walk began")
+
+        note.body = "typed during the walk"
+        _ = try await slow.save(note)
+
+        #expect(!released.withLock { $0 }, "the save did not wait for the walk")
+        release.signal()
+        #expect(await sweep.value.removed == [a])
     }
 
     // MARK: A version 3 note that still links a plain file is marked (review of Task 8)

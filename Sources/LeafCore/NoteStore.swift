@@ -189,6 +189,8 @@ public actor NoteStore {
     /// Runs after the check for links and before an original of a sealed picture is removed. Tests replace it to change
     /// the file in between.
     let beforeRemovingOriginal: @Sendable (URL) -> Void
+    /// Runs as the sweep starts reading the folder for links. Tests replace it to hold the walk up.
+    let lookingForLinks: @Sendable () -> Void
 
     public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil) {
         self.init(
@@ -201,7 +203,8 @@ public actor NoteStore {
         readFile: @escaping @Sendable (URL) throws -> Data,
         discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
         entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate,
-        beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in }
+        beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in },
+        lookingForLinks: @escaping @Sendable () -> Void = {}
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
@@ -212,6 +215,7 @@ public actor NoteStore {
         self.discardPicture = discardPicture
         self.entryDate = entryDate
         self.beforeRemovingOriginal = beforeRemovingOriginal
+        self.lookingForLinks = lookingForLinks
     }
 
     /// A file's modification date; a file system that keeps none throws.
@@ -591,14 +595,24 @@ public actor NoteStore {
     /// design, 2026-12-06).
     public func removeOriginals(
         _ originals: [URL], keepingThoseNamedIn texts: [String], remembering: Bool = true
-    ) -> PictureRemoval {
-        let removal = sweep(originals, keepingThoseNamedIn: texts)
+    ) async -> PictureRemoval {
+        // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
+        // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
+        // only those still held back (review of Task 8). One that cannot be looked at now only stays in place.
+        let entries = originals.filter(isOriginal).compactMap {
+            try? HeldBackEntry.current(at: $0.standardizedFileURL.path)
+        }
         if remembering {
             let listed = heldBackEntries()
-            // An original that cannot be looked at now is not remembered: it only stays in place.
-            let added = removal.heldBack.compactMap { try? HeldBackEntry.current(at: $0.standardizedFileURL.path) }
-                .filter { !listed.contains($0) }
+            let added = entries.filter { !listed.contains($0) }
             if !added.isEmpty { writeHeldBack(listed + added) }
+        }
+        let removal = await sweep(originals, keepingThoseNamedIn: texts, heldAs: entries)
+        if remembering {
+            let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
+            let settled = Set(entries.filter { !stillHeld.contains($0.path) })
+            // Read again: another sweep may have changed the list while this one read the folder.
+            if !settled.isEmpty { writeHeldBack(heldBackEntries().filter { !settled.contains($0) }) }
         }
         return removal
     }
@@ -607,7 +621,7 @@ public actor NoteStore {
     /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note
     /// encryption design, 2026-12-06).
     @discardableResult
-    public func retryHeldBack(keepingThoseNamedIn texts: [String]) -> PictureRemoval {
+    public func retryHeldBack(keepingThoseNamedIn texts: [String]) async -> PictureRemoval {
         let listed = heldBackEntries()
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
@@ -625,11 +639,12 @@ public actor NoteStore {
                 continue  // cannot be looked at now: it stays listed, for a later try
             }
         }
-        let removal = sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts, heldAs: same)
+        let removal = await sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts, heldAs: same)
         // Removed, named by another note (its picture now), or not a file to remove at all: it leaves the list.
-        let stillHeld = Set(removal.heldBack)
-        for entry in same where !stillHeld.contains(URL(filePath: entry.path)) { settled.insert(entry) }
-        if !settled.isEmpty { writeHeldBack(listed.filter { !settled.contains($0) }) }
+        let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
+        for entry in same where !stillHeld.contains(entry.path) { settled.insert(entry) }
+        // Read again: another sweep may have changed the list while this one read the folder.
+        if !settled.isEmpty { writeHeldBack(heldBackEntries().filter { !settled.contains($0) }) }
         return removal
     }
 
@@ -669,11 +684,11 @@ public actor NoteStore {
 
     /// Sorts `originals` into removed, named elsewhere and held back. Only a regular file in `attachments` is ever
     /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit. An
-    /// original the list held (`entries`) is removed only while it is still that file.
+    /// original with an entry (`entries`, read before the check) is removed only while it is still that file.
     private func sweep(
-        _ originals: [URL], keepingThoseNamedIn texts: [String], heldAs entries: [HeldBackEntry] = []
-    ) -> PictureRemoval {
-        let held = Dictionary(entries.map { (URL(filePath: $0.path), $0) }, uniquingKeysWith: { first, _ in first })
+        _ originals: [URL], keepingThoseNamedIn texts: [String], heldAs entries: [HeldBackEntry]
+    ) async -> PictureRemoval {
+        let held = Dictionary(entries.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         var removal = PictureRemoval()
         var seen: Set<String> = []
         var unnamed: [URL] = []
@@ -687,13 +702,10 @@ public actor NoteStore {
             }
         }
         guard !unnamed.isEmpty else { return removal }
-        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
-        guard
-            let named = Attachments.stillNamed(
-                unnamed, inFilesUnder: places, skipping: Attachments.folder(in: folder), trustingVersion3: true)
-        else {
+        let (found, olderNotes) = await lookForLinks(to: unnamed)
+        guard let named = found else {
             removal.heldBack = unnamed
-            removal.olderNotes = olderEncryptedNotes()
+            removal.olderNotes = olderNotes
             return removal
         }
         for original in unnamed {
@@ -701,25 +713,40 @@ public actor NoteStore {
                 removal.namedElsewhere.append(original)
                 continue
             }
-            let entry = held[original]
+            // Which file it was could not be read before the check: it stays in place.
+            guard let entry = held[original.standardizedFileURL.path] else {
+                removal.heldBack.append(original)
+                continue
+            }
             beforeRemovingOriginal(original)
             do {
                 try coordinatedWrite(original, options: .forDeleting) { url in
                     // Changed since it was checked: no longer a regular file in `attachments`, or another file in its
                     // place while the folder was read.
-                    guard isOriginal(url), entry?.isFile(at: url.path) ?? true else {
-                        throw CocoaError(.fileNoSuchFile)
-                    }
+                    guard isOriginal(url), entry.isFile(at: url.path) else { throw CocoaError(.fileNoSuchFile) }
                     try FileManager.default.removeItem(at: url)
                 }
                 removal.removed.append(original)
             } catch {
-                // Tried again later while it is still a regular file in `attachments` and the file held back; anything
+                // Tried again later while it is still a regular file in `attachments` and the file checked; anything
                 // else is left alone.
-                if isOriginal(original), entry?.isFile(at: original.path) ?? true { removal.heldBack.append(original) }
+                if isOriginal(original), entry.isFile(at: original.path) { removal.heldBack.append(original) }
             }
         }
         return removal
+    }
+
+    /// `Attachments.stillNamed` over the notes folder and the archive, and the older encrypted notes when it cannot
+    /// tell: off the store's queue, since it reads every file, so a save never waits for it (review of Task 8).
+    @concurrent
+    private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
+        lookingForLinks()
+        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
+        guard
+            let named = Attachments.stillNamed(
+                pictures, inFilesUnder: places, skipping: Attachments.folder(in: folder), trustingVersion3: true)
+        else { return (nil, olderEncryptedNotes()) }
+        return (named, [])
     }
 
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.

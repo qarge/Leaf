@@ -129,17 +129,18 @@ extension SheetController {
     /// Seals the pictures the unlocked note in view still links plain, and writes it whole (version 3) when its file is
     /// older; then removes the plain originals no one else shows and looks again at those held back. It runs at the
     /// unlock, before the note locks or another note takes the sheet, and after a version 1 note's password change.
-    /// `newLock`, a version 1 note's upgrade, is written in place of its key. Typing waits meanwhile, as in `encrypt`.
-    /// Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported as a save
-    /// is. Answers whether the note was written (whole-note encryption design, 2026-12-06).
+    /// `newLock`, a version 1 note's upgrade, is written in place of its key. Typing waits while the note is written, as
+    /// in `encrypt`, and nothing waits for the originals. Silent: a seal that fails leaves the note as it is, for the
+    /// next time; a write that fails is reported as a save is. Answers whether the note was written (whole-note
+    /// encryption design, 2026-12-06).
     @discardableResult
     func finishSealing(upgradingTo newLock: NoteLock? = nil) async -> Bool {
         guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
-        editor.textView.isEditable = false
-        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return false }
         let originals: [URL]?
         do {
+            editor.textView.isEditable = false
+            defer { if note?.isLocked != true { editor.textView.isEditable = true } }  // right after the turn
+            guard await settleEdits(), self.store === store else { return false }
             // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
             originals = try await autosaver.inTurn { () -> [URL]? in
                 guard var current = note, current.id == start.id, current.lock == lock else { return nil }
@@ -178,9 +179,14 @@ extension SheetController {
             return false
         }
         guard let originals else { return false }
-        // Only once the sealed note is written: no other note, file or open editor may show an original removed.
-        if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: openTexts) }
-        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
+        // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
+        // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
+        // it starts, with whatever was typed by then (review of Task 8).
+        Task {
+            let texts = openTexts
+            if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: texts) }
+            await store.retryHeldBack(keepingThoseNamedIn: texts)
+        }
         return true
     }
 
@@ -409,9 +415,10 @@ extension SheetController {
         isChangingPassword = true
         if await rewrite(start, from: old, to: password, hint: hint, in: store) {
             closeEncryptCard()
-            // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go.
+            // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go, not
+            // awaited, as in `finishSealing`.
             if old.version == 1, !(await finishSealing()) {
-                await store.retryHeldBack(keepingThoseNamedIn: openTexts)
+                Task { await store.retryHeldBack(keepingThoseNamedIn: openTexts) }
             }
         }
         isChangingPassword = false

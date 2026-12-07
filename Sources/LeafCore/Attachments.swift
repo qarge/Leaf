@@ -179,16 +179,12 @@ extension Attachments {
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
                 // An encrypted note's links cannot be read: it may name any picture (ADR-0018). A version 3 note
-                // links no plain picture, only sealed ones, so it matters only when a sealed one is asked about and
-                // only to a caller that trusts that (whole-note encryption design, 2026-12-06); one still marked as
-                // linking a plain file, with any value, may name any picture (review of Task 8).
-                let note = NoteText(parsing: text)
-                let body = note.body
+                // links a plain file only where its plain `plain-links` lists it (review of Task 8), so it matters
+                // only when a sealed one is asked about and only to a caller that trusts that (whole-note encryption
+                // design, 2026-12-06).
+                let body = NoteText(parsing: text).body
                 if NoteCipher.isSealed(body) {
-                    let linksOnlySealed =
-                        trustingVersion3 && NoteCipher.version(of: body) == 3
-                        && note[PictureSealing.plainLinksKey] == nil
-                    guard linksOnlySealed,
+                    guard trustingVersion3, NoteCipher.version(of: body) == 3,
                         !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
                     else { return nil }
                     // Its plain frontmatter is still read below: the sealed block is base64 and names nothing.

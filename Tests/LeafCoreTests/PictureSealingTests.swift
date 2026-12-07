@@ -35,19 +35,24 @@ import Testing
             .filter { $0.pathExtension == SealedPicture.fileExtension }
     }
 
-    /// What marks a version 3 note `plain-links` (review of Task 8): a link of any kind into `attachments`, the file
-    /// there or not, unless it is sealed.
-    @Test func aPlainLinkIntoAttachmentsIsFound() throws {
+    /// What a version 3 note's `plain-links` lists (review of Task 8): the name of every file in `attachments` a link
+    /// of any kind names, the file there or not, unless the link is sealed; encoded as Leaf writes links, so a name
+    /// with spaces stays one word, sorted, each once.
+    @Test func thePlainLinksIntoAttachmentsAreListedByName() throws {
         let notes = try notes()
         let sealed = SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())
-        let found = { (text: String) in PictureSealing.holdsPlainLink(in: text, notesFolder: notes) }
-        #expect(found("![](attachments/a.png)"), "the file need not exist")
-        #expect(found("[dl](attachments/doc.pdf)"))
-        #expect(found("![](\(sealed)) and ![](attachments/a%20b.png)"))
-        #expect(found("![](\(notes.path)/attachments/a.png)"))
-        #expect(!found("![](\(sealed))"))
-        #expect(!found("![](https://example.com/a.png) [site](https://example.com)"))
-        #expect(!found("![](elsewhere/a.png)\n```\n![](attachments/a.png)\n```"), "text in a code block links nothing")
+        let names = { (text: String) in PictureSealing.plainLinkNames(in: text, notesFolder: notes) }
+        #expect(names("![](attachments/a.png)") == ["a.png"], "the file need not exist")
+        #expect(
+            names("[dl](attachments/doc.pdf) ![](attachments/a.png) ![](attachments/a.png)") == ["a.png", "doc.pdf"])
+        #expect(names("![](\(sealed)) and ![](attachments/Shot%20(1)%202.png)") == ["Shot%20%281%29%202.png"])
+        #expect(names("![](attachments/Folder/b,%20c.png)") == ["b,%20c.png"])
+        #expect(names("![](\(notes.path)/attachments/a.png)") == ["a.png"])
+        #expect(names("![](\(sealed))").isEmpty)
+        #expect(names("![](https://example.com/a.png) [site](https://example.com)").isEmpty)
+        #expect(
+            names("![](elsewhere/a.png)\n```\n![](attachments/a.png)\n```").isEmpty,
+            "text in a code block links nothing")
     }
 
     @Test func eachFileIsSealedOnce() throws {

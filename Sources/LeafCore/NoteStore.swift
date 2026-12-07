@@ -352,16 +352,16 @@ public actor NoteStore {
     }
 
     /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
-    /// 2026-12-06). A version 3 block is marked `PictureSealing.plainLinksKey` while `text` links a file in
-    /// `attachments` plain, and not otherwise: the sweep cannot read the links in the block, and trusts it only
-    /// unmarked (review of Task 8). `marked` is `text` with that mark.
+    /// 2026-12-06). A version 3 block's `PictureSealing.plainLinksKey` lists the names of the files in `attachments`
+    /// that `text` links plain, written again on every write and gone when there are none: the sweep cannot read the
+    /// links in the block, and keeps the files listed (review of Task 8). `marked` is `text` with that list.
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
         var marked = text
         if lock.version == 3 {
-            marked[PictureSealing.plainLinksKey] =
-                PictureSealing.holdsPlainLink(in: text.text, notesFolder: notesFolder) ? "true" : nil
+            let names = PictureSealing.plainLinkNames(in: text.text, notesFolder: notesFolder)
+            marked[PictureSealing.plainLinksKey] = names.isEmpty ? nil : names.joined(separator: " ")
         }
         return (marked, try marked.sealed(with: lock, keepingPlain: ownKeys))
     }
@@ -378,7 +378,16 @@ public actor NoteStore {
         guard sealed == NoteCipher.isSealed(theirs.body),
             !sealed || NoteText(parsing: ancestor).body == ours.body
         else { return nil }
-        return TextMerge.merge(base: ancestor, ours: ours.text, theirs: theirs.text)
+        // The `plain-links` list is made again from the merged text (`sealing`): left in, two sides that link other
+        // files would both change its one line and never merge (review of Task 8).
+        func unlisted(_ text: NoteText) -> String {
+            guard key?.version == 3 else { return text.text }
+            var text = text
+            text[PictureSealing.plainLinksKey] = nil
+            return text.text
+        }
+        return TextMerge.merge(
+            base: unlisted(NoteText(parsing: ancestor)), ours: unlisted(ours), theirs: unlisted(theirs))
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
@@ -977,7 +986,7 @@ public actor NoteStore {
         return base.text
     }
 
-    /// Writes an unlocked note in plain text again, without its hint or the `plain-links` mark: Leaf's frontmatter
+    /// Writes an unlocked note in plain text again, without its hint or the `plain-links` list: Leaf's frontmatter
     /// lines first, then the person's, as an unlock gives them (whole-note encryption design, 2026-12-06).
     public func removeEncryption(_ note: Note) throws -> Note {
         guard let key = note.lock else { return note }

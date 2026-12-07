@@ -177,10 +177,10 @@ The same steps run in three other cases:
 - **Links that come later.** A plain `attachments` link can appear in an unlocked encrypted note: pasted text, a
   line typed by hand, a merge. Leaf converts it before the note locks, when the sheet hides or another note opens.
   A version 3 note on disk can still link a plain file meanwhile: a seal that failed, a link to a file that is not a
-  picture, a quit before the note locked. Every write of a version 3 block therefore carries Leaf's own plain key
-  `plain-links: true` while its text links a file in `attachments` other than by a sealed link, and drops it
-  otherwise; `stillNamed` trusts only a version 3 note without that key, so a marked note holds every original back
-  until its links are sealed (review of Task 8).
+  picture, a quit before the note locked. Every write of a version 3 block therefore rewrites Leaf's own plain key
+  `plain-links`, which lists the names of the files in `attachments` its text links other than by a sealed link,
+  percent-encoded as Leaf writes links and separated by spaces, and drops it when there are none. `stillNamed`
+  reads it as it reads any plain text, so exactly the files listed stay (review of Task 8).
 - **Change Password.** It re-seals the text only. Picture keys sit inside the text, so the pictures are not touched.
   On a version 1 note it also runs steps 1-3, since it makes the note version 3.
 

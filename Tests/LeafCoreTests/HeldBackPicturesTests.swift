@@ -361,7 +361,7 @@ import os
         #expect(await sweep.value.removed == [a])
     }
 
-    // MARK: A version 3 note that still links a plain file is marked (review of Task 8)
+    // MARK: A version 3 note lists the plain files it still links (review of Task 8)
 
     /// A version 3 note, unlocked in memory, saved with `body`.
     private func sealedNote(_ body: String) async throws -> Note {
@@ -377,29 +377,47 @@ import os
             .filter { $0.hasPrefix(PictureSealing.plainLinksKey + ":") }
     }
 
-    @Test func aVersion3NoteLinkingAPlainPictureHoldsItBackUntilTheLinkIsSealed() async throws {
+    @Test func aVersion3NoteKeepsThePlainFilesItLinksAndNoOther() async throws {
         let a = try picture("a")
-        var note = try await sealedNote("# Photo\n![](attachments/a.png)")
-        #expect(try marks(in: note) == ["plain-links: true"])
+        let b = try picture("b")
+        let doc = try Attachments.save(Data("pdf".utf8), preferredName: "doc", fileExtension: "pdf", in: folder.notes)
+            .url
+        var note = try await sealedNote("# Photo\n![](attachments/a.png)\n[dl](attachments/doc.pdf)")
+        #expect(try marks(in: note) == ["plain-links: a.png doc.pdf"])
 
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
-        #expect(removal.heldBack == [a] && removal.removed.isEmpty, "another note's Encrypt does not take it")
-        #expect(exists(a))
+        let removal = await store.removeOriginals([a, b, doc], keepingThoseNamedIn: [])
+        #expect(removal.namedElsewhere.map(\.lastPathComponent) == ["a.png", "doc.pdf"])
+        #expect(
+            removal.removed.map(\.lastPathComponent) == ["b.png"],
+            "another note's Encrypt takes what this one does not link")
+        #expect(removal.heldBack.isEmpty)
+        #expect(exists(a) && exists(doc) && !exists(b))
 
         let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
         note.body = sealed.body
         note = try await store.save(note)
-        #expect(try marks(in: note).isEmpty)
-        #expect(note.text[PictureSealing.plainLinksKey] == nil, "the note in memory as it was written")
-        let retry = await store.retryHeldBack(keepingThoseNamedIn: [])
-        #expect(retry.removed.map(\.lastPathComponent) == ["a.png"])
-        #expect(!exists(a))
+        #expect(try marks(in: note) == ["plain-links: doc.pdf"])
+        #expect(note.text[PictureSealing.plainLinksKey] == "doc.pdf", "the note in memory as it was written")
+        let after = await store.removeOriginals([a], keepingThoseNamedIn: [])
+        #expect(after.removed.map(\.lastPathComponent) == ["a.png"])
     }
 
-    @Test(arguments: ["[dl](attachments/doc.pdf)", "![](attachments/missing.png)"])
-    func anyPlainLinkIntoAttachmentsMarksTheNote(link: String) async throws {
+    /// Listed as Leaf writes links: a name with spaces and parentheses is one word, and the sweep finds it.
+    @Test func aNameWithSpacesAndParenthesesIsKept() async throws {
+        let shot = try picture("Shot (1) 2")
+        #expect(shot.lastPathComponent == "Shot (1) 2.png")
+        let note = try await sealedNote("# Shot\n![](attachments/Shot%20%281%29%202.png)")
+        #expect(try marks(in: note) == ["plain-links: Shot%20%281%29%202.png"])
+
+        let removal = await store.removeOriginals([shot], keepingThoseNamedIn: [])
+        #expect(removal.namedElsewhere == [shot])
+        #expect(exists(shot))
+    }
+
+    @Test(arguments: zip(["[dl](attachments/doc.pdf)", "![](attachments/missing.png)"], ["doc.pdf", "missing.png"]))
+    func anyPlainLinkIntoAttachmentsIsListed(link: String, name: String) async throws {
         let note = try await sealedNote("# Photo\n\(link)")
-        #expect(try marks(in: note) == ["plain-links: true"])
+        #expect(try marks(in: note) == ["plain-links: \(name)"])
     }
 
     @Test func aSealedLinkOrALinkToTheWebDoesNotMarkTheNote() async throws {
@@ -409,37 +427,41 @@ import os
         #expect(try marks(in: note).isEmpty)
     }
 
-    @Test func theMarkSurvivesUnlockAndSaveOnce() async throws {
+    /// The list is written again on every write, never added to: one line, naming what the text links now.
+    @Test func theListIsRewrittenAcrossUnlockAndSave() async throws {
         let note = try await sealedNote("# Photo\n![](attachments/a.png)")
         let key = try #require(note.lock)
         let locked = try await store.lock(note)
-        #expect(locked.text[PictureSealing.plainLinksKey] == "true")
+        #expect(locked.text[PictureSealing.plainLinksKey] == "a.png")
 
         var unlocked = try await store.unlock(try await store.open(note.url), with: key)
         #expect(unlocked.text.text.components(separatedBy: "plain-links:").count == 2)
-        unlocked.body += "\nmore"
+        unlocked.body += "\n![](attachments/b.png)"
         let saved = try await store.save(unlocked)
 
-        #expect(try marks(in: saved) == ["plain-links: true"])
+        #expect(try marks(in: saved) == ["plain-links: a.png b.png"])
         #expect(saved.text.text.components(separatedBy: "plain-links:").count == 2)
-        let again = try await store.unlock(try await store.open(note.url), with: key)
+        var again = try await store.unlock(try await store.open(note.url), with: key)
         #expect(again.text.text.components(separatedBy: "plain-links:").count == 2)
-        #expect(again.body == "# Photo\n![](attachments/a.png)\nmore")
+        #expect(again.body == "# Photo\n![](attachments/a.png)\n![](attachments/b.png)")
+
+        again.body = "# Photo"
+        #expect(try marks(in: try await store.save(again)).isEmpty)
     }
 
     /// A version 2 note unlocked is sealed whole when it locks again, with no write between (a seal that failed): a pin
     /// then writes that block.
-    @Test func aNoteLockedWithoutAWriteIsMarked() async throws {
+    @Test func aNoteLockedWithoutAWriteListsItsLinks() async throws {
         var note = try await sealedNote("# Photo")
         note.body += "\n![](attachments/a.png)"
-        #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == "true")
+        #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == "a.png")
         note.body = "# Photo"
         #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == nil)
     }
 
-    /// Ours took a link away, theirs added another: the merge holds a plain link, and the mark follows it, not the side
-    /// that last changed the mark's line.
-    @Test func aMergedNoteIsMarkedByWhatItLinks() async throws {
+    /// Ours took a link away, theirs added another: the list names what the merge links, not what the side that last
+    /// changed its line did.
+    @Test func aMergedNoteListsWhatItLinks() async throws {
         var note = try await sealedNote("# Photo\n![](attachments/a.png)\nmiddle\nend")
         let key = try #require(note.lock)
         let other = NoteStore(
@@ -453,10 +475,10 @@ import os
         let merged = try await store.save(note)
 
         #expect(merged.body == "# Photo\nmiddle\nend\n![](attachments/b.png)")
-        #expect(try marks(in: merged) == ["plain-links: true"])
+        #expect(try marks(in: merged) == ["plain-links: b.png"])
     }
 
-    @Test func removingTheEncryptionDropsTheMark() async throws {
+    @Test func removingTheEncryptionDropsTheList() async throws {
         let note = try await sealedNote("# Photo\n![](attachments/a.png)")
         let plain = try await store.removeEncryption(note)
         #expect(try marks(in: plain).isEmpty)

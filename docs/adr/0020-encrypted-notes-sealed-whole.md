@@ -21,7 +21,7 @@ or program on the Mac. The owner decided (2026-12-06):
 - **Format, version 3.** The layout is version 2's (openings, nonce, ciphertext, tag); only the version byte differs.
   The sealed text is a whole document: the person's own frontmatter lines as a `---` block, then the body. A version 2
   body that starts with a `---` block is never read as frontmatter. Every encrypted save writes version 3, including
-  Encrypt and Change Password. A version 2 note becomes version 3 at the first save after it is unlocked.
+  Encrypt and Change Password. A version 2 note becomes version 3 at unlock, when its file is older.
 - **What stays plain.** The file name, the block's header, and Leaf's own keys (`NoteStore.ownKeys`: `id`, `created`,
   `pinned`, `color`, `archived`, `delete-after`, `deletes`, `password-hint`, `plain-links`), which the gallery, the pin,
   the colour label, the archive and Delete When Unused act through. A line holding one of Leaf's keys goes plain; every
@@ -58,9 +58,10 @@ or program on the Mac. The owner decided (2026-12-06):
   (`retryHeldBack`) runs when a note is upgraded, deleted forever or leaves the folder; it acts only on entries inside
   the current store's `attachments`, removes one only if the file is still the one remembered, and drops it only when
   the file is gone or has changed.
-- **Sweeps nobody waits for.** The removal and the retry run in an unawaited task that reads `openTexts` when it
-  starts (the sheet's text and every open window's), and the walk over the notes runs off the store actor. Typing
-  comes back at once after Encrypt and a switch.
+- **Sweeps off the typing path.** The removal and the retry read `openTexts` (the sheet's text and every open
+  window's), and the walk over the notes runs off the store actor. Unlock, switch and hide (`finishSealing`) and Change
+  Password's retry run the sweep in an unawaited task; Encrypt and Remove Encryption await it to build their message.
+  Editing comes back before the sweep in every path.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one
   if taken; the stored name is sanitized, since a crafted file's name is untrusted), rewrites the links, writes Leaf's
   keys and the inner lines as one plain block, and saves plain. A sealed copy no other note links is then deleted by

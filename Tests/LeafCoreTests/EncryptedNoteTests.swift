@@ -121,11 +121,11 @@ import Testing
         #expect(text.body == locked.body, "byte for byte")
     }
 
-    /// The sheet locks its note after hiding with `Note.locked()`, shown at once, then has the store forget the plain
+    /// The sheet locks its note after hiding with `Note.locked`, shown at once, then has the store forget the plain
     /// text: a pin of the locked note then merges with an edit from another Mac over the sealed base, as after `lock`.
     @Test func aNoteLockedInTheSheetLeavesNoPlainTextInTheStore() async throws {
         let note = try await encryptedNote("# Diary\nsecret")
-        let locked = try note.locked()
+        let locked = try note.locked(notesFolder: folder.notes)
         #expect(locked.isLocked && !locked.body.contains("secret"))
         var frontmatter = note.text
         frontmatter.body = locked.body
@@ -155,7 +155,7 @@ import Testing
         _ = try await elsewhere.save(there)
         #expect(try await store.reloadIfChanged(unlocked)?.body == "# Diary\nfirst\nadded elsewhere")
         if takingTheUnlockBack {
-            await store.forgetUnlock(of: try unlocked.locked())
+            await store.forgetUnlock(of: try unlocked.locked(notesFolder: folder.notes))
         } else {
             _ = try await store.lock(unlocked)
         }
@@ -389,7 +389,7 @@ import Testing
         let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
         try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
         let opened = try await store.open(url)
-        let relocked = try await store.unlock(opened, with: version2).locked()
+        let relocked = try await store.unlock(opened, with: version2).locked(notesFolder: folder.notes)
         await store.forgetUnlock(of: relocked)
         // Another Mac gives it a colour.
         try ("---\ncolor: red\n" + (try readString(url)).dropFirst(4)).write(to: url, atomically: true, encoding: .utf8)
@@ -415,7 +415,8 @@ import Testing
             parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\n\(lines)\n---\n# Old")
         let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
         try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
-        let relocked = try await store.unlock(try await store.open(url), with: version2).locked()
+        let relocked = try await store.unlock(try await store.open(url), with: version2).locked(
+            notesFolder: folder.notes)
         await store.forgetUnlock(of: relocked)
         let key = try NoteCipher.lock(opening: relocked.body, password: "pw")
         var unlocked = try await store.unlock(relocked, with: key)

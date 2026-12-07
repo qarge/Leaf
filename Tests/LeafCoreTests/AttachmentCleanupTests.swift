@@ -168,6 +168,17 @@ import Testing
         #expect(named == [x.url])
     }
 
+    /// Marked as still linking a plain file (review of Task 8), with any value: its links cannot be read.
+    @Test(arguments: ["true", "", "no"]) func aVersion3NoteMarkedPlainLinksKeepsEveryPicture(value: String) throws {
+        let a = try picture("a")
+        let body = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+        _ = try write("---\nplain-links: \(value)\n---\n" + body, to: "Secret.md")
+        #expect(
+            Attachments.stillNamed(
+                [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+                trustingVersion3: true) == nil)
+    }
+
     @Test func aVersion3NotesPlainFrontmatterStillNamesAPicture() throws {
         let a = try picture("a")
         let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)

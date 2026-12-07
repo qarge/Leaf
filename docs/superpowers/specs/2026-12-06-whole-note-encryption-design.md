@@ -42,7 +42,7 @@ Mac. Those parts are:
 
 - Hiding the title. It stays the file name (the owner's decision).
 - Hiding Leaf's own working keys: `id`, `created`, `pinned`, `color`, `archived`, `delete-after`, `deletes`,
-  `password-hint`. The gallery, the pin, the colour label, the archive and Delete When Unused act on a locked note
+  `password-hint`, `plain-links`. The gallery, the pin, the colour label, the archive and Delete When Unused act on a locked note
   through them, and the hint has to show before the note opens. They say nothing a person wrote.
 - Copies made before a note was encrypted: Time Machine, iCloud's versions, Leaf's older backups, exports. No app can
   reach them; ADR-0018 already says so.
@@ -176,9 +176,11 @@ The same steps run in three other cases:
   inside. Nothing is asked, and the note is written as version 3.
 - **Links that come later.** A plain `attachments` link can appear in an unlocked encrypted note: pasted text, a
   line typed by hand, a merge. Leaf converts it before the note locks, when the sheet hides or another note opens.
-  A version 3 note on disk therefore links no plain picture, except after a crash while it was open. In that rare
-  case the cost is a link that no longer shows its picture; the picture itself lives on, sealed, in the note that
-  removed it.
+  A version 3 note on disk can still link a plain file meanwhile: a seal that failed, a link to a file that is not a
+  picture, a quit before the note locked. Every write of a version 3 block therefore carries Leaf's own plain key
+  `plain-links: true` while its text links a file in `attachments` other than by a sealed link, and drops it
+  otherwise; `stillNamed` trusts only a version 3 note without that key, so a marked note holds every original back
+  until its links are sealed (review of Task 8).
 - **Change Password.** It re-seals the text only. Picture keys sit inside the text, so the pictures are not touched.
   On a version 1 note it also runs steps 1-3, since it makes the note version 3.
 

@@ -26,12 +26,12 @@ public struct Note: Sendable, Equatable, Identifiable {
         text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) }
     }
 
-    /// The note locked again: sealed with its key as a save seals it, and the key gone. Neither the file nor the store
-    /// changes; `NoteStore.forgetUnlock` then takes the plain text out of the store.
-    public func locked() throws -> Note {
+    /// The note locked again: sealed with its key as a save seals it (`NoteStore.sealing`), and the key gone. Neither
+    /// the file nor the store changes; `NoteStore.forgetUnlock` then takes the plain text out of the store.
+    public func locked(notesFolder: URL) throws -> Note {
         guard let lock else { return self }
         var locked = self
-        locked.text = try text.sealed(with: lock, keepingPlain: NoteStore.ownKeys)
+        locked.text = try NoteStore.sealing(text, with: lock, notesFolder: notesFolder).sealed
         locked.lock = nil
         return locked
     }
@@ -293,7 +293,8 @@ public actor NoteStore {
     private func writeNote(_ note: Note, opening key: NoteLock?) throws -> Note {
         var note = note
         if let known = urls[note.id] { note.url = known }  // the store's URL wins over a copy taken before a rename
-        let fileText = try sealed(note.text, with: note.lock)  // the journal and the file never hold the plain body
+        let fileText: String
+        (note.text, fileText) = try sealed(note.text, with: note.lock)  // the journal and the file never hold it plain
         let data = Data(fileText.utf8)
         let base = bases[note.id]
         if base == .some(nil), FileManager.default.fileExists(atPath: note.url.path) {
@@ -318,8 +319,9 @@ public actor NoteStore {
                     throw NoteStoreError.locked(note.url)
                 }
                 if let text = Self.merge(ancestor: ancestor, ours: note.text, disk: disk, opening: key) {
-                    merged = text
-                    written = Data(try sealed(NoteText(parsing: text), with: note.lock).utf8)
+                    let (marked, file) = try sealed(NoteText(parsing: text), with: note.lock)
+                    merged = marked.text
+                    written = Data(file.utf8)
                 } else {
                     try Self.writeConflictCopy(disk, of: url)
                 }
@@ -337,11 +339,27 @@ public actor NoteStore {
         return note
     }
 
-    /// The file's text: the note's own, sealed when it carries a key, with only Leaf's own frontmatter lines left plain
-    /// (whole-note encryption design, 2026-12-06).
-    private func sealed(_ text: NoteText, with key: NoteLock?) throws -> String {
-        guard let key else { return text.text }
-        return try text.sealed(with: key, keepingPlain: Self.ownKeys).text
+    /// The note's text as it is written, and the file's text: the note's own, sealed when it carries a key
+    /// (`sealing`).
+    private func sealed(_ text: NoteText, with key: NoteLock?) throws -> (text: NoteText, file: String) {
+        guard let key else { return (text, text.text) }
+        let sealing = try Self.sealing(text, with: key, notesFolder: folder)
+        return (sealing.marked, sealing.sealed.text)
+    }
+
+    /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
+    /// 2026-12-06). A version 3 block is marked `PictureSealing.plainLinksKey` while `text` links a file in
+    /// `attachments` plain, and not otherwise: the sweep cannot read the links in the block, and trusts it only
+    /// unmarked (review of Task 8). `marked` is `text` with that mark.
+    static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
+        marked: NoteText, sealed: NoteText
+    ) {
+        var marked = text
+        if lock.version == 3 {
+            marked[PictureSealing.plainLinksKey] =
+                PictureSealing.holdsPlainLink(in: text.text, notesFolder: notesFolder) ? "true" : nil
+        }
+        return (marked, try marked.sealed(with: lock, keepingPlain: ownKeys))
     }
 
     /// Ours and the version on disk merged over the base, or nil, and the disk's version is kept as a conflict copy
@@ -878,7 +896,7 @@ public actor NoteStore {
         unlocked.lock = key.sealingWhole ?? key
         // The base is the file's own version, opened: the version the merge's change check names, without the lines
         // `open` added in memory (an id). Its plain lines go only with its own block, never with the note's: a block
-        // sealed anew (`Note.locked()`) may hold lines the file has plain, and both together would hold them twice. A
+        // sealed anew (`Note.locked`) may hold lines the file has plain, and both together would hold them twice. A
         // block this key does not open stays sealed, so a merge keeps a copy rather than guess. The file's text is kept
         // for when the note locks again. A plain base is already opened, or was written plain since (Remove
         // Encryption): then the file is not counted as sealed again, or every save of the plain note would be refused
@@ -896,7 +914,7 @@ public actor NoteStore {
     }
 
     /// Takes back an unlock whose note never showed (the sheet hid, or another note came, while it ran), or the unlock
-    /// of a note the sheet has locked again (`Note.locked()`): the plain text leaves the store, and the base is again
+    /// of a note the sheet has locked again (`Note.locked`): the plain text leaves the store, and the base is again
     /// the file's sealed text (`lockedBase`). A version read from disk and not shown goes too: its plain text is in it,
     /// and the base it would replace stays, so the next `reloadIfChanged` reads the file again.
     public func forgetUnlock(of locked: Note) {
@@ -913,7 +931,7 @@ public actor NoteStore {
     /// save of the locked note changes only its frontmatter.
     public func lock(_ note: Note) throws -> Note {
         guard note.lock != nil else { return note }
-        let locked = try note.locked()
+        let locked = try note.locked(notesFolder: folder)
         if let file = sealedTexts.removeValue(forKey: note.id) {
             baseTexts[note.id] = Self.lockedBase(file, showing: locked)
         }
@@ -922,7 +940,7 @@ public actor NoteStore {
     }
 
     /// The base of a note locked again: the file's text as last read or written, with the block `locked` holds when
-    /// both have the same plain lines. `Note.locked()` seals anew, and a pin of it merges only over its own block; a
+    /// both have the same plain lines. `Note.locked` seals anew, and a pin of it merges only over its own block; a
     /// note whose lines go inside only now (a version 2 note not saved since its unlock) keeps the file's block, so a
     /// change made elsewhere is kept as a conflict copy rather than merged over lines it never had (whole-note
     /// encryption design, 2026-12-06).
@@ -932,14 +950,15 @@ public actor NoteStore {
         return base.text
     }
 
-    /// Writes an unlocked note in plain text again, without its hint: Leaf's frontmatter lines first, then the
-    /// person's, as an unlock gives them (whole-note encryption design, 2026-12-06).
+    /// Writes an unlocked note in plain text again, without its hint or the `plain-links` mark: Leaf's frontmatter
+    /// lines first, then the person's, as an unlock gives them (whole-note encryption design, 2026-12-06).
     public func removeEncryption(_ note: Note) throws -> Note {
         guard let key = note.lock else { return note }
         var plain = note
         plain.text = try note.text.sealed(with: key, keepingPlain: Self.ownKeys).opened(with: key)
         plain.lock = nil
         plain.text[NoteCipher.hintKey] = nil
+        plain.text[PictureSealing.plainLinksKey] = nil
         return try writeNote(plain, opening: key)
     }
 
@@ -1116,6 +1135,7 @@ public actor NoteStore {
     /// Frontmatter keys Leaf writes itself.
     public static let ownKeys: Set<String> = [
         "id", "created", "pinned", "color", "archived", SelfDelete.periodKey, SelfDelete.dateKey, NoteCipher.hintKey,
+        PictureSealing.plainLinksKey,
     ]
 
     /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides

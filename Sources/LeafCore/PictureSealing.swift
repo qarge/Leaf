@@ -89,6 +89,25 @@ public enum PictureSealing {
         url.pathExtension.lowercased() == SealedPicture.fileExtension
     }
 
+    /// Leaf's own plain frontmatter key on a version 3 note whose text still links a file in `attachments` plain: the
+    /// sweep cannot read those links in the block, so such a note keeps every original (review of Task 8).
+    public static let plainLinksKey = "plain-links"
+
+    /// Whether `text` links a file in `attachments` by anything but a sealed link: a picture or any other link, as the
+    /// Markdown engine reads them, the file there or not.
+    public static func holdsPlainLink(in text: String, notesFolder: URL) -> Bool {
+        let document = MarkdownDocument(text)
+        return (0..<document.lineCount).contains { index in
+            document.spans(inLineAt: index).contains { span in
+                switch span.kind {
+                case .image(let source, _), .link(let source):
+                    !isSealedSource(source) && namedInAttachments(source, notesFolder) != nil
+                default: false
+                }
+            }
+        }
+    }
+
     /// The plain files in the notes folder's `attachments` that `body`'s picture links name.
     public static func plainLinks(in body: String, notesFolder: URL) -> [URL] {
         var seen: Set<String> = []

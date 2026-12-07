@@ -115,7 +115,7 @@ extension SheetController {
                 guard !isSheetShown, !isChangingPassword, self.store === store, let current = note, current.lock != nil
                 else { return false }
                 // Shown at once, with no await since the checks: the sheet cannot have come back in between.
-                let locked = try current.locked()
+                let locked = try current.locked(notesFolder: store.folder)
                 display(locked)
                 await store.forgetUnlock(of: locked)  // its plain text leaves the store too
                 return false

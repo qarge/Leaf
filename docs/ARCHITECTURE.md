@@ -186,7 +186,7 @@ A forced flush (`Autosaver.flush`) happens when the sheet hides (Esc), before sw
 When the user starts a new note, the previous one is deleted with `NoteStore.deleteIfBlank`, but only if it holds nothing anyone wrote. Both conditions must hold in memory and in the file on disk, checked inside file coordination:
 - the body is only whitespace;
 - the frontmatter has no keys besides Leaf's own (`id`, `created`, `pinned`, `color`, `archived`, `delete-after`,
-  `deletes`, `password-hint`).
+  `deletes`, `password-hint`, `plain-links`).
 
 A note that was never saved has no file, so the sheet simply reuses it.
 

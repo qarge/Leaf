@@ -35,6 +35,21 @@ import Testing
             .filter { $0.pathExtension == SealedPicture.fileExtension }
     }
 
+    /// What marks a version 3 note `plain-links` (review of Task 8): a link of any kind into `attachments`, the file
+    /// there or not, unless it is sealed.
+    @Test func aPlainLinkIntoAttachmentsIsFound() throws {
+        let notes = try notes()
+        let sealed = SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())
+        let found = { (text: String) in PictureSealing.holdsPlainLink(in: text, notesFolder: notes) }
+        #expect(found("![](attachments/a.png)"), "the file need not exist")
+        #expect(found("[dl](attachments/doc.pdf)"))
+        #expect(found("![](\(sealed)) and ![](attachments/a%20b.png)"))
+        #expect(found("![](\(notes.path)/attachments/a.png)"))
+        #expect(!found("![](\(sealed))"))
+        #expect(!found("![](https://example.com/a.png) [site](https://example.com)"))
+        #expect(!found("![](elsewhere/a.png)\n```\n![](attachments/a.png)\n```"), "text in a code block links nothing")
+    }
+
     @Test func eachFileIsSealedOnce() throws {
         let notes = try notes()
         let aURL = try put(a, "a.png", in: notes)

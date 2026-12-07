@@ -180,10 +180,14 @@ extension Attachments {
                 let text = String(decoding: data, as: UTF8.self)
                 // An encrypted note's links cannot be read: it may name any picture (ADR-0018). A version 3 note
                 // links no plain picture, only sealed ones, so it matters only when a sealed one is asked about and
-                // only to a caller that trusts that (whole-note encryption design, 2026-12-06).
-                let body = NoteText(parsing: text).body
+                // only to a caller that trusts that (whole-note encryption design, 2026-12-06); one still marked as
+                // linking a plain file, with any value, may name any picture (review of Task 8).
+                let note = NoteText(parsing: text)
+                let body = note.body
                 if NoteCipher.isSealed(body) {
-                    let linksOnlySealed = trustingVersion3 && NoteCipher.version(of: body) == 3
+                    let linksOnlySealed =
+                        trustingVersion3 && NoteCipher.version(of: body) == 3
+                        && note[PictureSealing.plainLinksKey] == nil
                     guard linksOnlySealed,
                         !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
                     else { return nil }

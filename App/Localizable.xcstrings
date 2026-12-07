@@ -4848,6 +4848,16 @@
         }
       }
     },
+    "The note’s pictures were written back as plain files in Leaf’s attachments folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинки заметки записаны обратно обычными файлами в папку вложений Leaf."
+          }
+        }
+      }
+    },
     "The old password will open only copies made before now, such as backups.": {
       "localizations": {
         "ru": {
@@ -4888,12 +4898,12 @@
         }
       }
     },
-    "The title and the pictures stay unencrypted.": {
+    "The title stays unencrypted.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заголовок и картинки не шифруются."
+            "value": "Название не шифруется."
           }
         }
       }

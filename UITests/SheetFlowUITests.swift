@@ -1686,6 +1686,10 @@ final class SheetFlowUITests: XCTestCase {
         encrypt.click()
         let password = app.secureTextFields["encryptPasswordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
+        let plain = "The title stays unencrypted."  // the pictures are sealed too (whole-note encryption design)
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", plain, plain)).firstMatch.exists,
+            "the card says what stays plain")
         password.click()
         password.typeText("pw1")
         let verify = app.secureTextFields["encryptVerifyField"]
@@ -2042,13 +2046,7 @@ final class SheetFlowUITests: XCTestCase {
         let png = try writePhotoNote()
         let app = launchLeaf()
         let editor = encryptPhoto(in: app)
-        XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
-        app.buttons["moreButton"].click()
-        let remove = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Remove Encryption")).firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the More menu offers it")
-        remove.click()
+        removeEncryption(in: app)
         let teal = folder.appending(path: "notes/attachments/teal.png")
         XCTAssertTrue(
             waitUntil { self.attachmentNames() == ["teal.png"] && (try? Data(contentsOf: teal)) == png },
@@ -2060,6 +2058,61 @@ final class SheetFlowUITests: XCTestCase {
             }, "the note links it again")
         XCTAssertEqual(editor.value as? String, "Photo\n![](attachments/teal.png)")
         app.terminate()
+    }
+
+    /// A Remove Encryption whose note cannot be journaled leaves no readable picture behind: nothing can bring the
+    /// plain text back, so the pictures it wrote back plain go again (review of Task 7).
+    @MainActor
+    func testARemoveEncryptionThatFailsLeavesNoPlainPicture() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf()
+        _ = encryptPhoto(in: app)
+        let recovery = folder.appending(path: "recovery")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery.path) }
+        removeEncryption(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
+        XCTAssertFalse(alert.staticTexts.matching(Self.writtenBack).firstMatch.exists, "nothing was left plain")
+        XCTAssertTrue(
+            attachmentNames().count == 1 && attachmentNames()[0].hasSuffix(".leafpic"), "\(attachmentNames())")
+        alert.buttons["OK"].click()
+        app.terminate()
+    }
+
+    /// When the note's plain text waits in the journal, the pictures written back stay with it, and Leaf says they are
+    /// plain files now (review of Task 7).
+    @MainActor
+    func testARemoveEncryptionThatFailsSaysThePicturesWereWrittenBack() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf()
+        _ = encryptPhoto(in: app)
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: notes.path) }
+        removeEncryption(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
+        XCTAssertTrue(alert.staticTexts.matching(Self.writtenBack).firstMatch.exists, "and that the pictures are plain")
+        XCTAssertTrue(attachmentNames().contains("teal.png"), "the journal's text links it: \(attachmentNames())")
+        alert.buttons["OK"].click()
+        app.terminate()
+    }
+
+    private static var writtenBack: NSPredicate {
+        NSPredicate(format: "value CONTAINS %@", "written back as plain files")
+    }
+
+    /// More → Remove Encryption, once the note's picture is sealed.
+    @MainActor
+    private func removeEncryption(in app: XCUIApplication) {
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
+        app.buttons["moreButton"].click()
+        let remove = app.buttons.matching(identifier: "noteMenuItem")
+            .matching(NSPredicate(format: "label == %@", "Remove Encryption")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the More menu offers it")
+        remove.click()
     }
 
     /// Encrypt starts the editor's undo history afresh: an undo back to the removed plain link would show a missing

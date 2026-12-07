@@ -26,7 +26,7 @@ struct EncryptCardView: View {
             }
             if asksPassword { fields }
             if !isChanging {
-                Text("The title and the pictures stay unencrypted.")
+                Text("The title stays unencrypted.")
                     .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
             if model.problem == .mismatch {

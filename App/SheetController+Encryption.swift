@@ -314,7 +314,7 @@ extension SheetController {
     }
 
     @concurrent nonisolated private static func unsealLinks(in body: String, notesFolder: URL) async throws
-        -> (body: String, sealedCopies: [URL])
+        -> (body: String, sealedCopies: [URL], written: [URL])
     {
         try PictureSealing.unsealLinks(in: body, notesFolder: notesFolder)
     }
@@ -388,6 +388,7 @@ extension SheetController {
     func removeEncryption() async {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
         let sealedCopies: [URL]
+        var writtenBack: [URL] = []  // the plain files unsealing wrote, taken away again if the note's write fails
         do {
             editor.textView.isEditable = false
             defer { if note?.isLocked != true { editor.textView.isEditable = true } }
@@ -400,6 +401,7 @@ extension SheetController {
                 // The plain files are written before any link names them; one that fails stops it here, with the
                 // note still encrypted.
                 let unsealed = try await Self.unsealLinks(in: typed, notesFolder: store.folder)
+                writtenBack = unsealed.written
                 current.body = unsealed.body
                 let plain = try await store.removeEncryption(current)
                 guard note?.id == plain.id else { return unsealed.sealedCopies }
@@ -412,7 +414,15 @@ extension SheetController {
                 return unsealed.sealedCopies
             }
         } catch {
-            reportError(String(localized: "Leaf could not remove the encryption"), error)
+            // The note stays encrypted: its pictures written back go again, unless its plain text may still come back.
+            let kept = await store.removeWrittenBack(writtenBack, of: start)
+            reportError(
+                String(localized: "Leaf could not remove the encryption"), error,
+                detail: kept.isEmpty
+                    ? nil
+                    : String(
+                        localized: "The note’s pictures were written back as plain files in Leaf’s attachments folder.")
+            )
             return
         }
         // Not remembered: another encrypted note may carry the same key in a copied link, so its copy waits for it.

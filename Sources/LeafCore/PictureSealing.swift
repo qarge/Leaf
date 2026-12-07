@@ -162,12 +162,13 @@ public enum PictureSealing {
     }
 
     /// Each sealed picture `body` links is written back plain under its own name, or the next free one (`reserve`
-    /// numbers a taken name). Links are rewritten with `Attachments.linkPath`. Returns the sealed files read. Nothing in
-    /// a sealed file is trusted, since anyone can put one with its key into a note: the stored name is cleaned by
+    /// numbers a taken name). Links are rewritten with `Attachments.linkPath`. Returns the sealed files read and the
+    /// plain files written, which `NoteStore.removeWrittenBack` takes away again when the note's write fails. Nothing
+    /// in a sealed file is trusted, since anyone can put one with its key into a note: the stored name is cleaned by
     /// `reserve` and its extension must be letters and digits; a file that does not open, or whose name is refused,
     /// keeps its link as written.
     static func unsealLinks(in body: String, notesFolder: URL, largest: Int) throws -> (
-        body: String, sealedCopies: [URL]
+        body: String, sealedCopies: [URL], written: [URL]
     ) {
         var results: [String: (relativePath: String, sealed: URL)?] = [:]
         var written: [URL] = []
@@ -206,13 +207,15 @@ public enum PictureSealing {
             for url in written { try? FileManager.default.removeItem(at: url) }
             throw error
         }
-        return (replacing(edits, in: body), sealedCopies)
+        return (replacing(edits, in: body), sealedCopies, written)
     }
 
     public static func sealLinks(in body: String, notesFolder: URL) throws -> SealedLinks {
         try sealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
     }
-    public static func unsealLinks(in body: String, notesFolder: URL) throws -> (body: String, sealedCopies: [URL]) {
+    public static func unsealLinks(in body: String, notesFolder: URL) throws -> (
+        body: String, sealedCopies: [URL], written: [URL]
+    ) {
         try unsealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
     }
 

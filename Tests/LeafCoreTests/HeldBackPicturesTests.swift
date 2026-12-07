@@ -305,4 +305,43 @@ import Testing
         #expect(reached.removed.map(\.lastPathComponent) == ["b.png"], "the entry waited until it could be reached")
         #expect(!exists(b))
     }
+
+    // MARK: Pictures written back by a Remove Encryption that failed (review of Task 7)
+
+    private func sealedNote() async throws -> Note {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Photo"
+        note = try await store.save(note)
+        return try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
+    }
+
+    @Test func picturesWrittenBackForANoteStillSealedAreRemovedForGood() async throws {
+        let note = try await sealedNote()
+        let a = try picture("a")
+
+        #expect(await store.removeWrittenBack([a], of: note) == [], "none kept")
+        #expect(!exists(a))
+        #expect(!exists(store.trashFolder), "deleted for good, not moved to any trash")
+    }
+
+    /// The note's plain text waits in the journal, and the next launch puts it back: it links them by name.
+    @Test(arguments: ["", "-unrecovered-0D5F7E2A-4B8C-4A39-9E61-5C2B7D1F3A40"])
+    func aJournalEntryOfTheNoteKeepsThem(suffix: String) async throws {
+        let note = try await sealedNote()
+        let a = try picture("a")
+        try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: folder.recovery.appending(path: "\(note.id.uuidString)\(suffix).json"))
+
+        #expect(await store.removeWrittenBack([a], of: note) == [a])
+        #expect(exists(a))
+    }
+
+    @Test func aPlainNoteOnDiskKeepsThem() async throws {
+        let note = try await sealedNote()
+        let a = try picture("a")
+        try "# Photo\n![](attachments/a.png)\n".write(to: note.url, atomically: true, encoding: .utf8)
+
+        #expect(await store.removeWrittenBack([a], of: note) == [a])
+        #expect(exists(a))
+    }
 }

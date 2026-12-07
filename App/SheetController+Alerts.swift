@@ -11,15 +11,15 @@ import os
 /// Errors and recovery reports.
 extension SheetController {
     /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
-    /// the save alert does until a save succeeds (audit AP-2).
-    func reportError(_ title: String, _ error: any Error) {
+    /// the save alert does until a save succeeds (audit AP-2). `detail` says what the failure left behind.
+    func reportError(_ title: String, _ error: any Error, detail: String? = nil) {
         Log.sheet.error(
             "Could not carry out an action (\(title, privacy: .private)): \(error.localizedDescription, privacy: .private)"
         )
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
-        alert.informativeText = error.localizedDescription
+        alert.informativeText = [error.localizedDescription, detail].compactMap(\.self).joined(separator: "\n\n")
         presentAlert(alert)
     }
 

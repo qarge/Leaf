@@ -615,6 +615,40 @@ public actor NoteStore {
         return removal
     }
 
+    /// After a Remove Encryption whose write failed: deletes for good the plain `pictures` unsealing wrote for `note`,
+    /// but only while nothing can link them: the note's file is still sealed, and no journal entry of the note waits,
+    /// whose plain text the next launch would put back with their names in it (review of Task 7). Answers those kept.
+    public func removeWrittenBack(_ pictures: [URL], of note: Note) -> [URL] {
+        guard !pictures.isEmpty, !hasJournalEntry(for: note.id),
+            let disk = try? existingData(at: urls[note.id] ?? note.url),
+            NoteCipher.isSealed(NoteText(parsing: String(decoding: disk, as: UTF8.self)).body)
+        else { return pictures }
+        return pictures.filter { picture in
+            do {
+                try coordinatedWrite(picture, options: .forDeleting) { url in
+                    guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }  // not the file written
+                    try FileManager.default.removeItem(at: url)
+                }
+                return false
+            } catch {
+                return true
+            }
+        }
+    }
+
+    /// Whether the journal holds an entry of the note, its own or one set aside, as recovery reads them: by the id its
+    /// name begins with, or the one it holds. A journal that cannot be listed may hold one.
+    private func hasJournalEntry(for id: UUID) -> Bool {
+        guard
+            let files = try? FileManager.default.contentsOfDirectory(
+                at: recoveryFolder, includingPropertiesForKeys: nil)
+        else { return FileManager.default.fileExists(atPath: recoveryFolder.path) }
+        return files.contains { file in
+            file.lastPathComponent.hasPrefix(id.uuidString)
+                || (try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)))?.id == id
+        }
+    }
+
     /// Sorts `originals` into removed, named elsewhere and held back. Only a regular file in `attachments` is ever
     /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit. An
     /// original the list held (`entries`) is removed only while it is still that file.

@@ -135,6 +135,7 @@ import Testing
         let back = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
         #expect(back.body == "![](attachments/a.png) ![](attachments/a.png)")
         #expect(back.sealedCopies.count == 1)
+        #expect(back.written.map(\.lastPathComponent) == ["a.png"], "the plain file written, for a clean-up")
         let plain = try FileManager.default.contentsOfDirectory(
             at: Attachments.folder(in: notes), includingPropertiesForKeys: nil
         ).filter { $0.pathExtension == "png" }

@@ -354,13 +354,18 @@ public actor NoteStore {
     /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
     /// 2026-12-06). A version 3 block's `PictureSealing.plainLinksKey` lists the names of the files in `attachments`
     /// that `text` links plain, written again on every write and gone when there are none: the sweep cannot read the
-    /// links in the block, and keeps the files listed (review of Task 8). `marked` is `text` with that list.
+    /// links in the block, and keeps the files listed (review of Task 8). The body is read on its own as well, as the
+    /// editor reads it: a frontmatter line can open a code fence that would hide its links (re-review of Task 8).
+    /// `marked` is `text` with that list.
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
         var marked = text
         if lock.version == 3 {
-            let names = PictureSealing.plainLinkNames(in: text.text, notesFolder: notesFolder)
+            let names = Set(
+                [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
+            )
+            .sorted()
             marked[PictureSealing.plainLinksKey] = names.isEmpty ? nil : names.joined(separator: " ")
         }
         return (marked, try marked.sealed(with: lock, keepingPlain: ownKeys))

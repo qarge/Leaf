@@ -402,6 +402,21 @@ import os
         #expect(after.removed.map(\.lastPathComponent) == ["a.png"])
     }
 
+    /// A frontmatter value's continuation line can open a code fence that the whole file never closes, which turns
+    /// the body into code; the editor reads the body alone and shows the picture (re-review of Task 8).
+    @Test func aFenceOpenedInTheFrontmatterDoesNotHideTheBodysLinks() async throws {
+        let a = try picture("a")
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.text = NoteText(parsing: "---\nnotes: |\n  ```\n---\n# Photo\n![](attachments/a.png)")
+        note = try await store.save(note)
+        note = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
+        #expect(try marks(in: note) == ["plain-links: a.png"])
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+        #expect(removal.namedElsewhere == [a])
+        #expect(exists(a))
+    }
+
     /// Listed as Leaf writes links: a name with spaces and parentheses is one word, and the sweep finds it.
     @Test func aNameWithSpacesAndParenthesesIsKept() async throws {
         let shot = try picture("Shot (1) 2")

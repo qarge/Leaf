@@ -155,12 +155,15 @@ public enum Export {
             let context = CGContext(consumer: consumer, mediaBox: &paper, nil)
         else { throw ExportError.couldNotRender }
         // Each page ends where a line ends: the view moves a cut that would split one up to the line's top, as the
-        // print machinery does.
+        // print machinery does. A line taller than a page (a tall picture) has its top at or above the page's: the
+        // page is then cut through it, or the pages would never advance (final review, item 6).
         var top: CGFloat = 0
         repeat {
             var bottom = min(top + content.height, view.frame.height)
             if bottom < view.frame.height {
-                view.adjustPageHeightNew(&bottom, top: top, bottom: bottom, limit: top + content.height * 0.8)
+                var cut = bottom
+                view.adjustPageHeightNew(&cut, top: top, bottom: bottom, limit: top + content.height * 0.8)
+                if cut > top { bottom = cut }
             }
             let slice = CGRect(x: 0, y: top, width: content.width, height: bottom - top)
             context.beginPDFPage(nil)

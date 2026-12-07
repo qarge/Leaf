@@ -178,6 +178,27 @@ import Testing
         #expect(PDFDocument(data: data)?.string?.contains("Line 300 of the note") == true, "the text is drawn")
     }
 
+    /// A picture taller than a page is one line no page can hold: AppKit moves the cut back to the line's top, and the
+    /// pages never advanced (final review, item 6). It is cut through, as the print machinery does.
+    @Test func aLineTallerThanAPageEnds() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "LeafExportTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "attachments"), withIntermediateDirectories: true)
+        let tall = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 3000, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        try #require(tall?.representation(using: .png, properties: [:])).write(
+            to: folder.appending(path: "attachments/tall.png"))
+
+        let data = try Export.data(
+            .pdf, body: "Above\n\n![tall](attachments/tall.png)\n\nBelow", title: "t", baseURL: folder)
+
+        let document = try #require(PDFDocument(data: data))
+        #expect((2...10).contains(document.pageCount), "\(document.pageCount) pages")
+        #expect(document.string?.contains("Below") == true, "the text after the picture is drawn")
+    }
+
     /// No line is cut in half at a page break: the content area's first and last pixel rows hold no ink.
     @Test func aPDFBreaksPagesBetweenLines() throws {
         let body = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")

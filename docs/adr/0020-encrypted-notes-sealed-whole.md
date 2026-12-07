@@ -48,20 +48,28 @@ or program on the Mac. The owner decided (2026-12-06):
      for older encrypted notes, which the message names.
 - **`plain-links`.** A version 3 note on disk can still link a plain file: a seal that failed, a link typed later, a
   quit before the note locked. Every write of a version 3 block therefore recomputes Leaf's plain key `plain-links` from
-  the sealed text and the whole text: the names of the files in `attachments` its links name other than by a sealed
-  link, percent-encoded and separated by spaces. It is dropped when there are none. A merge leaves the key out and the
-  write rebuilds it. `stillNamed` trusts a version 3 note's links only through that list: it counts the note as naming
-  those files and nothing else. The key leaks the names of files that are themselves plain and readable.
+  the sealed text and the whole text: the names in `attachments` its links name other than by a sealed link,
+  percent-encoded and separated by spaces, whether a file by that name exists or not. It is empty (`plain-links:`) when
+  there are none, and every version 3 write carries it. A merge leaves the key out and the write rebuilds it.
+  `stillNamed` trusts a version 3 note's links only through that list: it counts the note as naming those files and
+  nothing else. A note without the key, or with `true` (both from builds before the empty key), is unknown, and the
+  first unlock writes it again (`finishSealing`). The key leaks the names of plain files, and any name typed into an
+  `attachments` link, also of a file that does not exist.
 - **The held-back list.** An original kept only because some file could not be read is written to a list in Leaf's
   support folder (`Held-back pictures.json`, beside the recovery folder), not in the notes folder. An entry is the
-  absolute path, the inode and the creation date. The list is written before anything is removed. A retry
+  absolute path, the inode and the creation date. Encrypt and `finishSealing` write the originals on it in their turn,
+  before the sealed save, so a quit before the removal still leaves a record; nothing is removed that is not on it. A
+  list that cannot be written holds every original back, and one that exists but cannot be read is never written over:
+  removals hold everything back until it can be read. A retry
   (`retryHeldBack`) runs when a note is upgraded, deleted forever or leaves the folder; it acts only on entries inside
   the current store's `attachments`, removes one only if the file is still the one remembered, and drops it only when
   the file is gone or has changed.
 - **Sweeps off the typing path.** The removal and the retry read `openTexts` (the sheet's text and every open
   window's), and the walk over the notes runs off the store actor. Unlock, switch and hide (`finishSealing`) and Change
-  Password's retry run the sweep in an unawaited task; Encrypt and Remove Encryption await it to build their message.
-  Editing comes back before the sweep in every path.
+  Password's retry run the sweep in an unawaited task; Encrypt awaits it to build its message, and Remove Encryption
+  awaits it without using its result. Editing comes back before the sweep in every path. The walk also reads the
+  recovery folder's entries (`<id>.json` and parked `-unrecovered-` ones), whose text the next launch writes back, by
+  the same rule as a file; an entry that cannot be decoded, or a folder that cannot be listed, keeps every original.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one
   if taken; the stored name is sanitized, since a crafted file's name is untrusted), rewrites the links, writes Leaf's
   keys and the inner lines as one plain block, and saves plain. A sealed copy no other note links is then deleted by
@@ -77,9 +85,12 @@ or program on the Mac. The owner decided (2026-12-06):
   managers that follow nspasteboard.org keep no history of it.
 - **Undo.** A step that rewrites a note's picture links starts the editor's undo history afresh, as loading a note
   does: an undo back to a removed plain link would show a missing picture. The PDF export renders pictures in memory.
+  ⌘Z in another note's window can still bring back a link to a removed original, since `openTexts` sees that window's
+  current text, not its undo history; this is accepted.
 
 ## Consequences
-- A note's title is still readable, and so are Leaf's own keys and the names of plain files in `plain-links`.
+- A note's title is still readable, and so are Leaf's own keys and the names in `plain-links`: plain files, and any
+  name typed into an `attachments` link even when no such file exists.
 - Copies made before a note was encrypted (Time Machine, iCloud's versions, Leaf's older backups, exports) keep
   everything. Pictures outside the notes folder's `attachments` are not Leaf's files and stay readable.
 - The sealed pictures of an encrypted note deleted forever stay in `attachments` as files no one can open: the sweep
@@ -88,6 +99,7 @@ or program on the Mac. The owner decided (2026-12-06):
   Text copied out of an unlocked note carries its pictures' keys, as the copied text itself is readable.
 - An older Leaf, or another Markdown app, shows a version 3 block as text and sealed pictures as missing pictures;
   only this Mac runs Leaf.
-- A version 3 note written by a build before the `plain-links` list is trusted as naming no plain file.
+- A version 3 note written by a build before the empty `plain-links` key keeps every original until one unlock writes
+  it again.
 - While an older encrypted note exists, a plain original it may link stays on disk (held back, listed) until that note
   is unlocked once, upgraded, or deleted forever.

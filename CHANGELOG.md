@@ -100,6 +100,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
+- A plain picture Encrypt is about to remove is recorded first, so a quit midway leaves it for the next try; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
+- Keys typed while Encrypt, Change Password or Remove Encryption waits for another step no longer get lost.
+- A copy from an encrypted note is marked as concealed from the moment it lands, so a clipboard manager never sees it unmarked.
+- A PDF export of a note with a picture taller than a page finishes instead of hanging.
+- Encrypt's message counts pictures left plain because they are too large or still being written under the right reason.
 - Every page of Welcome fits the sheet: one too tall leaves its picture out, then scrolls, and Skip and the buttons stay inside the sheet. Its shortcuts show the rules' marks and the button that puts the default back, as in Settings.
 - A shortcut given the keys of another global one (⌃⌥G for both New Note and All Notes) is flagged as already used.
 - A notes folder chosen through a link (a symlink) lists its notes and is backed up with them; a note there keeps its identity however it is reached, and a pin set from the gallery on the note in view stays.

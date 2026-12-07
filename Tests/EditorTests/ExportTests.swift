@@ -222,8 +222,13 @@ import Testing
     @Test func richTextCopiedConcealedCarriesTheMark() throws {
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
+        let before = pasteboard.changeCount
         try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, concealed: true)
-        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        #expect(pasteboard.changeCount == before + 1, "one declaration")
+        #expect(pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
+        #expect(pasteboard.string(forType: .string) == Self.note)
+        #expect(pasteboard.data(forType: .rtf) != nil && pasteboard.data(forType: .rtfd) != nil)
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
         try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard)
         #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == false)
     }

@@ -179,15 +179,20 @@ import Testing
         #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
     }
 
-    /// Clipboard managers skip a copy that carries `org.nspasteboard.ConcealedType`; an encrypted note's copy has it.
+    /// Clipboard managers skip a copy that carries `org.nspasteboard.ConcealedType`; an encrypted note's copy has it,
+    /// declared in the one declaration that clears the pasteboard and names the content's types, before them: a manager
+    /// that looks as soon as `changeCount` moves never sees the content without it (final review, item 5).
     @Test func aCopyFromAnEncryptedNoteIsConcealed() {
         editor.load("one two three")
         editor.textView.setSelectedRange(NSRange(location: 4, length: 3))
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         editor.holdsEncryptedNote = true
+        let before = pasteboard.changeCount
         #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
-        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        #expect(pasteboard.changeCount == before + 1, "one declaration")
+        #expect(pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
+        #expect(pasteboard.string(forType: .string) == "two")
         #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
 
         editor.holdsEncryptedNote = false
@@ -203,8 +208,11 @@ import Testing
         editor.copyCodeBlock(openingFenceAt: 0)
         #expect(editor.pasteboard.types?.contains(NSPasteboard.concealedType) == false)
         editor.holdsEncryptedNote = true
+        let before = editor.pasteboard.changeCount
         editor.copyCodeBlock(openingFenceAt: 0)
-        #expect(editor.pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        #expect(editor.pasteboard.changeCount == before + 1, "one declaration")
+        #expect(editor.pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
+        #expect(editor.pasteboard.string(forType: .string) == "ls")
         #expect(editor.pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
     }
 

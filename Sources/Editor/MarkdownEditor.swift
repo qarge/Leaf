@@ -1472,9 +1472,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Copies a code block and shows "Copied" on its button for a moment.
     func copyCodeBlock(openingFenceAt index: Int) {
-        pasteboard.clearContents()
+        pasteboard.markAsCopiedHere(declaring: [.string], concealed: holdsEncryptedNote)
         pasteboard.setString(codeBlockText(openingFenceAt: index), forType: .string)
-        pasteboard.markAsCopiedHere(concealed: holdsEncryptedNote)
         let fence = document.line(at: index).range.location
         copiedFence = fence
         invalidateDisplay(document.line(at: index).range)

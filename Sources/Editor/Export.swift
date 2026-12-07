@@ -127,11 +127,14 @@ public enum Export {
     ) throws {
         let text = try attributedText(body: body, title: title, baseURL: baseURL)
         let all = NSRange(location: 0, length: text.length)
-        pasteboard.clearContents()
+        let rich = [
+            (NSPasteboard.PasteboardType.rtfd, text.rtfd(from: all, documentAttributes: [:])),
+            (.rtf, text.rtf(from: all, documentAttributes: [:])),
+        ].compactMap { type, data in data.map { (type, $0) } }
+        // Every type in one declaration with Leaf's marks, which go first (final review, item 5).
+        pasteboard.markAsCopiedHere(declaring: [.string] + rich.map(\.0), concealed: concealed)
         pasteboard.setString(body, forType: .string)
-        if let rtfd = text.rtfd(from: all, documentAttributes: [:]) { pasteboard.setData(rtfd, forType: .rtfd) }
-        if let rtf = text.rtf(from: all, documentAttributes: [:]) { pasteboard.setData(rtf, forType: .rtf) }
-        pasteboard.markAsCopiedHere(concealed: concealed)
+        for (type, data) in rich { pasteboard.setData(data, forType: type) }
     }
 
     /// Laid out on paper in memory, one slice of the text view per page: a PDF print operation into memory makes one

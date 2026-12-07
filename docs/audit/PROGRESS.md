@@ -439,6 +439,11 @@
     - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
+- [ ] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`):
+  Tasks 1-7 done and reviewed. Task 8 (9d82405..be7df5a) is waiting for its second fix round: the `plain-links`
+  list must be read from the note's body too, since a frontmatter line that opens a code fence hides the body's
+  links (review of 9d82405..be7df5a). Then a scoped re-review, Tasks 9 and 10 and the final review. Stopped at the
+  usage limit on 2026-12-07; the installed Leaf is the 906b737 build.
 
 ## Audit of 2026-10-01
 

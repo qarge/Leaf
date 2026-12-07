@@ -99,7 +99,11 @@ final class SheetController: NSObject {
     private var maximizedFrame: NSRect?
     var onNotesFolderChange: ((URL) -> Void)?
     var store: NoteStore?
-    var note: Note?
+    /// Set with every note shown, and when Encrypt or Remove Encryption writes the one in view without showing it again:
+    /// the editor seals what is pasted into an encrypted note.
+    var note: Note? {
+        didSet { editor.holdsEncryptedNote = note?.isEncrypted == true }
+    }
     var watcher: FolderWatcher?
     var isShowingSaveError = false
     /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).

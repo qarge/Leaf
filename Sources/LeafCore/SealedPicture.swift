@@ -80,6 +80,17 @@ extension Attachments {
         return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }
 
+    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
+    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
+    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    public static func writeSealed(
+        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
+        now: Date = Date()
+    ) throws {
+        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
+        try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
+    }
+
     /// A relative path as a note writes it: percent-encoded, parentheses included (audit ED-14), so a `#` in a plain
     /// name becomes `%23`. A sealed link's `#key=` fragment is kept as it is.
     public static func linkPath(_ relativePath: String) -> String {

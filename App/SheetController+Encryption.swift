@@ -88,13 +88,24 @@ extension SheetController {
             display(unlocked)
         } catch {
             if isLockInView() { lockModel.showProblem(.wrongPassword) }  // the newer version is under another password
+            return
         }
+        // A version 2 note is written whole now. A version 1 note gets a note key for the password just typed for it;
+        // opened through the kept password, it stays as it is (whole-note encryption design, 2026-12-06).
+        var upgrade: NoteLock?
+        if key.version == 1 {
+            guard let typed else { return }
+            upgrade = await Self.newKey(password: typed, enclave: nil)
+        }
+        await finishSealing(upgradingTo: upgrade)
     }
 
     /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again or typed
     /// into meanwhile, it stays unlocked until the next time.
     func lockNoteAfterHiding() async {
-        guard let store, note?.lock != nil, !isSheetShown, await settleEdits(), self.store === store else { return }
+        guard let store, note?.lock != nil, !isSheetShown else { return }
+        await finishSealing()  // a picture link added since the unlock is sealed before the note locks
+        guard note?.lock != nil, !isSheetShown, await settleEdits(), self.store === store else { return }
         do {
             // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
             // of them lands on the lock with the unlocked one.
@@ -113,6 +124,70 @@ extension SheetController {
         } catch {
             Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }
+    }
+
+    /// Seals the pictures the unlocked note in view still links plain, and writes it whole (version 3) when its file is
+    /// older; then removes the plain originals no one else shows and looks again at those held back. It runs at the
+    /// unlock, before the note locks or another note takes the sheet, and after a version 1 note's password change.
+    /// `newLock`, a version 1 note's upgrade, is written in place of its key. Typing waits meanwhile, as in `encrypt`.
+    /// Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported as a save
+    /// is. Answers whether the note was written (whole-note encryption design, 2026-12-06).
+    @discardableResult
+    func finishSealing(upgradingTo newLock: NoteLock? = nil) async -> Bool {
+        guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
+        editor.textView.isEditable = false
+        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+        guard await settleEdits(), self.store === store else { return false }
+        let originals: [URL]?
+        do {
+            // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
+            originals = try await autosaver.inTurn { () -> [URL]? in
+                guard var current = note, current.id == start.id, current.lock == lock else { return nil }
+                let typed = editor.text
+                let isOlder = await Self.blockVersion(of: current.url) != 3
+                let links: SealedLinks
+                do {
+                    links = try await Self.sealLinks(in: typed, notesFolder: store.folder)
+                } catch {
+                    Log.encryption.error(
+                        "Could not seal the note's pictures: \(error.localizedDescription, privacy: .private)")
+                    return nil
+                }
+                // The common case, at every switch and hide: nothing plain and a version 3 file, so nothing is written.
+                guard newLock != nil || isOlder || links.body != typed,
+                    self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
+                else { return nil }
+                current.body = links.body
+                let written: Note
+                if let newLock {
+                    written = try await store.changeLock(current, to: newLock, hint: current.text[NoteCipher.hintKey])
+                } else {
+                    written = try await store.save(current)
+                }
+                guard note?.id == written.id else { return links.originals }
+                note = written
+                if links.body != typed {
+                    showAfresh(written, replacing: typed)
+                } else if written.body != current.body {
+                    await showMerged(written, sent: current)
+                }
+                return links.originals
+            }
+        } catch {
+            reportSaveError(error)
+            return false
+        }
+        guard let originals else { return false }
+        // Only once the sealed note is written: no other note, file or open editor may show an original removed.
+        if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: openTexts) }
+        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
+        return true
+    }
+
+    /// The version of the block in the note's file, read off the main thread; nil when it holds none or is unreadable.
+    @concurrent nonisolated private static func blockVersion(of file: URL) async -> UInt8? {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        return NoteCipher.version(of: NoteText(parsing: text).body)
     }
 
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
@@ -268,7 +343,7 @@ extension SheetController {
     }
 
     /// The text of the sheet's editor and of every sticky note's: a link typed or pasted there may not be saved yet.
-    private var openTexts: [String] { [editor.text] + stickies.map(\.editor.text) }
+    var openTexts: [String] { [editor.text] + stickies.map(\.editor.text) }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
     private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval) {
@@ -332,7 +407,13 @@ extension SheetController {
         guard let store, let start = note, let old = start.lock, old.hasPassword, !lockModel.isWorking else { return }
         lockModel.isWorking = true
         isChangingPassword = true
-        if await rewrite(start, from: old, to: password, hint: hint, in: store) { closeEncryptCard() }
+        if await rewrite(start, from: old, to: password, hint: hint, in: store) {
+            closeEncryptCard()
+            // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go.
+            if old.version == 1, !(await finishSealing()) {
+                await store.retryHeldBack(keepingThoseNamedIn: openTexts)
+            }
+        }
         isChangingPassword = false
         lockModel.isWorking = false
         if !isSheetShown { await lockNoteAfterHiding() }  // hidden meanwhile: it locks now

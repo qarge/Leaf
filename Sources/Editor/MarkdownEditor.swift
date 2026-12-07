@@ -48,6 +48,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var storeImage: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? = {
         _, _, _ in nil
     }
+    /// The note in the editor is encrypted, locked or not: a picture pasted into it is sealed (whole-note encryption
+    /// design, 2026-12-06). The app sets it with the note; a note's own window never shows an encrypted note.
+    public var holdsEncryptedNote = false
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
     public var emojiShortcodes = true {

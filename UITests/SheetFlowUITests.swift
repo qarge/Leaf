@@ -2147,8 +2147,60 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A version 2 note is written whole (version 3) once it is unlocked: its own frontmatter goes inside the seal
+    /// (whole-note encryption design, 2026-12-06).
+    @MainActor
+    func testAVersion2NoteIsSealedWholeWhenUnlocked() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let file = notes.appending(path: "Both.md")
+        try ("---\ntags: secret\n---\n" + Self.sealedForBothWays.joined(separator: "\n") + "\n").write(
+            to: file, atomically: true, encoding: .utf8)
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the lock asks for the password")
+        field.click()
+        field.typeText("pw1\r")
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
+        func block() -> String {  // the first line of the armored block: "Aw" is a version 3 header
+            let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+            return lines.firstIndex(of: "-----BEGIN LEAF ENCRYPTED NOTE-----").map { lines[$0 + 1] } ?? ""
+        }
+        XCTAssertTrue(waitUntil { block().hasPrefix("Aw") }, "written as version 3: \(block())")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(text.contains("tags: secret"), text)
+        XCTAssertEqual(editor.value as? String, "Both\nsecret words")
+        app.terminate()
+    }
+
+    /// A picture link typed into an unlocked encrypted note is sealed before the note locks, and its plain original
+    /// goes (whole-note encryption design, 2026-12-06).
+    @MainActor
+    func testAPictureLinkTypedLaterIsSealedBeforeTheNoteLocks() throws {
+        _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet"])
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        XCTAssertEqual(attachmentNames(), ["teal.png"], "no note showed it")
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\n![](attachments/teal.png)")
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            "one sealed copy and no original: \(attachmentNames())")
+        let file = try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8)
+        XCTAssertFalse(file.contains("teal"), "the note names no plain picture")
+        app.terminate()
+    }
+
     /// Writes `notes/attachments/teal.png`, a 64×48 PNG, and `notes/Photo.md`, which shows it, with `others` (name →
-    /// text) next to it; answers the picture's bytes.
+    /// text) next to it, or in its place; answers the picture's bytes.
     private func writePhotoNote(others: [String: String] = [:]) throws -> Data {
         let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(
@@ -2162,7 +2214,7 @@ final class SheetFlowUITests: XCTestCase {
             NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(
                 using: .png, properties: [:]))
         try png.write(to: notes.appending(path: "attachments/teal.png"))
-        for (name, text) in others.merging(["Photo": "Photo\n![](attachments/teal.png)"], uniquingKeysWith: { $1 }) {
+        for (name, text) in ["Photo": "Photo\n![](attachments/teal.png)"].merging(others, uniquingKeysWith: { $1 }) {
             try text.write(to: notes.appending(path: "\(name).md"), atomically: true, encoding: .utf8)
         }
         return png

@@ -68,6 +68,28 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: second.url.path))
     }
 
+    /// A picture pasted into an encrypted note: no plain byte reaches `attachments`, and Remove Encryption gives it back
+    /// under the name a plain paste would have had, a screenshot's included.
+    @Test func aPastedPictureIsWrittenSealedAndComesBackUnderItsName() throws {
+        let folder = try TemporaryFolder()
+        var body = ""
+        for preferred in ["photo", ""] {
+            let reserved = try Attachments.reserveSealed(in: folder.notes)
+            let key = SealedPicture.newKey()
+            try Attachments.writeSealed(
+                png, preferredName: preferred, fileExtension: "png", with: key, to: reserved.url)
+            #expect(try Data(contentsOf: reserved.url).range(of: png.prefix(16)) == nil)
+            body += "![](\(Attachments.linkPath(SealedPicture.link(to: reserved.relativePath, key: key))))\n"
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: Attachments.folder(in: folder.notes).path)
+        #expect(names.count == 2 && names.allSatisfy { $0.hasSuffix(".leafpic") }, "\(names)")
+        let unsealed = try PictureSealing.unsealLinks(in: body, notesFolder: folder.notes)
+        let back = unsealed.written.map(\.lastPathComponent)
+        #expect(back.count == 2 && back.contains("photo.png"), "\(back)")
+        #expect(back.contains { $0.hasPrefix("Image ") && $0.hasSuffix(".png") }, "\(back)")
+        for url in unsealed.written { #expect(try Data(contentsOf: url) == png) }
+    }
+
     @Test func linkPathEncodesAsTheEditorDid() {
         #expect(Attachments.linkPath("attachments/a (1).png") == "attachments/a%20%281%29.png")
         #expect(Attachments.linkPath("attachments/photo#1.png") == "attachments/photo%231.png")

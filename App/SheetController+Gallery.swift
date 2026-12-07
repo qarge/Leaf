@@ -379,6 +379,7 @@ extension SheetController {
             reportError(String(localized: "Leaf could not delete the note"), error)
         }
         await reloadGallery()
+        await store.retryHeldBack(keepingThoseNamedIn: openTexts)  // a note gone may have held a plain original back
     }
 
     func deleteStack(_ stack: TrashStack) async {
@@ -390,6 +391,7 @@ extension SheetController {
             reportError(String(localized: "Leaf could not delete the note"), error)
         }
         await reloadGallery()
+        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
     }
 
     func emptyTrash() async {
@@ -401,6 +403,7 @@ extension SheetController {
             reportError(String(localized: "Leaf could not empty the trash"), error)
         }
         await reloadGallery()
+        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
     }
 
     // MARK: Backups

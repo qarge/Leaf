@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import CryptoKit
 import Editor
 import LeafCore
 import MarkdownEngine
@@ -95,6 +96,9 @@ extension SheetController {
             RunLoop.main.add(timer, forMode: .common)  // also while a menu is open or an alert waits
             backupTimer = timer
         }
+        // Last, as it may read every note: plain originals held back for older encrypted notes, some of them upgraded
+        // or deleted since (whole-note encryption design, 2026-12-06).
+        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
@@ -244,6 +248,7 @@ extension SheetController {
     /// window can open it meanwhile.
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
+        if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
         guard await settleEdits(), self.store === store else { return false }
         let previous = note
         display(next, selection: selection)
@@ -547,26 +552,40 @@ extension SheetController {
 
     /// A picture's name in the notes folder's `attachments` is claimed at once and written into the note as a
     /// relative link, so the note and its pictures travel together; nil without a notes folder. Reading, converting
-    /// and writing the picture happen off the main thread, so a large one never stalls typing (audit CP-10).
+    /// and writing the picture happen off the main thread, so a large one never stalls typing (audit CP-10). In an
+    /// encrypted note it is sealed under a random name with a key of its own, which goes into the link: its plain
+    /// bytes never reach the disk (whole-note encryption design, 2026-12-06).
     private func claimPicture(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor
     ) throws -> String? {
         guard let store else { return nil }
-        let reserved = try Attachments.reserve(
-            preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+        let key = editor.holdsEncryptedNote ? SealedPicture.newKey() : nil
+        let reserved =
+            try key == nil
+            ? Attachments.reserve(preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+            : Attachments.reserveSealed(in: store.folder)
+        let link = key.map { SealedPicture.link(to: reserved.relativePath, key: $0) } ?? reserved.relativePath
         Task { [weak self] in  // the picture is written whatever becomes of the controller: the write is static
             do {
-                try await Self.write(picture, to: reserved.url)
-                editor.pictureSaved(at: reserved.relativePath)
+                try await Self.write(
+                    picture, to: reserved.url, sealedWith: key, preferredName: preferredName,
+                    fileExtension: fileExtension)
+                editor.pictureSaved(at: link)
             } catch {
-                try? FileManager.default.removeItem(at: reserved.url)  // Leaf's own empty claim
+                try? FileManager.default.removeItem(at: reserved.url)  // Leaf's own claim, never a plain fallback
                 self?.reportError(String(localized: "Leaf could not add the picture"), error)
             }
         }
-        return reserved.relativePath
+        return link
     }
 
-    @concurrent nonisolated private static func write(_ picture: PastedPicture, to url: URL) async throws {
-        try Attachments.write(try picture.data(), to: url)
+    @concurrent nonisolated private static func write(
+        _ picture: PastedPicture, to url: URL, sealedWith key: SymmetricKey?, preferredName: String,
+        fileExtension: String
+    ) async throws {
+        let bytes = try picture.data()
+        guard let key else { return try Attachments.write(bytes, to: url) }
+        try Attachments.writeSealed(
+            bytes, preferredName: preferredName, fileExtension: fileExtension, with: key, to: url)
     }
 }

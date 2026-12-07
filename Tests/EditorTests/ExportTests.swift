@@ -218,4 +218,13 @@ import Testing
         #expect(rich?.string.contains("Trip ideas") == true)
         #expect(rich?.string.contains("**") == false)
     }
+
+    @Test func richTextCopiedConcealedCarriesTheMark() throws {
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, concealed: true)
+        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard)
+        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == false)
+    }
 }

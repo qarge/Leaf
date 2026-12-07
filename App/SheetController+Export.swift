@@ -44,7 +44,7 @@ extension SheetController {
         do {
             try Export.copyAsRichText(
                 body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"),
-                baseURL: store?.folder)
+                baseURL: store?.folder, concealed: note?.isEncrypted == true)
         } catch {
             reportExportError(error)
         }

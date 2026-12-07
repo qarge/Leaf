@@ -179,6 +179,35 @@ import Testing
         #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
     }
 
+    /// Clipboard managers skip a copy that carries `org.nspasteboard.ConcealedType`; an encrypted note's copy has it.
+    @Test func aCopyFromAnEncryptedNoteIsConcealed() {
+        editor.load("one two three")
+        editor.textView.setSelectedRange(NSRange(location: 4, length: 3))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        editor.holdsEncryptedNote = true
+        #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
+        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+
+        editor.holdsEncryptedNote = false
+        #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
+        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == false)
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+    }
+
+    @Test func aCopiedCodeBlockFromAnEncryptedNoteIsConcealed() {
+        editor.load("```\nls\n```")
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.copyCodeBlock(openingFenceAt: 0)
+        #expect(editor.pasteboard.types?.contains(NSPasteboard.concealedType) == false)
+        editor.holdsEncryptedNote = true
+        editor.copyCodeBlock(openingFenceAt: 0)
+        #expect(editor.pasteboard.types?.contains(NSPasteboard.concealedType) == true)
+        #expect(editor.pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+    }
+
     @Test func copyLabelSitsAtTheRightEdge() {
         let frame = DecoratedLayoutFragment.copyLabelFrame(
             "Copy", line: CGRect(x: 0, y: 0, width: 100, height: 20), containerWidth: 500, fragmentMinX: 0)

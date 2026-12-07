@@ -73,7 +73,7 @@ public final class MarkdownTextView: NSTextView {
     /// ⌘C, ⌘X and a drag of text all write through here; the copy says it came from Leaf.
     public override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
         guard super.writeSelection(to: pboard, types: types) else { return false }
-        pboard.markAsCopiedHere()
+        pboard.markAsCopiedHere(concealed: editor?.holdsEncryptedNote == true)
         return true
     }
 
@@ -278,8 +278,16 @@ extension NSPasteboard {
     /// brings Leaf to the front: the copy went to the app it floats over.
     public static let sourceType = PasteboardType("org.nspasteboard.source")
 
-    /// Says that what was just written came from this app. Call it after writing, on the same pasteboard.
-    public func markAsCopiedHere() {
+    /// The nspasteboard.org mark for a secret: clipboard managers (Maccy among them) do not keep a copy that has it.
+    public static let concealedType = PasteboardType("org.nspasteboard.ConcealedType")
+
+    /// Says that what was just written came from this app, and with `concealed` that clipboard managers should not
+    /// keep it (a copy from an encrypted note). Call it after writing, on the same pasteboard.
+    public func markAsCopiedHere(concealed: Bool = false) {
+        if concealed {
+            addTypes([Self.concealedType], owner: nil)
+            setString("", forType: Self.concealedType)
+        }
         guard let id = Bundle.main.bundleIdentifier else { return }
         addTypes([Self.sourceType], owner: nil)
         setString(id, forType: Self.sourceType)

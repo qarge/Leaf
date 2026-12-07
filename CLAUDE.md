@@ -97,7 +97,7 @@ Where the work stands (stages, what is not yet checked by hand, encrypted notes,
 - Fonts: nothing is bundled; never add Google Fonts or font files without the owner ([ADR-0012](docs/adr/0012-fonts.md)).
 - Imports only add, into a new notebook, and only the checked notes come in. Never run the Apple Notes import on the owner's Mac without asking: it reads their Apple Notes.
 - A note is open in one place only, the sheet or its own window (`StickyNoteWindow`, restored from `stickyNotes`); sheet commands are disabled while a note's window is key. Encrypted notes never open in their own windows.
-- Every copy Leaf makes carries `org.nspasteboard.source` (`NSPasteboard.markAsCopiedHere`); a new copy path must call it.
+- Every copy Leaf makes carries `org.nspasteboard.source`, and `org.nspasteboard.ConcealedType` too when it comes from an encrypted note (`NSPasteboard.markAsCopiedHere(concealed:)`, fed by `MarkdownEditor.holdsEncryptedNote` or `note?.isEncrypted`); a new copy path must call it.
 - Settings close what floats over them when the sheet hides (`Notification.Name.sheetDidHide`); Show in Finder anywhere goes through `SheetController.showInFinder`, which hides the sheet when that setting is on. To ask whether the sheet is up, use `isSheetShown`, never `panel.isVisible`.
 - Settings are built offscreen after launch (`prepareSettings`) and are lazy, so they open at once.
 - No app icon yet (the owner's word).

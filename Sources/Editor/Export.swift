@@ -122,7 +122,8 @@ public enum Export {
     /// Copies the note to the pasteboard as rich text, pictures included (RTFD), with the Markdown as the plain-text
     /// fallback.
     public static func copyAsRichText(
-        body: String, title: String, baseURL: URL? = nil, to pasteboard: NSPasteboard = .general
+        body: String, title: String, baseURL: URL? = nil, to pasteboard: NSPasteboard = .general,
+        concealed: Bool = false
     ) throws {
         let text = try attributedText(body: body, title: title, baseURL: baseURL)
         let all = NSRange(location: 0, length: text.length)
@@ -130,7 +131,7 @@ public enum Export {
         pasteboard.setString(body, forType: .string)
         if let rtfd = text.rtfd(from: all, documentAttributes: [:]) { pasteboard.setData(rtfd, forType: .rtfd) }
         if let rtf = text.rtf(from: all, documentAttributes: [:]) { pasteboard.setData(rtf, forType: .rtf) }
-        pasteboard.markAsCopiedHere()
+        pasteboard.markAsCopiedHere(concealed: concealed)
     }
 
     /// Laid out on paper in memory, one slice of the text view per page: a PDF print operation into memory makes one

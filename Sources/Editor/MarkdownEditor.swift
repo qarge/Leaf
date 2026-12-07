@@ -1474,7 +1474,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     func copyCodeBlock(openingFenceAt index: Int) {
         pasteboard.clearContents()
         pasteboard.setString(codeBlockText(openingFenceAt: index), forType: .string)
-        pasteboard.markAsCopiedHere()
+        pasteboard.markAsCopiedHere(concealed: holdsEncryptedNote)
         let fence = document.line(at: index).range.location
         copiedFence = fence
         invalidateDisplay(document.line(at: index).range)

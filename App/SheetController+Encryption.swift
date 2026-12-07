@@ -127,12 +127,12 @@ extension SheetController {
     }
 
     /// Seals the pictures the unlocked note in view still links plain, and writes it whole (version 3) when its file is
-    /// older; then removes the plain originals no one else shows and looks again at those held back. It runs at the
-    /// unlock, before the note locks or another note takes the sheet, and after a version 1 note's password change.
-    /// `newLock`, a version 1 note's upgrade, is written in place of its key. Typing waits while the note is written, as
-    /// in `encrypt`, and nothing waits for the originals. Silent: a seal that fails leaves the note as it is, for the
-    /// next time; a write that fails is reported as a save is. Answers whether the note was written (whole-note
-    /// encryption design, 2026-12-06).
+    /// older or its `plain-links` is not what its text gives (an older build's note); then removes the plain originals
+    /// no one else shows and looks again at those held back. It runs at the unlock, before the note locks or another
+    /// note takes the sheet, and after a version 1 note's password change. `newLock`, a version 1 note's upgrade, is
+    /// written in place of its key. Typing waits while the note is written, as in `encrypt`, and nothing waits for the
+    /// originals. Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported
+    /// as a save is. Answers whether the note was written (whole-note encryption design, 2026-12-06).
     @discardableResult
     func finishSealing(upgradingTo newLock: NoteLock? = nil) async -> Bool {
         guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
@@ -154,9 +154,16 @@ extension SheetController {
                         "Could not seal the note's pictures: \(error.localizedDescription, privacy: .private)")
                     return nil
                 }
-                // The common case, at every switch and hide: nothing plain and a version 3 file, so nothing is written.
-                guard newLock != nil || isOlder || links.body != typed,
-                    self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
+                // The common case, at every switch and hide: nothing plain, a version 3 file and a current
+                // `plain-links`, so nothing is written. An older build's note (no list, or `true`) is written once,
+                // so the sweep can trust its list (final review, item 1).
+                var mustWrite = newLock != nil || isOlder || links.body != typed
+                if !mustWrite {
+                    var sealed = current
+                    sealed.body = links.body
+                    mustWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
+                }
+                guard mustWrite, self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
                 else { return nil }
                 current.body = links.body
                 let written: Note
@@ -188,6 +195,11 @@ extension SheetController {
             await store.retryHeldBack(keepingThoseNamedIn: texts)
         }
         return true
+    }
+
+    /// `Note.plainLinksAreCurrent` off the main thread: it reads the whole note for links.
+    @concurrent nonisolated private static func plainLinksAreCurrent(_ note: Note, notesFolder: URL) async -> Bool {
+        note.plainLinksAreCurrent(notesFolder: notesFolder)
     }
 
     /// The version of the block in the note's file, read off the main thread; nil when it holds none or is unreadable.

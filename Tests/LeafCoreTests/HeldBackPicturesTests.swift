@@ -50,7 +50,10 @@ import Testing
         return try JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))
     }
 
-    /// The list's entry for the file at `path` as it is now.
+    /// The list's entry for the file at `path` as it is now. Kept out of line: inlined into
+    /// `aListEntryOutsideAttachmentsIsNeverRemoved`, it crashed the optimizer's coroutine split in `-c release` builds
+    /// (Swift 6.4, `emitSetAndGetSwiftErrorValueAround`), which `PerformanceTests` need.
+    @inline(never)
     private func entry(_ path: String) throws -> HeldBackEntry {
         try #require(try HeldBackEntry.current(at: path))
     }

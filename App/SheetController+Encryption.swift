@@ -143,6 +143,9 @@ extension SheetController {
             guard await settleEdits(), self.store === store else { return false }
             // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
             originals = try await autosaver.inTurn { () -> [URL]? in
+                // An operation queued before this turn turned editing back on as its own turn ended: off again, before
+                // `typed` is read, so no key lands during the awaits below (final review, item 2).
+                editor.textView.isEditable = false
                 guard var current = note, current.id == start.id, current.lock == lock else { return nil }
                 let typed = editor.text
                 let isOlder = await Self.blockVersion(of: current.url) != 3
@@ -343,6 +346,7 @@ extension SheetController {
             // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
             // the key, and none of them is written over the sealed note with an older copy.
             return try await autosaver.inTurn { () -> (links: SealedLinks, isInView: Bool)? in
+                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
                 guard var current = note, current.id == start.id, !current.isEncrypted else { return nil }
                 let typed = editor.text
                 // The sealed copies are written and checked before any link names them; a copy that fails stops it
@@ -470,6 +474,7 @@ extension SheetController {
         do {
             // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
             return try await autosaver.inTurn {
+                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
                 guard var current = note, current.id == start.id, current.lock == old else { return false }
                 current.body = editor.text
                 let rewritten = try await store.changeLock(current, to: key, hint: hint)
@@ -510,6 +515,7 @@ extension SheetController {
             // In turn with the saves and the lock after hiding: the lock cannot come over the plain note while it is
             // written, and a pin asked for meanwhile does not seal it again with the old key.
             sealedCopies = try await autosaver.inTurn {
+                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
                 guard var current = note, current.id == start.id, current.lock != nil else { return [] }
                 let typed = editor.text
                 // The plain files are written before any link names them; one that fails stops it here, with the

@@ -399,12 +399,19 @@ import os
         #expect(try listed() == [entry(a.standardizedFileURL.path)], "listed before the sealed save")
         note.body = sealed.body
         _ = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
+        #expect(try listed() == [entry(a.standardizedFileURL.path)], "still listed after the sealed save")
         // Leaf quits here, before `removeOriginals`.
 
+        let list = self.list
+        let listedAtRemoval = OSAllocatedUnfairLock<Data?>(initialState: nil)
         let next = NoteStore(
             folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            beforeRemovingOriginal: { _ in listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) } })
         #expect(await next.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval(removed: [a]))
+        let atRemoval = try #require(listedAtRemoval.withLock { $0 })
+        #expect(
+            try JSONDecoder().decode([HeldBackEntry].self, from: atRemoval).map(\.path) == [a.standardizedFileURL.path])
         #expect(!exists(a))
         #expect(try listed() == nil)
     }

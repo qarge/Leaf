@@ -6,7 +6,7 @@ import CryptoKit
 import Foundation
 
 /// The key of an encrypted note and the header its block is written with. An unlocked note carries it, so every save
-/// seals the body again under the same header; it lives in memory only (ADR-0018, ADR-0019).
+/// seals the text again under the same header; it lives in memory only (ADR-0018, ADR-0019, ADR-0020).
 public struct NoteLock: Sendable, Equatable {
     let key: SymmetricKey
     /// Every byte of the block before the nonce: written as it is by `seal`, and authenticated with the body.
@@ -77,10 +77,12 @@ public enum NoteCipherError: Error, Equatable {
     case unusableEnclaveKey
 }
 
-/// Seals a note's body into one armored block and opens it again. Version 2 (ADR-0019): a random note key seals the
-/// body with AES-256-GCM, and the header carries that key sealed once per way of opening, for a password (PBKDF2-HMAC-
-/// SHA256) and for this Mac's Secure Enclave (an ECDH agreement through HKDF). Version 1 (ADR-0018), still opened: a key
-/// derived from the password seals the body. Either way the whole header is authenticated with the body.
+/// Seals a note's text into one armored block and opens it again. Version 3 (ADR-0020) is what is written now: version
+/// 2's layout, whose sealed text is the whole document, the person's own frontmatter lines and then the body. Version 2
+/// (ADR-0019): a random note key seals the body with AES-256-GCM, and the header carries that key sealed once per way of
+/// opening, for a password (PBKDF2-HMAC-SHA256) and for this Mac's Secure Enclave (an ECDH agreement through HKDF).
+/// Version 1 (ADR-0018), still opened: a key derived from the password seals the body. In every version the whole
+/// header is authenticated with the text.
 public enum NoteCipher {
     /// The PBKDF2 rounds of a new password opening.
     public static let defaultRounds: UInt32 = 600_000
@@ -161,7 +163,7 @@ public enum NoteCipher {
 
     // MARK: Locks
 
-    /// A lock for a note encrypted now: a new note key, sealed for `password` and for `enclave`, whichever are given
+    /// A lock for a note encrypted now, written as version 3: a new note key, sealed for `password` and for `enclave`, whichever are given
     /// (at least one). A password is derived slowly on purpose: call it off the main thread.
     public static func newLock(
         password: String?, enclaves: [EnclaveRecipient] = [], rounds: UInt32 = defaultRounds
@@ -230,7 +232,7 @@ public enum NoteCipher {
 
     // MARK: Sealing and opening
 
-    /// The body sealed with the lock's key under its header; each call draws a new nonce.
+    /// The text sealed with the lock's key under its header; each call draws a new nonce.
     public static func seal(_ text: String, with lock: NoteLock) throws -> String {
         let box = try AES.GCM.seal(Data(text.utf8), using: lock.key, authenticating: lock.header)
         guard let combined = box.combined else {

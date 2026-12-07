@@ -1,6 +1,6 @@
 # ADR-0018: Encrypted notes seal the body with a password that Touch ID releases
 
-**Status:** Accepted, 2026-10-17; the one notes password and its Touch ID are replaced by
+**Status:** Accepted, 2026-10-17; "What is sealed" is changed by [ADR-0020](0020-encrypted-notes-sealed-whole.md) (2026-12-06); the one notes password and its Touch ID are replaced by
 [ADR-0019](0019-encrypted-notes-touch-id-and-own-passwords.md) (2026-12-04), which keeps the store rules and opens
 the version 1 blocks this one writes. The owner asked for the roadmap's encrypted notes without questions; every
 choice below was Claude's call, made for them to review.
@@ -14,7 +14,7 @@ entitlement), the only keychain whose items Touch ID can guard. A CryptoKit Secu
 `.userPresence` is created and used without an entitlement, and using it asks for Touch ID or the Mac's password.
 
 ## Decision
-- **What is sealed:** the note's body. The frontmatter (Leaf's keys and the user's own, so storage invariant 4 holds)
+- **What is sealed:** the note's body. (Changed by [ADR-0020](0020-encrypted-notes-sealed-whole.md): the person's own frontmatter and the pictures are sealed too; the title stays readable.) The frontmatter (Leaf's keys and the user's own, so storage invariant 4 holds)
   and the file name, which is the title, stay readable, as in Apple Notes. Pictures in `attachments` stay plain files.
 - **Format:** the body becomes one armored block,
   ```

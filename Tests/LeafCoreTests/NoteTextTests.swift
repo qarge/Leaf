@@ -130,4 +130,21 @@ import Testing
         #expect(text.text == "---\nid: 1\n---\ntyped")
         #expect(NoteText(parsing: text.text).body == "typed")
     }
+
+    /// A version 3 note with no plain links carries `plain-links:` with nothing after it (final review, item 1): it is
+    /// frontmatter, it reads as empty, it round-trips, and it is written with no space after the colon.
+    @Test func anEmptyValueIsFrontmatterAndRoundTrips() {
+        let file = "---\nid: 1\nplain-links:\n---\nbody"
+        let text = NoteText(parsing: file)
+        #expect(text.frontmatter == "---\nid: 1\nplain-links:\n---\n")
+        #expect(text["plain-links"] == "")
+        #expect(text.text == file)
+
+        var set = NoteText(parsing: "---\nid: 1\n---\nbody")
+        set["plain-links"] = ""
+        #expect(set.text == file)
+        var fresh = NoteText(body: "body")
+        fresh["plain-links"] = ""
+        #expect(fresh.text == "---\nplain-links:\n---\nbody")
+    }
 }

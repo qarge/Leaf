@@ -435,11 +435,12 @@ import os
         #expect(try marks(in: note) == ["plain-links: \(name)"])
     }
 
-    @Test func aSealedLinkOrALinkToTheWebDoesNotMarkTheNote() async throws {
+    /// The key stays, empty: a version 3 note without it is one an older build wrote (final review, item 1).
+    @Test func aSealedLinkOrALinkToTheWebIsNotListed() async throws {
         let x = try Attachments.reserveSealed(in: folder.notes)
         let sealed = SealedPicture.link(to: x.relativePath, key: SealedPicture.newKey())
         let note = try await sealedNote("# Photo\n![](\(sealed))\n![](https://example.com/a.png)")
-        #expect(try marks(in: note).isEmpty)
+        #expect(try marks(in: note) == ["plain-links:"])
     }
 
     /// The list is written again on every write, never added to: one line, naming what the text links now.
@@ -461,7 +462,7 @@ import os
         #expect(again.body == "# Photo\n![](attachments/a.png)\n![](attachments/b.png)")
 
         again.body = "# Photo"
-        #expect(try marks(in: try await store.save(again)).isEmpty)
+        #expect(try marks(in: try await store.save(again)) == ["plain-links:"])
     }
 
     /// A version 2 note unlocked is sealed whole when it locks again, with no write between (a seal that failed): a pin
@@ -471,7 +472,7 @@ import os
         note.body += "\n![](attachments/a.png)"
         #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == "a.png")
         note.body = "# Photo"
-        #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == nil)
+        #expect(try note.locked(notesFolder: folder.notes).text[PictureSealing.plainLinksKey] == "")
     }
 
     /// Ours took a link away, theirs added another: the list names what the merge links, not what the side that last
@@ -491,6 +492,64 @@ import os
 
         #expect(merged.body == "# Photo\nmiddle\nend\n![](attachments/b.png)")
         #expect(try marks(in: merged) == ["plain-links: b.png"])
+    }
+
+    // MARK: Version 3 notes an older build wrote (final review, item 1)
+
+    /// A version 3 file as builds before the `plain-links` list wrote it (no key), or with the `true` an early one
+    /// wrote: its block links `attachments/a.png` plain.
+    @discardableResult
+    private func olderVersion3Note(listing stored: String?, at path: String) throws -> (url: URL, lock: NoteLock) {
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        let frontmatter = stored.map { "---\nplain-links:\($0.isEmpty ? "" : " \($0)")\n---\n" } ?? ""
+        let url = try write(frontmatter + NoteCipher.seal("![](attachments/a.png)", with: lock), to: path)
+        return (url, lock)
+    }
+
+    @Test(arguments: [nil, "true"]) func anOlderVersion3NoteKeepsEveryOriginal(stored: String?) async throws {
+        let a = try picture("a")
+        let older = try olderVersion3Note(listing: stored, at: "Old.md").url
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(exists(a), "its links cannot be known: the original stays")
+        #expect(removal.removed.isEmpty && removal.heldBack == [a])
+        #expect(
+            removal.olderNotes.map { $0.resolvingSymlinksInPath() } == [older.resolvingSymlinksInPath()],
+            "named, as unlocking it once lets Leaf finish")
+    }
+
+    /// The key is always there on a version 3 note, empty when it lists nothing: a pin of the locked note and an
+    /// unlock carry it as it is.
+    @Test func aCurrentNoteKeepsTheEmptyKeyAcrossSaveLockPinAndUnlock() async throws {
+        let note = try await sealedNote("# Photo")
+        #expect(try marks(in: note) == ["plain-links:"])
+        #expect(note.text[PictureSealing.plainLinksKey] == "")
+        let key = try #require(note.lock)
+
+        let locked = try await store.lock(note)
+        #expect(locked.text[PictureSealing.plainLinksKey] == "")
+        let pinned = try await store.setPinned(true, for: locked)
+        #expect(try marks(in: pinned) == ["plain-links:"])
+
+        let unlocked = try await store.unlock(try await store.open(note.url), with: key)
+        #expect(unlocked.text[PictureSealing.plainLinksKey] == "")
+        #expect(unlocked.plainLinksAreCurrent(notesFolder: folder.notes))
+        #expect(try marks(in: try await store.save(unlocked)) == ["plain-links:"])
+    }
+
+    /// `finishSealing` writes a note at unlock when its stored list is not what its text gives: one unlock migrates an
+    /// older note, and a current one is left alone.
+    @Test(arguments: [nil, "true", ""]) func anOlderNoteIsWrittenAgainAtUnlock(stored: String?) async throws {
+        let older = try olderVersion3Note(listing: stored, at: "Old.md")
+        let a = try picture("a")
+        let unlocked = try await store.unlock(try await store.open(older.url), with: older.lock)
+
+        #expect(unlocked.plainLinksAreCurrent(notesFolder: folder.notes) == false)
+        let saved = try await store.save(unlocked)
+        #expect(saved.plainLinksAreCurrent(notesFolder: folder.notes))
+        #expect(try marks(in: saved) == ["plain-links: a.png"])
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: []).namedElsewhere == [a])
     }
 
     @Test func removingTheEncryptionDropsTheList() async throws {

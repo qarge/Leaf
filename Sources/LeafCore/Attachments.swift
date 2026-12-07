@@ -178,21 +178,33 @@ extension Attachments {
                 }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
-                // An encrypted note's links cannot be read: it may name any picture (ADR-0018). A version 3 note
-                // links a plain file only where its plain `plain-links` lists it (review of Task 8), so it matters
-                // only when a sealed one is asked about and only to a caller that trusts that (whole-note encryption
-                // design, 2026-12-06).
-                let body = NoteText(parsing: text).body
-                if NoteCipher.isSealed(body) {
-                    guard trustingVersion3, NoteCipher.version(of: body) == 3,
-                        !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
-                    else { return nil }
-                    // Its plain frontmatter is still read below: the sealed block is base64 and names nothing.
-                }
+                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
             if unreadable { return nil }
         }
         return Set(pictures).subtracting(unnamed)
+    }
+
+    /// Whether the links of a note's file `text` can be read. An encrypted note's cannot: it may name any picture
+    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it (review of Task 8),
+    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (whole-note
+    /// encryption design, 2026-12-06), and only with the list as this build writes it. Its plain frontmatter is still
+    /// read for names: the sealed block is base64 and names nothing.
+    static func canRead(_ text: String, asking pictures: [URL], trustingVersion3: Bool) -> Bool {
+        let note = NoteText(parsing: text)
+        guard NoteCipher.isSealed(note.body) else { return true }
+        return trustingVersion3 && listsItsPlainLinks(note)
+            && !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
+    }
+
+    /// Whether a sealed note's plain `plain-links` can be trusted: a version 3 note that carries the key, empty when it
+    /// links no plain file. A build before the list wrote none, and an early one wrote `true`: that note may link any
+    /// plain file until an unlock writes it again (final review, item 1).
+    static func listsItsPlainLinks(_ note: NoteText) -> Bool {
+        guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
+            return false
+        }
+        return list != "true"
     }
 }

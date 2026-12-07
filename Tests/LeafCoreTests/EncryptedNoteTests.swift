@@ -336,7 +336,7 @@ import Testing
         let created = try #require(note.text["created"])
         #expect(
             NoteText(parsing: file).frontmatter
-                == "---\nid: \(note.id.uuidString)\ncreated: \(created)\npassword-hint: usual\n---\n")
+                == "---\nid: \(note.id.uuidString)\ncreated: \(created)\npassword-hint: usual\nplain-links:\n---\n")
         #expect(!file.contains("tags:"))
         #expect(folder.journalFiles().isEmpty)
     }

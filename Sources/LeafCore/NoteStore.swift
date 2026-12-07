@@ -35,6 +35,13 @@ public struct Note: Sendable, Equatable, Identifiable {
         locked.lock = nil
         return locked
     }
+
+    /// Whether the note's stored `plain-links` is what its next version 3 write gives it. Not so for a note an older
+    /// build wrote (no key, or `true`), which the sweep does not trust: `finishSealing` writes it again at unlock (final
+    /// review, item 1).
+    public func plainLinksAreCurrent(notesFolder: URL) -> Bool {
+        text[PictureSealing.plainLinksKey] == NoteStore.plainLinks(of: text, notesFolder: notesFolder)
+    }
 }
 
 public enum NoteStoreError: Error, Equatable {
@@ -353,22 +360,24 @@ public actor NoteStore {
 
     /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
     /// 2026-12-06). A version 3 block's `PictureSealing.plainLinksKey` lists the names of the files in `attachments`
-    /// that `text` links plain, written again on every write and gone when there are none: the sweep cannot read the
-    /// links in the block, and keeps the files listed (review of Task 8). The body is read on its own as well, as the
-    /// editor reads it: a frontmatter line can open a code fence that would hide its links (re-review of Task 8).
-    /// `marked` is `text` with that list.
+    /// that `text` links plain, written again on every write and empty (`plain-links:`) when there are none: the sweep
+    /// cannot read the links in the block, and keeps the files listed (review of Task 8). A version 3 note without the
+    /// key, or with an older build's `true`, is not trusted (final review, item 1). The body is read on its own as the
+    /// well, as the editor reads it: a frontmatter line can open a code fence that would hide its links (re-review of
+    /// Task 8). `marked` is `text` with that list.
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
         var marked = text
-        if lock.version == 3 {
-            let names = Set(
-                [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
-            )
-            .sorted()
-            marked[PictureSealing.plainLinksKey] = names.isEmpty ? nil : names.joined(separator: " ")
-        }
+        if lock.version == 3 { marked[PictureSealing.plainLinksKey] = plainLinks(of: text, notesFolder: notesFolder) }
         return (marked, try marked.sealed(with: lock, keepingPlain: ownKeys))
+    }
+
+    /// The `plain-links` value a version 3 write gives `text`: the names `PictureSealing.plainLinkNames` finds in the
+    /// body and in the whole text, sorted and separated by spaces.
+    static func plainLinks(of text: NoteText, notesFolder: URL) -> String {
+        Set([text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) })
+            .sorted().joined(separator: " ")
     }
 
     /// Ours and the version on disk merged over the base, or nil, and the disk's version is kept as a conflict copy
@@ -770,13 +779,16 @@ public actor NoteStore {
         return type == .typeRegular && Backups.isInside(url, attachments) && !Self.isSameFolder(url, attachments)
     }
 
-    /// The sealed notes of version 1 or 2 in the notes folder, its notebooks, the trash and its stacks, and the archive.
+    /// The sealed notes an older build wrote, in the notes folder, its notebooks, the trash and its stacks, and the
+    /// archive: of version 1 or 2, or of version 3 without a `plain-links` list this build trusts. One unlock each lets
+    /// Leaf finish.
     private nonisolated func olderEncryptedNotes() -> [URL] {
         let places = [folder, trashFolder, archiveFolder] + notebooks() + trashStacks().map(\.url)
         return places.flatMap { Self.noteFiles(in: $0) }.filter { note in
             guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
-            let version = NoteCipher.version(of: NoteText(parsing: String(decoding: data, as: UTF8.self)).body)
-            return version == 1 || version == 2
+            let text = NoteText(parsing: String(decoding: data, as: UTF8.self))
+            let version = NoteCipher.version(of: text.body)
+            return version == 1 || version == 2 || (version == 3 && !Attachments.listsItsPlainLinks(text))
         }
     }
 

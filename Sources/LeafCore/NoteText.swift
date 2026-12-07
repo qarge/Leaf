@@ -56,9 +56,11 @@ public struct NoteText: Sendable, Equatable {
         set {
             precondition(
                 newValue.map { !$0.contains(where: \.isNewline) } ?? true, "frontmatter values are single-line")
+            // An empty value is written `key:`, with no space left at the line's end.
+            func line(_ value: String) -> String { value.isEmpty ? "\(key):" : "\(key): \(value)" }
             if frontmatter.isEmpty {
                 guard let newValue else { return }
-                frontmatter = "---\n\(key): \(newValue)\n---\n"
+                frontmatter = "---\n\(line(newValue))\n---\n"
                 return
             }
             var lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(
@@ -68,9 +70,9 @@ public struct NoteText: Sendable, Equatable {
             let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key == key }
             let cr = lines[0].hasSuffix("\r") ? "\r" : ""
             switch (existing, newValue) {
-            case (let index?, let value?): lines[index] = "\(key): \(value)\(cr)"
+            case (let index?, let value?): lines[index] = line(value) + cr
             case (let index?, nil): lines.remove(at: index)
-            case (nil, let value?): lines.insert("\(key): \(value)\(cr)", at: closing)
+            case (nil, let value?): lines.insert(line(value) + cr, at: closing)
             case (nil, nil): return
             }
             frontmatter = lines.joined(separator: "\n")

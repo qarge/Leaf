@@ -166,6 +166,7 @@ extension SheetController {
                 guard mustWrite, self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
                 else { return nil }
                 current.body = links.body
+                await holdBack(links.originals, in: store)
                 let written: Note
                 if let newLock {
                     written = try await store.changeLock(current, to: newLock, hint: current.text[NoteCipher.hintKey])
@@ -195,6 +196,18 @@ extension SheetController {
             await store.retryHeldBack(keepingThoseNamedIn: texts)
         }
         return true
+    }
+
+    /// Puts the plain originals on the held-back list before the sealed save, so a quit before their removal still
+    /// leaves a record (final review, item 3). A list that cannot take them is logged once here: `removeOriginals` then
+    /// removes none of them, and the message says they could not be checked.
+    private func holdBack(_ originals: [URL], in store: NoteStore) async {
+        do {
+            try await store.holdBack(originals)
+        } catch {
+            Log.storage.error(
+                "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     /// `Note.plainLinksAreCurrent` off the main thread: it reads the whole note for links.
@@ -336,6 +349,7 @@ extension SheetController {
                 // here, with the note still plain.
                 let links = try await Self.sealLinks(in: typed, notesFolder: store.folder)
                 current.body = links.body
+                await holdBack(links.originals, in: store)
                 let encrypted = try await store.encrypt(current, with: key, hint: hint)
                 guard note?.id == encrypted.id else { return (links, false) }
                 note = encrypted

@@ -572,15 +572,15 @@ public actor NoteStore {
     }
 
     /// The pictures in `attachments` that deleted notes linked to go to the macOS Trash once no file in the notes
-    /// folder (notebooks, archive and trash included) or the archive names them (ADR-0015). A picture another note
-    /// still links to stays, and so does every picture when that cannot be known for sure.
+    /// folder (notebooks, archive and trash included), the archive or the recovery journal names them (ADR-0015). A
+    /// picture another note still links to stays, and so does every picture when that cannot be known for sure.
     private func discardPictures(linkedFrom texts: [String]) {
         let pictures = Attachments.files(namedIn: texts, notesFolder: folder)
         guard !pictures.isEmpty else { return }
         let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
         guard
             let named = Attachments.stillNamed(
-                pictures, inFilesUnder: places, skipping: Attachments.folder(in: folder))
+                pictures, inFilesUnder: places, journal: recoveryFolder, skipping: Attachments.folder(in: folder))
         else { return }
         for picture in pictures where !named.contains(picture) { try? discardPicture(picture) }
     }
@@ -759,15 +759,17 @@ public actor NoteStore {
         return removal
     }
 
-    /// `Attachments.stillNamed` over the notes folder and the archive, and the older encrypted notes when it cannot
-    /// tell: off the store's queue, since it reads every file, so a save never waits for it (review of Task 8).
+    /// `Attachments.stillNamed` over the notes folder, the archive and the recovery journal, and the older encrypted
+    /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it
+    /// (review of Task 8).
     @concurrent
     private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
         lookingForLinks()
         let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
         guard
             let named = Attachments.stillNamed(
-                pictures, inFilesUnder: places, skipping: Attachments.folder(in: folder), trustingVersion3: true)
+                pictures, inFilesUnder: places, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
+                trustingVersion3: true)
         else { return (nil, olderEncryptedNotes()) }
         return (named, [])
     }

@@ -141,10 +141,12 @@ extension Attachments {
 
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
-    /// keeps a picture. `nil` when that cannot be known for sure — a file or a folder could not be read, or iCloud has
-    /// not downloaded a file yet — and then every picture stays.
+    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final
+    /// review, item 4). `nil` when that cannot be known for sure — a file, an entry or a folder could not be read, or
+    /// iCloud has not downloaded a file yet — and then every picture stays.
     static func stillNamed(
-        _ pictures: [URL], inFilesUnder places: [URL], skipping: URL, trustingVersion3: Bool = false
+        _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
+        trustingVersion3: Bool = false
     ) -> Set<URL>? {
         var unnamed = Set(pictures)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
@@ -183,7 +185,42 @@ extension Attachments {
             }
             if unreadable { return nil }
         }
+        if let journal {
+            guard let texts = entryTexts(in: journal) else { return nil }
+            for text in texts {
+                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
+            }
+        }
         return Set(pictures).subtracting(unnamed)
+    }
+
+    /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no
+    /// journal yet; nil when it cannot be listed or an entry cannot be read or decoded. An entry gone since the listing
+    /// is one whose save finished, as recovery reads it.
+    private static func entryTexts(in journal: URL) -> [String]? {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            return nil
+        }
+        var texts: [String] = []
+        for file in files where file.pathExtension == "json" {
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch {
+                return nil
+            }
+            guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { return nil }
+            texts.append(entry.text)
+        }
+        return texts
     }
 
     /// Whether the links of a note's file `text` can be read. An encrypted note's cannot: it may name any picture

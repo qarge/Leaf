@@ -552,6 +552,72 @@ import os
         #expect(await store.removeOriginals([a], keepingThoseNamedIn: []).namedElsewhere == [a])
     }
 
+    // MARK: The recovery journal is read too (final review, item 4)
+
+    /// A journal entry holding `text` (or bytes that are no entry), under a note's own name or a parked one.
+    private func journal(_ text: String?, parked: Bool = false) throws {
+        try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
+        let id = UUID()
+        let entry = NoteStore.RecoveryEntry(id: id, url: folder.notes.appending(path: "Gone.md"), text: text ?? "")
+        let data = try text.map { _ in try JSONEncoder().encode(entry) } ?? Data("not an entry".utf8)
+        let name = parked ? "\(id.uuidString)-unrecovered-\(UUID().uuidString)" : id.uuidString
+        try data.write(to: folder.recovery.appending(path: "\(name).json"))
+    }
+
+    /// Its text comes back at the next launch, with the link in it.
+    @Test func aParkedJournalEntryKeepsThePicturesItLinks() async throws {
+        let a = try picture("a")
+        try journal("# Gone\n![](attachments/a.png)", parked: true)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    @Test(arguments: ["no entry", "version 2", "version 3 without the list"])
+    func aJournalEntryWhoseLinksCannotBeReadKeepsEveryOriginal(kind: String) async throws {
+        let a = try picture("a")
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        switch kind {
+        case "no entry": try journal(nil)
+        case "version 2":
+            let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+            try journal(try NoteCipher.seal("![](attachments/a.png)", with: version2))
+        default: try journal(try NoteCipher.seal("![](attachments/a.png)", with: lock))
+        }
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal.heldBack == [a])
+        #expect(exists(a))
+    }
+
+    @Test func aVersion3JournalEntryIsTrustedThroughItsList() async throws {
+        let a = try picture("a")
+        let b = try picture("b")
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        try journal("---\nplain-links: a.png\n---\n" + NoteCipher.seal("![](attachments/a.png)", with: lock))
+        try journal("---\nplain-links:\n---\n" + NoteCipher.seal("![](attachments/b.png)", with: lock))
+
+        let removal = await store.removeOriginals([a, b], keepingThoseNamedIn: [])
+
+        #expect(removal.namedElsewhere == [a])
+        #expect(removal.removed == [b], "a sealed entry with an empty list links no plain file")
+    }
+
+    @Test func aJournalThatCannotBeListedKeepsEveryOriginal() async throws {
+        let a = try picture("a")
+        try journal("# Gone")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.recovery.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.recovery.path) }
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal.heldBack == [a])
+        #expect(exists(a))
+    }
+
     @Test func removingTheEncryptionDropsTheList() async throws {
         let note = try await sealedNote("# Photo\n![](attachments/a.png)")
         let plain = try await store.removeEncryption(note)

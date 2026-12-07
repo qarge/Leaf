@@ -334,6 +334,92 @@ import os
         #expect(try listed() == nil, "and off the list once removed")
     }
 
+    // MARK: An original is removed only once it is on the list (final review, item 3)
+
+    /// A store whose list lies in `folder`, a folder of its own.
+    private func store(listIn folder: URL) throws -> (store: NoteStore, list: URL) {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let list = folder.appending(path: "Held back.json")
+        let store = NoteStore(
+            folder: self.folder.notes, recoveryFolder: self.folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        return (store, list)
+    }
+
+    @Test func aListThatCannotBeWrittenRemovesNothing() async throws {
+        let a = try picture("a")
+        let readOnly = folder.url.appending(path: "Read only")
+        let (store, list) = try store(listIn: readOnly)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a), "not on the list, so not removed")
+        #expect(!exists(list))
+    }
+
+    @Test func aDamagedListIsLeftAsItIsAndNothingIsRemoved() async throws {
+        let a = try picture("a")
+        let damaged = Data("[{\"path\": \"half a list".utf8)
+        try damaged.write(to: list)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+        #expect(try Data(contentsOf: list) == damaged, "never written over")
+        await #expect(throws: (any Error).self) { try await store.holdBack([a]) }
+        #expect(try Data(contentsOf: list) == damaged)
+    }
+
+    @Test func holdingBackFailsWhenTheListCannotBeWritten() async throws {
+        let a = try picture("a")
+        let readOnly = folder.url.appending(path: "Read only")
+        let (store, list) = try store(listIn: readOnly)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
+
+        await #expect(throws: (any Error).self) { try await store.holdBack([a]) }
+        #expect(!exists(list))
+    }
+
+    /// Encrypt and `finishSealing` list the originals in their turn, before the sealed save: a quit after the save and
+    /// before the removal leaves them on the list, and the next retry finishes.
+    @Test func originalsListedBeforeTheSealedSaveOutliveAQuit() async throws {
+        let a = try picture("a")
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Photo\n![](attachments/a.png)"
+        note = try await store.save(note)
+        let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
+        #expect(sealed.originals == [a])
+
+        try await store.holdBack(sealed.originals)
+        #expect(try listed() == [entry(a.standardizedFileURL.path)], "listed before the sealed save")
+        note.body = sealed.body
+        _ = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
+        // Leaf quits here, before `removeOriginals`.
+
+        let next = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval(removed: [a]))
+        #expect(!exists(a))
+        #expect(try listed() == nil)
+    }
+
+    /// The sealed save failed: the plain note on disk still names the original, so the retry keeps it and lets it go.
+    @Test func anOriginalListedForASaveThatFailedStaysWhileItsNoteNamesIt() async throws {
+        let a = try picture("a")
+        try write("# Photo\n![](attachments/a.png)", to: "Photo.md")
+        try await store.holdBack([a])
+
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+        #expect(try listed() == nil)
+    }
+
     /// The walk reads every note and file: a save goes on meanwhile.
     @Test func aSaveIsNotHeldUpByTheWalk() async throws {
         let a = try picture("a")

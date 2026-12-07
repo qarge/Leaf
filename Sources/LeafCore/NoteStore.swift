@@ -621,23 +621,30 @@ public actor NoteStore {
     ) async -> PictureRemoval {
         // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
         // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
-        // only those still held back (review of Task 8). One that cannot be looked at now only stays in place.
-        let entries = originals.filter(isOriginal).compactMap {
-            try? HeldBackEntry.current(at: $0.standardizedFileURL.path)
-        }
-        if remembering {
-            let listed = heldBackEntries()
-            let added = entries.filter { !listed.contains($0) }
-            if !added.isEmpty { writeHeldBack(listed + added) }
-        }
-        let removal = await sweep(originals, keepingThoseNamedIn: texts, heldAs: entries)
-        if remembering {
+        // only those still held back (review of Task 8). One that cannot be looked at now only stays in place, and so
+        // does every one when the list cannot take them: none is removed with no record (final review, item 3).
+        let entries = entries(of: originals)
+        let listed = remembering && (try? list(entries)) != nil
+        let removal = await sweep(
+            originals, keepingThoseNamedIn: texts, heldAs: remembering && !listed ? [] : entries)
+        if listed {
             let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
-            let settled = Set(entries.filter { !stillHeld.contains($0.path) })
-            // Read again: another sweep may have changed the list while this one read the folder.
-            if !settled.isEmpty { writeHeldBack(heldBackEntries().filter { !settled.contains($0) }) }
+            settle(Set(entries.filter { !stillHeld.contains($0.path) }))
         }
         return removal
+    }
+
+    /// Puts `originals` on the held-back list before the sealed save that makes them removable, so a quit before
+    /// `removeOriginals` still leaves a record the next retry finishes. Safe when that save fails: the retry keeps a
+    /// file a note on disk still names. Throws when the list cannot be written, or exists and cannot be read; it is
+    /// then never written over, and `removeOriginals` removes none of them (final review, item 3).
+    public func holdBack(_ originals: [URL]) throws {
+        try list(entries(of: originals))
+    }
+
+    /// Each regular file of `originals` in `attachments` as it is now; one that cannot be looked at is left out.
+    private func entries(of originals: [URL]) -> [HeldBackEntry] {
+        originals.filter(isOriginal).compactMap { try? HeldBackEntry.current(at: $0.standardizedFileURL.path) }
     }
 
     /// Runs the same check on this notes folder's originals on the list, each still the file that was held back, and
@@ -645,7 +652,7 @@ public actor NoteStore {
     /// encryption design, 2026-12-06).
     @discardableResult
     public func retryHeldBack(keepingThoseNamedIn texts: [String]) async -> PictureRemoval {
-        let listed = heldBackEntries()
+        guard let listed = try? heldBackEntries() else { return PictureRemoval() }  // waits until it can be read
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
         var same: [HeldBackEntry] = []
@@ -666,8 +673,7 @@ public actor NoteStore {
         // Removed, named by another note (its picture now), or not a file to remove at all: it leaves the list.
         let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
         for entry in same where !stillHeld.contains(entry.path) { settled.insert(entry) }
-        // Read again: another sweep may have changed the list while this one read the folder.
-        if !settled.isEmpty { writeHeldBack(heldBackEntries().filter { !settled.contains($0) }) }
+        settle(settled)
         return removal
     }
 
@@ -794,22 +800,42 @@ public actor NoteStore {
         }
     }
 
-    /// The entries on the held-back list; a list that is missing or cannot be read holds none.
-    private func heldBackEntries() -> [HeldBackEntry] {
-        guard let data = try? Data(contentsOf: heldBackList) else { return [] }  // no list: nothing held back
-        return (try? JSONDecoder().decode([HeldBackEntry].self, from: data)) ?? []  // a damaged list leaves originals
+    /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read or
+    /// decoded: its entries may still be needed, so it is never written over (final review, item 3).
+    private func heldBackEntries() throws -> [HeldBackEntry] {
+        let data: Data
+        do {
+            data = try Data(contentsOf: heldBackList)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+        return try JSONDecoder().decode([HeldBackEntry].self, from: data)
     }
 
     /// Writes the held-back list, or removes it when it would be empty.
-    private func writeHeldBack(_ entries: [HeldBackEntry]) {
+    private func writeHeldBack(_ entries: [HeldBackEntry]) throws {
         guard !entries.isEmpty else {
-            try? FileManager.default.removeItem(at: heldBackList)
+            do { try FileManager.default.removeItem(at: heldBackList) } catch CocoaError.fileNoSuchFile {}
             return
         }
-        // A list that cannot be written only leaves those originals in place.
-        try? FileManager.default.createDirectory(
+        try FileManager.default.createDirectory(
             at: heldBackList.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Self.safeWrite(JSONEncoder().encode(entries), to: heldBackList)
+        try Self.safeWrite(JSONEncoder().encode(entries), to: heldBackList)
+    }
+
+    /// Puts `entries` on the list beside those already there.
+    private func list(_ entries: [HeldBackEntry]) throws {
+        guard !entries.isEmpty else { return }
+        let listed = try heldBackEntries()
+        let added = entries.filter { !listed.contains($0) }
+        if !added.isEmpty { try writeHeldBack(listed + added) }
+    }
+
+    /// Takes `settled` off the list, read again: another sweep may have changed it while this one read the folder. A
+    /// list that cannot be read or written keeps them: an entry only waits, and a retry drops it once its file is gone.
+    private func settle(_ settled: Set<HeldBackEntry>) {
+        guard !settled.isEmpty, let listed = try? heldBackEntries() else { return }
+        try? writeHeldBack(listed.filter { !settled.contains($0) })
     }
 
     /// Moves an archived note back to the notes folder, named after its title again.

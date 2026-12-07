@@ -389,7 +389,11 @@ extension SheetController {
         }
         if links.leftPlain > 0 {
             lines.append(
-                String(localized: "\(links.leftPlain) outside Leaf’s attachments folder or not stored on this Mac."))
+                String(
+                    localized: """
+                        \(links.leftPlain) outside Leaf’s attachments folder, not stored on this Mac, too large or \
+                        still being written.
+                        """))
         }
         if !removal.heldBack.isEmpty {
             if removal.olderNotes.isEmpty {  // a note too large, one iCloud has not brought down, or a file unread

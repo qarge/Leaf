@@ -236,7 +236,7 @@
         }
       }
     },
-    "%lld outside Leaf’s attachments folder or not stored on this Mac.": {
+    "%lld outside Leaf’s attachments folder, not stored on this Mac, too large or still being written.": {
       "localizations": {
         "ru": {
           "variations": {
@@ -244,25 +244,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld картинки вне папки вложений Leaf или не хранятся на этом Mac."
+                  "value": "%lld картинки вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld картинок вне папки вложений Leaf или не хранятся на этом Mac."
+                  "value": "%lld картинок вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld картинка вне папки вложений Leaf или не хранится на этом Mac."
+                  "value": "%lld картинка вне папки вложений Leaf, не хранится на этом Mac, слишком большая или ещё записывается."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld картинки вне папки вложений Leaf или не хранятся на этом Mac."
+                  "value": "%lld картинки вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
                 }
               }
             }

@@ -440,9 +440,15 @@
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
 - [ ] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`):
-  Tasks 1-10 done, each reviewed (Task 10 is the records and checks; it was not reviewed by an agent). The final
-  whole-branch review is still to come, with the ledger's deferred minors (`.superpowers/sdd/2026-12-06-whole-note-encryption/progress.md`),
-  among them: the PDF page loop guard, the held-back list's identity read, and `stillNamed` matching a symlink by name.
+  Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older
+  version 3 notes trusted as linking nothing) and two Important (typing during a queued encryption step, originals
+  removed before they were listed), fixed with the re-graded minors in 35fcc38..4b5f326; the re-review found them
+  addressed. Checks: `swift test` 87/330/154, 19 encryption UI tests, build with no warnings. Waiting for the owner:
+  - [ ] Residual (Important, rare): a held-back list that cannot be written or read leaves the originals plain and
+    unlisted; Encrypt says "Leaf tries again later" (false then) and an unlock's upgrade says nothing.
+  - [ ] Residual (rare): entries a failed sealed save added stay listed, so a picture whose link the person then
+    deletes can be removed for good by a retry (ADR-0015 never sweeps pictures orphaned by editing).
+  - [ ] Unchecked by hand: the editor turned off inside every encryption turn has no automated test.
 
 ## Audit of 2026-10-01
 

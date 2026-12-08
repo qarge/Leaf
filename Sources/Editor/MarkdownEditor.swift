@@ -634,14 +634,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// and the exports: a sealed picture is opened in memory, its plain bytes never reach the disk (whole-note
     /// encryption design, 2026-12-06).
     nonisolated static func pictureData(for source: String, in folder: URL?) -> (bytes: Data, name: String)? {
-        guard let url = pictureURL(for: source, in: folder), isReadablePicture(url),
-            let file = try? Data(contentsOf: url, options: .mappedIfSafe)
-        else { return nil }
-        guard url.pathExtension.lowercased() == SealedPicture.fileExtension else {
-            return (file, url.lastPathComponent)
-        }
-        guard let key = SealedPicture.parts(of: source).key, let opened = try? SealedPicture.open(file, with: key)
-        else { return nil }
+        guard let url = pictureURL(for: source, in: folder), isReadablePicture(url) else { return nil }
+        let isSealed = url.pathExtension.lowercased() == SealedPicture.fileExtension
+        let key = SealedPicture.parts(of: source).key
+        // A sealed file its link holds no key for is not read: nothing could open it (review of Task 4).
+        guard !isSealed || key != nil, let file = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        guard isSealed, let key else { return (file, url.lastPathComponent) }
+        guard let opened = try? SealedPicture.open(file, with: key) else { return nil }
         return (opened.bytes, opened.name)
     }
 

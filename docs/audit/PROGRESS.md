@@ -444,10 +444,12 @@
   version 3 notes trusted as linking nothing) and two Important (typing during a queued encryption step, originals
   removed before they were listed), fixed with the re-graded minors in 35fcc38..4b5f326; the re-review found them
   addressed. Checks: `swift test` 87/330/154, 19 encryption UI tests, build with no warnings. Waiting for the owner:
-  - [ ] Residual (Important, rare): a held-back list that cannot be written or read leaves the originals plain and
-    unlisted; Encrypt says "Leaf tries again later" (false then) and an unlock's upgrade says nothing.
-  - [ ] Residual (rare): entries a failed sealed save added stay listed, so a picture whose link the person then
-    deletes can be removed for good by a retry (ADR-0015 never sweeps pictures orphaned by editing).
+  - [x] Residual (Important, rare): a held-back list that cannot be written or read leaves the originals plain and
+    unlisted; Encrypt says "Leaf tries again later" (false then) and an unlock's upgrade says nothing. Fixed
+    2026-12-08 (f311a4c, 6a7eda0): the pictures stay plain and linked, Encrypt says so, the next lock seals them.
+  - [x] Residual (rare): entries a failed sealed save added stay listed, so a picture whose link the person then
+    deletes can be removed for good by a retry (ADR-0015 never sweeps pictures orphaned by editing). Fixed 2026-12-08
+    (ac4d6fa): the save lists them only once its text is on disk.
   - [ ] Unchecked by hand: the editor turned off inside every encryption turn has no automated test.
 
 ## Audit of 2026-10-01

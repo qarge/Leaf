@@ -101,7 +101,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
-- A plain picture Encrypt is about to remove is recorded first, so a quit midway leaves it for the next try; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
+- A plain picture Encrypt is about to remove is recorded with the sealed save, so a quit midway leaves it for the next try, and a save that fails records nothing and removes the sealed copies it made; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
+- While Leaf's record of pictures to remove cannot be written, Encrypt still seals the note, says its pictures stay unencrypted for now, and seals them when the note next locks or opens; a damaged record is set aside and a new one started instead of keeping every later picture plain.
+- A picture that an encrypted note names through HTML, a reference link, an `attachments/…` path or a `[[…]]` embed, or that is still in iCloud and not downloaded, is no longer removed by another note's Encrypt; nor is one pasted into a note while Encrypt was checking the other notes.
+- An archive folder chosen in Settings and not made yet no longer keeps plain pictures from being removed; one on a disk that is not mounted, or in a folder Leaf cannot read, still keeps them.
+- In a PDF export, a search finds each word only on the page that shows it, and tables and lists are drawn as in the HTML.
+- Encrypt's message names at most three older notes and counts the rest, so it fits on the screen.
+- Switching notes again while an encrypted note's pictures are being sealed shows the note asked for last, and an unlock that ends after another note opened no longer writes the note it started with as version 3 over the one in view.
 - Keys typed while Encrypt, Change Password or Remove Encryption waits for another step no longer get lost.
 - A copy from an encrypted note is marked as concealed from the moment it lands, so a clipboard manager never sees it unmarked.
 - A PDF export of a note with a picture taller than a page finishes instead of hanging.

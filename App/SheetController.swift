@@ -133,6 +133,8 @@ final class SheetController: NSObject {
     var notesOpening: [String] = []
     /// Waiting for an opening to end (`waitWhileOpening`): resumed whenever one does.
     var openingWaiters: [CheckedContinuation<Void, Never>] = []
+    /// How many switches to another note were asked for (`switchTo`): the one asked for last is the one shown.
+    var switchesAsked = 0
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
     var suggestionScan: Task<Void, Never>?

@@ -243,13 +243,16 @@ extension SheetController {
     }
 
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
-    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), or
-    /// when another notes folder opened meanwhile. A note read from a file is held while it opens (`holdOpening`), so no
-    /// window can open it meanwhile.
+    /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
+    /// another notes folder opened meanwhile, or when another switch was asked for meanwhile: that one shows its note,
+    /// also when this one, started first, would finish last (review of Task 8). A note read from a file is held while
+    /// it opens (`holdOpening`), so no window can open it meanwhile.
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
+        switchesAsked += 1
+        let asked = switchesAsked
         if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
-        guard await settleEdits(), self.store === store else { return false }
+        guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
         let previous = note
         display(next, selection: selection)
         present(.editor)

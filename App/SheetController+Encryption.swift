@@ -97,6 +97,8 @@ extension SheetController {
             guard let typed else { return }
             upgrade = await Self.newKey(password: typed, enclave: nil)
         }
+        // Another note may have come while the key was made: the new key is this note's alone (review of Task 8).
+        guard note?.id == current.id else { return }
         await finishSealing(upgradingTo: upgrade)
     }
 

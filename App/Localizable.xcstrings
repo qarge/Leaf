@@ -270,6 +270,112 @@
         }
       }
     },
+    "%lld stay as they are: Leaf could not update its list of pictures to remove.": {
+      "comment": "Plain originals of sealed pictures left in place: Leaf’s held-back list cannot be written",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stays as it is: Leaf could not update its list of pictures to remove."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stay as they are: Leaf could not update its list of pictures to remove."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка остаётся как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld stay unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks.": {
+      "comment": "Pictures of a note just encrypted left plain because Leaf’s held-back list cannot be written",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stays unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stay unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка пока не зашифрована: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld wait for older encrypted notes to be unlocked: %@. Leaf removes them afterwards by itself.": {
       "comment": "Pictures of a note just encrypted that stay plain until the named older encrypted notes are unlocked once",
       "localizations": {

@@ -99,6 +99,8 @@ public struct PictureRemoval: Sendable, Equatable {
     public var heldBack: [URL] = []
     /// The version 1 and 2 notes that keep them back: their links cannot be read.
     public var olderNotes: [URL] = []
+    /// The held-back list could not take them: they stay, and nothing tries them again (final review, residual 1).
+    public var unrecorded: [URL] = []
 }
 
 /// An original on the held-back list, which every notes folder served by one recovery folder shares: where it is, and
@@ -647,11 +649,13 @@ public actor NoteStore {
         // does every one when the list cannot take them: none is removed with no record (final review, item 3).
         let entries = entries(of: originals)
         let listed = remembering && (try? list(entries)) != nil
-        let removal = await sweep(
+        var removal = await sweep(
             originals, keepingThoseNamedIn: texts, heldAs: remembering && !listed ? [] : entries)
         if listed {
             let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
             settle(Set(entries.filter { !stillHeld.contains($0.path) }))
+        } else if remembering {
+            (removal.unrecorded, removal.heldBack, removal.olderNotes) = (removal.heldBack, [], [])
         }
         return removal
     }
@@ -848,8 +852,10 @@ public actor NoteStore {
         }
     }
 
-    /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read or
-    /// decoded: its entries may still be needed, so it is never written over (final review, item 3).
+    /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read: its
+    /// entries may still be needed, so it is never written over (final review, item 3). One that reads but does not
+    /// decode is set aside whole, beside it, and a new list starts: left in place, it would keep every later picture
+    /// from being sealed (final review, residual 1).
     private func heldBackEntries() throws -> [HeldBackEntry] {
         let data: Data
         do {
@@ -857,7 +863,14 @@ public actor NoteStore {
         } catch CocoaError.fileReadNoSuchFile {
             return []
         }
-        return try JSONDecoder().decode([HeldBackEntry].self, from: data)
+        do {
+            return try JSONDecoder().decode([HeldBackEntry].self, from: data)
+        } catch {
+            let name = heldBackList.deletingPathExtension().lastPathComponent + " (damaged).json"
+            let aside = NoteNaming.availableURL(for: name, in: heldBackList.deletingLastPathComponent())
+            try FileManager.default.moveItem(at: heldBackList, to: aside)
+            return []
+        }
     }
 
     /// Writes the held-back list, or removes it when it would be empty.

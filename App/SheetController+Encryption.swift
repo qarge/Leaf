@@ -168,28 +168,41 @@ extension SheetController {
                 }
                 guard mustWrite, self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
                 else { return nil }
+                func write(_ note: Note, holdingBack originals: [URL]) async throws -> Note {
+                    guard let newLock else { return try await store.save(note, holdingBack: originals) }
+                    return try await store.changeLock(
+                        note, to: newLock, hint: note.text[NoteCipher.hintKey], holdingBack: originals)
+                }
                 current.body = links.body
+                var sealed = links
                 let written: Note
                 do {
                     // The originals go on the held-back list with the save, never for one that fails (final review).
-                    if let newLock {
-                        written = try await store.changeLock(
-                            current, to: newLock, hint: current.text[NoteCipher.hintKey], holdingBack: links.originals)
-                    } else {
-                        written = try await store.save(current, holdingBack: links.originals)
-                    }
+                    written = try await write(current, holdingBack: links.originals)
                 } catch {
                     await store.discardSealedCopies(links.copies, of: current)
-                    throw error
+                    guard case NoteStoreError.heldBackListUnavailable = error else { throw error }
+                    // The pictures stay plain and linked as they are, listed in `plain-links`, and the next unlock,
+                    // switch or hide tries again (final review, residual 1).
+                    Log.storage.error("The held-back list cannot take the plain originals now: the pictures wait")
+                    sealed.body = typed
+                    sealed.originals = []
+                    current.body = typed
+                    var stillMustWrite = newLock != nil || isOlder
+                    if !stillMustWrite {
+                        stillMustWrite = !(await Self.plainLinksAreCurrent(current, notesFolder: store.folder))
+                    }
+                    guard stillMustWrite else { return nil }
+                    written = try await write(current, holdingBack: [])
                 }
-                guard note?.id == written.id else { return links.originals }
+                guard note?.id == written.id else { return sealed.originals }
                 note = written
-                if links.body != typed {
+                if sealed.body != typed {
                     showAfresh(written, replacing: typed)
                 } else if written.body != current.body {
                     await showMerged(written, sent: current)
                 }
-                return links.originals
+                return sealed.originals
             }
         } catch {
             reportSaveError(error)
@@ -316,14 +329,15 @@ extension SheetController {
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed.
         let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: openTexts)
-        showStaysReadable(sealed.links, removal)
+        showStaysReadable(sealed.links, removal, waiting: sealed.waiting)
         return sealed.isInView
     }
 
     /// Writes the note sealed, with its pictures sealed first; nil when nothing was written. Typing waits meanwhile: a
     /// key pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
+    /// `waiting` counts the pictures left plain because the held-back list could not take their originals.
     private func seal(_ start: Note, with password: String?, hint: String?, touchID: Bool, in store: NoteStore)
-        async -> (links: SealedLinks, isInView: Bool)?
+        async -> (links: SealedLinks, isInView: Bool, waiting: Int)?
     {
         let enclave: EnclaveRecipient?
         do {
@@ -339,7 +353,7 @@ extension SheetController {
         do {
             // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
             // the key, and none of them is written over the sealed note with an older copy.
-            return try await autosaver.inTurn { () -> (links: SealedLinks, isInView: Bool)? in
+            return try await autosaver.inTurn { () -> (links: SealedLinks, isInView: Bool, waiting: Int)? in
                 editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
                 guard var current = note, current.id == start.id, !current.isEncrypted else { return nil }
                 let typed = editor.text
@@ -347,21 +361,29 @@ extension SheetController {
                 // here, with the note still plain.
                 let links = try await Self.sealLinks(in: typed, notesFolder: store.folder)
                 current.body = links.body
+                var sealed = links
+                var waiting = 0
                 let encrypted: Note
                 do {
                     encrypted = try await store.encrypt(current, with: key, hint: hint, holdingBack: links.originals)
                 } catch {
                     await store.discardSealedCopies(links.copies, of: current)
-                    throw error
+                    guard case NoteStoreError.heldBackListUnavailable = error else { throw error }
+                    // The note is sealed with its pictures plain and linked as they are, listed in `plain-links`; the
+                    // next lock seals them (final review, residual 1).
+                    Log.storage.error("The held-back list cannot take the plain originals now: the pictures wait")
+                    (sealed.body, sealed.originals, waiting) = (typed, [], links.copies.count)
+                    current.body = typed
+                    encrypted = try await store.encrypt(current, with: key, hint: hint)
                 }
-                guard note?.id == encrypted.id else { return (links, false) }
+                guard note?.id == encrypted.id else { return (sealed, false, waiting) }
                 note = encrypted
-                if links.body != typed {
+                if sealed.body != typed {
                     showAfresh(encrypted, replacing: typed)
                 } else if encrypted.body != current.body {
                     await showMerged(encrypted, sent: current)
                 }
-                return (links, true)
+                return (sealed, true, waiting)
             }
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
@@ -381,8 +403,28 @@ extension SheetController {
     var openTexts: [String] { [editor.text] + stickies.map(\.editor.text) }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
-    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval) {
+    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
         var lines: [String] = []
+        if waiting > 0 {
+            lines.append(
+                String(
+                    localized: """
+                        \(waiting) stay unencrypted for now: Leaf could not update its list of pictures to remove. It \
+                        tries again when the note locks.
+                        """,
+                    comment:
+                        "Pictures of a note just encrypted left plain because Leaf’s held-back list cannot be written"))
+        }
+        if !removal.unrecorded.isEmpty {
+            lines.append(
+                String(
+                    localized: """
+                        \(removal.unrecorded.count) stay as they are: Leaf could not update its list of pictures to \
+                        remove.
+                        """,
+                    comment: "Plain originals of sealed pictures left in place: Leaf’s held-back list cannot be written"
+                ))
+        }
         if !removal.namedElsewhere.isEmpty {
             lines.append(String(localized: "\(removal.namedElsewhere.count) also shown by other notes."))
         }

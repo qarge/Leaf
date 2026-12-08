@@ -139,11 +139,10 @@ import os
 
         #expect(retry == PictureRemoval())
         #expect(exists(a))
+        #expect(try listed() == nil)
         if malformed {
-            #expect(
-                try Data(contentsOf: list) == Data("not a list".utf8), "a list that cannot be read is not written over")
-        } else {
-            #expect(try listed() == nil)
+            let aside = folder.url.appending(path: "Held back (damaged).json")
+            #expect(try Data(contentsOf: aside) == Data("not a list".utf8), "set aside, never written over")
         }
     }
 
@@ -346,6 +345,7 @@ import os
         return (store, list)
     }
 
+    /// Not on the list, an original is never removed, and nothing would try again: it is said as unrecorded.
     @Test func aListThatCannotBeWrittenRemovesNothing() async throws {
         let a = try picture("a")
         let readOnly = folder.url.appending(path: "Read only")
@@ -355,21 +355,38 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
 
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemoval(unrecorded: [a]))
         #expect(exists(a), "not on the list, so not removed")
         #expect(!exists(list))
     }
 
-    @Test func aDamagedListIsLeftAsItIsAndNothingIsRemoved() async throws {
+    /// A list that does not decode is set aside, whole, beside it, and a new one is started: kept in place, it would
+    /// stop every later picture from being sealed (final review, residual 1).
+    @Test func aDamagedListIsSetAsideAndANewOneIsStarted() async throws {
         let a = try picture("a")
         let damaged = Data("[{\"path\": \"half a list".utf8)
         try damaged.write(to: list)
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
 
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemoval(removed: [a]))
+        let aside = try FileManager.default.contentsOfDirectory(at: folder.url, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("Held back (damaged") }
+        #expect(try aside.map { try Data(contentsOf: $0) } == [damaged])
+        #expect(try listed() == nil)
+    }
+
+    /// A list that cannot be read now (not a decoding problem) is left in place and takes nothing.
+    @Test func aListThatCannotBeReadIsLeftInPlace() async throws {
+        let a = try picture("a")
+        try FileManager.default.createDirectory(at: list, withIntermediateDirectories: true)  // not a file
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(unrecorded: [a]))
         #expect(exists(a))
-        #expect(try Data(contentsOf: list) == damaged, "never written over")
+        var isFolder: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: list.path, isDirectory: &isFolder) && isFolder.boolValue)
     }
 
     /// A sealed save whose originals the list cannot take writes nothing: a picture is never unlinked unrecorded.

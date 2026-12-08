@@ -639,6 +639,47 @@ import os
         #expect(exists(shot))
     }
 
+    /// Another app's way to link a picture keeps it as a plain note's mention would: an Obsidian embed, HTML, a
+    /// reference link, a person's own frontmatter (final review). A word that only starts like a name lists nothing.
+    @Test func everyWayToLinkAPictureIsListed() async throws {
+        let pictures = try ["a", "b", "c", "d", "e", "f"].map { try picture($0) }
+        let note = try await sealedNote(
+            """
+            ---
+            cover: attachments/d.png
+            ---
+            # Linked
+            ![[a.png|300]]
+            <img src="attachments/b.png">
+            ![shot][ref]
+
+            [ref]: ./attachments/c.png
+            [[e.p]]
+            """)
+        #expect(try marks(in: note) == ["plain-links: a.png b.png c.png d.png"])
+
+        let removal = await store.removeOriginals(pictures, keepingThoseNamedIn: [])
+
+        #expect(removal.removed.map(\.lastPathComponent) == ["e.png", "f.png"])
+    }
+
+    /// A folder of pictures that cannot be listed leaves the list out: no one can tell what the note names, so every
+    /// picture stays until a write can list it again (final review).
+    @Test func aFolderOfPicturesThatCannotBeListedLeavesTheListOut() async throws {
+        let a = try picture("a")
+        let path = Attachments.folder(in: folder.notes).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }  // tidying
+        let note = try await sealedNote("# Linked\n![[a.png]]")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        #expect(try marks(in: note).isEmpty)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal.heldBack == [a])
+        #expect(exists(a))
+    }
+
     /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has
     /// nothing to write again (final review).
     @Test func aListNamingAFileCalledTrueIsTrusted() async throws {

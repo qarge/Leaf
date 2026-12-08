@@ -99,20 +99,58 @@ public enum PictureSealing {
     /// link, as the Markdown engine reads them, the file there or not. Each is percent-encoded as Leaf writes links,
     /// parentheses included (audit ED-14), so it is one word that `Attachments.names` finds; sorted, each once.
     public static func plainLinkNames(in text: String, notesFolder: URL) -> [String] {
-        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
         let document = MarkdownDocument(text)
         let names = (0..<document.lineCount).flatMap { index in
             document.spans(inLineAt: index).compactMap { span -> String? in
                 switch span.kind {
                 case .image(let source, _), .link(let source):
                     guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { return nil }
-                    let name = url.lastPathComponent
-                    return name.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? name
+                    return listed(url.lastPathComponent)
                 default: return nil
                 }
             }
         }
         return Set(names).sorted()
+    }
+
+    /// The plain files in `attachments` that `text` names where it points into the folder, `attachments/…`, or embeds
+    /// a file by its name, `[[…`: how HTML, a reference link, a file address or a person's own frontmatter, and
+    /// Obsidian's `![[a.png]]`, link a picture the Markdown engine does not read as a link. Encoded as
+    /// `plainLinkNames` lists them. Only those places are compared with the folder's names: searching the text for
+    /// every file took seconds for a long note and a thousand pictures (final review).
+    /// Throws when the folder is there but cannot be listed.
+    static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
+        var names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: Attachments.folder(in: notesFolder).path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []  // no pictures yet
+        }
+        names.removeAll { $0.hasPrefix(".") || $0.hasSuffix("." + SealedPicture.fileExtension) }
+        let lower = text.lowercased()
+        let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
+        guard !names.isEmpty, !places.isEmpty else { return [] }
+        var files: [String: String] = [:]  // by each spelling, lowercased
+        for file in names { for spelling in Attachments.spellings(of: file) { files[spelling.lowercased()] = file } }
+        let lengths = Set(files.keys.map(\.count)).sorted()
+        var found: Set<String> = []
+        for place in places {
+            var end = place
+            var walked = 0
+            for length in lengths {
+                guard let next = lower.index(end, offsetBy: length - walked, limitedBy: lower.endIndex) else { break }
+                (end, walked) = (next, length)
+                if let file = files[String(lower[place..<end])] { found.insert(listed(file)) }
+            }
+        }
+        return found.sorted()
+    }
+
+    /// A file's name as the list writes it: percent-encoded as Leaf writes links, parentheses included, so it is one
+    /// word that `Attachments.names` finds.
+    private static func listed(_ name: String) -> String {
+        name.addingPercentEncoding(
+            withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))) ?? name
     }
 
     /// The plain files in the notes folder's `attachments` that `body`'s picture links name.

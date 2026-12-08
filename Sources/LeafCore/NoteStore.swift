@@ -383,11 +383,12 @@ public actor NoteStore {
 
     /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
     /// 2026-12-06). A version 3 block's `PictureSealing.plainLinksKey` lists the names of the files in `attachments`
-    /// that `text` links plain, written again on every write and empty (`plain-links:`) when there are none: the sweep
-    /// cannot read the links in the block, and keeps the files listed (review of Task 8). A version 3 note without the
-    /// key, or with an older build's `true`, is not trusted (final review, item 1). The body is read on its own as the
-    /// well, as the editor reads it: a frontmatter line can open a code fence that would hide its links (re-review of
-    /// Task 8). `marked` is `text` with that list.
+    /// that `text` links plain, written again on every write, empty (`plain-links:`) when there are none and left out
+    /// when the folder cannot be listed (`plainLinks(of:notesFolder:)`): the sweep cannot read the links in the block,
+    /// and keeps the files listed (review of Task 8). A version 3 note without the key, or with an older build's
+    /// `true`, is not trusted (final review, item 1). The body is read on its own as well, as the editor reads it: a
+    /// frontmatter line can open a code fence that would hide its links (re-review of Task 8). `marked` is `text` with
+    /// that list.
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
@@ -397,13 +398,15 @@ public actor NoteStore {
     }
 
     /// The `plain-links` value a version 3 write gives `text`: the names `PictureSealing.plainLinkNames` finds in the
-    /// body and in the whole text, sorted and separated by spaces. A list of one file called `true` is written
-    /// `./true`, which still names it: `true` alone is an early build's mark for a list not kept (final review).
-    static func plainLinks(of text: NoteText, notesFolder: URL) -> String {
-        let list = Set(
-            [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
-        )
-        .sorted().joined(separator: " ")
+    /// body and in the whole text, and those `namesPointedAt` finds in the whole text, sorted and separated by spaces.
+    /// A list of one file called `true` is written `./true`, which still names it: `true` alone is an early build's
+    /// mark for a list not kept. Nil, the list left out, when the folder of pictures cannot be listed: then no one can
+    /// tell what the note names, and the sweep keeps every picture (final review).
+    static func plainLinks(of text: NoteText, notesFolder: URL) -> String? {
+        let pointed = try? PictureSealing.namesPointedAt(in: text.text, notesFolder: notesFolder)  // nil keeps all
+        guard let pointed else { return nil }
+        let spans = [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
+        let list = Set(spans + pointed).sorted().joined(separator: " ")
         return list == "true" ? "./true" : list
     }
 
@@ -841,7 +844,7 @@ public actor NoteStore {
         var isFolder: ObjCBool = false
         let manager = FileManager.default
         // Nothing at all there, not even a link: one to a disk not there now would read as missing.
-        if (try? manager.attributesOfItem(atPath: archiveFolder.path)) == nil,
+        if (try? manager.attributesOfItem(atPath: archiveFolder.path)) == nil,  // nothing to read: none there
             manager.fileExists(atPath: archiveFolder.deletingLastPathComponent().path, isDirectory: &isFolder),
             isFolder.boolValue
         {

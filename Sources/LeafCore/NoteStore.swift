@@ -358,8 +358,7 @@ public actor NoteStore {
             }
             try Self.safeWrite(written, to: url)
         }
-        // Not written now (checked a moment ago), the list is tried again by `removeOriginals`.
-        try? list(held)
+        try? list(held)  // checked a moment ago; not written now, `removeOriginals` tries again and says so
         if let stale = failedSaveCopies.removeValue(forKey: note.id) {  // their text can no longer come back
             removeSealedCopies(stale.filter { !Attachments.names($0.lastPathComponent, in: note.text.text) })
         }
@@ -676,7 +675,7 @@ public actor NoteStore {
     /// Deletes each sealed copy that is still a regular file in `attachments`.
     private func removeSealedCopies(_ copies: [URL]) {
         for copy in copies {
-            try? coordinatedWrite(copy, options: .forDeleting) { url in
+            try? coordinatedWrite(copy, options: .forDeleting) { url in  // one left is unreadable without its key
                 guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }
                 try FileManager.default.removeItem(at: url)
             }
@@ -1422,7 +1421,7 @@ public actor NoteStore {
             do {
                 let outcome = try recover(entry)
                 // Its text is on disk now, so the originals it unlinked are listed, as its save would have.
-                try? list(entry.held ?? [])
+                try? list(entry.held ?? [])  // not listed, they only stay in place
                 try? FileManager.default.removeItem(at: file)  // if it stays, the next launch finds it already saved
                 outcomes.append(outcome)
             } catch {

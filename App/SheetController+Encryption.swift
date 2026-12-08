@@ -179,12 +179,13 @@ extension SheetController {
                 do {
                     // The originals go on the held-back list with the save, never for one that fails (final review).
                     written = try await write(current, holdingBack: links.originals)
-                } catch {
+                } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
-                    guard case NoteStoreError.heldBackListUnavailable = error else { throw error }
                     // The pictures stay plain and linked as they are, listed in `plain-links`, and the next unlock,
                     // switch or hide tries again (final review, residual 1).
-                    Log.storage.error("The held-back list cannot take the plain originals now: the pictures wait")
+                    Log.storage.error(
+                        "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
+                    )
                     sealed.body = typed
                     sealed.originals = []
                     current.body = typed
@@ -194,6 +195,9 @@ extension SheetController {
                     }
                     guard stillMustWrite else { return nil }
                     written = try await write(current, holdingBack: [])
+                } catch {
+                    await store.discardSealedCopies(links.copies, of: current)
+                    throw error
                 }
                 guard note?.id == written.id else { return sealed.originals }
                 note = written
@@ -366,15 +370,19 @@ extension SheetController {
                 let encrypted: Note
                 do {
                     encrypted = try await store.encrypt(current, with: key, hint: hint, holdingBack: links.originals)
-                } catch {
+                } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
-                    guard case NoteStoreError.heldBackListUnavailable = error else { throw error }
                     // The note is sealed with its pictures plain and linked as they are, listed in `plain-links`; the
                     // next lock seals them (final review, residual 1).
-                    Log.storage.error("The held-back list cannot take the plain originals now: the pictures wait")
+                    Log.storage.error(
+                        "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
+                    )
                     (sealed.body, sealed.originals, waiting) = (typed, [], links.copies.count)
                     current.body = typed
                     encrypted = try await store.encrypt(current, with: key, hint: hint)
+                } catch {
+                    await store.discardSealedCopies(links.copies, of: current)
+                    throw error
                 }
                 guard note?.id == encrypted.id else { return (sealed, false, waiting) }
                 note = encrypted

@@ -785,12 +785,16 @@ import os
         #expect(exists(a))
     }
 
-    @Test(arguments: ["no entry", "version 2", "version 3 without the list"])
+    @Test(arguments: ["unreadable", "version 2", "version 3 without the list"])
     func aJournalEntryWhoseLinksCannotBeReadKeepsEveryOriginal(kind: String) async throws {
         let a = try picture("a")
         let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
         switch kind {
-        case "no entry": try journal(nil)
+        case "unreadable":
+            try journal("![](attachments/a.png)")
+            let entry = try #require(
+                FileManager.default.contentsOfDirectory(at: folder.recovery, includingPropertiesForKeys: nil).first)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
         case "version 2":
             let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
             try journal(try NoteCipher.seal("![](attachments/a.png)", with: version2))
@@ -801,6 +805,18 @@ import os
 
         #expect(removal.heldBack == [a])
         #expect(exists(a))
+    }
+
+    /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
+    /// back, so it names nothing (final review: it held every removal back for good).
+    @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {
+        let a = try picture("a")
+        try journal(nil)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(try await store.recoverPendingSaves() == [], "recovery leaves it alone too")
     }
 
     @Test func aVersion3JournalEntryIsTrustedThroughItsList() async throws {

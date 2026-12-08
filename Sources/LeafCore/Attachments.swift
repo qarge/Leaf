@@ -196,8 +196,8 @@ extension Attachments {
     }
 
     /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no
-    /// journal yet; nil when it cannot be listed or an entry cannot be read or decoded. An entry gone since the listing
-    /// is one whose save finished, as recovery reads it.
+    /// journal yet; nil when it cannot be listed or an entry cannot be read. As recovery reads them, an entry gone since
+    /// the listing is one whose save finished, and a file that does not decode is no entry: it is never written back.
     private static func entryTexts(in journal: URL) -> [String]? {
         let files: [URL]
         do {
@@ -217,7 +217,7 @@ extension Attachments {
             } catch {
                 return nil
             }
-            guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { return nil }
+            guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { continue }
             texts.append(entry.text)
         }
         return texts

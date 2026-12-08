@@ -3,6 +3,7 @@
 
 import CryptoKit
 import Foundation
+import os
 
 /// A note loaded into memory.
 public struct Note: Sendable, Equatable, Identifiable {
@@ -917,17 +918,27 @@ public actor NoteStore {
     /// Puts `entries` on the list beside those already there.
     private func list(_ entries: [HeldBackEntry]) throws {
         guard !entries.isEmpty else { return }
-        let listed = try heldBackEntries()
-        let added = entries.filter { !listed.contains($0) }
-        if !added.isEmpty { try writeHeldBack(listed + added) }
+        try Self.listChange.withLockUnchecked {
+            let listed = try heldBackEntries()
+            let added = entries.filter { !listed.contains($0) }
+            if !added.isEmpty { try writeHeldBack(listed + added) }
+        }
     }
 
     /// Takes `settled` off the list, read again: another sweep may have changed it while this one read the folder. A
     /// list that cannot be read or written keeps them: an entry only waits, and a retry drops it once its file is gone.
     private func settle(_ settled: Set<HeldBackEntry>) {
-        guard !settled.isEmpty, let listed = try? heldBackEntries() else { return }
-        try? writeHeldBack(listed.filter { !settled.contains($0) })
+        guard !settled.isEmpty else { return }
+        Self.listChange.withLockUnchecked {
+            guard let listed = try? heldBackEntries() else { return }  // unreadable: they wait, as said above
+            try? writeHeldBack(listed.filter { !settled.contains($0) })  // as above
+        }
     }
+
+    /// Held while a store reads and writes the held-back list: a store for each notes folder shares the one list, as
+    /// when the folder changes during a sweep, and neither may write over the other's entries (final review).
+    // ponytail: one lock for every list in the process; one per list file if tests or folders ever contend on it
+    private static let listChange = OSAllocatedUnfairLock()
 
     /// Moves an archived note back to the notes folder, named after its title again.
     public func unarchive(_ url: URL, untitledPrefix: String) throws -> URL {

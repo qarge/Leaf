@@ -545,6 +545,38 @@ import os
     }
 
     /// The walk reads every note and file: a save goes on meanwhile.
+    /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
+    /// the other's entries (final review).
+    @Test func twoStoresSharingTheListLoseNoEntry() async throws {
+        let other = try TemporaryFolder()
+        let stores = [
+            store,
+            NoteStore(
+                folder: other.notes, recoveryFolder: other.recovery, heldBackList: list,
+                readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) }),
+        ]
+        var pictures: [(NoteStore, URL)] = []
+        for (index, notes) in [folder.notes, other.notes].enumerated() {
+            // Sealed without a list: it may name any picture, so each is held back and stays listed.
+            try NoteCipher.seal("", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+                .write(to: notes.appending(path: "Old.md"), atomically: true, encoding: .utf8)
+            for name in 0..<40 {
+                let url = try Attachments.save(Data([1]), preferredName: "\(name)", fileExtension: "png", in: notes).url
+                pictures.append((stores[index], url))
+            }
+        }
+
+        await withTaskGroup { group in
+            for (store, picture) in pictures {
+                group.addTask { _ = await store.removeOriginals([picture], keepingThoseNamedIn: { [] }) }
+            }
+        }
+
+        let held = try Set((listed() ?? []).map(\.path))
+        #expect(held.count == 80)
+        #expect(held == Set(pictures.map(\.1.standardizedFileURL.path)))
+    }
+
     /// The open notes are read again after the walk, right before anything is removed: a link pasted meanwhile keeps
     /// the picture (final review).
     @Test func aLinkPastedDuringTheWalkKeepsThePicture() async throws {

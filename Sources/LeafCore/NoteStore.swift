@@ -696,7 +696,11 @@ public actor NoteStore {
     private func requireHeldBackList() throws {
         let manager = FileManager.default
         let folder = heldBackList.deletingLastPathComponent()
-        do { _ = try heldBackEntries() } catch { throw NoteStoreError.heldBackListUnavailable }
+        do {
+            _ = try Self.listChange.withLockUnchecked { try heldBackEntries() }
+        } catch {
+            throw NoteStoreError.heldBackListUnavailable
+        }
         for place in [heldBackList, folder] where manager.fileExists(atPath: place.path) {
             guard manager.isWritableFile(atPath: place.path) else { throw NoteStoreError.heldBackListUnavailable }
         }
@@ -714,7 +718,8 @@ public actor NoteStore {
     public func retryHeldBack(keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String]) async
         -> PictureRemoval
     {
-        guard let listed = try? heldBackEntries() else { return PictureRemoval() }  // waits until it can be read
+        let read = try? Self.listChange.withLockUnchecked { try heldBackEntries() }  // unreadable: it waits
+        guard let listed = read else { return PictureRemoval() }
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
         var same: [HeldBackEntry] = []
@@ -903,7 +908,8 @@ public actor NoteStore {
     /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read: its
     /// entries may still be needed, so it is never written over (final review, item 3). One that reads but does not
     /// decode is set aside whole, beside it, and a new list starts: left in place, it would keep every later picture
-    /// from being sealed (final review, residual 1).
+    /// from being sealed (final review, residual 1). Called holding `listChange`: unheld, it could set aside a list
+    /// another store has just written anew (review of group A).
     private func heldBackEntries() throws -> [HeldBackEntry] {
         let data: Data
         do {

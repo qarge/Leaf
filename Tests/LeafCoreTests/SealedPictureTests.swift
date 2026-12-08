@@ -20,6 +20,17 @@ import Testing
         #expect(throws: SealedPictureError.cannotOpen) { try SealedPicture.open(file, with: SealedPicture.newKey()) }
     }
 
+    /// Every key is 256 bits, as `newKey` and a link's 43 characters make it: a shorter one neither seals nor opens a
+    /// file made with it (review of Task 3).
+    @Test func onlyA256BitKeySealsOrOpens() throws {
+        let short = SymmetricKey(size: .bits128)
+        #expect(throws: (any Error).self) { try SealedPicture.seal(png, named: "a.png", with: short) }
+        let prefix = Data("LEAFPIC".utf8) + Data([1])
+        let plain = Data([0, 5]) + Data("a.png".utf8) + png
+        let made = try #require(try AES.GCM.seal(plain, using: short, authenticating: prefix).combined)
+        #expect(throws: SealedPictureError.cannotOpen) { try SealedPicture.open(prefix + made, with: short) }
+    }
+
     @Test func aChangedByteDoesNotOpen() throws {
         let key = SealedPicture.newKey()
         let file = try SealedPicture.seal(png, named: "a.png", with: key)

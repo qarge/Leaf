@@ -24,6 +24,7 @@ public enum SealedPicture {
     public static func newKey() -> SymmetricKey { SymmetricKey(size: .bits256) }
 
     public static func seal(_ bytes: Data, named name: String, with key: SymmetricKey) throws -> Data {
+        guard key.bitCount == 256 else { throw CryptoKitError.incorrectKeySize }  // as `newKey` and a link make it
         let nameBytes = Data(name.utf8)
         guard nameBytes.count <= 255 else { throw CocoaError(.fileWriteInvalidFileName) }
         let plain = Data([0, UInt8(nameBytes.count)]) + nameBytes + bytes
@@ -36,7 +37,7 @@ public enum SealedPicture {
 
     public static func open(_ file: Data, with key: SymmetricKey) throws -> (name: String, bytes: Data) {
         guard file.starts(with: prefix) else { throw SealedPictureError.notSealed }
-        guard let box = try? AES.GCM.SealedBox(combined: file.dropFirst(prefix.count)),
+        guard key.bitCount == 256, let box = try? AES.GCM.SealedBox(combined: file.dropFirst(prefix.count)),
             let plain = try? AES.GCM.open(box, using: key, authenticating: prefix), plain.count >= 2
         else { throw SealedPictureError.cannotOpen }
         let plainBytes = [UInt8](plain)

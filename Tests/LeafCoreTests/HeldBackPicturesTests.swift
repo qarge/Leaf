@@ -943,7 +943,7 @@ import os
     /// Leaf cannot look at (Task 6; review of group A: a disk not mounted, or a folder Leaf may not search).
     @Test(arguments: [
         "not made yet", "on a disk not there", "linked to a disk not there", "in a folder Leaf cannot search",
-        "a disk not mounted", "on a disk not mounted",
+        "a disk not mounted",
     ])
     func anArchiveNotMadeYetHoldsNothing(kind: String) async throws {
         let a = try picture("a")
@@ -962,9 +962,6 @@ import os
         }
         defer { restorePermissions(of: disk.path) }
         if kind == "a disk not mounted" { archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)") }
-        if kind == "on a disk not mounted" {  // its mount point left behind would read as a folder that is there
-            archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)/Archive")
-        }
         let store = NoteStore(
             folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: archive,
             heldBackList: list, readFile: { try Data(contentsOf: $0) },

@@ -107,7 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An archive folder chosen in Settings and not made yet no longer keeps plain pictures from being removed; one on a disk that is not mounted, or in a folder Leaf cannot read, still keeps them.
 - In a PDF export, a search finds each word only on the page that shows it, and tables and lists are drawn as in the HTML.
 - Encrypt's message names at most three older notes and counts the rest, so it fits on the screen.
-- Switching notes again while an encrypted note's pictures are being sealed shows the note asked for last, and an unlock that ends after another note opened no longer writes the note it started with as version 3 over the one in view.
+- Switching notes again while an encrypted note's pictures are being sealed shows the note asked for last.
 - Keys typed while Encrypt, Change Password or Remove Encryption waits for another step no longer get lost.
 - A copy from an encrypted note is marked as concealed from the moment it lands, so a clipboard manager never sees it unmarked.
 - A PDF export of a note with a picture taller than a page finishes instead of hanging.

@@ -41,13 +41,13 @@ extension NoteText {
     private func frontmatterLines(keepingPlain keys: Set<String>) -> (plain: [String], inside: [String]) {
         var plain: [String] = []
         var inside: [String] = []
-        var governingKeyIsPlain = false
+        var isUnderPlainKey = false
         for line in innerLines {  // each ends in "\r" when the line did
             let content = Self.withoutReturn(line)
             if let key = Self.keyName(of: content) {
-                governingKeyIsPlain = keys.contains(key)
-                if governingKeyIsPlain { plain.append(line + "\n") } else { inside.append(line + "\n") }
-            } else if Self.isContinuation(content), !Self.isSkippable(content), governingKeyIsPlain {
+                isUnderPlainKey = keys.contains(key)
+                if isUnderPlainKey { plain.append(line + "\n") } else { inside.append(line + "\n") }
+            } else if Self.isContinuation(content), !Self.isSkippable(content), isUnderPlainKey {
                 plain.append(line + "\n")
             } else {
                 inside.append(line + "\n")

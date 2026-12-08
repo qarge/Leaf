@@ -638,9 +638,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let isSealed = url.pathExtension.lowercased() == SealedPicture.fileExtension
         let key = SealedPicture.parts(of: source).key
         // A sealed file its link holds no key for is not read: nothing could open it (review of Task 4).
-        guard !isSealed || key != nil, let file = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        guard !isSealed || key != nil,
+            let file = try? Data(contentsOf: url, options: .mappedIfSafe)  // unreadable: shown as missing
+        else { return nil }
         guard isSealed, let key else { return (file, url.lastPathComponent) }
-        guard let opened = try? SealedPicture.open(file, with: key) else { return nil }
+        guard let opened = try? SealedPicture.open(file, with: key) else { return nil }  // another key, or changed
         return (opened.bytes, opened.name)
     }
 

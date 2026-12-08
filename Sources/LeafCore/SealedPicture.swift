@@ -37,8 +37,11 @@ public enum SealedPicture {
 
     public static func open(_ file: Data, with key: SymmetricKey) throws -> (name: String, bytes: Data) {
         guard file.starts(with: prefix) else { throw SealedPictureError.notSealed }
-        guard key.bitCount == 256, let box = try? AES.GCM.SealedBox(combined: file.dropFirst(prefix.count)),
-            let plain = try? AES.GCM.open(box, using: key, authenticating: prefix), plain.count >= 2
+        // Any failure here is the one answer: this key does not open it.
+        guard key.bitCount == 256,
+            let box = try? AES.GCM.SealedBox(combined: file.dropFirst(prefix.count)),  // too short
+            let plain = try? AES.GCM.open(box, using: key, authenticating: prefix),  // another key, or changed
+            plain.count >= 2
         else { throw SealedPictureError.cannotOpen }
         let plainBytes = [UInt8](plain)
         let length = Int(plainBytes[0]) << 8 | Int(plainBytes[1])

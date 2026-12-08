@@ -42,8 +42,8 @@ import Testing
     }
 
     /// One rule reads a key everywhere, YAML's (review of Task 1): a quoted key is its name, a `#` line is a comment,
-    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so; the
-    /// subscript and the blank check now do too.
+    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
+    /// the subscript and the blank check now do too.
     @Test func aKeyIsReadByOneRule() {
         let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
         #expect(text["color"] == "teal")

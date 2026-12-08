@@ -212,6 +212,7 @@ import Testing
 
         let folder = Attachments.folder(in: notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        // Writable again for the clean-up; failing, the folder only stays in the temporary directory.
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
         let body = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: key)))"
         #expect(throws: POSIXError.self) { try PictureSealing.unsealLinks(in: body, notesFolder: notes) }

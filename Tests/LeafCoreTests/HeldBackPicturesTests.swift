@@ -370,24 +370,33 @@ import os
         #expect(removal == PictureRemoval(heldBack: [a]))
         #expect(exists(a))
         #expect(try Data(contentsOf: list) == damaged, "never written over")
-        await #expect(throws: (any Error).self) { try await store.holdBack([a]) }
-        #expect(try Data(contentsOf: list) == damaged)
     }
 
-    @Test func holdingBackFailsWhenTheListCannotBeWritten() async throws {
+    /// A sealed save whose originals the list cannot take writes nothing: a picture is never unlinked unrecorded.
+    @Test func aSealedSaveStopsBeforeAnythingIsWrittenWhenTheListCannotBeWritten() async throws {
         let a = try picture("a")
         let readOnly = folder.url.appending(path: "Read only")
         let (store, list) = try store(listIn: readOnly)
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Photo\n![](attachments/a.png)"
+        note = try await store.save(note)
+        let before = try Data(contentsOf: note.url)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
 
-        await #expect(throws: (any Error).self) { try await store.holdBack([a]) }
+        note.body = "# Photo\n![](attachments/sealed.leafpic#key=x)"
+        await #expect(throws: NoteStoreError.heldBackListUnavailable) {
+            try await store.encrypt(
+                note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
+        }
+        #expect(try Data(contentsOf: note.url) == before)
+        #expect(!exists(folder.recovery.appending(path: "\(note.id.uuidString).json")), "no journal entry either")
         #expect(!exists(list))
     }
 
-    /// Encrypt and `finishSealing` list the originals in their turn, before the sealed save: a quit after the save and
-    /// before the removal leaves them on the list, and the next retry finishes.
-    @Test func originalsListedBeforeTheSealedSaveOutliveAQuit() async throws {
+    /// Encrypt and `finishSealing` hand the originals to the sealed save, which lists them once the note is on disk:
+    /// a quit before the removal leaves them on the list, and the next retry finishes.
+    @Test func originalsListedWithTheSealedSaveOutliveAQuit() async throws {
         let a = try picture("a")
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.body = "# Photo\n![](attachments/a.png)"
@@ -395,11 +404,10 @@ import os
         let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
         #expect(sealed.originals == [a])
 
-        try await store.holdBack(sealed.originals)
-        #expect(try listed() == [entry(a.standardizedFileURL.path)], "listed before the sealed save")
         note.body = sealed.body
-        _ = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
-        #expect(try listed() == [entry(a.standardizedFileURL.path)], "still listed after the sealed save")
+        _ = try await store.encrypt(
+            note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: sealed.originals)
+        #expect(try listed() == [entry(a.standardizedFileURL.path)], "listed with the sealed save")
         // Leaf quits here, before `removeOriginals`.
 
         let list = self.list
@@ -416,15 +424,107 @@ import os
         #expect(try listed() == nil)
     }
 
-    /// The sealed save failed: the plain note on disk still names the original, so the retry keeps it and lets it go.
-    @Test func anOriginalListedForASaveThatFailedStaysWhileItsNoteNamesIt() async throws {
-        let a = try picture("a")
-        try write("# Photo\n![](attachments/a.png)", to: "Photo.md")
-        try await store.holdBack([a])
+    /// A store whose reads of note files fail while `failing` is set, so a save stops after its journal entry.
+    private func storeFailingReads() -> (store: NoteStore, failing: OSAllocatedUnfairLock<Bool>) {
+        let failing = OSAllocatedUnfairLock(initialState: false)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { url in
+                if failing.withLock({ $0 }) { throw CocoaError(.fileReadUnknown) }
+                return try Data(contentsOf: url)
+            }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        return (store, failing)
+    }
 
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval(namedElsewhere: [a]))
-        #expect(exists(a))
+    /// A plain note linking `a.png`, saved by `store`, and a sealed save of it that fails after its journal entry: the
+    /// person may then delete the link, so nothing is listed (residual 2 of the final review).
+    private func failedSealedSave(of a: URL) async throws -> Note {
+        let (store, failing) = storeFailingReads()
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Photo\n![](attachments/a.png)"
+        note = try await store.save(note)
+        let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
+        var sealing = note
+        sealing.body = sealed.body
+        failing.withLock { $0 = true }
+        await #expect(throws: (any Error).self) {
+            try await store.encrypt(
+                sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
+        }
+        return note
+    }
+
+    @Test func aSealedSaveThatFailsListsNothing() async throws {
+        let a = try picture("a")
+        let note = try await failedSealedSave(of: a)
+
         #expect(try listed() == nil)
+        // The person deletes the link; a retry then has nothing to act on.
+        try "# Photo".write(to: note.url, atomically: true, encoding: .utf8)
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval())
+        #expect(exists(a))
+    }
+
+    /// The failed save's journal entry is written back at the next launch: its originals go on the list with it.
+    @Test func recoveryListsTheOriginalsOfTheSaveItWritesBack() async throws {
+        let a = try picture("a")
+        let note = try await failedSealedSave(of: a)
+
+        let outcomes = try await store.recoverPendingSaves()
+
+        #expect(outcomes == [.restored(note.url)])
+        #expect(try listed() == [entry(a.standardizedFileURL.path)])
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: []) == PictureRemoval(removed: [a]))
+    }
+
+    /// A quit between the sealed write and the list's: the entry is found already saved, and its originals listed.
+    @Test func recoveryListsTheOriginalsOfASaveItFindsWritten() async throws {
+        let a = try picture("a")
+        let url = try write("sealed", to: "Photo.md")
+        try await store.writeJournal(
+            NoteStore.RecoveryEntry(
+                id: UUID(), url: url, text: "sealed", base: nil, held: [entry(a.standardizedFileURL.path)]))
+
+        #expect(try await store.recoverPendingSaves() == [.alreadySaved(url)])
+        #expect(try listed() == [entry(a.standardizedFileURL.path)])
+    }
+
+    // MARK: The sealed copies of a save that failed (Task 7)
+
+    @Test func theCopiesOfAFailedSealedSaveGoWhenNothingCanWriteItBack() async throws {
+        let copy = try Attachments.save(Data("x".utf8), preferredName: "c", fileExtension: "leafpic", in: folder.notes)
+        let note = try await store.createNote(untitledPrefix: "Untitled")
+
+        await store.discardSealedCopies([copy.url], of: note)
+
+        #expect(!exists(copy.url))
+    }
+
+    /// The failed save's journal entry may be written back at the next launch, and links them: they wait until a
+    /// later save of the note takes its place.
+    @Test func theCopiesOfAFailedSealedSaveWaitForItsJournalEntry() async throws {
+        let a = try picture("a")
+        let (store, failing) = storeFailingReads()
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.body = "# Photo\n![](attachments/a.png)"
+        note = try await store.save(note)
+        let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
+        var sealing = note
+        sealing.body = sealed.body
+        failing.withLock { $0 = true }
+        await #expect(throws: (any Error).self) {
+            try await store.encrypt(
+                sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
+        }
+
+        await store.discardSealedCopies(sealed.copies, of: note)
+        #expect(sealed.copies.allSatisfy(exists), "the journal entry links them")
+
+        failing.withLock { $0 = false }
+        note.body = "# Photo, edited"
+        _ = try await store.save(note)
+        #expect(!sealed.copies.contains(where: exists), "gone with the entry")
+        #expect(exists(a))
     }
 
     /// The walk reads every note and file: a save goes on meanwhile.

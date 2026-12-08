@@ -56,6 +56,9 @@ public enum NoteStoreError: Error, Equatable {
     /// A file in the recovery journal cannot be read. It may hold a note's unsaved text, so no note moves until it can
     /// be read, or until someone moves the file out of the journal's folder.
     case unreadableJournalEntry(URL)
+    /// The held-back list cannot be read or written now, so a save that would unlink plain originals writes nothing:
+    /// an original is never unlinked without a record of it (final review, residual 1).
+    case heldBackListUnavailable
     /// The file is in neither this store's notes folder nor its archive, so the store never moves it: a note of
     /// another folder would leave that folder for this one's trash, archive or notebooks.
     case notInStore(URL)
@@ -71,7 +74,7 @@ extension NoteStoreError: LocalizedError {
                 localized:
                     "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
                 comment: "A move failed; the argument is the full path of the journal file to move away by hand")
-        case .notUTF8, .notInTrash, .notANotebook, .locked, .notInStore:
+        case .notUTF8, .notInTrash, .notANotebook, .locked, .notInStore, .heldBackListUnavailable:
             nil
         }
     }
@@ -173,6 +176,9 @@ public actor NoteStore {
     private var recoveryIncomplete = false
     /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
     private var journaledHere: Set<UUID> = []
+    /// The sealed copies of a note's pictures written for a sealed save that failed while its journal entry stayed:
+    /// the next launch may write that text back, so they wait until a later save of the note takes its place.
+    private var failedSaveCopies: [UUID: [URL]] = [:]
 
     // File coordination and F_FULLFSYNC block, so they run on our own queue, not the shared thread pool.
     private let queue = DispatchSerialQueue(label: "Leaf.NoteStore")
@@ -291,19 +297,26 @@ public actor NoteStore {
     /// Writes the note to disk durably. If the file was changed by someone else since we last read or wrote it,
     /// the two are merged line by line when they touched different lines, and the returned note holds the merged
     /// text; otherwise the other version is first preserved as a conflict copy.
+    ///
+    /// `originals` are the plain pictures this save unlinks, sealed (`PictureSealing.sealLinks`): they go on the
+    /// held-back list once the text is on disk, and never for a save that fails, whose note may still show them
+    /// (final review, residual 2). The list is checked first: when it cannot take them, nothing is written
+    /// (`NoteStoreError.heldBackListUnavailable`).
     @discardableResult
-    public func save(_ note: Note) throws -> Note {
+    public func save(_ note: Note, holdingBack originals: [URL] = []) throws -> Note {
         // An empty editor over a locked note, or a stale copy of it, must not replace the sealed text (ADR-0018).
         if note.lock == nil, encrypted.contains(note.id), !NoteCipher.isSealed(note.body) {
             throw NoteStoreError.locked(urls[note.id] ?? note.url)
         }
-        return try writeNote(note, opening: note.lock)
+        return try writeNote(note, opening: note.lock, holdingBack: originals)
     }
 
     /// `save` without its guard. `key` opens a sealed version found on disk, so it can be merged.
-    private func writeNote(_ note: Note, opening key: NoteLock?) throws -> Note {
+    private func writeNote(_ note: Note, opening key: NoteLock?, holdingBack originals: [URL] = []) throws -> Note {
         var note = note
         if let known = urls[note.id] { note.url = known }  // the store's URL wins over a copy taken before a rename
+        let held = entries(of: originals)
+        if !held.isEmpty { try requireHeldBackList() }
         let fileText: String
         (note.text, fileText) = try sealed(note.text, with: note.lock)  // the journal and the file never hold it plain
         let data = Data(fileText.utf8)
@@ -313,7 +326,11 @@ public actor NoteStore {
             note.url = NoteNaming.availableURL(
                 for: note.url.lastPathComponent, in: note.url.deletingLastPathComponent())
         }
-        try writeJournal(RecoveryEntry(id: note.id, url: note.url, text: fileText, base: base.flatMap { $0 }?.hex))
+        // The entry names the originals too: a quit after the write and before the list's leaves them to recovery.
+        try writeJournal(
+            RecoveryEntry(
+                id: note.id, url: note.url, text: fileText, base: base.flatMap { $0 }?.hex,
+                held: held.isEmpty ? nil : held))
 
         let ancestor = baseTexts[note.id]
         var written = data
@@ -338,6 +355,11 @@ public actor NoteStore {
                 }
             }
             try Self.safeWrite(written, to: url)
+        }
+        // Not written now (checked a moment ago), the list is tried again by `removeOriginals`.
+        try? list(held)
+        if let stale = failedSaveCopies.removeValue(forKey: note.id) {  // their text can no longer come back
+            removeSealedCopies(stale.filter { !Attachments.names($0.lastPathComponent, in: note.text.text) })
         }
         if let merged { note.text = NoteText(parsing: merged) }
         bases[note.id] = SHA256.hash(data: written)
@@ -634,12 +656,38 @@ public actor NoteStore {
         return removal
     }
 
-    /// Puts `originals` on the held-back list before the sealed save that makes them removable, so a quit before
-    /// `removeOriginals` still leaves a record the next retry finishes. Safe when that save fails: the retry keeps a
-    /// file a note on disk still names. Throws when the list cannot be written, or exists and cannot be read; it is
-    /// then never written over, and `removeOriginals` removes none of them (final review, item 3).
-    public func holdBack(_ originals: [URL]) throws {
-        try list(entries(of: originals))
+    /// After a sealed save that failed: removes the sealed `copies` its pictures were written to, which only its text
+    /// links, once nothing can write that text: no journal entry of the note waits. One waits when the write itself
+    /// failed, and the next launch may write it back: they wait with it, until a later save of the note replaces it
+    /// (Task 7's review).
+    public func discardSealedCopies(_ copies: [URL], of note: Note) {
+        guard !copies.isEmpty else { return }
+        if hasJournalEntry(for: note.id) {
+            failedSaveCopies[note.id, default: []] += copies
+        } else {
+            removeSealedCopies(copies)
+        }
+    }
+
+    /// Deletes each sealed copy that is still a regular file in `attachments`.
+    private func removeSealedCopies(_ copies: [URL]) {
+        for copy in copies {
+            try? coordinatedWrite(copy, options: .forDeleting) { url in
+                guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }
+                try FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
+    /// Throws `heldBackListUnavailable` unless the list can take entries now: it can be read (or there is none yet),
+    /// and the file, or the folder it is written in, can be written.
+    private func requireHeldBackList() throws {
+        let manager = FileManager.default
+        let folder = heldBackList.deletingLastPathComponent()
+        do { _ = try heldBackEntries() } catch { throw NoteStoreError.heldBackListUnavailable }
+        for place in [heldBackList, folder] where manager.fileExists(atPath: place.path) {
+            guard manager.isWritableFile(atPath: place.path) else { throw NoteStoreError.heldBackListUnavailable }
+        }
     }
 
     /// Each regular file of `originals` in `attachments` as it is now; one that cannot be looked at is left out.
@@ -945,21 +993,25 @@ public actor NoteStore {
 
     /// Encrypts the note under `key` (`NoteCipher.newLock`) and saves it sealed; it stays unlocked in memory. The hint
     /// goes into the frontmatter on one line, where it can be read without the password.
-    public func encrypt(_ note: Note, with key: NoteLock, hint: String?) throws -> Note {
+    public func encrypt(_ note: Note, with key: NoteLock, hint: String?, holdingBack originals: [URL] = []) throws
+        -> Note
+    {
         var note = note
         note.lock = key
         note.text[NoteCipher.hintKey] = Self.oneLine(hint)
-        return try save(note)
+        return try save(note, holdingBack: originals)
     }
 
     /// Writes an unlocked note sealed under `key` (`NoteCipher.changingPassword`) with its new hint; a version on disk
     /// is opened with the note's old key for the merge. It stays unlocked in memory, under `key`.
-    public func changeLock(_ note: Note, to key: NoteLock, hint: String?) throws -> Note {
+    public func changeLock(_ note: Note, to key: NoteLock, hint: String?, holdingBack originals: [URL] = []) throws
+        -> Note
+    {
         guard let old = note.lock else { throw NoteStoreError.locked(note.url) }
         var changed = note
         changed.lock = key
         changed.text[NoteCipher.hintKey] = Self.oneLine(hint)
-        return try writeNote(changed, opening: old)
+        return try writeNote(changed, opening: old, holdingBack: originals)
     }
 
     /// A hint on one line, or nil when nothing is left of it.
@@ -1356,6 +1408,8 @@ public actor NoteStore {
             }
             do {
                 let outcome = try recover(entry)
+                // Its text is on disk now, so the originals it unlinked are listed, as its save would have.
+                try? list(entry.held ?? [])
                 try? FileManager.default.removeItem(at: file)  // if it stays, the next launch finds it already saved
                 outcomes.append(outcome)
             } catch {
@@ -1394,6 +1448,8 @@ public actor NoteStore {
         var text: String
         /// Hex SHA-256 of the file before this save; `nil` if unknown or the note was new.
         var base: String?
+        /// The plain originals this save unlinks (`save(_:holdingBack:)`), listed once its text is on disk.
+        var held: [HeldBackEntry]? = nil
     }
 
     func journalURL(for id: UUID) -> URL {

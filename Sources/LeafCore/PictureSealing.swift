@@ -8,6 +8,8 @@ public struct SealedLinks: Sendable, Equatable {
     public var body: String
     /// Plain files in `attachments` that every link in `body` now names sealed.
     public var originals: [URL]
+    /// The sealed copies written for them, which only `body` links: removed again when it is not saved.
+    public var copies: [URL] = []
     /// Picture links left as written: outside `attachments`, from the web, missing, or still being written.
     public var leftPlain: Int
     /// Links that are not pictures (`.link(destination:)`) to files in `attachments`: they stay plain files and the
@@ -181,6 +183,7 @@ public enum PictureSealing {
             throw error
         }
         result.originals.removeAll { stillNamedPlain.contains(resolved($0)) }
+        result.copies = written
         result.body = replacing(edits, in: body)
         return result
     }

@@ -859,17 +859,23 @@ public actor NoteStore {
 
     /// The folders whose files may link a picture: the notes folder, and the archive when it lies elsewhere. An archive
     /// not made yet, in a folder that is there, holds nothing; one whose folder is missing too may be on a disk that is
-    /// not there now, and is read as one that cannot be (Task 6's review).
+    /// not there now, and is read as one that cannot be (Task 6's review). So is one Leaf cannot look at, and one under
+    /// `/Volumes`, where a disk not mounted leaves nothing or an empty mount point (review of group A).
     private nonisolated var linkPlaces: [URL] {
         guard !Backups.isInside(archiveFolder, folder) else { return [folder] }
-        var isFolder: ObjCBool = false
         let manager = FileManager.default
-        // Nothing at all there, not even a link: one to a disk not there now would read as missing.
-        if (try? manager.attributesOfItem(atPath: archiveFolder.path)) == nil,  // nothing to read: none there
-            manager.fileExists(atPath: archiveFolder.deletingLastPathComponent().path, isDirectory: &isFolder),
-            isFolder.boolValue
-        {
-            return [folder]
+        var isFolder: ObjCBool = false
+        do {
+            _ = try manager.attributesOfItem(atPath: archiveFolder.path)  // a link too, even to a disk not there now
+        } catch CocoaError.fileReadNoSuchFile {
+            if !Backups.isInside(archiveFolder, URL(filePath: "/Volumes")),
+                manager.fileExists(atPath: archiveFolder.deletingLastPathComponent().path, isDirectory: &isFolder),
+                isFolder.boolValue
+            {
+                return [folder]
+            }
+        } catch {
+            // There, but Leaf may not look at it: read as a folder that cannot be read, so every picture stays.
         }
         return [folder, archiveFolder]
     }

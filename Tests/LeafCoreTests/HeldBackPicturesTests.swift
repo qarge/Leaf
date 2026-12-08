@@ -912,8 +912,12 @@ import os
         #expect(exists(a))
     }
 
-    /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may (Task 6).
-    @Test(arguments: ["not made yet", "on a disk not there", "linked to a disk not there"])
+    /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may, and so may one
+    /// Leaf cannot look at (Task 6; review of group A: a disk not mounted, or a folder Leaf may not search).
+    @Test(arguments: [
+        "not made yet", "on a disk not there", "linked to a disk not there", "in a folder Leaf cannot search",
+        "a disk not mounted", "on a disk not mounted",
+    ])
     func anArchiveNotMadeYetHoldsNothing(kind: String) async throws {
         let a = try picture("a")
         let disk = folder.url.appending(path: "Disk")
@@ -924,8 +928,19 @@ import os
             try FileManager.default.createSymbolicLink(
                 at: disk.appending(path: "Archive"), withDestinationURL: URL(filePath: "/Volumes/Not There/Archive"))
         }
+        var archive = disk.appending(path: "Archive")
+        if kind == "in a folder Leaf cannot search" {
+            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: disk.path)
+        }
+        // Searchable again for the clean-up; failing, the folder only stays in the temporary directory.
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: disk.path) }
+        if kind == "a disk not mounted" { archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)") }
+        if kind == "on a disk not mounted" {  // its mount point left behind would read as a folder that is there
+            archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)/Archive")
+        }
         let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: disk.appending(path: "Archive"),
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: archive,
             heldBackList: list, readFile: { try Data(contentsOf: $0) },
             discardPicture: { try FileManager.default.removeItem(at: $0) })
 

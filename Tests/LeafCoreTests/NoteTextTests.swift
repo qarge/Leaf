@@ -41,6 +41,18 @@ import Testing
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
+    /// One rule reads a key everywhere, YAML's (review of Task 1): a quoted key is its name, a `#` line is a comment,
+    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so; the
+    /// subscript and the blank check now do too.
+    @Test func aKeyIsReadByOneRule() {
+        let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
+        #expect(text["color"] == "teal")
+        #expect(text["pinned"] == nil && text["#pinned"] == nil)
+        #expect(NoteText.keyName(of: "#pinned: true") == nil, "a comment")
+        #expect(NoteText(parsing: "---\npinned:true\n---\nbody")["pinned"] == nil)
+        #expect(NoteText(parsing: "---\r\npinned: true\r\n---\r\nbody")["pinned"] == "true")
+    }
+
     @Test func aNoteStartingWithARuleKeepsItAndGetsItsOwnFrontmatterAbove() {
         var text = NoteText(parsing: "---\nIntro para\n---\nRest")
         text["id"] = "x"

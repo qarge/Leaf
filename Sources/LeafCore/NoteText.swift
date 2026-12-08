@@ -125,8 +125,12 @@ public struct NoteText: Sendable, Equatable {
         line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- ")
     }
 
-    /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil.
-    static func keyName(of line: String) -> String? {
+    /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil: YAML's
+    /// rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses (review of Task 1).
+    static func keyName(of line: String) -> String? { keyAndValue(of: line)?.key }
+
+    /// The key and what follows its colon.
+    private static func keyAndValue(of line: String) -> (key: String, value: Substring)? {
         var rest = Substring(line)
         let name: Substring
         if let quote = rest.first, quote == "\"" || quote == "'" {
@@ -135,14 +139,14 @@ public struct NoteText: Sendable, Equatable {
             rest = rest[rest.index(after: close)...]
             guard rest.first == ":" else { return nil }
         } else {
-            guard let first = rest.first, !first.isWhitespace, first != "-",
+            guard let first = rest.first, !first.isWhitespace, first != "-", first != "#",
                 let colon = rest.firstIndex(of: ":"), !rest[..<colon].contains(where: \.isWhitespace)
             else { return nil }
             name = rest[..<colon]
             rest = rest[colon...]
         }
         let afterColon = rest.dropFirst()
-        return afterColon.isEmpty || afterColon.first?.isWhitespace == true ? String(name) : nil
+        return afterColon.isEmpty || afterColon.first?.isWhitespace == true ? (String(name), afterColon) : nil
     }
 
     /// The first and closing fence lines with their line breaks (the first with its BOM), or nil without frontmatter.
@@ -160,13 +164,12 @@ public struct NoteText: Sendable, Equatable {
         return String(line) == "---"
     }
 
+    /// A key line (`keyName`) of the frontmatter, its line break kept, with its value trimmed and unquoted.
     private static func keyValue(_ line: String) -> (key: String, value: String)? {
-        guard let first = line.first, !first.isWhitespace, first != "#", let colon = line.firstIndex(of: ":") else {
+        guard let (key, rest) = keyAndValue(of: line.hasSuffix("\r") ? String(line.dropLast()) : line) else {
             return nil
         }
-        let key = String(line[..<colon])
-        guard !key.contains(where: \.isWhitespace) else { return nil }
-        var value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
+        var value = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote {
             value = String(value.dropFirst().dropLast())
         }

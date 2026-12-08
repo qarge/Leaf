@@ -165,8 +165,12 @@ extension SheetController {
                     sealed.body = links.body
                     mustWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
                 }
-                guard mustWrite, self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed
-                else { return nil }
+                guard mustWrite else { return nil }
+                guard self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed else {
+                    // Only the text not written linked them, and their keys go with it (review of groups B-D).
+                    await store.discardSealedCopies(links.copies, of: current)
+                    return nil
+                }
                 func write(_ note: Note, holdingBack originals: [URL]) async throws -> Note {
                     guard let newLock else { return try await store.save(note, holdingBack: originals) }
                     return try await store.changeLock(

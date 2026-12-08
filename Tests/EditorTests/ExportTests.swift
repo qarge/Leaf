@@ -199,6 +199,23 @@ import Testing
         #expect(document.string?.contains("Below") == true, "the text after the picture is drawn")
     }
 
+    /// Each page holds only the lines it shows: a page drew a whole paragraph and hid what fell outside it, so a search
+    /// in Preview found a page's neighbouring lines on it (review of task 4).
+    @Test(arguments: [" ", "\n\n"]) func eachWordIsOnOnePage(apart space: String) throws {
+        let words = (1...1500).map { String(format: "w%04d", $0) }
+        let data = try Export.data(.pdf, body: words.joined(separator: space), title: "t")
+        let document = try #require(PDFDocument(data: data))
+        #expect(document.pageCount > 1)
+        var pages: [String: [Int]] = [:]
+        for index in 0..<document.pageCount {
+            for word in document.page(at: index)?.string?.split(whereSeparator: { $0.isWhitespace }) ?? [] {
+                pages[String(word), default: []].append(index)
+            }
+        }
+        let misplaced = words.filter { pages[$0]?.count != 1 }
+        #expect(misplaced.isEmpty, "\(misplaced.prefix(5)): \(misplaced.prefix(5).map { pages[$0] ?? [] })")
+    }
+
     /// No line is cut in half at a page break: the content area's first and last pixel rows hold no ink.
     @Test func aPDFBreaksPagesBetweenLines() throws {
         let body = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")

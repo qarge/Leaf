@@ -144,7 +144,10 @@ public enum Export {
         let margin: CGFloat = 56
         var paper = CGRect(origin: .zero, size: NSPrintInfo.shared.paperSize)
         let content = CGSize(width: paper.width - 2 * margin, height: paper.height - 2 * margin)
-        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: content.width, height: 1))
+        // TextKit 1 draws the lines a page shows; TextKit 2 drew whole paragraphs, the clip only hid the lines a page
+        // does not show, and a search in Preview found them on it (review of task 4).
+        let view = NSTextView(usingTextLayoutManager: false)
+        view.frame = NSRect(x: 0, y: 0, width: content.width, height: 1)
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.textStorage?.setAttributedString(text)

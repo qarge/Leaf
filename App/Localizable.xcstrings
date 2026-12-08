@@ -6251,6 +6251,23 @@
           }
         }
       }
+    },
+    " and %lld more": {
+      "comment": "After three note titles",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " and %lld more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " и ещё %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

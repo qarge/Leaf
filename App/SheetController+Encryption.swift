@@ -464,8 +464,12 @@ extension SheetController {
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             } else {
-                let titles = removal.olderNotes.map { $0.deletingPathExtension().lastPathComponent }
-                    .joined(separator: ", ")
+                // Three named, the rest counted: a folder of older notes made an alert taller than the screen.
+                let named = removal.olderNotes.prefix(3).map { $0.deletingPathExtension().lastPathComponent }
+                let more = removal.olderNotes.count - named.count
+                let titles =
+                    named.joined(separator: ", ")
+                    + (more > 0 ? String(localized: " and \(more) more", comment: "After three note titles") : "")
                 lines.append(
                     String(
                         localized: """

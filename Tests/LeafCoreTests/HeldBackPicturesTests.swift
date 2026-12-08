@@ -116,6 +116,33 @@ import os
         #expect(try listed() == nil, "an empty list is no file")
     }
 
+    /// An original held back twice, by two Encrypts or a retry, is listed once (review of Task 6).
+    @Test func anOriginalHeldBackTwiceIsListedOnce() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(try listed() == [entry(a.standardizedFileURL.path)])
+    }
+
+    /// An original a note has linked since it was held back is that note's picture now: the retry keeps the file and
+    /// takes it off the list, so no later retry removes it (review of Task 6).
+    @Test func aRetryDropsAnEntryANoteNowNames() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: older)
+        try write("![](attachments/a.png)", to: "Plain.md")
+
+        let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
+
+        #expect(retry == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+        #expect(try listed() == nil)
+    }
+
     @Test func sealedCopiesAreNotRemembered() async throws {
         let copy = try Attachments.reserveSealed(in: folder.notes).url
         try olderNote(at: "Old.md")

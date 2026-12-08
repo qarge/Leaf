@@ -240,6 +240,32 @@ import Testing
         #expect(throws: POSIXError.self) { try PictureSealing.unsealLinks(in: body, notesFolder: notes) }
     }
 
+    /// A copy that fails takes the copies made before it away, and the body is not rewritten: nothing half-sealed, and
+    /// no sealed file that no link opens (Task 5, ruling 3).
+    @Test func aCopyThatFailsTakesTheOthersAway() throws {
+        let notes = try notes()
+        _ = try put(a, "a.png", in: notes)
+        let unreadable = try put(b, "b.png", in: notes).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable)
+        defer { restorePermissions(of: unreadable) }
+        #expect(throws: (any Error).self) {
+            try PictureSealing.sealLinks(in: "![](attachments/a.png) ![](attachments/b.png)", notesFolder: notes)
+        }
+        #expect(try sealedFiles(in: notes).isEmpty)
+    }
+
+    /// A plain link to a sealed picture, `[photo](….leafpic#key=…)`, is unsealed with the picture links to it: left
+    /// sealed, it would name a file no key opens once the note is plain (review of Task 5).
+    @Test func aPlainLinkToASealedPictureIsUnsealedToo() throws {
+        let notes = try notes()
+        let key = SealedPicture.newKey()
+        _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
+        let link = SealedPicture.link(to: "attachments/x.leafpic", key: key)
+        let unsealed = try PictureSealing.unsealLinks(in: "![](\(link)) [photo](\(link))", notesFolder: notes)
+        #expect(unsealed.body == "![](attachments/photo.jpg) [photo](attachments/photo.jpg)")
+        #expect(unsealed.written.map(\.lastPathComponent) == ["photo.jpg"])
+    }
+
     /// Every destination is found where it is written, escaped or in `<…>`; an empty one names nothing that stays
     /// readable (review of Task 5).
     @Test func everyDestinationIsFoundAsWritten() throws {

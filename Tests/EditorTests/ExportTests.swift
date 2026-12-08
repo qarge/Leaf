@@ -107,7 +107,8 @@ import Testing
     @Test func copyingCarriesPicturesAsRTFD() throws {
         let folder = try folderWithPicture()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
+        let pasteboard = NSPasteboard.withUniqueName()  // tests run side by side: each has its own
+        defer { pasteboard.releaseGlobally() }
         try Export.copyAsRichText(body: "Look ![dot](attachments/dot.png)", title: "t", baseURL: folder, to: pasteboard)
         let rich = pasteboard.data(forType: .rtfd).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
         var pictures = 0
@@ -164,16 +165,23 @@ import Testing
         #expect(Export.hasStoredPictures(body: "![d](attachments/dot.png)", baseURL: folder))
     }
 
+    /// No page of a PDF goes through a file, pictures included: one from an encrypted note is never written plain
+    /// (whole-note encryption design, 2026-12-06). Other tests write their own folders there meanwhile, so only PDFs
+    /// are compared.
     @Test func aPDFLeavesNothingInTheTemporaryFolder() throws {
         func pdfs() -> Set<String> {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []
             return Set(names.filter { $0.hasSuffix(".pdf") })
         }
+        let (folder, link, _) = try folderWithSealedPicture()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let before = pdfs()
-        let body = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")
-        let data = try Export.data(.pdf, body: body, title: "t")
+        let lines = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")
+        let data = try Export.data(.pdf, body: "![s](\(link))\n\n" + lines, title: "t", baseURL: folder)
         #expect(String(decoding: data.prefix(4), as: UTF8.self) == "%PDF")
         #expect(pdfs() == before)
+        // The 2 by 2 dot, not the 48 by 48 icon a picture that cannot be found gets.
+        #expect(data.range(of: Data("/Width 2 /Height 2 ".utf8)) != nil, "the picture is in the PDF")
         #expect((PDFDocument(data: data)?.pageCount ?? 0) > 1)
         #expect(PDFDocument(data: data)?.string?.contains("Line 300 of the note") == true, "the text is drawn")
     }
@@ -248,7 +256,8 @@ import Testing
     }
 
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {
-        let pasteboard = NSPasteboard(name: .init("LeafExportTests"))
+        let pasteboard = NSPasteboard.withUniqueName()  // tests run side by side: each has its own
+        defer { pasteboard.releaseGlobally() }
         try Export.copyAsRichText(body: Self.note, title: "Trip ideas", to: pasteboard)
         #expect(pasteboard.string(forType: .string) == Self.note)
         #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)

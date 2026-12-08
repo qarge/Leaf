@@ -128,6 +128,29 @@ import Testing
         #expect(sealed.body.wholeMatch(of: pattern) != nil)
     }
 
+    /// A picture iCloud has evicted shows as `.name.icloud` until it comes down: still a file the text points at, and
+    /// listed (review of group A).
+    @Test func anEvictedPictureIsStillPointedAt() throws {
+        let notes = try notes()
+        _ = try put(a, ".b.png.icloud", in: notes)
+        _ = try put(a, ".x.leafpic.icloud", in: notes)
+        let text = "<img src=\"attachments/b.png\"> <img src=\"attachments/x.leafpic\">"
+        #expect(try PictureSealing.namesPointedAt(in: text, notesFolder: notes) == ["b.png"])
+    }
+
+    /// A text that points nowhere into the folder needs no listing of it, which every save of an unlocked note would
+    /// pay for: nothing is named, even when the folder cannot be listed (review of group A).
+    @Test func aTextPointingNowhereNeedsNoListing() throws {
+        let notes = try notes()
+        let folder = Attachments.folder(in: notes).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder)
+        defer { restorePermissions(of: folder) }
+        #expect(try PictureSealing.namesPointedAt(in: "![](elsewhere/a.png) words", notesFolder: notes) == [])
+        #expect(throws: (any Error).self) {
+            try PictureSealing.namesPointedAt(in: "<img src=\"attachments/a.png\">", notesFolder: notes)
+        }
+    }
+
     @Test func oddNamesRoundTrip() throws {
         let notes = try notes()
         let original = try put(a, "Фото 1.png", in: notes)
@@ -212,8 +235,7 @@ import Testing
 
         let folder = Attachments.folder(in: notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
-        // Writable again for the clean-up; failing, the folder only stays in the temporary directory.
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+        defer { restorePermissions(of: folder) }
         let body = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: key)))"
         #expect(throws: POSIXError.self) { try PictureSealing.unsealLinks(in: body, notesFolder: notes) }
     }

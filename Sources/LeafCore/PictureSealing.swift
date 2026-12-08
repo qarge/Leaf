@@ -118,19 +118,26 @@ public enum PictureSealing {
     /// a file by its name, `[[…`: how HTML, a reference link, a file address or a person's own frontmatter, and
     /// Obsidian's `![[a.png]]`, link a picture the Markdown engine does not read as a link. Encoded as
     /// `plainLinkNames` lists them. Only those places are compared with the folder's names: searching the text for
-    /// every file took seconds for a long note and a thousand pictures (final review).
-    /// Throws when the folder is there but cannot be listed.
+    /// every file took seconds for a long note and a thousand pictures (final review). Only files there are named, a
+    /// picture iCloud has evicted (`.name.icloud`) included: what follows `attachments/` or `[[` may be any words, or
+    /// another note's title, which an encrypted note's plain list must not show (review of group A). Throws when the
+    /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
+        let lower = text.lowercased()
+        let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
+        guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]
         do {
             names = try FileManager.default.contentsOfDirectory(atPath: Attachments.folder(in: notesFolder).path)
         } catch CocoaError.fileReadNoSuchFile {
             return []  // no pictures yet
         }
+        let evicted = ".icloud"
+        names = names.map {
+            $0.hasPrefix(".") && $0.hasSuffix(evicted) ? String($0.dropFirst().dropLast(evicted.count)) : $0
+        }
         names.removeAll { $0.hasPrefix(".") || $0.hasSuffix("." + SealedPicture.fileExtension) }
-        let lower = text.lowercased()
-        let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
-        guard !names.isEmpty, !places.isEmpty else { return [] }
+        guard !names.isEmpty else { return [] }
         var files: [String: String] = [:]  // by each spelling, lowercased
         for file in names { for spelling in Attachments.spellings(of: file) { files[spelling.lowercased()] = file } }
         let lengths = Set(files.keys.map(\.count)).sorted()

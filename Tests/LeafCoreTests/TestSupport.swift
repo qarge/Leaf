@@ -32,6 +32,11 @@ final class TemporaryFolder {
     }
 }
 
+/// Gives a folder a test made unreadable its permissions back.
+func restorePermissions(of path: String) {
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)  // else it stays in /tmp
+}
+
 func readString(_ url: URL) throws -> String {
     try String(contentsOf: url, encoding: .utf8)
 }

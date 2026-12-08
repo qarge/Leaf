@@ -933,8 +933,7 @@ import os
             try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: disk.path)
         }
-        // Searchable again for the clean-up; failing, the folder only stays in the temporary directory.
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: disk.path) }
+        defer { restorePermissions(of: disk.path) }
         if kind == "a disk not mounted" { archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)") }
         if kind == "on a disk not mounted" {  // its mount point left behind would read as a folder that is there
             archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)/Archive")

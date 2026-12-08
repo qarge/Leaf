@@ -640,13 +640,14 @@ public actor NoteStore {
 
     // MARK: Plain originals of sealed pictures
 
-    /// Deletes for good each of `originals` that no file under the notes folder or the archive names, nor any of
-    /// `texts` (the open, unlocked note, which the files cannot show): not to the macOS Trash, where a readable copy
-    /// would defeat the encryption. While any file may name one and cannot be read (a version 1 or 2 note among them),
-    /// they all stay, held back and remembered on the list unless `remembering` is false (whole-note encryption
-    /// design, 2026-12-06).
+    /// Deletes for good each of `originals` that no file under the notes folder or the archive names, nor any text
+    /// `openTexts` gives (the open notes, which the files cannot show yet), asked again after the walk: not to the
+    /// macOS Trash, where a readable copy would defeat the encryption. While any file may name one and cannot be read
+    /// (a version 1 or 2 note among them), they all stay, held back and remembered on the list unless `remembering` is
+    /// false (whole-note encryption design, 2026-12-06).
     public func removeOriginals(
-        _ originals: [URL], keepingThoseNamedIn texts: [String], remembering: Bool = true
+        _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
+        remembering: Bool = true
     ) async -> PictureRemoval {
         // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
         // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
@@ -655,7 +656,7 @@ public actor NoteStore {
         let entries = entries(of: originals)
         let listed = remembering && (try? list(entries)) != nil
         var removal = await sweep(
-            originals, keepingThoseNamedIn: texts, heldAs: remembering && !listed ? [] : entries)
+            originals, keepingThoseNamedIn: openTexts, heldAs: remembering && !listed ? [] : entries)
         if listed {
             let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
             settle(Set(entries.filter { !stillHeld.contains($0.path) }))
@@ -708,7 +709,9 @@ public actor NoteStore {
     /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note
     /// encryption design, 2026-12-06).
     @discardableResult
-    public func retryHeldBack(keepingThoseNamedIn texts: [String]) async -> PictureRemoval {
+    public func retryHeldBack(keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String]) async
+        -> PictureRemoval
+    {
         guard let listed = try? heldBackEntries() else { return PictureRemoval() }  // waits until it can be read
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
@@ -726,7 +729,7 @@ public actor NoteStore {
                 continue  // cannot be looked at now: it stays listed, for a later try
             }
         }
-        let removal = await sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: texts, heldAs: same)
+        let removal = await sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: openTexts, heldAs: same)
         // Removed, named by another note (its picture now), or not a file to remove at all: it leaves the list.
         let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
         for entry in same where !stillHeld.contains(entry.path) { settled.insert(entry) }
@@ -772,9 +775,11 @@ public actor NoteStore {
     /// looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit. An
     /// original with an entry (`entries`, read before the check) is removed only while it is still that file.
     private func sweep(
-        _ originals: [URL], keepingThoseNamedIn texts: [String], heldAs entries: [HeldBackEntry]
+        _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
+        heldAs entries: [HeldBackEntry]
     ) async -> PictureRemoval {
         let held = Dictionary(entries.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        let texts = await openTexts()
         var removal = PictureRemoval()
         var seen: Set<String> = []
         var unnamed: [URL] = []
@@ -794,8 +799,12 @@ public actor NoteStore {
             removal.olderNotes = olderNotes
             return removal
         }
+        // Read again: a link pasted into an open note during the walk keeps its picture (final review).
+        let textsNow = await openTexts()
         for original in unnamed {
-            guard !named.contains(original) else {
+            guard !named.contains(original),
+                !textsNow.contains(where: { Attachments.names(original.lastPathComponent, in: $0) })
+            else {
                 removal.namedElsewhere.append(original)
                 continue
             }

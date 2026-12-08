@@ -215,11 +215,10 @@ extension SheetController {
         guard let originals else { return false }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts, with whatever was typed by then (review of Task 8).
+        // it starts and again before anything is removed (review of Task 8, final review).
         Task {
-            let texts = openTexts
-            if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: texts) }
-            await store.retryHeldBack(keepingThoseNamedIn: texts)
+            if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts }) }
+            await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
         }
         return true
     }
@@ -332,7 +331,7 @@ extension SheetController {
             if !isSheetShown { await lockNoteAfterHiding() }  // hidden while it was sealed
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed.
-        let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: openTexts)
+        let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: { openTexts })
         showStaysReadable(sealed.links, removal, waiting: sealed.waiting)
         return sealed.isInView
     }
@@ -501,7 +500,7 @@ extension SheetController {
             // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go, not
             // awaited, as in `finishSealing`.
             if old.version == 1, !(await finishSealing()) {
-                Task { await store.retryHeldBack(keepingThoseNamedIn: openTexts) }
+                Task { await store.retryHeldBack(keepingThoseNamedIn: { openTexts }) }
             }
         }
         isChangingPassword = false
@@ -599,7 +598,7 @@ extension SheetController {
             return
         }
         // Not remembered: another encrypted note may carry the same key in a copied link, so its copy waits for it.
-        _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: openTexts, remembering: false)
+        _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: { openTexts }, remembering: false)
     }
 
     // MARK: The card

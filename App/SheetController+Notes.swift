@@ -98,7 +98,7 @@ extension SheetController {
         }
         // Last, as it may read every note: plain originals held back for older encrypted notes, some of them upgraded
         // or deleted since (whole-note encryption design, 2026-12-06).
-        await store.retryHeldBack(keepingThoseNamedIn: openTexts)
+        await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.

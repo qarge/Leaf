@@ -254,10 +254,18 @@ public enum PictureSealing {
                     {
                         let base = String(opened.name[..<dot])
                         let ext = String(opened.name[opened.name.index(after: dot)...])
-                        if !ext.isEmpty,
-                            let reserved = try? Attachments.reserve(
-                                preferredName: base, fileExtension: ext, in: notesFolder)
-                        {
+                        // A name Leaf makes no file with keeps the sealed link; any other failure to make the file
+                        // stops the unsealing, as a write that fails does (review of Task 5).
+                        var reserved: (url: URL, relativePath: String)?
+                        do {
+                            reserved =
+                                ext.isEmpty
+                                ? nil
+                                : try Attachments.reserve(preferredName: base, fileExtension: ext, in: notesFolder)
+                        } catch CocoaError.fileWriteInvalidFileName {
+                            reserved = nil
+                        }
+                        if let reserved {
                             written.append(reserved.url)
                             try Attachments.write(opened.bytes, to: reserved.url)
                             results[id] = (reserved.relativePath, url)

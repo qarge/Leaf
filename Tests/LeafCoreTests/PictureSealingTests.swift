@@ -200,6 +200,23 @@ import Testing
         #expect(try PictureSealing.unsealLinks(in: bareBody, notesFolder: notes).body == bareBody)
     }
 
+    /// A plain file that cannot be made stops the unsealing, as one that cannot be written does, so the note stays
+    /// encrypted with every picture; only a name Leaf makes no file with keeps its sealed link (review of Task 5).
+    @Test func aPlainFileThatCannotBeMadeStopsTheUnsealing() throws {
+        let notes = try notes()
+        let key = SealedPicture.newKey()
+        _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
+        _ = try put(try SealedPicture.seal(a, named: "odd.j-g", with: key), "y.leafpic", in: notes)
+        let odd = "![](\(SealedPicture.link(to: "attachments/y.leafpic", key: key)))"
+        #expect(try PictureSealing.unsealLinks(in: odd, notesFolder: notes).body == odd)
+
+        let folder = Attachments.folder(in: notes).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+        let body = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: key)))"
+        #expect(throws: POSIXError.self) { try PictureSealing.unsealLinks(in: body, notesFolder: notes) }
+    }
+
     @Test func aFileAPlainLinkStillNamesIsNotAnOriginal() throws {
         let notes = try notes()
         _ = try put(a, "a.png", in: notes)

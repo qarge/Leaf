@@ -147,7 +147,7 @@ import os
         let copy = try Attachments.reserveSealed(in: folder.notes).url
         try olderNote(at: "Old.md")
 
-        let removal = await store.removeOriginals([copy], keepingThoseNamedIn: { [] }, remembering: false)
+        let removal = await store.removeOriginals([copy], keepingThoseNamedIn: { [] }, remembers: false)
 
         #expect(removal.heldBack == [copy])
         #expect(exists(copy))

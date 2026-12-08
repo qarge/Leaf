@@ -610,7 +610,7 @@ extension SheetController {
         }
         guard let sealedCopies else { return }  // an edit could not be saved, or another notes folder opened
         // Not remembered: another encrypted note may carry the same key in a copied link, so its copy waits for it.
-        _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: { openTexts }, remembering: false)
+        _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: { openTexts }, remembers: false)
     }
 
     // MARK: The card

@@ -654,24 +654,24 @@ public actor NoteStore {
     /// Deletes for good each of `originals` that no file under the notes folder or the archive names, nor any text
     /// `openTexts` gives (the open notes, which the files cannot show yet), asked again after the walk: not to the
     /// macOS Trash, where a readable copy would defeat the encryption. While any file may name one and cannot be read
-    /// (a version 1 or 2 note among them), they all stay, held back and remembered on the list unless `remembering` is
+    /// (a version 1 or 2 note among them), they all stay, held back and remembered on the list unless `remembers` is
     /// false (whole-note encryption design, 2026-12-06).
     public func removeOriginals(
         _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
-        remembering: Bool = true
+        remembers: Bool = true
     ) async -> PictureRemoval {
         // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
         // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
         // only those still held back (review of Task 8). One that cannot be looked at now only stays in place, and so
         // does every one when the list cannot take them: none is removed with no record (final review, item 3).
         let entries = entries(of: originals)
-        let listed = remembering && (try? list(entries)) != nil
+        let listed = remembers && (try? list(entries)) != nil
         var removal = await sweep(
-            originals, keepingThoseNamedIn: openTexts, heldAs: remembering && !listed ? [] : entries)
+            originals, keepingThoseNamedIn: openTexts, heldAs: remembers && !listed ? [] : entries)
         if listed {
             let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
             settle(Set(entries.filter { !stillHeld.contains($0.path) }))
-        } else if remembering {
+        } else if remembers {
             (removal.unrecorded, removal.heldBack, removal.olderNotes) = (removal.heldBack, [], [])
         }
         return removal

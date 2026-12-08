@@ -9,7 +9,7 @@ import Foundation
 /// seals the text again under the same header; it lives in memory only (ADR-0018, ADR-0019, ADR-0020).
 public struct NoteLock: Sendable, Equatable {
     let key: SymmetricKey
-    /// Every byte of the block before the nonce: written as it is by `seal`, and authenticated with the body.
+    /// Every byte of the block before the nonce: written as it is by `seal`, and authenticated with the sealed text.
     let header: Data
 
     /// The note opens with a password: it has a password opening, or is a version 1 note, which is one password.
@@ -68,7 +68,7 @@ public struct EnclaveOpening: Sendable, Equatable {
 public enum NoteCipherError: Error, Equatable {
     /// The text is not one sealed block.
     case notSealed
-    /// A key that opens the block's note key, over a body that does not open: changed after it was sealed.
+    /// A key that opens the block's note key, over a sealed text that does not open: changed after it was sealed.
     case damaged
     /// A wrong password, another note's key, another Mac's enclave, a block that was changed, or one of a newer Leaf.
     case cannotOpen
@@ -77,12 +77,12 @@ public enum NoteCipherError: Error, Equatable {
     case unusableEnclaveKey
 }
 
-/// Seals a note's text into one armored block and opens it again. Version 3 (ADR-0020) is what is written now: version
-/// 2's layout, whose sealed text is the whole document, the person's own frontmatter lines and then the body. Version 2
-/// (ADR-0019): a random note key seals the body with AES-256-GCM, and the header carries that key sealed once per way of
-/// opening, for a password (PBKDF2-HMAC-SHA256) and for this Mac's Secure Enclave (an ECDH agreement through HKDF).
-/// Version 1 (ADR-0018), still opened: a key derived from the password seals the body. In every version the whole
-/// header is authenticated with the text.
+/// Seals a note's text into one armored block and opens it again. Version 3 (ADR-0020) is what is written now:
+/// version 2's layout, whose sealed text is the whole document, the person's own frontmatter lines and then the body.
+/// Version 2 (ADR-0019): a random note key seals the body with AES-256-GCM, and the header carries that key sealed once
+/// per way of opening, for a password (PBKDF2-HMAC-SHA256) and for this Mac's Secure Enclave (an ECDH agreement through
+/// HKDF). Version 1 (ADR-0018), still opened: a key derived from the password seals the body. In every version the
+/// whole header is authenticated with the text.
 public enum NoteCipher {
     /// The PBKDF2 rounds of a new password opening.
     public static let defaultRounds: UInt32 = 600_000
@@ -116,7 +116,7 @@ public enum NoteCipher {
         case enclave(EnclaveOpening)
     }
 
-    /// A block taken apart: what `seal` wrote before the nonce, the openings it holds, and the sealed body.
+    /// A block taken apart: what `seal` wrote before the nonce, the openings it holds, and the sealed text.
     struct Block {
         let version: UInt8
         let header: Data
@@ -163,8 +163,8 @@ public enum NoteCipher {
 
     // MARK: Locks
 
-    /// A lock for a note encrypted now, written as version 3: a new note key, sealed for `password` and for `enclave`, whichever are given
-    /// (at least one). A password is derived slowly on purpose: call it off the main thread.
+    /// A lock for a note encrypted now, written as version 3: a new note key, sealed for `password` and for `enclaves`,
+    /// whichever are given (at least one). A password is derived slowly on purpose: call it off the main thread.
     public static func newLock(
         password: String?, enclaves: [EnclaveRecipient] = [], rounds: UInt32 = defaultRounds
     ) -> NoteLock {

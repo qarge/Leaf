@@ -142,6 +142,8 @@ swift format lint --strict --recursive Sources Tests App UITests Package.swift
 scripts/check-headers.sh                           # license headers
 ```
 
+The UI tests type through the active keyboard layout. Before any UI test run, switch the keyboard layout to English (ABC or U.S.), and switch it back to the layout you had once the run ends.
+
 ## Getting text back
 
 Leaf is built never to lose what you write. If something still went wrong, this is where to look:

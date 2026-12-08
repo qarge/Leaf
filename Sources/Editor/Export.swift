@@ -29,7 +29,7 @@ public enum ExportFormat: String, CaseIterable, Sendable {
 }
 
 public enum ExportError: Error {
-    /// The print machinery refused to write the PDF.
+    /// No PDF could be made in memory for the note.
     case couldNotRender
 }
 

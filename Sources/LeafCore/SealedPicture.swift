@@ -11,10 +11,10 @@ public enum SealedPictureError: Error, Equatable {
     case cannotOpen
 }
 
-/// A picture of an encrypted note, sealed in its own file with its own key; the key travels in the note's link
-/// (whole-note encryption design, 2026-12-06). Layout (Claude's call): `"LEAFPIC"` and a version byte, then an AES-GCM
-/// combined box that authenticates those 8 bytes; its plaintext is the name's UTF-8 length (UInt16, big-endian, at
-/// most 255), the name, then the picture's bytes.
+/// A picture of an encrypted note, sealed in its own file with its own key; the key travels in the note's link. The
+/// file is `"LEAFPIC"` and a version byte, then an AES-GCM combined box that authenticates those 8 bytes; its plaintext
+/// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (whole-note
+/// encryption design, 2026-12-06).
 public enum SealedPicture {
     public static let fileExtension = "leafpic"
 
@@ -73,39 +73,5 @@ public enum SealedPicture {
             data.count == 32
         else { return (source, nil) }
         return (path, SymmetricKey(data: data))
-    }
-}
-
-extension Attachments {
-    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
-    public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
-        let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-        let name = String((0..<10).map { _ in letters.randomElement()! })
-        return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
-    }
-
-    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
-    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
-    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
-    public static func writeSealed(
-        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
-        now: Date = Date()
-    ) throws {
-        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
-        try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
-    }
-
-    /// A relative path as a note writes it: percent-encoded, parentheses included (audit ED-14), so a `#` in a plain
-    /// name becomes `%23`. A sealed link's `#key=` fragment is kept as it is.
-    public static func linkPath(_ relativePath: String) -> String {
-        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
-        func encode(_ text: String) -> String {
-            text.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? text
-        }
-        let parts = SealedPicture.parts(of: relativePath)
-        guard parts.key != nil, let marker = relativePath.range(of: "#key=", options: .backwards) else {
-            return encode(relativePath)
-        }
-        return encode(parts.path) + relativePath[marker.lowerBound...]
     }
 }

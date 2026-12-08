@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import MarkdownEngine
 
@@ -104,6 +105,10 @@ public enum Attachments {
 // MARK: Which notes link to a picture
 
 extension Attachments {
+    /// The characters a link's path keeps as they are when Leaf writes it: a path's, less the parentheses, which ended
+    /// a Markdown link early (audit ED-14).
+    static let linkCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
+
     /// A larger file is not read when looking for links: a note that large keeps every picture, any other is no note.
     static let largestLinkingFile = 16 * 1024 * 1024
 
@@ -113,7 +118,7 @@ extension Attachments {
     /// Typora still do (parentheses kept).
     static func spellings(of name: String) -> Set<String> {
         let keepingParentheses = CharacterSet.urlPathAllowed
-        let encodingParentheses = keepingParentheses.subtracting(CharacterSet(charactersIn: "()"))
+        let encodingParentheses = linkCharacters
         return Set(
             [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping].flatMap { form in
                 [
@@ -258,5 +263,36 @@ extension Attachments {
             return false
         }
         return list != "true"
+    }
+}
+
+// MARK: Pictures of encrypted notes
+
+extension Attachments {
+    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
+    public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
+        let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        let name = String((0..<10).map { _ in letters.randomElement()! })
+        return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
+    }
+
+    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
+    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
+    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    public static func writeSealed(
+        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
+        now: Date = Date()
+    ) throws {
+        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
+        try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
+    }
+
+    /// A relative path as a note writes it: percent-encoded, parentheses included (audit ED-14), so a `#` in a plain
+    /// name becomes `%23`. A sealed link's `#key=` fragment is kept as it is.
+    public static func linkPath(_ relativePath: String) -> String {
+        let parts = SealedPicture.parts(of: relativePath)
+        let path = parts.key == nil ? relativePath : parts.path
+        return (path.addingPercentEncoding(withAllowedCharacters: linkCharacters) ?? path)
+            + relativePath.dropFirst(path.count)  // the key, after the path it ends
     }
 }

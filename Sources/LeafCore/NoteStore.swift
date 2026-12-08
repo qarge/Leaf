@@ -159,11 +159,20 @@ public actor NoteStore {
     private var bases: [UUID: SHA256.Digest?] = [:]
     /// The text of that same version, the common ancestor for a three-way merge.
     private var baseTexts: [UUID: String] = [:]
-    /// The version `reloadIfChanged` read last, which becomes the base once the editor shows it (`acceptDiskVersion`),
-    /// the text of the note it answered with (not the note: it would keep the key), and the file's text when `text` is
-    /// that version opened.
-    private var pendingDisk:
-        [UUID: (digest: SHA256.Digest, text: String, sealed: Bool, shown: NoteText, file: String?)] = [:]
+    /// The version `reloadIfChanged` read last of each note, which becomes the base once the editor shows it
+    /// (`acceptDiskVersion`).
+    private var pendingDisk: [UUID: DiskVersion] = [:]
+    private struct DiskVersion {
+        let digest: SHA256.Digest
+        /// Its text, opened when the note is unlocked.
+        let text: String
+        /// Whether the file is sealed.
+        let isSealed: Bool
+        /// The text of the note `reloadIfChanged` answered with (not the note: it would keep the key).
+        let shown: NoteText
+        /// The file's text when `text` is that version opened.
+        let file: String?
+    }
     /// The file's text, as last read or written, while `baseTexts` holds it opened (an unlocked note): `forgetUnlock`
     /// and `lock` make it the base again, so no line the person wrote stays in the store (whole-note encryption design,
     /// 2026-12-06).
@@ -1038,7 +1047,8 @@ public actor NoteStore {
         var text = disk
         text["id"] = note.id.uuidString
         if text["created"] == nil { text["created"] = note.text["created"] }
-        pendingDisk[note.id] = (digest, disk.text, sealed, text, lock == nil ? nil : string)
+        pendingDisk[note.id] = DiskVersion(
+            digest: digest, text: disk.text, isSealed: sealed, shown: text, file: lock == nil ? nil : string)
         return Note(id: note.id, url: note.url, text: text, lock: lock)
     }
 
@@ -1406,7 +1416,7 @@ public actor NoteStore {
         bases[id] = disk.digest
         baseTexts[id] = disk.text
         sealedTexts[id] = disk.file
-        if disk.sealed { encrypted.insert(id) } else { encrypted.remove(id) }
+        if disk.isSealed { encrypted.insert(id) } else { encrypted.remove(id) }
     }
 
     /// Finds the file of a note by its `id`: where the store last put it, else by reading the notes folder and its

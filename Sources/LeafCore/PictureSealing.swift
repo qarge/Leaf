@@ -55,10 +55,10 @@ public enum PictureSealing {
                 let after = line.range.location + span.range.location + span.range.length
                 guard after < lineEnd else { continue }
                 let rest = NSRange(location: after, length: lineEnd - after)
-                let open = text.range(of: "](", range: rest)
+                let open = text.range(of: "](", options: .literal, range: rest)
                 guard open.location != NSNotFound else { continue }
                 let tail = NSRange(location: NSMaxRange(open), length: lineEnd - NSMaxRange(open))
-                let at = text.range(of: source, range: tail)
+                let at = text.range(of: source, options: .literal, range: tail)
                 guard at.location != NSNotFound, !source.isEmpty else { continue }
                 found.append(Link(range: at, source: source, isPicture: isPicture))
             }
@@ -164,8 +164,7 @@ public enum PictureSealing {
     /// A file's name as the list writes it: percent-encoded as Leaf writes links, parentheses included, so it is one
     /// word that `Attachments.names` finds.
     private static func listed(_ name: String) -> String {
-        name.addingPercentEncoding(
-            withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))) ?? name
+        name.addingPercentEncoding(withAllowedCharacters: Attachments.linkCharacters) ?? name
     }
 
     /// The plain files in the notes folder's `attachments` that `body`'s picture links name.
@@ -185,7 +184,7 @@ public enum PictureSealing {
     /// copies this call wrote are removed and the error is thrown: the body is not rewritten.
     static func sealLinks(in body: String, notesFolder: URL, largest: Int) throws -> SealedLinks {
         var result = SealedLinks(body: body, originals: [], leftPlain: 0, otherFiles: 0)
-        var copies: [String: (relativePath: String, key: String)?] = [:]  // by the original's path
+        var copies: [String: String?] = [:]  // the sealed link to each original's copy, nil when it stays plain
         var written: [URL] = []
         var edits: [(range: NSRange, source: String)] = []
         var stillNamedPlain: Set<String> = []  // files a link left plain names: never an original
@@ -220,16 +219,16 @@ public enum PictureSealing {
                         try Attachments.write(sealed, to: reserved.url)
                         let opened = try SealedPicture.open(Data(contentsOf: reserved.url), with: key)
                         guard opened.bytes == bytes else { throw CocoaError(.fileReadCorruptFile) }
-                        copies[id] = (reserved.relativePath, SealedPicture.link(to: reserved.relativePath, key: key))
+                        copies[id] = SealedPicture.link(to: reserved.relativePath, key: key)
                         result.originals.append(url)
                     }
                 }
-                guard let copy = copies[id] ?? nil else {
+                guard let sealedLink = copies[id] ?? nil else {
                     stillNamedPlain.insert(id)
                     result.leftPlain += 1
                     continue
                 }
-                edits.append((link.range, Attachments.linkPath(copy.key)))
+                edits.append((link.range, Attachments.linkPath(sealedLink)))
             }
         } catch {
             for url in written { try? FileManager.default.removeItem(at: url) }
@@ -250,7 +249,7 @@ public enum PictureSealing {
     static func unsealLinks(in body: String, notesFolder: URL, largest: Int) throws -> (
         body: String, sealedCopies: [URL], written: [URL]
     ) {
-        var results: [String: (relativePath: String, sealed: URL)?] = [:]
+        var results: [String: String?] = [:]  // the plain file written for each sealed one, nil when none is
         var written: [URL] = []
         var sealedCopies: [URL] = []
         var edits: [(range: NSRange, source: String)] = []
@@ -283,13 +282,13 @@ public enum PictureSealing {
                         if let reserved {
                             written.append(reserved.url)
                             try Attachments.write(opened.bytes, to: reserved.url)
-                            results[id] = (reserved.relativePath, url)
+                            results[id] = reserved.relativePath
                             sealedCopies.append(url)
                         }
                     }
                 }
                 guard let plain = results[id] ?? nil else { continue }
-                edits.append((link.range, Attachments.linkPath(plain.relativePath)))
+                edits.append((link.range, Attachments.linkPath(plain)))
             }
         } catch {
             for url in written { try? FileManager.default.removeItem(at: url) }

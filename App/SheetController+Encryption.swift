@@ -140,14 +140,7 @@ extension SheetController {
         guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
         let originals: [URL]?
         do {
-            editor.textView.isEditable = false
-            defer { if note?.isLocked != true { editor.textView.isEditable = true } }  // right after the turn
-            guard await settleEdits(), self.store === store else { return false }
-            // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
-            originals = try await autosaver.inTurn { () -> [URL]? in
-                // An operation queued before this turn turned editing back on as its own turn ended: off again, before
-                // `typed` is read, so no key lands during the awaits below (final review, item 2).
-                editor.textView.isEditable = false
+            originals = try await editingTurn(in: store, otherwise: nil) { () -> [URL]? in
                 guard var current = note, current.id == start.id, current.lock == lock else { return nil }
                 let typed = editor.text
                 let isOlder = await Self.blockVersion(of: current.url) != 3
@@ -352,14 +345,10 @@ extension SheetController {
             return nil
         }
         let key = await Self.newKey(password: password, enclave: enclave)
-        editor.textView.isEditable = false
-        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return nil }
         do {
-            // In turn with the saves, the lock and the changes of Leaf's own keys: a pin asked for meanwhile keeps
-            // the key, and none of them is written over the sealed note with an older copy.
-            return try await autosaver.inTurn { () -> (links: SealedLinks, isInView: Bool, waiting: Int)? in
-                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
+            // A pin asked for meanwhile keeps the key, and no save is written over the sealed note with an older copy.
+            return try await editingTurn(in: store, otherwise: nil) {
+                () -> (links: SealedLinks, isInView: Bool, waiting: Int)? in
                 guard var current = note, current.id == start.id, !current.isEncrypted else { return nil }
                 let typed = editor.text
                 // The sealed copies are written and checked before any link names them; a copy that fails stops it
@@ -410,6 +399,22 @@ extension SheetController {
 
     /// The text of the sheet's editor and of every sticky note's: a link typed or pasted there may not be saved yet.
     var openTexts: [String] { [editor.text] + stickies.map(\.editor.text) }
+
+    /// Runs `work`, which reads the editor's text into the note (Encrypt, the sealing, Change Password, Remove
+    /// Encryption), in turn with the saves, the lock and the changes of Leaf's own keys. Typing waits, or a key
+    /// pressed meanwhile would go with the text replaced: editing goes off, what was typed before is saved, and editing
+    /// goes off again as the turn starts, because a turn queued before turned it back on as it ended (final review,
+    /// item 2). Editing comes back after, unless the note locked. `otherwise` when an edit could not be saved or
+    /// another notes folder opened.
+    private func editingTurn<T>(in store: NoteStore, otherwise: T, _ work: () async throws -> T) async throws -> T {
+        editor.textView.isEditable = false
+        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
+        guard await settleEdits(), self.store === store else { return otherwise }
+        return try await autosaver.inTurn {
+            editor.textView.isEditable = false
+            return try await work()
+        }
+    }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
     private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
@@ -522,13 +527,8 @@ extension SheetController {
             reportError(String(localized: "Leaf could not change the password"), error)
             return false
         }
-        editor.textView.isEditable = false
-        defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-        guard await settleEdits(), self.store === store else { return false }
         do {
-            // In turn with the saves, the lock and the changes of Leaf's own keys, as `encrypt` is.
-            return try await autosaver.inTurn {
-                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
+            return try await editingTurn(in: store, otherwise: false) {
                 guard var current = note, current.id == start.id, current.lock == old else { return false }
                 current.body = editor.text
                 let rewritten = try await store.changeLock(current, to: key, hint: hint)
@@ -560,16 +560,12 @@ extension SheetController {
     /// 2026-12-06).
     func removeEncryption() async {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
-        let sealedCopies: [URL]
+        let sealedCopies: [URL]?
         var writtenBack: [URL] = []  // the plain files unsealing wrote, taken away again if the note's write fails
         do {
-            editor.textView.isEditable = false
-            defer { if note?.isLocked != true { editor.textView.isEditable = true } }
-            guard await settleEdits(), self.store === store else { return }
-            // In turn with the saves and the lock after hiding: the lock cannot come over the plain note while it is
-            // written, and a pin asked for meanwhile does not seal it again with the old key.
-            sealedCopies = try await autosaver.inTurn {
-                editor.textView.isEditable = false  // as in `finishSealing`: an earlier operation's turn may have ended
+            // The lock after hiding cannot come over the plain note while it is written, and a pin asked for meanwhile
+            // does not seal it again with the old key.
+            sealedCopies = try await editingTurn(in: store, otherwise: nil) { () -> [URL]? in
                 guard var current = note, current.id == start.id, current.lock != nil else { return [] }
                 let typed = editor.text
                 // The plain files are written before any link names them; one that fails stops it here, with the
@@ -599,6 +595,7 @@ extension SheetController {
             )
             return
         }
+        guard let sealedCopies else { return }  // an edit could not be saved, or another notes folder opened
         // Not remembered: another encrypted note may carry the same key in a copied link, so its copy waits for it.
         _ = await store.removeOriginals(sealedCopies, keepingThoseNamedIn: { openTexts }, remembering: false)
     }

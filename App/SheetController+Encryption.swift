@@ -146,7 +146,11 @@ extension SheetController {
                 let isOlder = await Self.blockVersion(of: current.url) != 3
                 let links: SealedLinks
                 do {
+                    try await store.requireHeldBackList()
                     links = try await Self.sealLinks(in: typed, notesFolder: store.folder)
+                } catch NoteStoreError.heldBackListUnavailable {
+                    // The pictures stay plain and linked until the list can take their originals again.
+                    links = SealedLinks(leavingPlain: typed)
                 } catch {
                     Log.encryption.error(
                         "Could not seal the note's pictures: \(error.localizedDescription, privacy: .private)")
@@ -212,7 +216,12 @@ extension SheetController {
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
         // it starts and again before anything is removed (review of Task 8, final review).
         Task {
-            if !originals.isEmpty { _ = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts }) }
+            if !originals.isEmpty {
+                let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
+                if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
+                    Log.storage.error("Could not list \(removal.unrecorded.count) plain originals to remove")
+                }
+            }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
         }
         return true

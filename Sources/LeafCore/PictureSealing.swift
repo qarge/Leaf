@@ -15,6 +15,13 @@ public struct SealedLinks: Sendable, Equatable {
     /// Links that are not pictures (`.link(destination:)`) to files in `attachments`: they stay plain files and the
     /// "stays readable" message counts them (the spec's "Other files in `attachments`").
     public var otherFiles: Int
+
+    /// `body` with nothing sealed: its pictures stay plain and linked as they are.
+    public init(leavingPlain body: String) { self.init(body: body, originals: [], leftPlain: 0, otherFiles: 0) }
+
+    init(body: String, originals: [URL], leftPlain: Int, otherFiles: Int) {
+        (self.body, self.originals, self.leftPlain, self.otherFiles) = (body, originals, leftPlain, otherFiles)
+    }
 }
 
 /// Seals a note's pictures when it is encrypted and gives them back when the encryption is removed (whole-note

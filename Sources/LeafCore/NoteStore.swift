@@ -692,8 +692,10 @@ public actor NoteStore {
     }
 
     /// Throws `heldBackListUnavailable` unless the list can take entries now: it can be read (or there is none yet),
-    /// and the file, or the folder it is written in, can be written.
-    private func requireHeldBackList() throws {
+    /// and the file, or the folder it is written in, can be written. The app asks before it seals a note's pictures at
+    /// a switch or a hide: a save that holds originals back would be refused, and the copies thrown away, every time
+    /// (review of group A).
+    public func requireHeldBackList() throws {
         let manager = FileManager.default
         let folder = heldBackList.deletingLastPathComponent()
         do {

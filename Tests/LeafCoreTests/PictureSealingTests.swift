@@ -217,6 +217,18 @@ import Testing
         #expect(throws: POSIXError.self) { try PictureSealing.unsealLinks(in: body, notesFolder: notes) }
     }
 
+    /// Every destination is found where it is written, escaped or in `<…>`; an empty one names nothing that stays
+    /// readable (review of Task 5).
+    @Test func everyDestinationIsFoundAsWritten() throws {
+        let notes = try notes()
+        _ = try put(a, "a (1).png", in: notes)
+        let body = "![](<attachments/a (1).png>) ![](attachments/a%20\\(1\\).png) ![]()"
+        let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
+        #expect(sources(sealed.body).filter { $0.contains(".leafpic#key=") }.count == 1)
+        #expect(sealed.body.hasSuffix("![]()"))
+        #expect(sealed.leftPlain == 1, "the escaped one is no file Leaf finds; the empty one names none")
+    }
+
     @Test func aFileAPlainLinkStillNamesIsNotAnOriginal() throws {
         let notes = try notes()
         _ = try put(a, "a.png", in: notes)

@@ -41,8 +41,9 @@ public enum PictureSealing {
                 case .link(let value): (source, isPicture) = (value, false)
                 default: continue
                 }
-                // The destination follows the text as `](source`; it is found where it is written, so a source the
-                // parser unescaped, or one inside `<…>`, that is not written the same way is left alone.
+                // The destination follows the text as `](source`, kept as written (the parser unescapes nothing, and
+                // `<…>` holds it as it is), so it is found there. An empty source names no file: nothing of it stays
+                // readable, and it is counted nowhere (review of Task 5).
                 let lineEnd = line.range.location + line.range.length
                 let after = line.range.location + span.range.location + span.range.length
                 guard after < lineEnd else { continue }

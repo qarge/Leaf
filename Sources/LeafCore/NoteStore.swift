@@ -600,10 +600,9 @@ public actor NoteStore {
     private func discardPictures(linkedFrom texts: [String]) {
         let pictures = Attachments.files(namedIn: texts, notesFolder: folder)
         guard !pictures.isEmpty else { return }
-        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
         guard
             let named = Attachments.stillNamed(
-                pictures, inFilesUnder: places, journal: recoveryFolder, skipping: Attachments.folder(in: folder))
+                pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder))
         else { return }
         for picture in pictures where !named.contains(picture) { try? discardPicture(picture) }
     }
@@ -822,13 +821,29 @@ public actor NoteStore {
     @concurrent
     private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
         lookingForLinks()
-        let places = Backups.isInside(archiveFolder, folder) ? [folder] : [folder, archiveFolder]
         guard
             let named = Attachments.stillNamed(
-                pictures, inFilesUnder: places, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
+                pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
                 trustingVersion3: true)
         else { return (nil, olderEncryptedNotes()) }
         return (named, [])
+    }
+
+    /// The folders whose files may link a picture: the notes folder, and the archive when it lies elsewhere. An archive
+    /// not made yet, in a folder that is there, holds nothing; one whose folder is missing too may be on a disk that is
+    /// not there now, and is read as one that cannot be (Task 6's review).
+    private nonisolated var linkPlaces: [URL] {
+        guard !Backups.isInside(archiveFolder, folder) else { return [folder] }
+        var isFolder: ObjCBool = false
+        let manager = FileManager.default
+        // Nothing at all there, not even a link: one to a disk not there now would read as missing.
+        if (try? manager.attributesOfItem(atPath: archiveFolder.path)) == nil,
+            manager.fileExists(atPath: archiveFolder.deletingLastPathComponent().path, isDirectory: &isFolder),
+            isFolder.boolValue
+        {
+            return [folder]
+        }
+        return [folder, archiveFolder]
     }
 
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.

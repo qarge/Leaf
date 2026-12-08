@@ -807,6 +807,28 @@ import os
         #expect(exists(a))
     }
 
+    /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may (Task 6).
+    @Test(arguments: ["not made yet", "on a disk not there", "linked to a disk not there"])
+    func anArchiveNotMadeYetHoldsNothing(kind: String) async throws {
+        let a = try picture("a")
+        let disk = folder.url.appending(path: "Disk")
+        if kind != "on a disk not there" {
+            try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+        }
+        if kind == "linked to a disk not there" {
+            try FileManager.default.createSymbolicLink(
+                at: disk.appending(path: "Archive"), withDestinationURL: URL(filePath: "/Volumes/Not There/Archive"))
+        }
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: disk.appending(path: "Archive"),
+            heldBackList: list, readFile: { try Data(contentsOf: $0) },
+            discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: [])
+
+        #expect(removal == (kind == "not made yet" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
+    }
+
     /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
     /// back, so it names nothing (final review: it held every removal back for good).
     @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {

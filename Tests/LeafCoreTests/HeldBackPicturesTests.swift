@@ -639,6 +639,21 @@ import os
         #expect(exists(shot))
     }
 
+    /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has
+    /// nothing to write again (final review).
+    @Test func aListNamingAFileCalledTrueIsTrusted() async throws {
+        let b = try picture("b")
+        let odd = folder.notes.appending(path: "attachments/true")
+        try Data("t".utf8).write(to: odd)
+        let note = try await sealedNote("# Odd\n[t](attachments/true)")
+        #expect(try marks(in: note) == ["plain-links: ./true"])
+        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
+
+        let removal = await store.removeOriginals([b, odd], keepingThoseNamedIn: [])
+
+        #expect(removal == PictureRemoval(removed: [b], namedElsewhere: [odd]))
+    }
+
     @Test(arguments: zip(["[dl](attachments/doc.pdf)", "![](attachments/missing.png)"], ["doc.pdf", "missing.png"]))
     func anyPlainLinkIntoAttachmentsIsListed(link: String, name: String) async throws {
         let note = try await sealedNote("# Photo\n\(link)")

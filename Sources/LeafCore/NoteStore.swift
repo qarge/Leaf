@@ -397,10 +397,14 @@ public actor NoteStore {
     }
 
     /// The `plain-links` value a version 3 write gives `text`: the names `PictureSealing.plainLinkNames` finds in the
-    /// body and in the whole text, sorted and separated by spaces.
+    /// body and in the whole text, sorted and separated by spaces. A list of one file called `true` is written
+    /// `./true`, which still names it: `true` alone is an early build's mark for a list not kept (final review).
     static func plainLinks(of text: NoteText, notesFolder: URL) -> String {
-        Set([text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) })
-            .sorted().joined(separator: " ")
+        let list = Set(
+            [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
+        )
+        .sorted().joined(separator: " ")
+        return list == "true" ? "./true" : list
     }
 
     /// Ours and the version on disk merged over the base, or nil, and the disk's version is kept as a conflict copy

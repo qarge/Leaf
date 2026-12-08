@@ -2123,6 +2123,9 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = encryptPhoto(in: app, typingFirst: "\nmore")
         XCTAssertTrue(waitUntil { (editor.value as? String)?.contains(".leafpic#key=") == true })
+        editor.typeText("x")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("x") == false }, "⌘Z reaches the editor")
         editor.typeKey("z", modifierFlags: .command)
         let value = editor.value as? String ?? ""
         XCTAssertTrue(value.contains(".leafpic#key="), value)
@@ -2141,6 +2144,8 @@ final class SheetFlowUITests: XCTestCase {
         let title = NSPredicate(
             format: "label == %@ OR value == %@", "Some pictures stay readable", "Some pictures stay readable")
         XCTAssertTrue(alert.staticTexts.matching(title).firstMatch.exists)
+        let reason = NSPredicate(format: "value CONTAINS %@", "also shown by other notes")
+        XCTAssertTrue(alert.staticTexts.matching(reason).firstMatch.exists, "and why")
         XCTAssertTrue(attachmentNames().contains("teal.png"), "\(attachmentNames())")
         XCTAssertTrue(attachmentNames().contains { $0.hasSuffix(".leafpic") }, "\(attachmentNames())")
         alert.buttons["OK"].click()
@@ -2168,11 +2173,9 @@ final class SheetFlowUITests: XCTestCase {
         field.typeText("pw1\r")
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
-        func block() -> String {  // the first line of the armored block: "Aw" is a version 3 header
-            let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").components(separatedBy: "\n")
-            return lines.firstIndex(of: "-----BEGIN LEAF ENCRYPTED NOTE-----").map { lines[$0 + 1] } ?? ""
-        }
-        XCTAssertTrue(waitUntil { block().hasPrefix("Aw") }, "written as version 3: \(block())")
+        XCTAssertTrue(
+            waitUntil { self.firstBlockLine(of: file).hasPrefix("Aw") },
+            "written as version 3: \(firstBlockLine(of: file))")
         let text = try String(contentsOf: file, encoding: .utf8)
         XCTAssertFalse(text.contains("tags: secret"), text)
         XCTAssertEqual(editor.value as? String, "Both\nsecret words")
@@ -2194,9 +2197,204 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
             "one sealed copy and no original: \(attachmentNames())")
-        let file = try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8)
-        XCTAssertFalse(file.contains("teal"), "the note names no plain picture")
+        let unlocked = unlock(in: app)
+        XCTAssertTrue((unlocked.value as? String)?.contains(".leafpic#key=") == true, "\(unlocked.value ?? "")")
+        XCTAssertFalse((unlocked.value as? String)?.contains("attachments/teal.png") == true, "no plain link is left")
         app.terminate()
+    }
+
+    /// A picture link typed into an unlocked encrypted note is sealed when another note takes the sheet (`switchTo`),
+    /// before the note locks (whole-note encryption design, 2026-12-06).
+    @MainActor
+    func testAPictureLinkTypedLaterIsSealedWhenAnotherNoteOpens() throws {
+        _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet", "Other": "Other\nplain"])
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\n![](attachments/teal.png)")
+        app.buttons["galleryButton"].click()
+        let other = app.buttons.matching(identifier: "noteTile")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Other")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.click()
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Other\n") == true }, "Other opens")
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            "one sealed copy and no original: \(attachmentNames())")
+        app.terminate()
+    }
+
+    /// Hiding the sheet over an encrypted note with nothing new to seal locks it without writing it: every hide and
+    /// switch would otherwise write the whole note again (Task 8, ruling 3).
+    @MainActor
+    func testHidingAnEncryptedNoteWithNothingToSealWritesNothing() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
+        let file = folder.appending(path: "notes/Photo.md")
+        let written = try Data(contentsOf: file)
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(app.secureTextFields["unlockPasswordField"].waitForExistence(timeout: 5), "it locked")
+        XCTAssertEqual(try Data(contentsOf: file), written, "the file is as Encrypt wrote it")
+        app.terminate()
+    }
+
+    /// A picture that cannot be sealed as the note locks (its folder takes no new file) stays plain and linked, with
+    /// nothing said: the note locks all the same, and the next unlock tries again (Task 8).
+    @MainActor
+    func testAPictureThatCannotBeSealedAtHideStaysLinked() throws {
+        _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet"])
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\n![](attachments/teal.png)")
+        XCTAssertTrue(waitUntil { self.notesText().contains("plain-links: teal.png") }, "the typed link is saved")
+        let attachments = folder.appending(path: "notes/attachments")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
+        defer { restorePermissions(of: attachments.path) }
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
+        let unlocked = unlock(in: app)
+        XCTAssertFalse(app.sheets.firstMatch.exists, "nothing is said")
+        XCTAssertEqual(unlocked.value as? String, "Photo\nno pictures yet\n![](attachments/teal.png)")
+        XCTAssertEqual(attachmentNames(), ["teal.png"], "no sealed copy is left")
+        app.terminate()
+    }
+
+    /// A copy that cannot be written stops Encrypt: the note stays plain, its picture with it, and Leaf says so
+    /// (Task 7, ruling 1).
+    @MainActor
+    func testAnEncryptWhosePictureCannotBeSealedLeavesTheNotePlain() throws {
+        _ = try writePhotoNote()
+        let attachments = folder.appending(path: "notes/attachments")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
+        defer { restorePermissions(of: attachments.path) }
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Photo\n") == true }, "Photo opens")
+        app.buttons["moreButton"].click()
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
+            .firstMatch.click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
+        let title = NSPredicate(
+            format: "label == %@ OR value == %@", "Leaf could not encrypt the note", "Leaf could not encrypt the note")
+        XCTAssertTrue(alert.staticTexts.matching(title).firstMatch.exists)
+        XCTAssertEqual(
+            try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8),
+            "Photo\n![](attachments/teal.png)", "the note is as it was")
+        XCTAssertEqual(attachmentNames(), ["teal.png"])
+        alert.buttons["OK"].click()
+        app.terminate()
+    }
+
+    /// While the held-back list cannot take entries, Encrypt seals the note with its pictures plain and says so; the
+    /// lock makes no copy it would throw away, and the next unlock seals them once the list takes entries again
+    /// (review of group A).
+    @MainActor
+    func testPicturesWaitWhileTheListCannotTakeTheirOriginals() throws {
+        _ = try writePhotoNote()
+        let list = folder.appending(path: "Held-back pictures.json")
+        try FileManager.default.createDirectory(at: list, withIntermediateDirectories: true)  // no file can go there
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says what stays readable")
+        XCTAssertTrue(
+            alert.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "unencrypted for now")).firstMatch
+                .exists)
+        alert.buttons["OK"].click()
+        XCTAssertEqual(attachmentNames(), ["teal.png"])
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(app.secureTextFields["unlockPasswordField"].waitForExistence(timeout: 5), "it locked")
+        XCTAssertEqual(attachmentNames(), ["teal.png"], "no copy was made at the lock")
+
+        try FileManager.default.removeItem(at: list)
+        let field = app.secureTextFields["unlockPasswordField"]
+        field.click()
+        field.typeText("pw1\r")
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            "sealed at the unlock: \(attachmentNames())")
+        app.terminate()
+    }
+
+    /// A version 1 note opened with its password is written as version 3, under a note key for that password: the
+    /// notes-wide password it was sealed with is never used again (ADR-0019, whole-note encryption design).
+    @MainActor
+    func testAVersion1NoteIsWrittenAsVersion3WhenItsPasswordOpensIt() throws {
+        let notes = folder.appending(path: "notes")
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let file = notes.appending(path: "Old.md")
+        try (Self.sealedVersion1.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.click()
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the lock asks for the password")
+        field.click()
+        field.typeText("pw1\r")
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
+        XCTAssertEqual(editor.value as? String, "Old\nsecret words")
+        XCTAssertTrue(
+            waitUntil { self.firstBlockLine(of: file).hasPrefix("Aw") },
+            "written as version 3: \(firstBlockLine(of: file))")
+        app.terminate()
+    }
+
+    /// "Old\nsecret words", sealed as version 1 for the password pw1.
+    private static let sealedVersion1 = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
+        "xlZLgWWwpDXAvfbfE1H1TYk=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// The first line of a note's armored block, empty while there is none: "Aw" starts a version 3 header.
+    private func firstBlockLine(of file: URL) -> String {
+        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""  // unreadable now: the wait reads it again
+        let lines = text.components(separatedBy: "\n")
+        return lines.firstIndex(of: "-----BEGIN LEAF ENCRYPTED NOTE-----").map { lines[$0 + 1] } ?? ""
+    }
+
+    /// Gives a folder a test made read-only its permissions back.
+    private func restorePermissions(of path: String) {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)  // else it stays in /tmp
+    }
+
+    /// Shows the sheet over a locked note and opens it with the password pw1; answers its editor.
+    @MainActor
+    private func unlock(in app: XCUIApplication) -> XCUIElement {
+        chooseFromStatusMenu("toggleSheet", in: app)
+        let field = app.secureTextFields["unlockPasswordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked")
+        field.click()
+        field.typeText("pw1\r")
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "pw1 opens it")
+        return editor
     }
 
     /// Writes `notes/attachments/teal.png`, a 64×48 PNG, and `notes/Photo.md`, which shows it, with `others` (name →

@@ -451,6 +451,10 @@
     deletes can be removed for good by a retry (ADR-0015 never sweeps pictures orphaned by editing). Fixed 2026-12-08
     (ac4d6fa): the save lists them only once its text is on disk.
   - [ ] Unchecked by hand: the editor turned off inside every encryption turn has no automated test.
+  - Follow-up of 2026-12-08/09 (the owner's request to fix the remaining bugs and issues, then push and open a pull
+    request): ac4d6fa..ac04274, in four groups with fresh reviews of A and of B to D, every finding fixed or ruled on
+    (HISTORY.md). Checks: `swift test` 87/359/155, lint, headers, translations, design 1131, a build with no warnings,
+    the UI suite with 0 failures (101 test runs over two sessions). Installed.
 
 ## Audit of 2026-10-01
 

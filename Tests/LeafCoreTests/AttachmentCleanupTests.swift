@@ -58,6 +58,35 @@ import Testing
         #expect(exists(unrelated), "a picture the deleted note never named stays")
     }
 
+    /// Only what the note links goes with it: a name inside another (`data.png` holds `a.png`) is no link, and a
+    /// picture no note links stays, as editing leaves it (Task 6's review).
+    @Test func aNameInsideAnotherIsNoLink() async throws {
+        let a = try picture("a")
+        let data = try picture("data")
+        let embedded = try picture("Shot (1) 2")
+        let gone = try write("# Gone\n![](attachments/data.png)\n![[Shot (1) 2.png]]", to: ".trash/Gone.md")
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(data) && !exists(embedded))
+        #expect(exists(a), "no note links it")
+    }
+
+    /// A sealed note's links cannot be read, only its plain list: the plain pictures it names go with it.
+    @Test func aSealedNoteTakesThePicturesItsListNames() async throws {
+        let a = try picture("a")
+        let shot = try picture("Shot (1) 2")
+        let body = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+        let outside = try write("not a picture", to: "Outside.png")
+        let gone = try write(
+            "---\nplain-links: Shot%20%281%29%202.png a.png ../Outside.png\n---\n" + body, to: ".trash/Secret.md")
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(a) && !exists(shot))
+        #expect(exists(outside), "the list is text anyone can edit: only the folder's own files go")
+    }
+
     /// A folder under the notes that cannot be read may hold a note linking to the picture: that cannot be known, so
     /// the picture stays (ADR-0015).
     @Test func aPictureStaysWhenAFolderUnderTheNotesCannotBeRead() async throws {

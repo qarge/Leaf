@@ -606,7 +606,7 @@ public actor NoteStore {
     /// folder (notebooks, archive and trash included), the archive or the recovery journal names them (ADR-0015). A
     /// picture another note still links to stays, and so does every picture when that cannot be known for sure.
     private func discardPictures(linkedFrom texts: [String]) {
-        let pictures = Attachments.files(namedIn: texts, notesFolder: folder)
+        let pictures = Attachments.files(linkedFrom: texts, notesFolder: folder)
         guard !pictures.isEmpty else { return }
         guard
             let named = Attachments.stillNamed(

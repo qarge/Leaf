@@ -127,15 +127,29 @@ extension Attachments {
         spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
     }
 
-    /// The files of the attachments folder that any of `texts` names.
-    static func files(namedIn texts: [String], notesFolder: URL) -> [URL] {
+    /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
+    /// folder or an embed (`PictureSealing.plainLinkNames`, `namesPointedAt`), and, for a sealed note, by its plain
+    /// `plain-links` list. A name inside another, `data.png` for `a.png`, is no link: it sent a picture no note links
+    /// to the Trash with a note (Task 6's review). Only the folder's own files are taken, matched by name: the list is
+    /// text anyone can edit.
+    static func files(linkedFrom texts: [String], notesFolder: URL) -> [URL] {
+        let joined = texts.joined(separator: "\n")
+        let pointed = try? PictureSealing.namesPointedAt(in: joined, notesFolder: notesFolder)  // none to take
+        let names =
+            (pointed ?? [])
+            + texts.flatMap { text in
+                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder)
+                    + (NoteText(parsing: text)[PictureSealing.plainLinksKey]?.split(separator: " ").map(String.init)
+                        ?? [])
+            }
+        let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
         let files =
             (try? FileManager.default.contentsOfDirectory(
                 at: folder(in: notesFolder), includingPropertiesForKeys: [.isRegularFileKey],
                 options: [.skipsHiddenFiles])) ?? []
         return files.filter { file in
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-                && texts.contains { names(file.lastPathComponent, in: $0) }
+                && linked.contains(file.lastPathComponent.lowercased())
         }
     }
 

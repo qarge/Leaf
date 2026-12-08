@@ -468,7 +468,7 @@ extension SheetController {
                 let named = removal.olderNotes.prefix(3).map { $0.deletingPathExtension().lastPathComponent }
                 let more = removal.olderNotes.count - named.count
                 let titles =
-                    named.joined(separator: ", ")
+                    named.formatted(.list(type: .and, width: .narrow))
                     + (more > 0 ? String(localized: " and \(more) more", comment: "After three note titles") : "")
                 lines.append(
                     String(

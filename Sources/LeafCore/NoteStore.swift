@@ -743,7 +743,7 @@ public actor NoteStore {
     /// whose plain text the next launch would put back with their names in it (review of Task 7). Answers those kept.
     public func removeWrittenBack(_ pictures: [URL], of note: Note) -> [URL] {
         guard !pictures.isEmpty, !hasJournalEntry(for: note.id),
-            let disk = try? existingData(at: urls[note.id] ?? note.url),
+            let disk = try? coordinatedRead(urls[note.id] ?? note.url),  // gone or unreadable: they stay
             NoteCipher.isSealed(NoteText(parsing: String(decoding: disk, as: UTF8.self)).body)
         else { return pictures }
         return pictures.filter { picture in
@@ -760,15 +760,25 @@ public actor NoteStore {
     }
 
     /// Whether the journal holds an entry of the note, its own or one set aside, as recovery reads them: by the id its
-    /// name begins with, or the one it holds. A journal that cannot be listed may hold one.
+    /// name begins with, or the one it holds. A journal that cannot be listed, or an entry that cannot be read, may
+    /// hold one (final review); a file that does not decode is no entry.
     private func hasJournalEntry(for id: UUID) -> Bool {
         guard
             let files = try? FileManager.default.contentsOfDirectory(
                 at: recoveryFolder, includingPropertiesForKeys: nil)
         else { return FileManager.default.fileExists(atPath: recoveryFolder.path) }
         return files.contains { file in
-            file.lastPathComponent.hasPrefix(id.uuidString)
-                || (try? JSONDecoder().decode(RecoveryEntry.self, from: Data(contentsOf: file)))?.id == id
+            guard !file.lastPathComponent.hasPrefix(id.uuidString) else { return true }
+            guard file.pathExtension == "json" else { return false }
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch CocoaError.fileReadNoSuchFile {
+                return false  // its save finished since the listing
+            } catch {
+                return true
+            }
+            return (try? JSONDecoder().decode(RecoveryEntry.self, from: data))?.id == id  // none: no entry
         }
     }
 

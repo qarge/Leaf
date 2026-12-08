@@ -1008,6 +1008,36 @@ import os
         #expect(exists(a))
     }
 
+    /// An entry that cannot be read may be the note's, whatever its name: recovery reads the id it holds (final
+    /// review).
+    @Test func aJournalEntryThatCannotBeReadKeepsThem() async throws {
+        let note = try await sealedNote()
+        let a = try picture("a")
+        try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
+        let entry = folder.recovery.appending(path: "\(UUID().uuidString).json")
+        try JSONEncoder().encode(NoteStore.RecoveryEntry(id: note.id, url: note.url, text: "![](attachments/a.png)"))
+            .write(to: entry)
+        let path = entry.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }  // tidying
+
+        #expect(await store.removeWrittenBack([a], of: note) == [a])
+        #expect(exists(a))
+    }
+
+    /// The note is read through file coordination, as iCloud would leave it: a presenter that has it plain saves first
+    /// (final review).
+    @Test func aNoteAnotherAppHoldsPlainKeepsThem() async throws {
+        let note = try await sealedNote()
+        let a = try picture("a")
+        let other = UnsavedPlainText(at: note.url, text: "# Photo\n![](attachments/a.png)\n")
+        NSFileCoordinator.addFilePresenter(other)
+        defer { NSFileCoordinator.removeFilePresenter(other) }
+
+        #expect(await store.removeWrittenBack([a], of: note) == [a])
+        #expect(exists(a))
+    }
+
     @Test func aPlainNoteOnDiskKeepsThem() async throws {
         let note = try await sealedNote()
         let a = try picture("a")
@@ -1015,5 +1045,26 @@ import os
 
         #expect(await store.removeWrittenBack([a], of: note) == [a])
         #expect(exists(a))
+    }
+}
+
+/// Another app holding a note's text it has not saved yet: it saves it when a coordinated read asks.
+private final class UnsavedPlainText: NSObject, NSFilePresenter, @unchecked Sendable {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    let text: String
+
+    init(at url: URL, text: String) {
+        presentedItemURL = url
+        self.text = text
+    }
+
+    func savePresentedItemChanges(completionHandler: @escaping (Error?) -> Void) {
+        do {
+            try presentedItemURL.map { try text.write(to: $0, atomically: true, encoding: .utf8) }
+            completionHandler(nil)
+        } catch {
+            completionHandler(error)
+        }
     }
 }

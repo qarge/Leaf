@@ -14,9 +14,34 @@ extension NoteText {
             note.body = try NoteCipher.seal(body, with: lock)
             return note
         }
+        let (plain, inside) = frontmatterLines(keepingPlain: keys)
+        let (opening, closing) = fences ?? ("---\n", "---\n")
+        // The BOM goes with the opening fence: plain while the plain block stays, else inside.
+        let bom = opening.hasPrefix("\u{FEFF}")
+        let innerOpening = bom && !plain.isEmpty ? String(opening.dropFirst()) : opening
+        var note = self
+        note.body = try NoteCipher.seal(innerOpening + inside.joined() + closing + body, with: lock)
+        note.setFrontmatterLines(plain, opening: opening, closing: closing)
+        return note
+    }
+
+    /// The note in the order a version 3 block opens to (`opened`): the lines of `keys` first, then the rest. A note
+    /// sealed whole is kept in that order once written, so a version read from disk merges over the same lines (review
+    /// of Task 2).
+    public func inOpenedOrder(keepingPlain keys: Set<String>) -> NoteText {
+        guard let (opening, closing) = fences else { return self }
+        let (plain, inside) = frontmatterLines(keepingPlain: keys)
+        var note = self
+        note.setFrontmatterLines(plain + inside, opening: opening, closing: closing)
+        return note
+    }
+
+    /// The frontmatter lines a version 3 block leaves plain, those of `keys`, and those it seals; each keeps its own
+    /// line break. A continuation travels with the key line above it, past comments and blanks.
+    private func frontmatterLines(keepingPlain keys: Set<String>) -> (plain: [String], inside: [String]) {
         var plain: [String] = []
         var inside: [String] = []
-        var governingKeyIsPlain = false  // a continuation travels with the key line above it, past comments and blanks
+        var governingKeyIsPlain = false
         for line in innerLines {  // each ends in "\r" when the line did
             let content = Self.withoutReturn(line)
             if let key = Self.keyName(of: content) {
@@ -28,14 +53,7 @@ extension NoteText {
                 inside.append(line + "\n")
             }
         }
-        let (opening, closing) = fences ?? ("---\n", "---\n")
-        // The BOM goes with the opening fence: plain while the plain block stays, else inside.
-        let bom = opening.hasPrefix("\u{FEFF}")
-        let innerOpening = bom && !plain.isEmpty ? String(opening.dropFirst()) : opening
-        var note = self
-        note.body = try NoteCipher.seal(innerOpening + inside.joined() + closing + body, with: lock)
-        note.setFrontmatterLines(plain, opening: opening, closing: closing)
-        return note
+        return (plain, inside)
     }
 
     /// The note with its body opened. Version 3 puts the inner frontmatter lines after the plain ones.

@@ -389,13 +389,14 @@ public actor NoteStore {
     /// and keeps the files listed (review of Task 8). A version 3 note without the key, or with an older build's
     /// `true`, is not trusted (final review, item 1). The body is read on its own as well, as the editor reads it: a
     /// frontmatter line can open a code fence that would hide its links (re-review of Task 8). `marked` is `text` with
-    /// that list.
+    /// that list, in the order the sealed text opens to (`NoteText.inOpenedOrder`).
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
+        guard lock.version == 3 else { return (text, try text.sealed(with: lock, keepingPlain: ownKeys)) }
         var marked = text
-        if lock.version == 3 { marked[PictureSealing.plainLinksKey] = plainLinks(of: text, notesFolder: notesFolder) }
-        return (marked, try marked.sealed(with: lock, keepingPlain: ownKeys))
+        marked[PictureSealing.plainLinksKey] = plainLinks(of: text, notesFolder: notesFolder)
+        return (marked.inOpenedOrder(keepingPlain: ownKeys), try marked.sealed(with: lock, keepingPlain: ownKeys))
     }
 
     /// The `plain-links` value a version 3 write gives `text`: the names `PictureSealing.plainLinkNames` finds in the

@@ -42,6 +42,32 @@ import Testing
         #expect(folder.journalFiles().isEmpty)
     }
 
+    /// The note is kept in the order its file opens to, Leaf's own lines first, from Encrypt on: a version read from
+    /// disk then merges over the same lines, and lines that only moved make no conflict copy (review of Task 2).
+    @Test func aNoteSealedWholeIsKeptInTheOrderItsFileOpens() async throws {
+        var note = try await store.createNote(untitledPrefix: "Untitled")
+        note.text["tags"] = "a"  // a line of the person's own, above one of Leaf's
+        note.text["pinned"] = "true"
+        note.body = "secret"
+        note = try await store.save(note)
+        let encrypted = try await store.encrypt(note, with: lock, hint: nil)
+        let opened = try NoteText(parsing: readString(encrypted.url)).opened(with: lock)
+        #expect(encrypted.text.text == opened.text)
+
+        // another Mac pins it off and edits the body; this one changes the body too, elsewhere
+        var elsewhere = opened
+        elsewhere["pinned"] = nil
+        elsewhere.body = "secret\nfrom there"
+        let resealed = try elsewhere.sealed(with: lock, keepingPlain: NoteStore.ownKeys)
+        try resealed.text.write(to: encrypted.url, atomically: true, encoding: .utf8)
+        var here = encrypted
+        here.body = "from here\nsecret"
+        let merged = try await store.save(here)
+        #expect(merged.body == "from here\nsecret\nfrom there")
+        #expect(merged.text["pinned"] == nil)
+        #expect(try folder.markdownFiles().count == 1, "merged, no conflict copy")
+    }
+
     @Test func aSaveThatFailsLeavesOnlySealedTextInTheJournal() async throws {
         let note = try await encryptedNote("# Diary\nfirst")
         let failing = NoteStore(

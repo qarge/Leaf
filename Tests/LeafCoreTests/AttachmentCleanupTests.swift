@@ -137,7 +137,7 @@ import Testing
     /// cannot look at, may name a picture (review of the past-archives fix).
     @Test(arguments: [
         "empty", "only Finder's file", "a note deep down", "a text file", "a note iCloud has not brought down",
-        "a folder Leaf cannot list", "missing", "a file",
+        "a folder Leaf cannot list", "missing", "a file", "a note in the trash", "a link to a folder with a note",
     ])
     func whatNamesNothing(kind: String) throws {
         let archive = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
@@ -153,11 +153,22 @@ import Testing
         case "a folder Leaf cannot list":
             try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: archive.appending(path: "Deep").path)
         case "a file": try Data().write(to: folder.url.appending(path: "Archive before"))
+        case "a note in the trash":
+            try manager.createDirectory(at: archive.appending(path: ".trash"), withIntermediateDirectories: true)
+            try Data("# Kept".utf8).write(to: archive.appending(path: ".trash/Kept.md"))
+        case "a link to a folder with a note":
+            let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
+            try manager.createDirectory(at: real, withIntermediateDirectories: true)
+            try Data("# Kept".utf8).write(to: real.appending(path: "Kept.md"))
+            try manager.removeItem(at: archive)
+            try manager.createSymbolicLink(at: archive, withDestinationURL: real)
         default: break
         }
         defer { restorePermissions(of: archive.appending(path: "Deep").path) }
 
-        #expect(Attachments.namesNothing(in: archive) == ["empty", "only Finder's file"].contains(kind))
+        // Named as the app names it, from a stored path: no trailing slash, which would follow a link by itself.
+        let named = URL(filePath: archive.path)
+        #expect(Attachments.namesNothing(in: named) == ["empty", "only Finder's file"].contains(kind))
     }
 
     @Test func aPictureLinkedFromAnArchiveUsedBeforeStays() async throws {

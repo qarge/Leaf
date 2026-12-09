@@ -1170,6 +1170,25 @@ import os
         #expect(exists(a))
     }
 
+    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: walked as the
+    /// link, it was no folder, and every picture was held back for good (review of the past-archives fix, round 2).
+    @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
+        let a = try picture("a")
+        let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: real.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let link = folder.url.appending(path: "Archive link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: link, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
     /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
     /// Encrypt names it (review of the past-archives fix).
     @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {

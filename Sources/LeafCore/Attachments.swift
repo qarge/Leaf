@@ -162,6 +162,7 @@ extension Attachments {
     /// and it holds no file but hidden ones and no file iCloud has not brought down. Such a folder, once the archive,
     /// is not remembered among the archives used before (review of the past-archives fix).
     public static func namesNothing(in folder: URL) -> Bool {
+        let folder = folder.resolvingSymlinksInPath()  // walked as the link, it is no folder
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
             return false
@@ -195,6 +196,9 @@ extension Attachments {
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
         trustingVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
+        // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
+        // folder, and every picture would stay for good (review of the past-archives fix, round 2).
+        let places = places.map { $0.resolvingSymlinksInPath() }
         let before = stamps(under: places, skipping: skipping)
         walking()
         var unnamed = Set(pictures)

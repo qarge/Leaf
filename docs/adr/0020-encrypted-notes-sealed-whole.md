@@ -42,10 +42,11 @@ or program on the Mac. The owner decided (2026-12-06):
      stays plain. If a copy fails, nothing is rewritten and the note stays as it was.
   2. Save the note as version 3.
   3. Remove the plain originals no other note links, for good, not to the macOS Trash. The check is
-     `Attachments.stillNamed`, which reads every file under the notes folder, the archive and the trash. Any file it
-     cannot read, and every version 1 or 2 note, keeps the original. An archive folder that does not exist holds
-     nothing only when its own folder is there and it is not under `/Volumes`; one Leaf cannot look at, or on a disk
-     that may be unmounted, keeps every original (`linkPlaces`).
+     `Attachments.stillNamed`, which reads every file under the notes folder, the archive and the trash, and under
+     the archive folders chosen before (`NoteStore.pastArchives`: notes already archived stay where they are when
+     the archive changes, 2026-12-09). Any file it cannot read, and every version 1 or 2 note, keeps the original. An
+     archive folder that does not exist holds nothing only when its own folder is there and it is not under
+     `/Volumes`; one Leaf cannot look at, or on a disk that may be unmounted, keeps every original (`linkPlaces`).
   4. Say how many pictures stay readable and why: another note shows them, they lie outside `attachments`, or they wait
      for older encrypted notes, which the message names.
 - **`plain-links`.** A version 3 note on disk can still link a plain file: a seal that failed, a link typed later, a

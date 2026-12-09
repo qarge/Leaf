@@ -133,6 +133,21 @@ import Testing
         #expect(exists(photo))
     }
 
+    @Test func aPictureLinkedFromAnArchiveUsedBeforeStays() async throws {
+        let before = folder.url.appending(path: "Archive before")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before],
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let photo = try picture("Photo")
+        let gone = try write("![](attachments/Photo.png)", to: ".trash/Gone.md")
+        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
+        try "![](attachments/Photo.png)".write(to: before.appending(path: "Kept.md"), atomically: true, encoding: .utf8)
+
+        try await store.deleteForever(gone)
+
+        #expect(exists(photo))
+    }
+
     /// A sync may write a note in place and give it back its old date: the time its attributes changed still moves,
     /// and no program can set that back (open item of 2026-12-08).
     @Test func aNoteWrittenInPlaceWithItsOldDateIsSeenAsChanged() throws {

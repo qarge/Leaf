@@ -43,8 +43,7 @@ extension KeyboardShortcuts.Name {
         for shortcut: KeyboardShortcuts.Shortcut,
         taken: [(name: Self, title: String, shortcut: KeyboardShortcuts.Shortcut)]
     ) -> [ShortcutIssue] {
-        var others: [String: ShortcutKeys] = [:]
-        for item in taken where item.name != self { others[item.title] = ShortcutKeys(item.shortcut) }
+        let others = taken.filter { $0.name != self }.map { (title: $0.title, keys: ShortcutKeys($0.shortcut)) }
         var found = ShortcutRules.issues(for: ShortcutKeys(shortcut), scope: scope, others: others)
         if scope == .global, shortcut.isTakenBySystem { found.append(.takenBySystem) }
         return found

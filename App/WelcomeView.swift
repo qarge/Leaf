@@ -9,154 +9,168 @@ import SwiftUI
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
     let onStart: () -> Void
+    /// After another notes folder was chosen, as from Settings.
+    let onNotesFolderChange: (URL) -> Void
 
     private enum Step: Int, CaseIterable {
         case hello, summon, shortcuts, look, inside, ready
     }
 
+    /// The pages' width at most, in points, so their lines stay short in a wide sheet. Room for the five fonts
+    /// beside their name in a sheet of the first size.
+    private static let pageWidth: CGFloat = 480
+    /// The footer's height at least, in points.
+    private static let footerHeight: CGFloat = 64
+    /// How far the next page rises into place, in points (DS-2.15).
+    private static let stepRise: CGFloat = 12
+    /// The hero symbols, over the accent's circle (DS-2.4).
+    private static let leafSymbol = Font.system(size: 42, weight: .semibold)
+    private static let checkSymbol = Font.system(size: 40, weight: .bold)
+    /// Skip's text: plain, over the backdrop (DS-3.3).
+    private static let skipInk = Color.white.opacity(0.9)
+    /// The size the main shortcut's keys are drawn at, as the summon page's picture.
+    private static let summonKeysSize: CGFloat = 24
+
     @State private var step = Step.hello
-    @FocusState private var focused: Bool
-    @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
-    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
-    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
-        .defaultTransparency
+    /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
+    @State private var shortcutsChanged = 0
+    /// The font chooser, over the tour while it is open.
+    @State private var fontChooser: FontChooserModel?
+    @FocusState private var isFocused: Bool
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
 
     var body: some View {
         ZStack {
-            WelcomeBackdrop(hueShift: Double(step.rawValue) * 0.07)
+            // Opaque, whatever the transparency setting (the owner's choice, 2026-12-05).
+            WelcomeBackdrop(hueShift: Double(step.rawValue) * WelcomeBackdrop.hueStep)
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
 
             VStack(spacing: 0) {
+                // Clear over the backdrop, not a toolbar strip (DS-3.16).
                 HStack {
-                    Spacer()
+                    Spacer(minLength: 0)
                     if step != .ready {
                         Button("Skip", action: onStart)
-                            .buttonStyle(SoftButtonStyle(shape: Capsule(), raised: false))
+                            .buttonStyle(SoftButtonStyle(shape: Capsule(), isRaised: false))
                             .font(.leafCallout.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                            .foregroundStyle(Self.skipInk)
+                            .padding(.horizontal, Look.Space.l)
+                            .padding(.vertical, Look.Space.xs)
                             .pointerStyle(.default)
                             .accessibilityIdentifier("welcomeSkip")
                     }
                 }
                 .frame(height: Look.toolbarHeight)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Look.Inset.toolbar)
 
                 Spacer(minLength: 0)
-                page
-                    .id(step)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
-                    .frame(maxWidth: 440)
-                    .padding(.horizontal, 24)
+                // A page taller than the sheet pushed the toolbar and the footer past its edges (DS-3.17): one that
+                // does not fit leaves its art out, and one that still does not fit scrolls.
+                ViewThatFits(in: .vertical) {
+                    page
+                    page.environment(\.showsWelcomeArt, false)
+                    ScrollView { page.environment(\.showsWelcomeArt, false) }.scrollBounceBehavior(.basedOnSize)
+                }
+                .id(step)
+                .transition(Self.stepTransition)
+                .frame(maxWidth: Self.pageWidth)
+                .padding(.horizontal, Look.Space.xxxl)
                 Spacer(minLength: 0)
 
                 footer
             }
         }
-        .foregroundStyle(.white)
-        .animation(.spring(duration: 0.45), value: step)
+        .animation(.easeOut(duration: Look.Motion.slow), value: step)
         .focusable()
         .focusEffectDisabled()
-        .focused($focused)
-        .onAppear { focused = true }
+        .focused($isFocused)
+        .onAppear { DispatchQueue.main.async { isFocused = true } }  // once it is there (CV-11.6)
+        .overlay {
+            if let fontChooser {
+                FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+            }
+        }
+        // Keys the chooser leaves alone never turn the page under it.
         .onKeyPress(.rightArrow) {
+            guard fontChooser == nil else { return .ignored }
             go(1)
             return .handled
         }
         .onKeyPress(.leftArrow) {
+            guard fontChooser == nil else { return .ignored }
             go(-1)
             return .handled
         }
         .onKeyPress(.return) {
+            guard fontChooser == nil else { return .ignored }
             step == .ready ? onStart() : go(1)
             return .handled
         }
         .onExitCommand(perform: onStart)
+        // What floats over the tour closes when the sheet hides, as in Settings.
+        .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in fontChooser = nil }
+    }
+
+    /// One step to the next (DS-2.15): the next page rises into place with a fade as the last one fades out.
+    private static var stepTransition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: stepRise)).animation(.easeOut(duration: Look.Motion.slow)),
+            removal: .opacity.animation(.easeOut(duration: Look.Motion.quick)))
     }
 
     // MARK: Pages
 
     @ViewBuilder
     private var page: some View {
+        let _ = shortcutsChanged  // read so the marks and the main shortcut's keys follow every change
         switch step {
         case .hello:
-            heading(
+            WelcomePage(
                 "Welcome to Leaf",
                 "A sheet of paper that floats over everything. Write in Markdown; Leaf saves every keystroke."
             ) {
-                ZStack {
-                    Circle().fill(.white.opacity(0.18)).frame(width: 118, height: 118)
-                    Circle().fill(Look.brand).frame(width: 92, height: 92)
-                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
-                    Image(systemName: "leaf.fill").font(.system(size: 42, weight: .semibold))
-                }
+                HeroMark(systemImage: "leaf.fill", font: Self.leafSymbol)
             }
         case .summon:
-            heading(
+            WelcomePage(
                 "Always one keystroke away",
                 "Press it in any app, even a full-screen one. Press it again, or Esc, and the sheet steps aside."
             ) {
-                KeyCombo(shortcut: currentShortcut(.toggleSheet), size: 24)
-                    .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                KeyCombo(shortcut: KeyboardShortcuts.Name.toggleSheet.label, size: Self.summonKeysSize)
+                    .shadow(color: Look.Shadow.card.color, radius: Look.Shadow.card.radius, y: Look.Shadow.card.y)
             } content: {
-                glassCard {
-                    shortcutRow("Show or hide the sheet", .toggleSheet)
+                ScreenCard {
+                    ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
                 }
             }
         case .shortcuts:
-            heading("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.") {
-                IconTile(systemImage: "command", colors: [.purple, .indigo], size: 64)
+            WelcomePage("Shortcuts that work everywhere", "Keep them, or record your own. They also live in Settings.")
+            {
+                IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: Look.TileSize.hero)
             } content: {
-                glassCard {
-                    shortcutRow("New note", .newNote)
-                    shortcutRow("All notes", .gallery)
-                    shortcutRow("Today's note", .todaysNote)
+                ScreenCard {
+                    ShortcutRecorderRow(.newNote, title: "New note") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.gallery, title: "All notes") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.todaysNote, title: "Today's note") { shortcutsChanged += 1 }
                 }
             }
         case .look:
-            heading("Make it yours", "Light or dark, see-through or solid, and the face you like to write in.") {
-                IconTile(systemImage: "paintpalette.fill", colors: [.pink, .orange], size: 64)
+            WelcomePage("Make it yours", "Light or dark, the accent you like, and the face you like to write in.") {
+                IconTile(systemImage: "paintpalette.fill", colors: Look.Tile.appearance, size: Look.TileSize.hero)
             } content: {
-                glassCard {
-                    HStack {
-                        Text("Theme")
-                        Spacer()
-                        GlassSegments(
-                            selection: $theme,
-                            segments: [
-                                .init(
-                                    value: Theme.system.rawValue, systemImage: "circle.lefthalf.filled",
-                                    label: "System"),
-                                .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
-                                .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
-                            ])
-                    }
-                    HStack {
-                        Text("Font")
-                        Spacer()
-                        GlassSegments(
-                            selection: $editorFont,
-                            segments: [
-                                .init(value: EditorFont.system.rawValue, label: "Default"),
-                                .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
-                                .init(value: EditorFont.serif.rawValue, label: "Serif"),
-                            ])
-                    }
-                    HStack(spacing: 12) {
-                        Text("Transparency")
-                        GlassSlider(value: $transparency, label: "Transparency")
-                    }
+                ScreenCard {  // Settings' choices, but the transparency (the owner's choice, 2026-12-05)
+                    SettingRow("Theme") { ThemePicker() }
+                    SettingRow("Accent color") { GradientSwatches() }
+                    SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                 }
             }
         case .inside:
-            heading("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
-                IconTile(systemImage: "keyboard.fill", colors: [.cyan, .blue], size: 64)
+            WelcomePage("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
+                IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
-                glassCard {
-                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
+                ScreenCard {
+                    Grid(alignment: .leading, horizontalSpacing: Look.Space.xl, verticalSpacing: Look.Space.m) {
                         ForEach(Self.insideKeys, id: \.key) { item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
@@ -167,17 +181,15 @@ struct WelcomeView: View {
                 }
             }
         case .ready:
-            heading(
-                "You're all set",
-                "Your notes are plain Markdown files in \((notesFolderPath as NSString).abbreviatingWithTildeInPath)."
-            ) {
-                ZStack {
-                    Circle().fill(.white.opacity(0.18)).frame(width: 118, height: 118)
-                    Circle().fill(Look.brand).frame(width: 92, height: 92)
-                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
-                    Image(systemName: "checkmark").font(.system(size: 40, weight: .bold))
+            WelcomePage("You're all set", "Your notes are plain Markdown files, in a folder you choose.") {
+                HeroMark(systemImage: "checkmark", font: Self.checkSymbol)
+            } content: {
+                ScreenCard {  // the subtitle says what the files are (the owner's report, 2026-12-05)
+                    FolderRow(
+                        title: "Notes", path: notesFolderPath,
+                        detail: "Pick a folder in iCloud Drive to have them on every Mac.",
+                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
                 }
-                .accessibilityHidden(true)  // a picture; VoiceOver called the check "Selected"
             }
         }
     }
@@ -192,78 +204,39 @@ struct WelcomeView: View {
         ]
     }
 
+    /// The step mark in the middle, whichever buttons stand beside it: between them, it moved with their widths.
     private var footer: some View {
-        HStack {
-            if step != .hello {
-                GlassTextButton(title: "Back") { go(-1) }
-                    .accessibilityIdentifier("welcomeBack")
-            }
-            Spacer()
-            HStack(spacing: 6) {
-                ForEach(Step.allCases, id: \.self) { item in
-                    Capsule()
-                        .fill(.white.opacity(item == step ? 0.95 : 0.4))
-                        .frame(width: item == step ? 20 : 7, height: 7)
+        ZStack {
+            StepMark(step: step.rawValue, count: Step.allCases.count)
+            HStack {
+                if step != .hello {
+                    SoftTextButton(title: "Back", isProminent: true) { go(-1) }  // painted like Next (DS-3.3)
+                        .accessibilityIdentifier("welcomeBack")
+                }
+                Spacer()
+                if step == .ready {
+                    SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
+                        .accessibilityIdentifier("startWritingButton")
+                } else {
+                    SoftTextButton(title: "Next", isProminent: true) { go(1) }
+                        .accessibilityIdentifier("welcomeNext")
                 }
             }
-            .accessibilityHidden(true)
-            Spacer()
-            if step == .ready {
-                GlassTextButton(title: "Start writing", prominent: true, action: onStart)
-                    .accessibilityIdentifier("startWritingButton")
-            } else {
-                GlassTextButton(title: "Next", prominent: true) { go(1) }
-                    .accessibilityIdentifier("welcomeNext")
-            }
         }
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 18)
-        .frame(minHeight: 64)
+        .padding([.horizontal, .bottom], Look.Inset.panel)
+        .frame(minHeight: Self.footerHeight)
     }
 
-    // MARK: Pieces
+    // MARK: Actions
 
-    private func heading(
-        _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> some View,
-        @ViewBuilder content: () -> some View = { EmptyView() }
-    ) -> some View {
-        VStack(spacing: 16) {
-            art()
-            VStack(spacing: 8) {
-                Text(title).font(.leafLargeTitle)
-                Text(subtitle)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.88))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
-            content()
-        }
-    }
-
-    private func glassCard(@ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) { content() }
-            .font(.leafBody)
-            .foregroundStyle(Color(nsColor: .labelColor))  // the page's white would vanish on the light glass
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    private func shortcutRow(_ title: LocalizedStringKey, _ name: KeyboardShortcuts.Name) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            KeyboardShortcuts.Recorder(for: name)
-                .shortcutValidation(name.validation)
-                .accessibilityLabel(Text(title))
-        }
-    }
-
-    private func currentShortcut(_ name: KeyboardShortcuts.Name) -> String {
-        name.label
+    private func chooseNotesFolder() {
+        guard
+            let url = FolderRow.chooseFolder(
+                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
+            url.path != notesFolderPath
+        else { return }
+        notesFolderPath = url.path
+        onNotesFolderChange(url)
     }
 
     private func go(_ delta: Int) {
@@ -272,9 +245,127 @@ struct WelcomeView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether Welcome's pages show their pictures: off on a sheet too short for them.
+    @Entry fileprivate var showsWelcomeArt = true
+}
+
+/// A step's page: its picture, its title over the backdrop, and what it offers.
+private struct WelcomePage<Art: View, Content: View>: View {
+    /// Text over the backdrop, with a shadow that keeps it legible on the light parts of the colour.
+    private static var ink: Color { .white }
+    private static var subtitleInk: Color { .white.opacity(0.88) }
+    private static var inkShadow: Look.Shadow { Look.Shadow(color: .black.opacity(0.18), radius: 8, y: 2) }
+    /// The subtitle's face, between the body and a headline (DS-2.4).
+    private static var subtitleFont: Font { .system(size: 15, weight: .medium) }
+
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    @ViewBuilder let art: Art
+    @ViewBuilder let content: Content
+    @Environment(\.showsWelcomeArt) private var showsArt
+
+    init(
+        _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> Art,
+        @ViewBuilder content: () -> Content = { EmptyView() }
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.art = art()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: Look.Space.xl) {
+            if showsArt { art }
+            VStack(spacing: Look.Space.m) {
+                Text(title).font(.leafLargeTitle).foregroundStyle(Self.ink)
+                Text(subtitle)
+                    .font(Self.subtitleFont)
+                    .foregroundStyle(Self.subtitleInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .shadow(color: Self.inkShadow.color, radius: Self.inkShadow.radius, y: Self.inkShadow.y)
+            content
+        }
+    }
+}
+
+/// The first and last steps' picture: a white symbol on the accent's circle, in a pale ring. A picture only: VoiceOver
+/// read the leaf as "Leaf" and the check as "Selected" (DS-3.26).
+private struct HeroMark: View {
+    /// The ring's and the circle's sides, in points.
+    private static let ringSize: CGFloat = 118
+    private static let circleSize: CGFloat = 92
+    private static let ring = Color.white.opacity(0.18)
+    private static let symbolInk = Color.white
+
+    let systemImage: String
+    let font: Font
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Self.ring).frame(width: Self.ringSize, height: Self.ringSize)
+            Circle().fill(Look.brand).frame(width: Self.circleSize, height: Self.circleSize)
+                .shadow(color: Look.Shadow.card.color, radius: Look.Shadow.card.radius, y: Look.Shadow.card.y)
+            Image(systemName: systemImage).font(font).foregroundStyle(Self.symbolInk)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A dot for each step, the current one long; VoiceOver hears which step of how many (DS-3.15).
+private struct StepMark: View {
+    /// The dots' height, and the current one's length, in points.
+    private static let dot: CGFloat = 7
+    private static let currentLength: CGFloat = 20
+    private static let current = Color.white.opacity(0.95)
+    private static let other = Color.white.opacity(0.4)
+
+    let step: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: Look.Space.s) {
+            ForEach(0..<count, id: \.self) { item in
+                Capsule()
+                    .fill(item == step ? Self.current : Self.other)
+                    .frame(width: item == step ? Self.currentLength : Self.dot, height: Self.dot)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text("Step \(step + 1) of \(count)"))
+        .accessibilityIdentifier("welcomeStep")
+    }
+}
+
 /// Abstract wallpaper for the tour: a slowly drifting mesh gradient with soft blobs of colour. `hueShift` gives
-/// every step its own palette, and the change animates.
-struct WelcomeBackdrop: View {
+/// every step its own palette, and the change animates. Scenery, not a control: its values are its own (DS-2.15).
+private struct WelcomeBackdrop: View {
+    /// How far each step turns the hues, as a share of the colour wheel.
+    static let hueStep = 0.07
+    private static let hueChange = Animation.easeInOut(duration: 0.8)
+    private static let meshHues: [Double] = [0.42, 0.50, 0.58, 0.36, 0.47, 0.72, 0.30, 0.86, 0.95]
+    /// The mesh's middle point, a little deeper than the rest.
+    private static let middle = 4
+    private static let blobHues: [Double] = [0.55, 0.80, 0.40]
+    /// A blob's side and blur, in points, and how much of it shows.
+    private static let blobSize: CGFloat = 260
+    private static let blobBlur: CGFloat = 70
+    private static let blobOpacity = 0.45
+    /// How far a blob wanders from the middle, in points, and how fast, across and down.
+    private static let blobTravel = CGSize(width: 150, height: 110)
+    private static let blobSpeed = (across: 0.21, down: 0.17)
+    /// A shade over the colour, so the white text reads.
+    private static let shade = Color.black.opacity(0.12)
+    /// The two wave lines' ink and widths, and how fast they travel.
+    private static let waveInk = Color.white.opacity(0.14)
+    private static let secondWaveInk = Color.white.opacity(0.1)
+    private static let waveWidth: CGFloat = 1.5
+    private static let secondWaveWidth: CGFloat = 1
+    private static let waveSpeed = 0.35
+
     var hueShift: Double
 
     var body: some View {
@@ -282,32 +373,31 @@ struct WelcomeBackdrop: View {
             let time = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 MeshGradient(width: 3, height: 3, points: points(at: time), colors: colors)
-                ForEach(0..<3, id: \.self) { index in
+                ForEach(Self.blobHues.indices, id: \.self) { index in
                     Circle()
                         .fill(color(Self.blobHues[index], saturation: 0.85, brightness: 0.9))
-                        .frame(width: 260, height: 260)
-                        .blur(radius: 70)
-                        .opacity(0.45)
+                        .frame(width: Self.blobSize, height: Self.blobSize)
+                        .blur(radius: Self.blobBlur)
+                        .opacity(Self.blobOpacity)
                         .offset(blobOffset(index, at: time))
                         .blendMode(.plusLighter)
                 }
-                Color.black.opacity(0.12)
+                Self.shade
                 // A faint wave line, for a little structure in the colour.
-                Wave(phase: time * 0.35).stroke(.white.opacity(0.14), lineWidth: 1.5)
-                Wave(phase: time * 0.35 + 1.7, amplitude: 22).stroke(.white.opacity(0.1), lineWidth: 1)
+                Wave(phase: time * Self.waveSpeed).stroke(Self.waveInk, lineWidth: Self.waveWidth)
+                Wave(phase: time * Self.waveSpeed + 1.7, amplitude: 22)
+                    .stroke(Self.secondWaveInk, lineWidth: Self.secondWaveWidth)
             }
             .drawingGroup()
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.8), value: hueShift)
+        .animation(Self.hueChange, value: hueShift)
     }
-
-    private static let meshHues: [Double] = [0.42, 0.50, 0.58, 0.36, 0.47, 0.72, 0.30, 0.86, 0.95]
-    private static let blobHues: [Double] = [0.55, 0.80, 0.40]
 
     private var colors: [Color] {
         Self.meshHues.enumerated().map { index, hue in
-            color(hue, saturation: index == 4 ? 0.78 : 0.82, brightness: index == 4 ? 0.72 : 0.8)
+            index == Self.middle
+                ? color(hue, saturation: 0.78, brightness: 0.72) : color(hue, saturation: 0.82, brightness: 0.8)
         }
     }
 
@@ -327,7 +417,9 @@ struct WelcomeBackdrop: View {
 
     private func blobOffset(_ index: Int, at time: Double) -> CGSize {
         let phase = Double(index) * 2.1
-        return CGSize(width: 150 * sin(time * 0.21 + phase), height: 110 * cos(time * 0.17 + phase * 1.3))
+        return CGSize(
+            width: Self.blobTravel.width * sin(time * Self.blobSpeed.across + phase),
+            height: Self.blobTravel.height * cos(time * Self.blobSpeed.down + phase * 1.3))
     }
 }
 

@@ -34,6 +34,8 @@ public enum Backups {
     public enum BackupError: Error, Equatable {
         /// The backups folder lies inside the notes folder or the archive, so backups would copy themselves.
         case insideNotes(URL)
+        /// A folder under the notes or the archive could not be read, so nothing was copied or restored.
+        case unreadable(URL)
     }
 
     /// How many backups are kept; the oldest go first.
@@ -170,7 +172,7 @@ public enum Backups {
             // Shares that keep no creation date have a modification date (or neither: then it is old).
             let values = try? item.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let created = values?.creationDate ?? values?.contentModificationDate ?? .distantPast
-            guard Date().timeIntervalSince(created) > 86_400 else { continue }
+            guard Date().timeIntervalSince(created) > TimeInterval.day else { continue }
             try? FileManager.default.removeItem(at: item)
         }
     }
@@ -181,7 +183,7 @@ public enum Backups {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
         var notes = 0
-        for (file, relative) in files(in: source) {
+        for (file, relative) in try files(in: source) {
             let target = destination.appending(path: relative)
             try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: target) }  // a clone on APFS
@@ -202,7 +204,7 @@ public enum Backups {
         let archive = backup.url.appending(path: archiveName)
         if FileManager.default.fileExists(atPath: archive.path) { sources.append((archive, store.archiveFolder)) }
         for (source, targetFolder) in sources {
-            for (file, relative) in files(in: source) {
+            for (file, relative) in try files(in: source) {
                 let saved = try Data(contentsOf: file)
                 let target = targetFolder.appending(path: relative)
                 if let current = try existingData(at: target) {
@@ -234,19 +236,28 @@ public enum Backups {
 
     // MARK: Helpers
 
-    /// Regular files under `folder`, hidden ones skipped, with their paths relative to it.
-    private static func files(in folder: URL) -> [(URL, String)] {
+    /// Regular files under `folder`, hidden ones skipped, with their paths relative to it. Throws when a file or a
+    /// folder under it cannot be read (`BackupError.unreadable` for a folder): a backup or a restore never leaves one
+    /// out without a word.
+    private static func files(in folder: URL) throws -> [(URL, String)] {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        var walkError: (any Error)?  // the walk stops at an error and its loop simply ends, so it is kept here
         guard
             let enumerator = FileManager.default.enumerator(
-                at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
-        else { return [] }
+                at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles],  // through a link at `folder` itself, which the walk does not follow
+                errorHandler: { url, _ in
+                    walkError = BackupError.unreadable(url)
+                    return false
+                })
+        else { throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: folder]) }
         var files: [(URL, String)] = []
-        for case let file as URL in enumerator
-        where (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
+        for case let file as URL in enumerator {
+            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
             let components = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
             files.append((file, components.dropFirst(root.count).joined(separator: "/")))
         }
+        if let walkError { throw walkError }
         return files
     }
 
@@ -285,5 +296,20 @@ public enum Backups {
             suffix += 1
         }
         return candidate
+    }
+}
+
+extension Backups.BackupError: LocalizedError {
+    /// The words for a case the person has to act on, from the app's catalog, as `NoteStoreError`'s; the app says the
+    /// other in its own words.
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable(let folder):
+            String(
+                localized: "The folder “\(folder.path)” cannot be read.",
+                comment: "A backup or a restore stopped; the argument is the full path of the folder")
+        case .insideNotes:
+            nil
+        }
     }
 }

@@ -149,11 +149,13 @@ struct FontChooser: View {
                 .onTapGesture(perform: dismiss)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "textformat", colors: [.orange, .red])
+                    IconTile(systemImage: "textformat", colors: Look.Tile.fonts)
                     Text("Fonts").font(.leafHeadline)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
-                        .accessibilityIdentifier("closeFontsButton")
+                    SoftIconButton(
+                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: dismiss
+                    )
+                    .accessibilityIdentifier("closeFontsButton")
                 }
                 searchField
                 ScrollView {
@@ -178,7 +180,7 @@ struct FontChooser: View {
                         .foregroundStyle(Look.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    GlassTextButton(title: "Add Font File…", action: model.addFiles)
+                    SoftTextButton(title: "Add Font File…", action: model.addFiles)
                         .accessibilityIdentifier("addFontFileButton")
                 }
             }
@@ -256,10 +258,13 @@ struct FontChooser: View {
                 .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), raised: false))
+            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
             .accessibilityAddTraits(chosen == family ? .isSelected : [])
             if source == .added {
-                GlassIconButton(systemImage: "minus.circle", label: "Remove from Leaf", size: 24, bordered: false) {
+                SoftIconButton(
+                    systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
+                    isBordered: false
+                ) {
                     model.remove(family)
                 }
             }

@@ -58,6 +58,51 @@ import Testing
         #expect(exists(unrelated), "a picture the deleted note never named stays")
     }
 
+    /// Only what the note links goes with it: a name inside another (`data.png` holds `a.png`) is no link, and a
+    /// picture no note links stays, as editing leaves it (Task 6's review).
+    @Test func aNameInsideAnotherIsNoLink() async throws {
+        let a = try picture("a")
+        let data = try picture("data")
+        let embedded = try picture("Shot (1) 2")
+        let gone = try write("# Gone\n![](attachments/data.png)\n![[Shot (1) 2.png]]", to: ".trash/Gone.md")
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(data) && !exists(embedded))
+        #expect(exists(a), "no note links it")
+    }
+
+    /// A sealed note's links cannot be read, only its plain list: the plain pictures it names go with it.
+    @Test func aSealedNoteTakesThePicturesItsListNames() async throws {
+        let a = try picture("a")
+        let shot = try picture("Shot (1) 2")
+        let body = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+        let outside = try write("not a picture", to: "Outside.png")
+        let gone = try write(
+            "---\nplain-links: Shot%20%281%29%202.png a.png ../Outside.png\n---\n" + body, to: ".trash/Secret.md")
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(a) && !exists(shot))
+        #expect(exists(outside), "the list is text anyone can edit: only the folder's own files go")
+    }
+
+    /// A folder under the notes that cannot be read may hold a note linking to the picture: that cannot be known, so
+    /// the picture stays (ADR-0015).
+    @Test func aPictureStaysWhenAFolderUnderTheNotesCannotBeRead() async throws {
+        let shared = try picture("Shared")
+        let gone = try write("# Gone\n![](attachments/Shared.png)", to: ".trash/Gone.md")
+        _ = try write("![](attachments/Shared.png)", to: "Locked/Kept.md")
+        let locked = folder.notes.appending(path: "Locked").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(gone))
+        #expect(exists(shared), "a note in the folder that cannot be read may still link to it")
+    }
+
     @Test func emptyingTheTrashTakesThePicturesOnlyItsNotesLinkedTo() async throws {
         let first = try picture("One")
         let second = try picture("Two")
@@ -98,5 +143,92 @@ import Testing
 
         #expect(!exists(gone))
         #expect(exists(photo))
+    }
+
+    // MARK: Version 3 notes link no plain picture (whole-note encryption design, 2026-12-06)
+
+    /// A version 3 note carries `plain-links`, empty when it lists nothing, as this build writes it.
+    private func sealedNote(version: UInt8, at path: String) throws {
+        var lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        if version == 2 { lock = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()) }
+        let frontmatter = version == 3 ? "---\nplain-links:\n---\n" : ""
+        _ = try write(frontmatter + NoteCipher.seal("secret", with: lock), to: path)
+    }
+
+    @Test func aVersion3NoteLinksNoPlainPicture() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [])
+    }
+
+    @Test func theSweepStillKeepsEverythingForAVersion3Note() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed([a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes))
+                == nil)
+    }
+
+    @Test func aVersion2NoteStillKeepsEveryPicture() throws {
+        let a = try picture("a")
+        try sealedNote(version: 2, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed(
+                [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+                trustingVersion3: true) == nil)
+    }
+
+    @Test func aSealedPictureIsKeptWhileAnyEncryptedNoteMayNameIt() throws {
+        let x = try Attachments.reserveSealed(in: folder.notes).url
+        try sealedNote(version: 3, at: "Secret.md")
+        #expect(
+            Attachments.stillNamed(
+                [x], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+                trustingVersion3: true) == nil)
+    }
+
+    @Test func aPlainNoteLinkingASealedPictureKeepsIt() throws {
+        let x = try Attachments.reserveSealed(in: folder.notes)
+        let link = SealedPicture.link(to: x.relativePath, key: SealedPicture.newKey())
+        _ = try write("![](\(link))", to: "Plain.md")
+        let named = Attachments.stillNamed(
+            [x.url], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+            trustingVersion3: true)
+        #expect(named == [x.url])
+    }
+
+    /// Its plain `plain-links` names the plain files it still links (review of Task 8): those stay, written as Leaf
+    /// writes links, and only those.
+    @Test func aVersion3NoteKeepsThePlainFilesItLists() throws {
+        let a = try picture("a")
+        let b = try picture("b")
+        let shot = try picture("Shot (1) 2")
+        let body = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+        _ = try write("---\nplain-links: Shot%20%281%29%202.png a.png\n---\n" + body, to: "Secret.md")
+        let named = Attachments.stillNamed(
+            [a, b, shot], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
+            trustingVersion3: true)
+        #expect(named == [a, shot])
+    }
+
+    @Test func aVersion3NotesPlainFrontmatterStillNamesAPicture() throws {
+        let a = try picture("a")
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        let body = try NoteCipher.seal("secret", with: lock)
+        _ = try write("---\npassword-hint: see attachments/a.png\nplain-links:\n---\n" + body, to: "Secret.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [a])
+    }
+
+    @Test func aVersion3NoteNextToAPlainNoteThatLinksThePictureGivesIt() throws {
+        let a = try picture("a")
+        try sealedNote(version: 3, at: "Secret.md")
+        _ = try write("![](attachments/a.png)", to: "Plain.md")
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+        #expect(named == [a])
     }
 }

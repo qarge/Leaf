@@ -10,50 +10,55 @@ import os
 
 /// Errors and recovery reports.
 extension SheetController {
-    /// A reason Leaf gives in words of its own, shown by `reportError`.
-    struct Explanation: LocalizedError {
-        let errorDescription: String?
-        init(_ text: String) { errorDescription = text }
-    }
-
     /// Any failure other than saving the text: says what did not happen, and never blocks later alerts, which
-    /// the save alert does until a save succeeds (audit AP-2).
-    func reportError(_ title: String, _ error: any Error) {
-        Log.app.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .private)")
+    /// the save alert does until a save succeeds (audit AP-2). `detail` says what the failure left behind.
+    func reportError(_ title: String, _ error: any Error, detail: String? = nil) {
+        Log.sheet.error(
+            "Could not carry out an action (\(title, privacy: .private)): \(error.localizedDescription, privacy: .private)"
+        )
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
-        alert.informativeText = error.localizedDescription
+        alert.informativeText = [error.localizedDescription, detail].compactMap(\.self).joined(separator: "\n\n")
         presentAlert(alert)
     }
 
     /// Shows an alert on the sheet while it is up. While the sheet is hidden, the alert comes on its own once the
     /// current work is done, so it never holds up its caller, and alerts that arrive meanwhile wait their turn.
     /// Afterwards the keyboard goes back to the app the user was in (audit AP-8); hiding Leaf for that hid the notes'
-    /// own windows too (AP-9, AP-11).
-    private func presentAlert(_ alert: NSAlert) {
+    /// own windows too (AP-9, AP-11). A question hands the button pressed to `answer` (CV-6.5). One that must stay up
+    /// whatever happens to the sheet (`onSheet` false: the quit question) comes on its own, as with the sheet hidden:
+    /// on the sheet, an outside click would hide it with the sheet, and Leaf would wait for an answer it no longer shows.
+    func presentAlert(_ alert: NSAlert, onSheet: Bool = true, answer: ((NSApplication.ModalResponse) -> Void)? = nil) {
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
-        guard !sheetShown else { return alert.beginSheetModal(for: panel) }
-        waitingAlerts.append(alert)
+        guard !isSheetShown || !onSheet else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
+        waitingAlerts.append((alert, answer))
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
-        // with it all main-actor work (saves, opening notes), until it is answered.
+        // with it all main-actor work (saves, opening notes), until it is answered. The modal panel mode too: while
+        // Leaf waits to quit, the run loop runs in it only. Not while a menu is tracked.
         if waitingAlerts.count == 1 {
-            RunLoop.main.perform { [weak self] in MainActor.assumeIsolated { self?.showWaitingAlerts() } }
+            RunLoop.main.perform(inModes: [.default, .modalPanel]) { [weak self] in
+                MainActor.assumeIsolated { self?.showWaitingAlerts() }
+            }
         }
     }
 
     private func showWaitingAlerts() {
         let previous = NSWorkspace.shared.frontmostApplication
         NSApp.activate()  // an alert of its own needs Leaf active
-        while let alert = waitingAlerts.first {
-            alert.runModal()
+        var answers: [() -> Void] = []
+        while let waiting = waitingAlerts.first {
+            let response = waiting.alert.runModal()
             waitingAlerts.removeFirst()
+            if let answer = waiting.answer { answers.append { answer(response) } }
         }
-        if !sheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
+        for answer in answers { answer() }
     }
 
     func reportSaveError(_ error: any Error) {
-        Log.app.error("Save failed: \(error.localizedDescription, privacy: .private)")
+        Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
         guard !isShowingSaveError else { return }
         isShowingSaveError = true
         let alert = NSAlert()
@@ -67,7 +72,7 @@ extension SheetController {
     }
 
     func reportOpenError(_ error: any Error, url: URL) {
-        Log.app.error("Open failed: \(error.localizedDescription, privacy: .private)")
+        Log.storage.error("Could not open the note: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")
@@ -92,13 +97,37 @@ extension SheetController {
         presentAlert(alert)
     }
 
-    func showRecoveryFailedAlert() {
+    /// A notebook went, but its folder stays because it holds other files: where its notes are, and why the folder
+    /// is still there. A notice, not a failure.
+    func showFolderKeptAlert(hasTrashedNotes: Bool) {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText =
+            hasTrashedNotes
+            ? String(localized: "The notes are in the trash") : String(localized: "The notes are in All Notes")
+        alert.informativeText = String(
+            localized: "The folder stays in the notes folder, because it holds other files.")
+        presentAlert(alert)
+    }
+
+    /// The daily backup failed (`BackupModel.failureToShow`): said as the sheet opens, once a day.
+    func showBackupFailedAlert(_ reason: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Leaf could not make the daily backup")
+        alert.informativeText = String(
+            localized: "No backup was made: \(reason)", comment: "The daily backup failed; the argument is why")
+        presentAlert(alert)
+    }
+
+    /// Text from the recovery journal could not be written back at launch: it waits, safe, for the next one.
+    func reportRecoveryError() {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not restore unsaved text yet")
         alert.informativeText = String(
             localized:
-                "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
+                "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder or Leaf’s own folder could not be read or written. It is kept safe, and Leaf will try again at the next launch."
         )
         presentAlert(alert)
     }

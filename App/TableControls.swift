@@ -11,13 +11,7 @@ import SwiftUI
 /// button at the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other
 /// menus: on a choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click
 /// menu inside a table hold the same commands.
-@MainActor
 final class TableControls {
-    @Observable final class Model {
-        var isOpen = false
-        var toggle: () -> Void = {}
-    }
-
     /// Every command with its name and symbol, in the order of the menus: the order of `TableAction.all`.
     static let commands: [(action: TableAction, title: LocalizedStringResource, symbol: String)] = [
         (.rowAbove, "Add Row Above", "rectangle.tophalf.inset.filled"),
@@ -34,7 +28,7 @@ final class TableControls {
 
     private let editor: MarkdownEditor
     private weak var container: NSView?
-    private let model = Model()
+    private let model = TableControlsModel()
     private lazy var button = ArrowCursorHostingView(rootView: AnyView(TableButton(model: model)))
     private var menu: ArrowCursorHostingView?
     private let events = MenuEvents()
@@ -46,7 +40,7 @@ final class TableControls {
     init(editor: MarkdownEditor, container: NSView) {
         self.editor = editor
         self.container = container
-        model.toggle = { [weak self] in self?.toggle() }
+        model.onToggle = { [weak self] in self?.toggle() }
         buttonAnchor.view = button
         editor.tableButton = button
         editor.textView.tableMenu = Self.menuItem()
@@ -94,17 +88,15 @@ final class TableControls {
                         self?.editor.perform(action)
                     }
                 }
-                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
                 .padding(Self.shadowRoom)))
         view.frame = frame(for: view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
         container.addSubview(view)
         menu = view
         menuAnchor.view = view
         model.isOpen = true
-        events.start(escape: true) { [weak self] event in
+        events.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
-            return MenuEvents.dropdownDecision(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
+            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
         }
     }
 
@@ -146,12 +138,15 @@ final class TableControls {
 
 /// The table's round button, pressed in while its menu is open.
 private struct TableButton: View {
-    let model: TableControls.Model
+    let model: TableControlsModel
 
     var body: some View {
-        GlassIconButton(systemImage: "ellipsis", label: "Table", size: 24, isActive: model.isOpen, action: model.toggle)
-            .padding(4)
-            .accessibilityIdentifier("tableButton")
+        SoftIconButton(
+            systemImage: "ellipsis", label: "Table", size: Look.IconButtonSize.small, staysPressed: model.isOpen,
+            action: model.onToggle
+        )
+        .padding(4)
+        .accessibilityIdentifier("tableButton")
     }
 }
 
@@ -160,44 +155,40 @@ private struct TableButton: View {
 private struct TableMenu: View {
     let table: MarkdownEditor.TableAtCaret
     let perform: (TableAction) -> Void
+    /// The caret's column's alignment; a choice lines the column up. Left is the delimiter row's plain `---`: lined up
+    /// left, as a column with no colon already is.
+    @State private var alignment: TableAlignment
+
+    init(table: MarkdownEditor.TableAtCaret, perform: @escaping (TableAction) -> Void) {
+        self.table = table
+        self.perform = perform
+        _alignment = State(initialValue: table.alignment == .left ? .none : table.alignment)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Which row and column the commands act on: the caret's cell.
-            Text(
+        // Its header says which row and column the commands act on: the caret's cell.
+        MenuPanel(
+            title: Text(
                 table.row == 0
-                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)"
-            )
-            .font(.leafCaption)
-            .foregroundStyle(Look.faint)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .accessibilityIdentifier("tableMenuPlace")
+                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)")
+        ) {
             HStack {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
-                Spacer(minLength: 12)
-                GlassSegments(selection: alignment, segments: alignments)
+                Spacer(minLength: Look.Space.xl)
+                SoftSegments(selection: $alignment, segments: alignments)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Look.Space.l)
+            .padding(.vertical, Look.Space.xs)
             ActionMenu(items: items, dismiss: {})
         }
-        .fixedSize()
         .accessibilityIdentifier("tableMenu")
+        .onChange(of: alignment) { _, chosen in perform(.align(chosen)) }
     }
 
-    /// Left is the delimiter row's plain `---`: lined up left, as a column with no colon already is.
-    private var alignment: Binding<TableAlignment> {
-        Binding(get: { table.alignment == .left ? .none : table.alignment }, set: { perform(.align($0)) })
-    }
-
-    private var alignments: [GlassSegments<TableAlignment>.Segment] {
+    private var alignments: [SoftSegments<TableAlignment>.Segment] {
         TableControls.commands.compactMap { command in
             guard case .align(let alignment) = command.action else { return nil }
-            return .init(
-                value: alignment, systemImage: command.symbol,
-                label: LocalizedStringKey(String(localized: command.title)))
+            return .init(value: alignment, systemImage: command.symbol, label: Text(command.title))
         }
     }
 
@@ -205,9 +196,9 @@ private struct TableMenu: View {
         TableControls.commands.compactMap { command in
             if case .align = command.action { return nil }
             return ActionMenu.Item(
-                title: LocalizedStringKey(String(localized: command.title)), systemImage: command.symbol,
-                destructive: command.action == .deleteTable, separated: command.action == .deleteRow,
-                disabled: !table.available.contains(command.action)
+                title: Text(command.title), systemImage: command.symbol,
+                isDestructive: command.action == .deleteTable, startsGroup: command.action == .deleteRow,
+                isDisabled: !table.available.contains(command.action)
             ) { perform(command.action) }
         }
     }

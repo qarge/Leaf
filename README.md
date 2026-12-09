@@ -85,7 +85,8 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] A VoiceOver audit of every screen: each control named, with its state, and reachable ([report](docs/audit/VOICEOVER-2026-10-15.md))
 - [x] Self-deleting notes: a note goes to the trash after a day, a week or a month without an edit
 - [x] Checklist reminders: `(@2026-10-16 15:00)` in an item, set from Remind Me, shown as a notification
-- Encrypted notes with Touch ID, notes tied to an app or a website
+- [x] Encrypted notes: Touch ID (on this Mac) or a password of their own seals the whole note in its file, apart from its title
+- Notes tied to an app or a website
 - LaTeX math, Mermaid diagrams
 - CLI tool and a local MCP server
 - Homebrew cask _(idea from a review of similar apps)_
@@ -112,6 +113,7 @@ scripts/run.sh
 - **New note:** press **⌘N** in the sheet, or click the pencil button at its top.
 - **All notes:** press **⌘O** in the sheet. Arrow keys choose a note, Return or a click opens it, **⌘F** searches the gallery, Esc hides the sheet.
 - **Archive a note:** press **⌘E**, or choose Archive in the note's More menu (the **…** button); it moves to the `Archive` folder with the date in its name. Settings → Storage can switch the archive off.
+- **Encrypt a note:** choose Encrypt… in its More menu. By default Touch ID opens it, on this Mac only; Settings → Encrypted Notes can give each new note its own password (with an optional hint) instead, or both, and Change Password… in the More menu changes it. The note locks again whenever the sheet hides. Only its title stays readable: its text, its own frontmatter and its pictures are sealed, and a forgotten password cannot be recovered.
 - **Everything else about a note** is in its More menu, and formatting is at the top of the right-click menu, so no shortcut is needed.
 - **All shortcuts:** press **⌘/** in the sheet, and change them there. In every app Leaf takes ⌥Space, and ⌃⌥N, ⌃⌥G and ⌃⌥D for New note, All notes and Today's note.
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
@@ -140,6 +142,8 @@ swift format lint --strict --recursive Sources Tests App UITests Package.swift
 scripts/check-headers.sh                           # license headers
 ```
 
+The UI tests type through the active keyboard layout. Before any UI test run, switch the keyboard layout to English (ABC or U.S.), and switch it back to the layout you had once the run ends.
+
 ## Getting text back
 
 Leaf is built never to lose what you write. If something still went wrong, this is where to look:
@@ -148,7 +152,8 @@ Leaf is built never to lose what you write. If something still went wrong, this 
 - **A note changed in two places** (another Mac, another app) is merged line by line. When both changed the same lines, the other version is kept beside the note as `<name> (conflict YYYY-MM-DD HH.mm).md`.
 - **Deleted notes** wait in the trash (the gallery's Show menu) for the time chosen in Settings → Empty the trash after (30 days by default). On disk the trash is the hidden `.trash` folder inside the notes folder.
 - **Backups** (Settings → Backups) are plain folders of Markdown files in `~/Library/Application Support/Leaf/Backups`, or in a folder you choose, made with Back Up Now or once a day when that is switched on. Restore… puts every note from the backup back; a note that changed since goes to the trash first, so nothing is lost.
-- **Pictures** live in `attachments` inside the notes folder. When the last note that links to a picture is deleted forever, the picture goes to the macOS Trash, from where it can still be put back.
+- **Encrypted notes** open only the ways they were encrypted with: their own password, and/or Touch ID on the Mac that encrypted them; nothing can recover a lost password, or a Touch ID note once that Mac is erased or replaced. In the file, the text is the block between `-----BEGIN LEAF ENCRYPTED NOTE-----` and `-----END LEAF ENCRYPTED NOTE-----`; Remove Encryption in the More menu writes it, and its pictures, in plain text again. Copies from an encrypted note are marked as concealed, so clipboard managers that follow nspasteboard.org keep no history of them. Backups and other copies made before a note was encrypted still hold its plain text.
+- **Pictures** live in `attachments` inside the notes folder. When the last note that links to a picture is deleted forever, the picture goes to the macOS Trash, from where it can still be put back. An encrypted note's pictures are `.leafpic` files there: each opens only through its link inside the note (the key is in the link), so keep the note to keep them readable, and Remove Encryption turns them back into plain files.
 
 ## Removing Leaf
 

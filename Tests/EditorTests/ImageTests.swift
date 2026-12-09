@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import CryptoKit
+import LeafCore
 import MarkdownEngine
 import Testing
 
@@ -10,18 +12,31 @@ import Testing
 @MainActor
 @Suite struct ImageTests {
     /// A tiny red PNG, written to a temporary folder.
-    private static func pngFolder(named name: String = "pic.png") throws -> URL {
+    private static func pngFolder(named name: String = "pic.png", width: CGFloat = 40, height: CGFloat = 20) throws
+        -> URL
+    {
         let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let image = NSImage(size: NSSize(width: 40, height: 20))
+        let image = NSImage(size: NSSize(width: width, height: height))
         image.lockFocus()
         NSColor.red.setFill()
-        NSRect(x: 0, y: 0, width: 40, height: 20).fill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
         image.unlockFocus()
         let data = try #require(
             NSBitmapImageRep(data: image.tiffRepresentation!)?.representation(using: .png, properties: [:]))
         try data.write(to: folder.appending(path: name))
         return folder
+    }
+
+    /// A picture's source is read like any link (`LinkScheme.of`): `file:`, in any case, names a file; any other scheme
+    /// names none, so `data:` and `https:host` are not looked for in the notes folder.
+    @Test func aPictureSourceNamesAFileOnlyWithoutASchemeOrThroughFile() {
+        let folder = URL(filePath: "/tmp/notes")
+        #expect(MarkdownEditor.pictureURL(for: "FILE:///tmp/x.png", in: folder)?.path == "/tmp/x.png")
+        #expect(MarkdownEditor.pictureURL(for: "data:image/png;base64,AAAA", in: folder) == nil)
+        #expect(MarkdownEditor.pictureURL(for: "https:example.com/x.png", in: folder) == nil)
+        #expect(MarkdownEditor.pictureURL(for: "pictures/x.png", in: folder)?.path == "/tmp/notes/pictures/x.png")
+        #expect(MarkdownEditor.pictureURL(for: "/tmp/x.png", in: folder)?.path == "/tmp/x.png")
     }
 
     @Test func onlyALineThatHoldsNothingButThePictureShowsIt() throws {
@@ -54,6 +69,84 @@ import Testing
         #expect(shown.size.width <= 300)
         #expect(editor.image(for: "missing.png", width: 300) == nil)
         #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
+    }
+
+    /// A sealed picture in `attachments`, and the link that carries its key (whole-note encryption design, 2026-12-06).
+    private static func sealedFolder() throws -> (folder: URL, link: String, bare: String, png: Data) {
+        let plain = try pngFolder()
+        let png = try Data(contentsOf: plain.appending(path: "pic.png"))
+        let key = SealedPicture.newKey()
+        try FileManager.default.createDirectory(
+            at: plain.appending(path: "attachments"), withIntermediateDirectories: true)
+        try SealedPicture.seal(png, named: "pic.png", with: key).write(
+            to: plain.appending(path: "attachments/abc.leafpic"))
+        let bare = "attachments/abc.leafpic"
+        return (plain, SealedPicture.link(to: bare, key: key), bare, png)
+    }
+
+    @Test func aSealedPictureShowsWithTheKeyInItsLink() async throws {
+        let (folder, link, _, png) = try Self.sealedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(MarkdownEditor.pictureData(for: link, in: folder)?.bytes == png)
+        #expect(MarkdownEditor.pictureData(for: link, in: folder)?.name == "pic.png")
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](\(link))")
+        var picture: Decorations.Image?
+        for _ in 0..<100 where picture == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            picture = editor.image(for: link, width: 300)
+        }
+        #expect(picture != nil)
+    }
+
+    @Test func aSealedPictureWithoutItsKeyIsMissing() throws {
+        let (folder, _, bare, _) = try Self.sealedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(MarkdownEditor.pictureData(for: bare, in: folder) == nil)
+    }
+
+    /// A picture read for another notes folder is dropped when it arrives: the same name there is another file.
+    @Test func aPictureReadForTheFolderBeforeIsNotShown() async throws {
+        let wide = try Self.pngFolder(width: 40, height: 20)
+        let tall = try Self.pngFolder(width: 20, height: 40)
+        defer { for folder in [wide, tall] { try? FileManager.default.removeItem(at: folder) } }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = wide
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first folder")
+        editor.imageFolder = tall
+        editor.load("![](pic.png)")
+        let shown = try await Self.picture(of: editor)
+        #expect(shown.size.height > shown.size.width, "the second folder's picture")
+    }
+
+    /// A picture read for the note before is dropped when it arrives: decoded pictures are large (audit CP-6).
+    @Test func aPictureReadForTheNoteBeforeIsNotKept() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first note")
+        editor.load("no pictures")
+        try await Task.sleep(for: .milliseconds(500))
+        editor.load("![](pic.png)")
+        #expect(editor.image(for: "pic.png", width: 300) == nil, "not kept for a note that did not show it")
+        _ = try await Self.picture(of: editor)
+    }
+
+    private static func picture(of editor: MarkdownEditor, source: String = "pic.png") async throws
+        -> Decorations.Image
+    {
+        for _ in 0..<100 {
+            if let picture = editor.image(for: source, width: 300) { return picture }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try #require(editor.image(for: source, width: 300), "the picture arrives")
     }
 
     /// Audit ED-7: a copied web link is text, not a file to download on the main thread; copied spreadsheet
@@ -132,6 +225,29 @@ import Testing
         #expect(editor.text == "![](pic.png)")
     }
 
+    /// A click reads where things are now: lines typed above a picture move it before the view draws again, and the
+    /// corner where it was no longer starts a resize. TextKit reports the old place until the viewport is laid out;
+    /// the hit tests rely on `characterIndexForInsertion(at:)`, which they call first, to lay it out.
+    @Test func aResizeStartsOnlyWhereThePictureIsAfterAnEditAboveIt() async throws {
+        let folder = try Self.pngFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("text\n![](pic.png)", selection: NSRange(location: 0, length: 0))
+        _ = editor.image(for: "pic.png", width: 300)
+        for _ in 0..<100 where editor.pictureFrames(inLineAt: 1) == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            editor.textView.layoutSubtreeIfNeeded()
+        }
+        let before = try #require(editor.pictureFrames(inLineAt: 1)?.picture)
+        editor.textView.insertText("a\nb\nc\nd\ne\nf\n", replacementRange: NSRange(location: 0, length: 0))
+        #expect(!editor.beginPictureResize(at: NSPoint(x: before.maxX - 2, y: before.maxY - 2)), "it moved down")
+        let after = try #require(editor.pictureFrames(inLineAt: 7)?.picture)
+        #expect(after.minY > before.maxY - 1)
+        #expect(editor.beginPictureResize(at: NSPoint(x: after.maxX - 2, y: after.maxY - 2)))
+    }
+
     /// Audit CP-7: a picture that cannot be read is not read again on every layout pass.
     @Test func aMissingPictureIsNotReadAgainAndAgain() async throws {
         let folder = try Self.pngFolder()
@@ -146,7 +262,7 @@ import Testing
         }
         #expect(editor.failedImages.contains("missing.png"))
         #expect(editor.image(for: "missing.png", width: 300) == nil)
-        #expect(!editor.imagesBeingLoaded.contains("missing.png"), "no second read")
+        #expect(editor.imagesBeingLoaded["missing.png"] == nil, "no second read")
 
         editor.load("![](missing.png)")  // opening the note again tries once more: the file may exist by now
         #expect(!editor.failedImages.contains("missing.png"))
@@ -254,6 +370,24 @@ import Testing
             shown = editor.image(for: source, width: 300)
         }
         #expect(shown != nil, "the picture shows once it is saved")
+    }
+
+    /// A read under way when the picture is saved may have found the file empty: it is not the one to wait for.
+    @Test func aPictureSavedWhileItIsBeingReadIsReadAgain() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "LeafImageTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Shot.png")
+        try Data().write(to: file)  // claimed, not written yet
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.imageFolder = folder
+        editor.load("![](Shot.png)")
+        #expect(editor.image(for: "Shot.png", width: 300) == nil, "being read")
+        try Data(contentsOf: Self.pngFolder().appending(path: "pic.png")).write(to: file)
+        editor.pictureSaved(at: "Shot.png")
+        #expect(editor.imagesBeingLoaded["Shot.png"] == nil, "the read under way is forgotten")
+        _ = try await Self.picture(of: editor, source: "Shot.png")
     }
 
     /// A picture 200 × 100 next to the notes, loaded into `editor` showing `text`.

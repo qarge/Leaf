@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
+import MarkdownEngine
 
 /// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
 public enum Attachments {
     public static let folderName = "attachments"
+
+    /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
+    /// shows none, and sealing leaves none as it is (whole-note encryption design, 2026-12-06).
+    public static let largestPicture = 200 * 1024 * 1024
 
     public static func folder(in notesFolder: URL) -> URL {
         notesFolder.appending(path: folderName, directoryHint: .isDirectory)
@@ -52,6 +58,23 @@ public enum Attachments {
         }
     }
 
+    /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
+    /// editor, the exports and the sealing of a note's pictures find pictures by this one rule, and read the scheme as
+    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (whole-note
+    /// encryption design, 2026-12-06).
+    public static func pictureURL(for source: String, in folder: URL?) -> URL? {
+        let source = SealedPicture.parts(of: source).path
+        switch LinkScheme.of(source) {
+        case "file":
+            guard let path = URL(string: source)?.path(percentEncoded: false), path.hasPrefix("/") else { return nil }
+            return URL(filePath: path)
+        case .some: return nil  // pictures from the web, or behind any other scheme, are not fetched
+        case nil:
+            let path = source.removingPercentEncoding ?? source
+            return path.hasPrefix("/") ? URL(filePath: path) : folder?.appending(path: path)
+        }
+    }
+
     /// Writes a picture into the file `reserve` claimed: fsynced, like notes, so a note never points at a
     /// half-written picture.
     public static func write(_ data: Data, to reserved: URL) throws {
@@ -82,17 +105,26 @@ public enum Attachments {
 // MARK: Which notes link to a picture
 
 extension Attachments {
-    /// Larger files are not notes; a file this big is not read when looking for links.
+    /// The characters a link's path keeps as they are when Leaf writes it: a path's, less the parentheses, which ended
+    /// a Markdown link early (audit ED-14).
+    static let linkCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
+
+    /// A larger file is not read when looking for links: a note that large keeps every picture, any other is no note.
     static let largestLinkingFile = 16 * 1024 * 1024
 
-    /// Every way a note can write `name`: as it is and percent-encoded as Leaf writes paths, each in both Unicode
-    /// forms (a file name and the text naming it may differ there).
+    /// Every way a note can write `name`, from both of its Unicode forms (a file name and the text naming it may differ
+    /// there; a form is chosen before encoding, which leaves no letter to change): as it is, percent-encoded as Leaf
+    /// writes paths now (parentheses too, audit ED-14), and as Leaf wrote them before 2026-09-23 and Obsidian and
+    /// Typora still do (parentheses kept).
     static func spellings(of name: String) -> Set<String> {
-        let encoded = name.addingPercentEncoding(
-            withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()")))
+        let keepingParentheses = CharacterSet.urlPathAllowed
+        let encodingParentheses = linkCharacters
         return Set(
-            [name, encoded].compactMap(\.self).flatMap {
-                [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping]
+            [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping].flatMap { form in
+                [
+                    form, form.addingPercentEncoding(withAllowedCharacters: keepingParentheses),
+                    form.addingPercentEncoding(withAllowedCharacters: encodingParentheses),
+                ].compactMap(\.self)
             })
     }
 
@@ -100,29 +132,53 @@ extension Attachments {
         spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
     }
 
-    /// The files of the attachments folder that any of `texts` names.
-    static func files(namedIn texts: [String], notesFolder: URL) -> [URL] {
+    /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
+    /// folder or an embed (`PictureSealing.plainLinkNames`, `namesPointedAt`), and, for a sealed note, by its plain
+    /// `plain-links` list. A name inside another, `data.png` for `a.png`, is no link: it sent a picture no note links
+    /// to the Trash with a note (Task 6's review). Only the folder's own files are taken, matched by name: the list is
+    /// text anyone can edit.
+    static func files(linkedFrom texts: [String], notesFolder: URL) -> [URL] {
+        let joined = texts.joined(separator: "\n")
+        let pointed = try? PictureSealing.namesPointedAt(in: joined, notesFolder: notesFolder)  // none to take
+        let names =
+            (pointed ?? [])
+            + texts.flatMap { text in
+                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder)
+                    + (NoteText(parsing: text)[PictureSealing.plainLinksKey]?.split(separator: " ").map(String.init)
+                        ?? [])
+            }
+        let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
         let files =
             (try? FileManager.default.contentsOfDirectory(
                 at: folder(in: notesFolder), includingPropertiesForKeys: [.isRegularFileKey],
                 options: [.skipsHiddenFiles])) ?? []
         return files.filter { file in
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-                && texts.contains { names(file.lastPathComponent, in: $0) }
+                && linked.contains(file.lastPathComponent.lowercased())
         }
     }
 
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
-    /// keeps a picture. `nil` when that cannot be known for sure — a file could not be read, or iCloud has not
-    /// downloaded it yet — and then every picture stays.
-    static func stillNamed(_ pictures: [URL], inFilesUnder places: [URL], skipping: URL) -> Set<URL>? {
+    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final
+    /// review, item 4). `nil` when that cannot be known for sure — a file, an entry or a folder could not be read, or
+    /// iCloud has not downloaded a file yet — and then every picture stays.
+    static func stillNamed(
+        _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
+        trustingVersion3: Bool = false
+    ) -> Set<URL>? {
         var unnamed = Set(pictures)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
         for place in places {
+            // The walk stops at an error and its loop simply ends, so the error is noted here.
+            var unreadable = false
             guard
                 let walk = FileManager.default.enumerator(
-                    at: place, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in false })
+                    at: place, includingPropertiesForKeys: keys, options: [],
+                    errorHandler: { _, _ in
+                        unreadable = true
+                        return false
+                    })
             else { return nil }
             for case let file as URL in walk {
                 guard !unnamed.isEmpty else { break }
@@ -135,14 +191,108 @@ extension Attachments {
                     continue
                 }
                 if name.hasSuffix(".icloud") { return nil }  // a note iCloud has not brought down: unknown
-                guard values.isRegularFile == true, !name.hasPrefix("."),
-                    (values.fileSize ?? 0) <= largestLinkingFile
-                else { continue }
+                guard values.isRegularFile == true, !name.hasPrefix(".") else { continue }
+                if (values.fileSize ?? 0) > largestLinkingFile {
+                    // A note too large to read may still name a picture: unknown. Any other file that large is no note.
+                    if file.pathExtension.lowercased() == "md" { return nil }
+                    continue
+                }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
+                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
+            }
+            if unreadable { return nil }
+        }
+        if let journal {
+            guard let texts = entryTexts(in: journal) else { return nil }
+            for text in texts {
+                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }
         return Set(pictures).subtracting(unnamed)
+    }
+
+    /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no
+    /// journal yet; nil when it cannot be listed or an entry cannot be read. As recovery reads them, an entry gone
+    /// since the listing is one whose save finished, and a file that does not decode is no entry: it is never written
+    /// back.
+    private static func entryTexts(in journal: URL) -> [String]? {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            return nil
+        }
+        var texts: [String] = []
+        for file in files where file.pathExtension == "json" {
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch {
+                return nil
+            }
+            guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { continue }
+            texts.append(entry.text)
+        }
+        return texts
+    }
+
+    /// Whether the links of a note's file `text` can be read. An encrypted note's cannot: it may name any picture
+    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it (review of Task 8),
+    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (whole-note
+    /// encryption design, 2026-12-06), and only with the list as this build writes it. Its plain frontmatter is still
+    /// read for names: the sealed block is base64 and names nothing.
+    static func canRead(_ text: String, asking pictures: [URL], trustingVersion3: Bool) -> Bool {
+        let note = NoteText(parsing: text)
+        guard NoteCipher.isSealed(note.body) else { return true }
+        return trustingVersion3 && listsItsPlainLinks(note)
+            && !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
+    }
+
+    /// Whether a sealed note's plain `plain-links` can be trusted: a version 3 note that carries the key, empty when it
+    /// links no plain file. A build before the list wrote none, and an early one wrote `true`: that note may link any
+    /// plain file until an unlock writes it again (final review, item 1).
+    static func listsItsPlainLinks(_ note: NoteText) -> Bool {
+        guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
+            return false
+        }
+        return list != "true"
+    }
+}
+
+// MARK: Pictures of encrypted notes
+
+extension Attachments {
+    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
+    public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
+        let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        let name = String((0..<10).map { _ in letters.randomElement()! })
+        return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
+    }
+
+    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
+    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
+    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    public static func writeSealed(
+        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
+        now: Date = Date()
+    ) throws {
+        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
+        try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
+    }
+
+    /// A relative path as a note writes it: percent-encoded, parentheses included (audit ED-14), so a `#` in a plain
+    /// name becomes `%23`. A sealed link's `#key=` fragment is kept as it is.
+    public static func linkPath(_ relativePath: String) -> String {
+        let parts = SealedPicture.parts(of: relativePath)
+        let path = parts.key == nil ? relativePath : parts.path
+        return (path.addingPercentEncoding(withAllowedCharacters: linkCharacters) ?? path)
+            + relativePath.dropFirst(path.count)  // the key, after the path it ends
     }
 }

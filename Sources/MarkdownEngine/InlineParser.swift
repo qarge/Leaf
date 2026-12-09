@@ -71,6 +71,7 @@ enum InlineParser {
             brackets.append(bracket)
         }
         var titles = TitleSearches()
+        var backtickRuns = BacktickRuns()
         let end = range.upperBound
         var i = range.lowerBound
 
@@ -87,7 +88,7 @@ enum InlineParser {
 
             case ascii("`"):
                 let run = runLength(c, from: i, end: end)
-                if let close = closingBacktickRun(c, length: run, from: i + run, end: end) {
+                if let close = backtickRuns.close(length: run, from: i + run, in: c, end: end) {
                     spans.append(Span(.syntax, NSRange(location: i, length: run)))
                     spans.append(Span(.code, NSRange(location: i + run, length: close - i - run)))
                     spans.append(Span(.syntax, NSRange(location: close, length: run)))
@@ -312,18 +313,38 @@ enum InlineParser {
 
     // MARK: Links, code spans, URLs
 
-    private static func closingBacktickRun(_ c: [UInt16], length: Int, from start: Int, end: Int) -> Int? {
-        var i = start
-        while i < end {
-            guard c[i] == ascii("`") else {
-                i += 1
-                continue
-            }
-            let run = runLength(c, from: i, end: end)
-            if run == length { return i }
-            i += run
+    /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
+    /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
+    /// took time n·√n (inventory 3.4).
+    private struct BacktickRuns {
+        private var starts: [Int: [Int]]?
+        /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.
+        private var passed: [Int: Int] = [:]
+
+        mutating func close(length: Int, from start: Int, in c: [UInt16], end: Int) -> Int? {
+            let starts = self.starts ?? Self.runs(in: c, from: start, end: end)
+            self.starts = starts
+            guard let runs = starts[length] else { return nil }
+            var next = passed[length, default: 0]
+            while next < runs.count, runs[next] < start { next += 1 }
+            passed[length] = next
+            return next < runs.count ? runs[next] : nil
         }
-        return nil
+
+        private static func runs(in c: [UInt16], from start: Int, end: Int) -> [Int: [Int]] {
+            var runs: [Int: [Int]] = [:]
+            var i = start
+            while i < end {
+                guard c[i] == ascii("`") else {
+                    i += 1
+                    continue
+                }
+                let length = runLength(c, from: i, end: end)
+                runs[length, default: []].append(i)
+                i += length
+            }
+            return runs
+        }
     }
 
     /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`. Parentheses in a

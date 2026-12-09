@@ -32,12 +32,10 @@ struct SettingsView: View {
     @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
     @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store) private var hideAfterOpening = true
     @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
-    @AppStorage(Preferences.theme, store: Preferences.store) private var theme = Theme.system.rawValue
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
         .defaultTransparency
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
     @AppStorage(Preferences.showInSpotlight, store: Preferences.store) private var showInSpotlight = true
-    @AppStorage(Preferences.editorFont, store: Preferences.store) private var editorFont = EditorFont.system.rawValue
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
     @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
@@ -48,6 +46,8 @@ struct SettingsView: View {
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
     @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
+    @AppStorage(Preferences.encryptionMethod, store: Preferences.store) private var encryptionMethod = EncryptionMethod
+        .touchID.rawValue
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -63,7 +63,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetToolbar {
-                GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
+                SoftIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
                     .accessibilityIdentifier("backButton")
                 Text("Settings").font(.leafTitle)
                 Spacer()
@@ -73,74 +73,62 @@ struct SettingsView: View {
                 // Lazy: only the cards in view are built, so Settings open at once.
                 LazyVStack(spacing: 12) {
                     shortcuts
-                    card("Appearance", icon: "paintpalette.fill", colors: [.pink, .orange]) {
-                        row("Theme") {
-                            GlassSegments(
-                                selection: $theme,
-                                segments: [
-                                    .init(
-                                        value: Theme.system.rawValue, systemImage: "circle.lefthalf.filled",
-                                        label: "System"),
-                                    .init(value: Theme.light.rawValue, systemImage: "sun.max", label: "Light"),
-                                    .init(value: Theme.dark.rawValue, systemImage: "moon", label: "Dark"),
-                                ])
-                        }
-                        row(
+                    card("Appearance", icon: "paintpalette.fill", colors: Look.Tile.appearance) {
+                        SettingRow("Theme") { ThemePicker() }
+                        SettingRow(
                             "Accent color", detail: "Buttons, switches and sliders, and the outline of the chosen note."
                         ) {
                             GradientSwatches()
                         }
-                        row("Transparency", detail: "How much of what is behind the sheet shows through.") {
-                            GlassSlider(value: $transparency, label: "Transparency").frame(width: 150)
+                        SettingRow("Transparency", detail: "How much of what is behind the sheet shows through.") {
+                            SoftSlider(value: $transparency, label: "Transparency").frame(width: SoftSlider.rowWidth)
                         }
-                        row(
+                        SettingRow(
                             "Hide from screen capture",
                             detail: "Keeps the sheet out of screenshots and screen sharing, where macOS allows it."
                         ) { SoftToggle(isOn: $hideFromScreenCapture, label: "Hide from screen capture") }
-                        row(
+                        SettingRow(
                             "Show notes in Spotlight",
                             detail: "Finds notes by their titles and text in macOS Spotlight. Off takes them out."
                         ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
                     }
-                    card("Writing", icon: "textformat", colors: [.orange, .red]) {
-                        row("Font") {
-                            // Five choices side by side need about 400 points; a narrower sheet stacks them.
-                            ViewThatFits(in: .horizontal) {
-                                GlassSegments(selection: $editorFont, segments: fontChoices)
-                                GlassSegments(selection: $editorFont, segments: fontChoices, axis: .vertical)
-                            }
-                        }
-                        row("Size", detail: "Points, from 8 to 96. Type any number.") {
+                    card("Writing", icon: "textformat", colors: Look.Tile.writing) {
+                        SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
+                        SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
                         }
-                        row("Line spacing") {
-                            GlassSegments(
+                        SettingRow("Line spacing") {
+                            SoftSegments(
                                 selection: $lineSpacing,
                                 segments: [
                                     .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
-                        row("Focus mode", detail: "Fades every line but the one you are writing.") {
+                        SettingRow("Focus mode", detail: "Fades every line but the one you are writing.") {
                             SoftToggle(isOn: $focusMode, label: "Focus mode")
                         }
-                        row("Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet.") {
+                        SettingRow(
+                            "Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet."
+                        ) {
                             SoftToggle(isOn: $typewriterMode, label: "Typewriter mode")
                         }
-                        row("Check spelling", detail: "Underlines words the system dictionary does not know.") {
+                        SettingRow("Check spelling", detail: "Underlines words the system dictionary does not know.") {
                             SoftToggle(isOn: $spellChecking, label: "Check spelling")
                         }
-                        row("Emoji shortcodes", detail: "Type :heart: for ❤️. Suggestions appear after the colon.") {
+                        SettingRow(
+                            "Emoji shortcodes", detail: "Type :heart: for ❤️. Suggestions appear after the colon."
+                        ) {
                             SoftToggle(isOn: $emojiShortcodes, label: "Emoji shortcodes")
                         }
                     }
-                    card("Sheet", icon: "macwindow", colors: [.teal, .blue]) {
-                        row(
+                    card("Sheet", icon: "macwindow", colors: Look.Tile.sheet) {
+                        SettingRow(
                             "Where it appears",
                             detail:
                                 "Where you left it, in the middle of the screen you point at, or sliding in from its edge."
                         ) {
-                            GlassSegments(
+                            SoftSegments(
                                 selection: $placement,
                                 segments: [
                                     .init(
@@ -157,8 +145,8 @@ struct SettingsView: View {
                                 ])
                         }
                         if placement == SheetPlacement.edge.rawValue {
-                            row("Edge", detail: "The side of the screen the sheet slides in from.") {
-                                GlassSegments(
+                            SettingRow("Edge", detail: "The side of the screen the sheet slides in from.") {
+                                SoftSegments(
                                     selection: $sheetEdge,
                                     segments: [
                                         .init(
@@ -173,32 +161,33 @@ struct SettingsView: View {
                                     ])
                             }
                         }
-                        row("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
+                        SettingRow("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
                             SoftToggle(isOn: $hideOnOutsideClick, label: "Hide on a click outside")
                         }
-                        row(
+                        SettingRow(
                             "Hide after opening something",
                             detail: "After a link opens, or a note is shown in Finder."
                         ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
                     }
-                    card("Storage", icon: "folder.fill", colors: [.cyan, .blue]) {
-                        folderRow(
-                            "Notes", path: notesFolderPath,
+                    card("Storage", icon: "folder.fill", colors: Look.Tile.storage) {
+                        FolderRow(
+                            title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            choose: chooseNotesFolder)
-                        row("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.") {
+                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                        SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
+                        {
                             SoftToggle(isOn: archiveSwitch, label: "Archive")
                                 .accessibilityIdentifier("archiveSwitch")
                         }
                         if archiveEnabled {
-                            folderRow(
-                                "Archive folder",
+                            FolderRow(
+                                title: "Archive folder",
                                 path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                choose: chooseArchiveFolder)
+                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
                         }
-                        row("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
-                            GlassSegments(
+                        SettingRow("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
+                            SoftSegments(
                                 selection: $trashDays,
                                 segments: [
                                     .init(value: 7, label: "7 days"), .init(value: 30, label: "30 days"),
@@ -208,9 +197,10 @@ struct SettingsView: View {
                     }
                     templateCard
                     backupCard
+                    encryptionCard
                     importCard
-                    card("General", icon: "gearshape.fill", colors: [Look.mint, Look.teal]) {
-                        row("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
+                    card("General", icon: "gearshape.fill", colors: Look.Tile.general) {
+                        SettingRow("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
                             SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
                                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
                         }
@@ -218,16 +208,16 @@ struct SettingsView: View {
                             Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
                         }
                         if loginItemNeedsApproval {
-                            row(
+                            SettingRow(
                                 "Waiting for your approval",
                                 detail: "macOS asks you to allow Leaf in System Settings, under Login Items."
                             ) {
-                                GlassTextButton(title: "Open Login Items") {
+                                SoftTextButton(title: "Open Login Items") {
                                     SMAppService.openSystemSettingsLoginItems()
                                 }
                             }
                         }
-                        row("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
+                        SettingRow("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
                             SoftToggle(isOn: $showDockIcon, label: "Show icon in Dock")
                                 .onChange(of: showDockIcon) { _, show in
                                     NSApp.setActivationPolicy(show ? .regular : .accessory)
@@ -285,7 +275,7 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { archivedCount = nil }
             VStack(spacing: 12) {
-                IconTile(systemImage: "archivebox.fill", colors: [.orange, .brown], size: 40)
+                IconTile(systemImage: "archivebox.fill", colors: Look.Tile.archive, size: Look.TileSize.dialog)
                 Text("Turn off the archive?").font(.leafTitle).multilineTextAlignment(.center)
                 Text(
                     "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
@@ -310,14 +300,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var archiveButtons: some View {
-        GlassTextButton(title: "Cancel") { archivedCount = nil }
+        SoftTextButton(title: "Cancel") { archivedCount = nil }
             .keyboardShortcut(.cancelAction)
-        GlassTextButton(title: "Leave Them") {
+        SoftTextButton(title: "Leave Them") {
             archivedCount = nil
             archiveEnabled = false
         }
         .accessibilityIdentifier("leaveArchivedButton")
-        GlassTextButton(title: "Move Back", prominent: true) {
+        SoftTextButton(title: "Move Back", isProminent: true) {
             archivedCount = nil
             Task {
                 await onMoveArchivedBack()
@@ -330,7 +320,7 @@ struct SettingsView: View {
     // MARK: Templates
 
     private var templateCard: some View {
-        card("Templates", icon: "doc.badge.plus", colors: [.yellow, .orange]) {
+        card("Templates", icon: "doc.badge.plus", colors: Look.Tile.templates) {
             Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
@@ -353,20 +343,21 @@ struct SettingsView: View {
     // MARK: Import
 
     private var importCard: some View {
-        card("Import", icon: "square.and.arrow.down.fill", colors: [.indigo, .blue]) {
-            row(
+        card("Import", icon: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
+            SettingRow(
                 "A folder of notes",
                 detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
             ) {
-                GlassTextButton(title: "Choose…", action: importer.importFolder)
+                SoftTextButton(title: "Choose…", action: importer.importFolder)
+                    .accessibilityLabel("Choose Folder to Import")  // what a press does (DS-3.26)
                     .accessibilityIdentifier("importFolderButton")
             }
-            row(
+            SettingRow(
                 "Apple Notes",
                 detail:
                     "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them."
             ) {
-                GlassTextButton(title: "Import", action: importer.importAppleNotes)
+                SoftTextButton(title: "Import", action: importer.importAppleNotes)
                     .accessibilityIdentifier("importAppleNotesButton")
             }
             Text("Imported notes go into a new notebook; nothing is changed where they come from.")
@@ -375,17 +366,54 @@ struct SettingsView: View {
             if importer.isWorking { ProgressView().controlSize(.small) }
             ImportChooser(model: importer)
             if let message = importer.message {
-                ImportMessageCapsule(message: message).transition(.opacity.combined(with: .scale(scale: 0.95)))
+                MessageLine(
+                    kind: message.isError ? .error : .info, text: Text(verbatim: message.text),
+                    systemImage: message.isError ? nil : "checkmark.circle.fill"
+                )
+                .accessibilityIdentifier("importMessage")
             }
         }
         .animation(.easeInOut(duration: 0.35), value: importer.message)
     }
 
+    // MARK: Encrypted notes
+
+    /// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
+    private var encryptionCard: some View {
+        card("Encrypted Notes", icon: "lock.fill", colors: Look.Tile.accent) {
+            if NoteEnclave.isAvailable {
+                SettingRow(
+                    "Encrypt new notes with",
+                    detail: NoteEnclave.usesTouchID  // no sensor: the Mac's password stands for it
+                        ? "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened."
+                        : "Mac’s Password notes open only on this Mac. If it is erased or replaced, they cannot be opened."
+                ) {
+                    SoftSegments(
+                        selection: $encryptionMethod,
+                        segments: [
+                            .init(
+                                value: EncryptionMethod.touchID.rawValue,
+                                label: NoteEnclave.usesTouchID ? "Touch ID" : "Mac’s Password"),
+                            .init(value: EncryptionMethod.password.rawValue, label: "Password"),
+                            .init(value: EncryptionMethod.both.rawValue, label: "Both"),
+                        ])
+                }
+            } else {
+                SettingRow(
+                    "Encrypt new notes with",
+                    detail: "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here."
+                ) {
+                    Text("Password").foregroundStyle(Look.muted)
+                }
+            }
+        }
+    }
+
     // MARK: Backups
 
     private var backupCard: some View {
-        card("Backups", icon: "clock.arrow.circlepath", colors: [.green, .teal]) {
-            row(
+        card("Backups", icon: "clock.arrow.circlepath", colors: Look.Tile.backups) {
+            SettingRow(
                 "Back up every day",
                 detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
             ) {
@@ -393,7 +421,7 @@ struct SettingsView: View {
                     .onChange(of: dailyBackups) { _, on in if on { backups.backUpIfDue() } }
                     .accessibilityIdentifier("dailyBackupsSwitch")
             }
-            row(
+            SettingRow(
                 "Backup folder",
                 detail: backups.folderPath.isEmpty
                     ? "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
@@ -406,37 +434,42 @@ struct SettingsView: View {
                         .truncationMode(.middle)
                         .frame(maxWidth: 150, alignment: .trailing)
                         .help(backups.folder.path)
-                    GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+                    SoftIconButton(
+                        systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
+                        isBordered: false
+                    ) {
                         backups.revealFolder()
                     }
                     .accessibilityIdentifier("showBackupFolderButton")
                     if !backups.folderPath.isEmpty {
-                        GlassIconButton(
-                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder", size: 26,
-                            bordered: false
+                        SoftIconButton(
+                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder",
+                            size: Look.IconButtonSize.medium,
+                            isBordered: false
                         ) {
                             backups.message = nil
                             backups.folderPath = ""
                         }
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
-                    GlassTextButton(title: "Choose…", action: chooseBackupFolder)
+                    SoftTextButton(title: "Choose…", action: chooseBackupFolder)
+                        .accessibilityLabel("Choose Backup Folder")
                         .accessibilityIdentifier("chooseBackupFolderButton")
                 }
             }
-            row("Last backup", detail: lastBackupDetail) {
+            SettingRow("Last backup", detail: lastBackupDetail) {
                 HStack(spacing: 8) {
                     if backups.isWorking { ProgressView().controlSize(.small) }
-                    GlassTextButton(title: "Back Up Now", action: backups.backUpNow)
+                    SoftTextButton(title: "Back Up Now", action: backups.backUpNow)
                         .disabled(backups.isWorking)
                         .accessibilityIdentifier("backUpNowButton")
                 }
             }
-            row(
+            SettingRow(
                 "Restore",
                 detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
             ) {
-                GlassTextButton(title: "Restore…") { backups.isListOpen = true }
+                SoftTextButton(title: "Restore…") { backups.isListOpen = true }
                     .disabled(backups.isWorking || backups.backups.isEmpty)
                     .accessibilityIdentifier("openRestoreButton")
             }
@@ -461,7 +494,7 @@ struct SettingsView: View {
 
     private func chooseBackupFolder() {
         guard
-            let url = chooseFolder(
+            let url = FolderRow.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
         let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
@@ -476,33 +509,15 @@ struct SettingsView: View {
         backups.backUpIfDue()  // only when daily backups are on
     }
 
-    /// The four faces every Mac has, then Choose…, which opens the font chooser and, once a family is chosen, shows
-    /// its name, selected.
-    private var fontChoices: [GlassSegments<String>.Segment] {
-        let family: String? = if case .family(let name) = EditorFont(rawValue: editorFont) { name } else { nil }
-        return [
-            .init(value: EditorFont.system.rawValue, label: "Default"),
-            .init(value: EditorFont.rounded.rawValue, label: "Rounded"),
-            .init(value: EditorFont.serif.rawValue, label: "Serif"),
-            .init(value: EditorFont.monospaced.rawValue, label: "Mono"),
-            .init(
-                value: family == nil ? "choose" : editorFont, label: "Choose…", verbatim: family,
-                action: { fontChooser = FontChooserModel() }, identifier: "otherFontsButton"),
-        ]
-    }
-
     // MARK: Shortcuts
 
     /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts…: dozens of recorders
     /// made Settings slow to open and to resize.
     private var shortcuts: some View {
-        card("Shortcuts", icon: "command", colors: [.purple, .indigo]) {
+        card("Shortcuts", icon: "command", colors: Look.Tile.shortcuts) {
             let _ = shortcutsChanged  // read so the warnings follow every change
-            ShortcutRecorderRow(
-                name: .toggleSheet, title: "Show or hide the sheet", keys: KeyboardShortcuts.Name.toggleSheet.label,
-                issues: KeyboardShortcuts.Name.toggleSheet.issues()
-            ) { shortcutsChanged += 1 }
-            row("The main shortcut opens", detail: "What shows when the sheet appears.") {
+            ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
+            SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,
                     isOpen: $openingMenuOpen
@@ -511,7 +526,7 @@ struct SettingsView: View {
             }
             HStack {
                 Spacer()
-                GlassTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                SoftTextButton(title: "All Shortcuts…", action: onShowShortcuts)
                     .accessibilityIdentifier("allShortcutsButton")
             }
         }
@@ -545,40 +560,6 @@ struct SettingsView: View {
         .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// A setting: its name, a line on what it does, and the control on the right, or under them in a narrow sheet.
-    private func row(
-        _ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder control: () -> some View
-    ) -> some View {
-        SettingRow {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let detail {
-                    Text(detail)
-                        .font(.leafCaption)
-                        .foregroundStyle(Look.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            control()
-        }
-    }
-
-    private func folderRow(
-        _ title: LocalizedStringKey, path: String, detail: LocalizedStringKey, choose: @escaping () -> Void
-    ) -> some View {
-        row(title, detail: detail) {
-            HStack(spacing: 8) {
-                Text((path as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(Look.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 170, alignment: .trailing)
-                    .help(path)
-                GlassTextButton(title: "Choose…", action: choose)
-            }
-        }
-    }
-
     private var archiveDefaultPath: String {
         URL(filePath: notesFolderPath).appending(path: "Archive").path
     }
@@ -586,7 +567,9 @@ struct SettingsView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard let url = chooseFolder(String(localized: "Choose a folder for your notes"), from: notesFolderPath),
+        guard
+            let url = FolderRow.chooseFolder(
+                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
             url.path != notesFolderPath
         else { return }
         notesFolderPath = url.path
@@ -595,23 +578,11 @@ struct SettingsView: View {
 
     private func chooseArchiveFolder() {
         let current = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        guard let url = chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
+        guard let url = FolderRow.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
         archiveFolderPath = url.path
         onNotesFolderChange(URL(filePath: notesFolderPath))
-    }
-
-    private func chooseFolder(_ message: String, from path: String) -> URL? {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.message = message
-        panel.directoryURL = URL(filePath: path)
-        // The sheet never activates the app, but a modal open panel needs it.
-        NSApp.activate()
-        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {
@@ -640,71 +611,5 @@ struct SettingsView: View {
         let status = SMAppService.mainApp.status
         if launchAtLogin != Self.isLoginItemOn(status) { launchAtLogin = Self.isLoginItemOn(status) }
         loginItemNeedsApproval = status == .requiresApproval
-    }
-}
-
-/// A setting's name beside its control, the control at the right; when the sheet is too narrow for both, the control
-/// goes under the name. Side by side in a narrow sheet, the control took the room and the name shrank to nothing: its
-/// line on what the setting does wrapped letter by letter into a tall blank, and the rows under it went out of sight.
-private struct SettingRow: Layout {
-    /// Between the name and the control side by side, and between them stacked.
-    private let gap: CGFloat = 32
-    private let lineGap: CGFloat = 8
-    /// The least room the name keeps beside the control; a shorter name needs only its own width.
-    private let minTitleWidth: CGFloat = 120
-
-    private struct Arrangement {
-        var sideBySide: Bool
-        var title: CGSize
-        var control: CGSize
-    }
-
-    /// The control is asked to fit beside the name first, so one that can give way (a long font name, a dropdown)
-    /// does, and only one that cannot goes under the name.
-    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> Arrangement {
-        let titleWidth = min(subviews[0].sizeThatFits(.unspecified).width, minTitleWidth)
-        let room = max(width - titleWidth - gap, 0)
-        let control = subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
-        if control.width <= room + 0.5 {
-            let title = subviews[0].sizeThatFits(ProposedViewSize(width: width - control.width - gap, height: nil))
-            return Arrangement(sideBySide: true, title: title, control: control)
-        }
-        return Arrangement(
-            sideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
-            control: subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else { return .zero }
-        let width =
-            proposal.width
-            ?? subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width
-        let arrangement = arrange(width, subviews)
-        let height =
-            arrangement.sideBySide
-            ? max(arrangement.title.height, arrangement.control.height)
-            : arrangement.title.height + lineGap + arrangement.control.height
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let arrangement = arrange(bounds.width, subviews)
-        let title = arrangement.title
-        let control = arrangement.control
-        if arrangement.sideBySide {
-            let height = max(title.height, control.height)
-            subviews[0].place(
-                at: CGPoint(x: bounds.minX, y: bounds.minY + (height - title.height) / 2),
-                proposal: ProposedViewSize(width: bounds.width - control.width - gap, height: nil))
-            subviews[1].place(
-                at: CGPoint(x: bounds.maxX - control.width, y: bounds.minY + (height - control.height) / 2),
-                proposal: ProposedViewSize(width: control.width, height: nil))
-        } else {
-            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
-            subviews[1].place(
-                at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + lineGap),
-                proposal: ProposedViewSize(width: bounds.width, height: nil))
-        }
     }
 }

@@ -182,7 +182,7 @@ enum EditCommands {
     /// selection is a URL.
     static func insertLink(text: NSString, selection: NSRange) -> TextEdit {
         let selected = text.substring(with: selection)
-        if !selected.isEmpty, !selected.contains(where: \.isWhitespace), URL(string: selected)?.scheme != nil {
+        if !selected.isEmpty, !selected.contains(where: \.isWhitespace), LinkScheme.of(selected) != nil {
             return TextEdit(
                 range: selection, replacement: "[](\(selected))",
                 selection: NSRange(location: selection.location + 1, length: 0))

@@ -22,10 +22,13 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public let deletes: Date?
     /// The whole body, for searching the gallery.
     public let body: String
+    /// Sealed (ADR-0018): its title is the file's name, and nothing of its body shows or is searched.
+    public let encrypted: Bool
 
     public init(
         url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool,
-        color: NoteColor? = nil, deleteAfter: Int? = nil, deletes: Date? = nil, body: String = ""
+        color: NoteColor? = nil, deleteAfter: Int? = nil, deletes: Date? = nil, body: String = "",
+        encrypted: Bool = false
     ) {
         self.color = color
         self.deleteAfter = deleteAfter
@@ -38,6 +41,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.modified = modified
         self.pinned = pinned
         self.body = body
+        self.encrypted = encrypted
     }
 
     /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
@@ -84,6 +88,9 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
 
     /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
     init(url: URL, text: NoteText, fileCreated: Date, fileModified: Date) {
+        var text = text
+        let encrypted = NoteCipher.isSealed(text.body)
+        if encrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
         let title = NoteNaming.title(of: text.body)
         self.init(
             url: url,
@@ -95,7 +102,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             pinned: text["pinned"] == "true",
             color: text["color"].flatMap(NoteColor.init(rawValue:)),
             deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
-            body: text.body)
+            body: text.body, encrypted: encrypted)
     }
 
     /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.

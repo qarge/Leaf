@@ -22,6 +22,36 @@ import Testing
         return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
     }
 
+    /// A note of another notes folder (a gallery still showing the folder left in Settings) is never moved into this
+    /// store's trash, archive or notebooks: the trash empties itself, and the note would be gone from both folders.
+    @Test func aNoteOfAnotherFolderIsNeverMovedIntoThisOne() async throws {
+        let note = try await savedNote("# Elsewhere\nkept")
+        let other = try TemporaryFolder()
+        let otherStore = NoteStore(folder: other.notes, recoveryFolder: other.recovery)
+        let notebook = try await otherStore.createNotebook(named: "Work")
+
+        await #expect(throws: NoteStoreError.notInStore(note.url)) { try await otherStore.moveToTrash(note.url) }
+        await #expect(throws: NoteStoreError.notInStore(note.url)) {
+            try await otherStore.move(note.url, toNotebook: notebook)
+        }
+        await #expect(throws: NoteStoreError.notInStore(note.url)) { try await otherStore.archive(note) }
+        #expect(FileManager.default.fileExists(atPath: note.url.path), "the note stays where it is")
+
+        // Put back from this folder's trash by the other store: refused before the file is opened or written, though
+        // a self-deleting note put back is renewed, which writes it.
+        let trashed = try await store.moveToTrash(note.url)
+        try Data("---\nid: \(note.id.uuidString)\ndelete-after: 7\ndeletes: 2026-01-02\n---\n# Elsewhere\nkept".utf8)
+            .write(to: trashed)
+        let before = try Data(contentsOf: trashed)
+        await #expect(throws: NoteStoreError.notInStore(trashed)) {
+            try await otherStore.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        }
+        await #expect(throws: NoteStoreError.notInStore(trashed)) {
+            try await otherStore.unarchive(trashed, untitledPrefix: "Untitled")
+        }
+        #expect(try Data(contentsOf: trashed) == before, "nothing is written into it")
+    }
+
     @Test func trashedNotesMoveIntoTheHiddenTrashFolder() async throws {
         let note = try await savedNote("# Old plan\nsteps")
         let before = try Data(contentsOf: note.url)

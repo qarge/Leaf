@@ -17,6 +17,8 @@ import Testing
         /// While set, a save waits here until the test lets it finish.
         var holdSaves = false
         var held: CheckedContinuation<Void, Never>?
+        /// The saves and the other writes, in the order they ran.
+        var writes: [String] = []
     }
 
     let clock = TestClock()
@@ -31,6 +33,7 @@ import Testing
                 throw SaveFailed()
             }
             counter.saves += 1
+            counter.writes.append("save")
         }
         autosaver.onError = { _ in counter.errors += 1 }
         return autosaver
@@ -108,5 +111,82 @@ import Testing
         clock.advance(by: .seconds(2))
         #expect(await eventually { counter.saves == 1 })
         #expect(!autosaver.hasUnsavedChanges)
+    }
+
+    // MARK: Other writes of the file
+
+    /// A pin written while the editor saves: the save waits for it, so it reads the pinned note and never writes the
+    /// older keys over the pin.
+    @Test func aSaveAskedForDuringAnotherWriteWaitsForIt() async throws {
+        let autosaver = makeAutosaver()
+        let counter = counter
+        let pin = Task {
+            try await autosaver.inTurn {
+                await withCheckedContinuation { counter.held = $0 }
+                counter.writes.append("pin")
+            }
+        }
+        #expect(await eventually { counter.held != nil })
+        #expect(!autosaver.isIdle, "a write is running")
+        autosaver.noteChanged()
+        let flush = Task { try await autosaver.flush() }
+        await settle()
+        #expect(counter.writes.isEmpty, "the save waits for the pin")
+
+        counter.held?.resume()
+        try await pin.value
+        try await flush.value
+        #expect(counter.writes == ["pin", "save"])
+        #expect(autosaver.isIdle)
+    }
+
+    /// A save asked for during a write in turn has taken the text (`hasUnsavedChanges` is false) but reads it only
+    /// after the write: until then the text is still to save, and a write that empties the editor (the lock) must not
+    /// go on.
+    @Test func aSaveWaitingBehindAWriteStillHasTextToSave() async throws {
+        let autosaver = makeAutosaver()
+        let counter = counter
+        let pin = Task { try await autosaver.inTurn { await withCheckedContinuation { counter.held = $0 } } }
+        #expect(await eventually { counter.held != nil })
+        #expect(!autosaver.hasTextToSave)
+        autosaver.noteChanged()
+        let flush = Task { try await autosaver.flush() }
+        #expect(await eventually { !autosaver.hasUnsavedChanges })
+        #expect(autosaver.hasTextToSave, "taken by a save that has not read it yet")
+
+        counter.held?.resume()
+        try await pin.value
+        try await flush.value
+        #expect(!autosaver.hasTextToSave)
+        #expect(counter.saves == 1)
+    }
+
+    /// The other way round: a pin asked for while a save runs is written after it.
+    @Test func anotherWriteWaitsForTheRunningSave() async throws {
+        let autosaver = makeAutosaver()
+        let counter = counter
+        counter.holdSaves = true
+        autosaver.noteChanged()
+        clock.advance(by: .milliseconds(300))
+        #expect(await eventually { counter.held != nil })
+        let pin = Task { try await autosaver.inTurn { counter.writes.append("pin") } }
+        await settle()
+        #expect(counter.writes.isEmpty, "the pin waits for the save")
+
+        counter.holdSaves = false
+        counter.held?.resume()
+        try await pin.value
+        #expect(counter.writes == ["save", "pin"])
+    }
+
+    /// A pin that fails is the caller's to report: it is no failed save, so nothing is reported for the text, and
+    /// flushing or switching notes afterwards goes on.
+    @Test func aFailedWriteIsNoFailedSave() async throws {
+        let autosaver = makeAutosaver()
+        await #expect(throws: SaveFailed.self) { try await autosaver.inTurn { throw SaveFailed() } }
+        #expect(counter.errors == 0)
+        #expect(autosaver.isIdle)
+        #expect(!autosaver.hasUnsavedChanges)
+        try await autosaver.flush()
     }
 }

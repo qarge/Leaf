@@ -30,7 +30,7 @@ struct ShortcutsView: View {
         let issues = KeyboardShortcuts.Name.everyIssue()
         VStack(spacing: 0) {
             SheetToolbar {
-                GlassIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
+                SoftIconButton(systemImage: "chevron.left", label: "Back", action: onBack)
                     .accessibilityIdentifier("shortcutsBackButton")
                 Text("Keyboard Shortcuts").font(.leafTitle)
                 Spacer()
@@ -50,12 +50,12 @@ struct ShortcutsView: View {
         [
             Group(
                 title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", icon: "globe",
-                colors: [Look.mint, Look.teal], names: KeyboardShortcuts.Name.global),
+                colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             Group(
                 title: "In the sheet", detail: "Work while the sheet is in front.", icon: "note.text",
-                colors: [.cyan, .blue], names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
+                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
             Group(
-                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: [.orange, .red],
+                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
                 fixed: [
                     ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
@@ -63,10 +63,10 @@ struct ShortcutsView: View {
                 ]),
             Group(
                 title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
-                icon: "magnifyingglass", colors: [.purple, .indigo], names: KeyboardShortcuts.Name.finding),
+                icon: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
             Group(
                 title: "Gallery", detail: "While the notes are shown.", icon: "square.grid.2x2.fill",
-                colors: [.pink, .purple],
+                colors: Look.Tile.gallery,
                 fixed: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
     }
@@ -117,86 +117,16 @@ struct ShortcutRecorderRow: View {
             Text(title)
                 .accessibilityLabel(
                     keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
-            Spacer(minLength: 8)
-            issueMark
-            WideRecorder(name: name, title: title, onChange: onChange)
-                .overlay(alignment: .trailing) { resetButton }
-        }
-    }
-
-    /// What the rules say, as a mark beside the recorder whose words show on a click and for VoiceOver. Written under
-    /// the row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
-    /// report of 2026-10-02); the mark keeps its place when there is nothing to say.
-    private var issueMark: some View {
-        let blocking = issues.contains(where: \.blocks)
-        return InfoMark(
-            systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
-            tint: blocking ? AnyShapeStyle(.orange) : AnyShapeStyle(Look.muted),
-            words: issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
-        )
-        .opacity(issues.isEmpty ? 0 : 1)
-        .disabled(issues.isEmpty)
-        .accessibilityHidden(issues.isEmpty)
-    }
-
-    /// Back to the shortcut Leaf comes with, which follows the rules: inside the recorder, drawn like its ×, left of
-    /// it, or in its place while there is no shortcut and so no × (the owner's request of 2026-10-02). Shown only
-    /// while the shortcut is another one, as the × is only while there is one; a shortcut with no default has only
-    /// the ×.
-    @ViewBuilder private var resetButton: some View {
-        let shortcut = KeyboardShortcuts.getShortcut(for: name)
-        if name.initialShortcut != nil, shortcut != name.initialShortcut {
-            Button {
-                KeyboardShortcuts.reset(name)
-                onChange()
-            } label: {
-                Image(systemName: "arrow.counterclockwise.circle.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 16, height: 16)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .pointerStyle(.default)
-            // The ×'s centre is 12.5 points in from the end; this one's is 17 points further in.
-            .padding(.trailing, shortcut == nil ? 4.5 : 21.5)
-            .help(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
-            .accessibilityLabel(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
-            .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
+            Spacer(minLength: Look.Space.m)
+            ShortcutRecorder(name: name, title: title, issues: issues, onChange: onChange)
         }
     }
 }
 
-/// KeyboardShortcuts' recorder, 30 points wider than the 130 its own SwiftUI view keeps to, so the shortcut, centred,
-/// stays clear of the reset button laid inside it.
-private struct WideRecorder: NSViewRepresentable {
-    let name: KeyboardShortcuts.Name
-    /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
-    let title: LocalizedStringResource
-    let onChange: () -> Void
-
-    final class Coordinator {
-        var onChange: () -> Void = {}
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
-        let coordinator = context.coordinator
-        return KeyboardShortcuts.RecorderCocoa(for: name) { _ in coordinator.onChange() }
-    }
-
-    func updateNSView(_ recorder: KeyboardShortcuts.RecorderCocoa, context: Context) {
-        context.coordinator.onChange = onChange
-        recorder.shortcutName = name
-        recorder.validateShortcut = name.validation
-        recorder.setAccessibilityLabel(String(localized: title))
-    }
-
-    func sizeThatFits(
-        _ proposal: ProposedViewSize, nsView recorder: KeyboardShortcuts.RecorderCocoa, context: Context
-    ) -> CGSize? {
-        CGSize(width: 160, height: recorder.intrinsicContentSize.height)
+extension ShortcutRecorderRow {
+    /// A row with the shortcut's own keys and what the rules say about it now, as Settings and Welcome show it.
+    init(_ name: KeyboardShortcuts.Name, title: LocalizedStringResource, onChange: @escaping () -> Void) {
+        self.init(name: name, title: title, keys: name.label, issues: name.issues(), onChange: onChange)
     }
 }
 

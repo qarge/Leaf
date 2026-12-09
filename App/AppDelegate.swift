@@ -157,6 +157,14 @@ enum SheetEdge: String {
     }
 }
 
+/// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
+enum EncryptionMethod: String {
+    case touchID
+    case password
+    /// Touch ID on this Mac, and the note's password anywhere.
+    case both
+}
+
 enum Preferences {
     static let notesFolderPath = "notesFolderPath"
     static let recoveryFolderPath = "recoveryFolderPath"  // Debug builds only, for UI tests
@@ -211,8 +219,20 @@ enum Preferences {
     static let dailyBackups = "dailyBackups"
     /// Set once the backups of a folder chosen before 2026-10-06 have moved to `defaultBackupFolder`.
     static let backupsMovedToDefault = "backupsMovedToDefault"
+    /// When the sheet last said that the daily backup failed (`BackupModel.failureToShow`), so it says so once a day.
+    static let backupFailureShown = "backupFailureShown"
     /// Reminders due up to this moment have been shown (`ReminderClock`).
     static let remindersCheckedUpTo = "remindersCheckedUpTo"
+    /// How new notes are encrypted (`EncryptionMethod`); Touch ID until another is chosen.
+    static let encryptionMethod = "encryptionMethod"
+    /// Set once the card saying that a Touch ID note opens only on this Mac was confirmed.
+    static let touchIDNoticeShown = "touchIDNoticeShown"
+
+    /// How a note is encrypted now: Password wherever Touch ID cannot be used (no Secure Enclave, a testing run).
+    static var effectiveEncryptionMethod: EncryptionMethod {
+        guard NoteEnclave.isAvailable else { return .password }
+        return EncryptionMethod(rawValue: store.string(forKey: encryptionMethod) ?? "") ?? .touchID
+    }
 
     /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
     /// any sync that could carry a deletion into them (ADR-0013). Testing runs keep theirs beside their recovery folder.
@@ -224,8 +244,11 @@ enum Preferences {
 
     static let defaultNotesFolder = URL.documentsDirectory.appending(path: "Leaf")
     static let defaultTransparency = 0.35
+    static let defaultTheme = Theme.system
 
     static let defaultFontSize = 15.0
+    /// The archive is on until it is switched off. A Boolean, so it is named as one (CV-3.1).
+    static let isArchiveEnabledByDefault = true
 
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
@@ -251,7 +274,7 @@ enum Preferences {
     }
 
     /// Whether the first-launch tour is done. UI tests pass `-welcomeShown YES` to skip it.
-    static var welcomeWasShown: Bool {
+    static var isWelcomeShown: Bool {
         store.bool(forKey: welcomeShown) || UserDefaults.standard.bool(forKey: welcomeShown)
     }
 
@@ -279,6 +302,26 @@ enum Preferences {
         #endif
     }
 
+    /// A testing run's pause before a note is unlocked or its new password is made, in seconds
+    /// (`-testingPasswordDelay`), so a UI test can hide the sheet meanwhile. Zero in any other run.
+    static var testingPasswordDelay: TimeInterval {
+        #if DEBUG
+            isTestingRun ? UserDefaults.standard.double(forKey: "testingPasswordDelay") : 0
+        #else
+            0
+        #endif
+    }
+
+    /// A testing run's pause in seconds, given as a launch argument (`-testingOpenDelay 6`), so a UI test can act while
+    /// something runs: a note opening, a window closing. Any other run goes on without suspending.
+    @MainActor
+    static func testingPause(_ name: String) async {
+        #if DEBUG
+            let seconds = isTestingRun ? UserDefaults.standard.double(forKey: name) : 0
+            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+        #endif
+    }
+
     /// Debug builds started by the UI tests with `-resetTestingSettings YES` begin from the default settings.
     static func resetTestingSettingsIfAsked() {
         #if DEBUG
@@ -289,7 +332,9 @@ enum Preferences {
         #endif
     }
 
-    static var store: UserDefaults {
+    /// One instance, made at the first read: the app listens for its changes by the instance (`didChangeNotification`),
+    /// and with a new one at every read, a testing run never heard Settings' (the theme stayed as it was).
+    static let store: UserDefaults = {
         #if DEBUG
             if UserDefaults.standard.string(forKey: recoveryFolderPath) != nil,
                 let testing = UserDefaults(suiteName: testingDomain)
@@ -298,7 +343,7 @@ enum Preferences {
             }
         #endif
         return .standard
-    }
+    }()
 
     /// Leaf's bundle ID was a placeholder until the project got its owner, and settings,
     /// recorded shortcuts, the last note and the carets all live in the app's own defaults domain. On the first
@@ -333,7 +378,7 @@ enum Theme: String, CaseIterable {
     case dark
 
     static var current: Theme {
-        Theme(rawValue: Preferences.store.string(forKey: Preferences.theme) ?? "") ?? .system
+        Theme(rawValue: Preferences.store.string(forKey: Preferences.theme) ?? "") ?? Preferences.defaultTheme
     }
 
     var appearance: NSAppearance? {
@@ -347,6 +392,12 @@ enum Theme: String, CaseIterable {
 
 enum Log {
     static let app = Logger(subsystem: "Leaf", category: "App")
+    /// The window, its modes, links, sticky notes, export, alerts (CV-8.2).
+    static let sheet = Logger(subsystem: "Leaf", category: "Sheet")
+    /// Notes, saves, the journal, the folder, trash, archive, notebooks, import (CV-8.2).
+    static let storage = Logger(subsystem: "Leaf", category: "Storage")
+    /// `NotesPassword`, Touch ID, sealing and opening notes (CV-8.2).
+    static let encryption = Logger(subsystem: "Leaf", category: "Encryption")
 }
 
 @main
@@ -410,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await FontLibrary.registerAddedFonts(in: Preferences.fontsFolder) }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
-        if !Preferences.welcomeWasShown { sheet.showWelcome() }
+        if !Preferences.isWelcomeShown { sheet.showWelcome() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.sheet.prepareSettings() }
         #if DEBUG
             // UI tests hand links over here: opening a URL through LaunchServices starts more copies of Leaf.
@@ -465,8 +516,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             alert.addButton(withTitle: String(localized: "Cancel"))
-            NSApp.activate()
-            sender.reply(toApplicationShouldTerminate: alert.runModal() == .alertFirstButtonReturn)
+            // Not run here: a modal alert inside a task holds the main queue, and every save with it, until answered.
+            sheet.presentAlert(alert, onSheet: false) {
+                sender.reply(toApplicationShouldTerminate: $0 == .alertFirstButtonReturn)
+            }
         }
         return .terminateLater
     }
@@ -489,7 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The status menu's Open Leaf: like the main shortcut, but it never hides a sheet that is already up.
     @objc private func openSheet() {
-        if !sheet.sheetShown { sheet.toggle() }
+        if !sheet.isSheetShown { sheet.toggle() }
     }
 
     @objc private func hideSheet() {
@@ -544,6 +597,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func trashNote() {
         Task { await sheet.trashNote() }
+    }
+
+    /// File → Encrypt Note…, or Remove Encryption while an encrypted note is unlocked.
+    @objc private func toggleEncryption() {
+        Task { await sheet.toggleEncryption() }
+    }
+
+    @objc private func changePassword() {
+        sheet.openChangePasswordCard()
     }
 
     @objc private func archiveNote() {
@@ -633,8 +695,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = add(String(localized: "Settings…"), nil, #selector(showSettings), key: ",", to: menu)
         settings.identifier = NSUserInterfaceItemIdentifier("settings")
         settings.image = .settingsNut
-        add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
-            .target = nil
+        let quit = add(String(localized: "Quit"), "power", #selector(NSApplication.terminate(_:)), key: "q", to: menu)
+        quit.target = nil
+        quit.identifier = NSUserInterfaceItemIdentifier("quit")
         for entry in menu.items where !entry.isSeparatorItem { entry.showImageInTitle() }
         item.menu = menu
         return item
@@ -787,6 +850,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             add(title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = days
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
+        add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
+        add(String(localized: "Change Password…"), "key", #selector(changePassword), key: "", to: fileMenu)
         add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
@@ -888,6 +953,18 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(setSelfDelete(_:)):
             menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
             return sheet.note != nil
+        case #selector(toggleEncryption):
+            let unlocked = sheet.note?.lock != nil
+            menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
+            menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
+            return sheet.note.map { !$0.isLocked } ?? false
+        case #selector(changePassword):
+            menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password
+            return !menuItem.isHidden
+        case #selector(openInWindow):
+            return sheet.note?.isEncrypted != true  // an encrypted note stays in the sheet (ADR-0018)
+        case #selector(exportNote(_:)), #selector(copyAsRichText):
+            return sheet.note?.isLocked != true
         case #selector(archiveNote):
             // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
             menuItem.isHidden = !Preferences.isOn(Preferences.archiveEnabled)

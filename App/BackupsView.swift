@@ -13,6 +13,7 @@ final class BackupModel {
     var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
             Preferences.store.set(folderPath, forKey: Preferences.backupFolderPath)
+            dailyFailure = nil  // it was about the folder before
             reload()
         }
     }
@@ -23,6 +24,8 @@ final class BackupModel {
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
     var confirming: Backups.Backup?
+    /// Why the last daily backup failed, until the sheet says so (`failureToShow`).
+    @ObservationIgnored private var dailyFailure: String?
 
     @ObservationIgnored var onBackUp: (Backups.Reason) async throws -> Backups.Backup = { _ in
         throw CocoaError(.featureUnsupported)
@@ -68,17 +71,36 @@ final class BackupModel {
     func backUpIfDue(now: Date = Date()) {
         guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking else { return }
         reload()
-        if let last = backups.first, now.timeIntervalSince(last.created) < 86_400 { return }
+        if let last = backups.first, now.timeIntervalSince(last.created) < TimeInterval.day { return }
         isWorking = true
         Task {
             defer { isWorking = false }
             do {
                 _ = try await onBackUp(.daily)
+                dailyFailure = nil
                 reload()
             } catch {
-                message = String(localized: "Leaf could not make the daily backup: \(Self.describe(error))")
+                let reason = Self.describe(error)
+                Log.app.error("Could not make the daily backup: \(reason, privacy: .private)")
+                dailyFailure = reason
+                message = String(localized: "Leaf could not make the daily backup: \(reason)")
             }
         }
+    }
+
+    /// Why the daily backup failed, once a day, for the sheet to say as it opens: the one background failure with an
+    /// alert (CONVENTIONS.md CV-6.2). Nil when it did not fail, daily backups are off since, or the last alert is less
+    /// than a day old.
+    func failureToShow(now: Date = Date()) -> String? {
+        guard Preferences.store.bool(forKey: Preferences.dailyBackups), let failure = dailyFailure else { return nil }
+        if let shown = Preferences.store.object(forKey: Preferences.backupFailureShown) as? Date,
+            now.timeIntervalSince(shown) < TimeInterval.day
+        {
+            return nil
+        }
+        Preferences.store.set(now, forKey: Preferences.backupFailureShown)
+        dailyFailure = nil
+        return failure
     }
 
     func backUpNow() {
@@ -89,6 +111,7 @@ final class BackupModel {
             defer { isWorking = false }
             do {
                 let backup = try await onBackUp(.manual)
+                dailyFailure = nil  // backups are made again
                 reload()
                 message = String(localized: "Backup made: \(Self.notes(backup.noteCount)).")
             } catch {
@@ -153,11 +176,13 @@ struct BackupList: View {
                 .onTapGesture(perform: dismiss)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "clock.arrow.circlepath", colors: [.green, .teal])
+                    IconTile(systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups)
                     Text("Restore from a Backup").font(.leafHeadline)
                     Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close", size: 26, action: dismiss)
-                        .accessibilityIdentifier("closeBackupsButton")
+                    SoftIconButton(
+                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: dismiss
+                    )
+                    .accessibilityIdentifier("closeBackupsButton")
                 }
                 if let backup = model.confirming {
                     confirmation(backup)
@@ -200,10 +225,12 @@ struct BackupList: View {
                 Text(Self.caption(backup)).font(.leafCaption).foregroundStyle(Look.muted)
             }
             Spacer(minLength: 8)
-            GlassIconButton(systemImage: "folder", label: "Show in Finder", size: 26, bordered: false) {
+            SoftIconButton(
+                systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium, isBordered: false
+            ) {
                 model.onReveal(backup.url)
             }
-            GlassTextButton(title: "Restore…") { model.confirming = backup }
+            SoftTextButton(title: "Restore…") { model.confirming = backup }
                 .accessibilityIdentifier("restoreBackupButton")
         }
         .padding(.horizontal, 10)
@@ -222,8 +249,8 @@ struct BackupList: View {
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                GlassTextButton(title: "Cancel") { model.confirming = nil }
-                GlassTextButton(title: "Restore", prominent: true) { model.restore(backup) }
+                SoftTextButton(title: "Cancel") { model.confirming = nil }
+                SoftTextButton(title: "Restore", isProminent: true) { model.restore(backup) }
                     .accessibilityIdentifier("confirmRestoreButton")
             }
         }

@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import Foundation
+import MarkdownEngine
+
+public struct SealedLinks: Sendable, Equatable {
+    public var body: String
+    /// Plain files in `attachments` that every link in `body` now names sealed.
+    public var originals: [URL]
+    /// The sealed copies written for them, which only `body` links: removed again when it is not saved.
+    public var copies: [URL] = []
+    /// Picture links left as written: outside `attachments`, from the web, missing, or still being written.
+    public var leftPlain: Int
+    /// Links that are not pictures (`.link(destination:)`) to files in `attachments`: they stay plain files and the
+    /// "stays readable" message counts them (the spec's "Other files in `attachments`").
+    public var otherFiles: Int
+
+    /// `body` with nothing sealed: its pictures stay plain and linked as they are.
+    public init(leavingPlain body: String) { self.init(body: body, originals: [], leftPlain: 0, otherFiles: 0) }
+
+    init(body: String, originals: [URL], leftPlain: Int, otherFiles: Int) {
+        (self.body, self.originals, self.leftPlain, self.otherFiles) = (body, originals, leftPlain, otherFiles)
+    }
+}
+
+/// Seals a note's pictures when it is encrypted and gives them back when the encryption is removed (whole-note
+/// encryption design, 2026-12-06). Links are found as the Markdown engine reads them, so text in code blocks stays
+/// text, and only a link's source is replaced.
+public enum PictureSealing {
+    private struct Link {
+        var range: NSRange  // the source, in UTF-16 offsets of the body
+        var source: String
+        var isPicture: Bool
+    }
+
+    private static func links(in body: String) -> [Link] {
+        let document = MarkdownDocument(body)
+        let text = body as NSString
+        var found: [Link] = []
+        for index in 0..<document.lineCount {
+            let line = document.line(at: index)
+            for span in document.spans(inLineAt: index) {
+                let source: String
+                let isPicture: Bool
+                switch span.kind {
+                case .image(let value, _): (source, isPicture) = (value, true)
+                case .link(let value): (source, isPicture) = (value, false)
+                default: continue
+                }
+                // The destination follows the text as `](source`, kept as written (the parser unescapes nothing, and
+                // `<…>` holds it as it is), so it is found there. An empty source names no file: nothing of it stays
+                // readable, and it is counted nowhere (review of Task 5).
+                let lineEnd = line.range.location + line.range.length
+                let after = line.range.location + span.range.location + span.range.length
+                guard after < lineEnd else { continue }
+                let rest = NSRange(location: after, length: lineEnd - after)
+                let open = text.range(of: "](", options: .literal, range: rest)
+                guard open.location != NSNotFound else { continue }
+                let tail = NSRange(location: NSMaxRange(open), length: lineEnd - NSMaxRange(open))
+                let at = text.range(of: source, options: .literal, range: tail)
+                guard at.location != NSNotFound, !source.isEmpty else { continue }
+                found.append(Link(range: at, source: source, isPicture: isPicture))
+            }
+        }
+        return found
+    }
+
+    /// The file in `attachments` a source names: a regular file inside the folder, found by the editor's own rule.
+    private static func fileInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
+        guard let url = namedInAttachments(source, notesFolder),
+            (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        else { return nil }
+        return url
+    }
+
+    /// What a source names inside `attachments`, of any kind (a symlink included, as the editor's rule finds it): a
+    /// plain link to it still needs the file it resolves to, though Leaf never seals a symlink itself.
+    private static func namedInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
+        guard let url = Attachments.pictureURL(for: source, in: notesFolder),
+            Backups.isInside(url, Attachments.folder(in: notesFolder))
+        else { return nil }
+        return url
+    }
+
+    /// The file `url` is, symlinks followed: two spellings of one file give one value.
+    private static func resolved(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+
+    private static func size(of url: URL) -> Int? {
+        try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+    }
+
+    private static func isSealedSource(_ source: String) -> Bool {
+        let parts = SealedPicture.parts(of: source)
+        return parts.key != nil
+    }
+
+    private static func isSealedFile(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == SealedPicture.fileExtension
+    }
+
+    /// Leaf's own plain frontmatter key on a version 3 note whose text still links files in `attachments` plain: it
+    /// lists their names, which the sweep cannot read in the block, so those files stay (review of Task 8).
+    public static let plainLinksKey = "plain-links"
+
+    /// The names of the files in `attachments` that `text` links by anything but a sealed link: a picture or any other
+    /// link, as the Markdown engine reads them, the file there or not. Each is percent-encoded as Leaf writes links,
+    /// parentheses included (audit ED-14), so it is one word that `Attachments.names` finds; sorted, each once.
+    public static func plainLinkNames(in text: String, notesFolder: URL) -> [String] {
+        let document = MarkdownDocument(text)
+        let names = (0..<document.lineCount).flatMap { index in
+            document.spans(inLineAt: index).compactMap { span -> String? in
+                switch span.kind {
+                case .image(let source, _), .link(let source):
+                    guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { return nil }
+                    return listed(url.lastPathComponent)
+                default: return nil
+                }
+            }
+        }
+        return Set(names).sorted()
+    }
+
+    /// The plain files in `attachments` that `text` names where it points into the folder, `attachments/…`, or embeds
+    /// a file by its name, `[[…`: how HTML, a reference link, a file address or a person's own frontmatter, and
+    /// Obsidian's `![[a.png]]`, link a picture the Markdown engine does not read as a link. Encoded as
+    /// `plainLinkNames` lists them. Only those places are compared with the folder's names: searching the text for
+    /// every file took seconds for a long note and a thousand pictures (final review). Only files there are named, a
+    /// picture iCloud has evicted (`.name.icloud`) included: what follows `attachments/` or `[[` may be any words, or
+    /// another note's title, which an encrypted note's plain list must not show (review of group A). Throws when the
+    /// folder is there, the text points into it, and it cannot be listed.
+    static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
+        let lower = text.lowercased()
+        let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
+        guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
+        var names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: Attachments.folder(in: notesFolder).path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []  // no pictures yet
+        }
+        let evicted = ".icloud"
+        names = names.map {
+            $0.hasPrefix(".") && $0.hasSuffix(evicted) ? String($0.dropFirst().dropLast(evicted.count)) : $0
+        }
+        names.removeAll { $0.hasPrefix(".") || $0.hasSuffix("." + SealedPicture.fileExtension) }
+        guard !names.isEmpty else { return [] }
+        var files: [String: String] = [:]  // by each spelling, lowercased
+        for file in names { for spelling in Attachments.spellings(of: file) { files[spelling.lowercased()] = file } }
+        let lengths = Set(files.keys.map(\.count)).sorted()
+        var found: Set<String> = []
+        for place in places {
+            var end = place
+            var walked = 0
+            for length in lengths {
+                guard let next = lower.index(end, offsetBy: length - walked, limitedBy: lower.endIndex) else { break }
+                (end, walked) = (next, length)
+                if let file = files[String(lower[place..<end])] { found.insert(listed(file)) }
+            }
+        }
+        return found.sorted()
+    }
+
+    /// A file's name as the list writes it: percent-encoded as Leaf writes links, parentheses included, so it is one
+    /// word that `Attachments.names` finds.
+    private static func listed(_ name: String) -> String {
+        name.addingPercentEncoding(withAllowedCharacters: Attachments.linkCharacters) ?? name
+    }
+
+    /// The plain files in the notes folder's `attachments` that `body`'s picture links name.
+    public static func plainLinks(in body: String, notesFolder: URL) -> [URL] {
+        var seen: Set<String> = []
+        return links(in: body).compactMap { link in
+            guard link.isPicture, !isSealedSource(link.source),
+                let url = fileInAttachments(link.source, notesFolder), !isSealedFile(url),
+                seen.insert(url.standardizedFileURL.resolvingSymlinksInPath().path).inserted
+            else { return nil }
+            return url
+        }
+    }
+
+    /// One sealed copy (new key, fsynced) of each such file. Each copy is read back and opened, and it must match the
+    /// original's bytes before any link to it is rewritten. Originals are never touched. When a copy fails, the
+    /// copies this call wrote are removed and the error is thrown: the body is not rewritten.
+    static func sealLinks(in body: String, notesFolder: URL, largest: Int) throws -> SealedLinks {
+        var result = SealedLinks(body: body, originals: [], leftPlain: 0, otherFiles: 0)
+        var copies: [String: String?] = [:]  // the sealed link to each original's copy, nil when it stays plain
+        var written: [URL] = []
+        var edits: [(range: NSRange, source: String)] = []
+        var stillNamedPlain: Set<String> = []  // files a link left plain names: never an original
+        do {
+            for link in links(in: body) {
+                if isSealedSource(link.source) { continue }
+                let url = fileInAttachments(link.source, notesFolder)
+                let named = namedInAttachments(link.source, notesFolder)
+                guard link.isPicture else {
+                    if let named { stillNamedPlain.insert(resolved(named)) }
+                    if let url, !isSealedFile(url) { result.otherFiles += 1 }
+                    continue
+                }
+                guard let url, !isSealedFile(url) else {
+                    if let named { stillNamedPlain.insert(resolved(named)) }
+                    result.leftPlain += 1
+                    continue
+                }
+                let id = resolved(url)
+                if copies[id] == nil {
+                    // The copy is its size plus the prefix, nonce, tag, length and name; one over the cap is left plain.
+                    let overhead = 8 + 12 + 16 + 2 + url.lastPathComponent.utf8.count
+                    let fits = size(of: url).map { $0 + overhead <= largest } ?? false
+                    let bytes = fits ? try Data(contentsOf: url) : Data()
+                    if bytes.isEmpty {  // too large, or still being written: stays plain
+                        copies[id] = .some(nil)
+                    } else {
+                        let key = SealedPicture.newKey()
+                        let sealed = try SealedPicture.seal(bytes, named: url.lastPathComponent, with: key)
+                        let reserved = try Attachments.reserveSealed(in: notesFolder)
+                        written.append(reserved.url)
+                        try Attachments.write(sealed, to: reserved.url)
+                        let opened = try SealedPicture.open(Data(contentsOf: reserved.url), with: key)
+                        guard opened.bytes == bytes else { throw CocoaError(.fileReadCorruptFile) }
+                        copies[id] = SealedPicture.link(to: reserved.relativePath, key: key)
+                        result.originals.append(url)
+                    }
+                }
+                guard let sealedLink = copies[id] ?? nil else {
+                    stillNamedPlain.insert(id)
+                    result.leftPlain += 1
+                    continue
+                }
+                edits.append((link.range, Attachments.linkPath(sealedLink)))
+            }
+        } catch {
+            for url in written { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+        result.originals.removeAll { stillNamedPlain.contains(resolved($0)) }
+        result.copies = written
+        result.body = replacing(edits, in: body)
+        return result
+    }
+
+    /// Each sealed picture `body` links is written back plain under its own name, or the next free one (`reserve`
+    /// numbers a taken name). Links are rewritten with `Attachments.linkPath`. Returns the sealed files read and the
+    /// plain files written, which `NoteStore.removeWrittenBack` takes away again when the note's write fails. Nothing
+    /// in a sealed file is trusted, since anyone can put one with its key into a note: the stored name is cleaned by
+    /// `reserve` and its extension must be letters and digits; a file that does not open, or whose name is refused,
+    /// keeps its link as written.
+    static func unsealLinks(in body: String, notesFolder: URL, largest: Int) throws -> (
+        body: String, sealedCopies: [URL], written: [URL]
+    ) {
+        var results: [String: String?] = [:]  // the plain file written for each sealed one, nil when none is
+        var written: [URL] = []
+        var sealedCopies: [URL] = []
+        var edits: [(range: NSRange, source: String)] = []
+        do {
+            for link in links(in: body) {
+                guard SealedPicture.parts(of: link.source).key != nil,
+                    let url = fileInAttachments(link.source, notesFolder), isSealedFile(url),
+                    let key = SealedPicture.parts(of: link.source).key
+                else { continue }
+                let id = resolved(url)
+                if results[id] == nil {
+                    results[id] = .some(nil)
+                    if let length = size(of: url), length <= largest, let file = try? Data(contentsOf: url),
+                        let opened = try? SealedPicture.open(file, with: key),
+                        let dot = opened.name.lastIndex(of: "."), dot != opened.name.startIndex
+                    {
+                        let base = String(opened.name[..<dot])
+                        let ext = String(opened.name[opened.name.index(after: dot)...])
+                        // A name Leaf makes no file with keeps the sealed link; any other failure to make the file
+                        // stops the unsealing, as a write that fails does (review of Task 5).
+                        var reserved: (url: URL, relativePath: String)?
+                        do {
+                            reserved =
+                                ext.isEmpty
+                                ? nil
+                                : try Attachments.reserve(preferredName: base, fileExtension: ext, in: notesFolder)
+                        } catch CocoaError.fileWriteInvalidFileName {
+                            reserved = nil
+                        }
+                        if let reserved {
+                            written.append(reserved.url)
+                            try Attachments.write(opened.bytes, to: reserved.url)
+                            results[id] = reserved.relativePath
+                            sealedCopies.append(url)
+                        }
+                    }
+                }
+                guard let plain = results[id] ?? nil else { continue }
+                edits.append((link.range, Attachments.linkPath(plain)))
+            }
+        } catch {
+            for url in written { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+        return (replacing(edits, in: body), sealedCopies, written)
+    }
+
+    public static func sealLinks(in body: String, notesFolder: URL) throws -> SealedLinks {
+        try sealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
+    }
+    public static func unsealLinks(in body: String, notesFolder: URL) throws -> (
+        body: String, sealedCopies: [URL], written: [URL]
+    ) {
+        try unsealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
+    }
+
+    private static func replacing(_ edits: [(range: NSRange, source: String)], in body: String) -> String {
+        let text = NSMutableString(string: body)
+        for edit in edits.sorted(by: { $0.range.location > $1.range.location }) {
+            text.replaceCharacters(in: edit.range, with: edit.source)
+        }
+        return text as String
+    }
+}

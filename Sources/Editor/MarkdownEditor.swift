@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import AppKit
+import LeafCore
 import MarkdownEngine
 import UniformTypeIdentifiers
 
@@ -36,6 +37,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var imageFolder: URL? {
         didSet {
             images.removeAll()
+            imagesBeingLoaded.removeAll()
+            failedImages.removeAll()
             invalidateDisplay(fullRange)
         }
     }
@@ -45,6 +48,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var storeImage: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? = {
         _, _, _ in nil
     }
+    /// The note in the editor is encrypted, locked or not: a picture pasted into it is sealed (whole-note encryption
+    /// design, 2026-12-06). The app sets it with the note; a note's own window never shows an encrypted note.
+    public var holdsEncryptedNote = false
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
     public var emojiShortcodes = true {
@@ -285,6 +291,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         images = images.filter { text.contains($0.key) }
+        imagesBeingLoaded.removeAll()
         failedImages.removeAll()
         isLoading = true
         document = MarkdownDocument(text)
@@ -328,6 +335,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters), !isLoading else { return }
+        let copied = copiedFence
         copiedFence = nil
         tableWidths.removeAll()  // a cell that grew moves the columns of every row of its table
         let replaced = NSRange(location: editedRange.location, length: editedRange.length - delta)
@@ -355,6 +363,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         // Widening one cell re-aligns the whole table, so every row of it is redrawn, not just the edited line.
         for index in [changedLines.lowerBound, changedLines.upperBound - 1] {
             if let table = tableRange(containing: index) { affected = NSUnionRange(affected, table) }
+        }
+        if let copied {  // its button said "Copied"; the edit forgot the copy, so it says Copy again
+            let fence = shift(NSRange(location: copied, length: 0), by: replaced, delta: delta).location
+            let line = document.line(at: document.lineIndex(containing: min(fence, document.length)))
+            affected = NSUnionRange(affected, NSRange(location: line.range.location, length: line.range.length))
         }
         pendingInvalidation =
             pendingInvalidation.map { NSUnionRange(shift($0, by: replaced, delta: delta), affected) }
@@ -542,7 +555,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     // MARK: Images
 
     private var images: [String: Decorations.Image] = [:]
-    private(set) var imagesBeingLoaded: Set<String> = []
+    /// The pictures being read, each by its own read: only a read still named here keeps what it found. Another text,
+    /// another folder or a picture saved since forgets the reads under way.
+    private(set) var imagesBeingLoaded: [String: UUID] = [:]
     /// Sources that could not be read or decoded; tried again only when a note is loaded (audit CP-7).
     private(set) var failedImages: Set<String> = []
 
@@ -557,15 +572,18 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// redrawn when it arrives.
     func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
         if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
-        guard !imagesBeingLoaded.contains(source), !failedImages.contains(source),
-            let url = Self.pictureURL(for: source, in: imageFolder)
+        guard imagesBeingLoaded[source] == nil, !failedImages.contains(source),
+            Self.pictureURL(for: source, in: imageFolder) != nil
         else { return nil }
-        imagesBeingLoaded.insert(source)
+        let folder = imageFolder
+        let read = UUID()
+        imagesBeingLoaded[source] = read
         Task { [weak self] in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
-            let loaded = await Task.detached(priority: .userInitiated) { Self.load(url, scale: scale) }.value
-            guard let self else { return }
-            imagesBeingLoaded.remove(source)
+            let loaded = await Task.detached(priority: .userInitiated) { Self.load(source, in: folder, scale: scale) }
+                .value
+            guard let self, imagesBeingLoaded[source] == read else { return }
+            imagesBeingLoaded[source] = nil
             guard let loaded else {
                 failedImages.insert(source)
                 return
@@ -593,18 +611,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             image: picture.image, size: CGSize(width: size.width.rounded(), height: size.height.rounded()))
     }
 
-    /// The file a picture's source names: a `file:` URL, an absolute path or a path in `folder`. The editor and the
-    /// export find pictures by the same rule.
-    static func pictureURL(for source: String, in folder: URL?) -> URL? {
-        if let url = URL(string: source), url.scheme == "file" { return url }
-        guard !source.contains("://") else { return nil }  // pictures from the web are not fetched
-        let path = source.removingPercentEncoding ?? source
-        if path.hasPrefix("/") { return URL(filePath: path) }
-        return folder?.appending(path: path)
+    /// The file a picture's source names; the editor and the export find pictures by the same rule
+    /// (`Attachments.pictureURL`).
+    nonisolated static func pictureURL(for source: String, in folder: URL?) -> URL? {
+        Attachments.pictureURL(for: source, in: folder)
     }
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory.
-    nonisolated static let largestPicture = 200 * 1024 * 1024
+    nonisolated static let largestPicture = Attachments.largestPicture
 
     /// Only a regular file of a sane size is read: a note can name `/dev/zero` or a pipe, whose read never ends
     /// (audit SEC-4). Looks at the file without reading it.
@@ -615,8 +629,25 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return (values.fileSize ?? 0) <= largestPicture
     }
 
-    private nonisolated static func load(_ url: URL, scale: CGFloat) -> LoadedImage? {
-        guard isReadablePicture(url), let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+    /// The bytes and the file name (a sealed picture's own name) of the picture `source` names; nil when missing, not a
+    /// regular file, over `largestPicture`, or sealed and not opened by the link's key. The one reader of the editor
+    /// and the exports: a sealed picture is opened in memory, its plain bytes never reach the disk (whole-note
+    /// encryption design, 2026-12-06).
+    nonisolated static func pictureData(for source: String, in folder: URL?) -> (bytes: Data, name: String)? {
+        guard let url = pictureURL(for: source, in: folder), isReadablePicture(url) else { return nil }
+        let isSealed = url.pathExtension.lowercased() == SealedPicture.fileExtension
+        let key = SealedPicture.parts(of: source).key
+        // A sealed file its link holds no key for is not read: nothing could open it (review of Task 4).
+        guard !isSealed || key != nil,
+            let file = try? Data(contentsOf: url, options: .mappedIfSafe)  // unreadable: shown as missing
+        else { return nil }
+        guard isSealed, let key else { return (file, url.lastPathComponent) }
+        guard let opened = try? SealedPicture.open(file, with: key) else { return nil }  // another key, or changed
+        return (opened.bytes, opened.name)
+    }
+
+    private nonisolated static func load(_ pictureSource: String, in folder: URL?, scale: CGFloat) -> LoadedImage? {
+        guard let data = pictureData(for: pictureSource, in: folder)?.bytes,
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
@@ -703,14 +734,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
     static func markdownPath(_ path: String) -> String {
-        let pathCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
-        return path.addingPercentEncoding(withAllowedCharacters: pathCharacters) ?? path
+        Attachments.linkPath(path)
     }
 
     /// The picture at `relativePath` has been written: a load that found the file still empty is forgotten, and the
     /// lines showing it draw it now.
     public func pictureSaved(at relativePath: String) {
         let source = Self.markdownPath(relativePath)
+        imagesBeingLoaded[source] = nil  // a read under way may have found the file still empty
         failedImages.remove(source)
         images[source] = nil
         redrawLines(showing: source)
@@ -1022,7 +1053,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     private var resizeStart: (point: NSPoint, size: CGSize, line: Int)?
 
     /// Where the picture of a line is drawn in the text view, and how far it shows: a picture wider than the text is
-    /// cut at its edge.
+    /// cut at its edge. As laid out: right after an edit above it, until the viewport is laid out again, this is where
+    /// it was. The hit tests find the line with `characterIndexForInsertion(at:)` first, which lays the viewport out;
+    /// laying it out here as well (`containerRect(of:)`) would cost a pass on every pointer move.
     func pictureFrames(inLineAt index: Int) -> (picture: CGRect, visible: CGRect)? {
         let line = document.line(at: index)
         guard picture(inLineAt: index) != nil,
@@ -1440,9 +1473,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Copies a code block and shows "Copied" on its button for a moment.
     func copyCodeBlock(openingFenceAt index: Int) {
-        pasteboard.clearContents()
+        pasteboard.markAsCopiedHere(declaring: [.string], concealed: holdsEncryptedNote)
         pasteboard.setString(codeBlockText(openingFenceAt: index), forType: .string)
-        pasteboard.markAsCopiedHere()
         let fence = document.line(at: index).range.location
         copiedFence = fence
         invalidateDisplay(document.line(at: index).range)
@@ -1453,6 +1485,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         }
     }
 
+    /// Reads the fence's frame as laid out: `handleClick` found the line with `characterIndexForInsertion(at:)`, which
+    /// lays the viewport out (see `pictureFrames`).
     private func copyButtonContains(_ point: NSPoint, fenceLine line: MarkdownDocument.Line) -> Bool {
         let location = textRange(NSRange(location: line.range.location, length: 0)).location
         guard let fragment = layoutManager.textLayoutFragment(for: location),

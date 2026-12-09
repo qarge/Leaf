@@ -64,6 +64,23 @@ import Testing
         #expect(try await store.trashIfDue(back) == nil)
     }
 
+    /// A note put back whose new period cannot be written stays in the trash, and the caller hears why: it never
+    /// comes back still due, for the next check to send it to the trash again.
+    @Test func aNoteThatCannotBeRenewedStaysInTheTrash() async throws {
+        let note = try await store.setSelfDelete(after: 7, for: try await savedNote("# Back\nx"), today: longAgo)
+        let trashed = try #require(try await store.trashIfDue(note.url))
+        let recovery = folder.recovery.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)  // no save can write
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+
+        await #expect(throws: (any Error).self) {
+            try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
+        #expect(FileManager.default.fileExists(atPath: trashed.path), "it stays in the trash")
+        #expect(await store.summaries().isEmpty, "nothing still due came back")
+    }
+
     @Test func summariesCarryTheChoiceAndTheDay() async throws {
         _ = try await store.setSelfDelete(after: 30, for: try await savedNote("# Month\nx"))
         let summary = try #require(await store.summaries().first)

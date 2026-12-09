@@ -251,7 +251,7 @@ struct ImportChooser: View {
                 HStack {
                     Text("Choose what to import").font(.leafHeadline)
                     Spacer()
-                    GlassTextButton(title: everything ? "Select None" : "Select All") {
+                    SoftTextButton(title: everything ? "Select None" : "Select All") {
                         model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
                     }
                 }
@@ -262,7 +262,7 @@ struct ImportChooser: View {
                             let chosen = ids.intersection(choice.chosen).count
                             RoundCheck(
                                 title: Text(verbatim: folder.name).fontWeight(.semibold),
-                                icon: "folder",
+                                systemImage: "folder",
                                 state: chosen == ids.count ? .all : chosen == 0 ? .none : .some
                             ) {
                                 if chosen == ids.count {
@@ -273,7 +273,7 @@ struct ImportChooser: View {
                             }
                             ForEach(folder.notes) { note in
                                 RoundCheck(
-                                    title: Text(verbatim: note.title), icon: "doc.text",
+                                    title: Text(verbatim: note.title), systemImage: "doc.text",
                                     state: choice.chosen.contains(note.id) ? .all : .none
                                 ) {
                                     if choice.chosen.contains(note.id) {
@@ -292,33 +292,13 @@ struct ImportChooser: View {
                 .softInset(in: RoundedRectangle(cornerRadius: 12))
                 HStack(spacing: 10) {
                     Spacer()
-                    GlassTextButton(title: "Cancel") { model.choice = nil }
-                    GlassTextButton(title: "Import \(count) Notes", prominent: true, action: model.importChosen)
+                    SoftTextButton(title: "Cancel") { model.choice = nil }
+                    SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
                         .disabled(count == 0)
                         .accessibilityIdentifier("importChosenButton")
                 }
             }
             .accessibilityIdentifier("importChooser")
         }
-    }
-}
-
-/// The outcome of an import, as a coloured capsule that catches the eye; a success fades away by itself.
-struct ImportMessageCapsule: View {
-    let message: ImportModel.Message
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-            Text(verbatim: message.text).lineLimit(3)
-        }
-        .font(.leafBody.weight(.semibold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(Capsule().fill(message.isError ? AnyShapeStyle(Color.orange.gradient) : AnyShapeStyle(Look.brand)))
-        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("importMessage")
     }
 }

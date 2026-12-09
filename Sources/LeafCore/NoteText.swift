@@ -56,9 +56,11 @@ public struct NoteText: Sendable, Equatable {
         set {
             precondition(
                 newValue.map { !$0.contains(where: \.isNewline) } ?? true, "frontmatter values are single-line")
+            // An empty value is written `key:`, with no space left at the line's end.
+            func line(_ value: String) -> String { value.isEmpty ? "\(key):" : "\(key): \(value)" }
             if frontmatter.isEmpty {
                 guard let newValue else { return }
-                frontmatter = "---\n\(key): \(newValue)\n---\n"
+                frontmatter = "---\n\(line(newValue))\n---\n"
                 return
             }
             var lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(
@@ -68,9 +70,9 @@ public struct NoteText: Sendable, Equatable {
             let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key == key }
             let cr = lines[0].hasSuffix("\r") ? "\r" : ""
             switch (existing, newValue) {
-            case (let index?, let value?): lines[index] = "\(key): \(value)\(cr)"
+            case (let index?, let value?): lines[index] = line(value) + cr
             case (let index?, nil): lines.remove(at: index)
-            case (nil, let value?): lines.insert("\(key): \(value)\(cr)", at: closing)
+            case (nil, let value?): lines.insert(line(value) + cr, at: closing)
             case (nil, nil): return
             }
             frontmatter = lines.joined(separator: "\n")
@@ -86,10 +88,15 @@ public struct NoteText: Sendable, Equatable {
             }
     }
 
-    private var innerLines: [String] {
+    var innerLines: [String] {
         guard !frontmatter.isEmpty else { return [] }
         let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.dropFirst().prefix { !Self.isFence($0) }.map(String.init)
+    }
+
+    /// The frontmatter made of `lines` (each with its own line break) between the fences, or none without lines.
+    mutating func setFrontmatterLines(_ lines: [String], opening: String, closing: String) {
+        frontmatter = lines.isEmpty ? "" : opening + lines.joined() + closing
     }
 
     /// Whether the lines between the fences are frontmatter: `key: value` lines (the colon followed by a space or
@@ -100,31 +107,55 @@ public struct NoteText: Sendable, Equatable {
         for scalars in lines {
             var line = String(scalars)
             if line.hasSuffix("\r") { line.removeLast() }
-            if line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") { continue }
-            if isKeyLine(line) {
+            if isSkippable(line) { continue }
+            if keyName(of: line) != nil {
                 underKey = true
-            } else if !(underKey && (line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- "))) {
+            } else if !(underKey && isContinuation(line)) {
                 return false
             }
         }
         return true
     }
 
-    /// `key: value`, `key:`, `"quoted key": value`.
-    private static func isKeyLine(_ line: String) -> Bool {
+    /// A blank line or a `#` comment: it belongs to no key.
+    static func isSkippable(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") }
+
+    /// An indented or `- ` line, which belongs to the key line above it.
+    static func isContinuation(_ line: String) -> Bool {
+        line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- ")
+    }
+
+    /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil:
+    /// YAML's rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses (review of
+    /// Task 1).
+    static func keyName(of line: String) -> String? { keyAndValue(of: line)?.key }
+
+    /// The key and what follows its colon.
+    private static func keyAndValue(of line: String) -> (key: String, value: Substring)? {
         var rest = Substring(line)
+        let name: Substring
         if let quote = rest.first, quote == "\"" || quote == "'" {
-            guard let close = rest.dropFirst().firstIndex(of: quote) else { return false }
+            guard let close = rest.dropFirst().firstIndex(of: quote) else { return nil }
+            name = rest[rest.index(after: rest.startIndex)..<close]
             rest = rest[rest.index(after: close)...]
-            guard rest.first == ":" else { return false }
+            guard rest.first == ":" else { return nil }
         } else {
-            guard let first = rest.first, !first.isWhitespace, first != "-",
+            guard let first = rest.first, !first.isWhitespace, first != "-", first != "#",
                 let colon = rest.firstIndex(of: ":"), !rest[..<colon].contains(where: \.isWhitespace)
-            else { return false }
+            else { return nil }
+            name = rest[..<colon]
             rest = rest[colon...]
         }
         let afterColon = rest.dropFirst()
-        return afterColon.isEmpty || afterColon.first?.isWhitespace == true
+        return afterColon.isEmpty || afterColon.first?.isWhitespace == true ? (String(name), afterColon) : nil
+    }
+
+    /// The first and closing fence lines with their line breaks (the first with its BOM), or nil without frontmatter.
+    var fences: (opening: String, closing: String)? {
+        guard !frontmatter.isEmpty else { return nil }
+        let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0]) }) else { return nil }
+        return (String(lines[0]) + "\n", String(lines[closing]) + (closing < lines.count - 1 ? "\n" : ""))
     }
 
     private static func isFence(_ line: Substring.UnicodeScalarView, allowBOM: Bool = false) -> Bool {
@@ -134,13 +165,12 @@ public struct NoteText: Sendable, Equatable {
         return String(line) == "---"
     }
 
+    /// A key line (`keyName`) of the frontmatter, its line break kept, with its value trimmed and unquoted.
     private static func keyValue(_ line: String) -> (key: String, value: String)? {
-        guard let first = line.first, !first.isWhitespace, first != "#", let colon = line.firstIndex(of: ":") else {
+        guard let (key, rest) = keyAndValue(of: line.hasSuffix("\r") ? String(line.dropLast()) : line) else {
             return nil
         }
-        let key = String(line[..<colon])
-        guard !key.contains(where: \.isWhitespace) else { return nil }
-        var value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
+        var value = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote {
             value = String(value.dropFirst().dropLast())
         }

@@ -55,10 +55,11 @@ public enum ShortcutIssue: Equatable, Sendable {
 /// The owner's rules for shortcuts (audit AP-7, 2026-09-26). System conflicts are found by the app, which can
 /// ask macOS; everything else is decided here.
 public enum ShortcutRules {
-    /// - Parameter others: the keys of every other Leaf action, by the action's title.
-    public static func issues(for combo: ShortcutKeys, scope: ShortcutScope, others: [String: ShortcutKeys])
-        -> [ShortcutIssue]
-    {
+    /// - Parameter others: every other Leaf action's title and keys. A list, not keyed by title: a global action and an
+    ///   in-sheet one can share a title ("All notes"), and keyed by it, one hid the other.
+    public static func issues(
+        for combo: ShortcutKeys, scope: ShortcutScope, others: [(title: String, keys: ShortcutKeys)]
+    ) -> [ShortcutIssue] {
         var found: [ShortcutIssue] = []
         let modifiers = combo.modifiers
         switch scope {
@@ -73,7 +74,7 @@ public enum ShortcutRules {
                 found.append(.needsCommandOrControl)
             }
         }
-        if let owner = others.filter({ $0.value == combo }).keys.sorted().first {
+        if let owner = others.filter({ $0.keys == combo }).map(\.title).sorted().first {
             found.append(.alreadyUsed(by: owner))
         }
         return found

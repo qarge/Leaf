@@ -15,44 +15,38 @@ extension SheetController {
     func follow(_ action: LinkAction) {
         switch action {
         case .open(let url):
-            NSWorkspace.shared.open(url)
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+            openElsewhere(url)
         case .revealInFinder(let url):
             guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
                 let alert = NSAlert()
-                alert.window.sharingType = panel.sharingType
                 alert.alertStyle = .informational
                 alert.messageText = String(localized: "The file is not there")
                 alert.informativeText = url.path(percentEncoded: false)
-                alert.beginSheetModal(for: panel)
-                return
+                return presentAlert(alert)
             }
-            NSWorkspace.shared.activateFileViewerSelecting([url])  // shown, never opened or run
-            if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { hide() }
+            showInFinder(url)
         case .openNote(let name):
-            Task { await openWikiLink(name) }
+            Task { [weak self] in await self?.openWikiLink(name) }
         case .leafCommand(let url, let asksFirst):
             guard let link = LeafLink(url) else { return NSSound.beep() }
             guard asksFirst else {
-                Task { await perform(link) }
+                Task { [weak self] in await self?.perform(link) }
                 return
             }
             // Starting a note writes, so it asks first, like other schemes (audit ED-15).
             let alert = NSAlert()
-            alert.window.sharingType = panel.sharingType
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Start a note with this link's text?")
             alert.informativeText = url.absoluteString
             alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
             alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""
             alert.buttons[0].keyEquivalent = "\r"
-            alert.beginSheetModal(for: panel) { [weak self] response in
+            presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
                 Task { await self?.perform(link) }
             }
         case .confirm(let url):
             let alert = NSAlert()
-            alert.window.sharingType = panel.sharingType
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Open this link in another app?")
             alert.informativeText = url.absoluteString
@@ -60,16 +54,15 @@ extension SheetController {
             let open = alert.addButton(withTitle: String(localized: "Open Link"))
             open.keyEquivalent = ""
             alert.buttons[0].keyEquivalent = "\r"
-            alert.beginSheetModal(for: panel) { [weak self] response in
+            presentAlert(alert) { [weak self] response in
                 guard response == .alertSecondButtonReturn else { return }
-                NSWorkspace.shared.open(url)
-                if Preferences.isOn(Preferences.hideAfterOpeningElsewhere) { self?.hide() }
+                self?.openElsewhere(url)
             }
         }
     }
 
     /// A ⌘-clicked `[[wiki link]]`: the note with that title, or a new note under that name.
-    func openWikiLink(_ name: String) async {
+    private func openWikiLink(_ name: String) async {
         guard let store else { return }
         let wanted = name.trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return }
@@ -95,17 +88,17 @@ extension SheetController {
     /// Carries out a `leaf:` link or a Shortcuts action, after the ones before it. Text goes in through the editor,
     /// like pasting, so it is journaled and saved like typing.
     func perform(_ link: LeafLink) async {
-        guard store != nil, note != nil else { return pendingLinks.append { await self.perform(link) } }
+        guard store != nil, note != nil else { return pendingLinks.append { [weak self] in await self?.perform(link) } }
         let previous = linkInProgress
-        let current = Task {
+        let current = Task { [weak self] in
             await previous?.value
-            await carryOut(link)
+            await self?.followLink(link)
         }
         linkInProgress = current
         await current.value
     }
 
-    private func carryOut(_ link: LeafLink) async {
+    private func followLink(_ link: LeafLink) async {
         guard let store else { return }
         switch link {
         case .openNote(let title):
@@ -114,7 +107,7 @@ extension SheetController {
             }
             if let wanted { await open(wanted.url) } else { await searchGallery(for: title) }
         case .openNoteID(let id):
-            guard let url = await store.url(forNoteID: id) else { return NSSound.beep() }
+            guard let url = await store.url(forNoteID: id) else { return reportMissingNote() }
             await open(url)
         case .newNote(let text):
             if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
@@ -127,11 +120,13 @@ extension SheetController {
     /// by its id, else where it was. A click that starts Leaf waits for the notes folder, as links do.
     func openReminder(noteID: UUID?, path: String?, line: String?) async {
         guard let store, note != nil else {
-            return pendingLinks.append { await self.openReminder(noteID: noteID, path: path, line: line) }
+            return pendingLinks.append { [weak self] in
+                await self?.openReminder(noteID: noteID, path: path, line: line)
+            }
         }
         var url = path.map { URL(filePath: $0) }
         if let noteID, let found = await store.url(forNoteID: noteID) { url = found }
-        guard let url, FileManager.default.fileExists(atPath: url.path) else { return NSSound.beep() }
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return reportMissingNote() }
         await open(url, selecting: { text in line.flatMap { FindMatches.line($0, in: text) } })
     }
 
@@ -145,9 +140,18 @@ extension SheetController {
 
     /// A note chosen in Spotlight: its file, if it is still one of this folder's notes.
     func openFromSpotlight(_ path: String) async {
-        guard let store, note != nil else { return pendingLinks.append { await self.openFromSpotlight(path) } }
+        guard let store, note != nil else {
+            return pendingLinks.append { [weak self] in await self?.openFromSpotlight(path) }
+        }
         let url = URL(filePath: path)
-        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else { return NSSound.beep() }
+        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else {
+            return reportMissingNote()
+        }
         await open(url)
+    }
+
+    /// A link, a reminder or a Spotlight result named a note the notes folder no longer holds (CV-6.1).
+    private func reportMissingNote() {
+        reportError(String(localized: "Leaf could not open the note"), SheetError.noteNotFound)
     }
 }

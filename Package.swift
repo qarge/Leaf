@@ -13,14 +13,15 @@ let package = Package(
         .library(name: "Editor", targets: ["Editor"]),
     ],
     targets: [
-        .target(name: "LeafCore"),
+        .target(name: "LeafCore", dependencies: ["MarkdownEngine"]),
         // Writes a note in a loop; the crash tests kill it with SIGKILL. Not shipped.
         .executableTarget(name: "LeafCrashWriter", dependencies: ["LeafCore"]),
         .testTarget(name: "LeafCoreTests", dependencies: ["LeafCore", "LeafCrashWriter"]),
         .target(name: "MarkdownEngine"),
         .testTarget(name: "MarkdownEngineTests", dependencies: ["MarkdownEngine"]),
         .target(
-            name: "Editor", dependencies: ["MarkdownEngine"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+            name: "Editor", dependencies: ["MarkdownEngine", "LeafCore"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(
             name: "EditorTests", dependencies: ["Editor", "MarkdownEngine", "LeafCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]),

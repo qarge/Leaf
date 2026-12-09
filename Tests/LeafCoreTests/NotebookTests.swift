@@ -36,6 +36,50 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
+    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: the listing
+    /// did not follow a link at the folder's own place, and showed nothing.
+    @Test func aNotesFolderThatIsALinkListsItsNotes() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        _ = try await savedNote("# Here")
+        _ = try await savedNote("# There", in: work)
+        let link = folder.url.appending(path: "Link to notes")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        let linked = NoteStore(folder: link, recoveryFolder: folder.recovery)
+        #expect(linked.notebooks().map(name) == ["Work"])
+        let titles = await linked.allSummaries().map(\.title).sorted()
+        #expect(titles == ["Here", "There"])
+    }
+
+    /// Through a linked notes folder a note has two spellings: the link's, which new notes and renames take from the
+    /// store's folder, and the real one, which listings give. Opened by the other, it is the same note, not a
+    /// duplicate given a new id (which the next save would write into it).
+    @Test func aNoteOpenedThroughTheOtherSpellingOfALinkedFolderKeepsItsID() async throws {
+        let link = folder.url.appending(path: "Link to notes")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        let linked = NoteStore(folder: link, recoveryFolder: folder.recovery)
+        var note = try await linked.createNote(untitledPrefix: "Untitled")
+        note.body = "# Here"
+        note = try await linked.save(note)
+        let listed = try #require(await linked.allSummaries().first?.url)
+        #expect(listed.path != note.url.path, "the two spellings")
+        #expect(try await linked.open(listed).id == note.id)
+    }
+
+    @Test func aNotebookOfAnotherNotesFolderIsNotThisStores() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        let projects = work.appending(path: "Projects", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        let inWork = NoteStore(folder: work, recoveryFolder: folder.recovery)
+
+        #expect(store.holdsNotebook(work))
+        #expect(!store.holdsNotebook(folder.notes), "the notes folder itself")
+        #expect(!store.holdsNotebook(projects), "a folder in a notebook")
+        #expect(inWork.holdsNotebook(projects))
+        #expect(!inWork.holdsNotebook(work), "a notebook of the notes folder above")
+        try FileManager.default.removeItem(at: work)
+        #expect(store.holdsNotebook(work), "deleted meanwhile, it is still where this folder's notebooks are")
+    }
+
     @Test func aNoteMovesIntoANotebookAndBackByteForByte() async throws {
         let note = try await savedNote("# Plans\nsea")
         let before = try Data(contentsOf: note.url)

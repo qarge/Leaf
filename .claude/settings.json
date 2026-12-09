@@ -4,5 +4,28 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.swift) if command -v swift >/dev/null; then swift format --in-place \"$f\"; fi ;; esac"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v swift >/dev/null || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && { git diff --quiet HEAD -- '*.swift' || swift format lint --strict --recursive Sources Tests App UITests Package.swift 1>&2 || exit 2; }"
+          }
+        ]
+      }
+    ]
   }
 }

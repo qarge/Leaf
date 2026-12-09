@@ -179,6 +179,43 @@ import Testing
         #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
     }
 
+    /// Clipboard managers skip a copy that carries `org.nspasteboard.ConcealedType`; an encrypted note's copy has it,
+    /// declared in the one declaration that clears the pasteboard and names the content's types, before them: a manager
+    /// that looks as soon as `changeCount` moves never sees the content without it (final review, item 5).
+    @Test func aCopyFromAnEncryptedNoteIsConcealed() {
+        editor.load("one two three")
+        editor.textView.setSelectedRange(NSRange(location: 4, length: 3))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        editor.holdsEncryptedNote = true
+        let before = pasteboard.changeCount
+        #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
+        #expect(pasteboard.changeCount == before + 1, "one declaration")
+        #expect(pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
+        #expect(pasteboard.string(forType: .string) == "two")
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+
+        editor.holdsEncryptedNote = false
+        #expect(editor.textView.writeSelection(to: pasteboard, types: editor.textView.writablePasteboardTypes))
+        #expect(pasteboard.types?.contains(NSPasteboard.concealedType) == false)
+        #expect(pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+    }
+
+    @Test func aCopiedCodeBlockFromAnEncryptedNoteIsConcealed() {
+        editor.load("```\nls\n```")
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.copyCodeBlock(openingFenceAt: 0)
+        #expect(editor.pasteboard.types?.contains(NSPasteboard.concealedType) == false)
+        editor.holdsEncryptedNote = true
+        let before = editor.pasteboard.changeCount
+        editor.copyCodeBlock(openingFenceAt: 0)
+        #expect(editor.pasteboard.changeCount == before + 1, "one declaration")
+        #expect(editor.pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
+        #expect(editor.pasteboard.string(forType: .string) == "ls")
+        #expect(editor.pasteboard.string(forType: NSPasteboard.sourceType) == Bundle.main.bundleIdentifier)
+    }
+
     @Test func copyLabelSitsAtTheRightEdge() {
         let frame = DecoratedLayoutFragment.copyLabelFrame(
             "Copy", line: CGRect(x: 0, y: 0, width: 100, height: 20), containerWidth: 500, fragmentMinX: 0)
@@ -422,5 +459,29 @@ struct SplitMix: RandomNumberGenerator {
         // A block that ends the note, with the caret after its closing fence: the caret is still in it.
         editor.load("Snippet\n```\nsecret code\n```")
         #expect(editor.codeBlockAtCaret == 1)
+    }
+
+    /// An edit anywhere forgets the copy, so the button says Copy again at once, not "Copied" until the line happens
+    /// to be drawn again.
+    @Test(arguments: ["above", "below"]) func anEditTurnsCopiedBackToCopy(_ place: String) {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.load("Intro\n```sh\nls -la\n```\nAfter")
+        func drawnLabel() -> String? {
+            let layout = editor.textView.textLayoutManager!
+            let content = editor.textView.textContentStorage!
+            let fence = editor.document.line(at: 1).range.location
+            let location = content.location(content.documentRange.location, offsetBy: fence)!
+            layout.ensureLayout(for: layout.documentRange)
+            return (layout.textLayoutFragment(for: location) as? DecoratedLayoutFragment)?.decorations.copyLabel
+        }
+
+        editor.copyCodeBlock(openingFenceAt: 1)
+        #expect(drawnLabel() == editor.copiedLabel)
+        let end = editor.textView.string.utf16.count
+        editor.textView.insertText("Short ", replacementRange: NSRange(location: place == "above" ? 0 : end, length: 0))
+        #expect(drawnLabel() == editor.copyLabel)
     }
 }

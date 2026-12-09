@@ -18,24 +18,20 @@ extension SheetController {
         present(.editor)
         noteInfo.headings = editor.headings
         noteInfo.isOutlineOpen = true
+        // It hangs under the strip at the right (DS-3.5).
         let size = outlineView.fittingSize
         outlineView.frame = NSRect(
-            x: container.bounds.width - size.width - 8,
-            y: container.bounds.height - Look.toolbarHeight - size.height - 4,
+            x: container.bounds.width - size.width - Look.Space.m,
+            y: container.bounds.height - Look.toolbarHeight - size.height - Look.Space.xs,
             width: size.width, height: size.height)
         outlineView.autoresizingMask = [.minXMargin, .minYMargin]
         container.addSubview(outlineView)
         // A click anywhere else closes it; the click still goes where it was aimed.
-        outlineClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            // Only Sendable facts cross into the main-actor check; the event itself goes on untouched.
-            let location = event.locationInWindow
-            let windowNumber = event.windowNumber
-            MainActor.assumeIsolated {
-                guard let self, windowNumber == self.panel.windowNumber else { return }
-                let inOutline = self.outlineView.bounds.contains(self.outlineView.convert(location, from: nil))
-                if !inOutline, !self.isOutlineButton(at: location) { self.closeOutline() }
-            }
-            return event
+        outlineEvents.start { [weak self] event in
+            guard let self, event.type == .leftMouseDown, event.windowNumber == panel.windowNumber else { return true }
+            let inOutline = outlineView.bounds.contains(outlineView.convert(event.locationInWindow, from: nil))
+            if !inOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
+            return true
         }
     }
 
@@ -43,8 +39,7 @@ extension SheetController {
         guard noteInfo.isOutlineOpen else { return }
         noteInfo.isOutlineOpen = false
         outlineView.removeFromSuperview()
-        if let outlineClickMonitor { NSEvent.removeMonitor(outlineClickMonitor) }
-        outlineClickMonitor = nil
+        outlineEvents.stop()
     }
 
     /// The outline button toggles by itself, so its own click must not close the panel first.
@@ -60,20 +55,29 @@ extension SheetController {
         panel.makeFirstResponder(editor.textView)
     }
 
+    /// How long typing pauses before the words are counted.
+    static let statsPause = Duration.milliseconds(400)
+
     /// Counts words a moment after typing stops, off the main thread.
-    func scheduleStats(after delay: Duration = .milliseconds(400)) {
+    func scheduleStats(after delay: Duration = statsPause) {
         statsTask?.cancel()
         statsTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             // The text is copied once typing pauses, not on every keystroke (audit CP-16).
             guard !Task.isCancelled, let text = self?.editor.text else { return }
-            let stats = await Task.detached { TextStats(text) }.value
+            let stats = await Self.stats(of: text)
             guard !Task.isCancelled else { return }
             self?.noteInfo.stats = stats
         }
     }
 
+    /// A note's words, characters and reading time, counted off the main thread (CV-7.2).
+    @concurrent nonisolated private static func stats(of text: String) async -> TextStats { TextStats(text) }
+
     // MARK: The More menu
+
+    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
+    private static let moreMenuShadowRoom: CGFloat = 16
 
     /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
     func toggleMoreMenu() {
@@ -83,35 +87,34 @@ extension SheetController {
     private func openMoreMenu() {
         guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
         closeOutline()
-        let room: CGFloat = 16  // around the menu, for its shadow
+        let room = Self.moreMenuShadowRoom
         let view = ArrowCursorHostingView(
             rootView: AnyView(
-                ActionMenu(items: moreMenuItems()) { [weak self] in
-                    // After the click is over: the menu's own view goes with it.
-                    DispatchQueue.main.async { self?.closeMoreMenu() }
+                MenuPanel {
+                    ActionMenu(items: moreMenuItems()) { [weak self] in
+                        // After the click is over: the menu's own view goes with it.
+                        DispatchQueue.main.async { self?.closeMoreMenu() }
+                    }
                 }
-                .glassSurface(in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
                 .padding(room)
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
                 } action: { [weak self] in
                     self?.fitMoreMenu(to: $0)
                 }))
-        // Under the strip like the outline, its right edge under the button's, inside the sheet.
+        // It hangs under the strip at the right, like the outline (DS-3.5); the view is larger by its shadow's room.
         let size = view.fittingSize
-        let anchor = button.convert(button.bounds, to: container)
-        let x = min(max(4 - room, anchor.maxX + room - size.width), container.bounds.width - size.width + room - 4)
-        let top = container.bounds.height - Look.toolbarHeight - 4
+        let x = max(Look.Space.m - room, container.bounds.width - Look.Space.m + room - size.width)
+        let top = container.bounds.height - Look.toolbarHeight - Look.Space.xs
         view.frame = NSRect(x: x, y: top + room - size.height, width: size.width, height: size.height)
         view.autoresizingMask = [.minXMargin, .minYMargin]
         container.addSubview(view)
         moreMenu = view
         moreMenuAnchor.view = view
         toolbarModel.isMoreOpen = true
-        moreMenuEvents.start(escape: true) { [weak self] event in
+        moreMenuEvents.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
-            return MenuEvents.dropdownDecision(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
+            return MenuEvents.decide(event, inside: [moreMenuAnchor, toolbarModel.moreAnchor]) {
                 self.closeMoreMenu()
             }
         }
@@ -144,14 +147,38 @@ extension SheetController {
         }
         let focus = Preferences.store.bool(forKey: Preferences.focusMode)
         let typewriter = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        // An encrypted note never goes to its own window; a locked one has no text to copy, export or decrypt.
+        let encrypted = note?.isEncrypted == true
+        if !encrypted {
+            items.append(
+                .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
+                    Task { await self?.openCurrentNoteInWindow() }
+                })
+        }
+        if note?.isLocked != true {
+            items += [
+                .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in
+                    self?.copyAsRichText()
+                },
+                .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
+                    DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
+                },
+                encrypted
+                    ? .init(title: "Remove Encryption", systemImage: "lock.open") { [weak self] in
+                        Task { await self?.removeEncryption() }
+                    }
+                    : .init(title: "Encrypt…", systemImage: "lock") { [weak self] in
+                        Task { await self?.encryptNote() }
+                    },
+            ]
+            if note?.lock?.hasPassword == true {
+                items.append(
+                    .init(title: "Change Password…", systemImage: "key") { [weak self] in
+                        DispatchQueue.main.async { self?.openChangePasswordCard() }  // the card once the menu is gone
+                    })
+            }
+        }
         items += [
-            .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
-                Task { await self?.openCurrentNoteInWindow() }
-            },
-            .init(title: "Copy with Formatting", systemImage: "doc.richtext") { [weak self] in self?.copyAsRichText() },
-            .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
-                DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
-            },
             .deleteWhenUnused(
                 days: note.flatMap { SelfDelete.period(of: $0.text) },
                 deletes: note.flatMap { SelfDelete.date(of: $0.text) }
@@ -160,19 +187,20 @@ extension SheetController {
                 Task { await self.setSelfDelete(of: url, after: days) }
             },
             .init(
-                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", separated: true,
-                checked: editor.showsMarkdownSource
+                title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", startsGroup: true,
+                isChecked: editor.showsMarkdownSource
             ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
             // Settings, like View → Focus Mode: Settings show them too, and they last.
-            .init(title: "Focus Mode", systemImage: "scope", checked: focus) {
+            .init(title: "Focus Mode", systemImage: "scope", isChecked: focus) {
                 Preferences.store.set(!focus, forKey: Preferences.focusMode)
             },
             .init(
-                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward", checked: typewriter
+                title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward",
+                isChecked: typewriter
             ) {
                 Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
             },
-            .init(title: "Delete", systemImage: "trash", destructive: true, separated: true) { [weak self] in
+            .init(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) { [weak self] in
                 Task { await self?.trashNote() }
             },
         ]
@@ -183,7 +211,7 @@ extension SheetController {
 
     /// Shows the find field above the note (⌘F), or closes it if it is already showing.
     func toggleFind() {
-        if mode == .gallery, sheetShown {
+        if mode == .gallery, isSheetShown {
             gallery.toggleSearch()
             if gallery.isSearching { focusGallerySearch() }
             return
@@ -216,13 +244,13 @@ extension SheetController {
     func stepFind(_ step: Int) {
         guard find.isVisible else { return toggleFind() }
         editor.goToMatch(step: step)
-        (find.current, find.total) = editor.findProgress
+        find.showProgress(editor.findProgress)
     }
 
     func runFind(_ query: String) {
         editor.find(query, isRegularExpression: find.isRegularExpression)
-        find.isBroken = editor.findPatternIsBroken
-        (find.current, find.total) = editor.findProgress
+        find.showPattern(isBroken: editor.findPatternIsBroken)
+        find.showProgress(editor.findProgress)
     }
 
     func closeFind(returningFocus: Bool = true) {

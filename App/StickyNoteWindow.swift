@@ -34,6 +34,11 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     private let store: NoteStore
     private let title = StickyTitle()
     private var watcher: FolderWatcher?
+    /// Closing or closed, its note handed back: an outside edit is the sheet's to read then, or it would become the
+    /// base the sheet's next save goes over without a merge.
+    var isClosed: Bool { closesUnderway > 0 }
+    /// `close()` calls not given up: one whose text could not be saved leaves the others counted.
+    private var closesUnderway = 0
     private lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.save() }
         autosaver.onError = { [weak self] error in self?.onError(error) }
@@ -126,28 +131,52 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
         panel.makeFirstResponder(editor.textView)
     }
 
-    var isIdle: Bool { autosaver.isIdle }
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Saves what was typed, and renames the file after the title.
     func flush() async {
         do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
         guard FileManager.default.fileExists(atPath: note.url.path) else { return }
-        note.body = editor.text
-        if let renamed = try? await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled")) {
-            note = renamed
-            onChange()
-        }
+        var titled = note
+        titled.body = editor.text
+        guard (try? await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))) != nil
+        else { return }
+        // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
+        // the store answered with since names the new place already.
+        let open = note
+        let moved = await store.current(open)
+        guard note == open else { return }
+        note = moved
+        onChange()
     }
 
-    /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away.
-    func close() {
-        Task {
+    /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
+    /// the text could not be saved.
+    func settle() async -> Bool {
+        repeat {
             await flush()
-            guard autosaver.isIdle else { return }
+            await Task.yield()  // a save that failed marks its text unsaved again only once the main actor runs it
+        } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
+        return autosaver.isIdle
+    }
+
+    /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away. Wait for
+    /// the answer, whether it closed, before the note opens elsewhere or moves. `handingOver` is called with the note's
+    /// place, which a rename as it saves may have changed, right before the window lets go of it.
+    @discardableResult
+    func close(handingOver: ((URL) -> Void)? = nil) -> Task<Bool, Never> {
+        closesUnderway += 1  // at once: the sheet may open the note before this window has finished saving
+        return Task {
+            await Preferences.testingPause("testingCloseDelay")
+            guard await settle() else {
+                closesUnderway -= 1  // the window stays, with what was typed
+                return false
+            }
             watcher = nil
             panel.orderOut(nil)
+            handingOver?(note.url)
             onClosed(self)
+            return true
         }
     }
 
@@ -163,16 +192,17 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     func restyle(_ style: EditorStyle) { editor.style = style }
 
     /// Sets one of Leaf's own frontmatter keys (a pin, a colour) through this window's note, so the window's next save
-    /// keeps it instead of writing its older copy over it (audit DS-16).
+    /// keeps it instead of writing its older copy over it (audit DS-16). In turn with the saves: one asked for
+    /// meanwhile reads the changed note, and the change writes what was typed.
     func change(_ apply: (Note) async throws -> Note) async throws {
-        await flush()
-        guard autosaver.isIdle else { return }
-        var current = note
-        current.body = editor.text
-        let changed = try await apply(current)
-        guard changed.id == note.id else { return }
-        note = changed
-        if changed.body != current.body { await showMerged(changed, sent: current) }
+        try await autosaver.inTurn {
+            var current = note
+            current.body = editor.text
+            let changed = try await apply(current)
+            guard changed.id == note.id else { return }
+            note = changed
+            if changed.body != current.body { await showMerged(changed, sent: current) }
+        }
     }
 
     // MARK: Saving
@@ -213,21 +243,27 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
     /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
     private func reloadIfChanged(_ urls: [URL]) async {
         let path = note.url.resolvingSymlinksInPath().path
-        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        guard !isClosed, urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
         if !autosaver.isIdle {
             await flush()
-            guard autosaver.isIdle else { return }
+            guard autosaver.isIdle, !isClosed else { return }
         }
         let current = note
-        guard let reloaded = try? await store.reloadIfChanged(current), note.id == reloaded.id else { return }
+        guard let reloaded = try? await store.reloadIfChanged(current), !isClosed else { return }
+        // A pin or a save came while the file was read: the note is newer than `reloaded`, so the file is read again.
+        guard note == current else { return await reloadIfChanged(urls) }
         if !autosaver.isIdle {  // typed while the file was read: the next save merges
             await flush()
+            return
+        }
+        guard !reloaded.isLocked else {  // encrypted elsewhere: only the sheet opens it (ADR-0018)
+            close()
             return
         }
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         note = reloaded
         editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
-        await store.acceptDiskVersion(of: reloaded.id)
+        await store.acceptDiskVersion(of: reloaded)
     }
 
     // MARK: Window
@@ -255,11 +291,15 @@ private struct StickyStrip: View {
                 .foregroundStyle(Look.muted)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            GlassIconButton(
-                systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet", size: 22,
-                bordered: false, action: onOpenInSheet)
-            GlassIconButton(systemImage: "xmark", label: "Close", size: 22, bordered: false, action: onClose)
-                .accessibilityIdentifier("closeStickyButton")
+            SoftIconButton(
+                systemImage: "arrow.up.backward.and.arrow.down.forward", label: "Open in the Sheet",
+                size: Look.IconButtonSize.small,
+                isBordered: false, action: onOpenInSheet)
+            SoftIconButton(
+                systemImage: "xmark", label: "Close", size: Look.IconButtonSize.small, isBordered: false,
+                action: onClose
+            )
+            .accessibilityIdentifier("closeStickyButton")
         }
         .padding(.horizontal, 10)
         .frame(maxHeight: .infinity)

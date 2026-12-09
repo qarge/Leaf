@@ -4,58 +4,78 @@
     "%@ · %@": {
       "shouldTranslate": false
     },
-    "%lld characters": {
+    "%@, %@": {
+      "comment": "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)",
+      "shouldTranslate": false
+    },
+    "%@: %@": {
+      "comment": "A VoiceOver action: an item and one of its choices (Delete When Unused: After a Week)",
+      "shouldTranslate": false
+    },
+    "%lld also shown by other notes.": {
       "localizations": {
-        "en": {
+        "ru": {
           "variations": {
             "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки есть и в других заметках."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок есть и в других заметках."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld character"
+                  "value": "%lld картинка есть и в других заметках."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld characters"
+                  "value": "%lld картинки есть и в других заметках."
                 }
               }
             }
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "символов: %lld"
           }
         }
       }
     },
-    "%lld min read": {
+    "%lld could not be checked now. Leaf tries again later.": {
       "localizations": {
-        "en": {
+        "ru": {
           "variations": {
             "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок сейчас не удалось проверить. Leaf попробует снова позже."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld min read"
+                  "value": "%lld картинку сейчас не удалось проверить. Leaf попробует снова позже."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld min read"
+                  "value": "%lld картинки сейчас не удалось проверить. Leaf попробует снова позже."
                 }
               }
             }
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "чтение: %lld мин"
           }
         }
       }
@@ -164,7 +184,7 @@
         }
       }
     },
-    "%lld words": {
+    "%lld other files the note links stay in Leaf’s attachments folder.": {
       "localizations": {
         "en": {
           "variations": {
@@ -172,13 +192,309 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld word"
+                  "value": "%lld other file the note links stays in Leaf’s attachments folder."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld words"
+                  "value": "%lld other files the note links stay in Leaf’s attachments folder."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файла, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файлов, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld другой файл, на который ссылается заметка, остаётся в папке вложений Leaf."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld других файла, на которые ссылается заметка, остаются в папке вложений Leaf."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld outside Leaf’s attachments folder, not stored on this Mac, too large or still being written.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка вне папки вложений Leaf, не хранится на этом Mac, слишком большая или ещё записывается."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки вне папки вложений Leaf, не хранятся на этом Mac, слишком большие или ещё записываются."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld stay as they are: Leaf could not update its list of pictures to remove.": {
+      "comment": "Plain originals of sealed pictures left in place: Leaf’s held-back list cannot be written",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stays as it is: Leaf could not update its list of pictures to remove."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stay as they are: Leaf could not update its list of pictures to remove."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка остаётся как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки остаются как есть: Leaf не смог обновить свой список картинок для удаления."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld stay unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks.": {
+      "comment": "Pictures of a note just encrypted left plain because Leaf’s held-back list cannot be written",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stays unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stay unencrypted for now: Leaf could not update its list of pictures to remove. It tries again when the note locks."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка пока не зашифрована: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки пока не зашифрованы: Leaf не смог обновить свой список картинок для удаления. Он попробует снова, когда заметка закроется."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld wait for older encrypted notes to be unlocked: %@. Leaf removes them afterwards by itself.": {
+      "comment": "Pictures of a note just encrypted that stay plain until the named older encrypted notes are unlocked once",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld waits for older encrypted notes to be unlocked: %2$@. Leaf removes it afterwards by itself."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld wait for older encrypted notes to be unlocked: %2$@. Leaf removes them afterwards by itself."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинок ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинка ждёт, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит её сам."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы откроете старые зашифрованные заметки: %2$@. Потом Leaf удалит их сам."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld words · %lld characters · %lld min read": {
+      "comment": "The outline's statistics line: words, characters and minutes of reading, each counted as a number",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@words@ · %#@characters@ · %#@minutes@"
+          },
+          "substitutions": {
+            "words": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg word"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg words"
+                    }
+                  }
+                }
+              }
+            },
+            "characters": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg character"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg characters"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg min read"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg min read"
+                    }
+                  }
                 }
               }
             }
@@ -187,10 +503,14 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Слов: %lld"
+            "value": "Слов: %1$lld · символов: %2$lld · чтение: %3$lld мин"
           }
         }
       }
+    },
+    "%lld/%lld": {
+      "comment": "The find bar's counter: the match at the caret, then how many there are",
+      "shouldTranslate": false
     },
     "30 days": {
       "localizations": {
@@ -248,6 +568,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Несколько клавиш — и всё под рукой. ⌘/ в любой момент покажет их все."
+          }
+        }
+      }
+    },
+    "A file in Leaf’s recovery journal cannot be read: “%@”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.": {
+      "comment": "A move failed; the argument is the full path of the journal file to move away by hand",
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл в журнале восстановления Leaf не читается: «%@». В нём может быть несохранённый текст заметки, поэтому ни одна заметка не перемещается, пока Leaf не сможет его прочитать. Переместите этот файл из той папки, например на рабочий стол, и заметки снова будут перемещаться."
           }
         }
       }
@@ -732,6 +1064,16 @@
         }
       }
     },
+    "Both": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оба"
+          }
+        }
+      }
+    },
     "Brings notes back from a backup. Nothing is lost: newer text goes to the trash.": {
       "localizations": {
         "ru": {
@@ -792,6 +1134,36 @@
         }
       }
     },
+    "Change Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль"
+          }
+        }
+      }
+    },
+    "Change Password…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль…"
+          }
+        }
+      }
+    },
+    "Change the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль"
+          }
+        }
+      }
+    },
     "Check spelling": {
       "localizations": {
         "ru": {
@@ -808,6 +1180,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список дел"
+          }
+        }
+      }
+    },
+    "Choose Notes Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку заметок"
+          }
+        }
+      }
+    },
+    "Choose Archive Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку архива"
+          }
+        }
+      }
+    },
+    "Choose Backup Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку для копий"
+          }
+        }
+      }
+    },
+    "Choose Folder to Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку для импорта"
+          }
+        }
+      }
+    },
+    "Choose Font": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать шрифт"
           }
         }
       }
@@ -1144,12 +1566,12 @@
         }
       }
     },
-    "Delete Notebook…": {
+    "Delete Notebook": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить блокнот…"
+            "value": "Удалить блокнот"
           }
         }
       }
@@ -1350,6 +1772,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Очищать корзину через"
+          }
+        }
+      }
+    },
+    "Encrypt": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать"
+          }
+        }
+      }
+    },
+    "Encrypt Note…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать заметку…"
+          }
+        }
+      }
+    },
+    "Encrypt new notes with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шифровать новые заметки"
+          }
+        }
+      }
+    },
+    "Encrypt the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать заметку"
+          }
+        }
+      }
+    },
+    "Encrypted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрована"
+          }
+        }
+      }
+    },
+    "Encrypted Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрованные заметки"
+          }
+        }
+      }
+    },
+    "Encrypt…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифровать…"
           }
         }
       }
@@ -1834,6 +2326,26 @@
         }
       }
     },
+    "Hint (optional)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка (необязательно)"
+          }
+        }
+      }
+    },
+    "Hint: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка: %@"
+          }
+        }
+      }
+    },
     "Home": {
       "localizations": {
         "ru": {
@@ -1860,6 +2372,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Идея"
+          }
+        }
+      }
+    },
+    "If the password is lost, no one can open this note, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если пароль потерян, эту заметку не откроет никто, даже Leaf."
           }
         }
       }
@@ -2166,6 +2688,16 @@
         }
       }
     },
+    "Leaf could not change the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось сменить пароль"
+          }
+        }
+      }
+    },
     "Leaf could not create the note": {
       "localizations": {
         "ru": {
@@ -2206,6 +2738,16 @@
         }
       }
     },
+    "Leaf could not encrypt the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось зашифровать заметку"
+          }
+        }
+      }
+    },
     "Leaf could not export the note": {
       "localizations": {
         "ru": {
@@ -2242,6 +2784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не удалось создать копию: %@"
+          }
+        }
+      }
+    },
+    "Leaf could not make the daily backup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать ежедневную резервную копию"
           }
         }
       }
@@ -2322,6 +2874,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не смог вернуть заметку"
+          }
+        }
+      }
+    },
+    "Leaf could not remove the encryption": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не удалось снять шифрование"
           }
         }
       }
@@ -2456,12 +3018,12 @@
         }
       }
     },
-    "Light or dark, see-through or solid, and the face you like to write in.": {
+    "Light or dark, the accent you like, and the face you like to write in.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Светлый или тёмный, прозрачный или плотный — и шрифт, которым вам приятно писать."
+            "value": "Светлый или тёмный, цвет акцента по душе — и шрифт, которым вам приятно писать."
           }
         }
       }
@@ -2492,6 +3054,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список"
+          }
+        }
+      }
+    },
+    "Mac’s Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac"
+          }
+        }
+      }
+    },
+    "Mac’s Password notes open only on this Mac. If it is erased or replaced, they cannot be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки с паролем Mac открываются только на этом Mac. Если его сотрут или заменят, их не открыть."
           }
         }
       }
@@ -2582,6 +3164,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мята"
+          }
+        }
+      }
+    },
+    "Mixed": {
+      "comment": "What VoiceOver says of a round check whose group of choices is only partly chosen",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частично"
           }
         }
       }
@@ -2792,6 +3385,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без блокнота"
+          }
+        }
+      }
+    },
+    "No backup was made: %@": {
+      "comment": "The daily backup failed; the argument is why",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия не создана: %@"
           }
         }
       }
@@ -3176,6 +3780,26 @@
         }
       }
     },
+    "Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль"
+          }
+        }
+      }
+    },
+    "Password hint": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подсказка к паролю"
+          }
+        }
+      }
+    },
     "Paste": {
       "localizations": {
         "ru": {
@@ -3212,6 +3836,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Фото"
+          }
+        }
+      }
+    },
+    "Pick a folder in iCloud Drive to have them on every Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку в iCloud Drive, чтобы они были на всех Mac."
           }
         }
       }
@@ -3436,6 +4070,16 @@
         }
       }
     },
+    "Remove Encryption": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять шифрование"
+          }
+        }
+      }
+    },
     "Remove Reminder": {
       "localizations": {
         "ru": {
@@ -3574,16 +4218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Восстановление из копии"
-          }
-        }
-      }
-    },
-    "Restore or Empty the Trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть или очистить корзину"
           }
         }
       }
@@ -3948,6 +4582,16 @@
         }
       }
     },
+    "Some pictures stay readable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые картинки остаются незашифрованными"
+          }
+        }
+      }
+    },
     "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”.": {
       "localizations": {
         "ru": {
@@ -3958,12 +4602,12 @@
         }
       }
     },
-    "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder could not be read or written. It is kept safe, and Leaf will try again at the next launch.": {
+    "Some text that had not been saved when Leaf last quit could not be written back, because the notes folder or Leaf’s own folder could not be read or written. It is kept safe, and Leaf will try again at the next launch.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Текст, который не успел сохраниться при прошлом выходе, не удалось записать обратно: папка заметок недоступна для чтения или записи. Текст в сохранности, Leaf попробует снова при следующем запуске."
+            "value": "Текст, который не успел сохраниться при прошлом выходе, не удалось записать обратно: папка заметок или собственная папка Leaf недоступна для чтения или записи. Текст в сохранности, Leaf попробует снова при следующем запуске."
           }
         }
       }
@@ -4024,6 +4668,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Начинает заметку в Leaf, с этим текстом, если он задан."
+          }
+        }
+      }
+    },
+    "Step %lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаг %lld из %lld"
           }
         }
       }
@@ -4178,6 +4832,18 @@
         }
       }
     },
+    "The folder “%@” cannot be read.": {
+      "comment": "A backup or a restore stopped; the argument is the full path of the folder",
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся прочитать папку «%@»."
+          }
+        }
+      }
+    },
     "The font could not be added: %@": {
       "localizations": {
         "ru": {
@@ -4214,6 +4880,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Главное сочетание открывает"
+          }
+        }
+      }
+    },
+    "The note is not among the notes. It may be in the archive, in the trash or in another notes folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки нет среди заметок. Возможно, она в архиве, в корзине или в другой папке заметок."
           }
         }
       }
@@ -4268,12 +4944,72 @@
         }
       }
     },
+    "The notes folder is not open yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка заметок ещё не открыта."
+          }
+        }
+      }
+    },
+    "The note’s pictures were written back as plain files in Leaf’s attachments folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинки заметки записаны обратно обычными файлами в папку вложений Leaf."
+          }
+        }
+      }
+    },
+    "The old password will open only copies made before now, such as backups.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Старый пароль откроет только копии, сделанные раньше, например резервные."
+          }
+        }
+      }
+    },
+    "The password kept for Touch ID does not open this note.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль, сохранённый для Touch ID, не открывает эту заметку."
+          }
+        }
+      }
+    },
+    "The passwords don’t match.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароли не совпадают."
+          }
+        }
+      }
+    },
     "The side of the screen the sheet slides in from.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "С какой стороны экрана выезжает лист."
+          }
+        }
+      }
+    },
+    "The title stays unencrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название не шифруется."
           }
         }
       }
@@ -4354,6 +5090,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот файл не в кодировке UTF-8, поэтому Leaf его не трогает."
+          }
+        }
+      }
+    },
+    "This note is encrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка зашифрована."
+          }
+        }
+      }
+    },
+    "This note opens only on the Mac that encrypted it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка открывается только на том Mac, где её зашифровали."
+          }
+        }
+      }
+    },
+    "This note was encrypted by a newer version of Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта заметка зашифрована более новой версией Leaf."
+          }
+        }
+      }
+    },
+    "This note’s encrypted text is damaged, so Leaf cannot open it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зашифрованный текст этой заметки повреждён, и Leaf не может её открыть."
           }
         }
       }
@@ -4458,6 +5234,66 @@
         }
       }
     },
+    "Touch ID": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID"
+          }
+        }
+      }
+    },
+    "Touch ID also opens it on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac её также открывает Touch ID."
+          }
+        }
+      }
+    },
+    "Touch ID cannot open this note on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID не может открыть эту заметку на этом Mac."
+          }
+        }
+      }
+    },
+    "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID нужен Secure Enclave этого Mac, а Leaf не может им здесь пользоваться."
+          }
+        }
+      }
+    },
+    "Touch ID notes open only on this Mac. If it is erased or replaced, they cannot be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки с Touch ID открываются только на этом Mac. Если его сотрут или заменят, их не открыть."
+          }
+        }
+      }
+    },
+    "Touch ID opens this note on this Mac only. If this Mac is erased or replaced, no one can open it, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID открывает эту заметку только на этом Mac. Если этот Mac сотрут или заменят, её не откроет никто, даже Leaf."
+          }
+        }
+      }
+    },
     "Transparency": {
       "localizations": {
         "ru": {
@@ -4474,6 +5310,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Корзина"
+          }
+        }
+      }
+    },
+    "Trash Actions": {
+      "comment": "VoiceOver's name for the … button at the end of the trash's row in the places menu, which unfolds Restore All and Empty",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действия с корзиной"
           }
         }
       }
@@ -4578,6 +5425,36 @@
         }
       }
     },
+    "Unlock": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Unlock with Touch ID": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть с Touch ID"
+          }
+        }
+      }
+    },
+    "Unlock with Your Mac’s Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть паролем Mac"
+          }
+        }
+      }
+    },
     "Unpin": {
       "localizations": {
         "ru": {
@@ -4608,12 +5485,42 @@
         }
       }
     },
+    "Use Password…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввести пароль…"
+          }
+        }
+      }
+    },
     "Use the default, %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Вернуть стандартное, %@"
+          }
+        }
+      }
+    },
+    "Verify": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите пароль"
+          }
+        }
+      }
+    },
+    "Verify the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите пароль"
           }
         }
       }
@@ -4808,6 +5715,16 @@
         }
       }
     },
+    "Wrong password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный пароль."
+          }
+        }
+      }
+    },
     "Yellow": {
       "localizations": {
         "ru": {
@@ -4828,12 +5745,42 @@
         }
       }
     },
-    "Your notes are plain Markdown files in %@.": {
+    "Your Mac’s password also opens it here.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваши заметки — обычные файлы Markdown в %@."
+            "value": "Здесь её также открывает пароль Mac."
+          }
+        }
+      }
+    },
+    "Your Mac’s password cannot open this note on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac не может открыть эту заметку на этом Mac."
+          }
+        }
+      }
+    },
+    "Your Mac’s password opens this note on this Mac only. If this Mac is erased or replaced, no one can open it, not even Leaf.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль Mac открывает эту заметку только на этом Mac. Если этот Mac сотрут или заменят, её не откроет никто, даже Leaf."
+          }
+        }
+      }
+    },
+    "Your notes are plain Markdown files, in a folder you choose.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши заметки — обычные файлы Markdown в выбранной вами папке."
           }
         }
       }
@@ -5255,6 +6202,16 @@
         }
       }
     },
+    "unlock “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "открыть «%@»"
+          }
+        }
+      }
+    },
     "{{date}}, {{weekday}} and {{time}} are filled in when the note is made.": {
       "localizations": {
         "ru": {
@@ -5291,6 +6248,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сочетания с ⌥ печатают символы в других приложениях; это сочетание Leaf забирает везде."
+          }
+        }
+      }
+    },
+    " and %lld more": {
+      "comment": "After three note titles",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " and %lld more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " и ещё %lld"
           }
         }
       }

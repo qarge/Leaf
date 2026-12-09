@@ -41,6 +41,18 @@ import Testing
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
+    /// One rule reads a key everywhere, YAML's (review of Task 1): a quoted key is its name, a `#` line is a comment,
+    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
+    /// the subscript and the blank check now do too.
+    @Test func aKeyIsReadByOneRule() {
+        let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
+        #expect(text["color"] == "teal")
+        #expect(text["pinned"] == nil && text["#pinned"] == nil)
+        #expect(NoteText.keyName(of: "#pinned: true") == nil, "a comment")
+        #expect(NoteText(parsing: "---\npinned:true\n---\nbody")["pinned"] == nil)
+        #expect(NoteText(parsing: "---\r\npinned: true\r\n---\r\nbody")["pinned"] == "true")
+    }
+
     @Test func aNoteStartingWithARuleKeepsItAndGetsItsOwnFrontmatterAbove() {
         var text = NoteText(parsing: "---\nIntro para\n---\nRest")
         text["id"] = "x"
@@ -129,5 +141,22 @@ import Testing
         text.body = "typed"
         #expect(text.text == "---\nid: 1\n---\ntyped")
         #expect(NoteText(parsing: text.text).body == "typed")
+    }
+
+    /// A version 3 note with no plain links carries `plain-links:` with nothing after it (final review, item 1): it is
+    /// frontmatter, it reads as empty, it round-trips, and it is written with no space after the colon.
+    @Test func anEmptyValueIsFrontmatterAndRoundTrips() {
+        let file = "---\nid: 1\nplain-links:\n---\nbody"
+        let text = NoteText(parsing: file)
+        #expect(text.frontmatter == "---\nid: 1\nplain-links:\n---\n")
+        #expect(text["plain-links"] == "")
+        #expect(text.text == file)
+
+        var set = NoteText(parsing: "---\nid: 1\n---\nbody")
+        set["plain-links"] = ""
+        #expect(set.text == file)
+        var fresh = NoteText(body: "body")
+        fresh["plain-links"] = ""
+        #expect(fresh.text == "---\nplain-links:\n---\nbody")
     }
 }

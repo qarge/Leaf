@@ -466,7 +466,9 @@
     Merged into `main` by the owner through pull request #2 on 2026-12-09.
   - [ ] Found by the fourth review (older than the branch): notes left in an archive folder chosen before are read by
     no picture check. Fixed on `fix/past-archives-2026-12-09` (Settings remembers earlier archive folders, the store
-    reads them by the rules of the one in use), waiting for its review and the owner's merge.
+    reads them by the rules of the one in use; a folder that holds nothing is not remembered; a notes folder or
+    archive reached through a link is read where it leads). Four fresh reviews, their points fixed with tests that
+    failed first; waiting for the owner's merge.
 
 ## Audit of 2026-10-01
 

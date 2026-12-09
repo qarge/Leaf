@@ -676,6 +676,37 @@ import os
         #expect(!exists(a))
     }
 
+    /// A save that ends after the walk passed its note, and lets go of its editor before the open texts are read again,
+    /// went through the journal meanwhile: the picture waits for a later try (review of the race fix, item 1).
+    @Test func aSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
+        let a = try picture("a")
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let entry = folder.recovery.appending(path: "Other.md")
+        let other = folder.notes.appending(path: "Other.md")
+        try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)  // any save's
+        let removal = await store.removeOriginals(
+            [a],
+            keepingThoseNamedIn: {
+                guard
+                    reads.withLock({ count in
+                        count += 1
+                        return count
+                    }) == 2
+                else { return [] }
+                // A sticky note closed with ⌘W: its save went journal, file, journal, and its editor is gone.
+                let text = Data("![](attachments/a.png)".utf8)
+                _ = FileManager.default.createFile(atPath: entry.path, contents: text)
+                _ = FileManager.default.createFile(atPath: other.path, contents: text)
+                try? FileManager.default.removeItem(at: entry)
+                return []
+            })
+
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
     /// Files no note is read from, Finder's and the pictures', may change during the walk: they hold nothing back.
     @Test func filesTheWalkDoesNotReadMayChangeMeanwhile() async throws {
         let a = try picture("a")

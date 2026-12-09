@@ -213,14 +213,14 @@ extension SheetController {
             }
         } catch {
             reportSaveError(error)
-            return false
+            originals = nil
         }
-        guard let originals else { return false }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts and again before anything is removed (review of Task 8, final review).
+        // it starts and again before anything is removed (review of Task 8, final review). Those held back earlier get
+        // their next try also when nothing was written (review of the race fix, item 2).
         Task {
-            if !originals.isEmpty {
+            if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
                 if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
                     Log.storage.error("Could not list \(removal.unrecorded.count) plain originals to remove")
@@ -228,7 +228,7 @@ extension SheetController {
             }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
         }
-        return true
+        return originals != nil
     }
 
     /// `Note.plainLinksAreCurrent` off the main thread: it reads the whole note for links.
@@ -522,10 +522,8 @@ extension SheetController {
         if await rewrite(start, from: old, to: password, hint: hint, in: store) {
             closeEncryptCard()
             // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go, not
-            // awaited, as in `finishSealing`.
-            if old.version == 1, !(await finishSealing()) {
-                Task { await store.retryHeldBack(keepingThoseNamedIn: { openTexts }) }
-            }
+            // awaited, in `finishSealing`.
+            if old.version == 1 { await finishSealing() }
         }
         isChangingPassword = false
         lockModel.isWorking = false

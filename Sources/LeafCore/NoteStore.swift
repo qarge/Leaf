@@ -821,6 +821,9 @@ public actor NoteStore {
             }
         }
         guard !unnamed.isEmpty else { return removal }
+        // Every save adds and removes a journal entry: one that ends after the walk passed its note changes the folder,
+        // also when its editor lets go before the open texts are read again (review of the race fix, item 1).
+        let journal = Attachments.stamp(of: recoveryFolder)
         let (found, olderNotes) = await lookForLinks(to: unnamed)
         guard let named = found else {
             removal.heldBack = unnamed
@@ -829,6 +832,10 @@ public actor NoteStore {
         }
         // Read again: a link pasted into an open note during the walk keeps its picture (final review).
         let textsNow = await openTexts()
+        guard journal != nil, Attachments.stamp(of: recoveryFolder) == journal else {
+            removal.heldBack = unnamed
+            return removal
+        }
         for original in unnamed {
             guard !named.contains(original),
                 !textsNow.contains(where: { Attachments.names(original.lastPathComponent, in: $0) })

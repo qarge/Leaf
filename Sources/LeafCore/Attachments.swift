@@ -228,8 +228,24 @@ extension Attachments {
         let changed: Date?
     }
 
-    /// The stamp of every file `stillNamed` reads under `places`, by path; nil when a folder cannot be read or iCloud
-    /// has a file to bring down. Two equal answers mean no such file was written, replaced, added or moved in between.
+    /// The stamp of the file or folder at `url`, an empty one when there is nothing there; nil when it cannot be looked
+    /// at. A folder's time moves on whenever a file is added to, removed from or renamed in it.
+    static func stamp(of url: URL) -> FileStamp? {
+        let keys: Set<URLResourceKey> = [.fileIdentifierKey, .attributeModificationDateKey]
+        do {
+            // A fresh URL: one already asked keeps the values it was given.
+            let values = try URL(filePath: url.path).resourceValues(forKeys: keys)
+            return FileStamp(number: values.fileIdentifier, changed: values.attributeModificationDate)
+        } catch CocoaError.fileReadNoSuchFile {
+            return FileStamp(number: nil, changed: nil)
+        } catch {
+            return nil
+        }
+    }
+
+    /// The stamp of every file `stillNamed` may read under `places`, by path, a large one it passes by too; nil when a
+    /// folder cannot be read or iCloud has a file to bring down. Two equal answers mean no such file was written,
+    /// replaced, added or moved in between.
     static func stamps(under places: [URL], skipping: URL) -> [String: FileStamp]? {
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .isRegularFileKey, .fileIdentifierKey, .attributeModificationDateKey,

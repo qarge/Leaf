@@ -89,8 +89,11 @@ or program on the Mac. The owner decided (2026-12-06):
   a file that reads but is no entry names nothing. A file the walk reads may be written, replaced, added or moved in
   while it runs, and then name an original the walk passed by: the files are stamped before and after the walk (their
   number and the time their attributes changed, which a sync cannot set back as it can a modification date), and when
-  the stamps differ every original stays listed for a later try (2026-12-09). The retries run after each sealing at an
-  unlock, switch or hide and when the notes folder opens, so a removal waits at most for the next quiet one.
+  the stamps differ every original stays listed for a later try (2026-12-09). A save that writes its note after the
+  walk passed it, and lets go of its editor before the open texts are read again, is caught by the recovery folder:
+  every save adds and removes an entry there, so its stamp, taken before the walk and after that read, differs too.
+  The retries run after each sealing at an unlock, switch or hide, also one that writes nothing, and when the notes
+  folder opens, so a removal waits at most for the next quiet one.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one
   if taken; the stored name is sanitized, since a crafted file's name is untrusted), rewrites the links, writes Leaf's
   keys and the inner lines as one plain block, and saves plain. A sealed copy no other note links is then deleted by

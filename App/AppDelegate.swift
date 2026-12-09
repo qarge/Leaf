@@ -282,9 +282,12 @@ enum Preferences {
     }
 
     /// Adds the archive folder in use to `pastArchiveFolders` before another is chosen. `Archive` inside the notes
-    /// folder needs no place there: the notes folder is read whole.
+    /// folder needs no place there: the notes folder is read whole. Nor does one that holds nothing the picture check
+    /// reads, such as a folder chosen by mistake: read at every check, it would only slow it, or stop it for good
+    /// (review of the past-archives fix).
     static func rememberArchiveFolder() {
-        guard let path = archiveFolder?.path else { return }
+        guard let folder = archiveFolder, !Attachments.namesNothing(in: folder) else { return }
+        let path = folder.path
         let paths = store.stringArray(forKey: pastArchiveFolderPaths) ?? []
         if !paths.contains(path) { store.set(paths + [path], forKey: pastArchiveFolderPaths) }
     }

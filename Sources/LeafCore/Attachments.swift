@@ -158,6 +158,32 @@ extension Attachments {
         }
     }
 
+    /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,
+    /// and it holds no file but hidden ones and no file iCloud has not brought down. Such a folder, once the archive,
+    /// is not remembered among the archives used before (review of the past-archives fix).
+    public static func namesNothing(in folder: URL) -> Bool {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+            return false
+        }
+        var isUnreadable = false
+        guard
+            let walk = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [],
+                errorHandler: { _, _ in
+                    isUnreadable = true
+                    return false
+                })
+        else { return false }
+        for case let file as URL in walk {
+            let values: URLResourceValues
+            do { values = try file.resourceValues(forKeys: [.isDirectoryKey]) } catch { return false }  // may be a note
+            let name = file.lastPathComponent
+            if values.isDirectory != true && (name.hasSuffix(".icloud") || !name.hasPrefix(".")) { return false }
+        }
+        return !isUnreadable
+    }
+
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
     /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final

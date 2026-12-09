@@ -133,6 +133,33 @@ import Testing
         #expect(exists(photo))
     }
 
+    /// An archive left holding nothing the check reads is not remembered; anything else it holds, or anything Leaf
+    /// cannot look at, may name a picture (review of the past-archives fix).
+    @Test(arguments: [
+        "empty", "only Finder's file", "a note deep down", "a text file", "a note iCloud has not brought down",
+        "a folder Leaf cannot list", "missing", "a file",
+    ])
+    func whatNamesNothing(kind: String) throws {
+        let archive = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        let manager = FileManager.default
+        if kind != "missing" && kind != "a file" {
+            try manager.createDirectory(at: archive.appending(path: "Deep/Down"), withIntermediateDirectories: true)
+        }
+        switch kind {
+        case "only Finder's file": try Data().write(to: archive.appending(path: ".DS_Store"))
+        case "a note deep down": try Data("# Kept".utf8).write(to: archive.appending(path: "Deep/Down/Kept.md"))
+        case "a text file": try Data("![](attachments/a.png)".utf8).write(to: archive.appending(path: "Kept.txt"))
+        case "a note iCloud has not brought down": try Data().write(to: archive.appending(path: "Deep/.Kept.md.icloud"))
+        case "a folder Leaf cannot list":
+            try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: archive.appending(path: "Deep").path)
+        case "a file": try Data().write(to: folder.url.appending(path: "Archive before"))
+        default: break
+        }
+        defer { restorePermissions(of: archive.appending(path: "Deep").path) }
+
+        #expect(Attachments.namesNothing(in: archive) == ["empty", "only Finder's file"].contains(kind))
+    }
+
     @Test func aPictureLinkedFromAnArchiveUsedBeforeStays() async throws {
         let before = folder.url.appending(path: "Archive before")
         let store = NoteStore(

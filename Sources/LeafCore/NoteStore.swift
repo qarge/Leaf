@@ -655,7 +655,7 @@ public actor NoteStore {
     }
 
     /// The pictures in `attachments` that deleted notes linked to go to the macOS Trash once no file in the notes
-    /// folder (notebooks, archive and trash included), the archive or the recovery journal names them (ADR-0015). A
+    /// folder (notebooks, archive and trash included), the archives or the recovery journal names them (ADR-0015). A
     /// picture another note still links to stays, and so does every picture when that cannot be known for sure.
     private func discardPictures(linkedFrom texts: [String]) {
         let pictures = Attachments.files(linkedFrom: texts, notesFolder: folder)
@@ -909,7 +909,7 @@ public actor NoteStore {
         return removal
     }
 
-    /// `Attachments.stillNamed` over the notes folder, the archive and the recovery journal, and the older encrypted
+    /// `Attachments.stillNamed` over the notes folder, the archives and the recovery journal, and the older encrypted
     /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it
     /// (review of Task 8).
     @concurrent
@@ -963,10 +963,10 @@ public actor NoteStore {
     }
 
     /// The sealed notes an older build wrote, in the notes folder, its notebooks, the trash and its stacks, and the
-    /// archive: of version 1 or 2, or of version 3 without a `plain-links` list this build trusts. One unlock each lets
-    /// Leaf finish.
+    /// archives, the one in use and those used before: of version 1 or 2, or of version 3 without a `plain-links` list
+    /// this build trusts. One unlock each lets Leaf finish (one in an archive used before is named all the same).
     private nonisolated func olderEncryptedNotes() -> [URL] {
-        let places = [folder, trashFolder, archiveFolder] + notebooks() + trashStacks().map(\.url)
+        let places = [folder, trashFolder, archiveFolder] + pastArchives + notebooks() + trashStacks().map(\.url)
         return places.flatMap { Self.noteFiles(in: $0) }.filter { note in
             guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
             let text = NoteText(parsing: String(decoding: data, as: UTF8.self))

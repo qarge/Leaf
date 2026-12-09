@@ -1170,6 +1170,24 @@ import os
         #expect(exists(a))
     }
 
+    /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
+    /// Encrypt names it (review of the past-archives fix).
+    @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {
+        let a = try picture("a")
+        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        _ = try olderNote(at: "../Archive before/Old.md")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before], heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal.heldBack == [a])
+        #expect(
+            removal.olderNotes.map { $0.resolvingSymlinksInPath() }
+                == [before.appending(path: "Old.md").resolvingSymlinksInPath()])
+    }
+
     /// An archive used before follows the rules of the one in use: gone from a folder that is there, it holds nothing;
     /// on a disk not mounted, it may hold notes.
     @Test(arguments: ["gone", "on a disk not mounted"])

@@ -92,7 +92,7 @@ or program on the Mac. The owner decided (2026-12-06):
   the stamps differ every original stays listed for a later try (2026-12-09). A save that writes its note after the
   walk passed it, and lets go of its editor before the open texts are read again, is caught by its journal entry:
   every store of the run counts the entries it writes, moves aside or removes after a save, by recovery folder (the
-  folder opened again makes a new store while the old one's sweep may still run), and a count that changed between
+  folder opened again makes a new store while the old one may still save), and a count that changed between
   the walk's start and that read holds every original back too. A count, not the folder's time, which moves in whole
   seconds on HFS+. Only the newest store of a recovery folder removes originals: an older one walks the archive it
   was opened with, and a note the newer one archived into another goes unread, so it holds them back for the newer

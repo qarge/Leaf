@@ -189,7 +189,7 @@ public actor NoteStore {
     /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
     private var journaledHere: Set<UUID> = []
     /// Journal entries written, moved aside or removed after a save, by recovery folder, counted by every store of this
-    /// run: the folder opened again makes a new store, and the old one's sweep may still run. A sweep that sees the
+    /// run: the folder opened again makes a new store, and the old one may still save. A sweep that sees the
     /// count change while it looks for links holds every picture back. A count, not the journal folder's time, which
     /// moves in whole seconds on some disks (reviews of the race fix).
     private static let journalChanges = OSAllocatedUnfairLock(initialState: [String: Int]())

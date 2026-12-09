@@ -779,6 +779,35 @@ import os
         #expect(exists(a))
     }
 
+    /// The same, with the newer store opened while the older one walks: the check comes after the walk (review of the
+    /// race fix, round 4).
+    @Test func aStoreOpenedDuringTheWalkHoldsThePicturesBack() async throws {
+        let a = try picture("a")
+        let (notes, recovery, list) = (folder.notes, folder.recovery, list)
+        let elsewhere = folder.url.appending(path: "Elsewhere", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(
+            to: elsewhere.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let newer = OSAllocatedUnfairLock<NoteStore?>(initialState: nil)
+        let older = NoteStore(
+            folder: notes, recoveryFolder: recovery, heldBackList: list, readFile: { try Data(contentsOf: $0) },
+            discardPicture: { try FileManager.default.removeItem(at: $0) },
+            lookingForLinks: {
+                newer.withLock { store in
+                    store =
+                        store
+                        ?? NoteStore(
+                            folder: notes, recoveryFolder: recovery, archiveFolder: elsewhere, heldBackList: list)
+                }
+            })
+
+        #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+        let store = try #require(newer.withLock { $0 })
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
     /// Files no note is read from, Finder's and the pictures', may change during the walk: they hold nothing back.
     @Test func filesTheWalkDoesNotReadMayChangeMeanwhile() async throws {
         let a = try picture("a")

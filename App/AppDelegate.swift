@@ -302,6 +302,16 @@ enum Preferences {
         #endif
     }
 
+    /// A testing run's pause inside every encryption turn, once editing is off, in seconds (`-testingTurnDelay`), so a
+    /// UI test can type meanwhile (open item of 2026-12-08). Zero in any other run.
+    static var testingTurnDelay: TimeInterval {
+        #if DEBUG
+            isTestingRun ? UserDefaults.standard.double(forKey: "testingTurnDelay") : 0
+        #else
+            0
+        #endif
+    }
+
     /// A testing run's pause before a note is unlocked or its new password is made, in seconds
     /// (`-testingPasswordDelay`), so a UI test can hide the sheet meanwhile. Zero in any other run.
     static var testingPasswordDelay: TimeInterval {

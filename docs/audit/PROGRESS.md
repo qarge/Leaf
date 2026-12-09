@@ -439,7 +439,8 @@
     - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
-- [ ] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`):
+- [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
+  into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older
   version 3 notes trusted as linking nothing) and two Important (typing during a queued encryption step, originals
   removed before they were listed), fixed with the re-graded minors in 35fcc38..4b5f326; the re-review found them
@@ -450,11 +451,18 @@
   - [x] Residual (rare): entries a failed sealed save added stay listed, so a picture whose link the person then
     deletes can be removed for good by a retry (ADR-0015 never sweeps pictures orphaned by editing). Fixed 2026-12-08
     (ac4d6fa): the save lists them only once its text is on disk.
-  - [ ] Unchecked by hand: the editor turned off inside every encryption turn has no automated test.
+  - [x] Unchecked by hand: the editor turned off inside every encryption turn has no automated test. Done 2026-12-09
+    (6399455): `-testingTurnDelay` holds a turn open with editing off; two UI tests type during it and fail without
+    the lines that turn editing off.
   - Follow-up of 2026-12-08/09 (the owner's request to fix the remaining bugs and issues, then push and open a pull
     request): ac4d6fa..ac04274, in four groups with fresh reviews of A and of B to D, every finding fixed or ruled on
     (HISTORY.md). Checks: `swift test` 87/359/155, lint, headers, translations, design 1131, a build with no warnings,
     the UI suite with 0 failures (101 test runs over two sessions). Installed.
+  - [x] Open item of 2026-12-08: a note that gains a link to a plain picture while the sweep reads the notes. Done
+    2026-12-09 on `fix/encryption-2026-12-09` (389b2f7, fd5c141 and the commits after them): file stamps around the
+    walk, a count of journal writes up to the second read of the open texts, and a retry at every unlock, switch or
+    hide; only the newest store of a recovery folder removes them. Four fresh Opus reviews; their Important points
+    fixed with tests that failed first (HFS+ one-second times only by the reviewer's probe), minors in the ledger.
 
 ## Audit of 2026-10-01
 

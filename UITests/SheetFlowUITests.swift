@@ -2103,6 +2103,79 @@ final class SheetFlowUITests: XCTestCase {
         NSPredicate(format: "value CONTAINS %@", "written back as plain files")
     }
 
+    /// Remove Encryption reads and replaces the note's text with editing off: a key pressed meanwhile goes nowhere,
+    /// rather than into a text about to be replaced (CLAUDE.md, every encryption turn; open item of 2026-12-08).
+    @MainActor
+    func testTypingWhileEncryptionIsRemovedChangesNothing() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf(arguments: ["-testingTurnDelay", "6"])
+        let editor = encryptPhoto(in: app)
+        removeEncryption(in: app)
+        assertTypingIsRefused(in: editor)
+        XCTAssertTrue(waitUntil { self.notesText().contains("![](attachments/teal.png)") }, "the note is written plain")
+        XCTAssertEqual(editor.value as? String, "Photo\n![](attachments/teal.png)")
+        XCTAssertFalse(notesText().contains("zzz"), "nothing typed during the turn was written")
+        app.terminate()
+    }
+
+    /// A new note seals the encrypted note it leaves in a turn with editing off: keys pressed meanwhile go into neither
+    /// note (open item of 2026-12-08).
+    @MainActor
+    func testTypingWhileAnEncryptedNoteIsLeftChangesNothing() throws {
+        _ = try writePhotoNote()
+        let app = launchLeaf(arguments: ["-testingTurnDelay", "6"])
+        let editor = encryptPhoto(in: app)
+        app.typeKey("n", modifierFlags: .command)
+        assertTypingIsRefused(in: editor)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.isEmpty == true }, "the new note opens")
+        XCTAssertFalse(notesText().contains("zzz"))
+        app.terminate()
+    }
+
+    /// Types into `editor` once an encryption turn held open by `-testingTurnDelay` says it has begun: its text stays
+    /// as it was.
+    @MainActor
+    private func assertTypingIsRefused(in editor: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(waitUntil { editor.label == "Encryption turn" }, "the turn has begun", line: line)
+        let before = editor.value as? String
+        editor.typeText("zzz")
+        XCTAssertEqual(editor.value as? String, before, "keys pressed during the turn changed nothing", line: line)
+        XCTAssertEqual(editor.label, "Encryption turn", "typed while the turn still ran", line: line)
+    }
+
+    /// An original held back by an earlier, busy check goes at the next hide, also when the note has nothing new to
+    /// seal (review of the race fix, item 2).
+    @MainActor
+    func testAHeldBackOriginalGoesAtTheNextHide() throws {
+        struct Entry: Encodable {  // `HeldBackEntry`, as the list holds it
+            let path: String
+            let inode: UInt64
+            let created: Double
+        }
+        _ = try writePhotoNote()
+        let list = folder.appending(path: "Held-back pictures.json")
+        let app = launchLeaf()
+        let editor = encryptPhoto(in: app)
+        XCTAssertTrue(
+            waitUntil {
+                self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic")
+                    && (try? String(contentsOf: list, encoding: .utf8))?.contains("teal") != true  // no list: none
+            }, "Encrypt removed the original and settled the list")
+        let stray = folder.appending(path: "notes/attachments/stray.png")
+        try Data("png".utf8).write(to: stray)
+        var status = stat()
+        XCTAssertEqual(lstat(stray.path, &status), 0)
+        let born = status.st_birthtimespec
+        let entry = Entry(
+            path: stray.standardizedFileURL.path, inode: status.st_ino,
+            created: Double(born.tv_sec) + Double(born.tv_nsec) / 1_000_000_000)
+        try JSONEncoder().encode([entry]).write(to: list)
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(
+            waitUntil { self.attachmentNames().count == 1 }, "removed at the hide: \(attachmentNames())")
+        app.terminate()
+    }
+
     /// More → Remove Encryption, once the note's picture is sealed.
     @MainActor
     private func removeEncryption(in app: XCUIApplication) {

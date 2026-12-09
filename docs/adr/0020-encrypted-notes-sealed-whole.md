@@ -86,7 +86,19 @@ or program on the Mac. The owner decided (2026-12-06):
   awaits it without using its result. Editing comes back before the sweep in every path. The walk also reads the
   recovery folder's entries (`<id>.json` and parked `-unrecovered-` ones), whose text the next launch writes back, by
   the same rule as a file; an entry that cannot be read, or a folder that cannot be listed, keeps every original, and
-  a file that reads but is no entry names nothing.
+  a file that reads but is no entry names nothing. A file the walk reads may be written, replaced, added or moved in
+  while it runs, and then name an original the walk passed by: the files are stamped before and after the walk (their
+  number and the time their attributes changed, which a sync cannot set back as it can a modification date), and when
+  the stamps differ every original stays listed for a later try (2026-12-09). A save that writes its note after the
+  walk passed it, and lets go of its editor before the open texts are read again, is caught by its journal entry:
+  every store of the run counts the entries it writes, moves aside or removes after a save, by recovery folder (the
+  folder opened again makes a new store while the old one may still save), and a count that changed between
+  the walk's start and that read holds every original back too. A count, not the folder's time, which moves in whole
+  seconds on HFS+. Only the newest store of a recovery folder removes originals: an older one walks the archive it
+  was opened with, and a note the newer one archived into another goes unread, so it holds them back for the newer
+  one's retries.
+  The retries run after each sealing at an unlock, switch or hide, also one that writes nothing, and when the notes
+  folder opens, so a removal waits at most for the next quiet one.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one
   if taken; the stored name is sanitized, since a crafted file's name is untrusted), rewrites the links, writes Leaf's
   keys and the inner lines as one plain block, and saves plain. A sealed copy no other note links is then deleted by

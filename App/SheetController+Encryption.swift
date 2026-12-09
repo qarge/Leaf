@@ -134,10 +134,9 @@ extension SheetController {
     /// note takes the sheet, and after a version 1 note's password change. `newLock`, a version 1 note's upgrade, is
     /// written in place of its key. Typing waits while the note is written, as in `encrypt`, and nothing waits for the
     /// originals. Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported
-    /// as a save is. Answers whether the note was written (whole-note encryption design, 2026-12-06).
-    @discardableResult
-    func finishSealing(upgradingTo newLock: NoteLock? = nil) async -> Bool {
-        guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
+    /// as a save is (whole-note encryption design, 2026-12-06).
+    func finishSealing(upgradingTo newLock: NoteLock? = nil) async {
+        guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return }
         let originals: [URL]?
         do {
             originals = try await editingTurn(in: store, otherwise: nil) { () -> [URL]? in
@@ -213,14 +212,14 @@ extension SheetController {
             }
         } catch {
             reportSaveError(error)
-            return false
+            originals = nil
         }
-        guard let originals else { return false }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts and again before anything is removed (review of Task 8, final review).
+        // it starts and again before anything is removed (review of Task 8, final review). Those held back earlier get
+        // their next try also when nothing was written (review of the race fix, item 2).
         Task {
-            if !originals.isEmpty {
+            if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
                 if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
                     Log.storage.error("Could not list \(removal.unrecorded.count) plain originals to remove")
@@ -228,7 +227,6 @@ extension SheetController {
             }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
         }
-        return true
     }
 
     /// `Note.plainLinksAreCurrent` off the main thread: it reads the whole note for links.
@@ -245,7 +243,7 @@ extension SheetController {
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
     /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
     private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
-        await pauseForTesting()
+        await pauseForTesting(Preferences.testingPasswordDelay)
         if let typed {
             do {
                 return .success(try await Self.key(opening: locked.body, password: typed))
@@ -425,6 +423,7 @@ extension SheetController {
         guard await settleEdits(), self.store === store else { return otherwise }
         return try await autosaver.inTurn {
             editor.textView.isEditable = false
+            await pauseInTurnForTesting()
             return try await work()
         }
     }
@@ -464,7 +463,7 @@ extension SheetController {
                         """))
         }
         if !removal.heldBack.isEmpty {
-            if removal.olderNotes.isEmpty {  // a note too large, one iCloud has not brought down, or a file unread
+            if removal.olderNotes.isEmpty {  // too large, not brought down by iCloud, unread or changed meanwhile
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             } else {
@@ -522,10 +521,8 @@ extension SheetController {
         if await rewrite(start, from: old, to: password, hint: hint, in: store) {
             closeEncryptCard()
             // A version 1 note is version 3 now: its pictures are sealed, and the originals held back for it go, not
-            // awaited, as in `finishSealing`.
-            if old.version == 1, !(await finishSealing()) {
-                Task { await store.retryHeldBack(keepingThoseNamedIn: { openTexts }) }
-            }
+            // awaited, in `finishSealing`.
+            if old.version == 1 { await finishSealing() }
         }
         isChangingPassword = false
         lockModel.isWorking = false
@@ -537,7 +534,7 @@ extension SheetController {
         async -> Bool
     {
         let key: NoteLock
-        await pauseForTesting()
+        await pauseForTesting(Preferences.testingPasswordDelay)
         do {
             key = try await Self.changedKey(of: old, to: password)
         } catch {
@@ -560,10 +557,20 @@ extension SheetController {
         }
     }
 
-    /// A testing run's `testingPasswordDelay`; nothing in any other run.
-    private func pauseForTesting() async {
-        guard Preferences.testingPasswordDelay > 0 else { return }
-        try? await Task.sleep(for: .seconds(Preferences.testingPasswordDelay))  // cancelled, it only ends sooner
+    /// A testing run's pause of `seconds` (`testingPasswordDelay`, `testingTurnDelay`); nothing in any other run.
+    private func pauseForTesting(_ seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await Task.sleep(for: .seconds(seconds))  // cancelled, it only ends sooner
+    }
+
+    /// A testing run's `testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
+    /// other run.
+    private func pauseInTurnForTesting() async {
+        guard Preferences.testingTurnDelay > 0 else { return }
+        let label = editor.textView.accessibilityLabel()
+        editor.textView.setAccessibilityLabel("Encryption turn")  // testing runs only: never shown, not translated
+        await pauseForTesting(Preferences.testingTurnDelay)
+        editor.textView.setAccessibilityLabel(label)
     }
 
     @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws

@@ -162,32 +162,35 @@ extension Attachments {
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
     /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final
     /// review, item 4). `nil` when that cannot be known for sure — a file, an entry or a folder could not be read, or
-    /// iCloud has not downloaded a file yet — and then every picture stays.
+    /// iCloud has not downloaded a file yet — and then every picture stays. So does every picture when a file it reads
+    /// was written, replaced, added or moved in while it read them: that file may now name one the walk passed by
+    /// (open item of 2026-12-08). `walking` runs as the walk starts; tests replace it.
     static func stillNamed(
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
-        trustingVersion3: Bool = false
+        trustingVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
+        let before = stamps(under: places, skipping: skipping)
+        walking()
         var unnamed = Set(pictures)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .isHiddenKey]
         for place in places {
             // The walk stops at an error and its loop simply ends, so the error is noted here.
-            var unreadable = false
+            var isUnreadable = false
             guard
                 let walk = FileManager.default.enumerator(
                     at: place, includingPropertiesForKeys: keys, options: [],
                     errorHandler: { _, _ in
-                        unreadable = true
+                        isUnreadable = true
                         return false
                     })
             else { return nil }
             for case let file as URL in walk {
                 guard !unnamed.isEmpty else { break }
                 let name = file.lastPathComponent
+                // One that cannot be looked at leaves the answer unknown: every picture stays.
                 guard let values = try? file.resourceValues(forKeys: Set(keys)) else { return nil }
                 if values.isDirectory == true {
-                    if (name.hasPrefix(".") && name != ".trash") || Backups.isInside(file, skipping) {
-                        walk.skipDescendants()
-                    }
+                    if isPassedBy(file, skipping: skipping) { walk.skipDescendants() }
                     continue
                 }
                 if name.hasSuffix(".icloud") { return nil }  // a note iCloud has not brought down: unknown
@@ -202,7 +205,7 @@ extension Attachments {
                 guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
-            if unreadable { return nil }
+            if isUnreadable { return nil }
         }
         if let journal {
             guard let texts = entryTexts(in: journal) else { return nil }
@@ -211,7 +214,59 @@ extension Attachments {
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }
+        guard unnamed.isEmpty || (before != nil && stamps(under: places, skipping: skipping) == before) else {
+            return nil
+        }
         return Set(pictures).subtracting(unnamed)
+    }
+
+    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
+    /// changed, which any write, move or change of its dates moves on and no program can set back (open item of
+    /// 2026-12-08).
+    struct FileStamp: Equatable {
+        let number: UInt64?
+        let changed: Date?
+    }
+
+    /// The stamp of every file `stillNamed` may read under `places`, by path, a large one it passes by too; nil when a
+    /// folder cannot be read or iCloud has a file to bring down. Two equal answers mean no such file was written,
+    /// replaced, added or moved in between.
+    static func stamps(under places: [URL], skipping: URL) -> [String: FileStamp]? {
+        let keys: [URLResourceKey] = [
+            .isDirectoryKey, .isRegularFileKey, .fileIdentifierKey, .attributeModificationDateKey,
+        ]
+        var stamps: [String: FileStamp] = [:]
+        for place in places {
+            var isUnreadable = false
+            guard
+                let walk = FileManager.default.enumerator(
+                    at: place, includingPropertiesForKeys: keys, options: [],
+                    errorHandler: { _, _ in
+                        isUnreadable = true
+                        return false
+                    })
+            else { return nil }
+            for case let file as URL in walk {
+                let name = file.lastPathComponent
+                // One that cannot be looked at leaves the answer unknown: every picture stays.
+                guard let values = try? file.resourceValues(forKeys: Set(keys)) else { return nil }
+                if values.isDirectory == true {
+                    if isPassedBy(file, skipping: skipping) { walk.skipDescendants() }
+                    continue
+                }
+                if name.hasSuffix(".icloud") { return nil }
+                guard values.isRegularFile == true, !name.hasPrefix(".") else { continue }
+                stamps[file.path] = FileStamp(number: values.fileIdentifier, changed: values.attributeModificationDate)
+            }
+            if isUnreadable { return nil }
+        }
+        return stamps
+    }
+
+    /// Whether the walk for links leaves out a folder: a hidden one other than the trash, or `skipping`.
+    private static func isPassedBy(_ folder: URL, skipping: URL) -> Bool {
+        let name = folder.lastPathComponent
+        return (name.hasPrefix(".") && name != ".trash") || Backups.isInside(folder, skipping)
     }
 
     /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no

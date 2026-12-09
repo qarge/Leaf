@@ -644,7 +644,55 @@ import os
 
         #expect(!released.withLock { $0 }, "the save did not wait for the walk")
         release.signal()
-        #expect(await sweep.value.removed == [a])
+        #expect(await sweep.value == PictureRemoval(heldBack: [a]), "a note saved during the walk: a later try")
+    }
+
+    /// A note written or moved in while the folders are read may link a picture after the walk passed it: the picture
+    /// stays on the list, and a later try with nothing changing removes it (open item of 2026-12-08).
+    @Test func aNoteWrittenDuringTheWalkHoldsThePictureBackUntilAQuietTry() async throws {
+        let a = try picture("a")
+        let other = folder.notes.appending(path: "Other.md")
+        let first = OSAllocatedUnfairLock(initialState: true)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            lookingForLinks: {
+                guard
+                    first.withLock({ isFirst in
+                        defer { isFirst = false }
+                        return isFirst
+                    })
+                else { return }
+                _ = FileManager.default.createFile(atPath: other.path, contents: Data("saved during the walk".utf8))
+            })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(exists(other))
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+        #expect(try listed()?.map(\.path) == [a.standardizedFileURL.path])
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(!exists(a))
+    }
+
+    /// Files no note is read from, Finder's and the pictures', may change during the walk: they hold nothing back.
+    @Test func filesTheWalkDoesNotReadMayChangeMeanwhile() async throws {
+        let a = try picture("a")
+        let finder = folder.notes.appending(path: ".DS_Store")
+        let pasted = Attachments.folder(in: folder.notes).appending(path: "b.png")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            lookingForLinks: {
+                _ = FileManager.default.createFile(atPath: finder.path, contents: Data("view".utf8))
+                _ = FileManager.default.createFile(atPath: pasted.path, contents: Data("png".utf8))
+            })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(exists(finder) && exists(pasted))
+        #expect(removal == PictureRemoval(removed: [a]))
     }
 
     // MARK: A version 3 note lists the plain files it still links (review of Task 8)

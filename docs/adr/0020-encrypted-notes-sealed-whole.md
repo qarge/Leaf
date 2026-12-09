@@ -86,7 +86,11 @@ or program on the Mac. The owner decided (2026-12-06):
   awaits it without using its result. Editing comes back before the sweep in every path. The walk also reads the
   recovery folder's entries (`<id>.json` and parked `-unrecovered-` ones), whose text the next launch writes back, by
   the same rule as a file; an entry that cannot be read, or a folder that cannot be listed, keeps every original, and
-  a file that reads but is no entry names nothing.
+  a file that reads but is no entry names nothing. A file the walk reads may be written, replaced, added or moved in
+  while it runs, and then name an original the walk passed by: the files are stamped before and after the walk (their
+  number and the time their attributes changed, which a sync cannot set back as it can a modification date), and when
+  the stamps differ every original stays listed for a later try (2026-12-09). The retries run after each sealing at an
+  unlock, switch or hide and when the notes folder opens, so a removal waits at most for the next quiet one.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one
   if taken; the stored name is sanitized, since a crafted file's name is untrusted), rewrites the links, writes Leaf's
   keys and the inner lines as one plain block, and saves plain. A sealed copy no other note links is then deleted by

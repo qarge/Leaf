@@ -864,11 +864,10 @@ public actor NoteStore {
     /// (review of Task 8).
     @concurrent
     private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
-        lookingForLinks()
         guard
             let named = Attachments.stillNamed(
                 pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
-                trustingVersion3: true)
+                trustingVersion3: true, walking: lookingForLinks)
         else { return (nil, olderEncryptedNotes()) }
         return (named, [])
     }

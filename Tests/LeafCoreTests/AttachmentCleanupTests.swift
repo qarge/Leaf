@@ -134,6 +134,22 @@ import Testing
     }
 
     /// A note iCloud has not downloaded yet could link to the picture: nothing is removed until that is known.
+    /// A sync may write a note in place and give it back its old date: the time its attributes changed still moves,
+    /// and no program can set that back (open item of 2026-12-08).
+    @Test func aNoteWrittenInPlaceWithItsOldDateIsSeenAsChanged() throws {
+        let note = try write("first", to: "Note.md")
+        let skipping = Attachments.folder(in: folder.notes)
+        let date = try #require(try note.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        let before = try #require(Attachments.stamps(under: [folder.notes], skipping: skipping))
+
+        let handle = try FileHandle(forWritingTo: note)
+        try handle.write(contentsOf: Data("![](attachments/a.png)".utf8))
+        try handle.close()
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: note.path)
+
+        #expect(Attachments.stamps(under: [folder.notes], skipping: skipping) != before)
+    }
+
     @Test func everyPictureStaysWhileANoteCannotBeRead() async throws {
         let photo = try picture("Photo")
         let gone = try write("![](attachments/Photo.png)", to: ".trash/Gone.md")

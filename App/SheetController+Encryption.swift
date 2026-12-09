@@ -464,7 +464,7 @@ extension SheetController {
                         """))
         }
         if !removal.heldBack.isEmpty {
-            if removal.olderNotes.isEmpty {  // a note too large, one iCloud has not brought down, or a file unread
+            if removal.olderNotes.isEmpty {  // too large, not brought down by iCloud, unread or changed meanwhile
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             } else {

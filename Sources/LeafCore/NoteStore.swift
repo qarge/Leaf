@@ -188,10 +188,21 @@ public actor NoteStore {
     private var recoveryIncomplete = false
     /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
     private var journaledHere: Set<UUID> = []
-    /// Journal entries this store wrote or moved aside: a sweep that sees the count change while it looks for links
-    /// holds every picture back. A count, not the journal folder's time, which moves in whole seconds on some disks
-    /// (reviews of the race fix).
-    private var journalChanges = 0
+    /// Journal entries written, moved aside or removed after a save, by recovery folder, counted by every store of this
+    /// run: the folder opened again makes a new store, and the old one's sweep may still run. A sweep that sees the
+    /// count change while it looks for links holds every picture back. A count, not the journal folder's time, which
+    /// moves in whole seconds on some disks (reviews of the race fix).
+    private static let journalChanges = OSAllocatedUnfairLock(initialState: [String: Int]())
+
+    /// This recovery folder's count in `journalChanges`.
+    private nonisolated var journalChangeCount: Int {
+        Self.journalChanges.withLock { $0[recoveryFolder.standardizedFileURL.path, default: 0] }
+    }
+
+    /// Counts a change of this recovery folder's journal.
+    private nonisolated func countJournalChange() {
+        Self.journalChanges.withLock { $0[recoveryFolder.standardizedFileURL.path, default: 0] += 1 }
+    }
     /// The sealed copies of a note's pictures written for a sealed save that failed while its journal entry stayed:
     /// the next launch may write that text back, so they wait until a later save of the note takes its place.
     private var failedSaveCopies: [UUID: [URL]] = [:]
@@ -384,6 +395,7 @@ public actor NoteStore {
         urls[note.id] = note.url
         if note.isEncrypted { encrypted.insert(note.id) } else { encrypted.remove(note.id) }
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
+        countJournalChange()  // also once it ends: another store's sweep may have begun during it
         return note
     }
 
@@ -827,7 +839,7 @@ public actor NoteStore {
         guard !unnamed.isEmpty else { return removal }
         // A save meanwhile may write a note the walk has passed, and let go of its editor before the open texts are
         // read again; a failed one leaves its entry, unread (reviews of the race fix).
-        let changes = journalChanges
+        let changes = journalChangeCount
         let (found, olderNotes) = await lookForLinks(to: unnamed)
         guard let named = found else {
             removal.heldBack = unnamed
@@ -836,7 +848,7 @@ public actor NoteStore {
         }
         // Read again: a link pasted into an open note during the walk keeps its picture (final review).
         let textsNow = await openTexts()
-        guard journalChanges == changes else {
+        guard journalChangeCount == changes else {
             removal.heldBack = unnamed
             return removal
         }
@@ -1556,7 +1568,7 @@ public actor NoteStore {
     }
 
     func writeJournal(_ entry: RecoveryEntry) throws {
-        journalChanges += 1
+        countJournalChange()
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
         // A failed recovery's text: moved aside, or this save fails instead.
         if unparked.contains(entry.id) || (recoveryIncomplete && !journaledHere.contains(entry.id)) {
@@ -1569,7 +1581,7 @@ public actor NoteStore {
 
     /// Moves the note's journal entry to a name of its own, which no save writes to.
     private func park(_ id: UUID) throws {
-        journalChanges += 1
+        countJournalChange()
         let parked = recoveryFolder.appending(path: "\(id.uuidString)-unrecovered-\(UUID().uuidString).json")
         try FileManager.default.moveItem(at: journalURL(for: id), to: parked)
     }

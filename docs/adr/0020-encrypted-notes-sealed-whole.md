@@ -91,8 +91,10 @@ or program on the Mac. The owner decided (2026-12-06):
   number and the time their attributes changed, which a sync cannot set back as it can a modification date), and when
   the stamps differ every original stays listed for a later try (2026-12-09). A save that writes its note after the
   walk passed it, and lets go of its editor before the open texts are read again, is caught by its journal entry:
-  the store counts the entries it writes or moves aside, and a count that changed between the walk's start and that
-  read holds every original back too. A count, not the folder's time, which moves in whole seconds on HFS+.
+  every store of the run counts the entries it writes, moves aside or removes after a save, by recovery folder (the
+  folder opened again makes a new store while the old one's sweep may still run), and a count that changed between
+  the walk's start and that read holds every original back too. A count, not the folder's time, which moves in whole
+  seconds on HFS+.
   The retries run after each sealing at an unlock, switch or hide, also one that writes nothing, and when the notes
   folder opens, so a removal waits at most for the next quiet one.
 - **Remove Encryption** writes every sealed picture back as a plain file under its original name (the next free one

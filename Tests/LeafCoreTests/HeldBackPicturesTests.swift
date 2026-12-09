@@ -697,7 +697,8 @@ import os
                         }) == 2
                     else { return [] }
                     readingAgain.yield()
-                    _ = saved.wait(timeout: .now() + 5)  // a sticky note's save ends, and its editor is gone
+                    // A sticky note's save ends, and its editor is gone.
+                    #expect(saved.wait(timeout: .now() + 5) == .success, "the save ended")
                     return []
                 })
         }
@@ -710,6 +711,44 @@ import os
         #expect(await sweep.value == PictureRemoval(heldBack: [a]))
         #expect(exists(a))
         #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    /// The same, saved by the store that took over when the folder opened again (an archive changed, a restore): every
+    /// store of a recovery folder counts its journal (review of the race fix, round 2).
+    @Test func anotherStoresSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
+        let a = try picture("a")
+        let store = store
+        let next = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        var other = try await next.createNote(untitledPrefix: "Untitled")
+        other.body = "![](attachments/a.png)"
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let (reading, readingAgain) = AsyncStream.makeStream(of: Void.self)
+        let saved = DispatchSemaphore(value: 0)
+        let sweep = Task {
+            await store.removeOriginals(
+                [a],
+                keepingThoseNamedIn: {
+                    guard
+                        reads.withLock({ count in
+                            count += 1
+                            return count
+                        }) == 2
+                    else { return [] }
+                    readingAgain.yield()
+                    #expect(saved.wait(timeout: .now() + 5) == .success, "the save ended")
+                    return []
+                })
+        }
+        var waiting = reading.makeAsyncIterator()
+        await waiting.next()
+
+        _ = try await next.save(other)
+        saved.signal()
+
+        #expect(await sweep.value == PictureRemoval(heldBack: [a]))
         #expect(exists(a))
     }
 

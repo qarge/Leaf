@@ -245,7 +245,7 @@ extension SheetController {
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
     /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
     private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
-        await pauseForTesting()
+        await pauseForTesting(Preferences.testingPasswordDelay)
         if let typed {
             do {
                 return .success(try await Self.key(opening: locked.body, password: typed))
@@ -425,6 +425,7 @@ extension SheetController {
         guard await settleEdits(), self.store === store else { return otherwise }
         return try await autosaver.inTurn {
             editor.textView.isEditable = false
+            await pauseInTurnForTesting()
             return try await work()
         }
     }
@@ -535,7 +536,7 @@ extension SheetController {
         async -> Bool
     {
         let key: NoteLock
-        await pauseForTesting()
+        await pauseForTesting(Preferences.testingPasswordDelay)
         do {
             key = try await Self.changedKey(of: old, to: password)
         } catch {
@@ -558,10 +559,20 @@ extension SheetController {
         }
     }
 
-    /// A testing run's `testingPasswordDelay`; nothing in any other run.
-    private func pauseForTesting() async {
-        guard Preferences.testingPasswordDelay > 0 else { return }
-        try? await Task.sleep(for: .seconds(Preferences.testingPasswordDelay))  // cancelled, it only ends sooner
+    /// A testing run's pause of `seconds` (`testingPasswordDelay`, `testingTurnDelay`); nothing in any other run.
+    private func pauseForTesting(_ seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await Task.sleep(for: .seconds(seconds))  // cancelled, it only ends sooner
+    }
+
+    /// A testing run's `testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
+    /// other run.
+    private func pauseInTurnForTesting() async {
+        guard Preferences.testingTurnDelay > 0 else { return }
+        let label = editor.textView.accessibilityLabel()
+        editor.textView.setAccessibilityLabel("Encryption turn")  // testing runs only: never shown, not translated
+        await pauseForTesting(Preferences.testingTurnDelay)
+        editor.textView.setAccessibilityLabel(label)
     }
 
     @concurrent nonisolated private static func changedKey(of lock: NoteLock, to password: String) async throws

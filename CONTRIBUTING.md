@@ -12,17 +12,21 @@ The CLA bot asks you to sign on your first pull request. To sign, reply with the
 
 The repository already includes the workflow [`.github/workflows/cla.yml`](.github/workflows/cla.yml). It uses the [CLA Assistant Lite](https://github.com/contributor-assistant/github-action) action (Apache-2.0). Signatures are stored in this repository, so no external service is involved. One-time setup:
 
-1. Create the branch that stores signatures. The bot cannot push to a protected `main`, so signatures need a branch of their own:
+1. Create the branch that stores signatures, with an empty list in it (done on 2026-12-09). The bot cannot push to a protected `main`, so signatures need a branch of their own. On its first run the action creates the list itself and then fails that run on purpose, even when no one has to sign; a list already there spares that failed run:
    ```sh
    git switch --orphan cla-signatures
-   git commit --allow-empty -m "chore: initialize CLA signatures"
+   mkdir signatures && printf '{\n   "signedContributors": []\n}' > signatures/cla.json
+   git add signatures/cla.json
+   git commit -m "chore: initialize CLA signatures"
    git push origin cla-signatures
    git switch main
    ```
-2. Go to **Settings → Actions → General → Workflow permissions** and select **Read and write permissions**.
+2. Leave **Settings → Actions → General → Workflow permissions** at **Read**. The workflow's own `permissions:` block gives its job the write access it needs, which overrides that default (GitHub's workflow syntax reference). Keep the block: a signature arrives as an `issue_comment` run, which gets no write access without it.
 3. The built-in `GITHUB_TOKEN` is enough. A personal access token is only needed if you move the signatures to another repository, via the `remote-organization-name` and `remote-repository-name` inputs.
-4. Optional: go to **Settings → Branches** and make the check from the CLA workflow required for `main`.
+4. Optional: go to **Settings → Branches** and make the check from the CLA workflow required for `main` (a private repository on the free plan needs GitHub Pro for this).
 5. The owner, contact and bundle ID were filled in with `scripts/set-owner.sh` on 2026-09-21. CI fails on `v*` tags if a placeholder comes back.
+
+The owner, `qarge`, is on the workflow's allowlist and never signs. The workflow always runs as it is on `main`, also for pull requests opened before a change to `cla.yml`.
 
 To re-run the check on a pull request, comment `recheck`.
 

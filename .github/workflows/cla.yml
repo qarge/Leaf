@@ -33,4 +33,10 @@ jobs:
           path-to-document: ${{ github.server_url }}/${{ github.repository }}/blob/main/CLA.md
           path-to-signatures: signatures/cla.json
           branch: cla-signatures
-          allowlist: dependabot[bot],github-actions[bot]
+          # The owner holds the rights to Leaf and signs nothing (the owner's word, 2026-12-09).
+          allowlist: qarge,dependabot[bot],github-actions[bot]
+          # The action's own text calls the project open source; Leaf is source-available (CLAUDE.md, Licensing).
+          custom-notsigned-prcomment: >-
+            Thank you for your pull request. Before it can be merged, $you need to sign the
+            [Contributor License Agreement](${{ github.server_url }}/${{ github.repository }}/blob/main/CLA.md)
+            by posting a comment with the sentence below.

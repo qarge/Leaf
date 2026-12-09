@@ -461,8 +461,8 @@
   - [x] Open item of 2026-12-08: a note that gains a link to a plain picture while the sweep reads the notes. Done
     2026-12-09 on `fix/encryption-2026-12-09` (389b2f7, fd5c141 and the commits after them): file stamps around the
     walk, a count of journal writes up to the second read of the open texts, and a retry at every unlock, switch or
-    hide. Three fresh Opus reviews; their Important points fixed with tests that failed first (HFS+ one-second times
-    only by the reviewer's probe), minors in the ledger.
+    hide; only the newest store of a recovery folder removes them. Four fresh Opus reviews; their Important points
+    fixed with tests that failed first (HFS+ one-second times only by the reviewer's probe), minors in the ledger.
 
 ## Audit of 2026-10-01
 

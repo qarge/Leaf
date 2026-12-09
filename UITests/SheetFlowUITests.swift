@@ -2108,7 +2108,7 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     func testTypingWhileEncryptionIsRemovedChangesNothing() throws {
         _ = try writePhotoNote()
-        let app = launchLeaf(arguments: ["-testingTurnDelay", "4"])
+        let app = launchLeaf(arguments: ["-testingTurnDelay", "6"])
         let editor = encryptPhoto(in: app)
         removeEncryption(in: app)
         assertTypingIsRefused(in: editor)
@@ -2123,7 +2123,7 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     func testTypingWhileAnEncryptedNoteIsLeftChangesNothing() throws {
         _ = try writePhotoNote()
-        let app = launchLeaf(arguments: ["-testingTurnDelay", "4"])
+        let app = launchLeaf(arguments: ["-testingTurnDelay", "6"])
         let editor = encryptPhoto(in: app)
         app.typeKey("n", modifierFlags: .command)
         assertTypingIsRefused(in: editor)
@@ -2140,6 +2140,7 @@ final class SheetFlowUITests: XCTestCase {
         let before = editor.value as? String
         editor.typeText("zzz")
         XCTAssertEqual(editor.value as? String, before, "keys pressed during the turn changed nothing", line: line)
+        XCTAssertEqual(editor.label, "Encryption turn", "typed while the turn still ran", line: line)
     }
 
     /// An original held back by an earlier, busy check goes at the next hide, also when the note has nothing new to

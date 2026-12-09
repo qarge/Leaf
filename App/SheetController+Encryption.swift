@@ -134,10 +134,9 @@ extension SheetController {
     /// note takes the sheet, and after a version 1 note's password change. `newLock`, a version 1 note's upgrade, is
     /// written in place of its key. Typing waits while the note is written, as in `encrypt`, and nothing waits for the
     /// originals. Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported
-    /// as a save is. Answers whether the note was written (whole-note encryption design, 2026-12-06).
-    @discardableResult
-    func finishSealing(upgradingTo newLock: NoteLock? = nil) async -> Bool {
-        guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return false }
+    /// as a save is (whole-note encryption design, 2026-12-06).
+    func finishSealing(upgradingTo newLock: NoteLock? = nil) async {
+        guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return }
         let originals: [URL]?
         do {
             originals = try await editingTurn(in: store, otherwise: nil) { () -> [URL]? in
@@ -228,7 +227,6 @@ extension SheetController {
             }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
         }
-        return originals != nil
     }
 
     /// `Note.plainLinksAreCurrent` off the main thread: it reads the whole note for links.

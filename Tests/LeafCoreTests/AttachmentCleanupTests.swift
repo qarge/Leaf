@@ -230,6 +230,29 @@ import Testing
         _ = try write(frontmatter + NoteCipher.seal("secret", with: lock), to: path)
     }
 
+    /// A place that is a link, pointed elsewhere while the walk reads, leads to a folder the walk did not read: every
+    /// picture stays (review of the past-archives fix, round 3).
+    @Test func aLinkPointedElsewhereDuringTheWalkKeepsEveryPicture() throws {
+        let a = try picture("a")
+        let manager = FileManager.default
+        let first = folder.url.appending(path: "First", directoryHint: .isDirectory)
+        let second = folder.url.appending(path: "Second", directoryHint: .isDirectory)
+        try manager.createDirectory(at: first, withIntermediateDirectories: true)
+        try manager.createDirectory(at: second, withIntermediateDirectories: true)
+        try Data("![](attachments/a.png)".utf8).write(to: second.appending(path: "Kept.md"))
+        let link = folder.url.appending(path: "Archive")
+        try manager.createSymbolicLink(at: link, withDestinationURL: first)
+
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes, link], skipping: Attachments.folder(in: folder.notes),
+            walking: {
+                try? FileManager.default.removeItem(at: link)  // the test's own link; the expectation tells
+                try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)  // the same
+            })
+
+        #expect(named == nil)
+    }
+
     @Test func aVersion3NoteLinksNoPlainPicture() throws {
         let a = try picture("a")
         try sealedNote(version: 3, at: "Secret.md")

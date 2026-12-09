@@ -197,7 +197,9 @@ extension Attachments {
         trustingVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
         // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
-        // folder, and every picture would stay for good (review of the past-archives fix, round 2).
+        // folder, and every picture would stay for good (review of the past-archives fix, round 2). One pointed
+        // elsewhere during the walk leads to a folder it did not read (round 3).
+        let given = places
         let places = places.map { $0.resolvingSymlinksInPath() }
         let before = stamps(under: places, skipping: skipping)
         walking()
@@ -244,9 +246,11 @@ extension Attachments {
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }
-        guard unnamed.isEmpty || (before != nil && stamps(under: places, skipping: skipping) == before) else {
-            return nil
-        }
+        guard
+            unnamed.isEmpty
+                || (before != nil && stamps(under: places, skipping: skipping) == before
+                    && given.map { $0.resolvingSymlinksInPath() } == places)
+        else { return nil }
         return Set(pictures).subtracting(unnamed)
     }
 

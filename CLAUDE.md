@@ -19,7 +19,7 @@ Guidance for Claude Code sessions working on **Leaf**, a native macOS notepad. L
 - Avoid dependencies: the stdlib, system frameworks or a few lines of our own code come first. The same applies to test data: the CommonMark `spec.txt` is CC-BY-SA, so do not vendor it.
 
 ### Clean-room rules for the Wisp reference
-`~/projects/wisp` contains a third-party notepad. It exists **only** to learn which features it has.
+Wisp is a third-party notepad, used **only** to learn which features it has. Its copy in `~/projects/wisp` was removed at the owner's request on 2026-12-13; never fetch it again without the owner's word. These rules hold for Wisp from any source.
 - Allowed: its README, documentation and CHANGELOG, meaning `.md` files in its root and in `docs/`. Its `ARCHITECTURE.md` was **deliberately not read**, because it describes internals. Do not read it without the owner's explicit permission.
 - **Forbidden:**
   - opening, reading, grepping or analyzing any of its source files (`.swift`, `.m`, `.h`, `.js`, `.ts`), project configs or resources;

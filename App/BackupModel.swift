@@ -7,7 +7,7 @@ import SwiftUI
 
 /// What Settings shows about backups and what its buttons do (ADR-0013). The sheet does the work: it saves the note
 /// being written first, and opens the notes folder again after a restore.
-@MainActor @Observable
+@Observable
 final class BackupModel {
     /// A folder chosen in Settings, or empty for Leaf's own.
     var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
@@ -76,15 +76,21 @@ final class BackupModel {
         reload()
         if let last = backups.first, now.timeIntervalSince(last.created) < TimeInterval.day { return }
         isWorking = true
-        Task {
+        let folder = folder
+        // The backup writes, so nothing cancels it, and it keeps the model until it is done (CV-7.6).
+        Task { [weak self] in
+            guard let self else { return }
             defer { isWorking = false }
             do {
                 _ = try await onBackUp(.daily)
+                // Another folder chosen meanwhile has its own outcome to show (`folderPath`'s didSet).
+                guard self.folder == folder else { return }
                 dailyFailure = nil
                 reload()
             } catch {
                 let reason = error.localizedDescription
                 Log.app.error("Could not make the daily backup: \(reason, privacy: .private)")
+                guard self.folder == folder else { return }
                 dailyFailure = reason
                 message = String(localized: "Leaf could not make the daily backup: \(reason)")
             }
@@ -112,7 +118,8 @@ final class BackupModel {
         guard !isWorking else { return }
         isWorking = true
         message = nil
-        Task {
+        Task { [weak self] in
+            guard let self else { return }
             defer { isWorking = false }
             do {
                 let backup = try await onBackUp(.manual)
@@ -130,7 +137,8 @@ final class BackupModel {
         confirming = nil
         isWorking = true
         message = nil
-        Task {
+        Task { [weak self] in
+            guard let self else { return }
             defer { isWorking = false }
             do {
                 let report = try await onRestore(backup)

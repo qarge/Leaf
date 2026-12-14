@@ -471,7 +471,8 @@
     failed first. Merged into `main` by the owner through pull request #3 on 2026-12-14.
   - Housekeeping of 2026-12-13 and 14 (the owner's requests; HISTORY.md) on `chore/housekeeping-2026-12-13`: c4826c2 (the
     Wisp line in CLAUDE.md), 1b96e7e (the UI tests remove their folders whole, also after a failure or a stopped run),
-    7aa53cc (KeyboardShortcuts pinned by its commit). Waiting for a review in a fresh subagent: none of the three had one.
+    7aa53cc (KeyboardShortcuts pinned by its commit). Reviewed in a fresh subagent
+    (`/code-review high` on pull request #4, 2026-12-14): no findings.
 
 ## Audit of 2026-10-01
 

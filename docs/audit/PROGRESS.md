@@ -463,6 +463,9 @@
     walk, a count of journal writes up to the second read of the open texts, and a retry at every unlock, switch or
     hide; only the newest store of a recovery folder removes them. Four fresh Opus reviews; their Important points
     fixed with tests that failed first (HFS+ one-second times only by the reviewer's probe), minors in the ledger.
+  - Housekeeping of 2026-12-13 and 14 (the owner's requests; HISTORY.md) on `chore/housekeeping-2026-12-13`: c4826c2 (the
+    Wisp line in CLAUDE.md), 1b96e7e (the UI tests remove their folders whole, also after a failure or a stopped run),
+    7aa53cc (KeyboardShortcuts pinned by its commit). Waiting for a review in a fresh subagent: none of the three had one.
 
 ## Audit of 2026-10-01
 

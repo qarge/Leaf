@@ -231,7 +231,7 @@ struct WelcomeView: View {
 
     private func chooseNotesFolder() {
         guard
-            let url = FolderRow.chooseFolder(
+            let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for your notes"), from: notesFolderPath),
             url.path != notesFolderPath
         else { return }

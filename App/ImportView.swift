@@ -51,12 +51,10 @@ final class ImportModel {
 
     func importFolder() {
         let notes = Preferences.notesFolder
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.message = String(localized: "Choose a folder of Markdown or text files to copy into Leaf")
-        NSApp.activate()  // a modal open panel needs the app active
-        guard panel.runModal() == .OK, let source = panel.url else { return }
+        guard
+            let source = OpenPanel.chooseFolder(
+                String(localized: "Choose a folder of Markdown or text files to copy into Leaf"))
+        else { return }
         // Importing the notes folder into itself, or a folder holding it, would copy notes into their own folder.
         guard !Backups.isInside(source, notes), !Backups.isInside(notes, source) else {
             return show(Message(text: String(localized: "Choose a folder outside the notes folder."), isError: true))

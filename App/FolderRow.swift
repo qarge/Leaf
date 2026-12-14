@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
-import AppKit
 import SwiftUI
 
 /// A folder setting (DS-3.9), in Settings and in Welcome: the folder in use, shortened with a tilde, and Choose….
@@ -19,27 +18,31 @@ struct FolderRow: View {
     var body: some View {
         SettingRow(title, detail: detail) {
             HStack(spacing: Look.Space.m) {
-                Text((path as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(Look.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: Self.pathMaxWidth, alignment: .trailing)
-                    .help(path)
+                PathLabel(path, maxWidth: Self.pathMaxWidth)
                 SoftTextButton(title: "Choose…", action: choose).accessibilityLabel(chooseName)
             }
         }
     }
 
-    /// Asks for a folder in an open panel that starts at `path`: the one chosen, or nil.
-    static func chooseFolder(_ message: String, from path: String) -> URL? {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.message = message
-        panel.directoryURL = URL(filePath: path)
-        // The sheet never activates the app, but a modal open panel needs it.
-        NSApp.activate()
-        return panel.runModal() == .OK ? panel.url : nil
+    /// A path shown to a person, shortened with a tilde and cut in the middle when long; the whole path is its help
+    /// (CV-14.15).
+    struct PathLabel: View {
+        let path: String
+        /// The most it takes, in points.
+        let maxWidth: CGFloat
+
+        init(_ path: String, maxWidth: CGFloat) {
+            self.path = path
+            self.maxWidth = maxWidth
+        }
+
+        var body: some View {
+            Text((path as NSString).abbreviatingWithTildeInPath)
+                .foregroundStyle(Look.muted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: maxWidth, alignment: .trailing)
+                .help(path)
+        }
     }
 }

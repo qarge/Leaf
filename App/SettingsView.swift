@@ -197,7 +197,7 @@ struct SettingsView: View {
                         if archive.isArchiveEnabled {
                             FolderRow(
                                 title: "Archive folder",
-                                path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
+                                path: archiveFolder.path,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
                                 chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
                         }
@@ -266,8 +266,8 @@ struct SettingsView: View {
 
     // MARK: Archive
 
-    private var archiveDefaultPath: String {
-        URL(filePath: notesFolderPath).appending(path: "Archive").path
+    private var archiveFolder: URL {
+        Preferences.archiveFolderInUse(chosen: archiveFolderPath, notes: notesFolderPath)
     }
 
     /// Switching the archive off with notes in it: they come back to the notes, or stay in the archive folder out of
@@ -404,12 +404,7 @@ struct SettingsView: View {
                     : "Chosen by you."
             ) {
                 HStack(spacing: Look.Space.s) {
-                    Text((backups.folder.path as NSString).abbreviatingWithTildeInPath)
-                        .foregroundStyle(Look.muted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: Self.backupPathMaxWidth, alignment: .trailing)
-                        .help(backups.folder.path)
+                    FolderRow.PathLabel(backups.folder.path, maxWidth: Self.backupPathMaxWidth)
                     SoftIconButton(
                         systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
                         isBordered: false
@@ -471,11 +466,12 @@ struct SettingsView: View {
 
     private func chooseBackupFolder() {
         guard
-            let url = FolderRow.chooseFolder(
+            let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
-        let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        if Backups.isInside(url, URL(filePath: notesFolderPath)) || Backups.isInside(url, URL(filePath: archive)) {
+        if Backups.isInside(url, URL(filePath: notesFolderPath))
+            || Backups.isInside(url, archiveFolder)
+        {
             backups.message = String(
                 localized:
                     "That folder is inside your notes. Choose one outside them, or backups would copy themselves.")
@@ -523,7 +519,7 @@ struct SettingsView: View {
 
     private func chooseNotesFolder() {
         guard
-            let url = FolderRow.chooseFolder(
+            let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for your notes"), from: notesFolderPath),
             url.path != notesFolderPath
         else { return }
@@ -532,8 +528,8 @@ struct SettingsView: View {
     }
 
     private func chooseArchiveFolder() {
-        let current = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        guard let url = FolderRow.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
+        let current = archiveFolder.path
+        guard let url = OpenPanel.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
         Preferences.rememberArchiveFolder()  // its notes stay where they are, and may link a picture

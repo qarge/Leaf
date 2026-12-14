@@ -71,14 +71,11 @@ final class FontChooserModel {
     }
 
     func addFiles() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.font]
-        panel.allowsMultipleSelection = true
-        panel.message = String(localized: "Choose font files. Leaf keeps a copy and uses it only in Leaf.")
-        NSApp.activate()  // the sheet never activates the app, but a modal open panel needs it
-        guard panel.runModal() == .OK else { return }
+        let files = OpenPanel.chooseFiles(
+            String(localized: "Choose font files. Leaf keeps a copy and uses it only in Leaf."), of: [.font])
+        guard !files.isEmpty else { return }
         do {
-            let families = try FontLibrary.add(panel.urls, to: Preferences.fontsFolder)
+            let families = try FontLibrary.add(files, to: Preferences.fontsFolder)
             message = nil
             refresh()
             if let family = families.first {

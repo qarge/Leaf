@@ -305,6 +305,12 @@ enum Preferences {
     static var archiveFolder: URL? {
         store.string(forKey: archiveFolderPath).flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
     }
+    /// The archive folder in use: the one chosen (`chosen` empty for none), or `Archive` in `notes`, as `NoteStore`
+    /// makes it (CV-14.16). Settings pass their own stored values, so they follow a change.
+    static func archiveFolderInUse(chosen: String, notes: String) -> URL {
+        chosen.isEmpty
+            ? URL(filePath: notes).appending(path: "Archive", directoryHint: .isDirectory) : URL(filePath: chosen)
+    }
 
     /// The archive folders chosen before the one in use. The picture check reads them too: a note archived there may
     /// link a picture (`NoteStore.pastArchives`; review of the race fix, round 4).

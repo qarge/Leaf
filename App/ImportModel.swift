@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
-import AppKit
+import Foundation
 import LeafCore
-import SwiftUI
 
 /// Settings → Import: a folder of Markdown or text files (an export from Bear, Obsidian and the like), or notes from
 /// Apple Notes. The notes found are listed first, and only the ones chosen come in. Imports only add: a new notebook
@@ -49,6 +48,8 @@ final class ImportModel {
     /// The outcome of the last import, shown under the buttons. A success fades away after a few seconds.
     private(set) var message: Message?
 
+    // MARK: Finding notes
+
     func importFolder() {
         let notes = Preferences.notesFolder
         guard
@@ -92,6 +93,8 @@ final class ImportModel {
         }
     }
 
+    // MARK: Importing
+
     /// Brings in the chosen notes.
     func importChosen() {
         guard let choice, !choice.chosen.isEmpty else { return }
@@ -108,6 +111,8 @@ final class ImportModel {
             self.show(Message(text: text))
         }
     }
+
+    // MARK: Running
 
     /// Looks for notes to offer.
     private func find(_ work: @escaping () async throws -> Choice) {
@@ -148,6 +153,8 @@ final class ImportModel {
         }
     }
 
+    // MARK: Off the main actor
+
     @concurrent private static func textFiles(in source: URL) async -> [URL] {
         Importer.textFiles(in: source)
     }
@@ -170,133 +177,5 @@ final class ImportModel {
                 modified: Date(timeIntervalSince1970: note.modified / 1000))
         }
         return try Importer.importNotes(converted, notebookName: "Apple Notes", into: notes, untitledPrefix: untitled)
-    }
-}
-
-/// Every note in Apple Notes, read through its scripting interface (macOS asks once for permission). Notes locked
-/// with a password and the Recently Deleted folder are left out.
-enum AppleNotes {
-    struct Note: Decodable, Sendable {
-        let folder: String
-        let title: String
-        let body: String
-        /// Milliseconds since 1970.
-        let created: Double
-        let modified: Double
-    }
-
-    struct ScriptFailed: LocalizedError {
-        let errorDescription: String?
-    }
-
-    // ponytail: Recently Deleted is recognised by its English and Russian names only; other languages import it too.
-    private nonisolated static let script = """
-        const app = Application('Notes');
-        const skip = ['Recently Deleted', 'Недавно удаленные', 'Недавно удалённые'];
-        const out = [];
-        for (const folder of app.folders()) {
-          if (skip.includes(folder.name())) continue;
-          const notes = folder.notes;
-          const locked = notes.passwordProtected(), created = notes.creationDate(), modified = notes.modificationDate();
-          const bodies = notes.body(), names = notes.name(), folderName = folder.name();
-          for (let i = 0; i < bodies.length; i++) {
-            if (locked[i]) continue;
-            out.push({folder: folderName, title: names[i], body: bodies[i],
-                      created: created[i].getTime(), modified: modified[i].getTime()});
-          }
-        }
-        JSON.stringify(out);
-        """
-
-    /// Notes that stops answering would otherwise leave the import working until Leaf quits (audit PERF-2).
-    private static let patience = Duration.seconds(300)
-
-    @concurrent static func read() async throws -> [Note] {
-        let result: ExternalProgram.Result
-        do {
-            result = try await ExternalProgram.run(
-                URL(filePath: "/usr/bin/osascript"), arguments: ["-l", "JavaScript", "-e", script], timeout: patience)
-        } catch is ExternalProgram.TimedOut {
-            throw ScriptFailed(
-                errorDescription: String(
-                    localized: "Apple Notes did not answer for 5 minutes, so Leaf stopped asking. Try again later."))
-        }
-        let data = result.output
-        guard result.status == 0 else {
-            let text = String(decoding: result.errors, as: UTF8.self)
-            throw ScriptFailed(
-                errorDescription: text.contains("-1743")
-                    ? String(
-                        localized:
-                            "Leaf may not read Apple Notes. Allow it in System Settings → Privacy & Security → Automation."
-                    )
-                    : text.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        return try JSONDecoder().decode([Note].self, from: data)
-    }
-}
-
-/// The notes found for import, by folder, each with a check: a folder's check takes all its notes. Import brings in
-/// the checked ones.
-struct ImportChooser: View {
-    @Bindable var model: ImportModel
-
-    var body: some View {
-        if let choice = model.choice {
-            let count = choice.chosen.count
-            let everything = count == choice.candidates.count
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Choose what to import").font(.leafHeadline)
-                    Spacer()
-                    SoftTextButton(title: everything ? "Select None" : "Select All") {
-                        model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
-                    }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 1) {
-                        ForEach(choice.folders, id: \.name) { folder in
-                            let ids = Set(folder.notes.map(\.id))
-                            let chosen = ids.intersection(choice.chosen).count
-                            RoundCheck(
-                                title: Text(verbatim: folder.name).fontWeight(.semibold),
-                                systemImage: "folder",
-                                state: chosen == ids.count ? .all : chosen == 0 ? .none : .some
-                            ) {
-                                if chosen == ids.count {
-                                    model.choice?.chosen.subtract(ids)
-                                } else {
-                                    model.choice?.chosen.formUnion(ids)
-                                }
-                            }
-                            ForEach(folder.notes) { note in
-                                RoundCheck(
-                                    title: Text(verbatim: note.title), systemImage: "doc.text",
-                                    state: choice.chosen.contains(note.id) ? .all : .none
-                                ) {
-                                    if choice.chosen.contains(note.id) {
-                                        model.choice?.chosen.remove(note.id)
-                                    } else {
-                                        model.choice?.chosen.insert(note.id)
-                                    }
-                                }
-                                .padding(.leading, 24)
-                            }
-                        }
-                    }
-                    .padding(4)
-                }
-                .frame(maxHeight: 280)
-                .softInset(in: RoundedRectangle(cornerRadius: 12))
-                HStack(spacing: 10) {
-                    Spacer()
-                    SoftTextButton(title: "Cancel") { model.choice = nil }
-                    SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
-                        .disabled(count == 0)
-                        .accessibilityIdentifier("importChosenButton")
-                }
-            }
-            .accessibilityIdentifier("importChooser")
-        }
     }
 }

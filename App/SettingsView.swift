@@ -338,7 +338,7 @@ struct SettingsView: View {
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
             if importer.isWorking { ProgressView().controlSize(.small) }
-            ImportChooser(model: importer)
+            ImportChooserView(model: importer)
             if let message = importer.message {
                 MessageLine(
                     kind: message.isError ? .error : .info, text: Text(verbatim: message.text),

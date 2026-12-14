@@ -221,7 +221,7 @@ struct SettingsView: View {
                                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
                         }
                         if let loginItemError {
-                            Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
+                            MessageLine(kind: .error, text: Text(verbatim: loginItemError))
                         }
                         if loginItemNeedsApproval {
                             SettingRow(
@@ -379,7 +379,8 @@ struct SettingsView: View {
                 .accessibilityIdentifier("importMessage")
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: importer.message)
+        // The rows make room as the message fades in, at its pace (DS-2.15).
+        .animation(.easeOut(duration: Look.Motion.quick), value: importer.message)
     }
 
     // MARK: Encrypted notes

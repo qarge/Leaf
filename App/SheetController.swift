@@ -53,8 +53,14 @@ final class SheetController: NSObject {
                 onHide: { [weak self] in self?.hide() },
                 onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) },
-                onCountArchived: { [weak self] in await self?.archivedNotes().count ?? 0 },
-                onMoveArchivedBack: { [weak self] in await self?.moveArchivedBack() }, backups: backups)))
+                archive: archiveSwitch, backups: backups)))
+    /// Settings' archive switch, made with Settings after launch: it reads the setting as it starts.
+    private lazy var archiveSwitch: ArchiveSwitchModel = {
+        let model = ArchiveSwitchModel()
+        model.onCountArchived = { [weak self] in await self?.archivedNotes().count ?? 0 }
+        model.onUnarchiveAll = { [weak self] in await self?.moveArchivedBack() }
+        return model
+    }()
     /// The strip above the note: back to the gallery, a new note, find, the outline and the More menu.
     private lazy var editorToolbar = topAligned(
         NSHostingView(

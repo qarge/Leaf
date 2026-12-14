@@ -17,13 +17,10 @@ struct SettingsView: View {
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
-    /// How many notes are archived, and moving them all back to the notes, for switching the archive off.
-    let onCountArchived: () async -> Int
-    let onMoveArchivedBack: () async -> Void
+    /// The archive's switch, and its question before the archive goes off.
+    @Bindable var archive: ArchiveSwitchModel
     @Bindable var backups: BackupModel
 
-    /// The archived notes counted when the archive is being switched off, while Settings ask what becomes of them.
-    @State private var archivedCount: Int?
     @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -38,8 +35,6 @@ struct SettingsView: View {
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store)
     private var archiveFolderPath = Preferences.defaultArchiveFolderPath
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
-    private var archiveEnabled = Preferences.isArchiveEnabledByDefault
     @AppStorage(Preferences.sheetOpening, store: Preferences.store)
     private var opening = Preferences.defaultOpening.rawValue
     @AppStorage(Preferences.sheetEdge, store: Preferences.store)
@@ -195,10 +190,11 @@ struct SettingsView: View {
                             chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
-                            SoftToggle(isOn: archiveSwitch, label: "Archive")
+                            SoftToggle(isOn: $archive.isSwitchOn, label: "Archive")
+                                .disabled(archive.isUnarchiving)
                                 .accessibilityIdentifier("archiveSwitch")
                         }
-                        if archiveEnabled {
+                        if archive.isArchiveEnabled {
                             FolderRow(
                                 title: "Archive folder",
                                 path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
@@ -264,7 +260,7 @@ struct SettingsView: View {
             fontChooser = nil
             backups.isListOpen = false
             backups.confirming = nil
-            archivedCount = nil
+            archive.dismiss()
         }
     }
 
@@ -274,58 +270,28 @@ struct SettingsView: View {
         URL(filePath: notesFolderPath).appending(path: "Archive").path
     }
 
-    /// On at once; off asks first what becomes of the notes already archived, when there are any.
-    private var archiveSwitch: Binding<Bool> {
-        Binding {
-            archiveEnabled && archivedCount == nil
-        } set: { on in
-            guard !on else {
-                archiveEnabled = true
-                return
-            }
-            Task {
-                let count = await onCountArchived()
-                if count == 0 { archiveEnabled = false } else { archivedCount = count }
-            }
-        }
-    }
-
     /// Switching the archive off with notes in it: they come back to the notes, or stay in the archive folder out of
-    /// sight until the archive is on again (the owner's choice, 2026-10-06).
+    /// sight until the archive is on again (`ArchiveSwitchModel`).
     @ViewBuilder
     private var archiveQuestion: some View {
-        if let archivedCount {
+        if let count = archive.archivedCount {
             OverlayCard(
                 kind: .question, systemImage: "archivebox.fill", colors: Look.Tile.archive,
                 title: Text("Turn off the archive?"),
                 detail: Text(
-                    "Notes in the archive: \(archivedCount). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
+                    "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
                 ),
-                onCancel: keepArchive
+                onCancel: archive.dismiss
             ) {
             } actions: {
-                SoftTextButton(title: "Leave Them") {
-                    self.archivedCount = nil
-                    archiveEnabled = false
-                }
-                .accessibilityIdentifier("leaveArchivedButton")
-                SoftTextButton(title: "Unarchive Them", isProminent: true) {
-                    self.archivedCount = nil
-                    Task {
-                        await onMoveArchivedBack()
-                        archiveEnabled = false
-                    }
-                }
-                // Return, since the notes can be archived again (DS-3.7).
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("moveArchivedBackButton")
+                SoftTextButton(title: "Leave Them", action: archive.leaveArchived)
+                    .accessibilityIdentifier("leaveArchivedButton")
+                SoftTextButton(title: "Unarchive Them", isProminent: true, action: archive.unarchiveAll)
+                    // Return, since the notes can be archived again (DS-3.7).
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("moveArchivedBackButton")
             }
         }
-    }
-
-    /// Cancel: the archive stays on.
-    private func keepArchive() {
-        archivedCount = nil
     }
 
     // MARK: Templates

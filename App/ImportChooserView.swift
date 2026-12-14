@@ -58,7 +58,10 @@ struct ImportChooserView: View {
                 HStack(spacing: 10) {
                     Spacer()
                     SoftTextButton(title: "Cancel") { model.choice = nil }
+                        .keyboardShortcut(.cancelAction)
                     SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
+                        // Return, since an import only adds a notebook, which can go to the trash (DS-3.7).
+                        .keyboardShortcut(.defaultAction)
                         .disabled(count == 0)
                         .accessibilityIdentifier("importChosenButton")
                 }

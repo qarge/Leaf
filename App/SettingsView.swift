@@ -89,7 +89,7 @@ struct SettingsView: View {
                 // Lazy: only the cards in view are built, so Settings open at once.
                 LazyVStack(spacing: 12) {
                     shortcuts
-                    card("Appearance", icon: "paintpalette.fill", colors: Look.Tile.appearance) {
+                    ScreenCard(Text("Appearance"), systemImage: "paintpalette.fill", colors: Look.Tile.appearance) {
                         SettingRow("Theme") { ThemePicker() }
                         SettingRow(
                             "Accent color", detail: "Buttons, switches and sliders, and the outline of the chosen note."
@@ -108,7 +108,7 @@ struct SettingsView: View {
                             detail: "Finds notes by their titles and text in macOS Spotlight. Off takes them out."
                         ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
                     }
-                    card("Writing", icon: "textformat", colors: Look.Tile.writing) {
+                    ScreenCard(Text("Writing"), systemImage: "textformat", colors: Look.Tile.writing) {
                         SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                         SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
                             NumberField(value: $fontSize, range: 8...96, label: "Size")
@@ -138,7 +138,7 @@ struct SettingsView: View {
                             SoftToggle(isOn: $emojiShortcodes, label: "Emoji shortcodes")
                         }
                     }
-                    card("Sheet", icon: "macwindow", colors: Look.Tile.sheet) {
+                    ScreenCard(Text("Sheet"), systemImage: "macwindow", colors: Look.Tile.sheet) {
                         SettingRow(
                             "Where it appears",
                             detail:
@@ -185,7 +185,7 @@ struct SettingsView: View {
                             detail: "After a link opens, or a note is shown in Finder."
                         ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
                     }
-                    card("Storage", icon: "folder.fill", colors: Look.Tile.storage) {
+                    ScreenCard(Text("Storage"), systemImage: "folder.fill", colors: Look.Tile.storage) {
                         FolderRow(
                             title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
@@ -215,7 +215,7 @@ struct SettingsView: View {
                     backupCard
                     encryptionCard
                     importCard
-                    card("General", icon: "gearshape.fill", colors: Look.Tile.general) {
+                    ScreenCard(Text("General"), systemImage: "gearshape.fill", colors: Look.Tile.general) {
                         SettingRow("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
                             SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
                                 .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
@@ -266,6 +266,10 @@ struct SettingsView: View {
     }
 
     // MARK: Archive
+
+    private var archiveDefaultPath: String {
+        URL(filePath: notesFolderPath).appending(path: "Archive").path
+    }
 
     /// On at once; off asks first what becomes of the notes already archived, when there are any.
     private var archiveSwitch: Binding<Bool> {
@@ -336,7 +340,7 @@ struct SettingsView: View {
     // MARK: Templates
 
     private var templateCard: some View {
-        card("Templates", icon: "doc.badge.plus", colors: Look.Tile.templates) {
+        ScreenCard(Text("Templates"), systemImage: "doc.badge.plus", colors: Look.Tile.templates) {
             Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
@@ -359,7 +363,7 @@ struct SettingsView: View {
     // MARK: Import
 
     private var importCard: some View {
-        card("Import", icon: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
+        ScreenCard(Text("Import"), systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
             SettingRow(
                 "A folder of notes",
                 detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
@@ -396,7 +400,7 @@ struct SettingsView: View {
 
     /// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
     private var encryptionCard: some View {
-        card("Encrypted Notes", icon: "lock.fill", colors: Look.Tile.accent) {
+        ScreenCard(Text("Encrypted Notes"), systemImage: "lock.fill", colors: Look.Tile.accent) {
             if NoteEnclave.isAvailable {
                 SettingRow(
                     "Encrypt new notes with",
@@ -428,7 +432,7 @@ struct SettingsView: View {
     // MARK: Backups
 
     private var backupCard: some View {
-        card("Backups", icon: "clock.arrow.circlepath", colors: Look.Tile.backups) {
+        ScreenCard(Text("Backups"), systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups) {
             SettingRow(
                 "Back up every day",
                 detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
@@ -530,7 +534,7 @@ struct SettingsView: View {
     /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts…: dozens of recorders
     /// made Settings slow to open and to resize.
     private var shortcuts: some View {
-        card("Shortcuts", icon: "command", colors: Look.Tile.shortcuts) {
+        ScreenCard(Text("Shortcuts"), systemImage: "command", colors: Look.Tile.shortcuts) {
             let _ = shortcutsChanged  // read so the warnings follow every change
             ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
             SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
@@ -556,28 +560,6 @@ struct SettingsView: View {
             .init(value: SheetOpening.newNote.rawValue, label: "A new note", systemImage: "square.and.pencil"),
             .init(value: SheetOpening.search.rawValue, label: "Search", systemImage: "magnifyingglass"),
         ]
-    }
-
-    // MARK: Pieces
-
-    private func card(
-        _ title: LocalizedStringKey, icon: String, colors: [Color], @ViewBuilder content: () -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 9) {
-                IconTile(systemImage: icon, colors: colors)
-                Text(title).font(.leafHeadline)
-            }
-            content()
-        }
-        .font(.leafBody)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var archiveDefaultPath: String {
-        URL(filePath: notesFolderPath).appending(path: "Archive").path
     }
 
     // MARK: Actions

@@ -133,6 +133,59 @@ import Testing
         #expect(exists(photo))
     }
 
+    /// An archive left holding nothing the check reads is not remembered; anything else it holds, or anything Leaf
+    /// cannot look at, may name a picture (review of the past-archives fix).
+    @Test(arguments: [
+        "empty", "only Finder's file", "a note deep down", "a text file", "a note iCloud has not brought down",
+        "a folder Leaf cannot list", "missing", "a file", "a note in the trash", "a link to a folder with a note",
+    ])
+    func whatNamesNothing(kind: String) throws {
+        let archive = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        let manager = FileManager.default
+        if kind != "missing" && kind != "a file" {
+            try manager.createDirectory(at: archive.appending(path: "Deep/Down"), withIntermediateDirectories: true)
+        }
+        switch kind {
+        case "only Finder's file": try Data().write(to: archive.appending(path: ".DS_Store"))
+        case "a note deep down": try Data("# Kept".utf8).write(to: archive.appending(path: "Deep/Down/Kept.md"))
+        case "a text file": try Data("![](attachments/a.png)".utf8).write(to: archive.appending(path: "Kept.txt"))
+        case "a note iCloud has not brought down": try Data().write(to: archive.appending(path: "Deep/.Kept.md.icloud"))
+        case "a folder Leaf cannot list":
+            try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: archive.appending(path: "Deep").path)
+        case "a file": try Data().write(to: folder.url.appending(path: "Archive before"))
+        case "a note in the trash":
+            try manager.createDirectory(at: archive.appending(path: ".trash"), withIntermediateDirectories: true)
+            try Data("# Kept".utf8).write(to: archive.appending(path: ".trash/Kept.md"))
+        case "a link to a folder with a note":
+            let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
+            try manager.createDirectory(at: real, withIntermediateDirectories: true)
+            try Data("# Kept".utf8).write(to: real.appending(path: "Kept.md"))
+            try manager.removeItem(at: archive)
+            try manager.createSymbolicLink(at: archive, withDestinationURL: real)
+        default: break
+        }
+        defer { restorePermissions(of: archive.appending(path: "Deep").path) }
+
+        // Named as the app names it, from a stored path: no trailing slash, which would follow a link by itself.
+        let named = URL(filePath: archive.path)
+        #expect(Attachments.namesNothing(in: named) == ["empty", "only Finder's file"].contains(kind))
+    }
+
+    @Test func aPictureLinkedFromAnArchiveUsedBeforeStays() async throws {
+        let before = folder.url.appending(path: "Archive before")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before],
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let photo = try picture("Photo")
+        let gone = try write("![](attachments/Photo.png)", to: ".trash/Gone.md")
+        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
+        try "![](attachments/Photo.png)".write(to: before.appending(path: "Kept.md"), atomically: true, encoding: .utf8)
+
+        try await store.deleteForever(gone)
+
+        #expect(exists(photo))
+    }
+
     /// A sync may write a note in place and give it back its old date: the time its attributes changed still moves,
     /// and no program can set that back (open item of 2026-12-08).
     @Test func aNoteWrittenInPlaceWithItsOldDateIsSeenAsChanged() throws {
@@ -175,6 +228,29 @@ import Testing
         if version == 2 { lock = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()) }
         let frontmatter = version == 3 ? "---\nplain-links:\n---\n" : ""
         _ = try write(frontmatter + NoteCipher.seal("secret", with: lock), to: path)
+    }
+
+    /// A place that is a link, pointed elsewhere while the walk reads, leads to a folder the walk did not read: every
+    /// picture stays (review of the past-archives fix, round 3).
+    @Test func aLinkPointedElsewhereDuringTheWalkKeepsEveryPicture() throws {
+        let a = try picture("a")
+        let manager = FileManager.default
+        let first = folder.url.appending(path: "First", directoryHint: .isDirectory)
+        let second = folder.url.appending(path: "Second", directoryHint: .isDirectory)
+        try manager.createDirectory(at: first, withIntermediateDirectories: true)
+        try manager.createDirectory(at: second, withIntermediateDirectories: true)
+        try Data("![](attachments/a.png)".utf8).write(to: second.appending(path: "Kept.md"))
+        let link = folder.url.appending(path: "Archive")
+        try manager.createSymbolicLink(at: link, withDestinationURL: first)
+
+        let named = Attachments.stillNamed(
+            [a], inFilesUnder: [folder.notes, link], skipping: Attachments.folder(in: folder.notes),
+            walking: {
+                try? FileManager.default.removeItem(at: link)  // the test's own link; the expectation tells
+                try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)  // the same
+            })
+
+        #expect(named == nil)
     }
 
     @Test func aVersion3NoteLinksNoPlainPicture() throws {

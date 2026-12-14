@@ -19,11 +19,13 @@ Obsidian's: ordinary files in one clear place, whose link to their notes is trac
   each one that no other file still names goes to the macOS Trash. Moving a note to Leaf's trash or the archive
   touches nothing, so a note put back finds its pictures. Pictures whose link was edited out of a note stay, as in
   Obsidian (the owner's choice).
-- **What counts as naming it.** Every file under the notes folder (notebooks, the archive and Leaf's trash
-  included; other hidden folders and `attachments/` itself left out) and in an archive kept elsewhere, up to 16 MB,
-  is read. A file names a picture when its text holds the picture's file name as it is or percent-encoded as Leaf
-  writes paths, in either Unicode form, ignoring case. That is deliberately loose: `![[Name.png]]`, HTML, reference
-  links and other apps' files all keep a picture. A wrong guess only ever keeps a file.
+- **What counts as naming it.** Every file under the notes folder (notebooks, the archive and Leaf's trash included;
+  other hidden folders and `attachments/` itself left out) and in an archive kept elsewhere (the one in use and those
+  chosen before it, whose notes stay where they are; 2026-12-09), up to 16 MB, is read. A file names a picture when its
+  text holds the picture's file name as it is or percent-encoded as Leaf writes paths, in either Unicode form, ignoring
+  case. That is deliberately loose: `![[Name.png]]`, HTML, reference links and other apps' files all keep a picture. A
+  wrong guess only ever keeps a file. An archive another Mac sharing the notes folder keeps outside it is not known on
+  this one (review of the past-archives fix).
 - **When unsure, nothing goes.** A file that cannot be read, or a note iCloud has not downloaded yet (`.icloud`
   placeholder), keeps every picture. The sheet saves what is being typed (and every sticky note) before deleting,
   so a link written a moment ago counts.

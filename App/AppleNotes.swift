@@ -38,7 +38,7 @@ enum AppleNotes {
     /// Notes that stops answering would otherwise leave the import working until Leaf quits (audit PERF-2).
     private static let patience = Duration.seconds(300)
 
-    @concurrent static func read() async throws -> [Note] {
+    @concurrent nonisolated static func read() async throws -> [Note] {
         let result: ExternalProgram.Result
         do {
             result = try await ExternalProgram.run(

@@ -7,7 +7,7 @@ import LeafCore
 /// Settings → Import: a folder of Markdown or text files (an export from Bear, Obsidian and the like), or notes from
 /// Apple Notes. The notes found are listed first, and only the ones chosen come in. Imports only add: a new notebook
 /// each time, and the source is only read.
-@MainActor @Observable
+@Observable
 final class ImportModel {
     /// One note offered for import, under the folder it is in.
     struct Candidate: Identifiable {
@@ -131,7 +131,9 @@ final class ImportModel {
         isWorking = true
         message = nil
         choice = nil
-        Task {
+        // The import writes, so nothing cancels it, and it keeps the model until it is done (CV-7.6).
+        Task { [weak self] in
+            guard let self else { return }
             defer { isWorking = false }
             do {
                 try await work()
@@ -147,25 +149,29 @@ final class ImportModel {
     private func show(_ message: Message) {
         self.message = message
         guard !message.isError else { return }
-        Task {
+        Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
-            if self.message?.id == message.id { self.message = nil }
+            if self?.message?.id == message.id { self?.message = nil }
         }
     }
 
     // MARK: Off the main actor
 
-    @concurrent private static func textFiles(in source: URL) async -> [URL] {
+    @concurrent nonisolated private static func textFiles(in source: URL) async -> [URL] {
         Importer.textFiles(in: source)
     }
 
-    @concurrent private static func importFolder(_ source: URL, files: [URL], into notes: URL, untitled: String)
+    @concurrent nonisolated private static func importFolder(
+        _ source: URL, files: [URL], into notes: URL, untitled: String
+    )
         async throws -> Importer.Report
     {
         try Importer.importFolder(source, files: files, into: notes, untitledPrefix: untitled)
     }
 
-    @concurrent private static func importNotes(_ incoming: [AppleNotes.Note], into notes: URL, untitled: String)
+    @concurrent nonisolated private static func importNotes(
+        _ incoming: [AppleNotes.Note], into notes: URL, untitled: String
+    )
         async throws -> Importer.Report
     {
         let converted = incoming.map { note in

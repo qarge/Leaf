@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
-import Editor
 import SwiftUI
 
 /// Every font beyond the four in the Font row, in a card over Settings, inside the sheet (ADR-0012).
 struct FontChooserView: View {
     @Bindable var model: FontChooserModel
     let dismiss: () -> Void
-    @AppStorage(Preferences.editorFont, store: Preferences.store) private var chosen = EditorFont.system.rawValue
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -110,7 +108,7 @@ struct FontChooserView: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Look.accent)
-                        .opacity(chosen == family ? 1 : 0)
+                        .opacity(model.chosen == family ? 1 : 0)
                     Text(verbatim: family)
                         .font(source == .downloadable ? .leafBody : model.preview(family))
                         .lineLimit(1)
@@ -128,7 +126,7 @@ struct FontChooserView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
-            .accessibilityAddTraits(chosen == family ? .isSelected : [])
+            .accessibilityAddTraits(model.chosen == family ? .isSelected : [])
             if source == .added {
                 SoftIconButton(
                     systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,

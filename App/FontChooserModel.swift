@@ -29,7 +29,11 @@ final class FontChooserModel {
     @ObservationIgnored private var requested: (family: String, replacing: String?)?
     @ObservationIgnored private var previews: [String: Font] = [:]
 
-    private var chosen: String? { Preferences.store.string(forKey: Preferences.editorFont) }
+    /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
+    /// (CV-11.5). Read again at every reload, so a download that ends later sees a Font segment chosen since.
+    private(set) var chosen = FontChooserModel.storedChoice
+
+    private static var storedChoice: String? { Preferences.store.string(forKey: Preferences.editorFont) }
 
     func load() async {
         reload()
@@ -126,9 +130,11 @@ final class FontChooserModel {
         added = FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
+        chosen = Self.storedChoice
     }
 
     private func select(_ family: String) {
         Preferences.store.set(family, forKey: Preferences.editorFont)
+        chosen = family
     }
 }

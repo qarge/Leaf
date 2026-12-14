@@ -32,7 +32,7 @@ final class FontChooserModel {
     private var chosen: String? { Preferences.store.string(forKey: Preferences.editorFont) }
 
     func load() async {
-        refresh()
+        reload()
         downloadable = await FontLibrary.downloadableFamilies()
     }
 
@@ -62,7 +62,7 @@ final class FontChooserModel {
             do {
                 try await FontLibrary.download(family)
                 downloadable.removeAll { $0 == family }
-                refresh()
+                reload()
                 if let requested, requested.family == family, requested.replacing == chosen { select(family) }
             } catch {
                 message = String(
@@ -78,7 +78,7 @@ final class FontChooserModel {
         do {
             let families = try FontLibrary.add(files, to: Preferences.fontsFolder)
             message = nil
-            refresh()
+            reload()
             if let family = families.first {
                 requested = (family, chosen)
                 select(family)
@@ -97,7 +97,7 @@ final class FontChooserModel {
         } catch {
             message = String(localized: "The font could not be removed: \(error.localizedDescription)")
         }
-        refresh()
+        reload()
         // The Mac may have the same family; only one that is gone gives way to the default face.
         if chosen == family, !installed.contains(family) { select(EditorFont.system.rawValue) }
     }
@@ -122,7 +122,7 @@ final class FontChooserModel {
         return preview
     }
 
-    private func refresh() {
+    private func reload() {
         added = FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         installed = FontLibrary.installedFamilies().filter { !added.contains($0) }

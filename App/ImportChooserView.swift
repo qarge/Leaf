@@ -6,13 +6,16 @@ import SwiftUI
 /// The notes found for import, by folder, each with a check: a folder's check takes all its notes. Import brings in
 /// the checked ones.
 struct ImportChooserView: View {
+    /// A long list's height before it scrolls, in points: about eight notes, as a trash stack's (`StackCard`).
+    private static let listHeight: CGFloat = 240
+
     @Bindable var model: ImportModel
 
     var body: some View {
         if let choice = model.choice {
             let count = choice.chosen.count
             let everything = count == choice.candidates.count
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Look.Space.m) {
                 HStack {
                     Text("Choose what to import").font(.leafHeadline)
                     Spacer()
@@ -21,7 +24,7 @@ struct ImportChooserView: View {
                     }
                 }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Look.Space.xxs) {
                         ForEach(choice.folders, id: \.name) { folder in
                             let ids = Set(folder.notes.map(\.id))
                             let chosen = ids.intersection(choice.chosen).count
@@ -47,15 +50,15 @@ struct ImportChooserView: View {
                                         model.choice?.chosen.insert(note.id)
                                     }
                                 }
-                                .padding(.leading, 24)
+                                .padding(.leading, Look.Space.xxxl)
                             }
                         }
                     }
-                    .padding(4)
+                    .padding(Look.Space.xs)
                 }
-                .frame(maxHeight: 280)
-                .softInset(in: RoundedRectangle(cornerRadius: 12))
-                HStack(spacing: 10) {
+                .frame(maxHeight: Self.listHeight)
+                .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
+                HStack(spacing: Look.Space.l) {
                     Spacer()
                     SoftTextButton(title: "Cancel") { model.choice = nil }
                         .keyboardShortcut(.cancelAction)

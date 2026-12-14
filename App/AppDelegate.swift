@@ -293,8 +293,11 @@ enum Preferences {
         SheetPlacement(rawValue: store.string(forKey: sheetPlacement) ?? "") ?? defaultPlacement
     }
     static var edge: SheetEdge { SheetEdge(rawValue: store.string(forKey: sheetEdge) ?? "") ?? defaultEdge }
-    /// A Boolean setting, or its default (one of the `…ByDefault` above) while it has never been set.
-    static func isOn(_ key: String, byDefault: Bool) -> Bool { store.object(forKey: key) as? Bool ?? byDefault }
+    /// A Boolean setting, or its default (one of the `…ByDefault` above) while it has never been set. Read by
+    /// `bool(forKey:)`, which also takes a launch argument's `YES`, a string that `as? Bool` would drop.
+    static func isOn(_ key: String, byDefault: Bool) -> Bool {
+        store.object(forKey: key) == nil ? byDefault : store.bool(forKey: key)
+    }
     /// Days a note stays in the trash; 0 keeps it until the trash is emptied by hand.
     static var trashDaysKept: Int { store.object(forKey: trashDays) as? Int ?? defaultTrashDays }
 

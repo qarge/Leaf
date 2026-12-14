@@ -9,6 +9,9 @@ import SwiftUI
 
 /// Settings, shown inside the sheet as cards. Every row says in a line what it does.
 struct SettingsView: View {
+    /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
+    private static let backupPathMaxWidth: CGFloat = 150
+
     let onBack: () -> Void
     let onHide: () -> Void
     let onShowShortcuts: () -> Void
@@ -87,7 +90,7 @@ struct SettingsView: View {
 
             ScrollView {
                 // Lazy: only the cards in view are built, so Settings open at once.
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: Look.Space.xl) {
                     shortcuts
                     ScreenCard(Text("Appearance"), systemImage: "paintpalette.fill", colors: Look.Tile.appearance) {
                         SettingRow("Theme") { ThemePicker() }
@@ -241,7 +244,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                .padding(12)
+                .padding(Look.Space.xl)
                 .dropdownMenus()  // over every card, not under the ones after the dropdown's
             }
         }
@@ -434,12 +437,12 @@ struct SettingsView: View {
                     ? "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
                     : "Chosen by you."
             ) {
-                HStack(spacing: 6) {
+                HStack(spacing: Look.Space.s) {
                     Text((backups.folder.path as NSString).abbreviatingWithTildeInPath)
                         .foregroundStyle(Look.muted)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .frame(maxWidth: 150, alignment: .trailing)
+                        .frame(maxWidth: Self.backupPathMaxWidth, alignment: .trailing)
                         .help(backups.folder.path)
                     SoftIconButton(
                         systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
@@ -465,7 +468,7 @@ struct SettingsView: View {
                 }
             }
             SettingRow("Last backup", detail: lastBackupDetail) {
-                HStack(spacing: 8) {
+                HStack(spacing: Look.Space.m) {
                     if backups.isWorking { ProgressView().controlSize(.small) }
                     SoftTextButton(title: "Back Up Now", action: backups.backUpNow)
                         .disabled(backups.isWorking)

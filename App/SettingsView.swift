@@ -21,17 +21,16 @@ struct SettingsView: View {
     @Bindable var archive: ArchiveSwitchModel
     @Bindable var backups: BackupModel
 
-    @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
+    @State private var launchesAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
-    /// Bumped by the recorder, so the warnings under the shortcut are worked out again.
     @State private var shortcutsChanged = 0
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
     @State private var importer = ImportModel()
     /// The menu of what the main shortcut opens is showing, over the cards below it.
-    @State private var openingMenuOpen = false
+    @State private var isOpeningMenuOpen = false
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store)
     private var archiveFolderPath = Preferences.defaultArchiveFolderPath
@@ -42,35 +41,35 @@ struct SettingsView: View {
     @AppStorage(Preferences.sheetPlacement, store: Preferences.store)
     private var placement = Preferences.defaultPlacement.rawValue
     @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store)
-    private var hideOnOutsideClick = Preferences.hidesOnOutsideClickByDefault
+    private var hidesOnOutsideClick = Preferences.hidesOnOutsideClickByDefault
     @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store)
-    private var hideAfterOpening = Preferences.hidesAfterOpeningElsewhereByDefault
+    private var hidesAfterOpening = Preferences.hidesAfterOpeningElsewhereByDefault
     @AppStorage(Preferences.showDockIcon, store: Preferences.store)
-    private var showDockIcon = Preferences.showsDockIconByDefault
+    private var showsDockIcon = Preferences.showsDockIconByDefault
     @AppStorage(Preferences.sheetTransparency, store: Preferences.store)
     private var transparency = Preferences.defaultTransparency
     @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store)
-    private var hideFromScreenCapture = Preferences.hidesFromScreenCaptureByDefault
+    private var hidesFromScreenCapture = Preferences.hidesFromScreenCaptureByDefault
     @AppStorage(Preferences.showInSpotlight, store: Preferences.store)
-    private var showInSpotlight = Preferences.showsInSpotlightByDefault
+    private var showsInSpotlight = Preferences.showsInSpotlightByDefault
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
     @AppStorage(Preferences.lineSpacing, store: Preferences.store)
     private var lineSpacing = Preferences.defaultLineSpacing
     @AppStorage(Preferences.spellChecking, store: Preferences.store)
-    private var spellChecking = Preferences.checksSpellingByDefault
+    private var checksSpelling = Preferences.checksSpellingByDefault
     @AppStorage(Preferences.focusMode, store: Preferences.store)
-    private var focusMode = Preferences.isFocusModeOnByDefault
+    private var isFocusModeOn = Preferences.isFocusModeOnByDefault
     @AppStorage(Preferences.newNoteTemplate, store: Preferences.store)
     private var newNoteTemplate = Preferences.defaultTemplate
     @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store)
     private var dailyNoteTemplate = Preferences.defaultTemplate
     @AppStorage(Preferences.typewriterMode, store: Preferences.store)
-    private var typewriterMode = Preferences.isTypewriterModeOnByDefault
+    private var isTypewriterModeOn = Preferences.isTypewriterModeOnByDefault
     @AppStorage(Preferences.emojiShortcodes, store: Preferences.store)
-    private var emojiShortcodes = Preferences.completesEmojiShortcodesByDefault
+    private var completesEmojiShortcodes = Preferences.completesEmojiShortcodesByDefault
     @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = Preferences.defaultTrashDays
     @AppStorage(Preferences.dailyBackups, store: Preferences.store)
-    private var dailyBackups = Preferences.backsUpDailyByDefault
+    private var backsUpDaily = Preferences.backsUpDailyByDefault
     @AppStorage(Preferences.encryptionMethod, store: Preferences.store)
     private var encryptionMethod = Preferences.defaultEncryptionMethod.rawValue
 
@@ -100,11 +99,11 @@ struct SettingsView: View {
                         SettingRow(
                             "Hide from screen capture",
                             detail: "Keeps the sheet out of screenshots and screen sharing, where macOS allows it."
-                        ) { SoftToggle(isOn: $hideFromScreenCapture, label: "Hide from screen capture") }
+                        ) { SoftToggle(isOn: $hidesFromScreenCapture, label: "Hide from screen capture") }
                         SettingRow(
                             "Show notes in Spotlight",
                             detail: "Finds notes by their titles and text in macOS Spotlight. Off takes them out."
-                        ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
+                        ) { SoftToggle(isOn: $showsInSpotlight, label: "Show notes in Spotlight") }
                     }
                     ScreenCard(Text("Writing"), systemImage: "textformat", colors: Look.Tile.writing) {
                         SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
@@ -120,20 +119,20 @@ struct SettingsView: View {
                                 ])
                         }
                         SettingRow("Focus mode", detail: "Fades every line but the one you are writing.") {
-                            SoftToggle(isOn: $focusMode, label: "Focus mode")
+                            SoftToggle(isOn: $isFocusModeOn, label: "Focus mode")
                         }
                         SettingRow(
                             "Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet."
                         ) {
-                            SoftToggle(isOn: $typewriterMode, label: "Typewriter mode")
+                            SoftToggle(isOn: $isTypewriterModeOn, label: "Typewriter mode")
                         }
                         SettingRow("Check spelling", detail: "Underlines words the system dictionary does not know.") {
-                            SoftToggle(isOn: $spellChecking, label: "Check spelling")
+                            SoftToggle(isOn: $checksSpelling, label: "Check spelling")
                         }
                         SettingRow(
                             "Emoji shortcodes", detail: "Type :heart: for ❤️. Suggestions appear after the colon."
                         ) {
-                            SoftToggle(isOn: $emojiShortcodes, label: "Emoji shortcodes")
+                            SoftToggle(isOn: $completesEmojiShortcodes, label: "Emoji shortcodes")
                         }
                     }
                     ScreenCard(Text("Sheet"), systemImage: "macwindow", colors: Look.Tile.sheet) {
@@ -176,12 +175,12 @@ struct SettingsView: View {
                             }
                         }
                         SettingRow("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
-                            SoftToggle(isOn: $hideOnOutsideClick, label: "Hide on a click outside")
+                            SoftToggle(isOn: $hidesOnOutsideClick, label: "Hide on a click outside")
                         }
                         SettingRow(
                             "Hide after opening something",
                             detail: "After a link opens, or a note is shown in Finder."
-                        ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
+                        ) { SoftToggle(isOn: $hidesAfterOpening, label: "Hide after opening something") }
                     }
                     ScreenCard(Text("Storage"), systemImage: "folder.fill", colors: Look.Tile.storage) {
                         FolderRow(
@@ -216,8 +215,8 @@ struct SettingsView: View {
                     importCard
                     ScreenCard(Text("General"), systemImage: "gearshape.fill", colors: Look.Tile.general) {
                         SettingRow("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
-                            SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
-                                .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                            SoftToggle(isOn: $launchesAtLogin, label: "Launch at login")
+                                .onChange(of: launchesAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
                         }
                         if let loginItemError {
                             MessageLine(kind: .error, text: Text(verbatim: loginItemError))
@@ -233,8 +232,8 @@ struct SettingsView: View {
                             }
                         }
                         SettingRow("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
-                            SoftToggle(isOn: $showDockIcon, label: "Show icon in Dock")
-                                .onChange(of: showDockIcon) { _, show in
+                            SoftToggle(isOn: $showsDockIcon, label: "Show icon in Dock")
+                                .onChange(of: showsDockIcon) { _, show in
                                     NSApp.setActivationPolicy(show ? .regular : .accessory)
                                 }
                         }
@@ -393,8 +392,8 @@ struct SettingsView: View {
                 "Back up every day",
                 detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
             ) {
-                SoftToggle(isOn: $dailyBackups, label: "Back up every day")
-                    .onChange(of: dailyBackups) { _, on in if on { backups.backUpIfDue() } }
+                SoftToggle(isOn: $backsUpDaily, label: "Back up every day")
+                    .onChange(of: backsUpDaily) { _, isOn in if isOn { backups.backUpIfDue() } }
                     .accessibilityIdentifier("dailyBackupsSwitch")
             }
             SettingRow(
@@ -457,7 +456,7 @@ struct SettingsView: View {
 
     private var lastBackupDetail: LocalizedStringKey {
         guard let last = backups.backups.first else {
-            return dailyBackups ? "None yet. The first one is made in a moment." : "None yet."
+            return backsUpDaily ? "None yet. The first one is made in a moment." : "None yet."
         }
         let when = last.created.formatted(.relative(presentation: .named))
         // One format, "%@ · %@", its parts in the reader's language already (CV-12.3).
@@ -493,7 +492,7 @@ struct SettingsView: View {
             SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,
-                    isOpen: $openingMenuOpen
+                    isOpen: $isOpeningMenuOpen
                 )
                 .accessibilityIdentifier("mainShortcutOpensButton")
             }
@@ -537,11 +536,11 @@ struct SettingsView: View {
         onNotesFolderChange(URL(filePath: notesFolderPath))
     }
 
-    private func setLaunchAtLogin(_ enabled: Bool) {
+    private func setLaunchAtLogin(_ isOn: Bool) {
         defer { readLoginItemStatus() }
-        guard enabled != Self.isLoginItemOn(SMAppService.mainApp.status) else { return }
+        guard isOn != Self.isLoginItemOn(SMAppService.mainApp.status) else { return }
         do {
-            if enabled {
+            if isOn {
                 try SMAppService.mainApp.register()
             } else {
                 try SMAppService.mainApp.unregister()
@@ -561,7 +560,7 @@ struct SettingsView: View {
     /// The switch follows the real status, which System Settings can change while Leaf runs (audit AP-4).
     private func readLoginItemStatus() {
         let status = SMAppService.mainApp.status
-        if launchAtLogin != Self.isLoginItemOn(status) { launchAtLogin = Self.isLoginItemOn(status) }
+        if launchesAtLogin != Self.isLoginItemOn(status) { launchesAtLogin = Self.isLoginItemOn(status) }
         loginItemNeedsApproval = status == .requiresApproval
     }
 }

@@ -51,9 +51,10 @@ final class BackupModel {
         let store = Preferences.store
         guard !store.bool(forKey: Preferences.backupsMovedToDefault) else { return }
         store.set(true, forKey: Preferences.backupsMovedToDefault)
-        guard !folderPath.isEmpty,
-            (try? Backups.move(from: URL(filePath: folderPath), to: Preferences.defaultBackupFolder)) == true
-        else { return }
+        guard !folderPath.isEmpty else { return }
+        let old = URL(filePath: folderPath)
+        let moved = (try? Backups.move(from: old, to: Preferences.defaultBackupFolder)) == true  // or it stays chosen
+        guard moved else { return }
         folderPath = ""
         store.set("", forKey: Preferences.backupFolderPath)  // didSet does not run in init
     }
@@ -64,7 +65,7 @@ final class BackupModel {
 
     /// Shows the folder in Finder, made first when no backup has been written there yet.
     func revealFolder() {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // only to show it
         onReveal(folder)
     }
 

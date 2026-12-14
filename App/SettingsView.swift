@@ -19,11 +19,22 @@ struct SettingsView: View {
     let onMoveArchivedBack: () async -> Void
     @Bindable var backups: BackupModel
 
+    /// The archived notes counted when the archive is being switched off, while Settings ask what becomes of them.
+    @State private var archivedCount: Int?
+    @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
+    /// macOS registered the login item but waits for the user's approval in System Settings.
+    @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
+    @State private var loginItemError: String?
+    /// Bumped by the recorder, so the warnings under the shortcut are worked out again.
+    @State private var shortcutsChanged = 0
+    /// The font chooser while it is open; a new one each time, so its lists are fresh.
+    @State private var fontChooser: FontChooserModel?
+    @State private var importer = ImportModel()
+    /// The menu of what the main shortcut opens is showing, over the cards below it.
+    @State private var openingMenuOpen = false
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
     @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
     @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
-    /// The archived notes counted when the archive is being switched off, while Settings ask what becomes of them.
-    @State private var archivedCount: Int?
     @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
         .rawValue
     @AppStorage(Preferences.sheetEdge, store: Preferences.store) private var sheetEdge = SheetEdge.right.rawValue
@@ -48,17 +59,6 @@ struct SettingsView: View {
     @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
     @AppStorage(Preferences.encryptionMethod, store: Preferences.store) private var encryptionMethod = EncryptionMethod
         .touchID.rawValue
-    @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
-    /// macOS registered the login item but waits for the user's approval in System Settings.
-    @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
-    @State private var loginItemError: String?
-    /// Bumped by the recorder, so the warnings under the shortcut are worked out again.
-    @State private var shortcutsChanged = 0
-    /// The font chooser while it is open; a new one each time, so its lists are fresh.
-    @State private var fontChooser: FontChooserModel?
-    @State private var importer = ImportModel()
-    /// The menu of what the main shortcut opens is showing, over the cards below it.
-    @State private var openingMenuOpen = false
 
     var body: some View {
         VStack(spacing: 0) {

@@ -465,7 +465,8 @@ struct SettingsView: View {
             return dailyBackups ? "None yet. The first one is made in a moment." : "None yet."
         }
         let when = last.created.formatted(.relative(presentation: .named))
-        return LocalizedStringKey("\(when) · \(BackupModel.notes(last.noteCount))")  // already in the reader's language
+        // One format, "%@ · %@", its parts in the reader's language already (CV-12.3).
+        return "\(when) · \(BackupModel.notes(last.noteCount))"
     }
 
     private func chooseBackupFolder() {

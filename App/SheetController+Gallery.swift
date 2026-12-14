@@ -426,7 +426,7 @@ extension SheetController {
         guard let store else { throw SheetError.noNotesFolder }
         let folder = backups.folder
         await flush(renaming: true)
-        guard autosaver.isIdle, self.store === store else { throw NotSavedFirst() }
+        guard autosaver.isIdle, self.store === store else { throw BackupError.notSavedFirst }
         try await Backups.make(
             notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: .beforeRestore)
         // From here notes may have gone to the trash, so the folder opens anew also when the restore fails partway:

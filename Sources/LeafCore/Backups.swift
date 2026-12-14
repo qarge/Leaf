@@ -31,13 +31,6 @@ public enum Backups {
         public var unchanged = 0
     }
 
-    public enum BackupError: Error, Equatable {
-        /// The backups folder lies inside the notes folder or the archive, so backups would copy themselves.
-        case insideNotes(URL)
-        /// A folder under the notes or the archive could not be read, so nothing was copied or restored.
-        case unreadable(URL)
-    }
-
     /// How many backups are kept; the oldest go first.
     public static let kept = 30
     static let namePrefix = "Leaf Backup "
@@ -299,7 +292,17 @@ public enum Backups {
     }
 }
 
-extension Backups.BackupError: LocalizedError {
+/// Why a backup or a restore did not happen.
+public enum BackupError: Error, Equatable, Sendable {
+    /// The backups folder lies inside the notes folder or the archive, so backups would copy themselves.
+    case insideNotes(URL)
+    /// A folder under the notes or the archive could not be read, so nothing was copied or restored.
+    case unreadable(URL)
+    /// The note being written could not be saved, so a restore does not start: it could write over that text.
+    case notSavedFirst
+}
+
+extension BackupError: LocalizedError {
     /// The words for a case the person has to act on, from the app's catalog, as `NoteStoreError`'s; the app says the
     /// other in its own words.
     public var errorDescription: String? {
@@ -308,7 +311,7 @@ extension Backups.BackupError: LocalizedError {
             String(
                 localized: "The folder “\(folder.path)” cannot be read.",
                 comment: "A backup or a restore stopped; the argument is the full path of the folder")
-        case .insideNotes:
+        case .insideNotes, .notSavedFirst:
             nil
         }
     }

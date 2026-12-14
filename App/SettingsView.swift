@@ -249,7 +249,7 @@ struct SettingsView: View {
             if let fontChooser {
                 FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
             }
-            if backups.isListOpen { BackupList(model: backups).accessibilityAddTraits(.isModal) }
+            if backups.isListOpen { BackupListView(model: backups).accessibilityAddTraits(.isModal) }
             archiveQuestion
         }
         .onExitCommand(perform: onHide)

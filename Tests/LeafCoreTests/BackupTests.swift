@@ -88,12 +88,12 @@ import Testing
     }
 
     @Test func aBackupsFolderInsideTheNotesOrTheArchiveIsRefused() async throws {
-        await #expect(throws: Backups.BackupError.insideNotes(folder.notes.appending(path: "Backups"))) {
+        await #expect(throws: BackupError.insideNotes(folder.notes.appending(path: "Backups"))) {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: folder.notes.appending(path: "Backups"),
                 reason: .manual)
         }
-        await #expect(throws: Backups.BackupError.self) {
+        await #expect(throws: BackupError.self) {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: outsideArchive, reason: .manual)
         }
@@ -109,7 +109,7 @@ import Testing
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
 
-        let error = await #expect(throws: Backups.BackupError.self) {
+        let error = await #expect(throws: BackupError.self) {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
         }

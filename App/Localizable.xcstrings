@@ -6167,6 +6167,8 @@
       }
     },
     "the backup folder is inside the notes folder. Choose another one.": {
+      "comment": "Ends “Leaf could not make the backup: …”",
+      "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6177,6 +6179,8 @@
       }
     },
     "the note you are writing could not be saved first. Nothing was changed.": {
+      "comment": "Ends “Leaf could not restore the notes: …”",
+      "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {

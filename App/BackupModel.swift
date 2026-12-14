@@ -83,7 +83,7 @@ final class BackupModel {
                 dailyFailure = nil
                 reload()
             } catch {
-                let reason = Self.describe(error)
+                let reason = error.localizedDescription
                 Log.app.error("Could not make the daily backup: \(reason, privacy: .private)")
                 dailyFailure = reason
                 message = String(localized: "Leaf could not make the daily backup: \(reason)")
@@ -120,7 +120,7 @@ final class BackupModel {
                 reload()
                 message = String(localized: "Backup made: \(Self.notes(backup.noteCount)).")
             } catch {
-                message = String(localized: "Leaf could not make the backup: \(Self.describe(error))")
+                message = String(localized: "Leaf could not make the backup: \(error.localizedDescription)")
             }
         }
     }
@@ -138,7 +138,7 @@ final class BackupModel {
                 isListOpen = false
                 message = Self.describe(report)
             } catch {
-                message = String(localized: "Leaf could not restore the notes: \(Self.describe(error))")
+                message = String(localized: "Leaf could not restore the notes: \(error.localizedDescription)")
             }
         }
     }
@@ -155,14 +155,4 @@ final class BackupModel {
 
     /// "1 note", "12 notes", with the plural forms of each language.
     static func notes(_ count: Int) -> String { String(localized: "\(count) notes") }
-
-    private static func describe(_ error: any Error) -> String {
-        if case BackupError.notSavedFirst = error {
-            return String(localized: "the note you are writing could not be saved first. Nothing was changed.")
-        }
-        if case BackupError.insideNotes = error {
-            return String(localized: "the backup folder is inside the notes folder. Choose another one.")
-        }
-        return error.localizedDescription
-    }
 }

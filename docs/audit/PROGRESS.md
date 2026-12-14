@@ -464,11 +464,15 @@
     hide; only the newest store of a recovery folder removes them. Four fresh Opus reviews; their Important points
     fixed with tests that failed first (HFS+ one-second times only by the reviewer's probe), minors in the ledger.
     Merged into `main` by the owner through pull request #2 on 2026-12-09.
-  - [ ] Found by the fourth review (older than the branch): notes left in an archive folder chosen before are read by
+  - [x] Found by the fourth review (older than the branch): notes left in an archive folder chosen before are read by
     no picture check. Fixed on `fix/past-archives-2026-12-09` (Settings remembers earlier archive folders, the store
     reads them by the rules of the one in use; a folder that holds nothing is not remembered; a notes folder or
     archive reached through a link is read where it leads). Four fresh reviews, their points fixed with tests that
-    failed first; waiting for the owner's merge.
+    failed first. Merged into `main` by the owner through pull request #3 on 2026-12-14.
+  - Housekeeping of 2026-12-13 and 14 (the owner's requests; HISTORY.md) on `chore/housekeeping-2026-12-13`: c4826c2 (the
+    Wisp line in CLAUDE.md), 1b96e7e (the UI tests remove their folders whole, also after a failure or a stopped run),
+    7aa53cc (KeyboardShortcuts pinned by its commit). Reviewed in a fresh subagent
+    (`/code-review high` on pull request #4, 2026-12-14): no findings.
 
 ## Audit of 2026-10-01
 

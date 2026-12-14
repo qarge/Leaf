@@ -12,6 +12,33 @@ final class SheetFlowUITests: XCTestCase {
     /// The owner's clipboard, put back after each test: the tests paste through it.
     private var savedClipboard: [[NSPasteboard.PasteboardType: Data]] = []
 
+    /// A run stopped before tearDown (a crash, a timeout, a cancelled run) leaves its folders: the next run removes them.
+    override class func setUp() {
+        super.setUp()
+        let temporary = FileManager.default.temporaryDirectory
+        for leftover in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil))
+            ?? [] where leftover.lastPathComponent.hasPrefix("LeafUITests-")
+        {
+            removeWhole(leftover)
+        }
+    }
+
+    /// Removes a test's folder whole: `removeItem` stops at a folder a test made read-only and did not give its
+    /// permissions back, failing first, and the rest stays in the runner's container. Links are never followed.
+    private static func removeWhole(_ url: URL) {
+        let manager = FileManager.default
+        func makeWritable(_ url: URL) {
+            let type = (try? manager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+            guard type == .typeDirectory else { return }
+            try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            for child in (try? manager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [] {
+                makeWritable(child)
+            }
+        }
+        makeWritable(url)
+        try? manager.removeItem(at: url)
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
         savedClipboard = (NSPasteboard.general.pasteboardItems ?? []).map { item in
@@ -23,7 +50,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: folder)
+        Self.removeWhole(folder)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects(
             savedClipboard.map { saved in
@@ -394,7 +421,6 @@ final class SheetFlowUITests: XCTestCase {
         let file = try XCTUnwrap(noteNames().first.map { notes.appending(path: $0) })
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
         let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
-        defer { try? FileManager.default.setAttributes(writable, ofItemAtPath: notes.path) }
         editor.typeText("\nmore")
         let ok = app.sheets.firstMatch.buttons["OK"]
         XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
@@ -428,7 +454,6 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
         let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
-        defer { try? FileManager.default.setAttributes(writable, ofItemAtPath: notes.path) }
         editor.typeText(" more")
         let ok = app.sheets.firstMatch.buttons["OK"]
         XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
@@ -461,8 +486,6 @@ final class SheetFlowUITests: XCTestCase {
         let locked = folder.appending(path: "notes/Locked")
         try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-        let unlocked: [FileAttributeKey: Any] = [.posixPermissions: 0o755]  // so tearDown can remove it
-        defer { XCTAssertNoThrow(try FileManager.default.setAttributes(unlocked, ofItemAtPath: locked.path)) }
         let backups = folder.appending(path: "backups")
         let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
         // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
@@ -2069,7 +2092,6 @@ final class SheetFlowUITests: XCTestCase {
         _ = encryptPhoto(in: app)
         let recovery = folder.appending(path: "recovery")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery.path) }
         removeEncryption(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
@@ -2089,7 +2111,6 @@ final class SheetFlowUITests: XCTestCase {
         _ = encryptPhoto(in: app)
         let notes = folder.appending(path: "notes")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: notes.path) }
         removeEncryption(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
@@ -2328,7 +2349,6 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { self.notesText().contains("plain-links: teal.png") }, "the typed link is saved")
         let attachments = folder.appending(path: "notes/attachments")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
-        defer { restorePermissions(of: attachments.path) }
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
         let unlocked = unlock(in: app)
@@ -2345,7 +2365,6 @@ final class SheetFlowUITests: XCTestCase {
         _ = try writePhotoNote()
         let attachments = folder.appending(path: "notes/attachments")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
-        defer { restorePermissions(of: attachments.path) }
         let app = launchLeaf()
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
@@ -2450,11 +2469,6 @@ final class SheetFlowUITests: XCTestCase {
         let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""  // unreadable now: the wait reads it again
         let lines = text.components(separatedBy: "\n")
         return lines.firstIndex(of: "-----BEGIN LEAF ENCRYPTED NOTE-----").map { lines[$0 + 1] } ?? ""
-    }
-
-    /// Gives a folder a test made read-only its permissions back.
-    private func restorePermissions(of path: String) {
-        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)  // else it stays in /tmp
     }
 
     /// Shows the sheet over a locked note and opens it with the password pw1; answers its editor.

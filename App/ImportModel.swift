@@ -3,6 +3,7 @@
 
 import Foundation
 import LeafCore
+import UniformTypeIdentifiers
 
 /// Settings → Import: a folder of Markdown or text files (an export from Bear, Obsidian and the like), or notes from
 /// Apple Notes. The notes found are listed first, and only the ones chosen come in. Imports only add: a new notebook
@@ -50,19 +51,23 @@ final class ImportModel {
 
     // MARK: Finding notes
 
-    func importFolder() {
+    /// Markdown or text files, folders of them, or both (the owner's request, 2026-12-14). The notebook is named after
+    /// the folder they share, and pictures they link are taken from inside it.
+    func importFiles() {
         let notes = Preferences.notesFolder
-        guard
-            let source = OpenPanel.chooseFolder(
-                String(localized: "Choose a folder of Markdown or text files to copy into Leaf"))
-        else { return }
+        let chosen = OpenPanel.chooseFiles(
+            String(localized: "Choose Markdown or text files, or folders of them, to copy into Leaf"),
+            of: Importer.textExtensions.compactMap { UTType(filenameExtension: $0) }, includesFolders: true)
+        guard !chosen.isEmpty else { return }
         // Importing the notes folder into itself, or a folder holding it, would copy notes into their own folder.
-        guard !Backups.isInside(source, notes), !Backups.isInside(notes, source) else {
-            return show(Message(text: String(localized: "Choose a folder outside the notes folder."), isError: true))
+        guard chosen.allSatisfy({ !Backups.isInside($0, notes) && !Backups.isInside(notes, $0) }) else {
+            return show(
+                Message(text: String(localized: "Choose files or folders outside the notes folder."), isError: true))
         }
+        let source = Self.sharedFolder(of: chosen)
         let untitled = String(localized: "Untitled")
         find {
-            let files = await Self.textFiles(in: source)
+            let files = await Self.textFiles(in: chosen)
             let top = source.standardizedFileURL.path
             let candidates = files.enumerated().map { index, file in
                 let folder = file.deletingLastPathComponent().standardizedFileURL.path
@@ -159,8 +164,23 @@ final class ImportModel {
 
     // MARK: Off the main actor
 
-    @concurrent nonisolated private static func textFiles(in source: URL) async -> [URL] {
-        Importer.textFiles(in: source)
+    /// The chosen files, and the text files in the chosen folders.
+    @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [URL] {
+        chosen.flatMap { isFolder($0) ? Importer.textFiles(in: $0) : [$0] }
+    }
+
+    /// A folder chosen alone is its own; otherwise the deepest folder that holds everything chosen.
+    private static func sharedFolder(of chosen: [URL]) -> URL {
+        if chosen.count == 1, isFolder(chosen[0]) { return chosen[0] }
+        let paths = chosen.map { $0.deletingLastPathComponent().standardizedFileURL.pathComponents }
+        let shared = paths.dropFirst().reduce(paths[0]) { shared, path in
+            Array(zip(shared, path).prefix { $0 == $1 }.map(\.0))
+        }
+        return URL(filePath: NSString.path(withComponents: shared), directoryHint: .isDirectory)
+    }
+
+    private nonisolated static func isFolder(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }
 
     @concurrent nonisolated private static func importFolder(

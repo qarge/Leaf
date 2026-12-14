@@ -8,23 +8,26 @@ import UniformTypeIdentifiers
 enum OpenPanel {
     /// Asks for one folder, starting at `path` when there is one: the folder chosen, or nil.
     static func chooseFolder(_ message: String, from path: String? = nil) -> URL? {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.directoryURL = path.map { URL(filePath: $0) }
-        return run(panel, message).first
+        run(message) { panel in
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.canCreateDirectories = true
+            panel.directoryURL = path.map { URL(filePath: $0) }
+        }.first
     }
 
-    /// Asks for files of `types`: those chosen, or none.
-    static func chooseFiles(_ message: String, of types: [UTType]) -> [URL] {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = types
-        panel.allowsMultipleSelection = true
-        return run(panel, message)
+    /// Asks for files of `types`, and folders too when `includesFolders`: those chosen, or none.
+    static func chooseFiles(_ message: String, of types: [UTType], includesFolders: Bool = false) -> [URL] {
+        run(message) { panel in
+            panel.allowedContentTypes = includesFolders ? types + [.folder] : types
+            panel.canChooseDirectories = includesFolders
+            panel.allowsMultipleSelection = true
+        }
     }
 
-    private static func run(_ panel: NSOpenPanel, _ message: String) -> [URL] {
+    private static func run(_ message: String, setUp: (NSOpenPanel) -> Void) -> [URL] {
+        let panel = NSOpenPanel()
+        setUp(panel)
         panel.message = message
         NSApp.activate()
         return panel.runModal() == .OK ? panel.urls : []

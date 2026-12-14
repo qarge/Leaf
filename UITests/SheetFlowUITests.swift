@@ -831,7 +831,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         var missing = [
             "Choose Notes Folder", "Choose Archive Folder", "Choose Font", "Choose Backup Folder",
-            "Choose Folder to Import",
+            "Choose Files to Import",
         ]
         // A lazy stack: each card is there only while it is scrolled into view.
         for _ in 0..<15 where !missing.isEmpty {

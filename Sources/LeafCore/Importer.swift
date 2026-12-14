@@ -27,7 +27,8 @@ public enum Importer {
         public var skipped: [URL] = []
     }
 
-    static let textExtensions: Set<String> = ["md", "markdown", "txt"]
+    /// The extensions of the files an import copies.
+    public static let textExtensions: Set<String> = ["md", "markdown", "txt"]
 
     /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
     /// notes already there.

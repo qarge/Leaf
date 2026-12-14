@@ -656,12 +656,12 @@
         }
       }
     },
-    "A folder of notes": {
+    "Markdown or text files": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка с заметками"
+            "value": "Файлы Markdown или текст"
           }
         }
       }
@@ -1287,12 +1287,12 @@
         }
       }
     },
-    "Choose Folder to Import": {
+    "Choose Files to Import": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать папку для импорта"
+            "value": "Выбрать файлы для импорта"
           }
         }
       }
@@ -1337,22 +1337,22 @@
         }
       }
     },
-    "Choose a folder of Markdown or text files to copy into Leaf": {
+    "Choose Markdown or text files, or folders of them, to copy into Leaf": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите папку с файлами Markdown или текстом, чтобы скопировать их в Leaf"
+            "value": "Выберите файлы Markdown или текст либо папки с ними, чтобы скопировать их в Leaf"
           }
         }
       }
     },
-    "Choose a folder outside the notes folder.": {
+    "Choose files or folders outside the notes folder.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите папку вне папки заметок."
+            "value": "Выберите файлы или папки вне папки заметок."
           }
         }
       }
@@ -3191,12 +3191,12 @@
         }
       }
     },
-    "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are.": {
+    "Files you choose, or a folder of them, such as an export from Bear or Obsidian. They are copied, as they are.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файлы Markdown или текст, например экспорт из Bear или Obsidian. Они копируются как есть."
+            "value": "Выбранные файлы или папка с ними, например экспорт из Bear или Obsidian. Они копируются как есть."
           }
         }
       }

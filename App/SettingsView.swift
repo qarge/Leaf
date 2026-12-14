@@ -319,11 +319,12 @@ struct SettingsView: View {
     private var importCard: some View {
         ScreenCard(Text("Import"), systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
             SettingRow(
-                "A folder of notes",
-                detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
+                "Markdown or text files",
+                detail:
+                    "Files you choose, or a folder of them, such as an export from Bear or Obsidian. They are copied, as they are."
             ) {
-                SoftTextButton(title: "Choose…", action: importer.importFolder)
-                    .accessibilityLabel("Choose Folder to Import")  // what a press does (DS-3.26)
+                SoftTextButton(title: "Choose…", action: importer.importFiles)
+                    .accessibilityLabel("Choose Files to Import")  // what a press does (DS-3.26)
                     .accessibilityIdentifier("importFolderButton")
             }
             SettingRow(

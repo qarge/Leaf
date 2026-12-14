@@ -271,7 +271,7 @@ final class SheetFlowUITests: XCTestCase {
         georgia.click()
 
         search.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitUntil { !app.buttons["closeFontsButton"].exists }, "Esc closes the chooser")
+        XCTAssertTrue(waitUntil { !search.exists }, "Esc closes the chooser")
         XCTAssertTrue(app.buttons["backButton"].exists, "and leaves Settings open")
         // Read once the chooser is closed: while it is open, Settings behind it are out of VoiceOver's reach.
         XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
@@ -294,7 +294,8 @@ final class SheetFlowUITests: XCTestCase {
         let family = app.buttons["American Typewriter"]
         XCTAssertTrue(family.waitForExistence(timeout: 5), "the chooser lists a font every Mac has")
         family.click()
-        app.buttons["closeFontsButton"].click()
+        app.buttons["Close"].firstMatch.click()  // the panel's ×
+        XCTAssertTrue(waitUntil { !app.textFields["fontSearchField"].exists }, "the × closes the chooser")
         app.buttons["Default"].click()
         for name in ["Default", "Rounded", "Serif", "Mono"] {
             XCTAssertTrue(hasInk(app.buttons[name]), "\(name) is still written on its segment")

@@ -88,7 +88,7 @@ struct WelcomeView: View {
         .onAppear { DispatchQueue.main.async { isFocused = true } }  // once it is there (CV-11.6)
         .overlay {
             if let fontChooser {
-                FontChooserView(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+                FontChooserView(model: fontChooser) { self.fontChooser = nil }
             }
         }
         // Keys the chooser leaves alone never turn the page under it.

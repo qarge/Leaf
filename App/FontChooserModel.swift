@@ -50,7 +50,7 @@ final class FontChooserModel {
         return query.isEmpty ? all : all.filter { $0.localizedStandardContains(query) }
     }
 
-    var nothingMatches: Bool {
+    var matchesNothing: Bool {
         !query.isEmpty && [Source.added, .installed, .downloadable].allSatisfy { families($0).isEmpty }
     }
 

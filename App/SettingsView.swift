@@ -247,7 +247,7 @@ struct SettingsView: View {
             // Modal for VoiceOver too: it reaches only what floats over Settings. Each on its own: an empty group
             // made modal hid the whole of Settings.
             if let fontChooser {
-                FontChooserView(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+                FontChooserView(model: fontChooser) { self.fontChooser = nil }
             }
             if backups.isListOpen { BackupListView(model: backups) }
             archiveQuestion

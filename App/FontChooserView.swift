@@ -3,138 +3,131 @@
 
 import SwiftUI
 
-/// Every font beyond the four in the Font row, in a card over Settings, inside the sheet (ADR-0012).
+/// Every font beyond the four in the Font row, on a panel over Settings, inside the sheet (ADR-0012, DS-3.7): a
+/// search, the families in three groups, each written in its own face, and Add Font File… at the end.
 struct FontChooserView: View {
     @Bindable var model: FontChooserModel
     let dismiss: () -> Void
-    @FocusState private var searching: Bool
+    @FocusState private var isSearching: Bool
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: dismiss)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 9) {
-                    IconTile(systemImage: "textformat", colors: Look.Tile.fonts)
-                    Text("Fonts").font(.leafHeadline)
-                    Spacer()
-                    SoftIconButton(
-                        systemImage: "xmark", label: "Close", size: Look.IconButtonSize.medium, action: dismiss
-                    )
-                    .accessibilityIdentifier("closeFontsButton")
-                }
-                searchField
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        section("Added to Leaf", .added)
-                        section("On this Mac", .installed)
-                        section("From Apple", .downloadable, detail: "Downloaded when you choose one.")
-                        if model.nothingMatches {
-                            Text("No fonts match.").foregroundStyle(Look.muted).padding(10)
-                        }
+        OverlayCard(panel: Text("Fonts"), systemImage: "textformat", colors: Look.Tile.fonts, onCancel: dismiss) {
+            SoftField(title: "Search fonts", systemImage: "magnifyingglass") {
+                TextField("Search fonts", text: $model.query)
+                    .focused($isSearching)
+                    .onExitCommand(perform: dismiss)
+                    .accessibilityIdentifier("fontSearchField")
+            }
+            .onAppear { DispatchQueue.main.async { isSearching = true } }  // once the field is there (CV-11.6)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Look.Space.xxs) {
+                    FontSection(title: "Added to Leaf", model: model, source: .added)
+                    FontSection(title: "On this Mac", model: model, source: .installed)
+                    FontSection(
+                        title: "From Apple", detail: "Downloaded when you choose one.", model: model,
+                        source: .downloadable)
+                    if model.matchesNothing {
+                        Text("No fonts match.")
+                            .foregroundStyle(Look.muted)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Look.Space.xxxl)
                     }
                 }
-                if let message = model.message {
-                    Text(verbatim: message)
-                        .font(.leafCaption)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 10) {
-                    Text("A font file you add is copied, and only Leaf uses it.")
-                        .font(.leafCaption)
-                        .foregroundStyle(Look.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    SoftTextButton(title: "Add Font File…", action: model.addFiles)
-                        .accessibilityIdentifier("addFontFileButton")
-                }
             }
-            .font(.leafBody)
-            .padding(16)
-            .frame(maxWidth: 420, maxHeight: 560)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
-            .padding(24)
+            if let message = model.message {
+                MessageLine(kind: .warning, text: Text(verbatim: message))
+            }
+            HStack(spacing: Look.Space.l) {
+                Text("A font file you add is copied, and only Leaf uses it.")
+                    .font(.leafCaption)
+                    .foregroundStyle(Look.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Look.Space.m)
+                SoftTextButton(title: "Add Font File…", action: model.addFiles)
+                    .accessibilityIdentifier("addFontFileButton")
+            }
         }
-        .onExitCommand(perform: dismiss)
         .task { await model.load() }
     }
+}
 
-    private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Look.muted).accessibilityHidden(true)
-            TextField("Search fonts", text: $model.query)
-                .textFieldStyle(.plain)
-                .focused($searching)
-                .onExitCommand(perform: dismiss)
-                .accessibilityLabel(Text("Search fonts"))
-                .accessibilityIdentifier("fontSearchField")
-        }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 30)
-        .softInset(in: Capsule())
-        // On the next pass, as the gallery's naming card does: asked at once, the field was not ready, and AppKit gave
-        // the keyboard to the first field in the window instead, the main shortcut's recorder, which then recorded
-        // the next keys pressed and held every Leaf shortcut off.
-        .onAppear { DispatchQueue.main.async { searching = true } }
-    }
+/// One group of the list under its heading, left out while it has no family to show.
+private struct FontSection: View {
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey?
+    let model: FontChooserModel
+    let source: FontChooserModel.Source
 
-    @ViewBuilder
-    private func section(
-        _ title: LocalizedStringKey, _ source: FontChooserModel.Source, detail: LocalizedStringKey? = nil
-    ) -> some View {
+    var body: some View {
         let families = model.families(source)
         if !families.isEmpty {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 Text(title).font(.leafCaption.weight(.semibold))
                 if let detail { Text(detail).font(.leafCaption) }
             }
             .foregroundStyle(Look.faint)
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .padding(.bottom, 2)
-            ForEach(families, id: \.self) { row($0, source) }
+            .padding(.horizontal, Look.Inset.menuRow.leading)
+            .padding(.top, Look.Space.m)
+            .padding(.bottom, Look.Space.xxs)
+            ForEach(families, id: \.self) { FontRow(model: model, family: $0, source: source) }
         }
     }
+}
 
-    private func row(_ family: String, _ source: FontChooserModel.Source) -> some View {
-        HStack(spacing: 4) {
-            Button {
-                model.choose(family)
-            } label: {
-                HStack(spacing: 8) {
+/// One family on the list (DS-3.4), written in its own face once it is on this Mac; a press chooses it, and the
+/// chosen one has the check. A family from Apple shows its download at the row's end; one added to Leaf has Remove
+/// from Leaf there, before its check.
+private struct FontRow: View {
+    /// The room an added family's row keeps at its end, in points: Remove from Leaf (22), the gap (4) and the check
+    /// (12), less the row's own gap before its end (10). The check then stands where every other row's does.
+    private static let endRoom: CGFloat = 28
+
+    let model: FontChooserModel
+    let family: String
+    let source: FontChooserModel.Source
+    /// The pointer is on Remove from Leaf, so the row stays lit around it.
+    @State private var isButtonHovered = false
+
+    var body: some View {
+        let isSelected = model.chosen == family
+        MenuRow(
+            title: Text(verbatim: family).font(source == .downloadable ? .leafBody : model.preview(family)),
+            isSelected: isSelected, accessory: source == .installed ? .check : .room(Self.endRoom),
+            isLit: isButtonHovered, keepsIconRoom: false
+        ) {
+            model.choose(family)
+        }
+        .overlay(alignment: .trailing) {
+            HStack(spacing: Look.Space.xs) {
+                switch source {
+                case .added:
+                    SoftIconButton(
+                        systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
+                        isBordered: false
+                    ) {
+                        model.remove(family)
+                    }
+                    .onHover { isButtonHovered = $0 }
+                    // The check, drawn here since the room stands in its place.
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.leafMark)
                         .foregroundStyle(Look.accent)
-                        .opacity(model.chosen == family ? 1 : 0)
-                    Text(verbatim: family)
-                        .font(source == .downloadable ? .leafBody : model.preview(family))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+                        .opacity(isSelected ? 1 : 0)
+                        .accessibilityHidden(true)
+                case .downloadable:
                     if model.downloading.contains(family) {
                         ProgressView().controlSize(.small)
-                    } else if source == .downloadable {
+                    } else {
                         Image(systemName: "icloud.and.arrow.down")
+                            .font(.leafIcon)
                             .foregroundStyle(Look.muted)
                             .accessibilityLabel(Text("Download from Apple"))
                     }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(SoftButtonStyle(shape: RoundedRectangle(cornerRadius: 8), isRaised: false))
-            .accessibilityAddTraits(model.chosen == family ? .isSelected : [])
-            if source == .added {
-                SoftIconButton(
-                    systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
-                    isBordered: false
-                ) {
-                    model.remove(family)
+                case .installed:
+                    EmptyView()
                 }
             }
+            .padding(.trailing, Look.Inset.menuRow.trailing)
         }
     }
 }

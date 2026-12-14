@@ -439,6 +439,18 @@
     - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
+- Phase 6, eighth session (2026-12-14 to 12-15): section 3.3, Settings, on `cleanup/settings-2026-12-14` (from
+  `main`), one item per commit.
+  - SettingsView done (16c19d6 to 3484014), BackupsView done (e887911 to d0eefee), ImportView done (25efa92 to
+    93c61d7). The owner's request on the way: the import takes Markdown or text files, not only a folder (9499886).
+  - Reviews in fresh subagents (correctness only): 16c19d6 to 49b0534, one Important (Boolean launch arguments read as
+    off), fixed in db8b6ae; eeb0fda to 3484014 clean, two older minors to the backlog (928178d); e887911 to 9499886
+    waiting for its review.
+  - The owner checked every [look] item as it was installed: the cards, the templates, the archive question, the
+    archive switch and the last backup's line, the panels and paths, the backup list and its question, the import's
+    chooser and the file import. The owner chose «Заметки» with guillemets for Apple Notes in Russian.
+  - Left in section 3.3: FontChooser and ShortcutsView. Checks so far: a build without warnings, lint and translations
+    at every commit, the backup and importer tests; the UI tests not run yet.
 - [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
   into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older

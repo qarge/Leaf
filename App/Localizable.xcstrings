@@ -3209,16 +3209,6 @@
         }
       }
     },
-    "Move Back": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть"
-          }
-        }
-      }
-    },
     "Move Note to Archive": {
       "localizations": {
         "ru": {
@@ -5391,6 +5381,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Из архива"
+          }
+        }
+      }
+    },
+    "Unarchive Them": {
+      "comment": "A button: every archived note goes back to the notes before the archive is turned off",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть из архива"
           }
         }
       }

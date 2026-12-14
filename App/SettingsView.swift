@@ -252,7 +252,7 @@ struct SettingsView: View {
                 FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
             }
             if backups.isListOpen { BackupList(model: backups).accessibilityAddTraits(.isModal) }
-            if let archivedCount { archiveQuestion(archivedCount).accessibilityAddTraits(.isModal) }
+            archiveQuestion
         }
         .onExitCommand(perform: onHide)
         .onAppear(perform: readLoginItemStatus)
@@ -288,53 +288,41 @@ struct SettingsView: View {
     }
 
     /// Switching the archive off with notes in it: they come back to the notes, or stay in the archive folder out of
-    /// sight until the archive is on again (the owner's choice of 2026-10-06).
-    private func archiveQuestion(_ count: Int) -> some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture { archivedCount = nil }
-            VStack(spacing: 12) {
-                IconTile(systemImage: "archivebox.fill", colors: Look.Tile.archive, size: Look.TileSize.dialog)
-                Text("Turn off the archive?").font(.leafTitle).multilineTextAlignment(.center)
-                Text(
-                    "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
-                )
-                .font(.leafBody)
-                .foregroundStyle(Look.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { archiveButtons }.fixedSize()
-                    VStack(spacing: 8) { archiveButtons }
+    /// sight until the archive is on again (the owner's choice, 2026-10-06).
+    @ViewBuilder
+    private var archiveQuestion: some View {
+        if let archivedCount {
+            OverlayCard(
+                kind: .question, systemImage: "archivebox.fill", colors: Look.Tile.archive,
+                title: Text("Turn off the archive?"),
+                detail: Text(
+                    "Notes in the archive: \(archivedCount). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
+                ),
+                onCancel: keepArchive
+            ) {
+            } actions: {
+                SoftTextButton(title: "Leave Them") {
+                    self.archivedCount = nil
+                    archiveEnabled = false
                 }
-                .padding(.top, 4)
+                .accessibilityIdentifier("leaveArchivedButton")
+                SoftTextButton(title: "Unarchive Them", isProminent: true) {
+                    self.archivedCount = nil
+                    Task {
+                        await onMoveArchivedBack()
+                        archiveEnabled = false
+                    }
+                }
+                // Return, since the notes can be archived again (DS-3.7).
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("moveArchivedBackButton")
             }
-            .padding(22)
-            .frame(maxWidth: 360)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
-            .padding(24)
         }
-        .onExitCommand { archivedCount = nil }
     }
 
-    @ViewBuilder private var archiveButtons: some View {
-        SoftTextButton(title: "Cancel") { archivedCount = nil }
-            .keyboardShortcut(.cancelAction)
-        SoftTextButton(title: "Leave Them") {
-            archivedCount = nil
-            archiveEnabled = false
-        }
-        .accessibilityIdentifier("leaveArchivedButton")
-        SoftTextButton(title: "Move Back", isProminent: true) {
-            archivedCount = nil
-            Task {
-                await onMoveArchivedBack()
-                archiveEnabled = false
-            }
-        }
-        .accessibilityIdentifier("moveArchivedBackButton")
+    /// Cancel: the archive stays on.
+    private func keepArchive() {
+        archivedCount = nil
     }
 
     // MARK: Templates

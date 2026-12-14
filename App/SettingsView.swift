@@ -581,6 +581,7 @@ struct SettingsView: View {
         guard let url = FolderRow.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
+        Preferences.rememberArchiveFolder()  // its notes stay where they are, and may link a picture
         archiveFolderPath = url.path
         onNotesFolderChange(URL(filePath: notesFolderPath))
     }

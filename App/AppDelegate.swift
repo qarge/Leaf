@@ -196,6 +196,8 @@ enum Preferences {
     static let hideAfterOpeningElsewhere = "hideAfterOpeningElsewhere"
     static let trashDays = "trashDays"
     static let archiveFolderPath = "archiveFolderPath"
+    /// The archive folders chosen in Settings before the one in use, as paths: their notes stay where they are.
+    static let pastArchiveFolderPaths = "pastArchiveFolderPaths"
     /// Whether the archive is used at all (on by default). Off, every place, command and setting for it goes; notes
     /// already archived stay in their folder.
     static let archiveEnabled = "archiveEnabled"
@@ -271,6 +273,23 @@ enum Preferences {
     /// The archive folder chosen in Settings, or nil for `Archive` inside the notes folder.
     static var archiveFolder: URL? {
         store.string(forKey: archiveFolderPath).flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
+    }
+
+    /// The archive folders chosen before the one in use. The picture check reads them too: a note archived there may
+    /// link a picture (`NoteStore.pastArchives`; review of the race fix, round 4).
+    static var pastArchiveFolders: [URL] {
+        (store.stringArray(forKey: pastArchiveFolderPaths) ?? []).map { URL(filePath: $0) }
+    }
+
+    /// Adds the archive folder in use to `pastArchiveFolders` before another is chosen. `Archive` inside the notes
+    /// folder needs no place there: the notes folder is read whole. Nor does one that holds nothing the picture check
+    /// reads, such as a folder chosen by mistake: read at every check, it would only slow it, or stop it for good
+    /// (review of the past-archives fix).
+    static func rememberArchiveFolder() {
+        guard let folder = archiveFolder, !Attachments.namesNothing(in: folder) else { return }
+        let path = folder.path
+        let paths = store.stringArray(forKey: pastArchiveFolderPaths) ?? []
+        if !paths.contains(path) { store.set(paths + [path], forKey: pastArchiveFolderPaths) }
     }
 
     /// Whether the first-launch tour is done. UI tests pass `-welcomeShown YES` to skip it.
@@ -536,7 +555,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func openNotesFolder(_ folder: URL) {
         let store = NoteStore(
-            folder: folder, recoveryFolder: Preferences.recoveryFolder, archiveFolder: Preferences.archiveFolder)
+            folder: folder, recoveryFolder: Preferences.recoveryFolder, archiveFolder: Preferences.archiveFolder,
+            pastArchives: Preferences.pastArchiveFolders)
         Task { await sheet.start(store: store) }
     }
 

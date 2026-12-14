@@ -1152,6 +1152,78 @@ import os
         #expect(removal == (kind == "not made yet" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
     }
 
+    /// Notes archived before the archive folder changed stay where they were: their links keep a picture (review of the
+    /// race fix, round 4).
+    @Test func aNoteInAnArchiveUsedBeforeKeepsItsPicture() async throws {
+        let a = try picture("a")
+        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: before.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery,
+            archiveFolder: folder.url.appending(path: "Archive now", directoryHint: .isDirectory),
+            pastArchives: [before],
+            heldBackList: list, readFile: { try Data(contentsOf: $0) },
+            discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: walked as the
+    /// link, it was no folder, and every picture was held back for good (review of the past-archives fix, round 2).
+    @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
+        let a = try picture("a")
+        let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: real.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let link = folder.url.appending(path: "Archive link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: link, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
+    /// Encrypt names it (review of the past-archives fix).
+    @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {
+        let a = try picture("a")
+        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        _ = try olderNote(at: "../Archive before/Old.md")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before], heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal.heldBack == [a])
+        #expect(
+            removal.olderNotes.map { $0.resolvingSymlinksInPath() }
+                == [before.appending(path: "Old.md").resolvingSymlinksInPath()])
+    }
+
+    /// An archive used before follows the rules of the one in use: gone from a folder that is there, it holds nothing;
+    /// on a disk not mounted, it may hold notes.
+    @Test(arguments: ["gone", "on a disk not mounted"])
+    func anArchiveUsedBeforeFollowsTheArchiveRules(kind: String) async throws {
+        let a = try picture("a")
+        let before =
+            kind == "gone"
+            ? folder.url.appending(path: "Archive before") : URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)")
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before], heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == (kind == "gone" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
+    }
+
     /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
     /// back, so it names nothing (final review: it held every removal back for good).
     @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {

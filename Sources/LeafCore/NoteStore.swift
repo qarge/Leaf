@@ -226,6 +226,9 @@ public actor NoteStore {
 
     /// Where archived notes go: `Archive` inside the notes folder unless another folder was chosen.
     public nonisolated let archiveFolder: URL
+    /// The archive folders used before this one: notes already archived stay where they are (Settings says so), and
+    /// may link a picture.
+    nonisolated let pastArchives: [URL]
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
     /// The plain originals of sealed pictures held back until no note may name them: a JSON array of `HeldBackEntry`,
@@ -245,15 +248,18 @@ public actor NoteStore {
     /// Runs as the sweep starts reading the folder for links. Tests replace it to hold the walk up.
     let lookingForLinks: @Sendable () -> Void
 
-    public init(folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil) {
+    public init(
+        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, pastArchives: [URL] = [], heldBackList: URL? = nil
+    ) {
         self.init(
-            folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder, heldBackList: heldBackList
+            folder: folder, recoveryFolder: recoveryFolder, archiveFolder: archiveFolder, pastArchives: pastArchives,
+            heldBackList: heldBackList
         ) { try Data(contentsOf: $0) }
     }
 
     init(
-        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, heldBackList: URL? = nil,
-        readFile: @escaping @Sendable (URL) throws -> Data,
+        folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, pastArchives: [URL] = [],
+        heldBackList: URL? = nil, readFile: @escaping @Sendable (URL) throws -> Data,
         discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
         entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate,
         beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in },
@@ -268,6 +274,7 @@ public actor NoteStore {
             return stores[journalKey, default: 0]
         }
         self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
+        self.pastArchives = pastArchives
         self.heldBackList =
             heldBackList ?? recoveryFolder.deletingLastPathComponent().appending(path: "Held-back pictures.json")
         self.readFile = readFile
@@ -648,7 +655,7 @@ public actor NoteStore {
     }
 
     /// The pictures in `attachments` that deleted notes linked to go to the macOS Trash once no file in the notes
-    /// folder (notebooks, archive and trash included), the archive or the recovery journal names them (ADR-0015). A
+    /// folder (notebooks, archive and trash included), the archives or the recovery journal names them (ADR-0015). A
     /// picture another note still links to stays, and so does every picture when that cannot be known for sure.
     private func discardPictures(linkedFrom texts: [String]) {
         let pictures = Attachments.files(linkedFrom: texts, notesFolder: folder)
@@ -902,7 +909,7 @@ public actor NoteStore {
         return removal
     }
 
-    /// `Attachments.stillNamed` over the notes folder, the archive and the recovery journal, and the older encrypted
+    /// `Attachments.stillNamed` over the notes folder, the archives and the recovery journal, and the older encrypted
     /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it
     /// (review of Task 8).
     @concurrent
@@ -915,27 +922,37 @@ public actor NoteStore {
         return (named, [])
     }
 
-    /// The folders whose files may link a picture: the notes folder, and the archive when it lies elsewhere. An archive
-    /// not made yet, in a folder that is there, holds nothing; one whose folder is missing too may be on a disk that is
-    /// not there now, and is read as one that cannot be (Task 6's review). So is one Leaf cannot look at, and one under
-    /// `/Volumes`, where a disk not mounted leaves nothing or an empty mount point (review of group A).
+    /// The folders whose files may link a picture: the notes folder, and each archive that lies elsewhere, the one in
+    /// use and those used before (review of the race fix, round 4).
     private nonisolated var linkPlaces: [URL] {
-        guard !Backups.isInside(archiveFolder, folder) else { return [folder] }
+        var places = [folder]
+        for archive in [archiveFolder] + pastArchives
+        where !places.contains(where: { Backups.isInside(archive, $0) }) && Self.mayHoldNotes(archive) {
+            places.append(archive)
+        }
+        return places
+    }
+
+    /// Whether an archive folder may hold notes. One not made yet, in a folder that is there, holds nothing; one whose
+    /// folder is missing too may be on a disk that is not there now, and is read as one that cannot be (Task 6's
+    /// review). So is one Leaf cannot look at, and one under `/Volumes`, where a disk not mounted leaves nothing or an
+    /// empty mount point (review of group A).
+    private nonisolated static func mayHoldNotes(_ archive: URL) -> Bool {
         let manager = FileManager.default
         var isFolder: ObjCBool = false
         do {
-            _ = try manager.attributesOfItem(atPath: archiveFolder.path)  // a link too, even to a disk not there now
+            _ = try manager.attributesOfItem(atPath: archive.path)  // a link too, even to a disk not there now
         } catch CocoaError.fileReadNoSuchFile {
-            if !Backups.isInside(archiveFolder, URL(filePath: "/Volumes")),
-                manager.fileExists(atPath: archiveFolder.deletingLastPathComponent().path, isDirectory: &isFolder),
+            if !Backups.isInside(archive, URL(filePath: "/Volumes")),
+                manager.fileExists(atPath: archive.deletingLastPathComponent().path, isDirectory: &isFolder),
                 isFolder.boolValue
             {
-                return [folder]
+                return false
             }
         } catch {
             // There, but Leaf may not look at it: read as a folder that cannot be read, so every picture stays.
         }
-        return [folder, archiveFolder]
+        return true
     }
 
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.
@@ -946,10 +963,10 @@ public actor NoteStore {
     }
 
     /// The sealed notes an older build wrote, in the notes folder, its notebooks, the trash and its stacks, and the
-    /// archive: of version 1 or 2, or of version 3 without a `plain-links` list this build trusts. One unlock each lets
-    /// Leaf finish.
+    /// archives, the one in use and those used before: of version 1 or 2, or of version 3 without a `plain-links` list
+    /// this build trusts. One unlock each lets Leaf finish (one in an archive used before is named all the same).
     private nonisolated func olderEncryptedNotes() -> [URL] {
-        let places = [folder, trashFolder, archiveFolder] + notebooks() + trashStacks().map(\.url)
+        let places = [folder, trashFolder, archiveFolder] + pastArchives + notebooks() + trashStacks().map(\.url)
         return places.flatMap { Self.noteFiles(in: $0) }.filter { note in
             guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
             let text = NoteText(parsing: String(decoding: data, as: UTF8.self))

@@ -343,7 +343,10 @@ final class SheetController: NSObject {
     /// One that never comes to the front (`AppBundle.isBackgroundOnly`) takes none, so it goes back to the last app,
     /// or Leaf stayed active with no window (PROGRESS item 26).
     private func stepAside(opener: URL? = nil) {
-        guard Preferences.isOn(Preferences.hideAfterOpeningElsewhere) else { return }
+        guard
+            Preferences.isOn(
+                Preferences.hideAfterOpeningElsewhere, byDefault: Preferences.hidesAfterOpeningElsewhereByDefault)
+        else { return }
         hide(returningKeyboard: opener.map(AppBundle.isBackgroundOnly) ?? false)
     }
 
@@ -698,25 +701,34 @@ final class SheetController: NSObject {
         let style = Preferences.editorStyle
         if editor.style != style { editor.style = style }  // defaults change on every save; restyle only when needed
         // Best effort: newer macOS screen capture APIs may ignore it.
-        panel.sharingType = Preferences.store.bool(forKey: Preferences.hideFromScreenCapture) ? .none : .readOnly
+        panel.sharingType =
+            Preferences.isOn(Preferences.hideFromScreenCapture, byDefault: Preferences.hidesFromScreenCaptureByDefault)
+            ? .none : .readOnly
         editor.sharingType = panel.sharingType  // the suggestion list too, which shows note titles and tags
-        editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(Preferences.spellChecking)
-        editor.emojiShortcodes = Preferences.isOn(Preferences.emojiShortcodes)
+        editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(
+            Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault)
+        editor.emojiShortcodes = Preferences.isOn(
+            Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault)
         for sticky in stickies { applyAppearance(to: sticky) }
-        editor.focusMode = Preferences.store.bool(forKey: Preferences.focusMode)
-        editor.typewriterMode = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        editor.focusMode = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        editor.typewriterMode = Preferences.isOn(
+            Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
         // The archive switched off while the gallery shows it: All Notes instead.
-        if !Preferences.isOn(Preferences.archiveEnabled), gallery.source == .archive {
+        if !Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault),
+            gallery.source == .archive
+        {
             Task { [weak self] in await self?.reloadGallery(showing: .notes) }
         }
-        let inSpotlight = Preferences.isOn(Preferences.showInSpotlight)
+        let inSpotlight = Preferences.isOn(
+            Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
         if inSpotlight != spotlightWasOn, let store {
             spotlightWasOn = inSpotlight
             spotlight.refresh(from: store)  // adds the notes, or takes them out
         }
     }
 
-    private var spotlightWasOn = Preferences.isOn(Preferences.showInSpotlight)
+    private var spotlightWasOn = Preferences.isOn(
+        Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
 
     /// Fonts were registered, removed or downloaded. The chosen family may draw now, or be gone: style the note
     /// again even though the setting is the same.
@@ -736,7 +748,8 @@ final class SheetController: NSObject {
             MainActor.assumeIsolated {
                 // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
                 guard let self, self.isSheetShown, !NSApp.isActive,
-                    Preferences.isOn(Preferences.hideOnOutsideClick)
+                    Preferences.isOn(
+                        Preferences.hideOnOutsideClick, byDefault: Preferences.hidesOnOutsideClickByDefault)
                 else { return }
                 self.hide()
             }

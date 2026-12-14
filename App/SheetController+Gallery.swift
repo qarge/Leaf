@@ -243,7 +243,9 @@ extension SheetController {
     /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
     /// has nothing to archive.
     func archiveNote() async {
-        guard Preferences.isOn(Preferences.archiveEnabled) else { return NSSound.beep() }
+        guard Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) else {
+            return NSSound.beep()
+        }
         guard let store else { return }
         await flush(renaming: true)
         guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),

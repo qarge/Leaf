@@ -139,14 +139,15 @@ extension SheetController {
     /// the ways of showing it, and the trash.
     private func moreMenuItems() -> [ActionMenu.Item] {
         var items: [ActionMenu.Item] = []
-        if Preferences.isOn(Preferences.archiveEnabled) {
+        if Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) {
             items.append(
                 .init(title: "note-menu.archive", systemImage: "archivebox") { [weak self] in
                     Task { await self?.archiveNote() }
                 })
         }
-        let focus = Preferences.store.bool(forKey: Preferences.focusMode)
-        let typewriter = Preferences.store.bool(forKey: Preferences.typewriterMode)
+        let focus = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        let typewriter = Preferences.isOn(
+            Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
         // An encrypted note never goes to its own window; a locked one has no text to copy, export or decrypt.
         let encrypted = note?.isEncrypted == true
         if !encrypted {

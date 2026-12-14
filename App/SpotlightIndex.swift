@@ -21,7 +21,9 @@ final class SpotlightIndex {
         pending = Task {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            guard Preferences.isOn(Preferences.showInSpotlight) else { return await Self.clear() }
+            guard Preferences.isOn(Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault) else {
+                return await Self.clear()
+            }
             let items = await store.allSummaries().map(Self.item)
             guard !Task.isCancelled else { return }
             await Self.clear()

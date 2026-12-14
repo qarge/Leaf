@@ -69,7 +69,8 @@ final class BackupModel {
     /// Makes the daily backup, when it is on and the newest one is a day old or there is none, quietly unless it
     /// fails.
     func backUpIfDue(now: Date = Date()) {
-        guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking else { return }
+        guard Preferences.isOn(Preferences.dailyBackups, byDefault: Preferences.backsUpDailyByDefault), !isWorking
+        else { return }
         reload()
         if let last = backups.first, now.timeIntervalSince(last.created) < TimeInterval.day { return }
         isWorking = true
@@ -92,7 +93,9 @@ final class BackupModel {
     /// alert (CONVENTIONS.md CV-6.2). Nil when it did not fail, daily backups are off since, or the last alert is less
     /// than a day old.
     func failureToShow(now: Date = Date()) -> String? {
-        guard Preferences.store.bool(forKey: Preferences.dailyBackups), let failure = dailyFailure else { return nil }
+        guard Preferences.isOn(Preferences.dailyBackups, byDefault: Preferences.backsUpDailyByDefault),
+            let failure = dailyFailure
+        else { return nil }
         if let shown = Preferences.store.object(forKey: Preferences.backupFailureShown) as? Date,
             now.timeIntervalSince(shown) < TimeInterval.day
         {

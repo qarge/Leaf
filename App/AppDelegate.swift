@@ -66,7 +66,10 @@ extension KeyboardShortcuts.Name {
     ]
     /// The sheet's shortcuts, less Archive while the archive is off.
     static var inSheet: [(name: Self, title: LocalizedStringResource)] {
-        allInSheet.filter { $0.name != .sheetArchive || Preferences.isOn(Preferences.archiveEnabled) }
+        allInSheet.filter {
+            $0.name != .sheetArchive
+                || Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault)
+        }
     }
     private static let allInSheet: [(name: Self, title: LocalizedStringResource)] = [
         (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
@@ -213,7 +216,7 @@ enum Preferences {
     static let newNoteTemplate = "newNoteTemplate"
     static let dailyNoteTemplate = "dailyNoteTemplate"
 
-    static func template(_ key: String) -> String { store.string(forKey: key) ?? "" }
+    static func template(_ key: String) -> String { store.string(forKey: key) ?? defaultTemplate }
     static let typewriterMode = "typewriterMode"
     /// A folder chosen for backups (ADR-0013); empty for Leaf's own, `defaultBackupFolder`.
     static let backupFolderPath = "backupFolderPath"
@@ -233,7 +236,7 @@ enum Preferences {
     /// How a note is encrypted now: Password wherever Touch ID cannot be used (no Secure Enclave, a testing run).
     static var effectiveEncryptionMethod: EncryptionMethod {
         guard NoteEnclave.isAvailable else { return .password }
-        return EncryptionMethod(rawValue: store.string(forKey: encryptionMethod) ?? "") ?? .touchID
+        return EncryptionMethod(rawValue: store.string(forKey: encryptionMethod) ?? "") ?? defaultEncryptionMethod
     }
 
     /// Leaf's own place for backups: app-managed data, so Application Support rather than Documents, local and out of
@@ -249,26 +252,51 @@ enum Preferences {
     static let defaultTheme = Theme.system
 
     static let defaultFontSize = 15.0
-    /// The archive is on until it is switched off. A Boolean, so it is named as one (CV-3.1).
+    /// Space between lines, as a share of the font size: Normal.
+    static let defaultLineSpacing = 0.25
+    /// Days a deleted note waits in the trash.
+    static let defaultTrashDays = 30
+    static let defaultOpening = SheetOpening.lastNote
+    static let defaultPlacement = SheetPlacement.whereLeft
+    static let defaultEdge = SheetEdge.right
+    static let defaultEncryptionMethod = EncryptionMethod.touchID
+    /// New notes and today's note start empty.
+    static let defaultTemplate = ""
+    /// Empty for `Archive` inside the notes folder.
+    static let defaultArchiveFolderPath = ""
+    // The Boolean settings' defaults, named as Booleans (CV-3.1).
+    /// The archive is on until it is switched off.
     static let isArchiveEnabledByDefault = true
+    static let hidesOnOutsideClickByDefault = true
+    static let hidesAfterOpeningElsewhereByDefault = true
+    static let showsDockIconByDefault = false
+    static let hidesFromScreenCaptureByDefault = false
+    static let showsInSpotlightByDefault = true
+    static let checksSpellingByDefault = true
+    static let isFocusModeOnByDefault = false
+    static let isTypewriterModeOnByDefault = false
+    static let completesEmojiShortcodesByDefault = true
+    static let backsUpDailyByDefault = false
 
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
         style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
-        style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? 0.25
+        style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? defaultLineSpacing
         return style
     }
 
-    static var opening: SheetOpening { SheetOpening(rawValue: store.string(forKey: sheetOpening) ?? "") ?? .lastNote }
-    static var placement: SheetPlacement {
-        SheetPlacement(rawValue: store.string(forKey: sheetPlacement) ?? "") ?? .whereLeft
+    static var opening: SheetOpening {
+        SheetOpening(rawValue: store.string(forKey: sheetOpening) ?? "") ?? defaultOpening
     }
-    static var edge: SheetEdge { SheetEdge(rawValue: store.string(forKey: sheetEdge) ?? "") ?? .right }
-    /// Settings that default to on.
-    static func isOn(_ key: String) -> Bool { store.object(forKey: key) as? Bool ?? true }
+    static var placement: SheetPlacement {
+        SheetPlacement(rawValue: store.string(forKey: sheetPlacement) ?? "") ?? defaultPlacement
+    }
+    static var edge: SheetEdge { SheetEdge(rawValue: store.string(forKey: sheetEdge) ?? "") ?? defaultEdge }
+    /// A Boolean setting, or its default (one of the `…ByDefault` above) while it has never been set.
+    static func isOn(_ key: String, byDefault: Bool) -> Bool { store.object(forKey: key) as? Bool ?? byDefault }
     /// Days a note stays in the trash; 0 keeps it until the trash is emptied by hand.
-    static var trashDaysKept: Int { store.object(forKey: trashDays) as? Int ?? 30 }
+    static var trashDaysKept: Int { store.object(forKey: trashDays) as? Int ?? defaultTrashDays }
 
     /// The archive folder chosen in Settings, or nil for `Archive` inside the notes folder.
     static var archiveFolder: URL? {
@@ -449,7 +477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // notification settings belong to the bundle ID, shared with the installed Leaf.
         if !Preferences.isTestingRun { UNUserNotificationCenter.current().delegate = self }
         UserDefaults.standard.register(defaults: ["NSDisabledCharacterPaletteMenuItem": true])
-        let showDockIcon = Preferences.store.bool(forKey: Preferences.showDockIcon)
+        let showDockIcon = Preferences.isOn(Preferences.showDockIcon, byDefault: Preferences.showsDockIconByDefault)
         NSApp.setActivationPolicy(showDockIcon ? .regular : .accessory)
         NSApp.appearance = Theme.current.appearance
         NSApp.mainMenu = makeMainMenu()
@@ -598,12 +626,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.
     @objc private func toggleFocusMode() {
-        Preferences.store.set(!Preferences.store.bool(forKey: Preferences.focusMode), forKey: Preferences.focusMode)
+        let isOn = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        Preferences.store.set(!isOn, forKey: Preferences.focusMode)
     }
 
     @objc private func toggleTypewriterMode() {
-        let key = Preferences.typewriterMode
-        Preferences.store.set(!Preferences.store.bool(forKey: key), forKey: key)
+        let isOn = Preferences.isOn(Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
+        Preferences.store.set(!isOn, forKey: Preferences.typewriterMode)
     }
 
     @objc private func toggleMaximize() {
@@ -973,9 +1002,12 @@ extension AppDelegate: NSMenuItemValidation {
         }
         switch menuItem.action {
         case #selector(toggleFocusMode):
-            menuItem.state = Preferences.store.bool(forKey: Preferences.focusMode) ? .on : .off
+            menuItem.state =
+                Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault) ? .on : .off
         case #selector(toggleTypewriterMode):
-            menuItem.state = Preferences.store.bool(forKey: Preferences.typewriterMode) ? .on : .off
+            menuItem.state =
+                Preferences.isOn(Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
+                ? .on : .off
         case #selector(goBack):
             return sheet.canGoBack
         case #selector(goForward):
@@ -997,7 +1029,8 @@ extension AppDelegate: NSMenuItemValidation {
             return sheet.note?.isLocked != true
         case #selector(archiveNote):
             // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
-            menuItem.isHidden = !Preferences.isOn(Preferences.archiveEnabled)
+            menuItem.isHidden = !Preferences.isOn(
+                Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault)
             return !menuItem.isHidden
         default: break
         }

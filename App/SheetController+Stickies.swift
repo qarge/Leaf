@@ -113,8 +113,9 @@ extension SheetController {
     func applyAppearance(to sticky: StickyNoteWindow) {
         sticky.apply(
             style: Preferences.editorStyle, sharingType: panel.sharingType,
-            spellChecking: Preferences.isOn(Preferences.spellChecking),
-            shortcodes: Preferences.isOn(Preferences.emojiShortcodes))
+            spellChecking: Preferences.isOn(Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault),
+            shortcodes: Preferences.isOn(
+                Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault))
     }
 
     /// Which notes are in windows, and where, so they come back at the next launch.

@@ -33,32 +33,48 @@ struct SettingsView: View {
     /// The menu of what the main shortcut opens is showing, over the cards below it.
     @State private var openingMenuOpen = false
     @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
-    @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
-    @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
-        .rawValue
-    @AppStorage(Preferences.sheetEdge, store: Preferences.store) private var sheetEdge = SheetEdge.right.rawValue
-    @AppStorage(Preferences.sheetPlacement, store: Preferences.store) private var placement = SheetPlacement
-        .whereLeft.rawValue
-    @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
-    @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store) private var hideAfterOpening = true
-    @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
-    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
-        .defaultTransparency
-    @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
-    @AppStorage(Preferences.showInSpotlight, store: Preferences.store) private var showInSpotlight = true
+    @AppStorage(Preferences.archiveFolderPath, store: Preferences.store)
+    private var archiveFolderPath = Preferences.defaultArchiveFolderPath
+    @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
+    private var archiveEnabled = Preferences.isArchiveEnabledByDefault
+    @AppStorage(Preferences.sheetOpening, store: Preferences.store)
+    private var opening = Preferences.defaultOpening.rawValue
+    @AppStorage(Preferences.sheetEdge, store: Preferences.store)
+    private var sheetEdge = Preferences.defaultEdge.rawValue
+    @AppStorage(Preferences.sheetPlacement, store: Preferences.store)
+    private var placement = Preferences.defaultPlacement.rawValue
+    @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store)
+    private var hideOnOutsideClick = Preferences.hidesOnOutsideClickByDefault
+    @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store)
+    private var hideAfterOpening = Preferences.hidesAfterOpeningElsewhereByDefault
+    @AppStorage(Preferences.showDockIcon, store: Preferences.store)
+    private var showDockIcon = Preferences.showsDockIconByDefault
+    @AppStorage(Preferences.sheetTransparency, store: Preferences.store)
+    private var transparency = Preferences.defaultTransparency
+    @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store)
+    private var hideFromScreenCapture = Preferences.hidesFromScreenCaptureByDefault
+    @AppStorage(Preferences.showInSpotlight, store: Preferences.store)
+    private var showInSpotlight = Preferences.showsInSpotlightByDefault
     @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
-    @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
-    @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
-    @AppStorage(Preferences.focusMode, store: Preferences.store) private var focusMode = false
-    @AppStorage(Preferences.newNoteTemplate, store: Preferences.store) private var newNoteTemplate = ""
-    @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store) private var dailyNoteTemplate = ""
-    @AppStorage(Preferences.typewriterMode, store: Preferences.store) private var typewriterMode = false
-    @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
-    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
-    @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
-    @AppStorage(Preferences.encryptionMethod, store: Preferences.store) private var encryptionMethod = EncryptionMethod
-        .touchID.rawValue
+    @AppStorage(Preferences.lineSpacing, store: Preferences.store)
+    private var lineSpacing = Preferences.defaultLineSpacing
+    @AppStorage(Preferences.spellChecking, store: Preferences.store)
+    private var spellChecking = Preferences.checksSpellingByDefault
+    @AppStorage(Preferences.focusMode, store: Preferences.store)
+    private var focusMode = Preferences.isFocusModeOnByDefault
+    @AppStorage(Preferences.newNoteTemplate, store: Preferences.store)
+    private var newNoteTemplate = Preferences.defaultTemplate
+    @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store)
+    private var dailyNoteTemplate = Preferences.defaultTemplate
+    @AppStorage(Preferences.typewriterMode, store: Preferences.store)
+    private var typewriterMode = Preferences.isTypewriterModeOnByDefault
+    @AppStorage(Preferences.emojiShortcodes, store: Preferences.store)
+    private var emojiShortcodes = Preferences.completesEmojiShortcodesByDefault
+    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = Preferences.defaultTrashDays
+    @AppStorage(Preferences.dailyBackups, store: Preferences.store)
+    private var dailyBackups = Preferences.backsUpDailyByDefault
+    @AppStorage(Preferences.encryptionMethod, store: Preferences.store)
+    private var encryptionMethod = Preferences.defaultEncryptionMethod.rawValue
 
     var body: some View {
         VStack(spacing: 0) {

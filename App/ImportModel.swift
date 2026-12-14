@@ -95,7 +95,6 @@ final class ImportModel {
 
     // MARK: Importing
 
-    /// Brings in the chosen notes.
     func importChosen() {
         guard let choice, !choice.chosen.isEmpty else { return }
         self.choice = nil
@@ -150,7 +149,7 @@ final class ImportModel {
         self.message = message
         guard !message.isError else { return }
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(6))  // nothing cancels it; cancelled, it would only clear sooner
             if self?.message?.id == message.id { self?.message = nil }
         }
     }

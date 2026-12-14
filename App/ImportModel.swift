@@ -81,6 +81,7 @@ final class ImportModel {
     func importAppleNotes() {
         let notes = Preferences.notesFolder
         let untitled = String(localized: "Untitled")
+        let notebook = String(localized: "Apple Notes", comment: "The notebook the notes from Apple Notes come into")
         find {
             let incoming = try await AppleNotes.read()
             let candidates = incoming.enumerated().map { index, note in
@@ -88,7 +89,7 @@ final class ImportModel {
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
                 let chosen = ids.map { incoming[$0] }
-                return { try await Self.importNotes(chosen, into: notes, untitled: untitled) }
+                return { try await Self.importNotes(chosen, into: notes, notebook: notebook, untitled: untitled) }
             }
         }
     }
@@ -101,12 +102,14 @@ final class ImportModel {
         let work = choice.importing(choice.chosen.sorted())
         run {
             let report = try await work()
-            var text =
-                String(localized: "\(report.imported) notes imported") + " "
-                + String(localized: "into “\(report.notebook.lastPathComponent)”")
-            if !report.skipped.isEmpty {
-                text += ". " + String(localized: "Left out, not text: \(report.skipped.count).")
-            }
+            let notebook = report.notebook.lastPathComponent
+            let text =
+                report.skipped.isEmpty
+                ? String(localized: "\(report.imported) notes imported into “\(notebook)”.")
+                : String(
+                    localized:
+                        "\(report.imported) notes imported into “\(notebook)”. Left out, not text: \(report.skipped.count)."
+                )
             self.show(Message(text: text))
         }
     }
@@ -169,10 +172,8 @@ final class ImportModel {
     }
 
     @concurrent nonisolated private static func importNotes(
-        _ incoming: [AppleNotes.Note], into notes: URL, untitled: String
-    )
-        async throws -> Importer.Report
-    {
+        _ incoming: [AppleNotes.Note], into notes: URL, notebook: String, untitled: String
+    ) async throws -> Importer.Report {
         let converted = incoming.map { note in
             Importer.Incoming(
                 markdown: HTMLToMarkdown.convert(note.body) { data, fileExtension in
@@ -181,6 +182,6 @@ final class ImportModel {
                 created: Date(timeIntervalSince1970: note.created / 1000),
                 modified: Date(timeIntervalSince1970: note.modified / 1000))
         }
-        return try Importer.importNotes(converted, notebookName: "Apple Notes", into: notes, untitledPrefix: untitled)
+        return try Importer.importNotes(converted, notebookName: notebook, into: notes, untitledPrefix: untitled)
     }
 }

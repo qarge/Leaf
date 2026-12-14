@@ -132,7 +132,7 @@
         }
       }
     },
-    "%lld notes imported": {
+    "%lld notes imported into “%@”.": {
       "localizations": {
         "en": {
           "variations": {
@@ -140,13 +140,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld note imported"
+                  "value": "%lld note imported into “%@”."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld notes imported"
+                  "value": "%lld notes imported into “%@”."
                 }
               }
             }
@@ -158,25 +158,97 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортированы %lld заметки"
+                  "value": "Импортированы %lld заметки в «%@»."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортировано %lld заметок"
+                  "value": "Импортировано %lld заметок в «%@»."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортирована %lld заметка"
+                  "value": "Импортирована %lld заметка в «%@»."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортировано %lld заметки"
+                  "value": "Импортировано %lld заметки в «%@»."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes imported into “%@”. Left out, not text: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@notes@ into “%2$@”. Left out, not text: %3$lld."
+          },
+          "substitutions": {
+            "notes": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg note imported"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg notes imported"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@notes@ в «%2$@». Пропущено (не текст): %3$lld."
+          },
+          "substitutions": {
+            "notes": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "few": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Импортированы %arg заметки"
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Импортировано %arg заметок"
+                    }
+                  },
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Импортирована %arg заметка"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "Импортировано %arg заметки"
+                    }
+                  }
                 }
               }
             }
@@ -885,11 +957,12 @@
       }
     },
     "Apple Notes": {
+      "comment": "Apple's notes app: a row in Settings → Import, and the notebook its notes come into. In Russian, «Заметки» with the guillemets (DS-4.9)",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Notes"
+            "value": "«Заметки»"
           }
         }
       }
@@ -2994,16 +3067,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Слева"
-          }
-        }
-      }
-    },
-    "Left out, not text: %lld.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропущено (не текст): %lld."
           }
         }
       }
@@ -5826,16 +5889,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать"
-          }
-        }
-      }
-    },
-    "into “%@”": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "в «%@»"
           }
         }
       }

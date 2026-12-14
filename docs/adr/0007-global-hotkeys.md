@@ -6,7 +6,7 @@
 Leaf needs several user-configurable global shortcuts, a recorder UI in Settings and correct key names for non-US layouts, Russian in particular. The sheet must appear instantly.
 
 ## Decision
-Use [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) (MIT), pinned to 3.1.0. It uses Carbon `RegisterEventHotKey`, which needs no Accessibility permission, provides a SwiftUI recorder and stores shortcuts in `UserDefaults`.
+Use [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) (MIT), pinned to 3.1.0 by its commit (`772133d`, since 2026-12-14, so a moved tag cannot change it). It uses Carbon `RegisterEventHotKey`, which needs no Accessibility permission, provides a SwiftUI recorder and stores shortcuts in `UserDefaults`.
 
 The default for "Show/Hide Sheet" is **⌥Space** (changed from ⇧⌘Space at the owner's request, 2026-09-19). It avoids the macOS defaults ⌘Space (Spotlight), ⌥⌘Space (Finder search), ⌃Space and ⌃⌥Space (input sources) and ⌃⌘Space (emoji viewer). It takes ⌥Space away from typing a non-breaking space in apps.
 

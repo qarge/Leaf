@@ -10,7 +10,7 @@ Development tools that are not shipped inside the app (XcodeGen, swift-format, G
 
 ## KeyboardShortcuts
 
-- **Version:** 3.1.0
+- **Version:** 3.1.0 (commit 772133d9dbe800fdac0473226822994c5c162c58)
 - **Source:** https://github.com/sindresorhus/KeyboardShortcuts
 - **Used for:** global keyboard shortcuts and the shortcut recorder in Settings
 - **License:** MIT

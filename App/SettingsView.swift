@@ -340,20 +340,18 @@ struct SettingsView: View {
     // MARK: Templates
 
     private var templateCard: some View {
-        ScreenCard(Text("Templates"), systemImage: "doc.badge.plus", colors: Look.Tile.templates) {
-            Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
-                .font(.leafCaption)
-                .foregroundStyle(Look.muted)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("New notes start with")
+        ScreenCard(
+            Text("Templates"), systemImage: "doc.badge.plus", colors: Look.Tile.templates,
+            detail: Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
+        ) {
+            SettingRow("New notes start with") {
                 TextArea(text: $newNoteTemplate, label: "New notes start with")
                     .accessibilityIdentifier("newNoteTemplateField")
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Today's note starts with")
-                Text("Under its title, today's date. The Today's Note shortcut opens it, or starts it.")
-                    .font(.leafCaption)
-                    .foregroundStyle(Look.muted)
+            SettingRow(
+                "Today's note starts with",
+                detail: "Under its title, today's date. The Today's Note shortcut opens it, or starts it."
+            ) {
                 TextArea(text: $dailyNoteTemplate, label: "Today's note starts with")
                     .accessibilityIdentifier("dailyNoteTemplateField")
             }

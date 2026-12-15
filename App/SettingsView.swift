@@ -251,9 +251,9 @@ struct SettingsView: View {
             }
             if backups.isListOpen { BackupListView(model: backups) }
             // The notes to import are found while Settings stay in use, Apple Notes' after minutes: found while another
-            // card shows, or under one that comes later, the list waits, or that card's Return and Esc would answer
-            // under the dimming.
-            if fontChooser == nil, !backups.isListOpen, archive.archivedCount == nil {
+            // card or the dropdown shows, or under a card that comes later, the list waits, or their Return and Esc
+            // would answer under the dimming.
+            if fontChooser == nil, !backups.isListOpen, archive.archivedCount == nil, !isOpeningMenuOpen {
                 ImportChooserView(model: importer)
             }
             archiveQuestion

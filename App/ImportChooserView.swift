@@ -3,26 +3,20 @@
 
 import SwiftUI
 
-/// The notes found for import, by folder, each with a check: a folder's check takes all its notes. Import brings in
-/// the checked ones.
+/// The notes found for import, by folder, each with a check, on a panel over Settings (DS-3.7): a folder's check takes
+/// all its notes, and Import brings in the checked ones. Esc is the panel's ×; Return imports, since an import only
+/// adds a notebook, which can go to the trash. Over Settings, its keys never reach a field or a card behind it.
 struct ImportChooserView: View {
-    /// A long list's height before it scrolls, in points: about eight notes, as a trash stack's (`StackCard`).
-    private static let listHeight: CGFloat = 240
-
     @Bindable var model: ImportModel
 
     var body: some View {
         if let choice = model.choice {
             let count = choice.chosen.count
             let everything = count == choice.candidates.count
-            VStack(alignment: .leading, spacing: Look.Space.m) {
-                HStack {
-                    Text("Choose what to import").font(.leafHeadline)
-                    Spacer()
-                    SoftTextButton(title: everything ? "Select None" : "Select All") {
-                        model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
-                    }
-                }
+            OverlayCard(
+                kind: .panel, systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing,
+                title: Text("Choose what to import"), onCancel: dismiss
+            ) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Look.Space.xxs) {
                         ForEach(choice.folders, id: \.name) { folder in
@@ -54,22 +48,19 @@ struct ImportChooserView: View {
                             }
                         }
                     }
-                    .padding(Look.Space.xs)
                 }
-                .frame(maxHeight: Self.listHeight)
-                .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
-                HStack(spacing: Look.Space.l) {
-                    Spacer()
-                    SoftTextButton(title: "Cancel") { model.choice = nil }
-                        .keyboardShortcut(.cancelAction)
-                    SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
-                        // Return, since an import only adds a notebook, which can go to the trash (DS-3.7).
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(count == 0)
-                        .accessibilityIdentifier("importChosenButton")
+            } actions: {
+                SoftTextButton(title: everything ? "Select None" : "Select All") {
+                    model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
                 }
+                SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(count == 0)
+                    .accessibilityIdentifier("importChosenButton")
             }
             .accessibilityIdentifier("importChooser")
         }
     }
+
+    private func dismiss() { model.choice = nil }
 }

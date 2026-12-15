@@ -250,6 +250,7 @@ struct SettingsView: View {
                 FontChooserView(model: fontChooser) { self.fontChooser = nil }
             }
             if backups.isListOpen { BackupListView(model: backups) }
+            ImportChooserView(model: importer)
             archiveQuestion
         }
         .onExitCommand(perform: onHide)
@@ -259,6 +260,7 @@ struct SettingsView: View {
             fontChooser = nil
             backups.isListOpen = false
             backups.confirming = nil
+            importer.choice = nil
             archive.dismiss()
         }
     }
@@ -339,7 +341,6 @@ struct SettingsView: View {
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
             if importer.isWorking { ProgressView().controlSize(.small) }
-            ImportChooserView(model: importer)
             if let message = importer.message {
                 MessageLine(
                     kind: message.isError ? .error : .info, text: Text(verbatim: message.text),

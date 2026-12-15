@@ -189,13 +189,12 @@ struct GalleryView: View {
         // On the next pass: asked at once, AppKit hands the keyboard to the first key view instead (CV-11.6).
         .onAppear { DispatchQueue.main.async { isFocused = true } }
         .onChange(of: model.focusRequest) { isFocused = true }
-        // A card takes the keyboard from a field under it (`cardDidShow`); once it closes, the search field or the
-        // gallery has it again, on the next pass, once the card's own field is gone (CV-11.6).
+        // Every card opens from a click or a key on the gallery, which then has the keyboard; a field on the card
+        // takes it, and once the card closes the gallery has it again, on the next pass, once that field is gone
+        // (CV-11.6): its arrows and Return did nothing until a click. `isFocused` is not asked first: it still says
+        // true as the card closes, until the field lets go.
         .onChange(of: isCardOpen) { _, isOpen in
-            guard !isOpen, !isFocused else { return }
-            DispatchQueue.main.async {
-                if model.isSearching { model.searchFocusRequest += 1 } else { isFocused = true }
-            }
+            if !isOpen { DispatchQueue.main.async { isFocused = true } }
         }
         // Menus and cards close as the sheet hides, and as another screen takes the gallery's place: the gallery
         // comes back without what floated on it, which could act on notes that have changed since.

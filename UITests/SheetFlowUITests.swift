@@ -168,6 +168,45 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The gallery has the keyboard again once a card that took it closes (a review of 2026-12-15): typed into, the
+    /// card's field had it, and after the card nothing did, so Return and the arrows did nothing until a click.
+    @MainActor
+    func testTheGalleryHasTheKeysAgainAfterACard() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Alpha note")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Beta note")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        app.typeKey("f", modifierFlags: .command)
+        let field = app.textFields["gallerySearchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Alph")  // the one note shown is selected
+        XCTAssertTrue(waitUntil { tiles.count == 1 })
+
+        tiles.firstMatch.rightClick()
+        let move = app.buttons.matching(identifier: "noteMenuItem").matching(
+            NSPredicate(format: "label == %@", "Move to…")
+        )
+        .firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "the note's menu opens")
+        move.click()
+        let name = app.textFields["notebookNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "the card asks where to")
+        name.click()
+        name.typeText("Wo")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5), "Esc closes the card")
+
+        app.typeKey(.return, modifierFlags: [])
+        let opened = app.textViews["noteEditor"]
+        XCTAssertTrue(
+            waitUntil { opened.exists && (opened.value as? String) == "Alpha note" }, "Return opens the selected note")
+        app.terminate()
+    }
+
     @MainActor
     func testFindBarOpensOverTheNoteAndCloses() {
         let app = launchLeaf()

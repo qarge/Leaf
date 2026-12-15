@@ -123,7 +123,13 @@ struct ShortcutRecorderRow: View {
         HStack {
             Text(title)
                 .accessibilityLabel(
-                    keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
+                    keys == "—"
+                        ? Text(title)
+                        : Text(
+                            "\(Text(title)), \(KeyCombo.spoken(keys))",
+                            comment:
+                                "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text), or what a shortcut does, then its keys"
+                        ))
             Spacer(minLength: Look.Space.m)
             ShortcutRecorder(name: name, title: title, issues: issues, onChange: onChange)
         }

@@ -183,7 +183,7 @@ struct MenuRow: View {
                 Text(
                     "\(state), \($0)",
                     comment:
-                        "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+                        "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text), or what a shortcut does, then its keys"
                 )
             } ?? state
         default:

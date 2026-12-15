@@ -347,7 +347,7 @@ struct GalleryView: View {
             value = Text(
                 "\(mark), \(value)",
                 comment:
-                    "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+                    "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text), or what a shortcut does, then its keys"
             )
         }
         if let deletes = goes(note) {

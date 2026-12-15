@@ -410,6 +410,41 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// A card that comes over Settings on its own takes the keys from the field under it (a review of 2026-12-15).
+    /// The archive's count ends while a template is being typed in, and "Turn off the archive?" comes over the field:
+    /// what was typed then went into the template under the dimming (a shortcut being recorded kept the keys too).
+    @MainActor
+    func testACardThatComesOnItsOwnTakesTheKeysFromTheFieldUnderIt() throws {
+        let archive = folder.appending(path: "notes/Archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try Data("# Old\n".utf8).write(to: archive.appending(path: "Old 2026-01-01.md"))
+        let app = launchLeaf(arguments: ["-testingCountDelay", "3"])
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let archiveSwitch = app.descendants(matching: .any)["archiveSwitch"].firstMatch
+        let template = app.textViews["newNoteTemplateField"]
+        // Settings are a lazy stack: the cards exist once they are scrolled into view.
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        for _ in 0..<10 where !(archiveSwitch.isHittable && template.isHittable) {
+            settings.scroll(byDeltaX: 0, deltaY: -200)
+        }
+        XCTAssertTrue(archiveSwitch.isHittable && template.isHittable, "the Storage and Templates cards show")
+
+        archiveSwitch.click()  // off: the archived note is counted first, for 3 seconds
+        template.click()
+        template.typeText("Idea")
+        let leave = app.buttons["leaveArchivedButton"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask what becomes of the archived note")
+        app.typeText("zz")
+        app.typeKey(.escape, modifierFlags: [])  // the question's Cancel: the archive stays on
+
+        XCTAssertTrue(leave.waitForNonExistence(timeout: 5), "Esc answers the question")
+        XCTAssertEqual(template.value as? String, "Idea", "nothing typed over the question reaches the template")
+        app.terminate()
+    }
+
     /// Quitting with text that could not be saved asks first, and Leaf goes on working while it asks: run inside a
     /// task, the question held the main queue, and a save tried again meanwhile waited for the answer.
     @MainActor

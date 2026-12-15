@@ -57,7 +57,10 @@ final class SheetController: NSObject {
     /// Settings' archive switch, made with Settings after launch: it reads the setting as it starts.
     private lazy var archiveSwitch: ArchiveSwitchModel = {
         let model = ArchiveSwitchModel()
-        model.onCountArchived = { [weak self] in await self?.archivedNotes().count ?? 0 }
+        model.onCountArchived = { [weak self] in
+            await Preferences.testingPause("testingCountDelay")  // a UI test types while Settings wait
+            return await self?.archivedNotes().count ?? 0
+        }
         model.onUnarchiveAll = { [weak self] in await self?.moveArchivedBack() }
         return model
     }()
@@ -326,13 +329,17 @@ final class SheetController: NSObject {
             observers.append((.default, clock))
         }
         // A card that comes over the note, such as Encrypt from the menu bar, closes the note's menus under it, as it
-        // closes the dropdowns and bubbles: their monitors would take Esc and the next click under the dimming.
+        // closes the dropdowns and bubbles: their monitors would take Esc and the next click under the dimming. And it
+        // takes the keys from a field typed in under it, such as a template or a shortcut being recorded, when it comes
+        // on its own (the import's list, the archive's question); a card's own field is focused on the next pass.
         let card = NotificationCenter.default.addObserver(forName: .cardDidShow, object: nil, queue: .main) {
             [weak self] _ in
             MainActor.assumeIsolated {
-                self?.closeMoreMenu()
-                self?.tableControls?.close()
-                self?.editor.dismissCompletion()  // its own window, over the dimming
+                guard let self else { return }
+                self.closeMoreMenu()
+                self.tableControls?.close()
+                self.editor.dismissCompletion()  // its own window, over the dimming
+                if self.panel.firstResponder is NSTextView { self.panel.makeFirstResponder(nil) }
             }
         }
         observers.append((.default, card))

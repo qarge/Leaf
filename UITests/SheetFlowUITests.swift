@@ -457,7 +457,7 @@ final class SheetFlowUITests: XCTestCase {
         let archive = folder.appending(path: "notes/Archive")
         try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
         try Data("# Old\n".utf8).write(to: archive.appending(path: "Old 2026-01-01.md"))
-        let app = launchLeaf(arguments: ["-testingCountDelay", "3"])
+        let app = launchLeaf(arguments: ["-testingCountDelay", "6"])
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
         app.typeKey(",", modifierFlags: .command)  // Settings
@@ -471,7 +471,7 @@ final class SheetFlowUITests: XCTestCase {
         }
         XCTAssertTrue(archiveSwitch.isHittable && template.isHittable, "the Storage and Templates cards show")
 
-        archiveSwitch.click()  // off: the archived note is counted first, for 3 seconds
+        archiveSwitch.click()  // off: the archived note is counted first, for 6 seconds
         template.click()
         template.typeText("Idea")
         let leave = app.buttons["leaveArchivedButton"]
@@ -481,6 +481,21 @@ final class SheetFlowUITests: XCTestCase {
 
         XCTAssertTrue(leave.waitForNonExistence(timeout: 5), "Esc answers the question")
         XCTAssertEqual(template.value as? String, "Idea", "nothing typed over the question reaches the template")
+
+        // A size half typed as the question comes is put back, not settled at 8 (the same review).
+        let size = app.textFields["fontSizeField"]
+        archiveSwitch.click()  // counted again, while the Writing card scrolls into view
+        settings.scroll(byDeltaX: 0, deltaY: 5000)  // to the top at once: each scroll takes a second of the count
+        for _ in 0..<5 where !size.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
+        XCTAssertTrue(size.isHittable, "the Size field shows")
+        let sizeBefore = size.value as? String
+        size.click()
+        size.typeKey("a", modifierFlags: .command)
+        size.typeText("1")  // of 16
+        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask again")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(leave.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(size.value as? String, sizeBefore, "the size stays as it was")
         app.terminate()
     }
 

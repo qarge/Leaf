@@ -332,6 +332,7 @@ final class SheetController: NSObject {
             MainActor.assumeIsolated {
                 self?.closeMoreMenu()
                 self?.tableControls?.close()
+                self?.editor.dismissCompletion()  // its own window, over the dimming
             }
         }
         observers.append((.default, card))
@@ -696,6 +697,7 @@ final class SheetController: NSObject {
     func show(_ view: NSView, withToolbar hasToolbar: Bool = false) {
         tableControls?.close()
         closeMoreMenu()
+        editor.dismissCompletion()
         closeEncryptCard(returningFocus: false)
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()

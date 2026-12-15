@@ -25,11 +25,15 @@ final class FontChooserModel {
     /// What went wrong last, shown under the list.
     var message: String?
     /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
-    /// only if it is still the last asked for and the setting is still that one: nothing else, not even a Font
-    /// segment, was chosen since. Shared, so a closed chooser's download never wins over a later choice.
-    /// ponytail: compares the setting's value, so a choice that comes back to it (Default, Serif, Default) lets the
-    /// download win; a count of changes to the setting would tell them apart.
+    /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
+    /// Font segment chosen meanwhile forgets it (`forgetRequest`), also when a later one goes back to the setting it
+    /// replaced. Shared, so a closed chooser's download never wins over a later choice.
     private static var requested: (family: String, replacing: String?)?
+
+    /// A Font segment was chosen: a download under way no longer chooses its family when it ends.
+    static func forgetRequest() {
+        requested = nil
+    }
     @ObservationIgnored private var previews: [String: Font] = [:]
 
     /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here

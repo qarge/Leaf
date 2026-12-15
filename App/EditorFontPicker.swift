@@ -14,9 +14,19 @@ struct EditorFontPicker: View {
     var body: some View {
         // Five choices side by side need about 400 points; a narrower sheet stacks them.
         ViewThatFits(in: .horizontal) {
-            SoftSegments(selection: $editorFont, segments: choices)
-            SoftSegments(selection: $editorFont, segments: choices, axis: .vertical)
+            SoftSegments(selection: choice, segments: choices)
+            SoftSegments(selection: choice, segments: choices, axis: .vertical)
         }
+    }
+
+    /// The setting, as the segments choose it: a face chosen here wins over a family still downloading.
+    private var choice: Binding<String> {
+        Binding(
+            get: { editorFont },
+            set: {
+                editorFont = $0
+                FontChooserModel.forgetRequest()
+            })
     }
 
     private var choices: [SoftSegments<String>.Segment] {

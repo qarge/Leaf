@@ -106,3 +106,33 @@ struct ShortcutRecorder: View {
         }
     }
 }
+
+/// A shortcut that can be changed: what it does, the recorder, and beside it what the rules say about the one it
+/// has (audit AP-7). One set before the rules existed is never removed behind the user's back: it is flagged, with
+/// a way back to the default, and the recorder beside it takes a new one.
+struct ShortcutRecorderRow: View {
+    let name: KeyboardShortcuts.Name
+    let title: LocalizedStringResource
+    /// The shortcut as text, for VoiceOver, which hears it by the keys' names (audit A11Y-4).
+    let keys: String
+    let issues: [ShortcutIssue]
+    /// After the shortcut changed, so the warnings here and beside the other shortcuts are worked out again.
+    let onChange: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .accessibilityLabel(
+                    keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
+            Spacer(minLength: Look.Space.m)
+            ShortcutRecorder(name: name, title: title, issues: issues, onChange: onChange)
+        }
+    }
+}
+
+extension ShortcutRecorderRow {
+    /// A row with the shortcut's own keys and what the rules say about it now, as Settings and Welcome show it.
+    init(_ name: KeyboardShortcuts.Name, title: LocalizedStringResource, onChange: @escaping () -> Void) {
+        self.init(name: name, title: title, keys: name.label, issues: name.issues(), onChange: onChange)
+    }
+}

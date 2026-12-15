@@ -76,18 +76,41 @@ public enum Importer {
     }
 
     /// What each folder is listed under, keyed by its standardized URL: as much of its path's end as no other folder's
-    /// shares, so two chosen folders called Notes read `Bear/Notes` and `Obsidian/Notes`, and a name nothing shares
-    /// stays alone.
-    public static func shortNames(of folders: [URL]) -> [URL: String] {
+    /// shares, and at least `least[folder]` components, so two chosen folders called Notes read `Bear/Notes` and
+    /// `Obsidian/Notes`, and a name nothing shares stays alone.
+    public static func shortNames(of folders: [URL], atLeast least: [URL: Int] = [:]) -> [URL: String] {
         let paths = Dictionary(
             folders.map { ($0.standardizedFileURL, Array($0.standardizedFileURL.pathComponents.dropFirst())) },
             uniquingKeysWith: { first, _ in first })
-        return paths.mapValues { own in
+        return paths.reduce(into: [:]) { names, entry in
+            let own = entry.value
             let others = paths.values.filter { $0 != own }
-            let length = (1..<max(own.count, 1)).first { n in others.allSatisfy { $0.suffix(n) != own.suffix(n) } }
+            let shortest = min(max(least[entry.key] ?? 1, 1), max(own.count, 1))
+            let length = (shortest..<max(own.count, shortest)).first { n in
+                others.allSatisfy { $0.suffix(n) != own.suffix(n) }
+            }
             let name = own.suffix(length ?? own.count).joined(separator: "/")
-            return name.isEmpty ? "/" : name
+            names[entry.key] = name.isEmpty ? "/" : name
         }
+    }
+
+    /// What each file is listed under: its folder, named from its chosen folder's name (`shortNames`) on, and longer
+    /// where another file's folder would read the same, such as `2024` holding a `Notes` beside a chosen `2024/Notes`.
+    /// Both paths are standardized, as the folder's listing may spell `/tmp` as `/private/tmp`.
+    public static func headings(of files: [(file: URL, root: URL)]) -> [String] {
+        let roots = shortNames(of: files.map(\.root))
+        let folders = files.map { $0.file.deletingLastPathComponent().standardizedFileURL }
+        var least: [URL: Int] = [:]
+        for (item, folder) in zip(files, folders) {
+            let root = item.root.standardizedFileURL
+            let inside =
+                folder.pathComponents.starts(with: root.pathComponents)
+                ? folder.pathComponents.count - root.pathComponents.count : 0
+            let name = roots[root]?.split(separator: "/").count ?? 1
+            least[folder] = max(least[folder] ?? 1, name + inside)
+        }
+        let names = shortNames(of: folders, atLeast: least)
+        return folders.map { names[$0] ?? $0.lastPathComponent }
     }
 
     public static func isFolder(_ url: URL) -> Bool {

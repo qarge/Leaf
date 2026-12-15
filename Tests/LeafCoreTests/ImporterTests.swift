@@ -234,6 +234,22 @@ struct ImporterTests {
             ])
     }
 
+    /// A folder inside a chosen folder never shares a heading with another chosen folder (a review of 2026-12-15):
+    /// `2024` holding a `Notes` beside a chosen `2024/Notes` read apart, and a subfolder keeps its chosen folder's name
+    /// in front of it.
+    @Test func foldersInsideChosenFoldersAreListedApart() {
+        let files = [
+            ("/p/Notes/a.md", "/p/Notes"), ("/q/2024/Notes/b.md", "/q/2024/Notes"), ("/r/2024/c.md", "/r/2024"),
+            ("/r/2024/Notes/d.md", "/r/2024"), ("/r/2024/Notes/e.md", "/r/2024"), ("/r/2024/Ideas/f.md", "/r/2024"),
+        ]
+        .map { (file: URL(filePath: $0.0), root: URL(filePath: $0.1, directoryHint: .isDirectory)) }
+
+        #expect(
+            Importer.headings(of: files) == [
+                "p/Notes", "q/2024/Notes", "2024", "r/2024/Notes", "r/2024/Notes", "2024/Ideas",
+            ])
+    }
+
     /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
     /// vault's `attachments` beside the folder of notes.
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {

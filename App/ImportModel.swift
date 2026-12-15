@@ -71,11 +71,10 @@ final class ImportModel {
         let untitled = String(localized: "Untitled")
         find {
             let files = await Self.textFiles(in: chosen)
-            let names = Importer.shortNames(of: files.map(\.root))  // two chosen folders called Notes listed apart
+            let headings = Importer.headings(of: files)  // two chosen folders called Notes listed apart
             let candidates = files.enumerated().map { index, item in
                 Candidate(
-                    id: index, folder: Self.folderName(of: item, rootName: names[item.root.standardizedFileURL]),
-                    title: item.file.deletingPathExtension().lastPathComponent)
+                    id: index, folder: headings[index], title: item.file.deletingPathExtension().lastPathComponent)
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
                 let chosen = ids.map { files[$0] }
@@ -170,16 +169,6 @@ final class ImportModel {
     /// The files the chosen items bring in, each with where its pictures may come from (`Importer.files(choosing:)`).
     @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [(file: URL, root: URL)] {
         Importer.files(choosing: chosen)
-    }
-
-    /// What a file is listed under: its folder's name among the chosen ones (`Importer.shortNames`), followed by the
-    /// path inside it for a file deeper in a chosen folder. Both paths are standardized, as the folder's listing may
-    /// spell `/tmp` as `/private/tmp`.
-    private nonisolated static func folderName(of item: (file: URL, root: URL), rootName: String?) -> String {
-        let folder = item.file.deletingLastPathComponent().standardizedFileURL.pathComponents
-        let root = item.root.standardizedFileURL.pathComponents
-        let inside = folder.starts(with: root) ? Array(folder.dropFirst(root.count)) : []
-        return ([rootName ?? item.root.lastPathComponent] + inside).joined(separator: "/")
     }
 
     @concurrent nonisolated private static func importFiles(

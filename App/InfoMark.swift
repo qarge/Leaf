@@ -56,6 +56,7 @@ struct InfoMark: View {
             isOpen = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
+        .onReceive(NotificationCenter.default.publisher(for: .cardDidShow)) { _ in isOpen = false }
     }
 
     private var bubbleView: some View {

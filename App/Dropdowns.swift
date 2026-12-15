@@ -43,6 +43,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
             isOpen = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
+        .onReceive(NotificationCenter.default.publisher(for: .cardDidShow)) { _ in isOpen = false }
     }
 
     private var menuView: some View {

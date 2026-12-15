@@ -44,6 +44,7 @@ struct OverlayCard<Content: View, Actions: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .onAppear { NotificationCenter.default.post(name: .cardDidShow, object: nil) }
     }
 
     @ViewBuilder

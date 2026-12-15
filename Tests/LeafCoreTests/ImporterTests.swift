@@ -218,6 +218,22 @@ struct ImporterTests {
         #expect(roots == ["a.md": outer.path, "b.md": outer.path, "q.md": alone.path])
     }
 
+    /// Chosen folders of one name are listed apart (a review of 2026-12-15): each by as much of its path's end as no
+    /// other chosen folder shares, two called Notes in folders called 2024 too; a name nothing shares stays short.
+    @Test func chosenFoldersOfOneNameAreListedApart() {
+        let folders = [
+            "/Users/a/Work/2024/Notes", "/Users/a/Home/2024/Notes", "/Users/a/Bear/Inbox", "/tmp/x/Notes/Notes",
+        ]
+        .map { URL(filePath: $0, directoryHint: .isDirectory) }
+
+        let names = Importer.shortNames(of: folders)
+
+        #expect(
+            folders.map { names[$0.standardizedFileURL] } == [
+                "Work/2024/Notes", "Home/2024/Notes", "Inbox", "Notes/Notes",
+            ])
+    }
+
     /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
     /// vault's `attachments` beside the folder of notes.
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {

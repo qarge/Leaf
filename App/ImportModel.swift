@@ -71,12 +71,10 @@ final class ImportModel {
         let untitled = String(localized: "Untitled")
         find {
             let files = await Self.textFiles(in: chosen)
-            // Chosen folders of one name, such as two called Notes, are told apart by the folders they are in.
-            let roots = Set(files.map { $0.root.standardizedFileURL })
-            let sharedNames = Set(Dictionary(grouping: roots, by: \.lastPathComponent).filter { $1.count > 1 }.keys)
+            let names = Importer.shortNames(of: files.map(\.root))  // two chosen folders called Notes listed apart
             let candidates = files.enumerated().map { index, item in
                 Candidate(
-                    id: index, folder: Self.folderName(of: item, withParent: sharedNames),
+                    id: index, folder: Self.folderName(of: item, rootName: names[item.root.standardizedFileURL]),
                     title: item.file.deletingPathExtension().lastPathComponent)
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
@@ -174,18 +172,14 @@ final class ImportModel {
         Importer.files(choosing: chosen)
     }
 
-    /// What a file is listed under: the name of its folder, after the folder that holds it when another chosen
-    /// folder has that name (`withParent`), followed by the path inside it for a file deeper in a chosen folder. Both
-    /// paths are standardized, as the folder's listing may spell `/tmp` as `/private/tmp`.
-    private nonisolated static func folderName(
-        of item: (file: URL, root: URL), withParent sharedNames: Set<String>
-    ) -> String {
+    /// What a file is listed under: its folder's name among the chosen ones (`Importer.shortNames`), followed by the
+    /// path inside it for a file deeper in a chosen folder. Both paths are standardized, as the folder's listing may
+    /// spell `/tmp` as `/private/tmp`.
+    private nonisolated static func folderName(of item: (file: URL, root: URL), rootName: String?) -> String {
         let folder = item.file.deletingLastPathComponent().standardizedFileURL.pathComponents
         let root = item.root.standardizedFileURL.pathComponents
         let inside = folder.starts(with: root) ? Array(folder.dropFirst(root.count)) : []
-        let name = item.root.lastPathComponent
-        let parent = sharedNames.contains(name) ? [item.root.deletingLastPathComponent().lastPathComponent] : []
-        return (parent + [name] + inside).joined(separator: "/")
+        return ([rootName ?? item.root.lastPathComponent] + inside).joined(separator: "/")
     }
 
     @concurrent nonisolated private static func importFiles(

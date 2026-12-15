@@ -75,6 +75,21 @@ public enum Importer {
         .filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted }
     }
 
+    /// What each folder is listed under, keyed by its standardized URL: as much of its path's end as no other folder's
+    /// shares, so two chosen folders called Notes read `Bear/Notes` and `Obsidian/Notes`, and a name nothing shares
+    /// stays alone.
+    public static func shortNames(of folders: [URL]) -> [URL: String] {
+        let paths = Dictionary(
+            folders.map { ($0.standardizedFileURL, Array($0.standardizedFileURL.pathComponents.dropFirst())) },
+            uniquingKeysWith: { first, _ in first })
+        return paths.mapValues { own in
+            let others = paths.values.filter { $0 != own }
+            let length = (1..<max(own.count, 1)).first { n in others.allSatisfy { $0.suffix(n) != own.suffix(n) } }
+            let name = own.suffix(length ?? own.count).joined(separator: "/")
+            return name.isEmpty ? "/" : name
+        }
+    }
+
     public static func isFolder(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }

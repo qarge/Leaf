@@ -186,7 +186,11 @@ struct SettingsView: View {
                         FolderRow(
                             title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                        )
+                        // A new folder opens a new store, and the notes still moving out of the archive would stay in
+                        // the old one, out of sight: folder choices and Restore wait for the move.
+                        .disabled(archive.isUnarchiving)
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
                             SoftToggle(isOn: $archive.isSwitchOn, label: "Archive")
@@ -198,7 +202,9 @@ struct SettingsView: View {
                                 title: "Archive folder",
                                 path: archiveFolder.path,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
+                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder
+                            )
+                            .disabled(archive.isUnarchiving)
                         }
                         SettingRow("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
                             SoftSegments(
@@ -447,7 +453,7 @@ struct SettingsView: View {
                 detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
             ) {
                 SoftTextButton(title: "Restore…") { backups.isListOpen = true }
-                    .disabled(backups.isWorking || backups.backups.isEmpty)
+                    .disabled(backups.isWorking || backups.backups.isEmpty || archive.isUnarchiving)
                     .accessibilityIdentifier("openRestoreButton")
             }
             if let message = backups.message {

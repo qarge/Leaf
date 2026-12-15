@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// A small number field with − and + on either side, for a value such as the text size. The text can be cleared and
-/// anything typed into it; it settles into the range when you press Return or click away.
+/// anything typed into it; it settles into the range when you press Return or click away (`settle` otherwise).
 struct NumberField: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -43,7 +43,7 @@ struct NumberField: View {
             if isNowEditing {
                 clicks.start(decide)
             } else {
-                commit()
+                settle()
                 clicks.stop()
             }
         }
@@ -87,6 +87,13 @@ struct NumberField: View {
             return
         }
         value = clamped(number)
+        text = format(value)
+    }
+
+    /// The keyboard went without Return or a click away: a card that came on its own, the sheet hiding. A number
+    /// within the range stays; a half-typed one ("1" of "16") puts the current value back instead of settling at 8.
+    private func settle() {
+        if let number = Double(text.replacingOccurrences(of: ",", with: ".")), range.contains(number) { value = number }
         text = format(value)
     }
 

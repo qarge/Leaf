@@ -24,8 +24,8 @@ struct EditorFontPicker: View {
         Binding(
             get: { editorFont },
             set: {
+                if $0 != editorFont { FontChooserModel.forgetRequest() }  // an arrow at the end, or VoiceOver's press
                 editorFont = $0
-                FontChooserModel.forgetRequest()
             })
     }
 

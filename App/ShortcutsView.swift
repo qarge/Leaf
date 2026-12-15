@@ -47,19 +47,23 @@ struct ShortcutsView: View {
     }
 
     private var groups: [Group] {
-        [
+        // The fixed keys' names, as their caps read (CV-12.5).
+        let esc = String(localized: "key.esc", defaultValue: "Esc", comment: "The Escape key, as its cap reads")
+        let tab = String(localized: "key.tab", defaultValue: "Tab")
+        let enter = String(localized: "key.return", defaultValue: "Return")
+        return [
             Group(
                 title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", systemImage: "globe",
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             Group(
                 title: "In the sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
-                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
+                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the sheet")]),
             Group(
                 title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
                 colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
                 fixed: [
-                    ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
+                    (tab, "Indent a list item"), ("⇧" + tab, "Outdent a list item"),
                     ("⌘⌫", "Delete to the start of the line"),
                 ]),
             Group(
@@ -68,7 +72,7 @@ struct ShortcutsView: View {
             Group(
                 title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
                 colors: Look.Tile.gallery,
-                fixed: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
+                fixed: [("← →", "Choose a note"), (enter, "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
     }
 

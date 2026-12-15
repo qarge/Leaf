@@ -6013,6 +6013,24 @@
         }
       }
     },
+    "key.esc": {
+      "comment": "The Escape key, as its cap reads",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        }
+      }
+    },
     "key.forward-delete": {
       "extractionState": "manual",
       "localizations": {

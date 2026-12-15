@@ -27,6 +27,8 @@ final class FontChooserModel {
     /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
     /// only if it is still the last asked for and the setting is still that one: nothing else, not even a Font
     /// segment, was chosen since. Shared, so a closed chooser's download never wins over a later choice.
+    /// ponytail: compares the setting's value, so a choice that comes back to it (Default, Serif, Default) lets the
+    /// download win; a count of changes to the setting would tell them apart.
     private static var requested: (family: String, replacing: String?)?
     @ObservationIgnored private var previews: [String: Font] = [:]
 

@@ -59,6 +59,25 @@ public enum Importer {
             .sorted { $0.path < $1.path }
     }
 
+    /// The files an import of `chosen` copies, each with the folder its pictures may come from: the text files of a
+    /// chosen folder with that folder, a file chosen on its own with the folder it is in. A file reached twice is
+    /// listed once, with the widest chosen folder that holds it, so chosen folders go first, the widest first.
+    public static func files(choosing chosen: [URL]) -> [(file: URL, root: URL)] {
+        let depth = { (url: URL) in url.standardizedFileURL.pathComponents.count }
+        let ordered = chosen.map { (url: $0, isFolder: isFolder($0)) }
+            .sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.isFolder && depth($0.url) < depth($1.url) }
+        var listed = Set<String>()
+        return ordered.flatMap { item in
+            item.isFolder
+                ? textFiles(in: item.url).map { ($0, item.url) } : [(item.url, item.url.deletingLastPathComponent())]
+        }
+        .filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted }
+    }
+
+    public static func isFolder(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
+    }
+
     /// Copies the text files of `source` (or only `files` of them) into a new notebook named after it, with pictures
     /// from anywhere in it (`importFiles`).
     public static func importFolder(

@@ -193,6 +193,31 @@ struct ImporterTests {
             try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
     }
 
+    /// What chosen items bring in (reviews of the file import, 2026-12-15): each file once, the text files of a
+    /// chosen folder with that folder as where their pictures come from, the widest chosen folder when a file is in
+    /// two or is also chosen on its own, and a file chosen alone with its own folder, never one the items only share.
+    @Test func chosenItemsGiveEachFileTheWidestChosenFolder() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outer = root.appending(path: "P/A")
+        let inner = outer.appending(path: "B")
+        let alone = root.appending(path: "Q")
+        for folder in [inner, alone] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        for file in [outer.appending(path: "a.md"), inner.appending(path: "b.md"), alone.appending(path: "q.md")] {
+            try Data("# x".utf8).write(to: file)
+        }
+
+        let files = Importer.files(choosing: [
+            outer.appending(path: "a.md"), inner, outer, alone.appending(path: "q.md"),
+        ])
+
+        let roots = Dictionary(uniqueKeysWithValues: files.map { ($0.file.lastPathComponent, $0.root.path) })
+        #expect(files.count == 3, "each file once")
+        #expect(roots == ["a.md": outer.path, "b.md": outer.path, "q.md": alone.path])
+    }
+
     /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
     /// vault's `attachments` beside the folder of notes.
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {

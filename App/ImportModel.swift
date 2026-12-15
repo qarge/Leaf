@@ -66,14 +66,17 @@ final class ImportModel {
                 Message(text: String(localized: "Choose files or folders outside the notes folder."), isError: true))
         }
         let notebook =
-            chosen.count == 1 && Self.isFolder(chosen[0])
+            chosen.count == 1 && Importer.isFolder(chosen[0])
             ? chosen[0].lastPathComponent : chosen[0].deletingLastPathComponent().lastPathComponent
         let untitled = String(localized: "Untitled")
         find {
             let files = await Self.textFiles(in: chosen)
+            // Chosen folders of one name, such as two called Notes, are told apart by the folders they are in.
+            let roots = Set(files.map { $0.root.standardizedFileURL })
+            let sharedNames = Set(Dictionary(grouping: roots, by: \.lastPathComponent).filter { $1.count > 1 }.keys)
             let candidates = files.enumerated().map { index, item in
                 Candidate(
-                    id: index, folder: Self.folderName(of: item),
+                    id: index, folder: Self.folderName(of: item, withParent: sharedNames),
                     title: item.file.deletingPathExtension().lastPathComponent)
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
@@ -166,29 +169,23 @@ final class ImportModel {
 
     // MARK: Off the main actor
 
-    /// The text files in the chosen folders, each with its folder, and the files chosen on their own, each with the
-    /// folder it is in: where its pictures may come from. A file reached twice, through a folder and on its own or
-    /// through two folders, is listed once.
+    /// The files the chosen items bring in, each with where its pictures may come from (`Importer.files(choosing:)`).
     @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [(file: URL, root: URL)] {
-        var listed = Set<String>()
-        return chosen.flatMap { item in
-            isFolder(item)
-                ? Importer.textFiles(in: item).map { ($0, item) } : [(item, item.deletingLastPathComponent())]
-        }
-        .filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted }
+        Importer.files(choosing: chosen)
     }
 
-    /// What a file is listed under: the name of its folder, followed by the path inside it for a file deeper in a
-    /// chosen folder. Both paths are standardized, as the folder's listing may spell `/tmp` as `/private/tmp`.
-    private nonisolated static func folderName(of item: (file: URL, root: URL)) -> String {
+    /// What a file is listed under: the name of its folder, after the folder that holds it when another chosen
+    /// folder has that name (`withParent`), followed by the path inside it for a file deeper in a chosen folder. Both
+    /// paths are standardized, as the folder's listing may spell `/tmp` as `/private/tmp`.
+    private nonisolated static func folderName(
+        of item: (file: URL, root: URL), withParent sharedNames: Set<String>
+    ) -> String {
         let folder = item.file.deletingLastPathComponent().standardizedFileURL.pathComponents
         let root = item.root.standardizedFileURL.pathComponents
         let inside = folder.starts(with: root) ? Array(folder.dropFirst(root.count)) : []
-        return ([item.root.lastPathComponent] + inside).joined(separator: "/")
-    }
-
-    private nonisolated static func isFolder(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
+        let name = item.root.lastPathComponent
+        let parent = sharedNames.contains(name) ? [item.root.deletingLastPathComponent().lastPathComponent] : []
+        return (parent + [name] + inside).joined(separator: "/")
     }
 
     @concurrent nonisolated private static func importFiles(

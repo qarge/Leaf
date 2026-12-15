@@ -194,7 +194,7 @@ struct SettingsView: View {
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
                             SoftToggle(isOn: $archive.isSwitchOn, label: "Archive")
-                                .disabled(archive.isUnarchiving)
+                                .disabled(archive.isUnarchiving || backups.isWorking)  // a restore opens a new store
                                 .accessibilityIdentifier("archiveSwitch")
                         }
                         if archive.isArchiveEnabled {
@@ -289,9 +289,9 @@ struct SettingsView: View {
     /// sight until the archive is on again (`ArchiveSwitchModel`).
     @ViewBuilder
     private var archiveQuestion: some View {
-        // It waits for a card already open: under it, the backups' list could restore mid-move, and two cards' Return
-        // would answer at once.
-        if let count = archive.archivedCount, fontChooser == nil, !backups.isListOpen {
+        // It waits for a card already open, and for a restore still running once its list closed: a restore opens a
+        // new store mid-move, and two cards' Return would answer at once.
+        if let count = archive.archivedCount, fontChooser == nil, !backups.isListOpen, !backups.isWorking {
             OverlayCard(
                 kind: .question, systemImage: "archivebox.fill", colors: Look.Tile.archive,
                 title: Text("Turn off the archive?"),

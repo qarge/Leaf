@@ -289,7 +289,9 @@ struct SettingsView: View {
     /// sight until the archive is on again (`ArchiveSwitchModel`).
     @ViewBuilder
     private var archiveQuestion: some View {
-        if let count = archive.archivedCount {
+        // It waits for a card already open: under it, the backups' list could restore mid-move, and two cards' Return
+        // would answer at once.
+        if let count = archive.archivedCount, fontChooser == nil, !backups.isListOpen {
             OverlayCard(
                 kind: .question, systemImage: "archivebox.fill", colors: Look.Tile.archive,
                 title: Text("Turn off the archive?"),

@@ -325,6 +325,16 @@ final class SheetController: NSObject {
             }
             observers.append((.default, clock))
         }
+        // A card that comes over the note, such as Encrypt from the menu bar, closes the note's menus under it, as it
+        // closes the dropdowns and bubbles: their monitors would take Esc and the next click under the dimming.
+        let card = NotificationCenter.default.addObserver(forName: .cardDidShow, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.closeMoreMenu()
+                self?.tableControls?.close()
+            }
+        }
+        observers.append((.default, card))
     }
 
     isolated deinit {

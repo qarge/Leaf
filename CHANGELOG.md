@@ -107,6 +107,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While Unarchive Them moves the archived notes back, the notes and archive folders' Choose… and Restore… wait: a folder chosen meanwhile left the rest of the notes in the old archive, out of sight. Back from Settings while the archive's notes were being counted no longer asks "Turn off the archive?" the next time Settings open.
 - Typing in a template, or recording a shortcut, when the import's list or the archive's question comes over Settings no longer goes on under the card, and Esc answers the card.
 - A sticky note's table menu left open no longer takes the sheet's first Esc or click.
+- In the import's list, a folder inside a chosen folder no longer shares a heading with another chosen folder of the same name.
+- A size half typed when something else takes the keyboard is dropped rather than set to 8, and a size typed as "nan" puts the current one back.
+- After a card over the gallery closes, the gallery has the keyboard again: its arrows and Return no longer wait for a click.
+- The archive switch, its question and the folder choices wait for a restore still running.
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
 - A plain picture Encrypt is about to remove is recorded with the sealed save, so a quit midway leaves it for the next try, and a save that fails records nothing and removes the sealed copies it made; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
 - While Leaf's record of pictures to remove cannot be written, Encrypt still seals the note, says its pictures stay unencrypted for now, and seals them when the note next locks or opens; a damaged record is set aside and a new one started instead of keeping every later picture plain.

@@ -452,17 +452,24 @@
     (f9e0bf6, 6c84bec), a field or a recording under a card that comes on its own (0798f26, UI test first with
     `-testingCountDelay`), a sticky note's menu under the sheet (2e10477). Their review (the ninth) found one Important,
     fixed in f3f8560 (the archive's question waits for a card already open), and minors.
-  - **Stopped here (usage limit, 2026-12-15).** Not reviewed yet: f3f8560, 6c84bec. Minors of the ninth review still
-    open: a card that comes on its own commits a half-typed number (`NumberField`, "1" of "16" becomes size 8); the
-    gallery's search field does not get the keys back after a card (0798f26 resigns it); a folder chosen inside
-    another chosen folder can share a heading with a same-named one (`/r/2024` holding `Notes` beside `/q/2024/Notes`,
-    older). UI tests not rerun after f3f8560 and 6c84bec.
+  - Then the ninth review's minors and two more reviews (the tenth, the eleventh): import headings inside a chosen
+    folder (dede38b, test first), a half-typed size dropped when something else takes the keyboard (23da837, UI test
+    first), a size of nan (524b8bd, a09782d), the gallery's keyboard back after a card (ede2eea, then ceb5b97 with a
+    UI test that failed first: SwiftUI still says the grid is focused as the card closes), only a restore holding the
+    archive switch and its question (f21cf24, a470e1d), the folder choices waiting for a restore (642612b, the
+    twelfth review's own suggested line; waiting for its review). Ruled (HISTORY.md): a size prefix within the range ("9" of
+    "96") is kept; the gallery gives the keyboard to the grid, not the search field (a menu row's click moves it to
+    the grid before any card, shown by a diagnostic run); the archive question in the moment between a restore's end
+    and its new store (same folder, each move takes `self.store`). Left open, older than these fixes: a backup
+    walks the notes folder, then the archive, so a note moved between the two walks (⌘E, Unarchive) is left out of
+    it, against ADR-0013 (Backups.swift:69-71; a [bug] for the bug branch, not this cleanup's kind of item); a size of NaN stored by a build before
+    524b8bd stays until a number is typed.
   - The owner checked every [look] item as it was installed: the cards, the templates, the archive question and
     switch, the last backup's line, the panels and paths, the backup list and its question, the import's panel and the
     file import, the Fonts panel, the shortcut screen.
-  - Checks: `swift test` 87/376/155, lint, headers, translations, the design check clean for the section's files, a
-    build with no warnings, the 8 UI tests the section touches, 4 of them again after the card fixes. Next: the review
-    of f3f8560 and 6c84bec and the three open minors above, then section 3.5, Sticky notes (3.4 is done).
+  - Checks: `swift test` 87/378/155, lint, headers, translations, the design check clean for the section's files, a
+    build with no warnings, the UI tests each fix touches (13, then 7 gallery tests, then 3 Settings tests), the new
+    ones failing first without their fixes. Next: section 3.5, Sticky notes (3.4 is done).
 - [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
   into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older

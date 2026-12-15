@@ -8,22 +8,14 @@ import SwiftUI
 /// Every shortcut Leaf knows (⌘/, or All Shortcuts… in Settings), grouped: the ones that can be changed with a
 /// recorder, the fixed keys drawn as keys.
 struct ShortcutsView: View {
+    /// The narrowest a column of cards gets, in points, and the most columns side by side.
+    private static let minColumnWidth: CGFloat = 340
+    private static let maxColumns = 3
+
     let onBack: () -> Void
     let onHide: () -> Void
     /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
     @State private var changes = 0
-
-    private struct Group: Identifiable {
-        let title: LocalizedStringKey
-        let detail: LocalizedStringKey
-        let systemImage: String
-        let colors: [Color]
-        /// Shortcuts that can be changed, named as the shortcut lists name them.
-        var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
-        /// Keys that stay as they are.
-        var fixed: [(keys: String, what: LocalizedStringKey)] = []
-        var id: String { systemImage }
-    }
 
     var body: some View {
         let _ = changes  // read so the warnings follow every change
@@ -36,29 +28,29 @@ struct ShortcutsView: View {
                 Spacer()
             }
             ScrollView {
-                CardColumns(minColumnWidth: 340, maxColumns: 3, spacing: 12) {
-                    ForEach(groups) { group in card(group, issues: issues) }
+                CardColumns(minColumnWidth: Self.minColumnWidth, maxColumns: Self.maxColumns, spacing: Look.Space.xl) {
+                    ForEach(groups) { group in ShortcutCard(group: group, issues: issues) { changes += 1 } }
                 }
-                .padding(12)
+                .padding(Look.Space.xl)
                 .dropdownMenus()  // the marks' words, over the cards after theirs
             }
         }
         .onExitCommand(perform: onHide)
     }
 
-    private var groups: [Group] {
+    private var groups: [ShortcutGroup] {
         // The fixed keys' names, as their caps read (CV-12.5).
         let esc = String(localized: "key.esc", defaultValue: "Esc", comment: "The Escape key, as its cap reads")
         let tab = String(localized: "key.tab", defaultValue: "Tab")
         let enter = String(localized: "key.return", defaultValue: "Return")
         return [
-            Group(
+            ShortcutGroup(
                 title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", systemImage: "globe",
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
-            Group(
+            ShortcutGroup(
                 title: "In the sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
                 colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the sheet")]),
-            Group(
+            ShortcutGroup(
                 title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
                 colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
@@ -66,42 +58,53 @@ struct ShortcutsView: View {
                     (tab, "Indent a list item"), ("⇧" + tab, "Outdent a list item"),
                     ("⌘⌫", "Delete to the start of the line"),
                 ]),
-            Group(
+            ShortcutGroup(
                 title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
                 systemImage: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
-            Group(
+            ShortcutGroup(
                 title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
                 colors: Look.Tile.gallery,
                 fixed: [("← →", "Choose a note"), (enter, "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
     }
+}
 
-    private func card(_ group: Group, issues: [KeyboardShortcuts.Name: [ShortcutIssue]]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                IconTile(systemImage: group.systemImage, colors: group.colors)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(group.title).font(.leafHeadline)
-                    Text(group.detail).font(.leafCaption).foregroundStyle(Look.muted)
-                }
-            }
+/// The shortcuts of one part of Leaf, on one card.
+private struct ShortcutGroup: Identifiable {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let systemImage: String
+    let colors: [Color]
+    /// Shortcuts that can be changed, named as the shortcut lists name them.
+    var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
+    /// Keys that stay as they are.
+    var fixed: [(keys: String, what: LocalizedStringKey)] = []
+    var id: String { systemImage }
+}
+
+/// One group's card (DS-3.8): its recorders, then its fixed keys drawn as keys.
+private struct ShortcutCard: View {
+    let group: ShortcutGroup
+    let issues: [KeyboardShortcuts.Name: [ShortcutIssue]]
+    /// After a recorder changed its shortcut.
+    let onChange: () -> Void
+
+    var body: some View {
+        ScreenCard(Text(group.title), systemImage: group.systemImage, colors: group.colors, detail: Text(group.detail))
+        {
             ForEach(group.names, id: \.name.rawValue) { item in
                 ShortcutRecorderRow(
-                    name: item.name, title: item.title, keys: item.name.label, issues: issues[item.name] ?? []
-                ) { changes += 1 }
+                    name: item.name, title: item.title, keys: item.name.label, issues: issues[item.name] ?? [],
+                    onChange: onChange)
             }
             ForEach(Array(group.fixed.enumerated()), id: \.offset) { _, item in
                 HStack {
                     Text(item.what)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Look.Space.m)
                     KeyCombo(shortcut: item.keys)
                 }
             }
         }
-        .font(.leafBody)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 }
 

@@ -138,6 +138,61 @@ struct ImporterTests {
         #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
     }
 
+    /// A link to a file that is no picture copies nothing, even from inside the imported folder: a key or a document
+    /// beside a chosen note stays where it is (review of the file import, 2026-12-15).
+    @Test func onlyPictureFilesComeIn() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "Export")
+        let notes = root.appending(path: "notes")
+        for folder in [source, notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: source.appending(path: "id_ed25519"))
+        try Data([2]).write(to: source.appending(path: "statement.pdf"))
+        try Data([3]).write(to: source.appending(path: "view.JPG"))
+        try Data("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](view.JPG)".utf8).write(
+            to: source.appending(path: "N.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        let imported = try String(contentsOf: report.notebook.appending(path: "N.md"), encoding: .utf8)
+        #expect(imported.hasPrefix("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](attachments/view"))
+        let attachments = try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path)
+        #expect(attachments.count == 1 && attachments[0].hasSuffix(".JPG"), "the picture alone")
+    }
+
+    /// Files chosen on their own (review of the file import, 2026-12-15): each takes pictures from its own folder
+    /// only, never from a folder the files merely share, and the notebook has the name given.
+    @Test func chosenFilesTakePicturesFromTheirOwnFolders() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let downloads = root.appending(path: "Downloads")
+        let documents = root.appending(path: "Documents")
+        let notes = root.appending(path: "notes")
+        for folder in [downloads, documents, notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: root.appending(path: "shared.png"))
+        try Data([2]).write(to: downloads.appending(path: "beside.png"))
+        let readme = downloads.appending(path: "readme.md")
+        let plan = documents.appending(path: "plan.md")
+        try Data("# Readme\n![a](../shared.png) ![b](beside.png)".utf8).write(to: readme)
+        try Data("# Plan\n![c](../Downloads/beside.png)".utf8).write(to: plan)
+
+        let report = try Importer.importFiles(
+            [(readme, downloads), (plan, documents)], notebookName: "Downloads", into: notes)
+
+        #expect(report.notebook.lastPathComponent == "Downloads")
+        #expect(report.imported == 2)
+        let readmeText = try String(contentsOf: report.notebook.appending(path: "Readme.md"), encoding: .utf8)
+        #expect(readmeText.hasPrefix("# Readme\n![a](../shared.png) ![b](attachments/beside"), "beside it, not above")
+        let planText = try String(contentsOf: report.notebook.appending(path: "Plan.md"), encoding: .utf8)
+        #expect(planText == "# Plan\n![c](../Downloads/beside.png)", "not from a folder beside its own")
+        #expect(
+            try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
+    }
+
     /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
     /// vault's `attachments` beside the folder of notes.
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {

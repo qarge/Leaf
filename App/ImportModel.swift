@@ -51,8 +51,9 @@ final class ImportModel {
 
     // MARK: Finding notes
 
-    /// Markdown or text files, folders of them, or both (the owner's request, 2026-12-14). The notebook is named after
-    /// the folder they share, and pictures they link are taken from inside it.
+    /// Markdown or text files, folders of them, or both (the owner's request, 2026-12-14), into a notebook named after
+    /// the folder chosen alone, or else the folder of the first item chosen. Each note's pictures come only from
+    /// inside what was chosen: its chosen folder, or the folder of a file chosen on its own.
     func importFiles() {
         let notes = Preferences.notesFolder
         let chosen = OpenPanel.chooseFiles(
@@ -64,21 +65,20 @@ final class ImportModel {
             return show(
                 Message(text: String(localized: "Choose files or folders outside the notes folder."), isError: true))
         }
-        let source = Self.sharedFolder(of: chosen)
+        let notebook =
+            chosen.count == 1 && Self.isFolder(chosen[0])
+            ? chosen[0].lastPathComponent : chosen[0].deletingLastPathComponent().lastPathComponent
         let untitled = String(localized: "Untitled")
         find {
             let files = await Self.textFiles(in: chosen)
-            let top = source.standardizedFileURL.path
-            let candidates = files.enumerated().map { index, file in
-                let folder = file.deletingLastPathComponent().standardizedFileURL.path
-                return Candidate(
-                    id: index,
-                    folder: folder == top ? source.lastPathComponent : String(folder.dropFirst(top.count + 1)),
-                    title: file.deletingPathExtension().lastPathComponent)
+            let candidates = files.enumerated().map { index, item in
+                Candidate(
+                    id: index, folder: Self.folderName(of: item),
+                    title: item.file.deletingPathExtension().lastPathComponent)
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
                 let chosen = ids.map { files[$0] }
-                return { try await Self.importFolder(source, files: chosen, into: notes, untitled: untitled) }
+                return { try await Self.importFiles(chosen, notebook: notebook, into: notes, untitled: untitled) }
             }
         }
     }
@@ -164,31 +164,35 @@ final class ImportModel {
 
     // MARK: Off the main actor
 
-    /// The chosen files, and the text files in the chosen folders.
-    @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [URL] {
-        chosen.flatMap { isFolder($0) ? Importer.textFiles(in: $0) : [$0] }
+    /// The text files in the chosen folders, each with its folder, and the files chosen on their own, each with the
+    /// folder it is in: where its pictures may come from. A file reached twice, through a folder and on its own or
+    /// through two folders, is listed once.
+    @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [(file: URL, root: URL)] {
+        var listed = Set<String>()
+        return chosen.flatMap { item in
+            isFolder(item)
+                ? Importer.textFiles(in: item).map { ($0, item) } : [(item, item.deletingLastPathComponent())]
+        }
+        .filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted }
     }
 
-    /// A folder chosen alone is its own; otherwise the deepest folder that holds everything chosen.
-    private static func sharedFolder(of chosen: [URL]) -> URL {
-        if chosen.count == 1, isFolder(chosen[0]) { return chosen[0] }
-        let paths = chosen.map { $0.deletingLastPathComponent().standardizedFileURL.pathComponents }
-        let shared = paths.dropFirst().reduce(paths[0]) { shared, path in
-            Array(zip(shared, path).prefix { $0 == $1 }.map(\.0))
-        }
-        return URL(filePath: NSString.path(withComponents: shared), directoryHint: .isDirectory)
+    /// What a file is listed under: the name of its folder, followed by the path inside it for a file deeper in a
+    /// chosen folder. Both paths are standardized, as the folder's listing may spell `/tmp` as `/private/tmp`.
+    private nonisolated static func folderName(of item: (file: URL, root: URL)) -> String {
+        let folder = item.file.deletingLastPathComponent().standardizedFileURL.pathComponents
+        let root = item.root.standardizedFileURL.pathComponents
+        let inside = folder.starts(with: root) ? Array(folder.dropFirst(root.count)) : []
+        return ([item.root.lastPathComponent] + inside).joined(separator: "/")
     }
 
     private nonisolated static func isFolder(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }
 
-    @concurrent nonisolated private static func importFolder(
-        _ source: URL, files: [URL], into notes: URL, untitled: String
-    )
-        async throws -> Importer.Report
-    {
-        try Importer.importFolder(source, files: files, into: notes, untitledPrefix: untitled)
+    @concurrent nonisolated private static func importFiles(
+        _ files: [(file: URL, root: URL)], notebook: String, into notes: URL, untitled: String
+    ) async throws -> Importer.Report {
+        try Importer.importFiles(files, notebookName: notebook, into: notes, untitledPrefix: untitled)
     }
 
     @concurrent nonisolated private static func importNotes(

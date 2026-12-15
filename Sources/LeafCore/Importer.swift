@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import Foundation
+import UniformTypeIdentifiers
 
 /// Brings notes in from elsewhere. It only ever adds: each note becomes a new file in a new notebook, under a name
 /// no file had, and the source is only read. A file is written in full or not at all (claimed empty with
@@ -58,21 +59,32 @@ public enum Importer {
             .sorted { $0.path < $1.path }
     }
 
-    /// Copies the text files of `source` (or only `files` of them) into a new notebook, byte for byte but for links
-    /// to local pictures, which are copied into `attachments` and linked there. Each keeps its file dates.
+    /// Copies the text files of `source` (or only `files` of them) into a new notebook named after it, with pictures
+    /// from anywhere in it (`importFiles`).
     public static func importFolder(
         _ source: URL, files: [URL]? = nil, into notesFolder: URL, untitledPrefix: String = "Untitled"
     ) throws -> Report {
-        let files = files ?? textFiles(in: source)
-        var report = Report(notebook: try newNotebook(named: source.lastPathComponent, in: notesFolder))
-        for file in files {
+        try importFiles(
+            (files ?? textFiles(in: source)).map { ($0, source) }, notebookName: source.lastPathComponent,
+            into: notesFolder, untitledPrefix: untitledPrefix)
+    }
+
+    /// Copies text files into a new notebook, byte for byte but for links to local pictures, which are copied into
+    /// `attachments` and linked there, each file's only from inside its `root`: the folder chosen, or the folder of a
+    /// file chosen on its own. Each keeps its file dates.
+    public static func importFiles(
+        _ files: [(file: URL, root: URL)], notebookName: String, into notesFolder: URL,
+        untitledPrefix: String = "Untitled"
+    ) throws -> Report {
+        var report = Report(notebook: try newNotebook(named: notebookName, in: notesFolder))
+        for (file, root) in files {
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
                 report.skipped.append(file)
                 continue
             }
             let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let markdown = relinkPictures(
-                in: text, from: file.deletingLastPathComponent(), within: source, notesFolder: notesFolder)
+                in: text, from: file.deletingLastPathComponent(), within: root, notesFolder: notesFolder)
             try write(
                 Incoming(markdown: markdown, created: dates?.creationDate, modified: dates?.contentModificationDate),
                 into: report.notebook, untitledPrefix: untitledPrefix)
@@ -143,8 +155,10 @@ public enum Importer {
             guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return original }
             let file = folder.appending(path: path).standardizedFileURL
             // Inside the imported folder by whole path components, links followed: never a file from beside or
-            // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18).
-            guard Backups.isInside(file, root), let data = try? Data(contentsOf: file),
+            // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
+            // a key or a document beside a chosen note stays where it is.
+            guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
+                Backups.isInside(file, root), let data = try? Data(contentsOf: file),
                 let reserved = try? Attachments.reserve(
                     preferredName: file.deletingPathExtension().lastPathComponent,
                     fileExtension: file.pathExtension, in: notesFolder),

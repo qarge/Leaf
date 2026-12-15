@@ -19,6 +19,8 @@ final class BackupModel {
     }
     private(set) var backups: [Backups.Backup] = []
     private(set) var isWorking = false
+    /// A restore is under way: it opens the notes folder anew when it ends, also after its list has closed.
+    private(set) var isRestoring = false
     /// The outcome of the last action, good or bad, shown under the backup rows.
     var message: String?
     var isListOpen = false
@@ -137,10 +139,14 @@ final class BackupModel {
         guard !isWorking else { return }
         confirming = nil
         isWorking = true
+        isRestoring = true
         message = nil
         Task { [weak self] in
             guard let self else { return }
-            defer { isWorking = false }
+            defer {
+                isWorking = false
+                isRestoring = false
+            }
             do {
                 let report = try await onRestore(backup)
                 reload()

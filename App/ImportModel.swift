@@ -86,7 +86,9 @@ final class ImportModel {
     func importAppleNotes() {
         let notes = Preferences.notesFolder
         let untitled = String(localized: "Untitled")
-        let notebook = String(localized: "Apple Notes", comment: "The notebook the notes from Apple Notes come into")
+        let notebook = String(
+            localized: "notebook.apple-notes", defaultValue: "Apple Notes",
+            comment: "The notebook the notes from Apple Notes come into; the report quotes its name (DS-4.9)")
         find {
             let incoming = try await AppleNotes.read()
             let candidates = incoming.enumerated().map { index, note in

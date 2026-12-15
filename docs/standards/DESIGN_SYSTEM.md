@@ -656,7 +656,7 @@ trash.
 | a key combination | shortcut | сочетание клавиш | |
 | an emoji code | shortcode | код эмодзи | |
 | a backup | backup | резервная копия; «копия» only in a tight button | copy |
-| Apple's notes app | Apple Notes | «Заметки» | Заметки Apple |
+| Apple's notes app | Apple Notes | «Заметки»; the notebook its import makes is plain Заметки, since the report quotes it (the owner's choice, 2026-12-15) | Заметки Apple |
 | an encrypted note | encrypted note | зашифрованная заметка | |
 | a reminder | reminder | напоминание | |
 

@@ -957,12 +957,30 @@
       }
     },
     "Apple Notes": {
-      "comment": "Apple's notes app: a row in Settings → Import, and the notebook its notes come into. In Russian, «Заметки» with the guillemets (DS-4.9)",
+      "comment": "Apple's notes app, a row in Settings → Import. In Russian, «Заметки» with the guillemets (DS-4.9)",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "«Заметки»"
+          }
+        }
+      }
+    },
+    "notebook.apple-notes": {
+      "comment": "The notebook the notes from Apple Notes come into; the report quotes its name (DS-4.9)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Notes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки"
           }
         }
       }

@@ -16,13 +16,13 @@ struct ShortcutsView: View {
     private struct Group: Identifiable {
         let title: LocalizedStringKey
         let detail: LocalizedStringKey
-        let icon: String
+        let systemImage: String
         let colors: [Color]
-        /// Shortcuts that can be changed.
+        /// Shortcuts that can be changed, named as the shortcut lists name them.
         var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
         /// Keys that stay as they are.
-        var fixed: [(keys: String, what: LocalizedStringResource)] = []
-        var id: String { icon }
+        var fixed: [(keys: String, what: LocalizedStringKey)] = []
+        var id: String { systemImage }
     }
 
     var body: some View {
@@ -49,13 +49,14 @@ struct ShortcutsView: View {
     private var groups: [Group] {
         [
             Group(
-                title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", icon: "globe",
+                title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", systemImage: "globe",
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             Group(
-                title: "In the sheet", detail: "Work while the sheet is in front.", icon: "note.text",
+                title: "In the sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
                 colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
             Group(
-                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: Look.Tile.writing,
+                title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
+                colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
                 fixed: [
                     ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
@@ -63,9 +64,9 @@ struct ShortcutsView: View {
                 ]),
             Group(
                 title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
-                icon: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
+                systemImage: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
             Group(
-                title: "Gallery", detail: "While the notes are shown.", icon: "square.grid.2x2.fill",
+                title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
                 colors: Look.Tile.gallery,
                 fixed: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
         ]
@@ -74,7 +75,7 @@ struct ShortcutsView: View {
     private func card(_ group: Group, issues: [KeyboardShortcuts.Name: [ShortcutIssue]]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
-                IconTile(systemImage: group.icon, colors: group.colors)
+                IconTile(systemImage: group.systemImage, colors: group.colors)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(group.title).font(.leafHeadline)
                     Text(group.detail).font(.leafCaption).foregroundStyle(Look.muted)

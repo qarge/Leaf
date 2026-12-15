@@ -80,9 +80,9 @@ struct NumberField: View {
         text = format(value)
     }
 
-    /// Takes what was typed, or puts the current value back when it is not a number ("nan" and "inf" are not).
+    /// Takes what was typed, or puts the current value back when it is not a number.
     private func commit() {
-        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")), number.isFinite else {
+        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")) else {
             text = format(value)
             return
         }
@@ -97,6 +97,9 @@ struct NumberField: View {
         text = format(value)
     }
 
-    private func clamped(_ number: Double) -> Double { min(max(number, range.lowerBound), range.upperBound) }
+    /// Within the range; "nan" and "inf", which `Double` reads, keep the current value (the clamp keeps NaN).
+    private func clamped(_ number: Double) -> Double {
+        number.isFinite ? min(max(number, range.lowerBound), range.upperBound) : value
+    }
     private func format(_ number: Double) -> String { number.formatted(.number.precision(.fractionLength(0))) }
 }

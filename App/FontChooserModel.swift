@@ -56,6 +56,7 @@ final class FontChooserModel {
 
     /// Uses the family at once, or once the system has downloaded it.
     func choose(_ family: String) {
+        chosen = Self.storedChoice  // another chooser's download may have chosen a family since this one opened
         requested = (family, chosen)
         message = nil
         guard downloadable.contains(family) else { return select(family) }

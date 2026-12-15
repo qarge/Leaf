@@ -78,8 +78,9 @@ private struct FontSection: View {
 /// chosen one has the check. A family from Apple shows its download at the row's end; one added to Leaf has Remove
 /// from Leaf there, before its check.
 private struct FontRow: View {
-    /// The room an added family's row keeps at its end, in points: Remove from Leaf (22), the gap (4) and the check
-    /// (12), less the row's own gap before its end (10). The check then stands where every other row's does.
+    /// The room the row keeps at its end beside an added family or one from Apple, in points: Remove from Leaf (22, the
+    /// download's mark is narrower), the gap (4) and the check (12), less the row's own gap before its end (10). The
+    /// check then stands where every other row's does.
     private static let endRoom: CGFloat = 28
 
     let model: FontChooserModel
@@ -98,36 +99,35 @@ private struct FontRow: View {
             model.choose(family)
         }
         .overlay(alignment: .trailing) {
-            HStack(spacing: Look.Space.xs) {
-                switch source {
-                case .added:
-                    SoftIconButton(
-                        systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
-                        isBordered: false
-                    ) {
-                        model.remove(family)
+            if source != .installed {
+                HStack(spacing: Look.Space.xs) {
+                    if source == .added {
+                        SoftIconButton(
+                            systemImage: "minus.circle", label: "Remove from Leaf", size: Look.IconButtonSize.small,
+                            isBordered: false
+                        ) {
+                            model.remove(family)
+                        }
+                        .onHover { isButtonHovered = $0 }
+                    } else if model.downloading.contains(family) {
+                        ProgressView().controlSize(.small).allowsHitTesting(false)
+                    } else {
+                        Image(systemName: "icloud.and.arrow.down")
+                            .font(.leafIcon)
+                            .foregroundStyle(Look.muted)
+                            .allowsHitTesting(false)  // a click on it chooses the row, which downloads
+                            .accessibilityLabel(Text("Download from Apple"))
                     }
-                    .onHover { isButtonHovered = $0 }
                     // The check, drawn here since the room stands in its place.
                     Image(systemName: "checkmark")
                         .font(.leafMark)
                         .foregroundStyle(Look.accent)
                         .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                case .downloadable:
-                    if model.downloading.contains(family) {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "icloud.and.arrow.down")
-                            .font(.leafIcon)
-                            .foregroundStyle(Look.muted)
-                            .accessibilityLabel(Text("Download from Apple"))
-                    }
-                case .installed:
-                    EmptyView()
                 }
+                .padding(.trailing, Look.Inset.menuRow.trailing)
             }
-            .padding(.trailing, Look.Inset.menuRow.trailing)
         }
     }
 }

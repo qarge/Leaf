@@ -24,9 +24,10 @@ final class FontChooserModel {
     var query = ""
     /// What went wrong last, shown under the list.
     var message: String?
-    /// The family asked for last, and the setting it replaces. A download that ends later is chosen only if the
-    /// setting is still that one: nothing else, not even a Font segment, was chosen since.
-    @ObservationIgnored private var requested: (family: String, replacing: String?)?
+    /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
+    /// only if it is still the last asked for and the setting is still that one: nothing else, not even a Font
+    /// segment, was chosen since. Shared, so a closed chooser's download never wins over a later choice.
+    private static var requested: (family: String, replacing: String?)?
     @ObservationIgnored private var previews: [String: Font] = [:]
 
     /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
@@ -57,7 +58,7 @@ final class FontChooserModel {
     /// Uses the family at once, or once the system has downloaded it.
     func choose(_ family: String) {
         chosen = Self.storedChoice  // another chooser's download may have chosen a family since this one opened
-        requested = (family, chosen)
+        Self.requested = (family, chosen)
         message = nil
         guard downloadable.contains(family) else { return select(family) }
         guard downloading.insert(family).inserted else { return }
@@ -68,7 +69,9 @@ final class FontChooserModel {
                 try await FontLibrary.download(family)
                 downloadable.removeAll { $0 == family }
                 reload()
-                if let requested, requested.family == family, requested.replacing == chosen { select(family) }
+                if let requested = Self.requested, requested.family == family, requested.replacing == chosen {
+                    select(family)
+                }
             } catch {
                 message = String(
                     localized: "“\(family)” could not be downloaded. Check the internet connection and try again.")
@@ -85,7 +88,7 @@ final class FontChooserModel {
             message = nil
             reload()
             if let family = families.first {
-                requested = (family, chosen)
+                Self.requested = (family, chosen)
                 select(family)
             }
         } catch FontLibraryError.notAFont(let file) {

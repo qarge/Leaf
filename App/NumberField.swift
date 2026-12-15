@@ -80,9 +80,9 @@ struct NumberField: View {
         text = format(value)
     }
 
-    /// Takes what was typed, or puts the current value back when it is not a number.
+    /// Takes what was typed, or puts the current value back when it is not a number ("nan" and "inf" are not).
     private func commit() {
-        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")) else {
+        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")), number.isFinite else {
             text = format(value)
             return
         }

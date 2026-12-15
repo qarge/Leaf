@@ -266,6 +266,9 @@ struct SettingsView: View {
         }
         .onExitCommand(perform: onDismiss)
         .onAppear(perform: readLoginItemStatus)
+        // Back, or All Shortcuts…: a count of the archive that ends later would ask "Turn off the archive?" when
+        // Settings next open, long after the press; it goes with Settings, as it does when the sheet hides.
+        .onDisappear(perform: archive.dismiss)
         // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in
             fontChooser = nil

@@ -446,17 +446,23 @@
     or text files, not only a folder (9499886, with ce9dcdf and 45436d8).
   - Reviews in fresh subagents (correctness only), eight; every finding fixed or ruled on (HISTORY.md): db8b6ae,
     1a932a8, ce9dcdf, 611cd8d (the owner's choice: plain Заметки), ab94c06, 177dd3e, 45436d8, 854d866, c5d4108,
-    51c24b7. Waiting for its review: 4c2d82a (the tag suggestions close under a card; the last review's own line).
-    Left open in section 3.3: the two older archive-switch races of 928178d ([bug], not this cleanup's kind of item).
-    Left as minor (HISTORY.md): same-named folders share a heading in the import's list; a Font segment chosen and
-    undone during a download (a651d44); the import's list arriving during a shortcut's recording; older, a field
-    focused under a card that comes on its own, and a sticky note's open table menu under the sheet's card.
+    51c24b7, 4c2d82a.
+  - The seven issues left (the owner's request of 2026-12-15, "fix all 7"): the two archive-switch races (a8eba62,
+    f8535a8), same-named folders in the import's list (3e69782, test first), a Font segment during a download
+    (f9e0bf6, 6c84bec), a field or a recording under a card that comes on its own (0798f26, UI test first with
+    `-testingCountDelay`), a sticky note's menu under the sheet (2e10477). Their review (the ninth) found one Important,
+    fixed in f3f8560 (the archive's question waits for a card already open), and minors.
+  - **Stopped here (usage limit, 2026-12-15).** Not reviewed yet: f3f8560, 6c84bec. Minors of the ninth review still
+    open: a card that comes on its own commits a half-typed number (`NumberField`, "1" of "16" becomes size 8); the
+    gallery's search field does not get the keys back after a card (0798f26 resigns it); a folder chosen inside
+    another chosen folder can share a heading with a same-named one (`/r/2024` holding `Notes` beside `/q/2024/Notes`,
+    older). UI tests not rerun after f3f8560 and 6c84bec.
   - The owner checked every [look] item as it was installed: the cards, the templates, the archive question and
     switch, the last backup's line, the panels and paths, the backup list and its question, the import's panel and the
     file import, the Fonts panel, the shortcut screen.
   - Checks: `swift test` 87/376/155, lint, headers, translations, the design check clean for the section's files, a
     build with no warnings, the 8 UI tests the section touches, 4 of them again after the card fixes. Next: the review
-    of 4c2d82a, then section 3.5, Sticky notes (3.4 is done).
+    of f3f8560 and 6c84bec and the three open minors above, then section 3.5, Sticky notes (3.4 is done).
 - [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
   into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older

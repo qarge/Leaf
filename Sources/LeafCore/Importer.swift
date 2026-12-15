@@ -61,7 +61,8 @@ public enum Importer {
 
     /// The files an import of `chosen` copies, each with the folder its pictures may come from: the text files of a
     /// chosen folder with that folder, a file chosen on its own with the folder it is in. A file reached twice is
-    /// listed once, with the widest chosen folder that holds it, so chosen folders go first, the widest first.
+    /// listed once, with the widest chosen folder that lists it, so chosen folders go first, the widest first. A
+    /// folder's listing leaves hidden folders out, so a file in one, chosen on its own, keeps its own folder.
     public static func files(choosing chosen: [URL]) -> [(file: URL, root: URL)] {
         let depth = { (url: URL) in url.standardizedFileURL.pathComponents.count }
         let ordered = chosen.map { (url: $0, isFolder: isFolder($0)) }

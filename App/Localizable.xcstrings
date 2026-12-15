@@ -6100,6 +6100,7 @@
       }
     },
     "key.return": {
+      "comment": "The Return key: the word on its cap, drawn as a key on the shortcut screen, and its name VoiceOver says",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6185,6 +6186,7 @@
       }
     },
     "key.tab": {
+      "comment": "The Tab key: the word on its cap, drawn as a key on the shortcut screen, and its name VoiceOver says",
       "extractionState": "manual",
       "localizations": {
         "en": {

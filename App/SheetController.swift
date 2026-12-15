@@ -50,7 +50,7 @@ final class SheetController: NSObject {
         NSHostingView(
             rootView: SettingsView(
                 onBack: { [weak self] in self?.closeOverlay() },
-                onHide: { [weak self] in self?.hide() },
+                onDismiss: { [weak self] in self?.hide() },
                 onShowShortcuts: { [weak self] in self?.showShortcutsFromSettings() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) },
                 archive: archiveSwitch, backups: backups)))
@@ -87,7 +87,7 @@ final class SheetController: NSObject {
     private lazy var shortcutsView = topAligned(
         NSHostingView(
             rootView: ShortcutsView(
-                onBack: { [weak self] in self?.closeOverlay() }, onHide: { [weak self] in self?.hide() })))
+                onBack: { [weak self] in self?.closeOverlay() }, onDismiss: { [weak self] in self?.hide() })))
     private lazy var welcomeView = topAligned(
         NSHostingView(
             rootView: WelcomeView(

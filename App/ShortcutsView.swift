@@ -13,7 +13,7 @@ struct ShortcutsView: View {
     private static let maxColumns = 3
 
     let onBack: () -> Void
-    let onHide: () -> Void
+    let onDismiss: () -> Void
     /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
     @State private var changes = 0
 
@@ -35,7 +35,7 @@ struct ShortcutsView: View {
                 .dropdownMenus()  // the marks' words, over the cards after theirs
             }
         }
-        .onExitCommand(perform: onHide)
+        .onExitCommand(perform: onDismiss)
     }
 
     private var groups: [ShortcutGroup] {

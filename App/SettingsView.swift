@@ -13,7 +13,7 @@ struct SettingsView: View {
     private static let backupPathMaxWidth: CGFloat = 150
 
     let onBack: () -> Void
-    let onHide: () -> Void
+    let onDismiss: () -> Void
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
@@ -253,7 +253,7 @@ struct SettingsView: View {
             ImportChooserView(model: importer)
             archiveQuestion
         }
-        .onExitCommand(perform: onHide)
+        .onExitCommand(perform: onDismiss)
         .onAppear(perform: readLoginItemStatus)
         // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in

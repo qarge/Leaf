@@ -351,9 +351,9 @@ final class MenuEvents {
     }
 
     /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
-    /// or Esc, closes it, and only a scroll or a right-click goes on after that. A menu left open in a window that is no
-    /// longer key, such as a sticky note's under the sheet, closes on another window's event and lets it go on: that
-    /// Esc or click is the other window's.
+    /// or Esc, closes it, and only a scroll or a right-click goes on after that. A menu left open in a window that is
+    /// no longer key, such as a sticky note's under the sheet, closes on another window's event and lets it go on:
+    /// that Esc or click is the other window's.
     static func decide(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
         if let window = anchors.lazy.compactMap({ $0.view?.window }).first, !window.isKeyWindow,
             window.windowNumber != event.windowNumber

@@ -440,17 +440,23 @@
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
 - Phase 6, eighth session (2026-12-14 to 12-15): section 3.3, Settings, on `cleanup/settings-2026-12-14` (from
-  `main`), one item per commit.
-  - SettingsView done (16c19d6 to 3484014), BackupsView done (e887911 to d0eefee), ImportView done (25efa92 to
-    93c61d7). The owner's request on the way: the import takes Markdown or text files, not only a folder (9499886).
-  - Reviews in fresh subagents (correctness only): 16c19d6 to 49b0534, one Important (Boolean launch arguments read as
-    off), fixed in db8b6ae; eeb0fda to 3484014 clean, two older minors to the backlog (928178d); e887911 to 9499886
-    waiting for its review.
-  - The owner checked every [look] item as it was installed: the cards, the templates, the archive question, the
-    archive switch and the last backup's line, the panels and paths, the backup list and its question, the import's
-    chooser and the file import. The owner chose «Заметки» with guillemets for Apple Notes in Russian.
-  - Left in section 3.3: FontChooser and ShortcutsView. Checks so far: a build without warnings, lint and translations
-    at every commit, the backup and importer tests; the UI tests not run yet.
+  `main`), one item per commit. Section 3.3 is done.
+  - SettingsView (16c19d6 to 3484014), BackupsView (e887911 to d0eefee), ImportView (25efa92 to 93c61d7), FontChooser
+    (1ddf7e6 to cc879fe), ShortcutsView (c0bf186 to aa8e86d). The owner's request on the way: the import takes Markdown
+    or text files, not only a folder (9499886, with ce9dcdf and 45436d8).
+  - Reviews in fresh subagents (correctness only), eight; every finding fixed or ruled on (HISTORY.md): db8b6ae,
+    1a932a8, ce9dcdf, 611cd8d (the owner's choice: plain Заметки), ab94c06, 177dd3e, 45436d8, 854d866, c5d4108,
+    51c24b7. Waiting for its review: 4c2d82a (the tag suggestions close under a card; the last review's own line).
+    Left open in section 3.3: the two older archive-switch races of 928178d ([bug], not this cleanup's kind of item).
+    Left as minor (HISTORY.md): same-named folders share a heading in the import's list; a Font segment chosen and
+    undone during a download (a651d44); the import's list arriving during a shortcut's recording; older, a field
+    focused under a card that comes on its own, and a sticky note's open table menu under the sheet's card.
+  - The owner checked every [look] item as it was installed: the cards, the templates, the archive question and
+    switch, the last backup's line, the panels and paths, the backup list and its question, the import's panel and the
+    file import, the Fonts panel, the shortcut screen.
+  - Checks: `swift test` 87/376/155, lint, headers, translations, the design check clean for the section's files, a
+    build with no warnings, the 8 UI tests the section touches, 4 of them again after the card fixes. Next: the review
+    of 4c2d82a, then section 3.5, Sticky notes (3.4 is done).
 - [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
   into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older

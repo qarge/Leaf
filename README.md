@@ -79,7 +79,7 @@ Left for later on purpose; details in [docs/audit/AUDIT-2026-09-22.md](docs/audi
 - [x] Notes in their own small windows beside the sheet, several at once, back after a relaunch
 - [x] `leaf://` links, Shortcuts actions and notes in Spotlight
 - Share Extension (needs a Developer ID signature to load reliably)
-- [x] Import from Apple Notes and from a folder of Markdown or text files (a Bear or Obsidian export), choosing which notes come in
+- [x] Import from Apple Notes and from Markdown or text files or folders of them (a Bear or Obsidian export), choosing which notes come in
 - [x] Daily notes and templates, focus and typewriter modes
 - [x] Tables drawn as a grid that scrolls sideways, with a menu for rows, columns and alignment; pictures resized by their corner
 - [x] A VoiceOver audit of every screen: each control named, with its state, and reachable ([report](docs/audit/VOICEOVER-2026-10-15.md))

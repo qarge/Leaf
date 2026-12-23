@@ -262,10 +262,14 @@ public enum Backups {
 
     /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's Locked
     /// and an access list. Where that fails, the rename after it does too, and says so.
+    /// A link that took the file's place is copied as a link and never followed: what it points at is not Leaf's.
     private static func makeOrdinary(_ copy: URL) {
-        try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: copy.path)
+        var status = stat()
+        if lstat(copy.path, &status) == 0, status.st_flags & UInt32(UF_IMMUTABLE) != 0 {
+            lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE))
+        }
         guard let none = acl_init(0) else { return }
-        acl_set_file(copy.path, ACL_TYPE_EXTENDED, none)
+        acl_set_link_np(copy.path, ACL_TYPE_EXTENDED, none)
         acl_free(UnsafeMutableRawPointer(none))
     }
 

@@ -131,8 +131,12 @@ final class StickyNoteWindow: NSObject {
         guard FileManager.default.fileExists(atPath: note.url.path) else { return }
         var titled = note
         titled.body = editor.text
-        guard (try? await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))) != nil
-        else { return }
+        do {
+            _ = try await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
+            return  // the file keeps its old name; the text is saved
+        }
         // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
         // the store answered with since names the new place already.
         let open = note

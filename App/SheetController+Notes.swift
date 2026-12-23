@@ -28,7 +28,7 @@ extension SheetController {
         await flush()
         for sticky in stickies {  // windows belong to the folder they came from
             await sticky.flush()
-            sticky.close()
+            sticky.dismiss()
         }
         self.store = store
         // The gallery's place, notes, notebooks and cards belong to the folder left: it opens on All Notes of this one,

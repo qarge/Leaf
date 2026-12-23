@@ -19,7 +19,7 @@ extension SheetController {
     func closeSticky(showing url: URL) async -> Bool {
         await waitWhileOpening(url)  // a note still opening is moved from where it shows
         guard let sticky = sticky(showing: url) else { return true }
-        return await sticky.close().value
+        return await sticky.dismiss().value
     }
 
     /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
@@ -100,7 +100,7 @@ extension SheetController {
         // window saves moves the hold to the new place before the window lets go.
         var release = holdOpening(sticky.note.url)
         defer { release() }
-        let closed = await sticky.close(handingOver: { [weak self] url in
+        let closed = await sticky.dismiss(handingOver: { [weak self] url in
             guard let self else { return }
             release()
             release = holdOpening(url)

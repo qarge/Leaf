@@ -69,6 +69,24 @@ import Testing
         #expect(!URL(filePath: "/tmp").isInside(notes))
     }
 
+    @Test func anotherNameHardLinkedToTheNoteIsTaken() throws {
+        let note = try file("Copy of Shopping.md")
+        try FileManager.default.linkItem(at: note, to: folder.notes.appending(path: "Shopping.md"))
+        let free = NoteNaming.availableURL(for: "Shopping.md", in: folder.notes, current: note)
+        #expect(free.lastPathComponent == "Shopping 2.md")
+    }
+
+    /// A `URL` keeps the file's identity it was once asked for, and another program may put a new file there since.
+    @Test func aNoteReplacedOnDiskKeepsItsNameInOtherLetterCase() throws {
+        let note = try file("Groceries.md")
+        let other = folder.notes.appending(path: "GROCERIES.md")
+        guard FileManager.default.fileExists(atPath: other.path) else { return }  // a disk that tells the cases apart
+        _ = try note.resourceValues(forKeys: [.fileResourceIdentifierKey])
+        try Data("new".utf8).write(to: folder.notes.appending(path: "Groceries.md"), options: .atomic)
+        let free = NoteNaming.availableURL(for: "GROCERIES.md", in: folder.notes, current: note)
+        #expect(free.lastPathComponent == "GROCERIES.md")
+    }
+
     private func file(_ name: String) throws -> URL {
         let url = folder.notes.appending(path: name)
         try Data(name.utf8).write(to: url)

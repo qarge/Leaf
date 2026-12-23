@@ -96,15 +96,11 @@ public enum NoteNaming {
         return result.trimmingCharacters(in: .whitespaces)
     }
 
-    /// Whether `candidate` is `current`'s own file under another spelling of its name, such as other letter case. By the
-    /// file's identity, and never through a link: a link with the wanted name, to this very note, still takes the name.
+    /// Whether `candidate` is `current`'s own entry under another spelling of its name, such as other letter case. A
+    /// link with the wanted name, to this very note, still takes the name, and so does another name hard-linked to it.
     private static func isEntry(_ candidate: URL, of current: URL?) -> Bool {
-        guard let current, let own = identity(of: current), let found = identity(of: candidate) else { return false }
-        return own.isEqual(found)
-    }
-
-    private static func identity(of url: URL) -> (any NSObjectProtocol)? {
-        // A file that is gone or cannot be looked at is not the note's: its name counts as taken.
-        try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        guard candidate.isSameFile(as: current) else { return false }
+        // One that cannot be looked at counts as taken.
+        return (try? candidate.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false
     }
 }

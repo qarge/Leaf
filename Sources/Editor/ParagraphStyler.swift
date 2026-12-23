@@ -53,6 +53,8 @@ public struct EditorStyle: Equatable {
     public var fontSize: CGFloat = 15
     /// Space between lines, as a share of the font size.
     public var lineSpacing: CGFloat = 0.25
+    /// Leaf's accent, picked in Settings: tags, ticked checkboxes and a picture's hover frame are drawn in it (DS-3.24).
+    public var accent = NSColor.controlAccentColor
     /// Indentation per block quote level while its `>` markers are hidden.
     var quoteIndent: CGFloat = 16
 
@@ -95,8 +97,6 @@ public struct EditorStyle: Equatable {
     var tableCellPadding: CGFloat { (fontSize * 0.35).rounded() }
     /// Room left and right of the text of a table cell.
     var tableCellInset: CGFloat { (fontSize * 0.7).rounded() }
-    /// Under a table: room for its scroll bar and a gap before what follows.
-    static let tableMargin: CGFloat = 10
 
     /// A table row drawn in its grid: on one line however wide, as the table scrolls sideways instead of wrapping,
     /// with the cell's room above and below. The delimiter row takes no room: the line under the header stands for
@@ -109,7 +109,7 @@ public struct EditorStyle: Equatable {
         // A row of empty cells holds only hidden pipes, which take no height: it is still a line high.
         if row != .delimiter { style.minimumLineHeight = (baseFont.ascender - baseFont.descender).rounded(.up) }
         style.paragraphSpacingBefore = padding + (row == .header ? 4 : 0)
-        style.paragraphSpacing = padding + (isLast ? Self.tableMargin : 0)
+        style.paragraphSpacing = padding + (isLast ? EditorLook.sidewaysRoom : 0)  // for its scroll bar, and a gap
         return style
     }
 
@@ -226,8 +226,10 @@ struct Decorations: Sendable, Equatable {
 struct ParagraphStyler {
     let style: EditorStyle
 
+    /// Too small to take any room, in points.
+    private static let hiddenSize: CGFloat = 0.01
     private var hidden: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear]
+        [.font: NSFont.systemFont(ofSize: Self.hiddenSize), .foregroundColor: NSColor.clear]
     }
 
     /// - Parameters:
@@ -319,8 +321,8 @@ struct ParagraphStyler {
             case .tag:
                 add(
                     [
-                        .foregroundColor: NSColor.systemTeal,
-                        .backgroundColor: NSColor.systemTeal.withAlphaComponent(0.12),
+                        .foregroundColor: style.accent,
+                        .backgroundColor: style.accent.withAlphaComponent(EditorLook.pillOpacity),
                     ], range)
             case .image:
                 // The picture is drawn under the line, so its markup steps aside, as other markup does.
@@ -362,7 +364,9 @@ struct ParagraphStyler {
                 // A pill like a tag's, red once its time has passed while the item is open; off the caret line the
                 // parentheses step aside as markup does, the `@` staying as its sign.
                 let color = (time.date().map { $0 <= Date() } ?? false) ? NSColor.systemRed : NSColor.systemOrange
-                add([.foregroundColor: color, .backgroundColor: color.withAlphaComponent(0.12)], range)
+                add(
+                    [.foregroundColor: color, .backgroundColor: color.withAlphaComponent(EditorLook.pillOpacity)], range
+                )
                 if !active {
                     add(hidden, NSRange(location: range.location, length: 1))
                     add(hidden, NSRange(location: NSMaxRange(range) - 1, length: 1))
@@ -385,7 +389,7 @@ struct ParagraphStyler {
         if case .fence(_, isOpening: true) = info.block { decorations.copyLabel = copyLabel }
         appearance.performAsCurrentDrawingAppearance {
             decorations.markerColor = NSColor.secondaryLabelColor.cgColor
-            decorations.accentColor = NSColor.controlAccentColor.cgColor
+            decorations.accentColor = style.accent.cgColor
             switch info.block {
             case .code, .fence: decorations.background = NSColor.quaternarySystemFill.cgColor
             case .thematicBreak where !active: decorations.horizontalRule = NSColor.separatorColor.cgColor

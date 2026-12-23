@@ -4,6 +4,7 @@
 import AppKit
 import Editor
 import LeafCore
+import SwiftUI
 
 /// Leaf's settings and what it remembers between launches: the keys, their defaults, and how they are read. A key or a
 /// default is written nowhere else (CV-10.4).
@@ -233,12 +234,13 @@ enum Preferences {
         store.object(forKey: sheetTransparency) as? Double ?? defaultTransparency
     }
 
-    /// The font, its size and the line spacing the editors draw with.
+    /// The font, its size, the line spacing and the accent the editors draw with.
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
         style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
         style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? defaultLineSpacing
+        style.accent = NSColor(Look.accent)
         return style
     }
 

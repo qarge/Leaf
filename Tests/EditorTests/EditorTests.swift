@@ -140,6 +140,14 @@ import Testing
         #expect(decorations(8).isEmpty)
     }
 
+    /// The accent picked in Settings, not the Mac's (DS-3.24).
+    @Test func tagsAndCheckboxesAreDrawnInTheAccent() {
+        editor.load("#work\n- [x] done\nend")
+        editor.style.accent = NSColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1)
+        #expect(color(paragraph(0), at: 1) == editor.style.accent)
+        #expect(decorations(1).accentColor == editor.style.accent.cgColor)
+    }
+
     @Test func codeTokensAreColoured() {
         editor.load("```swift\nlet name = \"Leaf\" // note\n```\nafter")
         let code = paragraph(1)
@@ -285,6 +293,27 @@ import Testing
         #expect(editor.text == "- [x] task\nnext" || editor.text == "- [ ] task\nnext")
         editor.toggleTask(inLineAt: 1)  // not a task: nothing happens
         #expect(editor.text.hasSuffix("next"))
+    }
+
+    /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics used to trap.
+    @Test(arguments: [8, 11, 15]) func aTableOfOneEmptyColumnIsDrawn(fontSize: CGFloat) throws {
+        editor.style.fontSize = fontSize
+        editor.load("| |\n|-|\n| |\n\nend")
+        #expect(editor.tableColumns(forLineAt: 0).count == 1)
+        let context = try #require(
+            CGContext(
+                data: nil, width: 600, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let layout = try #require(editor.textView.textLayoutManager)
+        var drawn = 0
+        layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) { fragment in
+            if let row = fragment as? DecoratedLayoutFragment, row.decorations.table != nil {
+                row.draw(at: fragment.layoutFragmentFrame.origin, in: context)
+                drawn += 1
+            }
+            return true
+        }
+        #expect(drawn == 2, "the header and the empty row")
     }
 
     /// Audit ED-8: widths measured for the previous note's table must not shape a table in the next one.

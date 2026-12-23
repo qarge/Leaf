@@ -323,7 +323,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard let rect = containerRect(of: range) else { return }
         // A rectangle as tall as the viewport, starting at the line: scrolling the least to show all of it puts
         // the line at the top, and AppKit stops at the end of the text on its own.
-        let top = rect.minY + textView.textContainerInset.height - 6
+        let top = rect.minY + textView.textContainerInset.height - Self.roomAboveHeading
         textView.scrollToVisible(NSRect(x: 0, y: top, width: 1, height: scrollView.contentView.bounds.height))
     }
 
@@ -1138,6 +1138,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
     }
 
+    /// The room kept above a heading jumped to, in points.
+    private static let roomAboveHeading: CGFloat = 6
+    /// How far around a checkbox a click still ticks it, in points.
+    private static let checkboxReach: CGFloat = 3
+    /// How far around the copy label a click still copies, in points.
+    private static let copyLabelReach = CGSize(width: 6, height: 4)
+    /// The widths a picture can be dragged to, in points.
     static let smallestPicture: CGFloat = 40
     static let widestPicture: CGFloat = 4_000
 
@@ -1182,7 +1189,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             guard overlap.length > 0 else { continue }
             let color: NSColor = index == currentMatch ? .systemOrange : .systemYellow
             styled.addAttribute(
-                .backgroundColor, value: color.withAlphaComponent(index == currentMatch ? 0.55 : 0.3),
+                .backgroundColor,
+                value: color.withAlphaComponent(
+                    index == currentMatch ? EditorLook.currentMatchOpacity : EditorLook.matchOpacity),
                 range: NSRange(location: overlap.location - paragraph.location, length: overlap.length))
         }
     }
@@ -1305,7 +1314,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let origin = textView.textContainerOrigin
         let hit =
             containerRect(of: boxRange).map {
-                $0.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: -3).contains(point)
+                $0.offsetBy(dx: origin.x, dy: origin.y)
+                    .insetBy(dx: -Self.checkboxReach, dy: -Self.checkboxReach).contains(point)
             } ?? false
         guard hit else { return false }
         toggleTask(inLineAt: line.index)
@@ -1498,8 +1508,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             label, line: first.typographicBounds,
             containerWidth: layoutManager.textContainer?.size.width ?? frame.width, fragmentMinX: frame.minX)
         let origin = textView.textContainerOrigin
-        return local.offsetBy(dx: frame.minX + origin.x, dy: frame.minY + origin.y).insetBy(dx: -6, dy: -4).contains(
-            point)
+        return local.offsetBy(dx: frame.minX + origin.x, dy: frame.minY + origin.y)
+            .insetBy(dx: -Self.copyLabelReach.width, dy: -Self.copyLabelReach.height).contains(point)
     }
 
     /// Ticks or unticks the checkbox of a task line as an undoable edit.

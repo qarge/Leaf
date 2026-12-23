@@ -45,7 +45,7 @@ public struct Note: Sendable, Equatable, Identifiable {
     }
 }
 
-public enum NoteStoreError: Error, Equatable {
+public enum NoteStoreError: Error, Equatable, Sendable {
     /// The file is not valid UTF-8; Leaf does not edit it, so no bytes can be lost in decoding.
     case notUTF8(URL)
     /// Only notes already in the trash can be deleted for good.

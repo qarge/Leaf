@@ -302,7 +302,7 @@ struct ExternalProgramTests {
 
     @Test func endsAProgramThatRunsPastItsTime() async throws {
         let started = ContinuousClock.now
-        await #expect(throws: ExternalProgram.TimedOut()) {
+        await #expect(throws: ExternalProgramError.timedOut) {
             try await ExternalProgram.run(shell, arguments: ["-c", "sleep 30"], timeout: .milliseconds(300))
         }
         // Ended, not waited out (30 s); the margin is for a loaded CI runner, where it once took 11 s.

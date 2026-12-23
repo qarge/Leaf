@@ -4,7 +4,7 @@
 import CryptoKit
 import Foundation
 
-public enum SealedPictureError: Error, Equatable {
+public enum SealedPictureError: Error, Equatable, Sendable {
     /// The file is not one of ours: its prefix or version differs.
     case notSealed
     /// The key does not open it, or it was changed.

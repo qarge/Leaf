@@ -7,16 +7,21 @@ import Foundation
 /// both its output and its errors at once, so neither pipe fills up and stalls it, and one that runs past its time
 /// is ended, so a program that stops answering never leaves the caller waiting for good.
 public enum ExternalProgram {
-    public struct Result: Sendable {
+    /// What a program left when it ended.
+    public struct Output: Sendable {
+        /// Its exit status, 0 when all went well.
         public let status: Int32
+        /// What it wrote to its standard output.
         public let output: Data
+        /// What it wrote to its standard error.
         public let errors: Data
     }
 
-    /// The program was still running when its time ran out, and was ended.
-    public struct TimedOut: Error, Equatable {}
-
-    public static func run(_ executable: URL, arguments: [String], timeout: Duration) async throws -> Result {
+    /// Runs `executable` with `arguments` and waits for its end.
+    /// - Throws: `ExternalProgramError.timedOut` when `timeout` ran out first, or why it could not be started.
+    @concurrent public nonisolated static func run(
+        _ executable: URL, arguments: [String], timeout: Duration
+    ) async throws -> Output {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -30,20 +35,21 @@ public enum ExternalProgram {
             process.terminate()
         }
         // Both end once the program has closed its ends, which it does as it exits or is ended.
-        async let written = drain(output.fileHandleForReading)
-        async let complaints = drain(errors.fileHandleForReading)
+        async let written = onItsOwnThread { output.fileHandleForReading.readDataToEndOfFile() }
+        async let complaints = onItsOwnThread { errors.fileHandleForReading.readDataToEndOfFile() }
         let result = await (written, complaints)
-        process.waitUntilExit()
+        await onItsOwnThread { process.waitUntilExit() }
         deadline.cancel()
         let ended = await deadline.result
-        if case .success = ended, process.terminationReason == .uncaughtSignal { throw TimedOut() }
-        return Result(status: process.terminationStatus, output: result.0, errors: result.1)
+        if case .success = ended, process.terminationReason == .uncaughtSignal { throw ExternalProgramError.timedOut }
+        return Output(status: process.terminationStatus, output: result.0, errors: result.1)
     }
 
-    /// Reads to the end on a thread of its own: the read blocks, and the shared pool must not wait on it.
-    private static func drain(_ handle: FileHandle) async -> Data {
+    /// Runs `work` on a thread of its own: it blocks until the program writes or ends, and the shared pool, which has
+    /// few threads, must not wait on that.
+    private static func onItsOwnThread<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().async { continuation.resume(returning: handle.readDataToEndOfFile()) }
+            DispatchQueue.global().async { continuation.resume(returning: work()) }
         }
     }
 }

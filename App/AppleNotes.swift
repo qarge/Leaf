@@ -45,11 +45,11 @@ enum AppleNotes {
     /// Asks Apple Notes for its notes; the first time macOS asks the person. Runs off the main thread, for as long as
     /// `patience` allows.
     @concurrent nonisolated static func read() async throws -> [Note] {
-        let result: ExternalProgram.Result
+        let result: ExternalProgram.Output
         do {
             result = try await ExternalProgram.run(
                 URL(filePath: "/usr/bin/osascript"), arguments: ["-l", "JavaScript", "-e", script], timeout: patience)
-        } catch is ExternalProgram.TimedOut {
+        } catch ExternalProgramError.timedOut {
             throw AppleNotesError.timedOut
         }
         let data = result.output

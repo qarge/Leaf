@@ -65,7 +65,7 @@ public struct EnclaveOpening: Sendable, Equatable {
 }
 
 /// What an encrypted note's block cannot do.
-public enum NoteCipherError: Error, Equatable {
+public enum NoteCipherError: Error, Equatable, Sendable {
     /// The text is not one sealed block.
     case notSealed
     /// A key that opens the block's note key, over a sealed text that does not open: changed after it was sealed.

@@ -33,13 +33,13 @@ Wisp is a third-party notepad, used **only** to learn which features it has. Its
 - **Never push** without the owner's explicit confirmation.
 - **No Claude session links and no Claude attribution** in commit messages or PR descriptions (the owner's rule, audit LIC-2). `.claude/settings.json` turns Claude Code's attribution off (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`); keep it, it travels with the repository to sessions that are not on the owner's Mac. Commit messages are checked by the owner's Mac-wide git hooks (`hook.no-claude-attribution-*` in `~/.gitconfig`, running `~/.config/git/hooks/no-claude-attribution` on commit-msg and pre-push in every repository), not by a hook in this repository: `scripts/git-hooks/commit-msg` and `scripts/install-git-hooks.sh` were retired on purpose on 2026-10-10 ([ADR-0016](docs/adr/0016-commit-message-check.md)). Never recreate them or set `core.hooksPath` for this. If `git hook list commit-msg` does not list `no-claude-attribution-msg`, tell the owner. `Co-Authored-By:` lines that credit Claude are refused too. When the hook refuses a commit, remove the lines it names; never skip it (`--no-verify`).
 - Priorities, in order: **data safety > responsiveness > features > looks.**
-- Ask instead of guessing when a requirement is ambiguous.
+- Ask when a requirement can be read in ways that lead to materially different results, or when a guess could cost the owner data. Otherwise take the reading that fits the standards and name it in the report.
 - A cleanup is in progress ([docs/audit/CLEANUP-2026-10-27.md](docs/audit/CLEANUP-2026-10-27.md)): one code style and one look across the app; no new features until it is done.
 - Code follows [docs/standards/CONVENTIONS.md](docs/standards/CONVENTIONS.md); the look, the components and the UI's words follow [docs/standards/DESIGN_SYSTEM.md](docs/standards/DESIGN_SYSTEM.md). Read the one you need before you change anything. A rule changes in those documents first, then in the code; the sections below hold what they do not.
 - Path-scoped rules in `.claude/rules/` load when a session touches their files: `editor.md` (the editor, the sheet panel, `SheetController`) and `ui-tests.md` (writing UI tests).
 - EGM artifact directory: docs/egm
 - At the end of every stage:
-  - all tests pass, the app builds and lint is clean;
+  - the tests the change touches pass, run once (for storage and security changes, all of `swift test`), the app builds and lint is clean; CI runs the full suite;
   - README (roadmap checkboxes), CHANGELOG and [docs/HISTORY.md](docs/HISTORY.md) are updated, and this file or `docs/standards/` when a rule changed;
   - make a commit;
   - write a short report: done, remaining, risks.
@@ -156,4 +156,4 @@ In [.claude/rules/editor.md](.claude/rules/editor.md), which loads when a sessio
 - UI tests: how to write them is in [.claude/rules/ui-tests.md](.claude/rules/ui-tests.md) (loads with `UITests/`). They need the owner to authenticate Automation Mode; when that times out, check flows by hand with System Events (see memory notes).
 - Manual checks: take the window's frame from CGWindowList right before every click (the sheet is movable by its background, so it drifts), or the click lands in the owner's apps or flips a setting. System Events types through the active layout too, and its `click at` is an Accessibility press, not a mouse event; post a `CGEvent` to test mouse monitors.
 - Profiling: never `xctrace record --launch` (it starts `/Applications/Leaf.app`, not the build); launch the build yourself and `--attach`. Release builds carry no `get-task-allow` (audit SEC-9): profile a Debug build, or build Release with `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES` to attach.
-- CI runs on GitHub (`macos-26`) on every push to `main`. It was red from 2026-09-21 without anyone noticing: after a push, look at it (`gh run list --branch main`). The owner pushes; Claude never pushes without confirmation.
+- CI runs on GitHub (`macos-26`) on every pull request and every push to `main`. After a push, look at the result (`gh run list --branch main`): it once stayed red unnoticed.

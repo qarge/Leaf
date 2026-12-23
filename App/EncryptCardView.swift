@@ -6,6 +6,7 @@ import SwiftUI
 /// The card over a note that encrypts it (ADR-0019): the first time with Touch ID, a word that the note opens only on
 /// this Mac; with a password, the note's own password twice and its hint, and that nothing recovers a lost one.
 struct EncryptCardView: View {
+    /// The card's fields and what its buttons do.
     @Bindable var model: LockModel
     private enum Field { case password, verify, hint }
     @FocusState private var focus: Field?

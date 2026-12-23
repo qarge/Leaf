@@ -6,8 +6,11 @@ import SwiftUI
 /// A setting (DS-3.9): its name, a line on what it does, and the control at the right while it fits beside them, or
 /// under them in a narrow sheet.
 struct SettingRow<Control: View>: View {
+    /// The setting's name.
     let title: LocalizedStringKey
+    /// What the setting does, in a line.
     var detail: LocalizedStringKey?
+    /// What changes it.
     @ViewBuilder let control: Control
 
     var body: some View {
@@ -27,6 +30,7 @@ struct SettingRow<Control: View>: View {
 }
 
 extension SettingRow {
+    /// A setting's row, its name first.
     init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder control: () -> Control) {
         self.init(title: title, detail: detail, control: control)
     }

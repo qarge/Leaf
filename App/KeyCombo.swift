@@ -22,7 +22,9 @@ struct KeyCombo: View {
     private static let capShadow = Color.black.opacity(0.2)
     private static let capShadowDrop: CGFloat = 1.5
 
+    /// The shortcut as text, such as "⌃⌥N".
     let shortcut: String
+    /// The text's size, in points; the caps grow with it.
     var size = Self.defaultSize
 
     var body: some View {

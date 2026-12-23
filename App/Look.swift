@@ -149,8 +149,11 @@ extension Look {
         /// Every card over a screen: questions and panels.
         static let card = Shadow(color: .black.opacity(0.2), radius: 16, y: 6)
 
+        /// The shadow's colour.
         let color: Color
+        /// Its blur radius, in points.
         let radius: CGFloat
+        /// How far it drops, in points.
         let y: CGFloat
     }
 }
@@ -306,8 +309,10 @@ extension Font {
 /// The accent colour picked in Settings. Every view that draws it reads `choice`, so a change redraws them all.
 @Observable
 final class AccentModel {
+    /// The one accent of the app.
     static let shared = AccentModel()
 
+    /// The accent in use, kept in the settings.
     var choice: OutlineColor {
         didSet { Preferences.store.set(choice.rawValue, forKey: Preferences.outlineColor) }
     }
@@ -326,10 +331,12 @@ enum OutlineColor: String, CaseIterable {
     case lime
     case gold
 
+    /// The accent's two colours, from the top left corner to the bottom right.
     var gradient: LinearGradient {
         LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// The accent's name.
     var label: LocalizedStringKey {
         switch self {
         case .mint: "Mint"
@@ -373,6 +380,7 @@ extension NoteColor {
         }
     }
 
+    /// The label's name.
     var label: LocalizedStringKey {
         switch self {
         case .red: "Red"

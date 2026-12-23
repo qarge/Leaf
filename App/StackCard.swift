@@ -6,7 +6,9 @@ import SwiftUI
 
 /// A stack opened from the trash: which of its notes go back, and where, or which go for good.
 struct StackCard: View {
+    /// Restores, deletes and closes.
     @Bindable var model: GalleryModel
+    /// The stack, and which of its notes have a check.
     let choice: GalleryModel.StackChoice
 
     /// A long list's height before it scrolls, in points: about eight notes.

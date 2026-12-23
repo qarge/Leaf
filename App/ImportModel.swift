@@ -12,14 +12,19 @@ import UniformTypeIdentifiers
 final class ImportModel {
     /// One note offered for import, under the folder it is in.
     struct Candidate: Identifiable {
+        /// Its place in what was found.
         let id: Int
+        /// The name of the folder it is in.
         let folder: String
+        /// Its title, or the file's name.
         let title: String
     }
 
     /// The notes found, waiting for the owner to choose which come in.
     struct Choice {
+        /// Every note found.
         let candidates: [Candidate]
+        /// The notes with a check, by id.
         var chosen: Set<Int>
         /// Imports the chosen notes, by their ids.
         let importing: ([Int]) -> @Sendable () async throws -> Importer.Report
@@ -38,13 +43,19 @@ final class ImportModel {
         }
     }
 
+    /// What an import came to, in words.
     struct Message: Equatable {
+        /// The words.
         let text: String
+        /// The import failed; such a message stays.
         var isError = false
+        /// A new one for each message, so an older one's fading away never takes a newer one.
         let id = UUID()
     }
 
+    /// Notes are being looked for or imported; no other import starts meanwhile.
     private(set) var isWorking = false
+    /// The list of notes found, while it is open.
     var choice: Choice?
     /// The outcome of the last import, shown under the buttons. A success fades away after a few seconds.
     private(set) var message: Message?
@@ -83,6 +94,7 @@ final class ImportModel {
         }
     }
 
+    /// Finds the notes in Apple Notes, for a notebook of that name.
     func importAppleNotes() {
         let notes = Preferences.notesFolder
         let untitled = String(localized: "Untitled")
@@ -107,6 +119,7 @@ final class ImportModel {
 
     // MARK: Importing
 
+    /// Imports the notes with a check, and closes the list.
     func importChosen() {
         guard let choice, !choice.chosen.isEmpty else { return }
         self.choice = nil

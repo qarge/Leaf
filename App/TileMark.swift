@@ -11,7 +11,9 @@ struct TileMark: View {
     /// The mark's width, in points, so marks of different shapes take the same room.
     private static let width: CGFloat = 12
 
+    /// The mark's symbol.
     let systemImage: String
+    /// The mark's colour.
     var tint = Look.muted
 
     var body: some View {

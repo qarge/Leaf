@@ -14,8 +14,11 @@ struct InfoMark: View {
 
     /// What it marks, such as the shortcut it speaks of.
     let title: Text
+    /// The mark's symbol.
     let systemImage: String
+    /// The mark's colour.
     let tint: AnyShapeStyle
+    /// What the bubble says.
     let words: String
     @State private var isOpen = false
     @State private var events = MenuEvents()

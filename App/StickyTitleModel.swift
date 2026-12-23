@@ -6,5 +6,6 @@ import Observation
 /// A sticky note's title, shown in its window's strip.
 @Observable
 final class StickyTitleModel {
+    /// The title.
     var text = ""
 }

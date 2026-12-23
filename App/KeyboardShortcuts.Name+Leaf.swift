@@ -151,6 +151,7 @@ extension KeyboardShortcuts.Name {
             + (inSheet + writing + finding).map { ($0.name, $0.title, ShortcutScope.inSheet) }
     }
 
+    /// Whether the shortcut works in every app or with the sheet in front.
     var scope: ShortcutScope { Self.global.contains { $0.name == self } ? .global : .inSheet }
 
     /// What is wrong with `shortcut` for this action, or with the one it has now.

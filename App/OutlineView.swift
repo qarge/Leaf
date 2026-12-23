@@ -14,6 +14,7 @@ struct OutlineView: View {
     /// How much farther in each heading level starts, in points.
     private static let levelIndent: CGFloat = 14
 
+    /// The headings and where a click goes.
     let model: NoteInfoModel
 
     var body: some View {

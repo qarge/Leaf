@@ -13,9 +13,13 @@ struct SoftTextButton: View {
     /// The shade's blur radius and drop, in points.
     private static let paintedTextShadeOffset: CGFloat = 0.5
 
+    /// The button's words.
     let title: LocalizedStringKey
+    /// Painted in the accent: the one action a screen or a card is for.
     var isProminent = false
+    /// Destructive paints it red.
     var role: ButtonRole?
+    /// What a click does.
     let action: () -> Void
 
     private var paint: (top: Color, bottom: Color, shade: Color)? {

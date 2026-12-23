@@ -105,6 +105,7 @@ struct GalleryView: View {
     /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
     private static let reorder = Animation.snappy(duration: Look.Motion.slow)
 
+    /// The notes, the choices and what each action does.
     @Bindable var model: GalleryModel
 
     @State private var openMenu: MenuKind?

@@ -12,6 +12,7 @@ import os
 extension SheetController {
     // MARK: Pins, labels and notebooks
 
+    /// Pins a note, or takes its pin away.
     func togglePin(_ summary: NoteSummary) async {
         await change(summary.url, failure: String(localized: "Leaf could not pin the note")) {
             try await $0.setPinned(!summary.pinned, for: $1)
@@ -292,6 +293,7 @@ extension SheetController {
         for summary in await archivedNotes() { await unarchive(summary) }
     }
 
+    /// Moves a note from the archive back into the notes folder.
     func unarchive(_ summary: NoteSummary) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
         if summary.url.isSameFile(as: note?.url) { await flush() }
@@ -323,6 +325,7 @@ extension SheetController {
         }
     }
 
+    /// Moves a note to the trash, once its window has closed; the one in view as ⌘⌫ does.
     func trash(_ summary: NoteSummary) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
         if summary.url.isSameFile(as: note?.url) {
@@ -350,6 +353,7 @@ extension SheetController {
         await reloadGallery()
     }
 
+    /// Puts a stack's notes back into their notebook, made again when it is gone.
     func restoreStack(_ stack: TrashStack) async {
         guard let store else { return }
         do {
@@ -360,6 +364,7 @@ extension SheetController {
         await reloadGallery()
     }
 
+    /// Puts everything in the trash back where it came from.
     func restoreAll() async {
         guard let store else { return }
         do {
@@ -385,6 +390,7 @@ extension SheetController {
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
+    /// Deletes a stack's notes for good, their pictures as `deleteForever` does.
     func deleteStack(_ stack: TrashStack) async {
         guard let store else { return }
         await flushEverything(renames: false)
@@ -397,6 +403,7 @@ extension SheetController {
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
+    /// Deletes everything in the trash for good, the pictures as `deleteForever` does.
     func emptyTrash() async {
         guard let store else { return }
         await flushEverything(renames: false)

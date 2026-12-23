@@ -7,12 +7,16 @@ import LeafCore
 /// Every note in Apple Notes, read through its scripting interface (macOS asks once for permission). Notes locked
 /// with a password and the Recently Deleted folder are left out.
 enum AppleNotes {
+    /// A note as the script gives it.
     struct Note: Decodable, Sendable {
+        /// The folder it is in, by name.
         let folder: String
+        /// Its name in Apple Notes: the first line.
         let title: String
         let body: String
         /// Milliseconds since 1970.
         let created: Double
+        /// The last change, in milliseconds since 1970.
         let modified: Double
     }
 
@@ -38,6 +42,8 @@ enum AppleNotes {
     /// Notes that stops answering would otherwise leave the import working until Leaf quits (audit PERF-2).
     private static let patience = Duration.seconds(300)
 
+    /// Asks Apple Notes for its notes; the first time macOS asks the person. Runs off the main thread, for as long as
+    /// `patience` allows.
     @concurrent nonisolated static func read() async throws -> [Note] {
         let result: ExternalProgram.Result
         do {

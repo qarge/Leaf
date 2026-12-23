@@ -7,8 +7,11 @@ import SwiftUI
 /// the matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
 /// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing.
 struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
+    /// The surface's shape, which is also what takes the click.
     let shape: S
+    /// Draws the matte surface; without it only the pointer highlight shows.
     var isRaised = true
+    /// Keeps the button pressed in, as while the menu it opened shows.
     var staysPressed = false
     /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
     /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
@@ -111,6 +114,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
 /// A note in the gallery answering like a soft button: it lifts a little under the pointer, and a click presses it
 /// in, smaller, with its edges shaded from inside, before it opens.
 struct PressInStyle: ButtonStyle {
+    /// The corner of the tile or row that is pressed, in points.
     let cornerRadius: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {

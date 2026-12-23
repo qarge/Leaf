@@ -19,9 +19,11 @@ struct ShortcutRecorder: View {
     /// How much further in it stands while the × shows, in points: the ×'s width and a gap.
     private static let crossRoom: CGFloat = 17
 
+    /// The action whose shortcut it records.
     let name: KeyboardShortcuts.Name
     /// What the shortcut does: VoiceOver's name for the recorder and the rule's mark.
     let title: LocalizedStringResource
+    /// What the rules say about the shortcut it has.
     let issues: [ShortcutIssue]
     /// After the shortcut changed, so the warnings here and beside the other shortcuts are worked out again.
     let onChange: () -> Void
@@ -76,6 +78,7 @@ struct ShortcutRecorder: View {
 
     /// KeyboardShortcuts' recorder at `ShortcutRecorder.width`.
     private struct Recorder: NSViewRepresentable {
+        /// The action whose shortcut it is.
         let name: KeyboardShortcuts.Name
         /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
         let title: LocalizedStringResource
@@ -111,10 +114,13 @@ struct ShortcutRecorder: View {
 /// has (audit AP-7). One set before the rules existed is never removed behind the user's back: it is flagged, with
 /// a way back to the default, and the recorder beside it takes a new one.
 struct ShortcutRecorderRow: View {
+    /// The action whose shortcut it is.
     let name: KeyboardShortcuts.Name
+    /// What the shortcut does.
     let title: LocalizedStringResource
     /// The shortcut as text, for VoiceOver, which hears it by the keys' names (audit A11Y-4).
     let keys: String
+    /// What the rules say about the shortcut it has.
     let issues: [ShortcutIssue]
     /// After the shortcut changed, so the warnings here and beside the other shortcuts are worked out again.
     let onChange: () -> Void

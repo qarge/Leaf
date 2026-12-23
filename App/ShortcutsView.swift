@@ -12,7 +12,9 @@ struct ShortcutsView: View {
     private static let minColumnWidth: CGFloat = 340
     private static let maxColumns = 3
 
+    /// Back to the screen the list came from.
     let onBack: () -> Void
+    /// Hides the sheet.
     let onDismiss: () -> Void
     /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
     @State private var changes = 0

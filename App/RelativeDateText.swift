@@ -7,7 +7,9 @@ import SwiftUI
 /// "5 minutes ago" for the last week, then the date. Kept current while it is on screen. A row lines its dates up
 /// at the right; a tile starts its date at the left, under the text above it.
 struct RelativeDateText: View {
+    /// The date shown.
     let date: Date
+    /// Where the text stands in its width.
     var alignment = Alignment.trailing
 
     /// Every date's width, in points, so the dates of a list line up (DS-3.19).
@@ -25,6 +27,7 @@ struct RelativeDateText: View {
         }
     }
 
+    /// `date` as it reads at `now`.
     static func label(for date: Date, now: Date) -> String {
         guard now.timeIntervalSince(date) >= relativeFor else {
             return date.formatted(.relative(presentation: .named))

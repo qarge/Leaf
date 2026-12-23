@@ -461,8 +461,10 @@ names are note titles. Only fixed text is `.public`.
 
 ## 9. Comments
 
-**CV-9.1 Every type and every non-private member has a `///`.** A private member has one when its reason is not plain
-from its name. The first sentence says what it is or does; the next say why, when that is not obvious.
+**CV-9.1 Every type and every non-private member has a `///`.** What a system protocol asks for (`body`,
+`makeBody`, `makeNSView`, `errorDescription`, a delegate's method) needs none, and neither does an enum's case whose
+name says it. A private member has one when its reason is not plain from its name. The first sentence says what it is or
+does; the next say why, when that is not obvious.
 `AllPublicDeclarationsHaveDocumentation` checks the public ones once phase 6 ends (CV-15.1).
 
 - Don't: about 35 members of the `SheetController` parts without one (`SheetController.swift:546`,

@@ -19,10 +19,15 @@ struct SoftField<Field: View, Trailing: View>: View {
         case inRow
     }
 
+    /// What the field is, for VoiceOver.
     let title: LocalizedStringKey
+    /// A symbol before the text.
     var systemImage: String?
+    /// How the field stands.
     var kind = Kind.boxed
+    /// The `TextField` or `SecureField`.
     @ViewBuilder let field: Field
+    /// The buttons after the text.
     @ViewBuilder let trailing: Trailing
 
     var body: some View {

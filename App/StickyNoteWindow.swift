@@ -19,9 +19,12 @@ final class StickyNoteWindow: NSObject {
     /// The smallest the window gets, in points.
     private static let minSize = NSSize(width: 220, height: 160)
 
+    /// The window.
     let panel: StickyPanel
+    /// The note's text.
     let editor = MarkdownEditor()
     private var tableControls: TableControls?
+    /// The note as last read or saved.
     private(set) var note: Note
     private let store: NoteStore
     private let title = StickyTitleModel()
@@ -41,10 +44,12 @@ final class StickyNoteWindow: NSObject {
     var onClosed: (StickyNoteWindow) -> Void = { _ in }
     /// The window moved, was resized or changed note: time to remember the windows again.
     var onChange: () -> Void = {}
+    /// A save failed.
     var onError: (any Error) -> Void = { _ in }
     /// Brings the note back into the sheet (and closes this window).
     var onOpenInSheet: (StickyNoteWindow) -> Void = { _ in }
 
+    /// A window for `note`, not shown yet, where it stood before or (nil) at its first size.
     init(note: Note, store: NoteStore, frame: NSRect?) {
         self.note = note
         self.store = store
@@ -117,12 +122,14 @@ final class StickyNoteWindow: NSObject {
         panel.contentView = content
     }
 
+    /// Brings the window up, the caret in the text.
     func show() {
         panel.orderFrontRegardless()
         panel.makeKey()
         panel.makeFirstResponder(editor.textView)
     }
 
+    /// The window holds text no save has taken yet.
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Saves what was typed, and renames the file after the title.
@@ -177,6 +184,7 @@ final class StickyNoteWindow: NSObject {
         }
     }
 
+    /// Takes the fonts, colours and typing aids chosen in Settings, and whether screen sharing sees the window.
     func apply(style: EditorStyle, sharingType: NSWindow.SharingType, checksSpelling: Bool, completesShortcodes: Bool) {
         if editor.style != style { editor.style = style }
         panel.sharingType = sharingType

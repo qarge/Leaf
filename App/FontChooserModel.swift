@@ -10,17 +10,22 @@ import SwiftUI
 /// Apple offers to download. A choice goes straight into the `editorFont` setting.
 @Observable
 final class FontChooserModel {
+    /// Where a family comes from; each is a section of the list.
     enum Source {
         case added
         case installed
         case downloadable
     }
 
+    /// The families of the font files added to Leaf.
     private(set) var added: [String] = []
+    /// The families on this Mac.
     private(set) var installed: [String] = []
     /// Read in the background: the catalogue takes a moment.
     private(set) var downloadable: [String] = []
+    /// The families being downloaded.
     private(set) var downloading: Set<String> = []
+    /// Narrows every section to the families whose names contain it.
     var query = ""
     /// What went wrong last, shown under the list.
     var message: String?
@@ -42,11 +47,13 @@ final class FontChooserModel {
 
     private static var storedChoice: String? { Preferences.store.string(forKey: Preferences.editorFont) }
 
+    /// Reads what there is; the ones to download come a moment later.
     func load() async {
         reload()
         downloadable = await FontLibrary.downloadableFamilies()
     }
 
+    /// The families from `source` that the search lets through.
     func families(_ source: Source) -> [String] {
         let all =
             switch source {
@@ -57,6 +64,7 @@ final class FontChooserModel {
         return query.isEmpty ? all : all.filter { $0.localizedStandardContains(query) }
     }
 
+    /// The search leaves every section empty.
     var matchesNothing: Bool {
         !query.isEmpty && [Source.added, .installed, .downloadable].allSatisfy { families($0).isEmpty }
     }
@@ -85,6 +93,7 @@ final class FontChooserModel {
         }
     }
 
+    /// Asks for font files, keeps a copy of each and uses the first one's family.
     func addFiles() {
         let files = OpenPanel.chooseFiles(
             String(localized: "Choose font files. Leaf keeps a copy and uses it only in Leaf."), of: [.font])
@@ -104,6 +113,7 @@ final class FontChooserModel {
         }
     }
 
+    /// Deletes the added font files of `family`.
     func remove(_ family: String) {
         do {
             try FontLibrary.remove(family: family, from: Preferences.fontsFolder)

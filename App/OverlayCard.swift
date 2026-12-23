@@ -12,19 +12,25 @@ import SwiftUI
 /// modal for VoiceOver: an empty group made modal hid the whole of Settings. A card taller than the sheet scrolls, its
 /// dimming with it. The caller's action button is `.defaultAction` only when what it does can be undone.
 struct OverlayCard<Content: View, Actions: View>: View {
+    /// The two layouts.
     enum Kind {
         case question
         case panel
     }
 
+    /// Which layout this card has.
     let kind: Kind
+    /// The icon tile's symbol.
     let systemImage: String
     /// The icon tile's colours, one of `Look.Tile`.
     let colors: [Color]
+    /// The question, or the panel's name.
     let title: Text
     /// The question's text, or a line under a panel's title.
     var detail: Text?
+    /// Cancel, Esc, the close button and a click outside.
     let onCancel: () -> Void
+    /// What stands between the text and the buttons.
     @ViewBuilder let content: Content
     /// The buttons after Cancel: the action at the right, painted red when it destroys.
     @ViewBuilder let actions: Actions

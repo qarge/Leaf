@@ -17,12 +17,15 @@ final class BackupModel {
             reload()
         }
     }
+    /// The finished backups in `folder`, newest first.
     private(set) var backups: [Backups.Backup] = []
+    /// A backup or a restore is under way; no other starts meanwhile.
     private(set) var isWorking = false
     /// A restore is under way: it opens the notes folder anew when it ends, also after its list has closed.
     private(set) var isRestoring = false
     /// The outcome of the last action, good or bad, shown under the backup rows.
     var message: String?
+    /// The list of backups shows over Settings.
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
     var confirming: Backups.Backup?
@@ -40,8 +43,10 @@ final class BackupModel {
     /// Shows a folder in Finder, and the sheet steps aside as it does for other apps.
     @ObservationIgnored var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
+    /// Where the backups go: the folder chosen, or Leaf's own.
     var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
 
+    /// Hands the backups over from an old default folder, once.
     init() {
         moveToDefaultFolderOnce()
     }
@@ -61,6 +66,7 @@ final class BackupModel {
         store.set("", forKey: Preferences.backupFolderPath)  // didSet does not run in init
     }
 
+    /// Reads the list of backups again.
     func reload() {
         backups = Backups.list(in: folder)
     }
@@ -119,6 +125,7 @@ final class BackupModel {
         return failure
     }
 
+    /// Back Up Now: a backup at once, its outcome shown under the rows.
     func backUpNow() {
         guard !isWorking else { return }
         isWorking = true
@@ -137,6 +144,7 @@ final class BackupModel {
         }
     }
 
+    /// Restores the notes from `backup`, once the question was answered with yes.
     func restore(_ backup: Backups.Backup) {
         guard !isWorking else { return }
         confirming = nil
@@ -160,6 +168,7 @@ final class BackupModel {
         }
     }
 
+    /// What a restore did, in words: how many notes came back and how many were replaced.
     static func describe(_ report: Backups.RestoreReport) -> String {
         if report.restored == 0, report.replaced == 0 {
             return String(localized: "Nothing to restore: your notes already match that backup.")

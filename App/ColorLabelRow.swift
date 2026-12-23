@@ -13,7 +13,9 @@ struct ColorLabelRow: View {
     /// "No Label"'s opacity while the note has none, as there is nothing to take away (DS-2.5).
     private static let noLabelTone = 0.35
 
+    /// The label the note has.
     let current: NoteColor?
+    /// Gives the note a label, or (nil) takes it away.
     let choose: (NoteColor?) -> Void
 
     var body: some View {

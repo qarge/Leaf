@@ -6,7 +6,9 @@ import SwiftUI
 /// Every font beyond the four in the Font row, on a panel over Settings, inside the sheet (ADR-0012, DS-3.7): a
 /// search, the families in three groups, each written in its own face, and Add Font File… at the end.
 struct FontChooserView: View {
+    /// The families and what choosing one does.
     @Bindable var model: FontChooserModel
+    /// Closes the chooser.
     let dismiss: () -> Void
     @FocusState private var isSearching: Bool
 

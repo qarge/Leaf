@@ -8,6 +8,7 @@ import SwiftUI
 /// the notes from it, and the folder at its end shows it in Finder. The question takes the panel's place until it is
 /// answered.
 struct BackupListView: View {
+    /// The backups and what is done with them.
     @Bindable var model: BackupModel
 
     var body: some View {

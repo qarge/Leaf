@@ -20,6 +20,7 @@ extension SheetController {
         focusNoteContent()
     }
 
+    /// Gives the keyboard to the note's text, or to its lock.
     func focusNoteContent() {
         if note?.isLocked == true {
             panel.makeFirstResponder(lockView)
@@ -642,6 +643,7 @@ extension SheetController {
         panel.makeFirstResponder(card)
     }
 
+    /// Closes the card and forgets what was typed on it. `returnsFocus` false leaves the keyboard alone.
     func closeEncryptCard(returnsFocus: Bool = true) {
         guard let card = encryptCard else { return }
         card.removeFromSuperview()

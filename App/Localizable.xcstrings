@@ -83,7 +83,7 @@
       }
     },
     "%lld notes": {
-      "comment": "How many notes a backup holds; it stands alone, in the backups list, and inside “Backup made: %@.”",
+      "comment": "How many notes a backup holds, in the backups list and inside “Backup made: %@.”, or a deleted notebook in the trash; it stands alone",
       "localizations": {
         "en": {
           "variations": {
@@ -4462,7 +4462,7 @@
       }
     },
     "Select All": {
-      "comment": "Edit menu, as macOS says it; also the button that checks every note to import",
+      "comment": "Edit menu, as macOS says it; also the button that checks every note to import, and the check over a deleted notebook’s notes",
       "localizations": {
         "ru": {
           "stringUnit": {

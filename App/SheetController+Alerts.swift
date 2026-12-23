@@ -59,6 +59,7 @@ extension SheetController {
         for answer in answers { answer() }
     }
 
+    /// Says that a note could not be saved: once, until a save goes well again.
     func reportSaveError(_ error: any Error) {
         Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
         guard !isShowingSaveError else { return }
@@ -73,6 +74,7 @@ extension SheetController {
         presentAlert(alert)
     }
 
+    /// Says that the note at `url` could not be opened, and why.
     func reportOpenError(_ error: any Error, url: URL) {
         Log.storage.error("Could not open the note: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
@@ -129,6 +131,7 @@ extension SheetController {
         presentAlert(alert)
     }
 
+    /// Says that text from the recovery journal was written back at launch.
     func showRecoveryAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Leaf recovered unsaved text")

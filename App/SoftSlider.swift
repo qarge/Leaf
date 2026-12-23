@@ -5,8 +5,11 @@ import SwiftUI
 
 /// A glass track with a round knob, dragged or clicked to set a value.
 struct SoftSlider: View {
+    /// The value the knob stands at.
     @Binding var value: Double
+    /// The least and the most it can be.
     var range: ClosedRange<Double> = 0...1
+    /// What the value is, for VoiceOver.
     let label: LocalizedStringKey
 
     /// Its width in a setting's row, in points.

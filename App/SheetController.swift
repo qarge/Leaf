@@ -11,6 +11,7 @@ import os
 /// The floating sheet: one note in the live Markdown editor, the gallery of all notes, search or Settings, all in the
 /// same window.
 final class SheetController: NSObject {
+    /// The screens of the sheet.
     enum Mode {
         case editor
         case gallery
@@ -26,24 +27,33 @@ final class SheetController: NSObject {
     /// The sheet's material, behind the window (DS-2.11).
     private static let material = NSVisualEffectView.Material.hudWindow
 
+    /// The floating window.
     let panel: SheetPanel
     /// The sheet's own background: a blur of what is behind the window, dimmed by the transparency setting.
     private let backdrop = NSVisualEffectView()
     private let paper = PaperView()
+    /// What the window holds: the screens, and the menus and cards over them.
     let container = NSView()
+    /// The note's text.
     let editor = MarkdownEditor()
     /// An encrypted note's lock, in the editor's place while the note is locked, and the card that encrypts one.
     let lockModel = LockModel()
+    /// The lock's view, drawn from `lockModel`.
     lazy var lockView = topAligned(NSHostingView(rootView: LockedNoteView(model: lockModel)))
+    /// The card that encrypts a note or changes its password, while it is open.
     var encryptCard: NSView?
     /// A password change is being made: the lock after hiding leaves the note to it, and it locks the note as it ends.
     var isChangingPassword = false
     private var tableControls: TableControls?
+    /// The gallery's notes and choices.
     let gallery = GalleryModel()
     /// Backups into the folder chosen in Settings (ADR-0013), checked every half hour.
     let backups = BackupModel()
+    /// Asks every half hour whether a daily backup is due, and which notes delete themselves.
     var backupTimer: Timer?
+    /// The notes in Spotlight.
     let spotlight = SpotlightIndex()
+    /// The reminders in the notes.
     let reminders = ReminderClock()
     private lazy var galleryView = topAligned(NSHostingView(rootView: GalleryView(model: gallery)))
     private lazy var settingsView = topAligned(
@@ -74,18 +84,25 @@ final class SheetController: NSObject {
                 onFind: { [weak self] in self?.toggleFind() },
                 onOutline: { [weak self] in self?.toggleOutline() },
                 onMore: { [weak self] in self?.toggleMoreMenu() })))
+    /// The strip's state: its More menu and where its buttons are.
     let toolbarModel = EditorToolbarModel()
     /// The More menu while it is open, drawn over the note like the table's menu.
     var moreMenu: NSView?
+    /// Where the More menu is, so its own clicks go on.
     let moreMenuAnchor = ViewAnchor()
+    /// Clicks and Esc while the More menu is open.
     let moreMenuEvents = MenuEvents()
     /// Find and replace, floating under the toolbar while ⌘F is on.
     lazy var findBar = ArrowCursorHostingView(rootView: AnyView(FindBarView(model: find)))
+    /// The note's headings and length.
     let noteInfo = NoteInfoModel()
+    /// The list of the note's headings, floating under the toolbar.
     lazy var outlineView = ArrowCursorHostingView(rootView: AnyView(OutlineView(model: noteInfo)))
     /// Clicks while the outline is open: one beside it closes it (CV-11.8).
     let outlineEvents = MenuEvents()
+    /// The count of words waiting for typing to pause.
     var statsTask: Task<Void, Never>?
+    /// The find bar's state.
     let find = FindModel()
     private lazy var shortcutsView = topAligned(
         NSHostingView(
@@ -97,6 +114,7 @@ final class SheetController: NSObject {
                 backups: backups,
                 onStart: { [weak self] in self?.finishWelcome() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
+    /// The screen in view.
     var mode = Mode.editor
     /// Where Back in Settings and Esc in search return to: the editor or the gallery.
     private var returnMode = Mode.editor
@@ -107,20 +125,25 @@ final class SheetController: NSObject {
     /// The sheet's size before the maximize shortcut, to restore on the next press.
     private var frameBeforeMaximize: NSRect?
     private var maximizedFrame: NSRect?
+    /// Another notes folder was chosen, or a restore asks for this one to be opened anew.
     var onNotesFolderChange: ((URL) -> Void)?
+    /// The notes folder's store; nil until it is open.
     var store: NoteStore?
     /// Set with every note shown, and when Encrypt or Remove Encryption writes the one in view without showing it
     /// again: the editor seals what is pasted into an encrypted note.
     var note: Note? {
         didSet { editor.holdsEncryptedNote = note?.isEncrypted == true }
     }
+    /// Tells when something changes in the notes folder.
     var watcher: FolderWatcher?
+    /// A failed save was reported and none has gone well since, so the next failure says nothing.
     var isShowingSaveError = false
     /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).
     var waitingAlerts: [(alert: NSAlert, answer: ((NSApplication.ModalResponse) -> Void)?)] = []
     /// The last other app that became active: the one the user was in before Leaf, which gets the keyboard back.
     private var lastOtherApp = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
     private let signposter = OSSignposter(subsystem: "Leaf", category: "Sheet")
+    /// Saves the sheet's note as it is typed.
     lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.saveCurrentText() }
         autosaver.onError = { [weak self] error in self?.reportSaveError(error) }
@@ -134,10 +157,13 @@ final class SheetController: NSObject {
     var pendingLinks: [@MainActor () async -> Void] = []
     /// The link being carried out: the next waits for it, so two links in a row never interleave their notes.
     var linkInProgress: Task<Void, Never>?
+    /// The notes open in their own windows.
     var stickies: [StickyNoteWindow] = []
     /// The notes opened in this session, by id (a rename or a move keeps them), and where ⌘[ and ⌘] stand.
     var history: [UUID] = []
+    /// The place in `history` of the note in view; -1 before the first.
     var historyIndex = -1
+    /// A note is being opened by ⌘[ or ⌘], so it is not recorded as a new one.
     var isWalkingHistory = false
     /// The notes being opened, by resolved path (`holdOpening`).
     var notesOpening: [String] = []
@@ -147,12 +173,16 @@ final class SheetController: NSObject {
     var switchesAsked = 0
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
+    /// The reading of titles and tags for the editor's suggestions; a later one takes its place.
     var suggestionScan: Task<Void, Never>?
+    /// The gallery's notes are being read.
     var isGalleryReloading = false
     /// The notes folder whose interrupted saves `start` has replayed: a gallery read that began before that missed
     /// what they wrote.
     var recoveredStore: NoteStore?
+    /// A change came while the gallery's notes were read: they are read once more.
     var shouldReloadGalleryAgain = false
+    /// How many times another place was asked for: only the last one's notes are shown.
     var sourceSwitches = 0
     /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet
     /// elsewhere meanwhile (hiding it, another screen): the opening shows the gallery only if nothing came after it.
@@ -581,6 +611,7 @@ final class SheetController: NSObject {
         }
     }
 
+    /// Shows the sheet on `newMode`'s screen, sliding it in when it is hidden.
     func present(_ newMode: Mode) {
         if newMode != .gallery { galleryOpenings += 1 }  // an opening of the gallery still reading gives way
         let interval = signposter.beginInterval("ShowSheet")
@@ -782,6 +813,7 @@ final class SheetController: NSObject {
         }
     }
 
+    /// The sheet is up: `isSheetShown`, under the name `AppDelegate` uses.
     var isVisible: Bool { isSheetShown }
 
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.

@@ -8,7 +8,9 @@ import SwiftUI
 /// The first-launch tour, one idea per step over a moving gradient: what Leaf is, the key that summons it, the other
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
+    /// Keeps the folder choice waiting while a restore runs.
     let backups: BackupModel
+    /// Closes the tour.
     let onStart: () -> Void
     /// After another notes folder was chosen, as from Settings.
     let onNotesFolderChange: (URL) -> Void

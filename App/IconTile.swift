@@ -16,6 +16,7 @@ struct IconTile: View {
     private static let shadowRadius: CGFloat = 3
     private static let shadowDrop: CGFloat = 1
 
+    /// The symbol.
     let systemImage: String
     /// The tile's colours, one of `Look.Tile`.
     let colors: [Color]

@@ -5,7 +5,9 @@ import SwiftUI
 
 /// A stack in the list layout: a row with another card peeking out under it.
 struct StackRow: View {
+    /// The notebook's notes in the trash.
     let stack: GalleryModel.Stack
+    /// The chosen stack's outline; none for the others.
     let outline: LinearGradient?
 
     /// How much narrower the card under the row is at each side, in points.

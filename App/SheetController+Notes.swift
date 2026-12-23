@@ -125,6 +125,7 @@ extension SheetController {
         }
     }
 
+    /// The sheet's note holds text no save has taken yet.
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
@@ -177,6 +178,7 @@ extension SheetController {
         await open(summary.url, selectingMatchOf: gallery.isSearching && !gallery.query.isEmpty ? gallery.query : nil)
     }
 
+    /// Opens the note at `url`, the caret on the first match of `query` in it.
     func open(_ url: URL, selectingMatchOf query: String? = nil) async {
         await open(url, selecting: { text in query.flatMap { FindMatches.first(of: $0, in: text) } })
     }
@@ -332,6 +334,7 @@ extension SheetController {
         refreshSuggestionSources()
     }
 
+    /// The autosave: writes the editor's text to the note's file. A locked note is left alone.
     func saveCurrentText() async throws {
         guard let store, var note, !note.isLocked else { return }
         let sent = editor.text
@@ -458,8 +461,10 @@ extension SheetController {
         historyIndex = history.count - 1
     }
 
+    /// There is a note opened before this one (⌘[).
     var canGoBack: Bool { historyIndex > 0 }
 
+    /// There is a note opened after this one (⌘]).
     var canGoForward: Bool { historyIndex < history.count - 1 }
 
     /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped.

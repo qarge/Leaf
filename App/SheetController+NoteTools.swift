@@ -35,6 +35,7 @@ extension SheetController {
         }
     }
 
+    /// Closes the outline; nothing when it is closed.
     func closeOutline() {
         guard noteInfo.isOutlineOpen else { return }
         noteInfo.isOutlineOpen = false
@@ -48,6 +49,7 @@ extension SheetController {
         return button.bounds.contains(button.convert(location, from: nil))
     }
 
+    /// Puts the caret at a heading, scrolled to the top, and closes the outline.
     func jump(to heading: Heading) {
         noteInfo.jumps += 1
         closeOutline()
@@ -127,6 +129,7 @@ extension SheetController {
             x: view.frame.maxX - size.width, y: view.frame.maxY - size.height, width: size.width, height: size.height)
     }
 
+    /// Closes the More menu; nothing when it is closed.
     func closeMoreMenu() {
         guard toolbarModel.isMoreOpen else { return }
         moreMenuEvents.stop()
@@ -248,12 +251,14 @@ extension SheetController {
         find.showProgress(editor.findProgress)
     }
 
+    /// Finds `query` in the note, and shows the count.
     func runFind(_ query: String) {
         editor.find(query, isRegularExpression: find.isRegularExpression)
         find.showPattern(isBroken: editor.findPatternIsBroken)
         find.showProgress(editor.findProgress)
     }
 
+    /// Closes the find bar; `returnsFocus` false leaves the keyboard alone.
     func closeFind(returnsFocus: Bool = true) {
         guard find.isVisible else { return }
         find.isVisible = false

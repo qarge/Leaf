@@ -6,8 +6,11 @@ import SwiftUI
 /// A few lines of text in a soft, pressed-in field, such as a template. A click anywhere outside it, or Esc, lets
 /// the keyboard go, so no caret is left blinking in it.
 struct TextArea: View {
+    /// The text.
     @Binding var text: String
+    /// What the text is, for VoiceOver.
     let label: LocalizedStringKey
+    /// The field's height, in points; longer text scrolls.
     var height: CGFloat = 76
     @State private var clicks = MenuEvents()
     @FocusState private var isEditing: Bool

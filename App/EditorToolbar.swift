@@ -6,13 +6,21 @@ import SwiftUI
 /// The strip above a note: a round button back to the gallery on the left; on the right a new note, find, the outline
 /// and the More menu, so nothing about a note needs a shortcut (the owner's request, 2026-10-06).
 struct EditorToolbar: View {
+    /// The More menu's state and where the buttons are.
     let model: EditorToolbarModel
+    /// The note's headings and length, for the outline's button.
     let info: NoteInfoModel
+    /// The find bar's state, for its button.
     let find: FindModel
+    /// Back to the gallery.
     let onBack: () -> Void
+    /// Starts a new note.
     let onNewNote: () -> Void
+    /// Shows or hides the find bar.
     let onFind: () -> Void
+    /// Shows or hides the outline.
     let onOutline: () -> Void
+    /// Shows or hides the More menu.
     let onMore: () -> Void
 
     var body: some View {

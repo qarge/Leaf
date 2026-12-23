@@ -15,6 +15,7 @@ struct FindBarView: View {
     /// A field at its narrowest, in points: it gives way before the buttons do.
     private static let fieldMinWidth: CGFloat = 60
 
+    /// The fields, the count and what the buttons do.
     @Bindable var model: FindModel
     @FocusState private var focus: Field?
 

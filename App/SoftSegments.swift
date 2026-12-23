@@ -6,10 +6,13 @@ import SwiftUI
 /// A capsule of segments, one of which is selected. The selection follows the pointer while it is dragged across,
 /// like a native segmented control. Vertical, the segments stand one under another, for choices with long labels.
 struct SoftSegments<Value: Hashable>: View {
+    /// One choice of the capsule.
     struct Segment {
+        /// What the segment selects.
         let value: Value
         /// An SF Symbol, or nil to show the label itself.
         var systemImage: String?
+        /// The segment's name.
         let label: Text
         /// What VoiceOver calls it, when the label alone does not say what a press does (Choose…, DS-3.26).
         var name: Text?
@@ -18,6 +21,7 @@ struct SoftSegments<Value: Hashable>: View {
         /// A segment that opens something, such as Choose…, instead of being chosen by a click or a drag. It shows as
         /// selected while `value` is the selection.
         var action: (() -> Void)?
+        /// What the UI tests find it by.
         var identifier: String?
     }
 
@@ -33,10 +37,13 @@ struct SoftSegments<Value: Hashable>: View {
     /// stacked (DS-2.3).
     private static var cornerRadius: CGFloat { (Look.segmentHeight + 2 * inset) / 2 }
 
+    /// The current choice.
     @Binding var selection: Value
+    /// The choices, from the left or from the top.
     let segments: [Segment]
     /// The label beside each symbol, not only in the tooltip.
     var showsLabels = false
+    /// Side by side, or one under another.
     var axis = Axis.horizontal
     @State private var hovered: Value?
     @State private var frames: [CGRect] = []

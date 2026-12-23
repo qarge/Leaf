@@ -10,6 +10,7 @@ import os
 
 /// Notes in their own windows beside the sheet.
 extension SheetController {
+    /// The window that shows the note at `url`, if one does.
     func sticky(showing url: URL) -> StickyNoteWindow? {
         stickies.first { $0.note.url.isSameFile(as: url) }
     }
@@ -110,6 +111,7 @@ extension SheetController {
         await readIntoSheet(sticky.note.url, in: store, selecting: { _ in nil })
     }
 
+    /// Gives a note's window the fonts, colours and typing aids chosen in Settings.
     func applyAppearance(to sticky: StickyNoteWindow) {
         sticky.apply(
             style: Preferences.editorStyle, sharingType: panel.sharingType,
@@ -150,5 +152,6 @@ extension SheetController {
         for sticky in stickies { await sticky.flush() }
     }
 
+    /// The sheet or a note's window holds text no save has taken yet.
     var hasUnsavedChangesAnywhere: Bool { hasUnsavedChanges || stickies.contains { $0.hasUnsavedChanges } }
 }

@@ -12,13 +12,17 @@ struct SettingsView: View {
     /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
     private static let backupPathMaxWidth: CGFloat = 150
 
+    /// Back to the screen Settings came from.
     let onBack: () -> Void
+    /// Hides the sheet.
     let onDismiss: () -> Void
+    /// Shows the list of shortcuts.
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
     /// The archive's switch, and its question before the archive goes off.
     @Bindable var archive: ArchiveSwitchModel
+    /// The backups' rows and their list.
     @Bindable var backups: BackupModel
 
     @State private var launchesAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)

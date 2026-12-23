@@ -5,7 +5,9 @@ import SwiftUI
 
 /// A stack in the trash (ADR-0014): the notebook's notes as a pile of cards, the top one naming the notebook.
 struct StackTile: View {
+    /// The notebook's notes in the trash.
     let stack: GalleryModel.Stack
+    /// The chosen stack's outline; none for the others.
     let outline: LinearGradient?
 
     /// How far the first card under the top one is turned.

@@ -7,6 +7,7 @@ import SwiftUI
 /// all its notes, and Import brings in the checked ones. Esc is the panel's ×; Return imports, since an import only
 /// adds a notebook, which can go to the trash. Over Settings, its keys never reach a field or a card behind it.
 struct ImportChooserView: View {
+    /// The notes found and which of them are chosen.
     @Bindable var model: ImportModel
 
     var body: some View {

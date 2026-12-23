@@ -7,9 +7,13 @@ import SwiftUI
 /// menu is drawn by `dropdownMenus()` on the view that holds the dropdown, over everything in it, and closes like a Mac
 /// menu: on a choice, on a click anywhere else, which does nothing more, or on a scroll, which goes on.
 struct ChoiceDropdown<Value: Hashable>: View {
+    /// What is chosen, for VoiceOver and the tooltip.
     let label: LocalizedStringKey
+    /// The menu's rows.
     let choices: [ChoiceMenu<Value>.Choice]
+    /// The current choice.
     @Binding var selection: Value
+    /// The menu shows. The holder has it, so it can close the menu and keep others closed.
     @Binding var isOpen: Bool
     @State private var events = MenuEvents()
     @State private var button = ViewAnchor()
@@ -61,8 +65,11 @@ struct ChoiceDropdown<Value: Hashable>: View {
 /// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that points up while the
 /// menu is open.
 struct DropdownLabel: View {
+    /// The current choice's symbol.
     let systemImage: String
+    /// The current choice's name.
     let title: Text
+    /// The menu shows: the chevron points up.
     let isOpen: Bool
     /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
     /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
@@ -106,8 +113,11 @@ struct DropdownLabel: View {
 
 /// The open dropdowns' menus, handed up to the view that draws them with `dropdownMenus()`.
 struct DropdownMenus: PreferenceKey {
+    /// An open menu and the button it drops from.
     struct Entry {
+        /// Where the button is.
         let button: Anchor<CGRect>
+        /// The menu, drawn over everything in the view.
         let content: AnyView
     }
 

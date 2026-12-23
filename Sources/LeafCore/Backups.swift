@@ -75,10 +75,18 @@ public enum Backups {
         // runs in the same second never write into one (audit DS-14).
         let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
         do {
-            var notes = try copyTree(notesFolder, to: partial.appending(path: notesName))
-            if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
-                notes += try copyTree(archiveFolder, to: partial.appending(path: archiveName))
-            }
+            var notes = 0
+            var copied: Set<String> = []
+            var before: Int
+            // A note can move while the backup runs (Unarchive, a notebook), out of a folder not read yet into one
+            // already read. So the folders are read again until nothing in them is new.
+            repeat {
+                before = copied.count
+                notes += try copyTree(notesFolder, to: partial.appending(path: notesName), leavingOut: &copied)
+                if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
+                    notes += try copyTree(archiveFolder, to: partial.appending(path: archiveName), leavingOut: &copied)
+                }
+            } while copied.count > before
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -182,13 +190,17 @@ public enum Backups {
     }
 
     /// Copies every regular file under `source` (hidden files and folders, such as the trash, left out) into
-    /// `destination`, keeping the folder structure. Answers how many notes (`.md` files) it copied.
-    private static func copyTree(_ source: URL, to destination: URL) throws -> Int {
+    /// `destination`, keeping the folder structure, but for those already `copied`, which it adds to. Answers how many
+    /// notes (`.md` files) it copied.
+    private static func copyTree(
+        _ source: URL, to destination: URL, leavingOut copied: inout Set<String>
+    ) throws -> Int {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
         var notes = 0
         for (file, relative) in try files(in: source) {
             let target = destination.appending(path: relative)
+            guard copied.insert(target.path).inserted else { continue }
             try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: target) }  // a clone on APFS
             if file.pathExtension.lowercased() == "md" { notes += 1 }

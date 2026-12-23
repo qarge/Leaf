@@ -200,6 +200,27 @@ import Testing
         #expect(try readString(folder.notes.appending(path: "Lost.md")) == "# Lost long ago")
     }
 
+    /// Unarchive while a backup runs takes a note out of the archive, not read yet, into the notes, already read.
+    @Test func aNoteMovedWhileTheBackupRunsIsInIt() async throws {
+        try write("# One", to: "One.md")
+        try write("# Old", to: "Old.md", in: outsideArchive)
+        let from = outsideArchive.appending(path: "Old.md")
+        let to = folder.notes.appending(path: "Old.md")
+        // Called as the backup reads One.md: the notes folder has been listed by then, the archive has not.
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: from, to: to)  // the second reading finds it moved already
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(FileManager.default.fileExists(atPath: to.path), "the note moved while the backup ran")
+        #expect(contents(of: backup.url).values.contains("# Old"))
+        #expect(backup.noteCount == 2)
+    }
+
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
         try write("# One", to: "One.md")
@@ -286,5 +307,22 @@ import Testing
 
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
         #expect(try readString(locked) == "# Locked\nnewer", "never written over unseen")
+    }
+}
+
+/// Does something as soon as another reads its file under coordination, before the read goes on.
+private final class MovesOnRead: NSObject, NSFilePresenter {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    private let act: @Sendable () -> Void
+
+    init(presenting url: URL, act: @escaping @Sendable () -> Void) {
+        presentedItemURL = url
+        self.act = act
+    }
+
+    func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) {
+        act()
+        reader(nil)
     }
 }

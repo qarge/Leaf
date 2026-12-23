@@ -115,7 +115,7 @@ scripts/run.sh
 - **Archive a note:** press **⌘E**, or choose Archive in the note's More menu (the **…** button); it moves to the `Archive` folder with the date in its name. Settings → Storage can switch the archive off.
 - **Encrypt a note:** choose Encrypt… in its More menu. By default Touch ID opens it, on this Mac only; Settings → Encrypted Notes can give each new note its own password (with an optional hint) instead, or both, and Change Password… in the More menu changes it. The note locks again whenever the sheet hides. Only its title stays readable: its text, its own frontmatter and its pictures are sealed, and a forgotten password cannot be recovered.
 - **Everything else about a note** is in its More menu, and formatting is at the top of the right-click menu, so no shortcut is needed.
-- **All shortcuts:** press **⌘/** in the sheet, and change them there. In every app Leaf takes ⌥Space, and ⌃⌥N, ⌃⌥G and ⌃⌥D for New note, All notes and Today's note.
+- **All shortcuts:** press **⌘/** in the sheet, and change them there. In every app Leaf takes ⌥Space, and ⌃⌥N, ⌃⌥G and ⌃⌥D for New Note, Show Gallery and Today’s Note.
 - **Find and replace in a note:** press **⌘F**, then **⌘G** and **⇧⌘G** to step through the matches. The `.*` switch takes a regular expression, and the replace row changes one match or all of them. **Esc** closes it.
 - **Search all notes:** press **⌘P** (or **⌘F** in the gallery) and type part of a title or of the text. Arrow keys choose, Return opens the note on the match, Esc goes back.
 - **Hide it:** press **Esc**, or click anywhere outside the sheet.

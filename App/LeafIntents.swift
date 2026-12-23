@@ -39,7 +39,7 @@ struct OpenNoteIntent: AppIntent {
 
 struct SearchNotesIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Notes"
-    static let description = IntentDescription("Shows Leaf's gallery searching for this text.")
+    static let description = IntentDescription("Shows Leaf’s gallery searching for this text.")
 
     @Parameter(title: "Text") var query: String
 

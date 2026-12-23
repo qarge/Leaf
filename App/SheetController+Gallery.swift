@@ -318,7 +318,7 @@ extension SheetController {
             display(fresh)
             if mode == .gallery { await reloadGallery() } else { present(.editor) }
         } catch {
-            reportError(String(localized: "Leaf could not move the note to the trash"), error)
+            reportError(String(localized: "Leaf could not delete the note"), error)
         }
     }
 
@@ -330,7 +330,7 @@ extension SheetController {
         do {
             _ = try await store.moveToTrash(summary.url)
         } catch {
-            reportError(String(localized: "Leaf could not move the note to the trash"), error)
+            reportError(String(localized: "Leaf could not delete the note"), error)
         }
         await reloadGallery()
     }
@@ -344,7 +344,7 @@ extension SheetController {
                     summary.url, intoNotebook: intoNotebook, untitledPrefix: String(localized: "Untitled"))
             }
         } catch {
-            reportError(String(localized: "Leaf could not put the note back"), error)
+            reportError(String(localized: "Leaf could not restore the note"), error)
         }
         await reloadGallery()
     }
@@ -354,7 +354,7 @@ extension SheetController {
         do {
             _ = try await store.restoreStack(stack.url, untitledPrefix: String(localized: "Untitled"))
         } catch {
-            reportError(String(localized: "Leaf could not put the note back"), error)
+            reportError(String(localized: "Leaf could not restore the note"), error)
         }
         await reloadGallery()
     }
@@ -364,7 +364,7 @@ extension SheetController {
         do {
             try await store.restoreAll(untitledPrefix: String(localized: "Untitled"))
         } catch {
-            reportError(String(localized: "Leaf could not put the note back"), error)
+            reportError(String(localized: "Leaf could not restore the note"), error)
         }
         await reloadGallery()
     }

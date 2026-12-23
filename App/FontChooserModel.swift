@@ -100,7 +100,7 @@ final class FontChooserModel {
         } catch FontLibraryError.notAFont(let file) {
             message = String(localized: "“\(file.lastPathComponent)” is not a font file.")
         } catch {
-            message = String(localized: "The font could not be added: \(error.localizedDescription)")
+            message = String(localized: "Leaf could not add the font: \(error.localizedDescription)")
         }
     }
 
@@ -109,7 +109,7 @@ final class FontChooserModel {
             try FontLibrary.remove(family: family, from: Preferences.fontsFolder)
             message = nil
         } catch {
-            message = String(localized: "The font could not be removed: \(error.localizedDescription)")
+            message = String(localized: "Leaf could not remove the font: \(error.localizedDescription)")
         }
         reload()
         // The Mac may have the same family; only one that is gone gives way to the default face.

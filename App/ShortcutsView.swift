@@ -49,7 +49,7 @@ struct ShortcutsView: View {
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             ShortcutGroup(
                 title: "In the sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
-                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the sheet")]),
+                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the Sheet")]),
             ShortcutGroup(
                 title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
                 colors: Look.Tile.writing,
@@ -59,12 +59,12 @@ struct ShortcutsView: View {
                     ("⌘⌫", "Delete to the start of the line"),
                 ]),
             ShortcutGroup(
-                title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
+                title: "Find and replace", detail: "The bar in a note, and the gallery’s search.",
                 systemImage: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
             ShortcutGroup(
                 title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
                 colors: Look.Tile.gallery,
-                fixed: [("← →", "Choose a note"), (enter, "Open it"), ("⌘⌫", "Move to Trash")]),
+                fixed: [("← →", "Choose a note"), (enter, "Open it"), ("⌘⌫", "Delete")]),
         ]
     }
 }

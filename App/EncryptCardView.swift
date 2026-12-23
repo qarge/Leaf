@@ -16,7 +16,7 @@ struct EncryptCardView: View {
     var body: some View {
         OverlayCard(
             kind: .question, systemImage: isChanging ? "key.fill" : "lock.fill", colors: Look.Tile.accent,
-            title: isChanging ? Text("Change the password") : Text("Encrypt the note"), detail: detail,
+            title: isChanging ? Text("Change Password") : Text("Encrypt the Note"), detail: detail,
             onCancel: model.onCancelEncrypting
         ) {
             if model.cardPurpose == .newPassword(alsoTouchID: true) {
@@ -30,7 +30,7 @@ struct EncryptCardView: View {
                     .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
             if model.problem == .mismatch {
-                MessageLine(kind: .error, text: Text("The passwords don’t match."))
+                MessageLine(kind: .error, text: Text("The passwords do not match."))
             }
         } actions: {
             SoftTextButton(title: isChanging ? "Change Password" : "Encrypt", isProminent: true, action: encrypt)

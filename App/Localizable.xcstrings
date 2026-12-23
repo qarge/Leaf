@@ -629,7 +629,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
+            "value": "Резервная копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
           }
         }
       }
@@ -639,7 +639,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Несколько клавиш — и всё под рукой. ⌘/ в любой момент покажет их все."
+            "value": "Достаточно нескольких клавиш. ⌘/ в любой момент покажет их все."
           }
         }
       }
@@ -701,7 +701,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Лист бумаги поверх всего остального. Пишите в Markdown — Leaf сохраняет каждое нажатие."
+            "value": "Лист бумаги поверх всего остального. Пишите в Markdown, а Leaf сохранит каждое нажатие."
           }
         }
       }
@@ -786,7 +786,7 @@
         }
       }
     },
-    "Add a link": {
+    "Add Link": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -896,27 +896,17 @@
         }
       }
     },
-    "All Shortcuts…": {
+    "Show Gallery": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все сочетания…"
+            "value": "Показать галерею"
           }
         }
       }
     },
-    "All notes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все заметки"
-          }
-        }
-      }
-    },
-    "All shortcuts": {
+    "All Shortcuts": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -990,7 +980,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заметки Apple не отвечали 5 минут, и Leaf перестал ждать. Попробуйте позже."
+            "value": "«Заметки» не отвечали 5 минут, и Leaf перестал ждать. Попробуйте позже."
           }
         }
       }
@@ -1060,7 +1050,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка для копий"
+            "value": "Папка для резервных копий"
           }
         }
       }
@@ -1070,7 +1060,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копия создана: %@."
+            "value": "Резервная копия создана: %@."
           }
         }
       }
@@ -1090,7 +1080,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Неверный шаблон"
+            "value": "Неверное выражение"
           }
         }
       }
@@ -1170,7 +1160,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Возвращает заметки из копии. Ничего не теряется: более новый текст уходит в корзину."
+            "value": "Возвращает заметки из резервной копии. Ничего не теряется: более новый текст уходит в корзину."
           }
         }
       }
@@ -1215,7 +1205,7 @@
         }
       }
     },
-    "Centred on the screen with the pointer": {
+    "Centered on the screen with the pointer": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1241,16 +1231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сменить пароль…"
-          }
-        }
-      }
-    },
-    "Change the password": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сменить пароль"
           }
         }
       }
@@ -1300,7 +1280,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать папку для копий"
+            "value": "Выбрать папку для резервных копий"
           }
         }
       }
@@ -1475,16 +1455,6 @@
         }
       }
     },
-    "Copy the code block": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать блок кода"
-          }
-        }
-      }
-    },
     "Copy with Formatting": {
       "localizations": {
         "ru": {
@@ -1495,17 +1465,7 @@
         }
       }
     },
-    "Copy with formatting": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать с оформлением"
-          }
-        }
-      }
-    },
-    "Could not change the login item: %@": {
+    "Leaf could not change the login item: %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1570,7 +1530,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Обычный"
+            "value": "Стандартный"
           }
         }
       }
@@ -1787,7 +1747,7 @@
         }
       }
     },
-    "Each note goes back to All Notes, and a notebook's notes into their notebook.": {
+    "Each note goes back to All Notes, and a notebook’s notes into their notebook.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1847,12 +1807,12 @@
         }
       }
     },
-    "Empty": {
+    "Empty…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Очистить"
+            "value": "Очистить…"
           }
         }
       }
@@ -1897,7 +1857,7 @@
         }
       }
     },
-    "Encrypt the note": {
+    "Encrypt the Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1933,16 +1893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зашифровать…"
-          }
-        }
-      }
-    },
-    "Every Note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все заметки"
           }
         }
       }
@@ -1992,7 +1942,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экспорт…"
+            "value": "Экспортировать…"
           }
         }
       }
@@ -2067,32 +2017,12 @@
         }
       }
     },
-    "Find in note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск в заметке"
-          }
-        }
-      }
-    },
-    "Find in the note or the gallery": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск в заметке или галерее"
-          }
-        }
-      }
-    },
     "Finds notes by their titles and text in macOS Spotlight. Off takes them out.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spotlight в macOS находит заметки по заголовкам и тексту. Если выключить, они оттуда убираются."
+            "value": "Spotlight в macOS находит заметки по названиям и тексту. Если выключить, они оттуда убираются."
           }
         }
       }
@@ -2118,16 +2048,6 @@
       }
     },
     "Focus Mode": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим фокуса"
-          }
-        }
-      }
-    },
-    "Focus mode": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2397,16 +2317,6 @@
         }
       }
     },
-    "Hide the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрыть лист"
-          }
-        }
-      }
-    },
     "Highlight": {
       "localizations": {
         "ru": {
@@ -2589,16 +2499,6 @@
         }
       }
     },
-    "Insert a table": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вставить таблицу"
-          }
-        }
-      }
-    },
     "Inside the sheet": {
       "localizations": {
         "ru": {
@@ -2714,7 +2614,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Последняя копия"
+            "value": "Последняя резервная копия"
           }
         }
       }
@@ -2734,7 +2634,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вид"
+            "value": "Раскладка"
           }
         }
       }
@@ -2754,7 +2654,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог добавить картинку"
+            "value": "Не удалось добавить картинку"
           }
         }
       }
@@ -2764,7 +2664,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог отправить заметку в архив"
+            "value": "Не удалось отправить заметку в архив"
           }
         }
       }
@@ -2774,7 +2674,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог изменить заметку"
+            "value": "Не удалось изменить заметку"
           }
         }
       }
@@ -2784,7 +2684,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось сменить пароль"
+            "value": "Не удалось сменить пароль"
           }
         }
       }
@@ -2794,7 +2694,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог создать заметку"
+            "value": "Не удалось создать заметку"
           }
         }
       }
@@ -2804,7 +2704,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог удалить заметку"
+            "value": "Не удалось удалить заметку"
           }
         }
       }
@@ -2814,7 +2714,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог удалить блокнот"
+            "value": "Не удалось удалить блокнот"
           }
         }
       }
@@ -2824,7 +2724,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог очистить корзину"
+            "value": "Не удалось очистить корзину"
           }
         }
       }
@@ -2834,7 +2734,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось зашифровать заметку"
+            "value": "Не удалось зашифровать заметку"
           }
         }
       }
@@ -2844,7 +2744,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог экспортировать заметку"
+            "value": "Не удалось экспортировать заметку"
           }
         }
       }
@@ -2854,7 +2754,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог импортировать заметки: %@"
+            "value": "Не удалось импортировать заметки: %@"
           }
         }
       }
@@ -2864,7 +2764,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось поставить метку"
+            "value": "Не удалось поставить метку"
           }
         }
       }
@@ -2874,7 +2774,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось создать копию: %@"
+            "value": "Не удалось создать резервную копию: %@"
           }
         }
       }
@@ -2894,7 +2794,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось создать ежедневную копию: %@"
+            "value": "Не удалось создать ежедневную резервную копию: %@"
           }
         }
       }
@@ -2904,7 +2804,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось создать блокнот"
+            "value": "Не удалось создать блокнот"
           }
         }
       }
@@ -2914,7 +2814,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось переместить заметку"
+            "value": "Не удалось переместить заметку"
           }
         }
       }
@@ -2924,17 +2824,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог вернуть заметку из архива"
-          }
-        }
-      }
-    },
-    "Leaf could not move the note to the trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaf не смог переместить заметку в корзину"
+            "value": "Не удалось вернуть заметку из архива"
           }
         }
       }
@@ -2944,7 +2834,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось открыть заметку"
+            "value": "Не удалось открыть заметку"
           }
         }
       }
@@ -2954,17 +2844,17 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог закрепить заметку"
+            "value": "Не удалось закрепить заметку"
           }
         }
       }
     },
-    "Leaf could not put the note back": {
+    "Leaf could not restore the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог вернуть заметку"
+            "value": "Не удалось вернуть заметку"
           }
         }
       }
@@ -2974,7 +2864,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось снять шифрование"
+            "value": "Не удалось снять шифрование"
           }
         }
       }
@@ -2984,7 +2874,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог переименовать блокнот"
+            "value": "Не удалось переименовать блокнот"
           }
         }
       }
@@ -2994,7 +2884,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось восстановить заметки: %@"
+            "value": "Не удалось восстановить заметки: %@"
           }
         }
       }
@@ -3004,17 +2894,17 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf пока не смог восстановить несохранённый текст"
+            "value": "Пока не удалось восстановить несохранённый текст"
           }
         }
       }
     },
-    "Leaf could not save your note": {
+    "Leaf could not save the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось сохранить заметку"
+            "value": "Не удалось сохранить заметку"
           }
         }
       }
@@ -3024,7 +2914,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сначала Leaf сделает копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
+            "value": "Сначала Leaf сделает резервную копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из резервной копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
           }
         }
       }
@@ -3034,7 +2924,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не разрешено читать Apple Notes. Разрешите это в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
+            "value": "Leaf не разрешено читать «Заметки». Разрешите это в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
           }
         }
       }
@@ -3059,12 +2949,12 @@
         }
       }
     },
-    "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart.": {
+    "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep copies apart.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить копии отдельно."
+            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить резервные копии отдельно."
           }
         }
       }
@@ -3104,7 +2994,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Светлый или тёмный, цвет акцента по душе — и шрифт, которым вам приятно писать."
+            "value": "Светлый или тёмный, цвет акцента по душе и шрифт, которым вам приятно писать."
           }
         }
       }
@@ -3229,16 +3119,6 @@
         }
       }
     },
-    "Maximize the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Развернуть лист"
-          }
-        }
-      }
-    },
     "Mint": {
       "localizations": {
         "ru": {
@@ -3300,22 +3180,12 @@
         }
       }
     },
-    "Move Note to Trash": {
+    "Delete Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переместить заметку в корзину"
-          }
-        }
-      }
-    },
-    "Move the note to the archive": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить заметку в архив"
+            "value": "Удалить заметку"
           }
         }
       }
@@ -3326,16 +3196,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переместить в блокнот"
-          }
-        }
-      }
-    },
-    "Move to Trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить в корзину"
           }
         }
       }
@@ -3386,16 +3246,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новый блокнот…"
-          }
-        }
-      }
-    },
-    "New note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка"
           }
         }
       }
@@ -3476,7 +3326,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В этой папке пока нет копий."
+            "value": "В этой папке пока нет резервных копий."
           }
         }
       }
@@ -3606,7 +3456,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заметок в архиве: %lld. Их можно вернуть во «Все заметки» или оставить в папке архива — их не будет видно, пока архив снова не включён."
+            "value": "Заметок в архиве: %lld. Их можно вернуть во «Все заметки» или оставить в папке архива. Там их не будет видно, пока архив снова не включён."
           }
         }
       }
@@ -3626,7 +3476,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстанавливать нечего: заметки уже совпадают с этой копией."
+            "value": "Восстанавливать нечего: заметки уже совпадают с этой резервной копией."
           }
         }
       }
@@ -3761,16 +3611,6 @@
         }
       }
     },
-    "Open the note as a sticky note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть заметку как стикер"
-          }
-        }
-      }
-    },
     "Open this link in another app?": {
       "localizations": {
         "ru": {
@@ -3812,16 +3652,6 @@
       }
     },
     "Outline of Headings": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Структура заголовков"
-          }
-        }
-      }
-    },
-    "Outline of headings": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3976,7 +3806,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc — и лист уйдёт."
+            "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc, и лист уйдёт."
           }
         }
       }
@@ -4021,7 +3851,7 @@
         }
       }
     },
-    "Put everything in the trash back?": {
+    "Restore everything in the trash?": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4036,7 +3866,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Куда вернуть"
+            "value": "Вернуть их"
           }
         }
       }
@@ -4237,25 +4067,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметки"
+                  "value": "Вернуть %lld заметки"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметок"
+                  "value": "Вернуть %lld заметок"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметку"
+                  "value": "Вернуть %lld заметку"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметки"
+                  "value": "Вернуть %lld заметки"
                 }
               }
             }
@@ -4268,7 +4098,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить всё"
+            "value": "Вернуть все"
           }
         }
       }
@@ -4278,7 +4108,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить выборочно…"
+            "value": "Вернуть выборочно…"
           }
         }
       }
@@ -4288,7 +4118,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановление из копии"
+            "value": "Восстановление из резервной копии"
           }
         }
       }
@@ -4298,7 +4128,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить заметки из копии от %@?"
+            "value": "Восстановить заметки из резервной копии от %@?"
           }
         }
       }
@@ -4308,7 +4138,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Готово. Вернулось: %lld. Заменено: %lld, их более новый текст в корзине."
+            "value": "Возвращено. Вернулось: %lld. Заменено: %lld, их более новый текст в корзине."
           }
         }
       }
@@ -4383,16 +4213,6 @@
         }
       }
     },
-    "Search All Notes…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Искать во всех заметках…"
-          }
-        }
-      }
-    },
     "Search Notes": {
       "localizations": {
         "ru": {
@@ -4413,12 +4233,12 @@
         }
       }
     },
-    "Search notes": {
+    "Search All Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск заметок"
+            "value": "Искать во всех заметках"
           }
         }
       }
@@ -4583,7 +4403,7 @@
         }
       }
     },
-    "Show or hide the sheet": {
+    "Show or Hide the Sheet": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4593,7 +4413,7 @@
         }
       }
     },
-    "Shows Leaf's gallery searching for this text.": {
+    "Shows Leaf’s gallery searching for this text.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4608,7 +4428,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывает в Leaf заметку с этим заголовком, а если её нет — ищет его."
+            "value": "Показывает в Leaf заметку с этим названием, а если её нет, ищет его."
           }
         }
       }
@@ -4668,7 +4488,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При прошлом завершении Leaf часть текста не успела сохраниться — теперь она восстановлена. Если заметка за это время изменилась, ваш текст сохранён отдельной заметкой с пометкой «conflict»."
+            "value": "При прошлом завершении Leaf часть текста не успела сохраниться. Теперь она восстановлена. Если заметка за это время изменилась, ваш текст сохранён отдельной заметкой с пометкой «conflict»."
           }
         }
       }
@@ -4713,7 +4533,7 @@
         }
       }
     },
-    "Start a note with this link's text?": {
+    "Start a note with this link’s text?": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4858,7 +4678,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Эта папка внутри папки заметок. Выберите папку вне её, иначе копии будут копировать сами себя."
+            "value": "Эта папка внутри папки заметок. Выберите папку вне её, иначе резервные копии будут копировать сами себя."
           }
         }
       }
@@ -4873,7 +4693,7 @@
         }
       }
     },
-    "The bar in a note, and the gallery's search.": {
+    "The bar in a note, and the gallery’s search.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4915,7 +4735,7 @@
         }
       }
     },
-    "The font could not be added: %@": {
+    "Leaf could not add the font: %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4925,7 +4745,7 @@
         }
       }
     },
-    "The font could not be removed: %@": {
+    "Leaf could not remove the font: %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4961,26 +4781,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметки нет среди заметок. Возможно, она в архиве, в корзине или в другой папке заметок."
-          }
-        }
-      }
-    },
-    "The note opened after": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующая открытая заметка"
-          }
-        }
-      }
-    },
-    "The note opened before": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предыдущая открытая заметка"
           }
         }
       }
@@ -5055,7 +4855,7 @@
         }
       }
     },
-    "The passwords don’t match.": {
+    "The passwords do not match.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5125,7 +4925,7 @@
         }
       }
     },
-    "They go to the trash together, and can be put back.": {
+    "They go to the trash together, and can be restored.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5145,7 +4945,7 @@
         }
       }
     },
-    "This can't be undone.": {
+    "This cannot be undone.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5220,7 +5020,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заголовок"
+            "value": "Название"
           }
         }
       }
@@ -5245,7 +5045,7 @@
         }
       }
     },
-    "Today's Note": {
+    "Today’s Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5255,17 +5055,7 @@
         }
       }
     },
-    "Today's note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заметка на сегодня"
-          }
-        }
-      }
-    },
-    "Today's note starts with": {
+    "Today’s note starts with": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5431,7 +5221,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наберите :heart: — получится ❤️. Подсказки появляются после двоеточия."
+            "value": "Наберите :heart:, и получится ❤️. Подсказки появляются после двоеточия."
           }
         }
       }
@@ -5446,22 +5236,12 @@
         }
       }
     },
-    "Typewriter mode": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим печатной машинки"
-          }
-        }
-      }
-    },
     "Unarchive": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Из архива"
+            "value": "Вернуть из архива"
           }
         }
       }
@@ -5477,12 +5257,12 @@
         }
       }
     },
-    "Under its title, today's date. The Today's Note shortcut opens it, or starts it.": {
+    "Under its title, today’s date. The Today’s Note shortcut opens it, or starts it.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Под заголовком с сегодняшней датой. Сочетание «Заметка на сегодня» открывает её или создаёт."
+            "value": "Под названием с сегодняшней датой. Сочетание «Заметка на сегодня» открывает её или создаёт."
           }
         }
       }
@@ -5557,7 +5337,7 @@
         }
       }
     },
-    "Use Leaf's Own Folder": {
+    "Use Leaf’s Own Folder": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5817,7 +5597,7 @@
         }
       }
     },
-    "You're all set": {
+    "You are all set": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6264,7 +6044,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "папка для копий находится внутри папки заметок. Выберите другую."
+            "value": "папка для резервных копий находится внутри папки заметок. Выберите другую."
           }
         }
       }
@@ -6287,16 +6067,17 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore"
+            "value": "Restore…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вернуть"
+            "value": "Вернуть…"
           }
         }
-      }
+      },
+      "comment": "The trash's menu in the gallery: asks, then puts everything in the trash back"
     },
     "unlock “%@”": {
       "localizations": {
@@ -6361,6 +6142,42 @@
           "stringUnit": {
             "state": "translated",
             "value": " и ещё %lld"
+          }
+        }
+      }
+    },
+    "trash.restore": {
+      "comment": "A note's and a stack's menu in the trash: puts them back where they were. A backup's Restore is a word of its own in Russian (Восстановить)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть"
+          }
+        }
+      }
+    },
+    "apple-notes.import": {
+      "comment": "The button that reads the notes out of Apple Notes; the section it stands in is the noun",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать"
           }
         }
       }

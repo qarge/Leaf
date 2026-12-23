@@ -599,7 +599,7 @@ has one; a command that acts at once or only shows a screen has none. The ellips
 not to the command's name in the shortcut list or an accessibility label **(C)**.
 
 - Fix: Search All Notes… and All Shortcuts… (they only show a screen) lose theirs; Empty and Restore in the trash's menu
-  (they ask) and Edit Notebook (a form) gain one; Delete Notebook…, an accessibility label, loses it.
+  (they ask) gain one; Delete Notebook…, an accessibility label, loses it, as Edit Notebook has none.
 
 ### 4.3 Russian forms
 

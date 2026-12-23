@@ -142,7 +142,7 @@ struct WelcomeView: View {
                     .shadow(color: Look.Shadow.card.color, radius: Look.Shadow.card.radius, y: Look.Shadow.card.y)
             } content: {
                 ScreenCard {
-                    ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.toggleSheet, title: "Show or Hide the Sheet") { shortcutsChanged += 1 }
                 }
             }
         case .shortcuts:
@@ -151,9 +151,9 @@ struct WelcomeView: View {
                 IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {
-                    ShortcutRecorderRow(.newNote, title: "New note") { shortcutsChanged += 1 }
-                    ShortcutRecorderRow(.gallery, title: "All notes") { shortcutsChanged += 1 }
-                    ShortcutRecorderRow(.todaysNote, title: "Today's note") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.newNote, title: "New Note") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.gallery, title: "Show Gallery") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.todaysNote, title: "Today’s Note") { shortcutsChanged += 1 }
                 }
             }
         case .look:
@@ -182,7 +182,7 @@ struct WelcomeView: View {
                 }
             }
         case .ready:
-            WelcomePage("You're all set", "Your notes are plain Markdown files, in a folder you choose.") {
+            WelcomePage("You are all set", "Your notes are plain Markdown files, in a folder you choose.") {
                 HeroMark(systemImage: "checkmark", font: Self.checkSymbol)
             } content: {
                 ScreenCard {  // the subtitle says what the files are (the owner's report, 2026-12-05)
@@ -200,11 +200,11 @@ struct WelcomeView: View {
 
     private static var insideKeys: [(key: String, what: LocalizedStringKey)] {
         [
-            (KeyboardShortcuts.Name.sheetNewNote.label, "New note"),
-            (KeyboardShortcuts.Name.sheetGallery.label, "All notes"),
-            (KeyboardShortcuts.Name.sheetSearch.label, "Search notes"),
-            (KeyboardShortcuts.Name.sheetFind.label, "Find in note"),
-            (KeyboardShortcuts.Name.sheetShortcuts.label, "All shortcuts"),
+            (KeyboardShortcuts.Name.sheetNewNote.label, "New Note"),
+            (KeyboardShortcuts.Name.sheetGallery.label, "Show Gallery"),
+            (KeyboardShortcuts.Name.sheetSearch.label, "Search All Notes"),
+            (KeyboardShortcuts.Name.sheetFind.label, "Find in Note"),
+            (KeyboardShortcuts.Name.sheetShortcuts.label, "All Shortcuts"),
         ]
     }
 

@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright (c) 2026 qarge */
+/* What macOS asks with when Leaf first reads Apple Notes (project.yml holds the English). */
+"NSAppleEventsUsageDescription" = "Leaf читает ваши заметки из «Заметок», когда вы их импортируете. Он никогда их не меняет.";

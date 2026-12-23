@@ -765,7 +765,7 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch.click()
         XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Plan A" }, "only the blue note")
         app.buttons["filterButton"].click()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Every Note")).firstMatch.click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "All")).firstMatch.click()
         XCTAssertTrue(waitUntil { tiles.count == 3 })
 
         // Moving a note into the notebook.
@@ -1002,7 +1002,7 @@ final class SheetFlowUITests: XCTestCase {
         ])
         XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
         app.buttons["welcomeNext"].click()  // a click: the next page holds a recorder, which keys would reach
-        let mark = app.dialogs.buttons.matching(NSPredicate(format: "label == %@", "Show or hide the sheet")).firstMatch
+        let mark = app.dialogs.buttons.matching(NSPredicate(format: "label == %@", "Show or Hide the Sheet")).firstMatch
         XCTAssertTrue(mark.waitForExistence(timeout: 5), "the rule's mark shows beside the recorder")
         XCTAssertTrue(
             (mark.value as? String)?.hasPrefix("⌥ keys also type") == true, "with its words: \(mark.value ?? "")")
@@ -1010,7 +1010,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A global shortcut that repeats another global one is flagged, though an in-sheet action has the other's title
-    /// too ("All notes"): the others were kept by title, and the in-sheet one took the global one's place. Both are
+    /// too ("Show Gallery"): the others were kept by title, and the in-sheet one took the global one's place. Both are
     /// ⌃⌥G for this run only, in the argument domain.
     @MainActor
     func testAShortcutRepeatingAnotherGlobalOneIsFlagged() {
@@ -1024,9 +1024,9 @@ final class SheetFlowUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.6)
         }
         let mark = app.dialogs.buttons.matching(
-            NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "New note", "Already used")
+            NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "New Note", "Already used")
         ).firstMatch
-        XCTAssertTrue(mark.waitForExistence(timeout: 5), "New note says All notes has its keys")
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "New Note says Show Gallery has its keys")
         app.terminate()
     }
 
@@ -1113,7 +1113,7 @@ final class SheetFlowUITests: XCTestCase {
         let sheet = app.dialogs.firstMatch
         let titles = [
             "Welcome to Leaf", nil, "Shortcuts that work everywhere", "Make it yours", "Inside the sheet",
-            "You're all set",
+            "You are all set",
         ]
         var bare: [String] = []
         for (page, title) in titles.enumerated() {

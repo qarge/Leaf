@@ -118,13 +118,13 @@ struct SettingsView: View {
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
-                        SettingRow("Focus mode", detail: "Fades every line but the one you are writing.") {
-                            SoftToggle(isOn: $isFocusModeOn, label: "Focus mode")
+                        SettingRow("Focus Mode", detail: "Fades every line but the one you are writing.") {
+                            SoftToggle(isOn: $isFocusModeOn, label: "Focus Mode")
                         }
                         SettingRow(
-                            "Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet."
+                            "Typewriter Mode", detail: "Keeps the line you are writing in the middle of the sheet."
                         ) {
-                            SoftToggle(isOn: $isTypewriterModeOn, label: "Typewriter mode")
+                            SoftToggle(isOn: $isTypewriterModeOn, label: "Typewriter Mode")
                         }
                         SettingRow("Check spelling", detail: "Underlines words the system dictionary does not know.") {
                             SoftToggle(isOn: $checksSpelling, label: "Check spelling")
@@ -150,7 +150,7 @@ struct SettingsView: View {
                                     .init(
                                         value: SheetPlacement.pointerScreen.rawValue,
                                         systemImage: "rectangle.center.inset.filled",
-                                        label: "Centred on the screen with the pointer"),
+                                        label: "Centered on the screen with the pointer"),
                                     .init(
                                         value: SheetPlacement.edge.rawValue,
                                         systemImage: "rectangle.righthalf.inset.filled",
@@ -324,10 +324,10 @@ struct SettingsView: View {
                     .accessibilityIdentifier("newNoteTemplateField")
             }
             SettingRow(
-                "Today's note starts with",
-                detail: "Under its title, today's date. The Today's Note shortcut opens it, or starts it."
+                "Today’s note starts with",
+                detail: "Under its title, today’s date. The Today’s Note shortcut opens it, or starts it."
             ) {
-                TextArea(text: $dailyNoteTemplate, label: "Today's note starts with")
+                TextArea(text: $dailyNoteTemplate, label: "Today’s note starts with")
                     .accessibilityIdentifier("dailyNoteTemplateField")
             }
         }
@@ -351,7 +351,7 @@ struct SettingsView: View {
                 detail:
                     "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them."
             ) {
-                SoftTextButton(title: "Import", action: importer.importAppleNotes)
+                SoftTextButton(title: "apple-notes.import", action: importer.importAppleNotes)
                     .accessibilityIdentifier("importAppleNotesButton")
             }
             Text("Imported notes go into a new notebook; nothing is changed where they come from.")
@@ -418,7 +418,7 @@ struct SettingsView: View {
             SettingRow(
                 "Backup folder",
                 detail: backups.folderPath.isEmpty
-                    ? "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
+                    ? "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
                     : "Chosen by you."
             ) {
                 HStack(spacing: Look.Space.s) {
@@ -432,7 +432,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("showBackupFolderButton")
                     if !backups.folderPath.isEmpty {
                         SoftIconButton(
-                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder",
+                            systemImage: "arrow.uturn.backward", label: "Use Leaf’s Own Folder",
                             size: Look.IconButtonSize.medium,
                             isBordered: false
                         ) {
@@ -505,7 +505,7 @@ struct SettingsView: View {
     private var shortcuts: some View {
         ScreenCard(Text("Shortcuts"), systemImage: "command", colors: Look.Tile.shortcuts) {
             let _ = shortcutsChanged  // read so the warnings follow every change
-            ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
+            ShortcutRecorderRow(.toggleSheet, title: "Show or Hide the Sheet") { shortcutsChanged += 1 }
             SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,
@@ -515,7 +515,7 @@ struct SettingsView: View {
             }
             HStack {
                 Spacer()
-                SoftTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                SoftTextButton(title: "All Shortcuts", action: onShowShortcuts)
                     .accessibilityIdentifier("allShortcutsButton")
             }
         }
@@ -525,7 +525,7 @@ struct SettingsView: View {
         [
             .init(value: SheetOpening.lastPlace.rawValue, label: "Where you left off", systemImage: "bookmark"),
             .init(value: SheetOpening.lastNote.rawValue, label: "The last note", systemImage: "note.text"),
-            .init(value: SheetOpening.gallery.rawValue, label: "All notes", systemImage: "square.grid.2x2"),
+            .init(value: SheetOpening.gallery.rawValue, label: "Gallery", systemImage: "square.grid.2x2"),
             .init(value: SheetOpening.newNote.rawValue, label: "A new note", systemImage: "square.and.pencil"),
             .init(value: SheetOpening.search.rawValue, label: "Search", systemImage: "magnifyingglass"),
         ]
@@ -564,7 +564,7 @@ struct SettingsView: View {
             }
             loginItemError = nil
         } catch {
-            loginItemError = String(localized: "Could not change the login item: \(error.localizedDescription)")
+            loginItemError = String(localized: "Leaf could not change the login item: \(error.localizedDescription)")
         }
     }
 

@@ -82,7 +82,7 @@ struct GalleryView: View {
 
     private static let filterChoices: [ChoiceMenu<GalleryModel.Filter>.Choice] =
         [
-            .init(value: .all, label: "Every Note", systemImage: "circle.grid.2x2"),
+            .init(value: .all, label: "All", systemImage: "circle.grid.2x2"),
             .init(value: .pinned, label: "Pinned", systemImage: "pin.fill"),
         ]
         + NoteColor.allCases.map {
@@ -652,7 +652,7 @@ struct GalleryView: View {
     /// What can be done with a stack in the trash: the same list in its menu and for VoiceOver.
     private func actions(for stack: GalleryModel.Stack) -> [ActionMenu.Item] {
         [
-            .init(title: "Restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
+            .init(title: "trash.restore", systemImage: "arrow.uturn.backward") { model.onRestoreStack(stack.stack) },
             .init(title: "Restore Some…", systemImage: "checklist") { model.openStack(stack) },
             .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
                 model.confirmation = .deleteStack(stack.stack)
@@ -696,7 +696,7 @@ struct GalleryView: View {
             ]
         case .trash:
             return [
-                .init(title: "Restore", systemImage: "arrow.uturn.backward") {
+                .init(title: "trash.restore", systemImage: "arrow.uturn.backward") {
                     model.onRestoreNotes([note], true)
                 },
                 .init(title: "Delete Forever…", systemImage: "xmark.bin", isDestructive: true, startsGroup: true) {
@@ -733,7 +733,7 @@ struct GalleryView: View {
                             keepsNotes: $keepsNotebookNotes)
                         NotebookChoice(
                             keeps: false, title: "The notebook and its notes",
-                            detail: "They go to the trash together, and can be put back.",
+                            detail: "They go to the trash together, and can be restored.",
                             keepsNotes: $keepsNotebookNotes)
                     }
                 }
@@ -761,7 +761,7 @@ struct GalleryView: View {
             case .deleteForever(let notes):
                 (
                     notes.count == 1 ? Text("Delete this note forever?") : Text("Delete \(notes.count) notes forever?"),
-                    Text("This can't be undone."),
+                    Text("This cannot be undone."),
                     {
                         model.stackChoice = nil
                         model.onDeleteForever(notes)
@@ -769,15 +769,15 @@ struct GalleryView: View {
                 )
             case .deleteStack(let stack):
                 (
-                    Text("Delete “\(stack.name)” and its notes forever?"), Text("This can't be undone."),
+                    Text("Delete “\(stack.name)” and its notes forever?"), Text("This cannot be undone."),
                     { model.onDeleteStack(stack) }
                 )
             case .emptyTrash:
-                (Text("Delete everything in the trash forever?"), Text("This can't be undone."), model.onEmptyTrash)
+                (Text("Delete everything in the trash forever?"), Text("This cannot be undone."), model.onEmptyTrash)
             case .restoreAll:
                 (
-                    Text("Put everything in the trash back?"),
-                    Text("Each note goes back to All Notes, and a notebook's notes into their notebook."),
+                    Text("Restore everything in the trash?"),
+                    Text("Each note goes back to All Notes, and a notebook’s notes into their notebook."),
                     model.onRestoreAll
                 )
             case .deleteNotebook(let notebook):
@@ -1202,8 +1202,7 @@ private struct PlacesMenu: View {
     }
 
     /// Restore All and Empty Trash, under the trash's row (the owner's request, 2026-10-14: they stood in the
-    /// strip). Each asks first, on the card over the gallery, wherever the gallery is. In Russian Restore is Finder's
-    /// "Вернуть": "Восстановить" made the pair wider than the menu.
+    /// strip). Each asks first, on the card over the gallery, wherever the gallery is.
     private var trashActions: some View {
         HStack(spacing: Look.Space.m) {
             SoftTextButton(title: "trash-menu.restore") {
@@ -1211,7 +1210,7 @@ private struct PlacesMenu: View {
                 model.confirmation = .restoreAll
             }
             .accessibilityIdentifier("restoreAllButton")
-            SoftTextButton(title: "Empty") {
+            SoftTextButton(title: "Empty…") {
                 dismiss()
                 model.confirmation = .emptyTrash
             }

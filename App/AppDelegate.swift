@@ -225,7 +225,7 @@ final class AppDelegate: NSObject {
                 "toggleSheet"
             ),
             (String(localized: "New Note"), "square.and.pencil", #selector(newNote), .newNote, "newNote"),
-            (String(localized: "Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
+            (String(localized: "Show Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
             (String(localized: "Today"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"),
         ] {
             let (title, symbol, action, name, identifier) = command
@@ -371,8 +371,8 @@ final class AppDelegate: NSObject {
                 String(localized: "New Note"), "square.and.pencil", #selector(newNote),
                 KeyboardShortcuts.Name.sheetNewNote
             ),
-            (String(localized: "Gallery"), "square.grid.2x2", #selector(showGallery), .sheetGallery),
-            (String(localized: "Search All Notes…"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
+            (String(localized: "Show Gallery"), "square.grid.2x2", #selector(showGallery), .sheetGallery),
+            (String(localized: "Search All Notes"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
             (String(localized: "Move Note to Archive"), "archivebox", #selector(archiveNote), .sheetArchive),
         ] {
             add(title, symbol, action, name, to: fileMenu)
@@ -381,7 +381,7 @@ final class AppDelegate: NSObject {
             String(localized: "Open as Sticky Note"), "note.text", #selector(openInWindow),
             .openInWindow, to: fileMenu)
         fileMenu.addItem(.separator())
-        add(String(localized: "Today's Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
+        add(String(localized: "Today’s Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
         fileMenu.addItem(.separator())
         let selfDeleteMenu = NSMenu(title: String(localized: "Delete When Unused"))
         for (title, days) in [
@@ -393,7 +393,7 @@ final class AppDelegate: NSObject {
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
         add(String(localized: "Change Password…"), "key", #selector(changePassword), key: "", to: fileMenu)
-        add(String(localized: "Move Note to Trash"), "trash", #selector(trashNote), key: "", to: fileMenu)
+        add(String(localized: "Delete Note"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
         for (title, symbol, tag) in [
@@ -496,7 +496,7 @@ extension AppDelegate: NSApplicationDelegate {
             }
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = String(localized: "Leaf could not save your note")
+            alert.messageText = String(localized: "Leaf could not save the note")
             alert.informativeText = String(
                 localized:
                     "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")

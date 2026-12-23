@@ -88,8 +88,8 @@ extension KeyboardShortcuts.Name {
 
     /// The shortcuts that work in every app, with the words Settings and the shortcut list name them by.
     static let global: [(name: Self, title: LocalizedStringResource)] = [
-        (.toggleSheet, "Show or hide the sheet"), (.newNote, "New note"), (.gallery, "All notes"),
-        (.todaysNote, "Today's note"),
+        (.toggleSheet, "Show or Hide the Sheet"), (.newNote, "New Note"), (.gallery, "Show Gallery"),
+        (.todaysNote, "Today’s Note"),
     ]
     /// The sheet's shortcuts, less Archive while the archive is off.
     static var inSheet: [(name: Self, title: LocalizedStringResource)] {
@@ -99,25 +99,25 @@ extension KeyboardShortcuts.Name {
         }
     }
     private static let allInSheet: [(name: Self, title: LocalizedStringResource)] = [
-        (.sheetNewNote, "New note"), (.sheetTodaysNote, "Today's note"), (.sheetGallery, "All notes"),
-        (.sheetSearch, "Search notes"),
-        (.historyBack, "The note opened before"), (.historyForward, "The note opened after"),
-        (.sheetArchive, "Move the note to the archive"), (.openInWindow, "Open the note as a sticky note"),
-        (.sheetOutline, "Outline of headings"), (.maximizeSheet, "Maximize the sheet"),
+        (.sheetNewNote, "New Note"), (.sheetTodaysNote, "Today’s Note"), (.sheetGallery, "Show Gallery"),
+        (.sheetSearch, "Search All Notes"),
+        (.historyBack, "Back"), (.historyForward, "Forward"),
+        (.sheetArchive, "Move Note to Archive"), (.openInWindow, "Open as Sticky Note"),
+        (.sheetOutline, "Outline of Headings"), (.maximizeSheet, "Maximize the Sheet"),
         (.sheetSettings, "Settings"),
-        (.sheetHide, "Hide the sheet"), (.sheetShortcuts, "All shortcuts"),
+        (.sheetHide, "Hide the Sheet"), (.sheetShortcuts, "All Shortcuts"),
     ]
     /// The shortcuts of the find bar.
     static let finding: [(name: Self, title: LocalizedStringResource)] = [
-        (.sheetFind, "Find in the note or the gallery"), (.findNext, "Find Next"), (.findPrevious, "Find Previous"),
+        (.sheetFind, "Find in Note"), (.findNext, "Find Next"), (.findPrevious, "Find Previous"),
     ]
     /// The shortcuts that change the text or how it shows.
     static let writing: [(name: Self, title: LocalizedStringResource)] = [
         (.formatBold, "Bold"), (.formatItalic, "Italic"), (.formatStrikethrough, "Strikethrough"),
-        (.formatHighlight, "Highlight"), (.formatLink, "Add a link"), (.formatTable, "Insert a table"),
-        (.sheetSource, "Show Markdown Source"), (.focusMode, "Focus mode"), (.typewriterMode, "Typewriter mode"),
-        (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with formatting"),
-        (.copyCodeBlock, "Copy the code block"),
+        (.formatHighlight, "Highlight"), (.formatLink, "Add Link"), (.formatTable, "Insert Table"),
+        (.sheetSource, "Show Markdown Source"), (.focusMode, "Focus Mode"), (.typewriterMode, "Typewriter Mode"),
+        (.sheetEmoji, "Emoji & Symbols"), (.copyRichText, "Copy with Formatting"),
+        (.copyCodeBlock, "Copy Code Block"),
     ]
 
     /// Until 2026-10-02 Leaf took seven shortcuts in every app. A Mac that ran it keeps what it stored, since

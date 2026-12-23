@@ -56,7 +56,7 @@ public enum ShortcutIssue: Equatable, Sendable {
 /// ask macOS; everything else is decided here.
 public enum ShortcutRules {
     /// - Parameter others: every other Leaf action's title and keys. A list, not keyed by title: a global action and an
-    ///   in-sheet one can share a title ("All notes"), and keyed by it, one hid the other.
+    ///   in-sheet one can share a title ("Show Gallery"), and keyed by it, one hid the other.
     public static func issues(
         for combo: ShortcutKeys, scope: ShortcutScope, others: [(title: String, keys: ShortcutKeys)]
     ) -> [ShortcutIssue] {

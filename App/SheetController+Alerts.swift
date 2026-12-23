@@ -63,7 +63,7 @@ extension SheetController {
         isShowingSaveError = true
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(localized: "Leaf could not save your note")
+        alert.messageText = String(localized: "Leaf could not save the note")
         alert.informativeText = String(
             localized:
                 "Your text is kept in the recovery journal, and Leaf will keep trying to save it. \(error.localizedDescription)"

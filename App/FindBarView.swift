@@ -21,8 +21,8 @@ struct FindBarView: View {
     var body: some View {
         VStack(spacing: Look.Space.m) {
             HStack(spacing: Look.Space.s) {
-                SoftField(title: "Find in note", systemImage: "magnifyingglass", kind: .bare) {
-                    TextField("Find in note", text: $model.query)
+                SoftField(title: "Find in Note", systemImage: "magnifyingglass", kind: .bare) {
+                    TextField("Find in Note", text: $model.query)
                         .foregroundStyle(model.isBroken ? AnyShapeStyle(Look.danger) : AnyShapeStyle(.primary))
                         .focused($focus, equals: .query)
                         .onSubmit { model.onStep(1) }

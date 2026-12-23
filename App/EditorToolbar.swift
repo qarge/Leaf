@@ -17,7 +17,7 @@ struct EditorToolbar: View {
 
     var body: some View {
         SheetToolbar {
-            SoftIconButton(systemImage: "chevron.left", label: "All notes", action: onBack)
+            SoftIconButton(systemImage: "chevron.left", label: "Show Gallery", action: onBack)
                 .accessibilityIdentifier("galleryButton")
             Spacer()
             SoftIconButton(systemImage: "square.and.pencil", label: "New Note", action: onNewNote)

@@ -36,7 +36,7 @@ extension SheetController {
             // Starting a note writes, so it asks first, like other schemes (audit ED-15).
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = String(localized: "Start a note with this link's text?")
+            alert.messageText = String(localized: "Start a note with this link’s text?")
             alert.informativeText = url.absoluteString
             alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
             alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""

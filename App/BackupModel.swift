@@ -92,7 +92,7 @@ final class BackupModel {
                 reload()
             } catch {
                 let reason = error.localizedDescription
-                Log.app.error("Could not make the daily backup: \(reason, privacy: .private)")
+                Log.backups.error("Could not make the daily backup: \(reason, privacy: .private)")
                 guard self.folder == folder else { return }
                 dailyFailure = reason
                 message = String(localized: "Leaf could not make the daily backup: \(reason)")

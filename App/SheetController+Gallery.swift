@@ -62,7 +62,7 @@ extension SheetController {
                 let release = holdOpening(url)  // read and written before anyone else reads it
                 defer { release() }
                 let opened = try await store.open(url)
-                await Preferences.testingPause("testingChangeDelay")
+                await Preferences.testingPause(.change)
                 _ = try await apply(store, opened)
             }
         } catch {

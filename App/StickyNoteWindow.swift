@@ -164,7 +164,7 @@ final class StickyNoteWindow: NSObject {
         dismissalsUnderway += 1  // at once: the sheet may open the note before this window has finished saving
         // Holds the window until it is done: its text must be saved and its note handed back, whoever let go of it.
         return Task {
-            await Preferences.testingPause("testingCloseDelay")
+            await Preferences.testingPause(.close)
             guard await settle() else {
                 dismissalsUnderway -= 1  // the window stays, with what was typed
                 return false
@@ -245,7 +245,8 @@ final class StickyNoteWindow: NSObject {
             guard autosaver.isIdle, !isClosed else { return }
         }
         let current = note
-        // A file that cannot be read changes nothing here: the text in view stays, and the next save reports it.
+        // A file that cannot be read changes nothing here: the text in view stays, and the next save reports a read
+        // that fails, or keeps a file that is not UTF-8 as a conflict copy.
         guard let reloaded = try? await store.reloadIfChanged(current), !isClosed else { return }
         // A pin or a save came while the file was read: the note is newer than `reloaded`, so the file is read again.
         guard note == current else { return await reloadIfChanged(urls) }

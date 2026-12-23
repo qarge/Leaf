@@ -10,16 +10,20 @@ import UniformTypeIdentifiers
 /// (`AppDelegate` gets it as a `CSSearchableItemActionType` activity). The index is a cache: it is rebuilt from the
 /// notes folder a few seconds after the folder last changed, and emptied when the setting is off.
 final class SpotlightIndex {
+    /// How long after a change the index is made again, so a burst of saves makes it once.
+    private static let reloadDelay = Duration.seconds(3)
+
     private var pending: Task<Void, Never>?
 
+    /// Indexes the notes in `store` again, a moment after the last change.
     // ponytail: rebuilds the whole index on every change; per-file updates if large folders make it slow.
-    func refresh(from store: NoteStore) {
+    func reload(from store: NoteStore) {
         // UI tests and manual checks share the index with the installed Leaf: they must not replace the owner's notes
         // in Spotlight with their temporary ones (audit SEC-6).
         guard !Preferences.isTestingRun else { return }
         pending?.cancel()
         pending = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: Self.reloadDelay)  // cancelled, it is checked for next
             guard !Task.isCancelled else { return }
             guard Preferences.isOn(Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault) else {
                 return await Self.clear()
@@ -30,12 +34,13 @@ final class SpotlightIndex {
             do {
                 try await CSSearchableIndex.default().indexSearchableItems(items)
             } catch {
-                Log.app.error("Spotlight indexing failed: \(error.localizedDescription, privacy: .private)")
+                Log.spotlight.error("Could not index the notes: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
 
     private static func clear() async {
+        // What stays is out of date, not lost: the next change clears the index again.
         try? await CSSearchableIndex.default().deleteAllSearchableItems()
     }
 

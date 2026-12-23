@@ -32,7 +32,7 @@ extension SheetController {
         await flush(renaming: true)
         // A failed save skipped the rename: a later save would rename the file after its place is taken below.
         guard !hasUnsavedChanges else { return }  // the failure is reported; the text stays in view
-        await Preferences.testingPause("testingSettleDelay")
+        await Preferences.testingPause(.settle)
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
@@ -62,7 +62,7 @@ extension SheetController {
         let release = holdOpening(url)
         defer { release() }
         do {
-            await Preferences.testingPause("testingWindowReadDelay")
+            await Preferences.testingPause(.windowRead)
             let opened = try await store.open(url)
             guard self.store === store, note?.id != opened.id, !opened.isEncrypted,
                 !url.isSameFile(as: note?.url),  // a file with no id

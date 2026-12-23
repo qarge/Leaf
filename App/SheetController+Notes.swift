@@ -60,7 +60,7 @@ extension SheetController {
             guard self.store === store else { return }
             display(last)
             await restoreStickies()
-            spotlight.refresh(from: store)
+            spotlight.reload(from: store)
             // A gallery in view, emptied above, shows this folder's notes.
             if mode == .gallery { await reloadGallery() }
             let links = pendingLinks
@@ -204,7 +204,7 @@ extension SheetController {
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
-            await Preferences.testingPause("testingOpenDelay")
+            await Preferences.testingPause(.open)
             await switchTo(next, in: store, selection: selection(next.body))
         } catch {
             reportOpenError(error, url: url)
@@ -365,8 +365,8 @@ extension SheetController {
 
     private func handleExternalChanges(_ urls: [URL]) async {
         if let store {
-            spotlight.refresh(from: store)
-            reminders.refresh(from: store)
+            spotlight.reload(from: store)
+            reminders.reload(from: store)
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
@@ -379,7 +379,7 @@ extension SheetController {
             await flush()
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
-        await Preferences.testingPause("testingReloadDelay")
+        await Preferences.testingPause(.reload)
         guard let current = self.note, current.id == note.id else { return }
         let reloaded: Note?
         do {

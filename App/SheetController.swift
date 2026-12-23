@@ -58,7 +58,7 @@ final class SheetController: NSObject {
     private lazy var archiveSwitch: ArchiveSwitchModel = {
         let model = ArchiveSwitchModel()
         model.onCountArchived = { [weak self] in
-            await Preferences.testingPause("testingCountDelay")  // a UI test types while Settings wait
+            await Preferences.testingPause(.count)  // a UI test types while Settings wait
             return await self?.archivedNotes().count ?? 0
         }
         model.onUnarchiveAll = { [weak self] in await self?.moveArchivedBack() }
@@ -351,7 +351,7 @@ final class SheetController: NSObject {
     }
 
     private func refreshReminders() {
-        if let store { reminders.refresh(from: store) }
+        if let store { reminders.reload(from: store) }
     }
 
     /// Shows a file or a folder in Finder, never opening or running it; Finder takes the user there, so the sheet
@@ -749,7 +749,7 @@ final class SheetController: NSObject {
             Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
         if inSpotlight != spotlightWasOn, let store {
             spotlightWasOn = inSpotlight
-            spotlight.refresh(from: store)  // adds the notes, or takes them out
+            spotlight.reload(from: store)  // adds the notes, or takes them out
         }
     }
 

@@ -124,7 +124,7 @@ extension SheetController {
             }
             if saveWaits { await lockNoteAfterHiding() }
         } catch {
-            Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
+            Log.encryption.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -185,7 +185,7 @@ extension SheetController {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The pictures stay plain and linked as they are, listed in `plain-links`, and the next unlock,
                     // switch or hide tries again (final review, residual 1).
-                    Log.storage.error(
+                    Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
                     sealed.body = typed
@@ -222,7 +222,7 @@ extension SheetController {
             if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
                 if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
-                    Log.storage.error("Could not list \(removal.unrecorded.count) plain originals to remove")
+                    Log.encryption.error("Could not list \(removal.unrecorded.count) plain originals to remove")
                 }
             }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
@@ -243,7 +243,7 @@ extension SheetController {
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
     /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
     private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
-        await pauseForTesting(Preferences.testingPasswordDelay)
+        await Preferences.testingPause(.password)
         if let typed {
             do {
                 return .success(try await Self.key(opening: locked.body, password: typed))
@@ -266,10 +266,11 @@ extension SheetController {
         case .success(let key): return .success(key)
         case .failure(NoteCipherError.damaged): return .failure(.damaged)
         case .failure(let error as LAError):
-            Log.app.info("Touch ID opened nothing: \(error.code.rawValue, privacy: .public)")
+            Log.encryption.info("Could not open the note by Touch ID: \(error.code.rawValue, privacy: .private)")
             return nil
         case .failure(let error):
-            Log.app.error("Touch ID could not open the note: \(String(describing: error), privacy: .public)")
+            Log.encryption.error(
+                "Could not open the note by Touch ID: \(error.localizedDescription, privacy: .private)")
             return .failure(.touchIDCannotOpen)
         }
     }
@@ -375,7 +376,7 @@ extension SheetController {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The note is sealed with its pictures plain and linked as they are, listed in `plain-links`; the
                     // next lock seals them (final review, residual 1).
-                    Log.storage.error(
+                    Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
                     (sealed.body, sealed.originals, waiting) = (typed, [], links.copies.count)
@@ -534,7 +535,7 @@ extension SheetController {
         async -> Bool
     {
         let key: NoteLock
-        await pauseForTesting(Preferences.testingPasswordDelay)
+        await Preferences.testingPause(.password)
         do {
             key = try await Self.changedKey(of: old, to: password)
         } catch {
@@ -557,19 +558,13 @@ extension SheetController {
         }
     }
 
-    /// A testing run's pause of `seconds` (`testingPasswordDelay`, `testingTurnDelay`); nothing in any other run.
-    private func pauseForTesting(_ seconds: TimeInterval) async {
-        guard seconds > 0 else { return }
-        try? await Task.sleep(for: .seconds(seconds))  // cancelled, it only ends sooner
-    }
-
-    /// A testing run's `testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
+    /// A testing run's `-testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
     /// other run.
     private func pauseInTurnForTesting() async {
-        guard Preferences.testingTurnDelay > 0 else { return }
+        guard Preferences.testingSeconds(.turn) > 0 else { return }
         let label = editor.textView.accessibilityLabel()
         editor.textView.setAccessibilityLabel("Encryption turn")  // testing runs only: never shown, not translated
-        await pauseForTesting(Preferences.testingTurnDelay)
+        await Preferences.testingPause(.turn)
         editor.textView.setAccessibilityLabel(label)
     }
 

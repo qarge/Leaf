@@ -33,8 +33,8 @@ public enum Importer {
 
     /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
     /// notes already there.
-    public static func newNotebook(named name: String, in notesFolder: URL) throws -> URL {
-        let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Imported")
+    static func newNotebook(named name: String, untitledPrefix: String, in notesFolder: URL) throws -> URL {
+        let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let stem = (base as NSString).deletingPathExtension
         var suffix = 1
         while true {
@@ -117,24 +117,14 @@ public enum Importer {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }
 
-    /// Copies the text files of `source` (or only `files` of them) into a new notebook named after it, with pictures
-    /// from anywhere in it (`importFiles`).
-    public static func importFolder(
-        _ source: URL, files: [URL]? = nil, into notesFolder: URL, untitledPrefix: String = "Untitled"
-    ) throws -> Report {
-        try importFiles(
-            (files ?? textFiles(in: source)).map { ($0, source) }, notebookName: source.lastPathComponent,
-            into: notesFolder, untitledPrefix: untitledPrefix)
-    }
-
     /// Copies text files into a new notebook, byte for byte but for links to local pictures, which are copied into
     /// `attachments` and linked there, each file's only from inside its `root`: the folder chosen, or the folder of a
     /// file chosen on its own. Each keeps its file dates.
     public static func importFiles(
-        _ files: [(file: URL, root: URL)], notebookName: String, into notesFolder: URL,
-        untitledPrefix: String = "Untitled"
+        _ files: [(file: URL, root: URL)], notebookName: String, into notesFolder: URL, untitledPrefix: String
     ) throws -> Report {
-        var report = Report(notebook: try newNotebook(named: notebookName, in: notesFolder))
+        var report = Report(
+            notebook: try newNotebook(named: notebookName, untitledPrefix: untitledPrefix, in: notesFolder))
         for (file, root) in files {
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
                 report.skipped.append(file)
@@ -142,7 +132,8 @@ public enum Importer {
             }
             let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let markdown = relinkPictures(
-                in: text, from: file.deletingLastPathComponent(), within: root, notesFolder: notesFolder)
+                in: text, from: file.deletingLastPathComponent(), within: root, notesFolder: notesFolder,
+                untitledPrefix: untitledPrefix)
             try write(
                 Incoming(markdown: markdown, created: dates?.creationDate, modified: dates?.contentModificationDate),
                 into: report.notebook, untitledPrefix: untitledPrefix)
@@ -153,9 +144,10 @@ public enum Importer {
 
     /// Writes notes from another app into a new notebook.
     public static func importNotes(
-        _ notes: [Incoming], notebookName: String, into notesFolder: URL, untitledPrefix: String = "Untitled"
+        _ notes: [Incoming], notebookName: String, into notesFolder: URL, untitledPrefix: String
     ) throws -> Report {
-        var report = Report(notebook: try newNotebook(named: notebookName, in: notesFolder))
+        var report = Report(
+            notebook: try newNotebook(named: notebookName, untitledPrefix: untitledPrefix, in: notesFolder))
         for note in notes {
             try write(note, into: report.notebook, untitledPrefix: untitledPrefix)
             report.imported += 1
@@ -163,11 +155,14 @@ public enum Importer {
         return report
     }
 
-    /// A picture for a note being imported, saved in `attachments`; the path to link.
-    public static func savePicture(_ data: Data, fileExtension: String, in notesFolder: URL) -> String? {
+    /// A picture for a note being imported, saved in `attachments` under `untitledPrefix` and the time, since the other
+    /// app gives it no name; the path to link.
+    public static func savePicture(
+        _ data: Data, untitledPrefix: String, fileExtension: String, in notesFolder: URL
+    ) -> String? {
         guard
             let reserved = try? Attachments.reserve(
-                preferredName: "Imported", fileExtension: fileExtension, in: notesFolder),
+                preferredName: "", untitledPrefix: untitledPrefix, fileExtension: fileExtension, in: notesFolder),
             (try? Attachments.write(data, to: reserved.url)) != nil
         else { return nil }
         return reserved.relativePath
@@ -203,7 +198,9 @@ public enum Importer {
     /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,
     /// copied into `attachments` and linked there, as Leaf links pasted pictures. Web addresses, missing files and
     /// files outside `root` stay as they were.
-    static func relinkPictures(in text: String, from folder: URL, within root: URL, notesFolder: URL) -> String {
+    static func relinkPictures(
+        in text: String, from folder: URL, within root: URL, notesFolder: URL, untitledPrefix: String
+    ) -> String {
         guard text.contains("![") else { return text }
         let pattern = /!\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"\n]*")?)\)/
         return text.replacing(pattern) { match in
@@ -218,7 +215,7 @@ public enum Importer {
             guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
                 file.isInside(root), let data = try? Data(contentsOf: file),
                 let reserved = try? Attachments.reserve(
-                    preferredName: file.deletingPathExtension().lastPathComponent,
+                    preferredName: file.deletingPathExtension().lastPathComponent, untitledPrefix: untitledPrefix,
                     fileExtension: file.pathExtension, in: notesFolder),
                 (try? Attachments.write(data, to: reserved.url)) != nil
             else { return original }

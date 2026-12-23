@@ -86,6 +86,7 @@ final class ImportModel {
     func importAppleNotes() {
         let notes = Preferences.notesFolder
         let untitled = String(localized: "Untitled")
+        let untitledPicture = String(localized: "Image")
         let notebook = String(
             localized: "notebook.apple-notes", defaultValue: "Apple Notes",
             comment: "The notebook the notes from Apple Notes come into; the report quotes its name (DS-4.9)")
@@ -96,7 +97,10 @@ final class ImportModel {
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
                 let chosen = ids.map { incoming[$0] }
-                return { try await Self.importNotes(chosen, into: notes, notebook: notebook, untitled: untitled) }
+                return {
+                    try await Self.importNotes(
+                        chosen, into: notes, notebook: notebook, untitled: untitled, untitledPicture: untitledPicture)
+                }
             }
         }
     }
@@ -178,12 +182,13 @@ final class ImportModel {
     }
 
     @concurrent nonisolated private static func importNotes(
-        _ incoming: [AppleNotes.Note], into notes: URL, notebook: String, untitled: String
+        _ incoming: [AppleNotes.Note], into notes: URL, notebook: String, untitled: String, untitledPicture: String
     ) async throws -> Importer.Report {
         let converted = incoming.map { note in
             Importer.Incoming(
                 markdown: HTMLToMarkdown.convert(note.body) { data, fileExtension in
-                    Importer.savePicture(data, fileExtension: fileExtension, in: notes)
+                    Importer.savePicture(
+                        data, untitledPrefix: untitledPicture, fileExtension: fileExtension, in: notes)
                 },
                 created: Date(timeIntervalSince1970: note.created / 1000),
                 modified: Date(timeIntervalSince1970: note.modified / 1000))

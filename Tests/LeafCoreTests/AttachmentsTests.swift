@@ -30,8 +30,10 @@ import Testing
             at: existing.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("someone else's".utf8).write(to: existing)
 
-        let first = try Attachments.reserve(preferredName: "Shot", fileExtension: "png", in: folder.notes)
-        let second = try Attachments.reserve(preferredName: "Shot", fileExtension: "png", in: folder.notes)
+        let first = try Attachments.reserve(
+            preferredName: "Shot", untitledPrefix: "Image", fileExtension: "png", in: folder.notes)
+        let second = try Attachments.reserve(
+            preferredName: "Shot", untitledPrefix: "Image", fileExtension: "png", in: folder.notes)
         #expect(first.relativePath == "attachments/Shot 2.png")
         #expect(second.relativePath == "attachments/Shot 3.png", "the first claim holds before anything is written")
         #expect(try Data(contentsOf: first.url).isEmpty)
@@ -72,10 +74,13 @@ import Testing
 
     @Test func namesAreSafeOnDisk() {
         let now = Date(timeIntervalSince1970: 1_758_000_000)
-        #expect(Attachments.name(from: "holiday/photo:1", now: now) == "holiday-photo-1")
-        #expect(Attachments.name(from: "  .hidden  ", now: now) == "hidden")
-        #expect(Attachments.name(from: "", now: now).hasPrefix("Image "), "an unnamed image is dated")
-        #expect(!Attachments.name(from: "", now: now).contains("/"))
-        #expect(Attachments.name(from: String(repeating: "x", count: 300), now: now).count == 80)
+        #expect(Attachments.name(from: "holiday/photo:1", untitledPrefix: "Image", now: now) == "holiday-photo-1")
+        #expect(Attachments.name(from: "  .hidden  ", untitledPrefix: "Image", now: now) == "hidden")
+        #expect(
+            Attachments.name(from: "", untitledPrefix: "Image", now: now).hasPrefix("Image "),
+            "an unnamed image is dated")
+        #expect(!Attachments.name(from: "", untitledPrefix: "Image", now: now).contains("/"))
+        #expect(
+            Attachments.name(from: String(repeating: "x", count: 300), untitledPrefix: "Image", now: now).count == 80)
     }
 }

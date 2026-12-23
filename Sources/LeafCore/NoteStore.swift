@@ -600,7 +600,9 @@ public actor NoteStore {
     public func restoreFromTrash(_ url: URL, intoNotebook: Bool = true, untitledPrefix: String) throws -> URL {
         let stack = url.deletingLastPathComponent()
         let stacked = isStack(stack)
-        let place = stacked && intoNotebook ? try createNotebook(named: stack.lastPathComponent) : folder
+        let place =
+            stacked && intoNotebook
+            ? try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix) : folder
         let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
         if stacked { _ = try? removeIfEmpty(stack) }
         return back
@@ -610,7 +612,7 @@ public actor NoteStore {
     /// - Returns: the notebook.
     public func restoreStack(_ stack: URL, untitledPrefix: String) throws -> URL {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
-        let notebook = try createNotebook(named: stack.lastPathComponent)
+        let notebook = try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix)
         for note in Self.noteFiles(in: stack) { _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix) }
         _ = try? removeIfEmpty(stack)
         return notebook
@@ -1273,8 +1275,8 @@ public actor NoteStore {
     }
 
     /// Makes a notebook, or answers the one of that name that is already there.
-    public func createNotebook(named name: String) throws -> URL {
-        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
+    public func createNotebook(named name: String, untitledPrefix: String) throws -> URL {
+        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let url = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
         guard url.lastPathComponent != Attachments.folderName, !url.isSameFile(as: archiveFolder) else {
             throw NoteStoreError.notANotebook(url)
@@ -1286,11 +1288,11 @@ public actor NoteStore {
     /// Gives a notebook a new name. Its notes move with it, so the notes open in Leaf and any journal entries
     /// follow them. A name another folder already has is refused; a new spelling of its own name ("Work" to
     /// "work") is a rename, also on a volume that ignores letter case.
-    public func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
+    public func renameNotebook(_ notebook: URL, to name: String, untitledPrefix: String) throws -> URL {
         guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
-        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
+        let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let target = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
         guard target.lastPathComponent != Attachments.folderName, !target.isSameFile(as: archiveFolder) else {
             throw NoteStoreError.notANotebook(target)

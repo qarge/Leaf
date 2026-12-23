@@ -107,7 +107,7 @@ extension SheetController {
     func createNotebook(named name: String, moving summary: NoteSummary?) async {
         guard let store else { return }
         do {
-            let notebook = try await store.createNotebook(named: name)
+            let notebook = try await store.createNotebook(named: name, untitledPrefix: String(localized: "Untitled"))
             // Another notes folder opened meanwhile: the note and the notebook belong to the old one.
             guard self.store === store else { return }
             // A move reads the list again once the note is in; one that stops leaves that to this.
@@ -140,7 +140,8 @@ extension SheetController {
     func renameNotebook(_ notebook: URL, to name: String) async {
         guard let store, await settleNotes(in: notebook) else { return }
         do {
-            let renamed = try await store.renameNotebook(notebook, to: name)
+            let renamed = try await store.renameNotebook(
+                notebook, to: name, untitledPrefix: String(localized: "Untitled"))
             if let icon = gallery.notebookIcons.removeValue(forKey: notebook.lastPathComponent) {
                 gallery.notebookIcons[renamed.lastPathComponent] = icon  // the icon goes with the name
             }

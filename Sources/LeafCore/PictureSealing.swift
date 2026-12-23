@@ -275,7 +275,9 @@ public enum PictureSealing {
                             reserved =
                                 ext.isEmpty
                                 ? nil
-                                : try Attachments.reserve(preferredName: base, fileExtension: ext, in: notesFolder)
+                                : try Attachments.reserve(
+                                    preferredName: base, untitledPrefix: url.deletingPathExtension().lastPathComponent,
+                                    fileExtension: ext, in: notesFolder)
                         } catch CocoaError.fileWriteInvalidFileName {
                             reserved = nil
                         }

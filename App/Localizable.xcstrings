@@ -6181,6 +6181,17 @@
           }
         }
       }
+    },
+    "Image": {
+      "comment": "Starts the file name of a pasted or imported picture that has none, then its date (Image 2026-12-24 01.10)",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинка"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

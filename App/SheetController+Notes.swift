@@ -562,15 +562,17 @@ extension SheetController {
     ) throws -> String? {
         guard let store else { return nil }
         let key = editor.holdsEncryptedNote ? SealedPicture.newKey() : nil
+        let untitled = String(localized: "Image")
         let reserved =
             try key == nil
-            ? Attachments.reserve(preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+            ? Attachments.reserve(
+                preferredName: preferredName, untitledPrefix: untitled, fileExtension: fileExtension, in: store.folder)
             : Attachments.reserveSealed(in: store.folder)
         let link = key.map { SealedPicture.link(to: reserved.relativePath, key: $0) } ?? reserved.relativePath
         Task { [weak self] in  // the picture is written whatever becomes of the controller: the write is static
             do {
                 try await Self.write(
-                    picture, to: reserved.url, sealedWith: key, preferredName: preferredName,
+                    picture, to: reserved.url, sealedWith: key, preferredName: preferredName, untitledPrefix: untitled,
                     fileExtension: fileExtension)
                 editor.pictureSaved(at: link)
             } catch {
@@ -583,11 +585,13 @@ extension SheetController {
 
     @concurrent nonisolated private static func write(
         _ picture: PastedPicture, to url: URL, sealedWith key: SymmetricKey?, preferredName: String,
-        fileExtension: String
+        untitledPrefix: String, fileExtension: String
     ) async throws {
         let bytes = try picture.data()
         guard let key else { return try Attachments.write(bytes, to: url) }
         try Attachments.writeSealed(
-            bytes, preferredName: preferredName, fileExtension: fileExtension, with: key, to: url)
+            bytes, preferredName: preferredName, untitledPrefix: untitledPrefix, fileExtension: fileExtension,
+            with: key,
+            to: url)
     }
 }

@@ -18,23 +18,12 @@ public enum Attachments {
         notesFolder.appending(path: folderName, directoryHint: .isDirectory)
     }
 
-    /// Writes `data` into the attachments folder under a free name and returns the path to write in the note,
-    /// relative to the notes folder, so moving the folder keeps the link working.
-    @discardableResult
-    public static func save(
-        _ data: Data, preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
-    ) throws -> (url: URL, relativePath: String) {
-        let reserved = try reserve(
-            preferredName: preferredName, fileExtension: fileExtension, in: notesFolder, now: now)
-        try write(data, to: reserved.url)
-        return reserved
-    }
-
     /// Picks a free name in the attachments folder and claims it with an empty file at once, so the note can link
     /// to it before the picture is written in the background (audit CP-10). The claim is atomic (`O_EXCL`): a second
-    /// paste, or another app, can never be handed the same name.
+    /// paste, or another app, can never be handed the same name. A picture without a name is named
+    /// `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is relative to the notes folder, so moving it keeps the link.
     public static func reserve(
-        preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
+        preferredName: String, untitledPrefix: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
     ) throws -> (url: URL, relativePath: String) {
         // The extension is part of the name and can come from outside (the type of an imported `data:` picture):
         // letters and digits only, or a separator or a dot could climb out of the folder.
@@ -43,7 +32,7 @@ public enum Attachments {
         }
         let folder = folder(in: notesFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let base = name(from: preferredName, now: now)
+        let base = name(from: preferredName, untitledPrefix: untitledPrefix, now: now)
         var suffix = 1
         while true {
             let name = suffix == 1 ? "\(base).\(fileExtension)" : "\(base) \(suffix).\(fileExtension)"
@@ -82,11 +71,11 @@ public enum Attachments {
     }
 
     /// A name safe on every disk: no separators, no leading dot, trimmed, and never empty.
-    static func name(from preferred: String, now: Date) -> String {
+    static func name(from preferred: String, untitledPrefix: String, now: Date) -> String {
         var name = preferred.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = "Image \(stamp(now))" }
+        if name.isEmpty { name = "\(untitledPrefix) \(stamp(now))" }
         // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
         return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
     }
@@ -362,17 +351,18 @@ extension Attachments {
     public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
         let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
         let name = String((0..<10).map { _ in letters.randomElement()! })
-        return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
+        return try reserve(
+            preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }
 
     /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
     /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
     /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
     public static func writeSealed(
-        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
-        now: Date = Date()
+        _ bytes: Data, preferredName: String, untitledPrefix: String, fileExtension: String, with key: SymmetricKey,
+        to reserved: URL, now: Date = Date()
     ) throws {
-        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
+        let name = "\(name(from: preferredName, untitledPrefix: untitledPrefix, now: now)).\(fileExtension)"
         try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
     }
 

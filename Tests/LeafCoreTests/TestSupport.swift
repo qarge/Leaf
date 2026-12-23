@@ -3,6 +3,8 @@
 
 import Foundation
 
+@testable import LeafCore
+
 /// A fresh temporary folder with `notes/` and `recovery/` subfolders, removed on deinit.
 final class TemporaryFolder {
     let url: URL
@@ -106,4 +108,39 @@ func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async 
 /// Gives already-woken tasks time to run, for checks that something did *not* happen.
 func settle() async {
     try? await Task.sleep(for: .milliseconds(50))
+}
+
+// The app's words for what has no name, passed in by it (CV-12.5); the tests write the English ones.
+
+extension NoteStore {
+    func createNotebook(named name: String) throws -> URL {
+        try createNotebook(named: name, untitledPrefix: "Untitled")
+    }
+
+    @discardableResult
+    func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
+        try renameNotebook(notebook, to: name, untitledPrefix: "Untitled")
+    }
+}
+
+extension Attachments {
+    /// A picture in the attachments folder, claimed and written as a paste does.
+    @discardableResult
+    static func save(
+        _ data: Data, preferredName: String, fileExtension: String, in notesFolder: URL
+    ) throws -> (url: URL, relativePath: String) {
+        let reserved = try reserve(
+            preferredName: preferredName, untitledPrefix: "Image", fileExtension: fileExtension, in: notesFolder)
+        try write(data, to: reserved.url)
+        return reserved
+    }
+}
+
+extension Importer {
+    /// Imports the text files of one chosen folder, or only `files` of them.
+    static func importFolder(_ source: URL, files: [URL]? = nil, into notesFolder: URL) throws -> Report {
+        try importFiles(
+            (files ?? textFiles(in: source)).map { ($0, source) }, notebookName: source.lastPathComponent,
+            into: notesFolder, untitledPrefix: "Untitled")
+    }
 }

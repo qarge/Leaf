@@ -181,7 +181,8 @@ struct ImporterTests {
         try Data("# Plan\n![c](../Downloads/beside.png)".utf8).write(to: plan)
 
         let report = try Importer.importFiles(
-            [(readme, downloads), (plan, documents)], notebookName: "Downloads", into: notes)
+            [(readme, downloads), (plan, documents)], notebookName: "Downloads", into: notes, untitledPrefix: "Untitled"
+        )
 
         #expect(report.notebook.lastPathComponent == "Downloads")
         #expect(report.imported == 2)
@@ -278,7 +279,7 @@ struct ImporterTests {
             [
                 .init(markdown: "Same", created: created), .init(markdown: "Same"),
                 .init(markdown: "Same\nother"),
-            ], notebookName: "Apple Notes", into: notes)
+            ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
         let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
         #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
         #expect(try String(contentsOf: report.notebook.appending(path: "Same 3.md"), encoding: .utf8) == "Same\nother")

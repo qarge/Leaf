@@ -88,7 +88,8 @@ import Testing
             let reserved = try Attachments.reserveSealed(in: folder.notes)
             let key = SealedPicture.newKey()
             try Attachments.writeSealed(
-                png, preferredName: preferred, fileExtension: "png", with: key, to: reserved.url)
+                png, preferredName: preferred, untitledPrefix: "Image", fileExtension: "png", with: key,
+                to: reserved.url)
             #expect(try Data(contentsOf: reserved.url).range(of: png.prefix(16)) == nil)
             body += "![](\(Attachments.linkPath(SealedPicture.link(to: reserved.relativePath, key: key))))\n"
         }

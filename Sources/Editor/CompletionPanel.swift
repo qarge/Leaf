@@ -79,7 +79,7 @@ final class CompletionPanel: NSPanel {
     private let stack = NSStackView()
 
     /// What VoiceOver calls the list; the app sets it in the user's language.
-    var listLabel = "Suggestions" {
+    var listLabel = "" {
         didSet { stack.setAccessibilityLabel(listLabel) }
     }
     private var rows: [Row] = []

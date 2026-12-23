@@ -513,4 +513,27 @@ struct SplitMix: RandomNumberGenerator {
         editor.textView.insertText("Short ", replacementRange: NSRange(location: place == "above" ? 0 : end, length: 0))
         #expect(drawnLabel() == editor.copyLabel)
     }
+
+    /// Two blocks copied one after the other: only the second says "Copied", at once.
+    @Test func copyingAnotherBlockTurnsTheFirstBackToCopy() throws {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        editor.pasteboard = NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
+        defer { editor.pasteboard.releaseGlobally() }
+        editor.load("Intro\n```\none\n```\nBetween\n```\ntwo\n```\nAfter")
+        let layout = try #require(editor.textView.textLayoutManager)
+        let content = try #require(editor.textView.textContentStorage)
+        func drawnLabel(_ line: Int) throws -> String? {
+            let fence = editor.document.line(at: line).range.location
+            let location = try #require(content.location(content.documentRange.location, offsetBy: fence))
+            layout.ensureLayout(for: layout.documentRange)
+            return (layout.textLayoutFragment(for: location) as? DecoratedLayoutFragment)?.decorations.copyLabel
+        }
+
+        editor.copyCodeBlock(openingFenceAt: 1)
+        #expect(try drawnLabel(1) == editor.copiedLabel)
+        editor.copyCodeBlock(openingFenceAt: 5)
+        #expect(try drawnLabel(5) == editor.copiedLabel)
+        #expect(try drawnLabel(1) == editor.copyLabel)
+    }
 }

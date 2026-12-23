@@ -42,6 +42,10 @@ nonisolated enum EditorLook {
     static let knobSide: CGFloat = 10
     /// The opacity of the fill behind a tag or a reminder, in its text's colour.
     static let pillOpacity: CGFloat = 0.12
+    /// The opacity of the marker behind `==highlighted==` text.
+    static let highlightOpacity: CGFloat = 0.35
+    /// The opacity of a callout's background, in its kind's colour.
+    static let calloutOpacity: CGFloat = 0.1
     /// The opacity of a find match's highlight.
     static let matchOpacity: CGFloat = 0.3
     /// The opacity of the highlight of the match in view.

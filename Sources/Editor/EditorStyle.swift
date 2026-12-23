@@ -10,7 +10,8 @@ public struct EditorStyle: Equatable {
     public var fontSize: CGFloat = 15
     /// Space between lines, as a share of the font size.
     public var lineSpacing: CGFloat = 0.25
-    /// Leaf's accent, picked in Settings: tags, ticked checkboxes and a picture's hover frame are drawn in it (DS-3.24).
+    /// Leaf's accent, picked in Settings (DS-3.24): tags, ticked checkboxes and a picture's hover frame are drawn in
+    /// it. The app hands it over; the system's accent stands in until then.
     public var accent = NSColor.controlAccentColor
     /// Indentation per block quote level while its `>` markers are hidden.
     var quoteIndent: CGFloat = 16
@@ -28,15 +29,15 @@ public struct EditorStyle: Equatable {
 
     /// The text face at a size. A family without a bold member keeps its regular one, so headings match the text;
     /// a missing family gives way to the system face. The lookup takes about 3 µs, so nothing is cached.
-    private func face(size: CGFloat, bold: Bool = false) -> NSFont {
+    func face(size: CGFloat, bold isBold: Bool = false) -> NSFont {
         if case .family(let name) = font {
             let fonts = NSFontManager.shared
             let face =
-                (bold ? fonts.font(withFamily: name, traits: .boldFontMask, weight: 9, size: size) : nil)
+                (isBold ? fonts.font(withFamily: name, traits: .boldFontMask, weight: 9, size: size) : nil)
                 ?? fonts.font(withFamily: name, traits: [], weight: 5, size: size)
             if let face { return face }
         }
-        return Self.font(font.design, size: size, weight: bold ? .bold : .regular)
+        return Self.font(font.design, size: size, weight: isBold ? .bold : .regular)
     }
 
     static func font(_ design: NSFontDescriptor.SystemDesign, size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont

@@ -13,6 +13,8 @@ struct ParagraphStyler {
     private var hidden: [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: Self.hiddenSize), .foregroundColor: NSColor.clear]
     }
+    /// A table's header row, the face its columns are measured with too.
+    private var headerFont: NSFont { style.face(size: style.fontSize, bold: true) }
 
     /// - Parameters:
     ///   - paragraph: the paragraph text including its separator, starting at the line start.
@@ -47,7 +49,7 @@ struct ParagraphStyler {
         case .code, .fence:
             add([.font: style.codeFont], whole)
         case .table(let table):
-            if table.row == .header { addTrait(.boldFontMask, range: whole, in: result) }
+            if table.row == .header { add([.font: headerFont], whole) }
             if !isRevealed, !tableColumns.isEmpty {
                 quoteIndent += layOutCells(
                     of: table, columns: tableColumns, spans: spans, lineLength: lineLength, in: result, add: add)
@@ -92,7 +94,7 @@ struct ParagraphStyler {
                         .foregroundColor: NSColor.secondaryLabelColor,
                     ], range)
             case .highlight:
-                add([.backgroundColor: NSColor.systemYellow.withAlphaComponent(0.35)], range)
+                add([.backgroundColor: NSColor.systemYellow.withAlphaComponent(EditorLook.highlightOpacity)], range)
             case .code:
                 replaceFonts(in: clamp(range), of: result) {
                     .monospacedSystemFont(ofSize: $0.pointSize * 0.92, weight: .regular)
@@ -181,7 +183,7 @@ struct ParagraphStyler {
             }
             if let callout = info.callout {
                 let color = EditorStyle.calloutColor(callout)
-                decorations.background = color.withAlphaComponent(0.1).cgColor
+                decorations.background = color.withAlphaComponent(EditorLook.calloutOpacity).cgColor
                 decorations.barColor = color.cgColor
                 decorations.quoteBars = isRevealed ? 0 : 1
             } else if info.quoteDepth > 0, !isRevealed {
@@ -209,15 +211,15 @@ struct ParagraphStyler {
     ) -> Decorations.TableGrid {
         var edges: [CGFloat] = [0]
         for width in columns { edges.append(edges[edges.count - 1] + width) }
-        var grid = Decorations.TableGrid(
-            edges: edges, isHeader: isHeader, isLast: isLast, closesBottom: closesBottom,
-            padding: style.tableCellPadding, lineColor: CGColor(gray: 0.5, alpha: 0.5),
-            headerFill: CGColor(gray: 0.5, alpha: 0.1))
+        var lineColor = CGColor.clear
+        var headerFill = CGColor.clear
         appearance.performAsCurrentDrawingAppearance {
-            grid.lineColor = NSColor.tertiaryLabelColor.cgColor
-            grid.headerFill = NSColor.quaternarySystemFill.cgColor
+            lineColor = NSColor.tertiaryLabelColor.cgColor
+            headerFill = NSColor.quaternarySystemFill.cgColor
         }
-        return grid
+        return Decorations.TableGrid(
+            edges: edges, isHeader: isHeader, isLast: isLast, closesBottom: closesBottom,
+            padding: style.tableCellPadding, lineColor: lineColor, headerFill: headerFill)
     }
 
     /// The text of a cell as it shows: without the markup that is hidden off the caret line (`**`, backticks),
@@ -243,9 +245,7 @@ struct ParagraphStyler {
         add: ([NSAttributedString.Key: Any], NSRange) -> Void
     ) -> CGFloat {
         guard table.row != .delimiter else { return 0 }
-        let font =
-            table.row == .header
-            ? NSFontManager.shared.convert(style.baseFont, toHaveTrait: .boldFontMask) : style.baseFont
+        let font = table.row == .header ? headerFont : style.baseFont
         var firstIndent: CGFloat = 0
         var pending: CGFloat = 0  // space owed after the previous cell
         var gapStart = 0

@@ -209,7 +209,7 @@ public final class MarkdownTextView: NSTextView {
             }
             return table.available.contains(action)
         case #selector(performReminder(_:)):
-            guard isEditable, let menuItem = item as? NSMenuItem, let has = editor?.reminderAtCaret else {
+            guard isEditable, let menuItem = item as? NSMenuItem, let has = editor?.hasReminderAtCaret else {
                 return false
             }
             guard menuItem.tag >= 0 else { return has }
@@ -257,7 +257,7 @@ public final class MarkdownTextView: NSTextView {
         guard isEditable else { return menu }
         var top: [NSMenuItem] = []
         if let tableMenu, editor?.tableAtCaret != nil, let item = tableMenu.copy() as? NSMenuItem { top.append(item) }
-        if let reminderMenu, editor?.reminderAtCaret != nil, let item = reminderMenu.copy() as? NSMenuItem {
+        if let reminderMenu, editor?.hasReminderAtCaret != nil, let item = reminderMenu.copy() as? NSMenuItem {
             top.append(item)
         }
         if let item = Self.formatMenu?.copy() as? NSMenuItem { top.append(item) }

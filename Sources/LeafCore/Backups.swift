@@ -33,8 +33,8 @@ public enum Backups {
 
     /// How many backups are kept; the oldest go first.
     public static let kept = 30
-    /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it takes
-    /// what it has, and a note gone at its turn fails it.
+    /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it
+    /// takes what it has, and a note gone at its turn fails it.
     private static let mostReadings = 5
     static let namePrefix = "Leaf Backup "
     static let manifestName = "Backup.json"
@@ -50,9 +50,9 @@ public enum Backups {
 
     // MARK: Making backups
 
-    /// Copies the notes and the archive into a new backup in `backups`, then keeps only the newest `kept` ones.
-    /// Every file is read under file coordination; one that cannot be read fails the whole backup. The backup made before
-    /// a restore spares the one about to be restored (`restored`): it may be the oldest, the next to go.
+    /// Copies the notes and the archive into a new backup in `backups`, then keeps only the newest `kept` ones. Every
+    /// file is read under file coordination; one that cannot be read fails the whole backup. The backup made before a
+    /// restore spares the one about to be restored (`restored`): it may be the oldest, the next to go.
     @discardableResult
     @concurrent
     public static func make(
@@ -74,6 +74,9 @@ public enum Backups {
             // A note can move while the backup runs (Unarchive, a notebook), out of a folder not read yet into one
             // already read, or be gone when its turn comes. So the folders are read again until nothing changed.
             var copies = Copies()
+            // Asked once: when the disk an `Archive` link points to goes away, the link itself seems to be a folder
+            // there.
+            let isArchiveApart = !archiveFolder.isInside(notesFolder)
             var hasArchive = false
             for pass in 1...mostReadings {
                 copies.hasChanged = false
@@ -81,7 +84,7 @@ public enum Backups {
                 try copyTree(notesFolder, to: partial.appending(path: notesName), into: &copies)
                 // One seen before and gone now (a disk taken out) fails the backup: its notes are missing, not deleted.
                 hasArchive = hasArchive || fileManager.fileExists(atPath: archiveFolder.path)
-                if hasArchive, !archiveFolder.isInside(notesFolder) {
+                if hasArchive, isArchiveApart {
                     try copyTree(archiveFolder, to: partial.appending(path: archiveName), into: &copies)
                 }
                 if !copies.hasChanged { break }
@@ -105,7 +108,7 @@ public enum Backups {
                 in: backups, keeping: kept, sparing: [notesFolder, archiveFolder] + (restored.map { [$0.url] } ?? []))
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
         } catch {
-            try? fileManager.removeItem(at: partial)  // Leaf's own unfinished copy
+            remove(partial)
             throw error
         }
     }
@@ -132,8 +135,8 @@ public enum Backups {
     }
 
     /// Moves Leaf's backups from `old` into `new`, made if needed, and removes `old` once nothing but Finder's
-    /// `.DS_Store` is left in it. Only a rename on one volume, outside iCloud: a backup on another disk was put there to
-    /// be safe from this one, and moving out of iCloud would have to download it first. A backup whose name is taken
+    /// `.DS_Store` is left in it. Only a rename on one volume, outside iCloud: a backup on another disk was put there
+    /// to be safe from this one, and moving out of iCloud would have to download it first. A backup whose name is taken
     /// in `new` stays where it is.
     /// - Returns: whether the backups moved (false: they stay, and `old` should stay the folder in use).
     @discardableResult
@@ -163,7 +166,7 @@ public enum Backups {
     /// would the backup a restore is about to read.
     static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
         for backup in list(in: backups).dropFirst(count) where !live.contains(where: { $0.isInside(backup.url) }) {
-            try? FileManager.default.removeItem(at: backup.url)
+            remove(backup.url)
         }
     }
 
@@ -178,7 +181,7 @@ public enum Backups {
             let values = try? item.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let created = values?.creationDate ?? values?.contentModificationDate ?? .distantPast
             guard Date().timeIntervalSince(created) > TimeInterval.day else { continue }
-            try? FileManager.default.removeItem(at: item)
+            remove(item)
         }
     }
 
@@ -235,24 +238,41 @@ public enum Backups {
                 try fileManager.removeItem(at: earlier.copy)  // Leaf's own, in the unfinished backup
             } else if let earlier {
                 // No reading follows to find the replaced note where it went: both stay.
-                let name = "\(earlier.copy.deletingPathExtension().lastPathComponent) \(UUID().uuidString)"
-                let kept = earlier.copy.deletingLastPathComponent().appending(path: name)
-                try fileManager.moveItem(
-                    at: earlier.copy, to: kept.appendingPathExtension(earlier.copy.pathExtension))
+                try fileManager.moveItem(at: earlier.copy, to: spareURL(for: earlier.copy))
             }
-            try fileManager.moveItem(at: fresh, to: target)
-            copies.files[place] = (target, number)
+            // Names that differ only in case on a disk that tells it apart are one name in backups on one that does
+            // not.
+            let copy = fileManager.fileExists(atPath: target.path) ? spareURL(for: target) : target
+            try fileManager.moveItem(at: fresh, to: copy)
+            copies.files[place] = (copy, number)
             if earlier == nil || !copies.allowsMoves, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
         }
     }
 
-    /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's Locked
-    /// and an access list. Where that fails, the rename after it does too, and says so.
-    /// A link that took the file's place is copied as a link and never followed: what it points at is not Leaf's.
+    /// A place beside `url` that no other file has, for a copy whose own name is taken.
+    private static func spareURL(for url: URL) -> URL {
+        let suffix = " \(UUID().uuidString)"
+        let base = NoteNaming.truncated(
+            url.deletingPathExtension().lastPathComponent, toBytes: NoteNaming.maxBaseNameBytes - suffix.utf8.count)
+        return url.deletingLastPathComponent().appending(path: base + suffix).appendingPathExtension(url.pathExtension)
+    }
+
+    /// Deletes a backup, or what is left of one. One made by an earlier Leaf can hold locked copies, which would stop
+    /// the deletion halfway and leave a folder no list shows.
+    private static func remove(_ folder: URL) {
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
+        makeOrdinary(folder)
+        while let file = files?.nextObject() as? URL { makeOrdinary(file) }
+        try? FileManager.default.removeItem(at: folder)  // what stays is tried again at the next backup
+    }
+
+    /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's
+    /// Locked, the append-only flag and an access list. Where that fails, the rename after it does too, and says so. A
+    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's.
     private static func makeOrdinary(_ copy: URL) {
         var status = stat()
-        if lstat(copy.path, &status) == 0, status.st_flags & UInt32(UF_IMMUTABLE) != 0 {
-            lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE))
+        if lstat(copy.path, &status) == 0, status.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 {
+            lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND))
         }
         guard let none = acl_init(0) else { return }
         acl_set_link_np(copy.path, ACL_TYPE_EXTENDED, none)

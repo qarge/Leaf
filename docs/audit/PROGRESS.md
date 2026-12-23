@@ -505,6 +505,26 @@
     7aa53cc (KeyboardShortcuts pinned by its commit). Reviewed in a fresh subagent
     (`/code-review high` on pull request #4, 2026-12-14): no findings.
 
+- Phase 6, session of 2026-12-24, on `cleanup/2026-12-24` (not pushed, not merged). Stopped by the usage limit inside
+  section 5.3.
+  - Done: sections 3.5, 3.6, 3.7, 4, 5.1 and 5.2 of the backlog. Of 5.3: `Sendable` error enums, `ExternalProgram`,
+    `FolderWatcher` and `TextMerge` (c11da40), and a bug found on the way (76442ed: on a Mac set to another calendar
+    a reminder never showed, and a self-deleting note from another Mac went to the trash at once; tests failed first).
+  - **Waiting for a review** in a fresh subagent (both were stopped by the limit before they answered): 60cfab2, d9626ac,
+    d7b3c35, c3fcc19, 8628f0e, 69199cc, f089f58 (5.2); 95d92be, a2806c4 (5.1), 6437794 and the merge 537f058 (backups);
+    c11da40, 76442ed (5.3).
+  - Waiting for the owner: `fix/backups-2026-12-24` (82b0c2a to 6437794, worktree `../Leaf-fix-backups`), whose merge
+    into `main` needs the owner's word. It is merged into the cleanup branch.
+  - Checks: `swift test` 88/397/166 at 76442ed. The last app build with its tests was before f089f58's final amend. Not
+    run: the UI tests of this session's changes, and the visual pass over the `[look]` items (3.7, 4, the lock view's
+    spacing, the bolder table header in Serif, Rounded and Monospaced).
+  - Next: those reviews; then the rest of 5.3, from one `DateStamp` (CV-14.4) and `NoteNaming.availableURL` for every
+    free name (CV-14.3; `Attachments.stamp` still follows the Mac's calendar) to the shared coordination and listing
+    helpers, NoteStore's file splits and its `try?` comments; then 5.4 to 5.7 and the end of phase 6.
+  - CHANGELOG and HISTORY do not name this session yet: the CRLF emptied-row fix, ⌘⌫, the stale "Copied" label, Replace
+    with lookaround, the fonts folder's errors, a font that could not be removed stays chosen, the table header, and the
+    two Russian words of 4dbaf66 (Quit «Завершить», Copy Code Block «Скопировать»).
+
 ## Audit of 2026-10-01
 
 - Branch `audit/2026-10-01`, baseline tag `pre-audit-2026-10-01` (4968cc4). Findings and statuses: `AUDIT-2026-10-01.md`.

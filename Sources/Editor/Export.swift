@@ -6,33 +6,6 @@ import LeafCore
 import MarkdownEngine
 import UniformTypeIdentifiers
 
-/// What a note can be exported as.
-public enum ExportFormat: String, CaseIterable, Sendable {
-    case markdown
-    case html
-    case pdf
-    case richText
-
-    public var fileExtension: String {
-        switch self {
-        case .markdown: "md"
-        case .html: "html"
-        case .pdf: "pdf"
-        case .richText: "rtf"
-        }
-    }
-
-    /// Rich text with pictures is an RTFD package: RTF cannot carry them.
-    public func fileExtension(withPictures pictures: Bool) -> String {
-        self == .richText && pictures ? "rtfd" : fileExtension
-    }
-}
-
-public enum ExportError: Error {
-    /// No PDF could be made in memory for the note.
-    case couldNotRender
-}
-
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {

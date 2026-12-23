@@ -5,14 +5,6 @@ import AppKit
 import CoreText
 import os
 
-/// Why a font could not be added or downloaded. The app words the message.
-public enum FontLibraryError: Error, Equatable {
-    /// CoreText finds no font in the file.
-    case notAFont(URL)
-    /// Neither this Mac nor Apple's catalogue has the family.
-    case notAvailable(String)
-}
-
 /// Fonts beyond the four system designs (ADR-0012): every family on this Mac, the families Apple offers to download,
 /// and font files the user adds. Leaf keeps added files in a folder of its own and registers them for its own
 /// process only, so they never change what other apps see.

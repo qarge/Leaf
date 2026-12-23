@@ -3,12 +3,6 @@
 
 import AppKit
 
-/// One suggestion: the row the list shows and the text it types.
-struct Suggestion: Equatable, Sendable {
-    let label: String
-    let insert: String
-}
-
 /// The list of suggestions shown under a partial `:shortcode`, `[[note name` or `#tag`. It never becomes key: the
 /// text view keeps the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
 final class CompletionPanel: NSPanel {

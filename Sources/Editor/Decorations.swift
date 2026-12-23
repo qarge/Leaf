@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 qarge
+
+import CoreGraphics
+
+/// What a layout fragment draws around its text. Colors are resolved for the view's appearance when the
+/// fragment is created, because TextKit 2 may draw fragments off the main thread.
+struct Decorations: Sendable, Equatable {
+    var background: CGColor?
+    var quoteBars = 0
+    var barColor: CGColor?
+    var bulletOffset: Int?
+    var checkbox: Checkbox?
+    var horizontalRule: CGColor?
+    /// Colors for bullets, unchecked boxes and ticked boxes.
+    var markerColor: CGColor?
+    var accentColor: CGColor?
+    /// "Copy" / "Copied", drawn at the right of an opening code fence.
+    var copyLabel: String?
+    /// A picture drawn under the line of an `![alt](file)` that stands on its own.
+    var image: Image?
+    /// Focus mode: the line is not the one being written, so what is drawn around it fades like its text.
+    var dimmed = false
+    /// A table row drawn in a grid of cells, off the caret line.
+    var table: TableGrid?
+    /// A table or a picture wider than the text, scrolled sideways.
+    var sideways: Sideways?
+    /// The picture is under the pointer: its outline and the corner that resizes it show.
+    var imageHovered = false
+
+    /// A row of a table drawn in its grid. Each row draws the line above it; the header closes the grid at the top
+    /// with round corners, the last row at the bottom.
+    struct TableGrid: Sendable, Equatable {
+        /// Where the columns start and end, from the start of the text: the table's left edge first, its right last.
+        var edges: [CGFloat]
+        var isHeader: Bool
+        var isLast: Bool
+        /// The row below shows its Markdown, so this one draws the line under it too.
+        var closesBottom: Bool
+        /// Room above and below the text, inside the cell.
+        var padding: CGFloat
+        var lineColor: CGColor
+        var headerFill: CGColor
+    }
+
+    /// A table or a picture wider than the text, moved left by `offset`, with a bar under it saying where it is.
+    struct Sideways: Sendable, Equatable {
+        var offset: CGFloat
+        var contentWidth: CGFloat
+        /// The width of the text, where the block shows.
+        var viewport: CGFloat
+        /// Under the last row of a table and under a picture.
+        var showsBar: Bool
+    }
+
+    /// `CGImage` is immutable, so it is safe to hand to the layout fragment on another thread.
+    struct Image: @unchecked Sendable, Equatable {
+        let image: CGImage
+        /// How large it is drawn, in points.
+        let size: CGSize
+
+        static func == (a: Self, b: Self) -> Bool { a.image === b.image && a.size == b.size }
+    }
+
+    struct Checkbox: Sendable, Equatable {
+        var offset: Int
+        var checked: Bool
+    }
+
+    var isEmpty: Bool {
+        background == nil && quoteBars == 0 && bulletOffset == nil && checkbox == nil && horizontalRule == nil
+            && copyLabel == nil && image == nil && table == nil
+    }
+}

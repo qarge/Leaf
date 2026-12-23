@@ -4,31 +4,6 @@
 import Foundation
 import MarkdownEngine
 
-/// One replacement in the text and the selection to set after it. Applied as a single undoable edit.
-struct TextEdit: Equatable {
-    var range: NSRange
-    var replacement: String
-    var selection: NSRange
-}
-
-/// What the table menu does to the table the caret is in.
-public enum TableAction: Hashable, Sendable {
-    case rowAbove
-    case rowBelow
-    case columnBefore
-    case columnAfter
-    case align(TableAlignment)
-    case deleteRow
-    case deleteColumn
-    case deleteTable
-
-    /// Every action, in the order of the menus; a menu item's tag is its place here.
-    public static let all: [TableAction] = [
-        .rowAbove, .rowBelow, .columnBefore, .columnAfter, .align(.none), .align(.center), .align(.right),
-        .deleteRow, .deleteColumn, .deleteTable,
-    ]
-}
-
 /// Markdown-aware editing commands, as pure functions of the text, its parse and the selection.
 /// A `nil` result means "not applicable here": the text view does its default thing.
 enum EditCommands {

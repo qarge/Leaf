@@ -37,8 +37,8 @@ import Testing
     }
 
     static let newline: Command = { EditCommands.newline(text: $0, document: $1, selection: $2) }
-    static let indent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdent: false) }
-    static let outdent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdent: true) }
+    static let indent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: false) }
+    static let outdent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: true) }
     static func wrap(_ marker: String) -> Command {
         { text, _, selection in EditCommands.toggleWrap(marker, text: text, selection: selection) }
     }
@@ -149,7 +149,7 @@ import Testing
 
     @Test func aPictureGetsItsWidthWritten() {
         let width: (Int) -> Command = { width in
-            { EditCommands.imageWidth(width, inLineAt: 0, text: $0, document: $1, selection: $2) }
+            { EditCommands.pictureWidth(width, inLineAt: 0, text: $0, document: $1, selection: $2) }
         }
         #expect(Self.run("![cat](cat.png)‸", width(300)) == "![cat|300](cat.png)‸")
         #expect(Self.run("![cat|300](c‸at.png)", width(48)) == "![cat|48](c‸at.png)", "in place of the old width")
@@ -157,7 +157,88 @@ import Testing
         #expect(Self.run("no picture‸", width(10)) == nil)
     }
 
-    // MARK: Reminders
+    @Test func aPastedPictureIsWrittenInPlaceOfTheSelection() {
+        let picture: (String) -> Command = { name in
+            { EditCommands.insertPicture(named: name, at: "attachments/a%20b.png", selection: $2) }
+        }
+        #expect(Self.run("see «this»", picture("cat")) == "see ![cat](attachments/a%20b.png)‸")
+        #expect(Self.run("‸", picture("")) == "![](attachments/a%20b.png)‸")
+        #expect(
+            Self.run("‸", picture("a[1]\\")) == "![a\\[1\\]\\\\](attachments/a%20b.png)‸",
+            "brackets do not end the markup (audit ED-14)")
+    }
+
+    // MARK: ⌘⌫
+
+    @Test(
+        arguments: [
+            ("one\n‸", "one‸"),
+            ("one\n‸two", "one‸two"),
+            ("one\r\n‸two", "one‸two"),
+            ("one\u{2029}‸two", "one‸two"),
+            ("one\nt‸wo", nil),
+            ("‸one", nil),
+            ("one\n«two»", nil),
+        ] as [(String, String?)])
+    func commandDeleteAtTheLineStartTakesTheLineBreak(before: String, after: String?) {
+        #expect(Self.run(before) { EditCommands.deleteToLineStart(document: $1, selection: $2) } == after)
+    }
+
+    // MARK: Emptied table rows
+
+    /// Deletes the selection as the text view would, then takes out the row that leaves blank.
+    private static let emptyRow: Command = { text, document, selection in
+        guard
+            let start = EditCommands.tableRowEmptied(
+                byReplacing: selection, with: "", text: text, document: document)
+        else { return nil }
+        let left = text.replacingCharacters(in: selection, with: "")
+        guard
+            let edit = EditCommands.removeEmptiedTableRow(
+                at: start, text: left as NSString, document: MarkdownDocument(left))
+        else { return nil }
+        // Both edits as one, for the text before them.
+        let range = NSRange(location: edit.range.location, length: edit.range.length + selection.length)
+        return TextEdit(range: range, replacement: "", selection: edit.selection)
+    }
+
+    @Test(
+        arguments: [
+            ("| a |\n|---|\n| 1 |\n«| 2 |»\n| 3 |", "| a |\n|---|\n| 1 |‸\n| 3 |"),
+            ("| a |\r\n|---|\r\n| 1 |\r\n«| 2 |»\r\n| 3 |", "| a |\r\n|---|\r\n| 1 |‸\r\n| 3 |"),
+            ("| a |\n|---|\n«| 1 |» \n| 2 |", "| a |\n|---|‸\n| 2 |"),
+            ("| a |\n|---|\n| 1 |\n«| 2 |»", nil),
+            ("| a |\n|---|\n| «1» |\n| 2 |", nil),
+            ("«| a |»\n|---|\n| 1 |", nil),
+            ("«one»\ntwo", nil),
+        ] as [(String, String?)])
+    func aRowLeftBlankInsideATableGoes(before: String, after: String?) {
+        #expect(Self.run(before, Self.emptyRow) == after)
+    }
+
+    // MARK: Replacing matches
+
+    @Test func replacingAMatch() {
+        let digits = FindMatches.Pattern("(\\d)-(\\d)", isRegularExpression: true)
+        #expect(
+            Self.run("a «1-2» b") { EditCommands.replace($2, with: "$2$1", pattern: digits, text: $0) } == "a 21‸ b")
+        let all: Command = { text, _, _ in EditCommands.replaceAll(with: "$2$1", pattern: digits, text: text) }
+        #expect(Self.run("1-2, 3-4‸", all) == "‸21, 43")
+        #expect(Self.run("nothing‸", all) == nil)
+    }
+
+    // MARK: Tasks and reminders
+
+    @Test(
+        arguments: [
+            ("- [ ] task‸", "- [x] task‸"),
+            ("- [X] t«as»k", "- [ ] t«as»k"),
+            ("> 1. [x] quoted‸", "> 1. [ ] quoted‸"),
+            ("- item‸", nil),
+        ] as [(String, String?)])
+    func aTaskIsTickedAndUnticked(before: String, after: String?) {
+        #expect(Self.run(before) { EditCommands.toggleTask(inLineAt: 0, document: $1, selection: $2) } == after)
+    }
 
     static func remind(_ time: ReminderTime?) -> Command {
         { EditCommands.remind(time, text: $0, document: $1, selection: $2) }

@@ -198,7 +198,7 @@ import Testing
     }
 
     /// A drag on a picture's lower right corner resizes it along its diagonal only, so it keeps its proportions,
-    /// and writes the width into the note as one undoable edit (the owner's request of 2026-10-06).
+    /// and writes the width into the note as one undoable edit (the owner's request, 2026-10-06).
     @Test func aPictureIsResizedByItsCornerInItsOwnProportions() async throws {
         let folder = try Self.pngFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -417,7 +417,7 @@ import Testing
     }
 
     /// Return at the end of a picture's markup: the new line, and the caret on it, come under the picture, not over
-    /// it (the owner's report of 2026-10-06: TextKit put the empty last line straight under the hidden markup).
+    /// it (the owner's report, 2026-10-06: TextKit put the empty last line straight under the hidden markup).
     @Test func returnAfterAPictureLeavesTheCaretUnderIt() async throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

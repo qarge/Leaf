@@ -34,21 +34,18 @@ enum EmojiShortcodes {
 
     /// Suggestions for a partial shortcode: shortcodes starting with it (shortest first), then shortcodes and
     /// tags containing it. One entry per emoji.
-    static func suggestions(for query: String, limit: Int = 8) -> [Entry] {
+    static func suggestions(for query: String) -> [Entry] {
         let query = query.lowercased()
         guard !query.isEmpty else { return [] }
-        var prefix: [Entry] = []
-        var other: [Entry] = []
-        for record in records {
+        let found = records.compactMap { record -> (entry: Entry, fit: Suggestion.Fit)? in
             if let shortcode = record.shortcodes.filter({ $0.hasPrefix(query) }).min(by: { $0.count < $1.count }) {
-                prefix.append(Entry(emoji: record.emoji, shortcode: shortcode))
-            } else if let shortcode = record.shortcodes.first(where: { $0.contains(query) })
-                ?? (record.tags.contains { $0.hasPrefix(query) } ? record.shortcodes.first : nil)
-            {
-                other.append(Entry(emoji: record.emoji, shortcode: shortcode))
+                return (Entry(emoji: record.emoji, shortcode: shortcode), .starts)
             }
+            let other =
+                record.shortcodes.first { $0.contains(query) }
+                ?? (record.tags.contains { $0.hasPrefix(query) } ? record.shortcodes.first : nil)
+            return other.map { (Entry(emoji: record.emoji, shortcode: $0), .contains) }
         }
-        prefix.sort { ($0.shortcode.count, $0.shortcode) < ($1.shortcode.count, $1.shortcode) }
-        return Array((prefix + other).prefix(limit))
+        return Suggestion.ranked(found) { ($0.shortcode.count, $0.shortcode) < ($1.shortcode.count, $1.shortcode) }
     }
 }

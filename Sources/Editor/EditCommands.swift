@@ -15,7 +15,7 @@ enum EditCommands {
     /// Continues lists, tasks and quotes; an empty item or quote line ends them (a nested empty item is outdented).
     /// Inside fenced code the new line keeps the current line's indentation.
     static func newline(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
-        let line = document.line(at: document.lineIndex(containing: selection.location))
+        let line = document.line(containing: selection.location)
         guard NSMaxRange(selection) <= NSMaxRange(line.range) else { return nil }  // a selection across lines
         let caret = selection.location - line.range.location
         let lineText = text.substring(with: line.range) as NSString
@@ -34,13 +34,13 @@ enum EditCommands {
         }
 
         if let item = line.info.listItem,
-            let marker = spans.first(where: { if case .listMarker = $0.kind { true } else { false } })
+            let marker = spans.first(where: \.kind.isListMarker)
         {
             guard caret >= item.contentStart else { return nil }
             let content = lineText.substring(from: item.contentStart)
             if content.allSatisfy(\.isWhitespace), selection.length == 0 {
                 if item.indent > 0 {
-                    return indent(text: text, document: document, selection: selection, outdent: true)
+                    return indent(text: text, document: document, selection: selection, outdents: true)
                 }
                 let prefix = NSRange(location: line.range.location + quoteEnd, length: line.range.length - quoteEnd)
                 return TextEdit(
@@ -69,7 +69,7 @@ enum EditCommands {
 
     /// Indents or outdents every list item touched by the selection by one level. Returns `nil` when no list item
     /// is touched (so Tab inserts a tab); returns an edit that changes nothing when an item cannot be outdented.
-    static func indent(text: NSString, document: MarkdownDocument, selection: NSRange, outdent: Bool) -> TextEdit? {
+    static func indent(text: NSString, document: MarkdownDocument, selection: NSRange, outdents: Bool) -> TextEdit? {
         let first = document.lineIndex(containing: selection.location)
         var last = document.lineIndex(containing: NSMaxRange(selection))
         if last > first, document.line(at: last).range.location == NSMaxRange(selection) { last -= 1 }
@@ -84,8 +84,7 @@ enum EditCommands {
         var cursor = blockStart
         for line in lines {
             let lineStart = line.range.location
-            let lineEnd = NSMaxRange(line.range) + line.separatorLength
-            let end = min(lineEnd, blockEnd)
+            let end = min(NSMaxRange(line.rangeWithBreak), blockEnd)
             guard line.info.listItem != nil else {
                 result += text.substring(with: NSRange(location: cursor, length: end - cursor))
                 cursor = end
@@ -96,7 +95,7 @@ enum EditCommands {
                 .max() ?? 0
             let at = lineStart + quoteEnd
             result += text.substring(with: NSRange(location: cursor, length: at - cursor))
-            if outdent {
+            if outdents {
                 let removed = removableIndentation(text, at: at, lineEnd: NSMaxRange(line.range))
                 changes.append((at, removed, 0))
                 cursor = at + removed
@@ -120,6 +119,19 @@ enum EditCommands {
         return TextEdit(
             range: NSRange(location: blockStart, length: blockEnd - blockStart), replacement: result,
             selection: NSRange(location: start, length: moved(NSMaxRange(selection)) - start))
+    }
+
+    // MARK: ⌘⌫
+
+    /// ⌘⌫ with nothing before the caret on its line: the line break before it goes, so holding the shortcut keeps
+    /// deleting upwards. Nil elsewhere, where the text view clears the line up to the caret.
+    static func deleteToLineStart(document: MarkdownDocument, selection: NSRange) -> TextEdit? {
+        let line = document.line(containing: selection.location)
+        guard selection.length == 0, selection.location == line.range.location, line.index > 0 else { return nil }
+        let above = NSMaxRange(document.line(at: line.index - 1).range)
+        return TextEdit(
+            range: NSRange(location: above, length: selection.location - above), replacement: "",
+            selection: NSRange(location: above, length: 0))
     }
 
     // MARK: Inline formatting
@@ -188,18 +200,19 @@ enum EditCommands {
             let emoji = EmojiShortcodes.emoji(
                 for: text.substring(with: NSRange(location: start + 1, length: caret - start - 2)))
         else { return nil }
-        return replacing(NSRange(location: start, length: caret - start), with: emoji)
+        return completing(NSRange(location: start, length: caret - start), with: emoji)
     }
 
-    static func replacing(_ range: NSRange, with emoji: String) -> TextEdit {
+    /// Puts `text` in place of what is typed so far (a shortcode, a note's name, a tag), the caret after it.
+    static func completing(_ range: NSRange, with text: String) -> TextEdit {
         TextEdit(
-            range: range, replacement: emoji,
-            selection: NSRange(location: range.location + (emoji as NSString).length, length: 0))
+            range: range, replacement: text,
+            selection: NSRange(location: range.location + (text as NSString).length, length: 0))
     }
 
     /// The colon starting a shortcode that runs up to `end`, if the characters between are shortcode characters.
     private static func shortcodeStart(text: NSString, document: MarkdownDocument, end: Int) -> Int? {
-        let line = document.line(at: document.lineIndex(containing: end))
+        let line = document.line(containing: end)
         var index = end
         while index > line.range.location {
             let unit = text.character(at: index - 1)
@@ -214,14 +227,7 @@ enum EditCommands {
             let colon = index - 1
             guard colon == line.range.location || [0x20, 0x09, 0x28, 0x3E].contains(text.character(at: colon - 1))
             else { return nil }
-            let offset = colon - line.range.location
-            let inCode = document.spans(inLineAt: line.index).contains { span in
-                switch span.kind {
-                case .code, .codeBlock, .fence: NSLocationInRange(offset, span.range)
-                default: false
-                }
-            }
-            return inCode ? nil : colon
+            return isInCode(document: document, line: line, offset: colon - line.range.location) ? nil : colon
         }
         return nil
     }
@@ -244,34 +250,36 @@ enum EditCommands {
 
     /// Tab and ⇧Tab inside a table: to the next or the previous cell, and past the last one a new row.
     /// The delimiter row is markup, not a row to type in, so it is stepped over.
-    static func tableTab(text: NSString, document: MarkdownDocument, selection: NSRange, outdent: Bool) -> TextEdit? {
-        let index = document.lineIndex(containing: selection.location)
-        guard case .table(let info) = document.line(at: index).info.block else { return nil }
-        let line = document.line(at: index)
+    static func tableTab(text: NSString, document: MarkdownDocument, selection: NSRange, outdents: Bool) -> TextEdit? {
+        let line = document.line(containing: selection.location)
+        let index = line.index
+        guard case .table(let info) = line.info.block, let table = document.tableLines(around: index) else {
+            return nil
+        }
         let cell = cellIndex(at: selection, in: line, of: text)
-        if outdent {
+        if outdents {
             if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document, text) }
-            guard let above = rowIndex(before: index, in: document) else { return nil }
+            guard let above = document.tableRow(from: index, step: -1) else { return nil }
             return selecting(Int.max, inLineAt: above, of: document, text)
         }
         if info.row != .delimiter, cell + 1 < info.cells.count {
             return selecting(cell + 1, inLineAt: index, of: document, text)
         }
-        if let below = rowIndex(after: index, in: document) {
+        if let below = document.tableRow(from: index) {
             return selecting(0, inLineAt: below, of: document, text)
         }
-        return appendingRow(after: lastLine(ofTableAt: index, in: document), columns: info.columns, of: document)
+        return appendingRow(after: table.upperBound, columns: info.columns, of: document)
     }
 
     /// Return inside a table, as in a spreadsheet: down to the same column of the next row, its text selected; from
-    /// the last row, into a new row, same column (the owner's request of 2026-10-06: it went to a new row at the end).
+    /// the last row, into a new row, same column (the owner's request, 2026-10-06: it went to a new row at the end).
     /// From the header, the first row. On a last row that holds nothing, the row goes and the table ends.
     static func tableRow(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
-        let index = document.lineIndex(containing: selection.location)
-        guard case .table(let info) = document.line(at: index).info.block else { return nil }
-        let line = document.line(at: index)
-        let last = lastLine(ofTableAt: index, in: document)
-        if info.row == .body, index == last, info.cells.allSatisfy({ $0.length == 0 }) {
+        let line = document.line(containing: selection.location)
+        guard case .table(let info) = line.info.block, let table = document.tableLines(around: line.index) else {
+            return nil
+        }
+        if info.row == .body, line.index == table.upperBound, info.cells.allSatisfy({ $0.length == 0 }) {
             return TextEdit(
                 range: NSRange(location: line.range.location, length: line.range.length),
                 replacement: "", selection: NSRange(location: line.range.location, length: 0))
@@ -279,29 +287,28 @@ enum EditCommands {
         let column =
             info.row == .delimiter
             ? 0 : min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
-        if let below = rowIndex(after: index, in: document) {
+        if let below = document.tableRow(from: line.index) {
             return selecting(column, inLineAt: below, of: document, text)
         }
-        return appendingRow(after: last, columns: info.columns, column: column, of: document)
+        return appendingRow(after: table.upperBound, columns: info.columns, column: column, of: document)
     }
 
     /// ⇧Return inside a table: an empty line under the caret's row, which splits the table there; the rows under it
-    /// are plain text until they get a header of their own (the owner's choice of 2026-10-14). At the start of a row
+    /// are plain text until they get a header of their own (the owner's choice, 2026-10-14). At the start of a row
     /// (before its first cell's text) the line goes above the row. The header and the delimiter row cannot be split
     /// from each other, so there the line goes above the whole table, which moves down a line, as it does from the
     /// table's very start. The caret goes to the new line.
     static func tableSplit(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
-        let index = document.lineIndex(containing: selection.location)
-        let line = document.line(at: index)
-        guard case .table(let info) = line.info.block, NSMaxRange(selection) <= NSMaxRange(line.range) else {
-            return nil
-        }
+        let line = document.line(containing: selection.location)
+        guard case .table(let info) = line.info.block, NSMaxRange(selection) <= NSMaxRange(line.range),
+            let table = document.tableLines(around: line.index)
+        else { return nil }
         let before = text.substring(
             with: NSRange(location: line.range.location, length: selection.location - line.range.location))
         let location =
             if info.row != .body {
-                document.line(at: firstLine(ofTableAt: index, in: document)).range.location
-            } else if before.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "|" }) {
+                document.line(at: table.lowerBound).range.location
+            } else if before.utf16.allSatisfy({ isSpaceOrTab($0) || $0 == 0x7C }) {
                 line.range.location
             } else {
                 NSMaxRange(line.range)
@@ -320,13 +327,13 @@ enum EditCommands {
         -> TextEdit?
     {
         let index = document.lineIndex(containing: selection.location)
-        guard case .table(let info) = document.line(at: index).info.block else { return nil }
-        let first = firstLine(ofTableAt: index, in: document)
-        let last = lastLine(ofTableAt: index, in: document)
-        let start = document.line(at: first).range.location
-        let range = NSRange(location: start, length: NSMaxRange(document.line(at: last).range) - start)
-        var rows = (first...last).map { text.substring(with: document.line(at: $0).range) }
-        let row = index - first  // 0 is the header, 1 the delimiter row
+        guard case .table(let info) = document.line(at: index).info.block,
+            let lines = document.tableLines(around: index)
+        else { return nil }
+        let start = document.line(at: lines.lowerBound).range.location
+        let range = NSRange(location: start, length: NSMaxRange(document.line(at: lines.upperBound).range) - start)
+        var rows = lines.map { text.substring(with: document.line(at: $0).range) }
+        let row = index - lines.lowerBound  // 0 is the header, 1 the delimiter row
         let caretOffset = selection.location - document.line(at: index).range.location
         let column = min(TableLine(rows[row]).cellIndex(at: caretOffset), info.columns - 1)
         let indentation = TableLine(rows[0]).indentation
@@ -376,7 +383,7 @@ enum EditCommands {
 
     /// The column of the cell the caret is in, when it is in a table.
     static func tableColumn(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
-        let line = document.line(at: document.lineIndex(containing: selection.location))
+        let line = document.line(containing: selection.location)
         guard case .table(let info) = line.info.block else { return nil }
         return min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
     }
@@ -404,16 +411,16 @@ enum EditCommands {
             let units = Array(line.utf16)
             func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
             var i = 0
-            while i < units.count, units[i] == 0x20 || units[i] == 0x09 { i += 1 }
+            while i < units.count, isSpaceOrTab(units[i]) { i += 1 }
             indentation = text(0..<i)
             if i < units.count, units[i] == 0x7C { i += 1 }
             var start = i
-            var escaped = false
+            var isEscaped = false
             while i < units.count {
-                if escaped {
-                    escaped = false
+                if isEscaped {
+                    isEscaped = false
                 } else if units[i] == 0x5C {
-                    escaped = true
+                    isEscaped = true
                 } else if units[i] == 0x7C {
                     cells.append(text(start..<i))
                     starts.append(start)
@@ -422,7 +429,7 @@ enum EditCommands {
                 i += 1
             }
             let rest = text(start..<units.count)
-            if !rest.allSatisfy({ $0 == " " || $0 == "\t" }) || cells.isEmpty {
+            if !rest.utf16.allSatisfy(isSpaceOrTab) || cells.isEmpty {
                 cells.append(rest)
                 starts.append(start)
             }
@@ -439,7 +446,7 @@ enum EditCommands {
         func contentStart(of index: Int) -> Int {
             guard index < cells.count else { return (text as NSString).length - 1 }
             let cell = cells[index]
-            let spaces = cell.utf16.prefix { $0 == 0x20 || $0 == 0x09 }.count
+            let spaces = cell.utf16.prefix(while: isSpaceOrTab).count
             return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
         }
 
@@ -462,50 +469,13 @@ enum EditCommands {
         }
     }
 
-    /// The next line of the table that holds cells, stepping over the delimiter row.
-    private static func rowIndex(after index: Int, in document: MarkdownDocument) -> Int? {
-        var next = index + 1
-        while next < document.lineCount, case .table(let info) = document.line(at: next).info.block {
-            if info.row != .delimiter { return next }
-            next += 1
-        }
-        return nil
-    }
-
-    private static func rowIndex(before index: Int, in document: MarkdownDocument) -> Int? {
-        var previous = index - 1
-        while previous >= 0, case .table(let info) = document.line(at: previous).info.block {
-            if info.row != .delimiter { return previous }
-            previous -= 1
-        }
-        return nil
-    }
-
-    private static func firstLine(ofTableAt index: Int, in document: MarkdownDocument) -> Int {
-        var first = index
-        while first > 0, isTable(document.line(at: first - 1)) { first -= 1 }
-        return first
-    }
-
-    private static func lastLine(ofTableAt index: Int, in document: MarkdownDocument) -> Int {
-        var last = index
-        while last + 1 < document.lineCount, isTable(document.line(at: last + 1)) { last += 1 }
-        return last
-    }
-
-    private static func isTable(_ line: MarkdownDocument.Line) -> Bool {
-        if case .table = line.info.block { true } else { false }
-    }
-
-    /// Which cell a position in the line falls in: the last one that starts at or before it.
     /// The cell the caret is in, counted by the pipes: the parser's cell ranges leave out the spaces, and an empty
     /// cell's range lies after them, so a caret after its first space seemed to be in the cell before.
     private static func cellIndex(at selection: NSRange, in line: MarkdownDocument.Line, of text: NSString) -> Int {
         TableLine(text.substring(with: line.range)).cellIndex(at: selection.location - line.range.location)
     }
 
-    /// Selects the text of a cell, so typing replaces it.
-    /// A cell's text selected, as Tab and Return leave it; in an empty cell the caret goes after the first space, so
+    /// A cell's text selected, so typing replaces it, as Tab and Return leave it; in an empty cell the caret goes after the first space, so
     /// what is typed has a space on each side, as in a new row.
     private static func selecting(_ cell: Int, inLineAt index: Int, of document: MarkdownDocument, _ text: NSString)
         -> TextEdit?
@@ -521,7 +491,7 @@ enum EditCommands {
         if range.length == 0 {
             var spaces = 0
             while selection.location - spaces > line.range.location,
-                [0x20, 0x09].contains(text.character(at: selection.location - spaces - 1))
+                isSpaceOrTab(text.character(at: selection.location - spaces - 1))
             {
                 spaces += 1
             }
@@ -542,16 +512,52 @@ enum EditCommands {
             selection: NSRange(location: end + 3 + 3 * min(max(0, column), max(1, columns) - 1), length: 0))
     }
 
+    /// The start of the table row an edit is about to leave blank, between two other rows. A blank line ends a table,
+    /// so the rows under it turned into plain text (the owner's report, 2026-10-06). Nil for any other edit.
+    static func tableRowEmptied(
+        byReplacing range: NSRange, with replacement: String, text: NSString, document: MarkdownDocument
+    ) -> Int? {
+        let line = document.line(containing: range.location)
+        guard case .table(let info) = line.info.block, info.row == .body, document.tableContinues(after: line.index),
+            NSMaxRange(range) <= NSMaxRange(line.range),
+            !replacement.contains(where: \.isNewline)
+        else { return nil }
+        let left = (text.substring(with: line.range) as NSString).replacingCharacters(
+            in: NSRange(location: range.location - line.range.location, length: range.length), with: replacement)
+        return left.utf16.allSatisfy(isSpaceOrTab) ? line.range.location : nil
+    }
+
+    /// Takes out the blank line a table row was emptied to, with the line break before it, as Delete Row would, so the
+    /// table stays whole; the caret goes to the end of the row above. Nil when no blank line starts at `start`.
+    static func removeEmptiedTableRow(at start: Int, text: NSString, document: MarkdownDocument) -> TextEdit? {
+        guard start <= text.length else { return nil }
+        let line = document.line(containing: start)
+        guard line.range.location == start, line.index > 0,
+            text.substring(with: line.range).utf16.allSatisfy(isSpaceOrTab)
+        else { return nil }
+        let above = NSMaxRange(document.line(at: line.index - 1).range)
+        let removed = NSRange(location: above, length: NSMaxRange(line.range) - above)
+        return TextEdit(range: removed, replacement: "", selection: NSRange(location: removed.location, length: 0))
+    }
+
     // MARK: Pictures
+
+    /// A pasted or dropped picture's Markdown in place of the selection. Brackets in its name would end the markup
+    /// early (audit ED-14); `path` comes as a link writes it.
+    static func insertPicture(named name: String, at path: String, selection: NSRange) -> TextEdit {
+        let alt = name.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+        return completing(selection, with: "![\(alt)](\(path))")
+    }
 
     /// The width of the picture on a line written into its markup, `![alt|300](file)`, in place of the one it had.
     /// The selection keeps its place in the text around it.
-    static func imageWidth(
+    static func pictureWidth(
         _ width: Int, inLineAt index: Int, text: NSString, document: MarkdownDocument, selection: NSRange
     ) -> TextEdit? {
         let line = document.line(at: index)
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }) else { return nil }
+        guard let image = spans.first(where: \.kind.isImage) else { return nil }
         var size = NSRange(location: line.range.location + NSMaxRange(image.range), length: 0)
         if case .image(_, .some) = image.kind,
             let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(image.range) })
@@ -573,7 +579,7 @@ enum EditCommands {
     static func wikiLinkQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (
         range: NSRange, query: String
     )? {
-        let line = document.line(at: document.lineIndex(containing: caret))
+        let line = document.line(containing: caret)
         var index = caret
         while index - 2 >= line.range.location, caret - index < 120 {
             let unit = text.character(at: index - 1)
@@ -594,7 +600,7 @@ enum EditCommands {
 
     /// The `#tag` being typed at the caret, like `#kit‸`, outside code. `range` covers the `#` and the name.
     static func tagQuery(text: NSString, document: MarkdownDocument, caret: Int) -> (range: NSRange, query: String)? {
-        let line = document.line(at: document.lineIndex(containing: caret))
+        let line = document.line(containing: caret)
         func isName(_ index: Int) -> Bool {
             TagSyntax.isNameCharacter(at: index, count: text.length) { text.character(at: $0) }
         }
@@ -614,28 +620,34 @@ enum EditCommands {
 
     /// Whether `offset` inside the line is code, where markup means nothing.
     private static func isInCode(document: MarkdownDocument, line: MarkdownDocument.Line, offset: Int) -> Bool {
-        document.spans(inLineAt: line.index).contains { span in
-            switch span.kind {
-            case .code, .codeBlock, .fence: NSLocationInRange(offset, span.range)
-            default: false
-            }
-        }
+        document.spans(inLineAt: line.index).contains { $0.kind.isCode && NSLocationInRange(offset, $0.range) }
     }
 
-    // MARK: Reminders
+    // MARK: Tasks and reminders
+
+    /// Ticks or unticks the checkbox of a task line; the selection stays. Nil for any other line.
+    static func toggleTask(inLineAt index: Int, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
+        let line = document.line(at: index)
+        guard let isChecked = line.info.listItem?.checked,
+            let box = document.spans(inLineAt: index).first(where: \.kind.isTaskMarker)
+        else { return nil }
+        return TextEdit(
+            range: NSRange(location: line.range.location + box.range.location + 1, length: 1),
+            replacement: isChecked ? " " : "x", selection: selection)
+    }
 
     /// Remind Me: writes `(@time)` at the end of the unticked checklist item at the caret, in place of the one it has,
     /// or takes it away (`time` nil). The caret stays where it was in the item's words. Nil outside such an item.
     static func remind(_ time: ReminderTime?, text: NSString, document: MarkdownDocument, selection: NSRange)
         -> TextEdit?
     {
-        let line = document.line(at: document.lineIndex(containing: selection.location))
+        let line = document.line(containing: selection.location)
         let spans = document.spans(inLineAt: line.index)
-        guard spans.contains(where: { $0.kind == .taskMarker(checked: false) }) else { return nil }
+        guard spans.contains(where: \.kind.isUntickedTask) else { return nil }
         let content = text.substring(with: line.range) as NSString
         var edited = content as String
         var caret = selection.location - line.range.location
-        let existing = spans.first(where: { if case .reminder = $0.kind { true } else { false } })
+        let existing = spans.first(where: \.kind.isReminder)
         if let existing, let time {
             // The new time takes the old one's place, so a second reminder written on the line stays second.
             let written = "(@" + time.text + ")"
@@ -658,11 +670,31 @@ enum EditCommands {
         )
     }
 
+    // MARK: Replacing matches
+
+    /// Replace: `match` gives way to `replacement` with the groups the pattern found filled in, the caret after it.
+    static func replace(
+        _ match: NSRange, with replacement: String, pattern: FindMatches.Pattern, text: NSString
+    ) -> TextEdit {
+        completing(match, with: pattern.replacement(replacement, for: match, in: text as String))
+    }
+
+    /// Replace All: every match in one edit, the caret at the start of the text. Nil when the text stays as it is.
+    static func replaceAll(with replacement: String, pattern: FindMatches.Pattern, text: NSString) -> TextEdit? {
+        let replaced = pattern.replacingAll(replacement, in: text as String)
+        guard !text.isEqual(to: replaced) else { return nil }
+        return TextEdit(
+            range: NSRange(location: 0, length: text.length), replacement: replaced,
+            selection: NSRange(location: 0, length: 0))
+    }
+
     // MARK: Helpers
+
+    private static func isSpaceOrTab(_ unit: unichar) -> Bool { unit == 0x20 || unit == 0x09 }
 
     private static func leadingWhitespaceEnd(_ line: NSString, from start: Int, limit: Int) -> Int {
         var index = start
-        while index < min(limit, line.length), [0x20, 0x09].contains(line.character(at: index)) { index += 1 }
+        while index < limit, index < line.length, isSpaceOrTab(line.character(at: index)) { index += 1 }
         return index
     }
 

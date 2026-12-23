@@ -146,10 +146,10 @@ import Testing
 @MainActor
 @Suite struct TableEditingTests {
     static let tab: EditCommandsTests.Command = {
-        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: false)
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdents: false)
     }
     static let backtab: EditCommandsTests.Command = {
-        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: true)
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdents: true)
     }
     static let newline: EditCommandsTests.Command = {
         EditCommands.tableRow(text: $0, document: $1, selection: $2)
@@ -295,7 +295,7 @@ import Testing
     }
 
     /// A click in a grid row goes into the cell under the pointer, an empty one too: AppKit's nearest character to
-    /// any point of an empty middle cell was in the next cell, across a hidden pipe (the owner's report of 2026-10-06).
+    /// any point of an empty middle cell was in the next cell, across a hidden pipe (the owner's report, 2026-10-06).
     @Test func aClickInATableRowLandsInTheCellUnderThePointer() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
@@ -340,7 +340,7 @@ import Testing
     }
 
     /// A row emptied in the middle of a table goes, line break and all: left blank, it ended the table there and the
-    /// rows under it became plain text (the owner's report of 2026-10-06). One Undo brings the row back.
+    /// rows under it became plain text (the owner's report, 2026-10-06). One Undo brings the row back.
     @Test func emptyingARowInTheMiddleRemovesItAndKeepsTheTableWhole() throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

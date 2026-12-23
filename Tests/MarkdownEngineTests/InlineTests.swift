@@ -100,7 +100,7 @@ import Testing
                 Pair(.syntax, "](cat.png)"),
             ], "a width closing the alt text, as Obsidian writes it")
         #expect(
-            spans("![|240x100](cat.png)").first { if case .image = $0.kind { true } else { false } }
+            spans("![|240x100](cat.png)").first(where: \.kind.isImage)
                 == Pair(.image(source: "cat.png", width: 240), ""), "a height is left to the picture")
         for alt in ["a|b", "a|", "a|0", "a|123456", "a 300", "a|3x"] {
             #expect(

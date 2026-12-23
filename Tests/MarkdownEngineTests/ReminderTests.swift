@@ -10,7 +10,7 @@ import Testing
     let time = ReminderTime(year: 2026, month: 10, day: 16, hour: 15, minute: 0)
 
     func reminder(_ line: String) -> Pair? {
-        spans(line).first { if case .reminder = $0.kind { true } else { false } }
+        spans(line).first(where: \.kind.isReminder)
     }
 
     @Test func anUntickedItemHasItsReminder() {

@@ -7,7 +7,7 @@ import Testing
 
 @testable import Editor
 
-/// What a ⌘-click on a link does (audit SEC-1, the owner's decision of 2026-09-26).
+/// What a ⌘-click on a link does (audit SEC-1, the owner's decision, 2026-09-26).
 @Suite struct LinkPolicyTests {
     private func action(_ destination: String) -> LinkAction? { LinkPolicy.action(for: destination) }
 

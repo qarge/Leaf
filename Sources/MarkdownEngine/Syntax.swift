@@ -59,6 +59,29 @@ public enum SpanKind: Hashable, Sendable {
     case tableRule
 }
 
+/// What a span is, whatever values it holds.
+extension SpanKind {
+    /// A picture's alt text.
+    public var isImage: Bool { if case .image = self { true } else { false } }
+    /// A reminder of a checklist item.
+    public var isReminder: Bool { if case .reminder = self { true } else { false } }
+    /// The marker of a list item, a task's included.
+    public var isListMarker: Bool { if case .listMarker = self { true } else { false } }
+    /// A checkbox, ticked or not.
+    public var isTaskMarker: Bool { if case .taskMarker = self { true } else { false } }
+    /// The checkbox of a task still to do.
+    public var isUntickedTask: Bool { self == .taskMarker(checked: false) }
+    /// A line inside a fenced code block.
+    public var isCodeBlock: Bool { if case .codeBlock = self { true } else { false } }
+    /// Code of any kind, fences included, where markup means nothing.
+    public var isCode: Bool {
+        switch self {
+        case .code, .codeBlock, .fence: true
+        default: false
+        }
+    }
+}
+
 /// Block-level facts about one line.
 public struct LineInfo: Hashable, Sendable {
     public enum Block: Hashable, Sendable {
@@ -77,6 +100,9 @@ public struct LineInfo: Hashable, Sendable {
     /// The type of the callout this line belongs to (`note`, `warning`…), lowercased.
     public var callout: String?
     public var listItem: ListItem?
+
+    /// Whether the line is part of a table, its delimiter row included.
+    public var isTable: Bool { if case .table = block { true } else { false } }
 }
 
 /// How a table column lines its cells up, from the delimiter row (`:---`, `:---:`, `---:`).

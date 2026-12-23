@@ -39,29 +39,21 @@ public final class MarkdownTextView: NSTextView {
     public override func insertNewline(_ sender: Any?) {
         // ⇧Return has no binding of its own, so it comes here too: the key press tells them apart.
         let event = NSApp.currentEvent
-        let shifted = event?.type == .keyDown && event?.modifierFlags.contains(.shift) == true
-        if editor?.handleNewline(splittingTable: shifted) != true { super.insertNewline(sender) }
+        let isShiftDown = event?.type == .keyDown && event?.modifierFlags.contains(.shift) == true
+        if editor?.handleNewline(splitsTable: isShiftDown) != true { super.insertNewline(sender) }
     }
 
     public override func insertTab(_ sender: Any?) {
-        if editor?.handleTab(outdent: false) != true { super.insertTab(sender) }
+        if editor?.handleTab(outdents: false) != true { super.insertTab(sender) }
     }
 
     public override func insertBacktab(_ sender: Any?) {
-        if editor?.handleTab(outdent: true) != true { super.insertBacktab(sender) }
+        if editor?.handleTab(outdents: true) != true { super.insertBacktab(sender) }
     }
 
-    /// ⌘⌫ clears the line; pressing it again on an already empty line removes the line break itself, so holding the
-    /// shortcut keeps deleting upwards.
+    /// ⌘⌫ clears the line up to the caret, or takes the line break before it (`EditCommands.deleteToLineStart`).
     public override func deleteToBeginningOfLine(_ sender: Any?) {
-        let selection = selectedRange()
-        // Reads one character of the storage; `string` would copy the whole text.
-        if selection.length == 0, selection.location > 0,
-            "\n\r\u{2029}".utf16.contains(textStorage!.mutableString.character(at: selection.location - 1))
-        {
-            return deleteBackward(sender)
-        }
-        super.deleteToBeginningOfLine(sender)
+        if editor?.handleDeleteToLineStart() != true { super.deleteToBeginningOfLine(sender) }
     }
 
     public override func cancelOperation(_ sender: Any?) {
@@ -142,7 +134,7 @@ public final class MarkdownTextView: NSTextView {
         guard let root = window?.contentView else { return true }
         guard let hit = root.hitTest(root.convert(event.locationInWindow, from: nil)) else { return true }
         // The table's button lies inside the text view but is not text: over it, the I-beam the text view set fought
-        // the button's arrow, and the pointer flickered between them (the owner's report of 2026-10-06).
+        // the button's arrow, and the pointer flickered between them (the owner's report, 2026-10-06).
         if let button = editor?.tableButton, hit === button || hit.isDescendant(of: button) { return false }
         return hit === self || hit.isDescendant(of: self)
     }

@@ -200,8 +200,7 @@ enum HTML {
 
     /// The code of a line inside a fenced block, without any quote markers before it.
     private static func codeText(of line: MarkdownDocument.Line, spans: [Span], in text: NSString) -> String {
-        let code = spans.first { if case .codeBlock = $0.kind { true } else { false } }
-        guard let code else { return text.substring(with: line.range) }
+        guard let code = spans.first(where: \.kind.isCodeBlock) else { return text.substring(with: line.range) }
         return text.substring(
             with: NSRange(location: line.range.location + code.range.location, length: code.range.length))
     }

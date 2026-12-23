@@ -201,13 +201,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public func replaceCurrentMatch(with replacement: String) -> Bool {
         guard let index = currentMatch, matches.indices.contains(index), NSMaxRange(matches[index]) <= storage.length
         else { return false }
-        let range = matches[index]
-        let text = pattern.replacement(replacement, for: range, in: self.text)
+        let edit = EditCommands.replace(
+            matches[index], with: replacement, pattern: pattern, text: storage.mutableString)
         textView.breakUndoCoalescing()  // each replacement is its own undo step
-        guard textView.shouldChangeText(in: range, replacementString: text) else { return false }
-        storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: style.baseAttributes))
-        textView.didChangeText()
-        textView.setSelectedRange(NSRange(location: range.location + (text as NSString).length, length: 0))
+        guard apply(edit) else { return false }
+        textView.setSelectedRange(edit.selection)
         find(pattern.query, isRegularExpression: pattern.regularExpression != nil)
         return true
     }
@@ -217,15 +215,12 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     @discardableResult
     public func replaceAllMatches(with replacement: String) -> Int {
         let count = matches.count
-        guard count > 0 else { return 0 }
-        let replaced = pattern.replacingAll(replacement, in: text)
-        let whole = fullRange
+        guard count > 0,
+            let edit = EditCommands.replaceAll(with: replacement, pattern: pattern, text: storage.mutableString)
+        else { return 0 }
         textView.breakUndoCoalescing()
-        guard replaced != text, textView.shouldChangeText(in: whole, replacementString: replaced) else { return 0 }
-        storage.replaceCharacters(
-            in: whole, with: NSAttributedString(string: replaced, attributes: style.baseAttributes))
-        textView.didChangeText()
-        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        guard apply(edit) else { return 0 }
+        textView.setSelectedRange(edit.selection)
         find(pattern.query, isRegularExpression: pattern.regularExpression != nil)
         return count
     }
@@ -376,19 +371,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
         // Lines whose block structure changed may lie outside the edited paragraphs, which TextKit refreshes
         // itself; refresh them once the edit is complete.
-        let first = document.line(at: changedLines.lowerBound)
-        let last = document.line(at: changedLines.upperBound - 1)
-        var affected = NSRange(
-            location: first.range.location,
-            length: NSMaxRange(last.range) + last.separatorLength - first.range.location)
+        var affected = document.rangeWithBreaks(of: changedLines.lowerBound...changedLines.upperBound - 1)
         // Widening one cell re-aligns the whole table, so every row of it is redrawn, not just the edited line.
         for index in [changedLines.lowerBound, changedLines.upperBound - 1] {
             if let table = tableRange(containing: index) { affected = NSUnionRange(affected, table) }
         }
         if let copied {  // its button said "Copied"; the edit forgot the copy, so it says Copy again
             let fence = shift(NSRange(location: copied, length: 0), by: replaced, delta: delta).location
-            let line = document.line(at: document.lineIndex(containing: min(fence, document.length)))
-            affected = NSUnionRange(affected, NSRange(location: line.range.location, length: line.range.length))
+            let line = document.line(containing: clamped(fence))
+            affected = NSUnionRange(affected, line.range)
         }
         pendingInvalidation =
             pendingInvalidation.map { NSUnionRange(shift($0, by: replaced, delta: delta), affected) }
@@ -396,9 +387,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         revealed = revealed.map { shift($0, by: replaced, delta: delta) }
     }
 
-    /// The start of a table row an edit is about to leave blank, between two other rows. A blank line ends a table,
-    /// so the rows under it turned into plain text (the owner's report of 2026-10-06); once the edit is in, the
-    /// emptied row goes, line break and all, as Delete Row would, and the table stays whole.
+    /// The start of the table row an edit is about to leave blank; it goes once the edit is in.
     private var emptiedTableRow: Int?
 
     public func textView(
@@ -406,33 +395,20 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     ) -> Bool {
         emptiedTableRow = nil
         guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
-        let index = document.lineIndex(containing: range.location)
-        let line = document.line(at: index)
-        guard case .table(let info) = line.info.block, info.row == .body, index + 1 < document.lineCount,
-            case .table = document.line(at: index + 1).info.block, NSMaxRange(range) <= NSMaxRange(line.range),
-            !text.contains(where: \.isNewline)
-        else { return true }
-        let left = (storage.mutableString.substring(with: line.range) as NSString).replacingCharacters(
-            in: NSRange(location: range.location - line.range.location, length: range.length), with: text)
-        if left.allSatisfy({ $0 == " " || $0 == "\t" }) { emptiedTableRow = line.range.location }
+        emptiedTableRow = EditCommands.tableRowEmptied(
+            byReplacing: range, with: text, text: storage.mutableString, document: document)
         return true
     }
 
-    /// Takes out the blank line a table row was emptied to, with the line break before it, the caret at the end of
-    /// the row above. It runs in the same key press as the edit, so one Undo puts both back.
+    /// Runs in the same key press as the edit that emptied the row, so one Undo puts both back.
     private func removeEmptiedTableRow() {
         guard let start = emptiedTableRow else { return }
         emptiedTableRow = nil
-        guard start > 0, start <= storage.length else { return }
-        let line = document.line(at: document.lineIndex(containing: start))
-        guard line.range.location == start,
-            storage.mutableString.substring(with: line.range).allSatisfy({ $0 == " " || $0 == "\t" })
+        guard
+            let edit = EditCommands.removeEmptiedTableRow(at: start, text: storage.mutableString, document: document),
+            apply(edit)
         else { return }
-        let removed = NSRange(location: start - 1, length: line.range.length + 1)
-        guard textView.shouldChangeText(in: removed, replacementString: "") else { return }
-        storage.replaceCharacters(in: removed, with: "")
-        textView.didChangeText()
-        textView.setSelectedRange(NSRange(location: removed.location, length: 0))
+        textView.setSelectedRange(edit.selection)
     }
 
     public func textDidChange(_ notification: Notification) {
@@ -511,6 +487,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return NSRange(location: location, length: min(NSMaxRange(range), storage.length) - location)
     }
 
+    /// A location kept inside the text.
+    private func clamped(_ location: Int) -> Int { min(max(location, 0), storage.length) }
+
     /// Where a range recorded before an edit lies afterwards.
     private func shift(_ range: NSRange, by replaced: NSRange, delta: Int) -> NSRange {
         if range.location >= NSMaxRange(replaced) {
@@ -534,11 +513,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard !showsMarkdownSource else { return [] }
         return textView.selectedRanges.map { value in
             let selection = clamped(value.rangeValue)
-            let first = document.line(at: document.lineIndex(containing: selection.location))
-            let last = document.line(at: document.lineIndex(containing: NSMaxRange(selection)))
-            return NSRange(
-                location: first.range.location,
-                length: NSMaxRange(last.range) + last.separatorLength - first.range.location)
+            let first = document.lineIndex(containing: selection.location)
+            return document.rangeWithBreaks(of: first...document.lineIndex(containing: NSMaxRange(selection)))
         }
     }
 
@@ -692,7 +668,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
                 imageSource(inLineAt: index) == source
             else { continue }
             let line = document.line(at: index)
-            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+            invalidateDisplay(line.rangeWithBreak)
         }
         flushInvalidation()
     }
@@ -705,7 +681,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let line = document.line(at: index)
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: { if case .image = $0.kind { true } else { false } }),
+        guard let image = spans.first(where: \.kind.isImage),
             case .image(let source, let width) = image.kind
         else { return nil }
         // Everything outside the image markup has to be blank for the picture to take the line.
@@ -736,14 +712,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard textView.isEditable, let found = Self.imageData(on: pasteboard),
             let path = storeImage(found.picture, found.name, found.fileExtension)
         else { return false }
-        // Brackets in the name and parentheses in the path would end the markup early (audit ED-14).
-        let alt = found.name.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
-        let markdown = "![\(alt)](\(Self.markdownPath(path)))"
-        return run { _, selection in
-            TextEdit(
-                range: selection, replacement: markdown,
-                selection: NSRange(location: selection.location + (markdown as NSString).length, length: 0))
+        return run {
+            EditCommands.insertPicture(named: found.name, at: Self.markdownPath(path), selection: $1)
         }
     }
 
@@ -797,28 +767,20 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// The characters of the whole table a line belongs to, when it is part of one.
     private func tableRange(containing index: Int) -> NSRange? {
-        guard index < document.lineCount, case .table = document.line(at: index).info.block else { return nil }
-        var first = index
-        while first > 0, case .table = document.line(at: first - 1).info.block { first -= 1 }
-        var last = index
-        while last + 1 < document.lineCount, case .table = document.line(at: last + 1).info.block { last += 1 }
-        let start = document.line(at: first).range.location
-        let end = document.line(at: last)
-        return NSRange(location: start, length: NSMaxRange(end.range) + end.separatorLength - start)
+        document.tableLines(around: index).map(document.rangeWithBreaks)
     }
 
     /// The widths the cells of this row are laid out in, or nothing when the line is not part of a table.
     func tableColumns(forLineAt index: Int) -> [CGFloat] {
         guard case .table(let info) = document.line(at: index).info.block else { return [] }
         if let cached = tableWidths[index] { return cached }  // every row is cached, so no walk up (audit CP-9)
-        var first = index
-        while first > 0, case .table = document.line(at: first - 1).info.block { first -= 1 }
+        guard let rows = document.tableLines(around: index) else { return [] }
         let text = storage.mutableString
         let bold = NSFontManager.shared.convert(style.baseFont, toHaveTrait: .boldFontMask)
         var widths = [CGFloat](repeating: 0, count: info.alignments.count)
-        var row = first
-        while row < document.lineCount, case .table(let rowInfo) = document.line(at: row).info.block {
+        for row in rows {
             let line = document.line(at: row)
+            guard case .table(let rowInfo) = line.info.block else { continue }
             let font = rowInfo.row == .header ? bold : style.baseFont
             let lineText = text.substring(with: line.range) as NSString
             let spans = document.spans(inLineAt: row)
@@ -826,29 +788,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
                 let cellText = ParagraphStyler.visibleText(of: cell, in: lineText, spans: spans)
                 widths[column] = max(widths[column], (cellText as NSString).size(withAttributes: [.font: font]).width)
             }
-            row += 1
         }
         let padded = widths.map { ($0 + 2 * style.tableCellInset).rounded(.up) }
-        for measured in first..<row { tableWidths[measured] = padded }
+        for row in rows { tableWidths[row] = padded }
         return padded
     }
 
     /// Whether the line is the last one of its table, which leaves room under it.
     private func isLastTableLine(_ index: Int) -> Bool {
-        guard case .table = document.line(at: index).info.block else { return false }
-        guard index + 1 < document.lineCount else { return true }
-        if case .table = document.line(at: index + 1).info.block { return false }
-        return true
-    }
-
-    /// The table's next line that is drawn as a row of its own: the delimiter row only while it shows its Markdown.
-    private func nextTableRow(after index: Int) -> Int? {
-        var next = index + 1
-        while next < document.lineCount, case .table(let info) = document.line(at: next).info.block {
-            if info.row != .delimiter || isRevealed(document.line(at: next)) { return next }
-            next += 1
-        }
-        return nil
+        document.line(at: index).info.isTable && !document.tableContinues(after: index)
     }
 
     // MARK: The table at the caret
@@ -870,21 +818,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let selection = clamped(textView.selectedRange())
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block,
+            let table = document.tableLines(around: index),
             let column = EditCommands.tableColumn(text: storage.mutableString, document: document, selection: selection)
         else { return nil }
         let available = Set(
             TableAction.all.filter {
                 EditCommands.table($0, text: storage.mutableString, document: document, selection: selection) != nil
             })
-        var row = 0
-        var above = index
-        while info.row == .body, above > 0, case .table(let earlier) = document.line(at: above - 1).info.block,
-            earlier.row == .body
-        {
-            row += 1
-            above -= 1
-        }
-        if info.row == .body { row += 1 }
+        let row = info.row == .body ? index - table.lowerBound - 1 : 0
         return TableAtCaret(row: row, column: column, alignment: info.alignments[column], available: available)
     }
 
@@ -904,8 +845,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var reminderAtCaret: Bool? {
         guard storage.length > 0, textView.selectedRanges.count == 1 else { return nil }
         let spans = document.spans(inLineAt: document.lineIndex(containing: clamped(textView.selectedRange()).location))
-        guard spans.contains(where: { $0.kind == .taskMarker(checked: false) }) else { return nil }
-        return spans.contains { if case .reminder = $0.kind { true } else { false } }
+        guard spans.contains(where: \.kind.isUntickedTask) else { return nil }
+        return spans.contains(where: \.kind.isReminder)
     }
 
     /// A button the app lays at the top right corner of the table the caret is in, for its menu; out of the text
@@ -936,7 +877,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             let table = tableRange(containing: document.lineIndex(containing: selection.location)),
             let top = containerRect(of: NSRange(location: table.location, length: 0))
         else { return button.removeFromSuperview() }
-        let header = document.line(at: document.lineIndex(containing: table.location))
+        let header = document.line(containing: table.location)
         let width = tableColumns(forLineAt: header.index).reduce(0, +)
         let shown = min(width - (sidewaysOffsets[table.location] ?? 0), viewportWidth)
         let origin = textView.textContainerOrigin
@@ -987,7 +928,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     func sidewaysBlock(at point: NSPoint) -> Int? {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let index = textView.characterIndexForInsertion(at: point)
-        let line = document.lineIndex(containing: min(index, storage.length))
+        let line = document.lineIndex(containing: clamped(index))
         guard let block = sidewaysExtent(ofLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
         return block.key
     }
@@ -1002,9 +943,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard new != old else { return }
         sidewaysOffsets[key] = new
         let line = document.line(at: index)
-        invalidateDisplay(
-            tableRange(containing: index)
-                ?? NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        invalidateDisplay(tableRange(containing: index) ?? line.rangeWithBreak)
         placeTableButtonSoon()
     }
 
@@ -1023,7 +962,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
     /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
     /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
-    /// pipe, in the cell beside it (the owner's report of 2026-10-06). Inside the cell, the nearest character within
+    /// pipe, in the cell beside it (the owner's report, 2026-10-06). Inside the cell, the nearest character within
     /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
     func tableCaret(at point: NSPoint) -> Int? {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
@@ -1058,10 +997,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let text = storage.mutableString
         for index in 0..<document.lineCount {
             let line = document.line(at: index)
-            let isTable = if case .table = line.info.block { true } else { false }
-            guard isTable || text.range(of: "![", options: .literal, range: line.range).location != NSNotFound
+            guard line.info.isTable || text.range(of: "![", options: .literal, range: line.range).location != NSNotFound
             else { continue }
-            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+            invalidateDisplay(line.rangeWithBreak)
         }
     }
 
@@ -1118,8 +1056,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let previous = hoveredPicture
         hoveredPicture = hovered
         for key in [previous, hovered].compactMap(\.self) where key <= storage.length {
-            let line = document.line(at: document.lineIndex(containing: key))
-            invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+            let line = document.line(containing: key)
+            invalidateDisplay(line.rangeWithBreak)
         }
     }
 
@@ -1142,7 +1080,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let width = min(max(Self.smallestPicture, size.width * (diagonal + along) / diagonal), Self.widestPicture)
         let line = document.line(at: start.line)
         resizedPicture = (line.range.location, width.rounded())
-        invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        invalidateDisplay(line.rangeWithBreak)
     }
 
     /// The drag ends: the width goes into the note, `![alt|300](file)`, as one undoable edit.
@@ -1150,13 +1088,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard let start = resizeStart else { return }
         resizeStart = nil
         guard let resized = resizedPicture else { return }
-        _ = run(scrolling: false) {
-            EditCommands.imageWidth(
+        _ = run(scrolls: false) {
+            EditCommands.pictureWidth(
                 Int(resized.width), inLineAt: start.line, text: $0, document: document, selection: $1)
         }
         resizedPicture = nil
         let line = document.line(at: start.line)
-        invalidateDisplay(NSRange(location: line.range.location, length: line.range.length + line.separatorLength))
+        invalidateDisplay(line.rangeWithBreak)
     }
 
     /// The room kept above a heading jumped to, in points.
@@ -1177,7 +1115,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard !showsMarkdownSource, document.length == storage.length, NSMaxRange(range) <= storage.length else {
             return nil
         }
-        let line = document.line(at: document.lineIndex(containing: range.location))
+        let line = document.line(containing: range.location)
         guard line.range.location == range.location else { return nil }
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
@@ -1226,7 +1164,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             return NSTextLayoutFragment(textElement: textElement, range: range)
         }
         let start = contentStorage.offset(from: contentStorage.documentRange.location, to: range.location)
-        let line = document.line(at: document.lineIndex(containing: start))
+        let line = document.line(containing: start)
         var decorations = styler.decorations(
             line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
             appearance: textView.effectiveAppearance,
@@ -1236,7 +1174,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             let table = tableRange(containing: line.index), case let columns = tableColumns(forLineAt: line.index),
             !columns.isEmpty
         {
-            let next = nextTableRow(after: line.index)
+            // The delimiter row is drawn as a row of its own only while it shows its Markdown.
+            let next = document.tableRow(from: line.index, countsDelimiter: isRevealed)
             decorations.table = styler.tableGrid(
                 columns: columns, isHeader: info.row == .header, isLast: next == nil,
                 closesBottom: next.map { isRevealed(document.line(at: $0)) } ?? true,
@@ -1255,16 +1194,20 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     // MARK: Commands
 
-    /// Return, or ⇧Return (`splittingTable`), which in a table puts an empty line under the row instead of going down.
-    func handleNewline(splittingTable: Bool = false) -> Bool {
-        (splittingTable && run { EditCommands.tableSplit(text: $0, document: document, selection: $1) })
+    /// Return, or ⇧Return (`splitsTable`), which in a table puts an empty line under the row instead of going down.
+    func handleNewline(splitsTable: Bool = false) -> Bool {
+        (splitsTable && run { EditCommands.tableSplit(text: $0, document: document, selection: $1) })
             || run { EditCommands.tableRow(text: $0, document: document, selection: $1) }
             || run { EditCommands.newline(text: $0, document: document, selection: $1) }
     }
 
-    func handleTab(outdent: Bool) -> Bool {
-        run { EditCommands.tableTab(text: $0, document: document, selection: $1, outdent: outdent) }
-            || run { EditCommands.indent(text: $0, document: document, selection: $1, outdent: outdent) }
+    func handleDeleteToLineStart() -> Bool {
+        run { EditCommands.deleteToLineStart(document: document, selection: $1) }
+    }
+
+    func handleTab(outdents: Bool) -> Bool {
+        run { EditCommands.tableTab(text: $0, document: document, selection: $1, outdents: outdents) }
+            || run { EditCommands.indent(text: $0, document: document, selection: $1, outdents: outdents) }
     }
 
     /// Format → Table: a small table where the caret is.
@@ -1282,20 +1225,27 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Applies a command as one undoable edit. Returns `false` when the command does not apply here, so the text
     /// view falls back to its default behaviour (also while an input method is composing text).
-    private func run(scrolling: Bool = true, _ command: (NSString, NSRange) -> TextEdit?) -> Bool {
+    private func run(scrolls: Bool = true, _ command: (NSString, NSRange) -> TextEdit?) -> Bool {
         guard textView.isEditable, !textView.hasMarkedText(), textView.selectedRanges.count == 1,
             let edit = command(storage.mutableString, clamped(textView.selectedRange()))
         else { return false }
         if storage.mutableString.substring(with: edit.range) != edit.replacement {
             textView.breakUndoCoalescing()
-            guard textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return true }
-            storage.replaceCharacters(
-                in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: style.baseAttributes))
-            textView.didChangeText()
+            guard apply(edit) else { return true }
             textView.breakUndoCoalescing()
         }
         textView.setSelectedRange(edit.selection)
-        if scrolling { textView.scrollRangeToVisible(edit.selection) }
+        if scrolls { textView.scrollRangeToVisible(edit.selection) }
+        return true
+    }
+
+    /// Makes an edit through the text view, so Undo takes it back; the selection is the caller's to set. Answers
+    /// `false` when the text view refuses it.
+    private func apply(_ edit: TextEdit) -> Bool {
+        guard textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }
+        storage.replaceCharacters(
+            in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: style.baseAttributes))
+        textView.didChangeText()
         return true
     }
 
@@ -1305,7 +1255,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     func handleClick(at point: NSPoint, modifiers: NSEvent.ModifierFlags) -> Bool {
         guard !showsMarkdownSource, storage.length > 0 else { return false }
         let index = textView.characterIndexForInsertion(at: point)
-        let line = document.line(at: document.lineIndex(containing: min(index, storage.length)))
+        let line = document.line(containing: clamped(index))
         let spans = document.spans(inLineAt: line.index)
         let offset = index - line.range.location
 
@@ -1329,8 +1279,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             copyCodeBlock(openingFenceAt: line.index)
             return true
         }
-        guard !isRevealed(line), let box = spans.first(where: { if case .taskMarker = $0.kind { true } else { false } })
-        else { return false }
+        guard !isRevealed(line), let box = spans.first(where: \.kind.isTaskMarker) else { return false }
         let boxRange = NSRange(location: line.range.location + box.range.location, length: box.range.length)
         let origin = textView.textContainerOrigin
         let hit =
@@ -1409,18 +1358,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// Names that start with the query first, then names that contain it; ignoring case and without repeats.
-    private static func names(matching query: String, in names: [String], limit: Int = 8) -> [String] {
-        var prefix: [String] = []
-        var inside: [String] = []
+    private static func names(matching query: String, in names: [String]) -> [String] {
         var seen: Set<String> = []
-        for name in names where seen.insert(name.lowercased()).inserted {
-            if name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil {
-                prefix.append(name)
-            } else if name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil {
-                inside.append(name)
-            }
-        }
-        return Array((prefix + inside).prefix(limit))
+        return Suggestion.ranked(
+            names.compactMap { name in
+                guard seen.insert(name.lowercased()).inserted,
+                    let found = name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive])
+                else { return nil }
+                return (name, found.lowerBound == name.startIndex ? .starts : .contains)
+            })
     }
 
     /// Where `range` is on screen.
@@ -1451,7 +1397,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     private func accept(_ suggestion: Suggestion) {
         guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.replacing(range, with: suggestion.insert) }
+        _ = run { _, _ in EditCommands.completing(range, with: suggestion.insert) }
     }
 
     func replaceCompletedShortcode() {
@@ -1467,7 +1413,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         var next = index + 1
         while next < document.lineCount, case .code = document.line(at: next).info.block {
             let line = document.line(at: next)
-            let code = document.spans(inLineAt: next).first { if case .codeBlock = $0.kind { true } else { false } }
+            let code = document.spans(inLineAt: next).first(where: \.kind.isCodeBlock)
             let range = code.map { NSRange(location: line.range.location + $0.range.location, length: $0.range.length) }
             lines.append(storage.mutableString.substring(with: range ?? line.range))
             next += 1
@@ -1483,7 +1429,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// is drawn inside the text, so this is how the keyboard and VoiceOver reach it (audit A11Y-5).
     public var codeBlockAtCaret: Int? {
         guard document.lineCount > 0 else { return nil }
-        var index = document.lineIndex(containing: min(textView.selectedRange().location, storage.length))
+        var index = document.lineIndex(containing: clamped(textView.selectedRange().location))
         while index >= 0 {
             switch document.line(at: index).info.block {
             case .fence(_, isOpening: true): return index
@@ -1535,15 +1481,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Ticks or unticks the checkbox of a task line as an undoable edit.
     public func toggleTask(inLineAt index: Int) {
-        let line = document.line(at: index)
-        guard let checked = line.info.listItem?.checked,
-            let box = document.spans(inLineAt: index).first(where: { $0.kind == .taskMarker(checked: checked) })
+        guard
+            let edit = EditCommands.toggleTask(
+                inLineAt: index, document: document, selection: textView.selectedRange())
         else { return }
-        let mark = NSRange(location: line.range.location + box.range.location + 1, length: 1)
-        let replacement = checked ? " " : "x"
-        guard textView.shouldChangeText(in: mark, replacementString: replacement) else { return }
-        storage.replaceCharacters(in: mark, with: replacement)
-        textView.didChangeText()
+        _ = apply(edit)
     }
 
     /// The URL of a link or bare URL at a line offset (clicks land between characters, so check both sides).

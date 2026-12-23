@@ -4,7 +4,7 @@
 import Foundation
 import MarkdownEngine
 
-/// The times Remind Me offers (the owner's design of 2026-10-15). A menu item's tag is its raw value.
+/// The times Remind Me offers (the owner's design, 2026-10-15). A menu item's tag is its raw value.
 public enum ReminderPreset: Int, CaseIterable, Sendable {
     case inAnHour, thisEvening, tomorrowMorning, nextMonday
 

@@ -115,8 +115,8 @@ extension MarkdownDocument {
         let all = string as NSString
         return (0..<lineCount).compactMap { index in
             let spans = spans(inLineAt: index)
-            guard let marker = spans.first(where: { $0.kind == .taskMarker(checked: false) }),
-                let span = spans.first(where: { if case .reminder = $0.kind { true } else { false } }),
+            guard let marker = spans.first(where: \.kind.isUntickedTask),
+                let span = spans.first(where: \.kind.isReminder),
                 case .reminder(let time) = span.kind
             else { return nil }
             let content = all.substring(with: line(at: index).range) as NSString

@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
@@ -218,6 +219,79 @@ import Testing
 
         #expect(FileManager.default.fileExists(atPath: to.path), "the note moved while the backup ran")
         #expect(contents(of: backup.url).values.contains("# Old"))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// With the archive inside the notes folder there is one list, and a note on it is gone when its turn comes.
+    @Test func aNoteArchivedBeforeItsTurnIsInTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# Two", to: "Two.md")
+        let archive = folder.notes.appending(path: "Archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let hasMoved = OSAllocatedUnfairLock(initialState: false)
+        // The first of the two to be read sends the other away.
+        let movers = [("One.md", "Two.md"), ("Two.md", "One.md")].map { read, other in
+            let from = folder.notes.appending(path: other)
+            let to = archive.appending(path: other)
+            return MovesOnRead(presenting: folder.notes.appending(path: read)) {
+                guard
+                    !hasMoved.withLock({ moved in
+                        defer { moved = true }
+                        return moved
+                    })
+                else { return }
+                try? FileManager.default.moveItem(at: from, to: to)  // the count below shows whether it moved
+            }
+        }
+        movers.forEach(NSFileCoordinator.addFilePresenter)
+        defer { movers.forEach(NSFileCoordinator.removeFilePresenter) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: archive.path).count == 1, "one moved meanwhile")
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# One", "# Two"]))
+        #expect(backup.noteCount == 2)
+    }
+
+    @Test func aNoteRenamedToOtherLetterCaseMeanwhileDoesNotStopTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# groceries", to: "groceries.md")
+        let from = folder.notes.appending(path: "groceries.md")
+        let to = folder.notes.appending(path: "Groceries.md")
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: from, to: to)  // a second reading finds it renamed already
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(contents(of: backup.url).values.contains("# groceries"))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// The note copied goes to the archive, and an older one comes out of it to the same place.
+    @Test func anotherNoteInACopiedOnesPlaceIsInTheBackupToo() async throws {
+        try write("# New", to: "Groceries.md")
+        try write("# Old", to: "Groceries 2026-09-18.md", in: outsideArchive)
+        let place = folder.notes.appending(path: "Groceries.md")
+        let old = outsideArchive.appending(path: "Groceries 2026-09-18.md")
+        let archived = outsideArchive.appending(path: "Groceries 2026-12-24.md")
+        let mover = MovesOnRead(presenting: old) {
+            // Only the first reading finds both where they were.
+            guard !FileManager.default.fileExists(atPath: archived.path) else { return }
+            try? FileManager.default.moveItem(at: place, to: archived)
+            try? FileManager.default.moveItem(at: old, to: place)
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# New", "# Old"]))
         #expect(backup.noteCount == 2)
     }
 

@@ -40,6 +40,9 @@ public enum Backups {
 
     /// How many backups are kept; the oldest go first.
     public static let kept = 30
+    /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it takes
+    /// what it has, and a note gone at its turn fails it.
+    private static let mostReadings = 5
     static let namePrefix = "Leaf Backup "
     static let manifestName = "Backup.json"
     static let notesName = "Notes"
@@ -75,18 +78,19 @@ public enum Backups {
         // runs in the same second never write into one (audit DS-14).
         let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
         do {
-            var notes = 0
-            var copied: Set<String> = []
-            var before: Int
             // A note can move while the backup runs (Unarchive, a notebook), out of a folder not read yet into one
-            // already read. So the folders are read again until nothing in them is new.
-            repeat {
-                before = copied.count
-                notes += try copyTree(notesFolder, to: partial.appending(path: notesName), leavingOut: &copied)
+            // already read, or be gone when its turn comes. So the folders are read again until nothing changed.
+            var copies = Copies()
+            for pass in 1...mostReadings {
+                copies.hasChanged = false
+                copies.allowsMoves = pass < mostReadings
+                try copyTree(notesFolder, to: partial.appending(path: notesName), into: &copies)
                 if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
-                    notes += try copyTree(archiveFolder, to: partial.appending(path: archiveName), leavingOut: &copied)
+                    try copyTree(archiveFolder, to: partial.appending(path: archiveName), into: &copies)
                 }
-            } while copied.count > before
+                if !copies.hasChanged { break }
+            }
+            let notes = copies.notes
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -189,23 +193,49 @@ public enum Backups {
         }
     }
 
+    /// The files one backup has copied so far.
+    private struct Copies {
+        /// Each file's copy and the number of the file it was made from, by its place in the backup.
+        var files: [String: (copy: URL, number: Int?)] = [:]
+        /// The notes (`.md` files) among them.
+        var notes = 0
+        /// A file was copied, or one listed was gone, since this was last false.
+        var hasChanged = false
+        /// Whether a listed file that is gone waits for the next reading; the last one fails instead.
+        var allowsMoves = true
+    }
+
     /// Copies every regular file under `source` (hidden files and folders, such as the trash, left out) into
-    /// `destination`, keeping the folder structure, but for those already `copied`, which it adds to. Answers how many
-    /// notes (`.md` files) it copied.
-    private static func copyTree(
-        _ source: URL, to destination: URL, leavingOut copied: inout Set<String>
-    ) throws -> Int {
+    /// `destination`, keeping the folder structure. A file already in `copies` stays as it was copied, unless another
+    /// file has its place now (a save puts one there, and so can a move): that one is copied over it.
+    private static func copyTree(_ source: URL, to destination: URL, into copies: inout Copies) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-        var notes = 0
+        // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown, the
+        // names stay apart: two notes taken for one would leave one out.
+        let tellsCaseApart =
+            (try? source.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
+            .volumeSupportsCaseSensitiveNames ?? true
         for (file, relative) in try files(in: source) {
             let target = destination.appending(path: relative)
-            guard copied.insert(target.path).inserted else { continue }
+            let place = tellsCaseApart ? target.path : target.path.lowercased()
+            // Asked before the copy: a file put in its place meanwhile is copied at the next reading.
+            let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? Int
+            let earlier = copies.files[place]
+            if let earlier, earlier.number == number || number == nil { continue }
+            copies.hasChanged = true
             try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: target) }  // a clone on APFS
-            if file.pathExtension.lowercased() == "md" { notes += 1 }
+            let fresh = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString)")
+            do {
+                try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: fresh) }  // a clone on APFS
+            } catch  where copies.allowsMoves && !fileManager.fileExists(atPath: file.path) {
+                continue  // moved or deleted since it was listed: the next reading finds it where it is
+            }
+            if let earlier { try fileManager.removeItem(at: earlier.copy) }  // Leaf's own, in the unfinished backup
+            try fileManager.moveItem(at: fresh, to: target)
+            copies.files[place] = (target, number)
+            if earlier == nil, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
         }
-        return notes
     }
 
     // MARK: Restoring

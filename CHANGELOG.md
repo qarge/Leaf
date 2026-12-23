@@ -100,8 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
-- Restoring the oldest of the 30 backups kept deleted that backup before a note was read from it, because the backup made before the restore pushed it out. The backup being restored is now never the one to go.
-- A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup.
+- Restoring the oldest of the 30 backups kept deleted that backup before a note was read from it, because the backup made before the restore pushed it out. The backup made before a restore now leaves the chosen one alone, and no daily backup runs while Leaf asks whether to restore.
+- A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup, or make it fail; so could a note renamed only in letter case.
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
 - A plain picture Encrypt is about to remove is recorded with the sealed save, so a quit midway leaves it for the next try, and a save that fails records nothing and removes the sealed copies it made; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
 - While Leaf's record of pictures to remove cannot be written, Encrypt still seals the note, says its pictures stay unencrypted for now, and seals them when the note next locks or opens; a damaged record is set aside and a new one started instead of keeping every later picture plain.

@@ -146,7 +146,7 @@ import Testing
         let work = try await store.createNotebook(named: "Work")
         _ = try await savedNote("# One", in: work)
         _ = try await savedNote("# Two", in: work)
-        #expect(try await store.deleteNotebook(work, keepingNotes: false))
+        #expect(try await store.deleteNotebook(work, keepsNotes: false))
         #expect(!FileManager.default.fileExists(atPath: work.path))
         let stack = store.trashFolder.appending(path: "Work")
         #expect(await store.summaries(in: stack).map(\.title).sorted() == ["One", "Two"])
@@ -155,9 +155,9 @@ import Testing
         _ = try await savedNote("# Three", in: home)
         try Data("keep".utf8).write(to: home.appending(path: "photo.jpg"))
         #expect(
-            try await store.deleteNotebook(home, keepingNotes: false) == false, "a folder holding other files stays")
+            try await store.deleteNotebook(home, keepsNotes: false) == false, "a folder holding other files stays")
         #expect(FileManager.default.fileExists(atPath: home.appending(path: "photo.jpg").path))
         #expect(await store.summaries(in: home).isEmpty)
-        await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepingNotes: true) }
+        await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepsNotes: true) }
     }
 }

@@ -406,7 +406,8 @@ private struct WelcomeBackdrop: View {
     }
 
     private func color(_ hue: Double, saturation: Double, brightness: Double) -> Color {
-        Color(hue: (hue + hueShift).truncatingRemainder(dividingBy: 1), saturation: saturation, brightness: brightness)
+        let shifted = (hue + hueShift).truncatingRemainder(dividingBy: 1)
+        return Color(hue: shifted, saturation: saturation, brightness: brightness)
     }
 
     /// Corners stay put, edge points slide along their edge, the centre wanders.

@@ -29,7 +29,7 @@ extension SheetController {
         guard let current = note, !current.isEncrypted, !editor.text.allSatisfy(\.isWhitespace) else {
             return NSSound.beep()
         }
-        await flush(renaming: true)
+        await flush(renames: true)
         // A failed save skipped the rename: a later save would rename the file after its place is taken below.
         guard !hasUnsavedChanges else { return }  // the failure is reported; the text stays in view
         await Preferences.testingPause(.settle)
@@ -56,7 +56,8 @@ extension SheetController {
         await openInWindow(summary.url, frame: nil)
     }
 
-    /// Reads a note into a new window. The caller waited while it opened elsewhere and found it shown nowhere, or holds it.
+    /// Reads a note into a new window. The caller waited while it opened elsewhere and found it shown nowhere, or holds
+    /// it.
     func openInWindow(_ url: URL, frame: NSRect?) async {
         guard let store else { return }
         let release = holdOpening(url)
@@ -112,8 +113,8 @@ extension SheetController {
     func applyAppearance(to sticky: StickyNoteWindow) {
         sticky.apply(
             style: Preferences.editorStyle, sharingType: panel.sharingType,
-            spellChecking: Preferences.isOn(Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault),
-            shortcodes: Preferences.isOn(
+            checksSpelling: Preferences.isOn(Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault),
+            completesShortcodes: Preferences.isOn(
                 Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault))
     }
 
@@ -144,8 +145,8 @@ extension SheetController {
     }
 
     /// Everything typed, in the sheet and in every window, saved: for quitting and for sleep.
-    func flushEverything(renaming: Bool) async {
-        await flush(renaming: renaming)
+    func flushEverything(renames: Bool) async {
+        await flush(renames: renames)
         for sticky in stickies { await sticky.flush() }
     }
 

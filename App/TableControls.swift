@@ -46,7 +46,7 @@ final class TableControls {
         editor.textView.tableMenu = Self.menuItem()
         selectionObserver = NotificationCenter.default.addObserver(
             forName: NSTextView.didChangeSelectionNotification, object: editor.textView, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.dismiss() } }
     }
 
     isolated deinit {
@@ -74,7 +74,7 @@ final class TableControls {
     }
 
     private func toggle() {
-        model.isOpen ? close() : open()
+        model.isOpen ? dismiss() : open()
     }
 
     private func open() {
@@ -84,7 +84,7 @@ final class TableControls {
                 TableMenu(table: table) { [weak self] action in
                     // After the click is over: the menu's own view goes with it.
                     DispatchQueue.main.async {
-                        self?.close()
+                        self?.dismiss()
                         self?.editor.perform(action)
                     }
                 }
@@ -96,11 +96,12 @@ final class TableControls {
         model.isOpen = true
         events.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
-            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
+            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.dismiss() }
         }
     }
 
-    func close() {
+    /// Closes the menu; nothing when it is closed.
+    func dismiss() {
         guard model.isOpen else { return }
         events.stop()
         menu?.removeFromSuperview()
@@ -115,22 +116,23 @@ final class TableControls {
     /// room below; beside it, on its left, when there is room neither below nor above. Always inside the container.
     private func frame(for size: CGSize, under button: CGRect, in container: NSView) -> CGRect {
         let room = Self.shadowRoom
+        let gap = Look.Space.xs
         let bounds = container.bounds
         let menu = CGSize(width: size.width - 2 * room, height: size.height - 2 * room)
         // From the top, whichever way the container counts.
         let buttonTop = container.isFlipped ? button.minY : bounds.height - button.maxY
         let buttonBottom = buttonTop + button.height
-        var top = buttonBottom + 4
+        var top = buttonBottom + gap
         var right = button.maxX
-        if top + menu.height > bounds.height - 4 {
-            if buttonTop - 4 - menu.height >= 4 {
-                top = buttonTop - 4 - menu.height
+        if top + menu.height > bounds.height - gap {
+            if buttonTop - gap - menu.height >= gap {
+                top = buttonTop - gap - menu.height
             } else {
-                top = min(max(4, buttonTop), bounds.height - 4 - menu.height)
-                right = button.minX - 4
+                top = min(max(gap, buttonTop), bounds.height - gap - menu.height)
+                right = button.minX - gap
             }
         }
-        let left = min(max(4, right - menu.width), bounds.width - 4 - menu.width)
+        let left = min(max(gap, right - menu.width), bounds.width - gap - menu.width)
         let y = container.isFlipped ? top - room : bounds.height - top - menu.height - room
         return CGRect(x: left - room, y: y, width: size.width, height: size.height)
     }
@@ -145,7 +147,7 @@ private struct TableButton: View {
             systemImage: "ellipsis", label: "Table", size: Look.IconButtonSize.small, staysPressed: model.isOpen,
             action: model.onToggle
         )
-        .padding(4)
+        .padding(Look.Space.xs)
         .accessibilityIdentifier("tableButton")
     }
 }

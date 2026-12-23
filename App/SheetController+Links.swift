@@ -70,7 +70,7 @@ extension SheetController {
             $0.title.localizedCaseInsensitiveCompare(wanted) == .orderedSame
         }
         if let existing { return await open(existing.url) }
-        await flush(renaming: true)
+        await flush(renames: true)
         guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))

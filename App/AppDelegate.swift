@@ -44,7 +44,7 @@ final class AppDelegate: NSObject {
     }
 
     private func saveNow() {
-        Task { await sheet.flushEverything(renaming: false) }
+        Task { await sheet.flushEverything(renames: false) }
     }
 
     /// Sleep, a changed setting and changed fonts.
@@ -489,7 +489,7 @@ extension AppDelegate: NSApplicationDelegate {
     /// Quits once everything typed is saved; when something could not be, it asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await sheet.flushEverything(renaming: true)
+            await sheet.flushEverything(renames: true)
             guard sheet.hasUnsavedChangesAnywhere else {
                 sender.reply(toApplicationShouldTerminate: true)
                 return
@@ -503,7 +503,7 @@ extension AppDelegate: NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             alert.addButton(withTitle: String(localized: "Cancel"))
             // Not run here: a modal alert inside a task holds the main queue, and every save with it, until answered.
-            sheet.presentAlert(alert, onSheet: false) {
+            sheet.presentAlert(alert, isOnSheet: false) {
                 sender.reply(toApplicationShouldTerminate: $0 == .alertFirstButtonReturn)
             }
         }

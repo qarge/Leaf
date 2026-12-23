@@ -31,8 +31,10 @@ enum Look {
     static let pressed = Color.primary.opacity(0.12)
     /// The toolbar's rule and separators.
     static let hairline = Color.primary.opacity(0.1)
+    /// The sheet of paper behind the text.
+    static let paper = NSColor.textBackgroundColor
     /// The toolbar strip's background.
-    static let toolbarFill = Color(nsColor: .textBackgroundColor).opacity(0.5)
+    static let toolbarFill = Color(nsColor: paper).opacity(0.5)
     /// The layer behind a card over a screen.
     static let dimming = Color.black.opacity(0.18)
     /// The keyboard focus ring.

@@ -173,7 +173,8 @@ coloured shadow) is a named constant of it (DS-1.5) **(C)**.
 | `Look.hover` (new) | a row or plain button under the pointer | primary at 0.06 (the segments' 0.07 too) |
 | `Look.pressed` (new) | the same while pressed | primary at 0.12 |
 | `Look.hairline` (new) | the toolbar's rule, separators | primary at 0.1 |
-| `Look.toolbarFill` (new) | the strip's background | text background at 0.5 |
+| `Look.paper` | the sheet of paper behind the text | the system's text background |
+| `Look.toolbarFill` (new) | the strip's background | `paper` at 0.5 |
 | `Look.dimming` (new) | the layer behind a card over a screen | black at 0.18 |
 | `Look.focusRing` (new) | the keyboard focus ring | accent at 0.75 |
 | `Look.softTop`, `softBottom`, `softFill`, `softLight`, `softShade` | the soft UI surfaces | as now, light and dark |
@@ -208,7 +209,7 @@ A new subject adds a row here first.
 **DS-2.7 Light and dark.** Every colour token is defined for both appearances (`Look.dynamic`), is a system colour that
 adapts, or is fixed by design: `mint`, `teal`, the accents and the danger paint. A fixed white or black appears only in
 shadows, in `Look.dimming`, in the glass fallback's highlight, and on paint: a painted button's text, an icon tile's
-symbol, a swatch's check.
+symbol, a swatch's check. A template image is drawn in black: only its opacity counts.
 
 ### 2.5 Shadows and elevation
 

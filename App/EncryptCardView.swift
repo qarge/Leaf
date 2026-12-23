@@ -19,7 +19,7 @@ struct EncryptCardView: View {
             title: isChanging ? Text("Change Password") : Text("Encrypt the Note"), detail: detail,
             onCancel: model.onCancelEncrypting
         ) {
-            if model.cardPurpose == .newPassword(alsoTouchID: true) {
+            if model.cardPurpose == .newPassword(addsTouchID: true) {
                 (model.usesTouchID
                     ? Text("Touch ID also opens it on this Mac.") : Text("Your Mac’s password also opens it here."))
                     .font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)

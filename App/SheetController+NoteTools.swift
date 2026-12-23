@@ -62,7 +62,7 @@ extension SheetController {
     func scheduleStats(after delay: Duration = statsPause) {
         statsTask?.cancel()
         statsTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(for: delay)  // cancelled, it is checked below
             // The text is copied once typing pauses, not on every keystroke (audit CP-16).
             guard !Task.isCancelled, let text = self?.editor.text else { return }
             let stats = await Self.stats(of: text)
@@ -236,8 +236,8 @@ extension SheetController {
         findBar.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(findBar)
         NSLayoutConstraint.activate([
-            findBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -8),
-            findBar.topAnchor.constraint(equalTo: container.topAnchor, constant: Look.toolbarHeight + 4),
+            findBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Look.Space.m),
+            findBar.topAnchor.constraint(equalTo: container.topAnchor, constant: Look.toolbarHeight + Look.Space.xs),
         ])
     }
 
@@ -254,11 +254,11 @@ extension SheetController {
         find.showProgress(editor.findProgress)
     }
 
-    func closeFind(returningFocus: Bool = true) {
+    func closeFind(returnsFocus: Bool = true) {
         guard find.isVisible else { return }
         find.isVisible = false
         findBar.removeFromSuperview()
         editor.clearFind()
-        if returningFocus { panel.makeFirstResponder(editor.textView) }
+        if returnsFocus { panel.makeFirstResponder(editor.textView) }
     }
 }

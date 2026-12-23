@@ -28,7 +28,7 @@ struct ChoiceDropdown<Value: Hashable>: View {
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
         // Not an overlay of the button: the rows and cards after it were drawn over such a menu and took its clicks,
-        // and its rows took the button's name for their own (the owner's report of 2026-10-01).
+        // and its rows took the button's name for their own (the owner's report, 2026-10-01).
         .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
             isOpen ? [DropdownMenus.Entry(button: bounds, content: AnyView(menuView))] : []
         }

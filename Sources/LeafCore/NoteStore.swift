@@ -75,7 +75,9 @@ extension NoteStoreError: LocalizedError {
                 localized:
                     "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
                 comment: "A move failed; the argument is the full path of the journal file to move away by hand")
-        case .notUTF8, .notInTrash, .notANotebook, .locked, .notInStore, .heldBackListUnavailable:
+        case .notUTF8:
+            String(localized: "This file is not UTF-8 text, so Leaf leaves it untouched.")
+        case .notInTrash, .notANotebook, .locked, .notInStore, .heldBackListUnavailable:
             nil
         }
     }
@@ -595,13 +597,13 @@ public actor NoteStore {
     }
 
     /// Puts a note from the trash back, named after its title. A note from a stack goes into its notebook, made
-    /// again when it is gone, or into the notes folder when `intoNotebook` is false; a loose note always goes into
+    /// again when it is gone, or into the notes folder when `returnsToNotebook` is false; a loose note always goes into
     /// the notes folder. A stack left empty is removed.
-    public func restoreFromTrash(_ url: URL, intoNotebook: Bool = true, untitledPrefix: String) throws -> URL {
+    public func restoreFromTrash(_ url: URL, returnsToNotebook: Bool = true, untitledPrefix: String) throws -> URL {
         let stack = url.deletingLastPathComponent()
         let stacked = isStack(stack)
         let place =
-            stacked && intoNotebook
+            stacked && returnsToNotebook
             ? try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix) : folder
         let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
         if stacked { _ = try? removeIfEmpty(stack) }
@@ -1310,16 +1312,16 @@ public actor NoteStore {
         return target
     }
 
-    /// Deletes a notebook: its notes move into the notes folder (`keepingNotes`) or go to the trash as its stack,
+    /// Deletes a notebook: its notes move into the notes folder (`keepsNotes`) or go to the trash as its stack,
     /// then the folder goes, once nothing else is in it.
     /// - Returns: false when other files (not notes) kept the folder.
     @discardableResult
-    public func deleteNotebook(_ notebook: URL, keepingNotes: Bool) throws -> Bool {
+    public func deleteNotebook(_ notebook: URL, keepsNotes: Bool) throws -> Bool {
         guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
         for note in Self.noteFiles(in: notebook) {
-            _ = keepingNotes ? try move(note, toNotebook: nil) : try moveToTrash(note)
+            _ = keepsNotes ? try move(note, toNotebook: nil) : try moveToTrash(note)
         }
         return try removeIfEmpty(notebook)
     }

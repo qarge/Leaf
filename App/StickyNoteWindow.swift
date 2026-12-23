@@ -177,12 +177,12 @@ final class StickyNoteWindow: NSObject {
         }
     }
 
-    func apply(style: EditorStyle, sharingType: NSWindow.SharingType, spellChecking: Bool, shortcodes: Bool) {
+    func apply(style: EditorStyle, sharingType: NSWindow.SharingType, checksSpelling: Bool, completesShortcodes: Bool) {
         if editor.style != style { editor.style = style }
         panel.sharingType = sharingType
         editor.sharingType = sharingType
-        editor.textView.isContinuousSpellCheckingEnabled = spellChecking
-        editor.emojiShortcodes = shortcodes
+        editor.textView.isContinuousSpellCheckingEnabled = checksSpelling
+        editor.emojiShortcodes = completesShortcodes
     }
 
     /// Restyles after fonts changed, although the setting did not.

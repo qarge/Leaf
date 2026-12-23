@@ -9,6 +9,9 @@ struct LockedNoteView: View {
     @Bindable var model: LockModel
     @FocusState private var isFocused: Bool
 
+    /// The password's field and its button, at most.
+    private static let passwordWidth: CGFloat = 320
+
     /// A sheet shorter than the lock (it can be 200 points high) scrolls it, so the field is never cut off. One scroll
     /// view at any height, centring the lock when it fits: two faces of `ViewThatFits` made the field anew as the sheet
     /// was resized, and it lost the keyboard.
@@ -21,7 +24,7 @@ struct LockedNoteView: View {
     }
 
     private var lock: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Look.Space.xl) {
             IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: Look.TileSize.dialog)
                 .accessibilityHidden(true)
             Text(verbatim: model.title).font(.leafTitle).multilineTextAlignment(.center).lineLimit(2)
@@ -35,7 +38,7 @@ struct LockedNoteView: View {
                 ways
             }
         }
-        .padding(24)
+        .padding(Look.Inset.dialog)
         .frame(maxWidth: .infinity)
     }
 
@@ -54,7 +57,7 @@ struct LockedNoteView: View {
                 .multilineTextAlignment(.center)
         }
         if model.showsPasswordField {
-            HStack(spacing: 8) {
+            HStack(spacing: Look.Space.m) {
                 SoftField(title: "Password") {
                     SecureField("Password", text: $model.password)
                         .focused($isFocused)
@@ -65,7 +68,7 @@ struct LockedNoteView: View {
                     .disabled(model.isWorking || model.password.isEmpty)
                     .accessibilityIdentifier("unlockButton")
             }
-            .frame(maxWidth: 320)
+            .frame(maxWidth: Self.passwordWidth)
         } else if model.hasPassword {
             SoftTextButton(title: "Use Password…") {
                 model.showsPasswordField = true

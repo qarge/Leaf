@@ -236,13 +236,14 @@ extension SheetController {
 
     /// The version of the block in the note's file, read off the main thread; nil when it holds none or is unreadable.
     @concurrent nonisolated private static func blockVersion(of file: URL) async -> UInt8? {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }  // unknown, as documented
         return NoteCipher.version(of: NoteText(parsing: text).body)
     }
 
     /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
-    /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
-    private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
+    /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the
+    /// enclave.
+    private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockError>? {
         await Preferences.testingPause(.password)
         if let typed {
             do {
@@ -257,6 +258,7 @@ extension SheetController {
         let reason = String(localized: "unlock “\(lockModel.title)”")
         guard NoteCipher.version(of: locked.body) != 1 else {
             guard let kept = await NotesPassword.password(reason: reason) else { return nil }
+            // Whatever the reason, nothing changes: the lock says that this password does not open the note.
             guard let key = try? await Self.key(opening: locked.body, password: kept) else {
                 return .failure(.keptDoesNotOpen)
             }
@@ -301,9 +303,9 @@ extension SheetController {
             guard Preferences.store.bool(forKey: Preferences.touchIDNoticeShown) else {
                 return openEncryptCard(.touchIDNotice)
             }
-            await encrypt(with: nil, hint: nil, touchID: true)
-        case .password: openEncryptCard(.newPassword(alsoTouchID: false))
-        case .both: openEncryptCard(.newPassword(alsoTouchID: true))
+            await encrypt(with: nil, hint: nil, usesTouchID: true)
+        case .password: openEncryptCard(.newPassword(addsTouchID: false))
+        case .both: openEncryptCard(.newPassword(addsTouchID: true))
         }
     }
 
@@ -311,26 +313,27 @@ extension SheetController {
     func submitEncryptCard(password: String?, hint: String) async {
         switch lockModel.cardPurpose {
         case .touchIDNotice:  // shown until a note is sealed after it: a failure shows the word again next time
-            guard await encrypt(with: nil, hint: nil, touchID: true) else { return }
+            guard await encrypt(with: nil, hint: nil, usesTouchID: true) else { return }
             Preferences.store.set(true, forKey: Preferences.touchIDNoticeShown)
-        case .newPassword(let alsoTouchID):
-            await encrypt(with: password, hint: hint, touchID: alsoTouchID)
+        case .newPassword(let addsTouchID):
+            await encrypt(with: password, hint: hint, usesTouchID: addsTouchID)
         case .changePassword:
             guard let password else { return }
             await changePassword(to: password, hint: hint)
         }
     }
 
-    /// Seals the note in view, and the pictures it shows, for `password` and, when `touchID`, for this Mac's enclave;
-    /// then removes the plain originals for good and says what stays readable (whole-note encryption design,
+    /// Seals the note in view, and the pictures it shows, for `password` and, when `usesTouchID`, for this Mac's
+    /// enclave; then removes the plain originals for good and says what stays readable (whole-note encryption design,
     /// 2026-12-06). Answers whether the note in view was sealed.
     @discardableResult
-    func encrypt(with password: String?, hint: String?, touchID: Bool) async -> Bool {
-        guard let store, let start = note, !start.isEncrypted, password != nil || touchID, !lockModel.isWorking else {
+    func encrypt(with password: String?, hint: String?, usesTouchID: Bool) async -> Bool {
+        guard let store, let start = note, !start.isEncrypted, password != nil || usesTouchID, !lockModel.isWorking
+        else {
             return false
         }
         lockModel.isWorking = true
-        let sealed = await seal(start, with: password, hint: hint, touchID: touchID, in: store)
+        let sealed = await seal(start, with: password, hint: hint, usesTouchID: usesTouchID, in: store)
         lockModel.isWorking = false
         guard let sealed else { return false }
         if sealed.isInView {
@@ -346,12 +349,12 @@ extension SheetController {
     /// Writes the note sealed, with its pictures sealed first; nil when nothing was written. Typing waits meanwhile: a
     /// key pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
     /// `waiting` counts the pictures left plain because the held-back list could not take their originals.
-    private func seal(_ start: Note, with password: String?, hint: String?, touchID: Bool, in store: NoteStore)
+    private func seal(_ start: Note, with password: String?, hint: String?, usesTouchID: Bool, in store: NoteStore)
         async -> (links: SealedLinks, isInView: Bool, waiting: Int)?
     {
         let enclave: EnclaveRecipient?
         do {
-            enclave = touchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
+            enclave = usesTouchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
             return nil
@@ -639,12 +642,12 @@ extension SheetController {
         panel.makeFirstResponder(card)
     }
 
-    func closeEncryptCard(returningFocus: Bool = true) {
+    func closeEncryptCard(returnsFocus: Bool = true) {
         guard let card = encryptCard else { return }
         card.removeFromSuperview()
         encryptCard = nil
         lockModel.password = ""
         lockModel.verify = ""
-        if returningFocus, mode == .editor, isSheetShown { focusNoteContent() }
+        if returnsFocus, mode == .editor, isSheetShown { focusNoteContent() }
     }
 }

@@ -3,11 +3,11 @@
 
 import AppKit
 
-/// The sheet of paper behind the text: `textBackgroundColor`, faded by the transparency setting so that the blurred
+/// The sheet of paper behind the text: `Look.paper`, faded by the transparency setting so that the blurred
 /// desktop behind the window shows through.
 final class PaperView: NSView {
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.textBackgroundColor.setFill()
+        Look.paper.setFill()
         dirtyRect.fill()
     }
 }

@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// The strip above a note: a round button back to the gallery on the left; on the right a new note, find, the outline
-/// and the More menu, so nothing about a note needs a shortcut (the owner's request of 2026-10-06).
+/// and the More menu, so nothing about a note needs a shortcut (the owner's request, 2026-10-06).
 struct EditorToolbar: View {
     let model: EditorToolbarModel
     let info: NoteInfoModel

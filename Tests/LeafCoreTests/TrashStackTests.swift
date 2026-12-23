@@ -69,7 +69,7 @@ import Testing
         #expect(store.notebooks().map(name) == ["Work"])
         #expect(exists(stack), "the stack still holds Two")
 
-        let loose = try await store.restoreFromTrash(two, intoNotebook: false, untitledPrefix: "Untitled")
+        let loose = try await store.restoreFromTrash(two, returnsToNotebook: false, untitledPrefix: "Untitled")
         #expect(place(loose) == name(folder.notes), "into the notes folder itself")
         #expect(!exists(stack), "an emptied stack is removed")
     }
@@ -140,7 +140,7 @@ import Testing
         let before = try Data(contentsOf: note.url)
         _ = try await savedNote("# Plan\nanother")  // the name is taken in the notes folder
 
-        #expect(try await store.deleteNotebook(work, keepingNotes: true))
+        #expect(try await store.deleteNotebook(work, keepsNotes: true))
         #expect(!exists(work))
         #expect(await store.summaries().map { name($0.url) }.sorted() == ["Plan 2.md", "Plan.md"])
         #expect(
@@ -153,7 +153,7 @@ import Testing
         let work = try await store.createNotebook(named: "Work")
         _ = try await savedNote("# One", in: work)
         _ = try await savedNote("# Two", in: work)
-        #expect(try await store.deleteNotebook(work, keepingNotes: false))
+        #expect(try await store.deleteNotebook(work, keepsNotes: false))
         #expect(!exists(work))
         let stack = try #require(store.trashStacks().first)
         #expect(name(stack.url) == "Work")

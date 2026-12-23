@@ -271,7 +271,7 @@ own.
 
 **CV-5.3 `try?` only where a failure changes nothing** for the notes or the person: removing Leaf's own temporary or
 leftover files, an optional cache, a file attribute. Unless it removes Leaf's own temporary or leftover files, a
-trailing comment says why the failure is harmless. Never on a read that decides whether to overwrite
+comment after it or right above it says why the failure is harmless. Never on a read that decides whether to overwrite
 (`NoteStore.existingData`), never on a write of typed text, never in an action the person started.
 
 ```swift

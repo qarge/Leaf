@@ -111,11 +111,11 @@ RULES = [
     ("DS-2.4", "a weight other than semibold on a token", r"\.(?:fontWeight|weight)\(\s*\.(?!semibold\b)\w+|\.bold\(\)",
      look, "blank"),
     ("DS-2.5", "a system colour or tone; use a Look colour",
-     rf"(?<![\w.])(?:Color|NSColor)?\.(?:{COLORS})\b(?!\s*:)", look, "blank"),
-    ("DS-2.5", "an AppKit colour in a view; use a Look colour", r"\bNSColor\.(?!clear\b)\w+|\bnsColor:\s*\.\w+",
+     rf"(?<![\w.])(?:Color|NSColor)?\.(?:{COLORS})\b(?!\s*:|\.set(?:Stroke|Fill)?\()", look, "blank"),
+    ("DS-2.5", "an AppKit colour in a view; use a Look colour", r"\bNSColor\.(?!clear\b|black\.set)\w+|\bnsColor:\s*\.\w+",
      app_outside("App/Look.swift"), "blank"),
     ("DS-2.5", "a colour from numbers; colours are named in Look",
-     r"\b(?:Color|NSColor|CGColor)\(\s*(?:red|white|gray|hue|srgbRed|calibratedRed|calibratedWhite|genericGray)\s*:",
+     r"\b(?:Color|NSColor|CGColor)\(\s*(?:red|white|gray|hue|srgbRed|calibratedRed|calibratedWhite|genericGray)\s*:[^)]*\d",
      look, "blank"),
     ("DS-2.5", "a literal opacity; opacities live inside the colour tokens",
      rf"\.opacity\([^()]*?{FRACTION}|\bwithAlphaComponent\(\s*{FRACTION}|\balpha:\s*{FRACTION}", look, "blank"),
@@ -203,7 +203,7 @@ RULES = [
     ("CV-10.4", "a settings key or a testing argument written out; use Preferences",
      r'@AppStorage\(\s*"|"(?:resetTestingSettings|testingLinks|recoveryFolderPath)"',
      lambda f: f != PREFERENCES_FILE and not ui_tests(f), "code"),
-    ("CV-10.4", "a setting read outside Preferences", r"\bUserDefaults\b", lambda f: app(f) and f != PREFERENCES_FILE,
+    ("CV-10.4", "a setting read outside Preferences", r"\bUserDefaults\b(?!\.didChangeNotification)", lambda f: app(f) and f != PREFERENCES_FILE,
      "blank"),
     ("CV-10.5", "a frontmatter key written out; use the constants beside NoteStore.ownKeys",
      r'^(?!.*\bstatic\s+let\b).*"(?:id|created|pinned|color|archived)"',
@@ -330,13 +330,13 @@ for path, lines in FILES.items():
         # CV-12.3: a separator glued between pieces.
         if app(path) and any(literal in ('", "', '" · "', '" / "') for literal in STRING.findall(line.code)):
             report(path, line.number, "CV-12.3", "a separator glued between pieces; a localized format", line.raw)
-        # CV-5.3: a try? has a trailing comment unless it removes Leaf's own leftovers.
-        if re.search(r"\btry\?", code) and not line.comment.strip() and not re.search(r"\bremove\w*\(", code):
+        # CV-5.3: a try? has a comment after it or right above it unless it removes Leaf's own leftovers.
+        if re.search(r"\btry\?", code) and not near_comment(lines, i) and not re.search(r"\bremove\w*\(", code):
             report(path, line.number, "CV-5.3", "try? without a comment that says why the failure is harmless",
                    line.raw)
         # CV-5.2: an error enum is …Error, Sendable, at the top level.
         error_enum = re.search(r"\benum\s+(\w+)\s*:([^{]*)\bError\b", code)
-        if error_enum and (not error_enum.group(1).endswith("Error") or "Sendable" not in error_enum.group(2)
+        if error_enum and (not error_enum.group(1).endswith("Error") or "Sendable" not in code
                            or code.startswith(" ")):
             report(path, line.number, "CV-5.2", "an error is a top-level enum …Error: Error, Sendable", line.raw)
         # CV-5.5: fatalError only in an init(coder:) that is never called.

@@ -27,11 +27,13 @@ extension SheetController {
     /// current work is done, so it never holds up its caller, and alerts that arrive meanwhile wait their turn.
     /// Afterwards the keyboard goes back to the app the user was in (audit AP-8); hiding Leaf for that hid the notes'
     /// own windows too (AP-9, AP-11). A question hands the button pressed to `answer` (CV-6.5). One that must stay up
-    /// whatever happens to the sheet (`onSheet` false: the quit question) comes on its own, as with the sheet hidden:
-    /// on the sheet, an outside click would hide it with the sheet, and Leaf would wait for an answer it no longer shows.
-    func presentAlert(_ alert: NSAlert, onSheet: Bool = true, answer: ((NSApplication.ModalResponse) -> Void)? = nil) {
+    /// whatever happens to the sheet (`isOnSheet` false: the quit question) comes on its own, as with the sheet hidden:
+    /// on the sheet, an outside click would hide it with the sheet, and Leaf would wait for an answer it no longer
+    /// shows.
+    func presentAlert(_ alert: NSAlert, isOnSheet: Bool = true, answer: ((NSApplication.ModalResponse) -> Void)? = nil)
+    {
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
-        guard !isSheetShown || !onSheet else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
+        guard !isSheetShown || !isOnSheet else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
         waitingAlerts.append((alert, answer))
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
         // with it all main-actor work (saves, opening notes), until it is answered. The modal panel mode too: while
@@ -76,12 +78,7 @@ extension SheetController {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")
-        alert.informativeText =
-            if case NoteStoreError.notUTF8 = error {
-                String(localized: "This file is not UTF-8 text, so Leaf leaves it untouched.")
-            } else {
-                error.localizedDescription
-            }
+        alert.informativeText = error.localizedDescription
         presentAlert(alert)
     }
 

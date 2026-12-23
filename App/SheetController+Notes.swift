@@ -102,15 +102,15 @@ extension SheetController {
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
-    func flush(renaming: Bool = false) async {
-        if renaming { rememberCaret() }
+    func flush(renames: Bool = false) async {
+        if renames { rememberCaret() }
         do {
             try await autosaver.flush()
         } catch {
             return  // reported through onError; the recovery journal still holds the text
         }
         // A locked note's title cannot be read, and the empty editor over it has none.
-        guard renaming, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
+        guard renames, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
         else { return }
         note.body = editor.text
         do {
@@ -140,7 +140,7 @@ extension SheetController {
             present(.editor)
             return true
         }
-        await flush(renaming: true)
+        await flush(renames: true)
         guard !hasUnsavedChanges, self.store === store else {  // saving failed: keep the text in view
             show()
             return false
@@ -200,7 +200,7 @@ extension SheetController {
 
     /// Reads a note into the sheet that the caller holds (`holdOpening`) and no editor shows.
     func readIntoSheet(_ url: URL, in store: NoteStore, selecting selection: (String) -> NSRange?) async {
-        await flush(renaming: true)
+        await flush(renames: true)
         guard !hasUnsavedChanges else { return present(.editor) }
         do {
             let next = try await store.open(url)
@@ -214,11 +214,11 @@ extension SheetController {
     /// Marks a note as opening into the sheet or a window, until it is shown or the open failed, or as read and written
     /// by the gallery where no editor shows it (a change of its keys, the archive): call what it returns then. Set
     /// before the first await, after `waitWhileOpening` and the checks of where the note shows.
-    /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A second
-    ///   read would move the base under the editor that shows the note, and that editor's next save would go over an
-    ///   edit made elsewhere; a file without an `id` would open in two editors.
-    /// - Self-deleting notes stay away from it (`trashSelfDeletedNotes`): until it is shown, neither `note` nor a window
-    ///   names it. A check either sees the hold or ran first, and then the open finds no file.
+    /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A
+    ///   second read would move the base under the editor that shows the note, and that editor's next save would go
+    ///   over an edit made elsewhere; a file without an `id` would open in two editors.
+    /// - Self-deleting notes stay away from it (`trashSelfDeletedNotes`): until it is shown, neither `note` nor a
+    ///   window names it. A check either sees the hold or ran first, and then the open finds no file.
     func holdOpening(_ url: URL) -> () -> Void {
         let path = url.resolvingSymlinksInPath().path
         notesOpening.append(path)
@@ -437,7 +437,7 @@ extension SheetController {
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
         if note != nil, NoteNaming.title(of: editor.text) == title { return present(.editor) }
-        await flush(renaming: true)
+        await flush(renames: true)
         guard !hasUnsavedChanges, self.store === store else { return show() }
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))

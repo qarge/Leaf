@@ -6,18 +6,18 @@ import Foundation
 import LocalAuthentication
 import os
 
-/// The one notes password an earlier Leaf kept on this Mac for Touch ID (ADR-0018). Nothing is encrypted with it any
-/// more (ADR-0019): it only opens version 1 notes through Touch ID. It is sealed to a Secure Enclave key that works only
-/// after Touch ID or the Mac's password: an ephemeral key's agreement with it, through HKDF, gives the AES-GCM key. The
-/// Keychain that Touch ID can guard needs an entitlement an ad-hoc signed Leaf does not have (-34018, the spike of
-/// 2026-10-17); the enclave key does not. Testing runs read nothing kept, so they never ask for Touch ID.
-enum NotesPassword {
-    /// Why kept data gives no password.
-    private enum KeptError: Error {
-        /// It opened, but is not text.
-        case notText
-    }
+/// Why the kept data gives no password.
+private enum NotesPasswordError: Error, Sendable {
+    /// It opened, but is not text.
+    case notText
+}
 
+/// The one notes password an earlier Leaf kept on this Mac for Touch ID (ADR-0018). Nothing is encrypted with it any
+/// more (ADR-0019): it only opens version 1 notes through Touch ID. It is sealed to a Secure Enclave key that works
+/// only after Touch ID or the Mac's password: an ephemeral key's agreement with it, through HKDF, gives the AES-GCM
+/// key. The Keychain that Touch ID can guard needs an entitlement an ad-hoc signed Leaf does not have (-34018); the
+/// enclave key does not. Testing runs read nothing kept, so they never ask for Touch ID.
+enum NotesPassword {
     private struct Kept: Sendable {
         let key: Data
         let ephemeral: Data
@@ -68,7 +68,7 @@ enum NotesPassword {
             let secret = try key.sharedSecretFromKeyAgreement(
                 with: P256.KeyAgreement.PublicKey(rawRepresentation: kept.ephemeral))
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: kept.box), using: boxKey(secret))
-            guard let password = String(validating: plain, as: UTF8.self) else { throw KeptError.notText }
+            guard let password = String(validating: plain, as: UTF8.self) else { throw NotesPasswordError.notText }
             return password
         }
     }

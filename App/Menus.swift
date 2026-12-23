@@ -292,7 +292,7 @@ extension ActionMenu.Item {
             isDisabled: isDisabled, isChecked: isChecked, unfolds: unfolds, detail: detail, action: action)
     }
 
-    /// Delete When Unused, its choices unfolding under it (the owner's choice of 2026-10-15): never, or after a day,
+    /// Delete When Unused, its choices unfolding under it (the owner's choice, 2026-10-15): never, or after a day,
     /// a week or a month without an edit. `deletes` is the day the note goes, shown under the name.
     static func deleteWhenUnused(days: Int?, deletes: Date?, choose: @escaping (Int?) -> Void) -> Self {
         let choices: [(days: Int?, title: LocalizedStringKey)] = [

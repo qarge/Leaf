@@ -109,8 +109,8 @@ final class SheetController: NSObject {
     private var maximizedFrame: NSRect?
     var onNotesFolderChange: ((URL) -> Void)?
     var store: NoteStore?
-    /// Set with every note shown, and when Encrypt or Remove Encryption writes the one in view without showing it again:
-    /// the editor seals what is pasted into an encrypted note.
+    /// Set with every note shown, and when Encrypt or Remove Encryption writes the one in view without showing it
+    /// again: the editor seals what is pasted into an encrypted note.
     var note: Note? {
         didSet { editor.holdsEncryptedNote = note?.isEncrypted == true }
     }
@@ -258,8 +258,8 @@ final class SheetController: NSObject {
         gallery.onRenameNotebook = { [weak self] notebook, name in
             Task { await self?.renameNotebook(notebook, to: name) }
         }
-        gallery.onDeleteNotebook = { [weak self] notebook, keepingNotes in
-            Task { await self?.deleteNotebook(notebook, keepingNotes: keepingNotes) }
+        gallery.onDeleteNotebook = { [weak self] notebook, keepsNotes in
+            Task { await self?.deleteNotebook(notebook, keepsNotes: keepsNotes) }
         }
         backups.onBackUp = { [weak self] reason in
             guard let self else { throw CancellationError() }
@@ -272,8 +272,8 @@ final class SheetController: NSObject {
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
         gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
-        gallery.onRestoreNotes = { [weak self] notes, intoNotebook in
-            Task { await self?.restoreFromTrash(notes, intoNotebook: intoNotebook) }
+        gallery.onRestoreNotes = { [weak self] notes, returnsToNotebook in
+            Task { await self?.restoreFromTrash(notes, returnsToNotebook: returnsToNotebook) }
         }
         gallery.onRestoreStack = { [weak self] stack in Task { await self?.restoreStack(stack) } }
         gallery.onRestoreAll = { [weak self] in Task { await self?.restoreAll() } }
@@ -338,7 +338,7 @@ final class SheetController: NSObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.closeMoreMenu()
-                self.tableControls?.close()
+                self.tableControls?.dismiss()
                 self.editor.dismissCompletion()  // its own window, over the dimming
                 if self.panel.firstResponder is NSTextView { self.panel.makeFirstResponder(nil) }
             }
@@ -372,7 +372,7 @@ final class SheetController: NSObject {
             Preferences.isOn(
                 Preferences.hideAfterOpeningElsewhere, byDefault: Preferences.hidesAfterOpeningElsewhereByDefault)
         else { return }
-        hide(returningKeyboard: opener.map(AppBundle.isBackgroundOnly) ?? false)
+        hide(returnsKeyboard: opener.map(AppBundle.isBackgroundOnly) ?? false)
     }
 
     /// Opens `url` in the app that handles it, and steps aside when one did.
@@ -439,7 +439,7 @@ final class SheetController: NSObject {
             shownSelection = gallery.selection
             present(.gallery)
         }
-        await flush(renaming: true)
+        await flush(renames: true)
         // A note chosen with the arrows while the list caught up stays chosen (review RV-10); otherwise the
         // selection follows the open note, which the rename may have given a new file name.
         let userMoved = showAtOnce && gallery.selection != shownSelection
@@ -587,7 +587,7 @@ final class SheetController: NSObject {
         let opening = !isSheetShown
         if mode != newMode {
             if newMode != .editor {
-                closeFind(returningFocus: false)
+                closeFind(returnsFocus: false)
                 closeOutline()
             }
             mode = newMode
@@ -703,10 +703,10 @@ final class SheetController: NSObject {
     /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
     /// above it; the other screens draw their own.
     func show(_ view: NSView, withToolbar hasToolbar: Bool = false) {
-        tableControls?.close()
+        tableControls?.dismiss()
         closeMoreMenu()
         editor.dismissCompletion()
-        closeEncryptCard(returningFocus: false)
+        closeEncryptCard(returnsFocus: false)
         for subview in container.subviews where subview !== backdrop && subview !== paper {
             subview.removeFromSuperview()
         }
@@ -787,17 +787,17 @@ final class SheetController: NSObject {
     /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
     var isSheetShown: Bool { panel.isVisible && !isSlidingOut }
 
-    /// Hides at once; saving and renaming continue in the background. `returningKeyboard` false leaves the keyboard
+    /// Hides at once; saving and renaming continue in the background. `returnsKeyboard` false leaves the keyboard
     /// to an app the sheet just opened.
-    func hide(returningKeyboard: Bool = true) {
+    func hide(returnsKeyboard: Bool = true) {
         guard isSheetShown else { return }
         galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
-        closeFind(returningFocus: false)
+        closeFind(returnsFocus: false)
         closeOutline()
         closeMoreMenu()
-        tableControls?.close()
+        tableControls?.dismiss()
         editor.dismissCompletion()
-        closeEncryptCard(returningFocus: false)
+        closeEncryptCard(returnsFocus: false)
         lockModel.password = ""  // a password half typed into the lock goes with it
         lockModel.showProblem(nil)
         if !slideOut() { panel.orderOut(nil) }
@@ -810,14 +810,14 @@ final class SheetController: NSObject {
         // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
         // another window is open. With none known, or quit since, the app of the frontmost window takes it, as when an
         // app hides, or the Finder. Hiding Leaf for that hid the notes' own windows too (CV-6.5).
-        if returningKeyboard, NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+        if returnsKeyboard, NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
             let back =
                 lastOtherApp.flatMap { $0.isTerminated ? nil : $0 } ?? Self.appInFront()
                 ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
             back?.activate(from: .current, options: [])
         }
         Task {  // holds the controller on purpose: what was typed is saved and the note locks, whatever comes after
-            await flush(renaming: true)
+            await flush(renames: true)
             await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
         }
     }

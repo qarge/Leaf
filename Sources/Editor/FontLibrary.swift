@@ -28,12 +28,14 @@ public enum FontLibrary {
     /// Has the system download a family Apple offers (a few seconds). Once downloaded, it stays on the Mac for every
     /// app, as in Font Book. For a family this Mac has, it answers at once. It gives up after `timeout`, because
     /// without a connection the system may keep reporting a stalled download instead of an error.
-    public nonisolated static func download(_ family: String, timeout: Duration = .seconds(120)) async throws {
+    @concurrent public nonisolated static func download(_ family: String, timeout: Duration = .seconds(120))
+        async throws
+    {
         let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: family] as CFDictionary)
         let deadline = ContinuousClock.now + timeout
         let state = OSAllocatedUnfairLock(initialState: (failure: (any Error)?.none, finished: false))
         // The system reports no percentages for most fonts (only "stalled"), so the app shows a spinner.
-        let matched: Bool = try await withCheckedThrowingContinuation { continuation in
+        let isFound: Bool = try await withCheckedThrowingContinuation { continuation in
             @Sendable func finish(_ result: Result<Bool, any Error>) {
                 let first = state.withLock { state in
                     defer { state.finished = true }
@@ -59,15 +61,16 @@ public enum FontLibrary {
             }
             if !started { finish(.failure(FontLibraryError.notAvailable(family))) }
         }
-        guard matched else { throw FontLibraryError.notAvailable(family) }
+        guard isFound else { throw FontLibraryError.notAvailable(family) }
     }
 
     // MARK: Added font files
 
-    /// The families in the added font files, each with the files that hold it.
-    public nonisolated static func addedFonts(in folder: URL) -> [String: [URL]] {
+    /// The families in the added font files, each with the files that hold it. Throws when the folder is there but
+    /// cannot be read.
+    public nonisolated static func addedFonts(in folder: URL) throws -> [String: [URL]] {
         var fonts: [String: [URL]] = [:]
-        for file in files(in: folder) {
+        for file in try files(in: folder) {
             for family in families(in: file) { fonts[family, default: []].append(file) }
         }
         return fonts
@@ -89,15 +92,15 @@ public enum FontLibrary {
                 CFErrorGetCode(error) != CTFontManagerError.alreadyRegistered.rawValue
             {
                 try? FileManager.default.removeItem(at: copy)  // a copy that cannot be used would only linger
-                throw error
+                throw FontLibraryError.refused(file, reason: error.localizedDescription)
             }
         }
         return sorted(Set(found.flatMap(\.families)))
     }
 
     /// Registers every added font file again, as each launch must. Answers when CoreText is done.
-    public nonisolated static func registerAddedFonts(in folder: URL) async {
-        let urls = files(in: folder)
+    @concurrent public nonisolated static func registerAddedFonts(in folder: URL) async throws {
+        let urls = try files(in: folder)
         guard !urls.isEmpty else { return }
         await withCheckedContinuation { continuation in
             // One batch posts one change notification, so the editor restyles once.
@@ -111,7 +114,7 @@ public enum FontLibrary {
     /// Unregisters an added family and deletes Leaf's copies of its files; a collection file goes with every family
     /// in it. The files the user chose stay where they were.
     public nonisolated static func remove(family: String, from folder: URL) throws {
-        for file in addedFonts(in: folder)[family] ?? [] {
+        for file in try addedFonts(in: folder)[family] ?? [] {
             var error: Unmanaged<CFError>?
             _ = CTFontManagerUnregisterFontsForURL(file as CFURL, .process, &error)
             _ = error?.takeRetainedValue()
@@ -121,6 +124,7 @@ public enum FontLibrary {
 
     // MARK: Helpers
 
+    /// The families CoreText finds in a file, sorted; none when it is not a font.
     nonisolated static func families(in file: URL) -> [String] {
         let descriptors = CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor] ?? []
         return sorted(Set(descriptors.compactMap(family)))
@@ -131,9 +135,13 @@ public enum FontLibrary {
     }
 
     /// A missing folder holds no fonts; it is made when the first one is added.
-    private nonisolated static func files(in folder: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+    private nonisolated static func files(in folder: URL) throws -> [URL] {
+        do {
+            return try FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
     }
 
     /// `Name.ttf`, `Name 2.ttf`, …: never overwrites a file that is already there.

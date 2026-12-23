@@ -9,4 +9,6 @@ public enum FontLibraryError: Error, Equatable, Sendable {
     case notAFont(URL)
     /// Neither this Mac nor Apple's catalogue has the family.
     case notAvailable(String)
+    /// The system refused a font file, for the reason it gives.
+    case refused(URL, reason: String)
 }

@@ -4981,6 +4981,17 @@
         }
       }
     },
+    "Leaf could not read the added fonts: %@": {
+      "comment": "%@ is the reason, a sentence",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать добавленные шрифты: %@"
+          }
+        }
+      }
+    },
     "Leaf could not remove the font: %@": {
       "comment": "%@ is the reason, a sentence",
       "localizations": {

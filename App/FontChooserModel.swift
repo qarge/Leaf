@@ -106,10 +106,16 @@ final class FontChooserModel {
                 Self.requested = (family, chosen)
                 select(family)
             }
-        } catch FontLibraryError.notAFont(let file) {
-            message = String(localized: "“\(file.lastPathComponent)” is not a font file.")
         } catch {
-            message = String(localized: "Leaf could not add the font: \(error.localizedDescription)")
+            reload()  // the files before the one that failed are in
+            message =
+                switch error {
+                case FontLibraryError.notAFont(let file):
+                    String(localized: "“\(file.lastPathComponent)” is not a font file.")
+                case FontLibraryError.refused(_, let reason):
+                    String(localized: "Leaf could not add the font: \(reason)")
+                default: String(localized: "Leaf could not add the font: \(error.localizedDescription)")
+                }
         }
     }
 
@@ -122,8 +128,9 @@ final class FontChooserModel {
             message = String(localized: "Leaf could not remove the font: \(error.localizedDescription)")
         }
         reload()
-        // The Mac may have the same family; only one that is gone gives way to the default face.
-        if chosen == family, !installed.contains(family) { select(EditorFont.system.rawValue) }
+        // The Mac may have the same family, or a file could not be deleted; only one that is gone gives way to the
+        // default face.
+        if chosen == family, !installed.contains(family), !added.contains(family) { select(EditorFont.system.rawValue) }
     }
 
     /// The family's own face for its name, unless the face cannot spell it: symbol fonts, scripts without Latin
@@ -147,8 +154,13 @@ final class FontChooserModel {
     }
 
     private func reload() {
-        added = FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        do {
+            added = try FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        } catch {
+            added = []
+            message = String(localized: "Leaf could not read the added fonts: \(error.localizedDescription)")
+        }
         installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
         chosen = Self.storedChoice
     }

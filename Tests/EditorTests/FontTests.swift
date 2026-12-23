@@ -66,12 +66,12 @@ import Testing
 
         #expect(try FontLibrary.add([file], to: fonts) == ["Georgia"])
         #expect(try FontLibrary.add([file], to: fonts) == ["Georgia"])  // a second copy never overwrites the first
-        let copies = try #require(FontLibrary.addedFonts(in: fonts)["Georgia"])
+        let copies = try #require(try FontLibrary.addedFonts(in: fonts)["Georgia"])
         #expect(copies.map(\.lastPathComponent).sorted() == ["My Georgia 2.ttf", "My Georgia.ttf"])
         #expect(copies.allSatisfy(Self.isRegistered))
 
         try FontLibrary.remove(family: "Georgia", from: fonts)
-        #expect(FontLibrary.addedFonts(in: fonts).isEmpty)
+        #expect(try FontLibrary.addedFonts(in: fonts).isEmpty)
         #expect(!copies.contains { FileManager.default.fileExists(atPath: $0.path) })
         #expect(FileManager.default.fileExists(atPath: file.path))  // the file the user chose stays
     }
@@ -94,10 +94,21 @@ import Testing
         try FileManager.default.copyItem(at: Self.georgia, to: copy)
         try Data("not a font".utf8).write(to: fonts.appending(path: "stray.txt"))  // skipped, not fatal
 
-        await FontLibrary.registerAddedFonts(in: fonts)
+        try await FontLibrary.registerAddedFonts(in: fonts)
         #expect(Self.isRegistered(copy))
         try FontLibrary.remove(family: "Georgia", from: fonts)
-        await FontLibrary.registerAddedFonts(in: try Self.folder().appending(path: "missing"))  // returns at once
+        try await FontLibrary.registerAddedFonts(in: Self.folder().appending(path: "missing"))  // returns at once
+    }
+
+    /// A folder that cannot be read is no empty one: Leaf says so instead of showing no added fonts.
+    @Test func aFolderThatCannotBeReadIsAnError() async throws {
+        let fonts = try Self.folder()
+        try FileManager.default.copyItem(at: Self.georgia, to: fonts.appending(path: "Georgia.ttf"))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: fonts.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fonts.path) }
+        #expect(throws: CocoaError.self) { try FontLibrary.addedFonts(in: fonts) }
+        #expect(throws: CocoaError.self) { try FontLibrary.remove(family: "Georgia", from: fonts) }
+        await #expect(throws: CocoaError.self) { try await FontLibrary.registerAddedFonts(in: fonts) }
     }
 
     @Test func aFamilyThisMacHasNeedsNoDownload() async throws {

@@ -451,7 +451,13 @@ extension AppDelegate: NSApplicationDelegate {
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
         observeChanges()
-        Task { await FontLibrary.registerAddedFonts(in: Preferences.fontsFolder) }
+        Task {
+            do {
+                try await FontLibrary.registerAddedFonts(in: Preferences.fontsFolder)
+            } catch {  // the text draws in the system face; the font chooser says why
+                Log.app.error("Could not read the added fonts: \(error.localizedDescription, privacy: .private)")
+            }
+        }
         sheet.onNotesFolderChange = { [weak self] folder in self?.openNotesFolder(folder) }
         openNotesFolder(Preferences.notesFolder)
         if !Preferences.isWelcomeShown { sheet.showWelcome() }

@@ -94,6 +94,7 @@ final class SheetController: NSObject {
     private lazy var welcomeView = topAligned(
         NSHostingView(
             rootView: WelcomeView(
+                backups: backups,
                 onStart: { [weak self] in self?.finishWelcome() },
                 onNotesFolderChange: { [weak self] folder in self?.onNotesFolderChange?(folder) })))
     var mode = Mode.editor

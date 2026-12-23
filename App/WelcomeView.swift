@@ -8,6 +8,7 @@ import SwiftUI
 /// The first-launch tour, one idea per step over a moving gradient: what Leaf is, the key that summons it, the other
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
+    let backups: BackupModel
     let onStart: () -> Void
     /// After another notes folder was chosen, as from Settings.
     let onNotesFolderChange: (URL) -> Void
@@ -188,7 +189,10 @@ struct WelcomeView: View {
                     FolderRow(
                         title: "Notes", path: notesFolderPath,
                         detail: "Pick a folder in iCloud Drive to have them on every Mac.",
-                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                    )
+                    // A restore started in Settings opens its folder anew as it ends, over one chosen meanwhile.
+                    .disabled(backups.isRestoring)
                 }
             }
         }

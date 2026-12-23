@@ -700,7 +700,8 @@ Welcome's backdrop stands still; the bounce is off; the sheet appears without sl
 (DS-6.3, DS-6.2, DS-6.1), not in each view.
 
 **DS-6.5 Contrast:** text has at least 4.5:1 against what it sits on and a mark 3:1, in both appearances; an accent
-whose deeper end falls below that gets a darker shade for text.
+whose deeper end falls below that gets a darker shade for text. In dark, the editor's tags in Ocean and Berry (2.9:1 and
+3.2:1) wait for a lighter one.
 
 **DS-6.6 Keyboard focus:** the controls that take the keyboard's focus are listed here when it is built; each shows
 `Look.focusRing` at `Stroke.ring`, with the concentric radius (DS-2.3).

@@ -264,14 +264,35 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Re-applies the base font to the stored text and redraws everything.
     private func applyBaseStyle() {
-        textView.typingAttributes = style.baseAttributes
-        textView.font = style.baseFont
-        storage.setAttributes(style.baseAttributes, range: fullRange)
-        invalidateDisplay(fullRange)
+        keepingPlace {
+            textView.typingAttributes = style.baseAttributes
+            textView.font = style.baseFont
+            storage.setAttributes(style.baseAttributes, range: fullRange)
+            invalidateDisplay(fullRange)
+        }
     }
 
     func appearanceDidChange() {
-        invalidateDisplay(fullRange)
+        keepingPlace { invalidateDisplay(fullRange) }
+    }
+
+    /// Redraws the whole text with the line at the top of the view left where it is: TextKit estimates the heights
+    /// above the view anew, and a scrolled note would jump to other text.
+    private func keepingPlace(_ redraw: () -> Void) {
+        let clip = scrollView.contentView
+        let scrolled = clip.bounds.minY
+        guard scrolled > 0 else { return redraw() }
+        let first = NSRange(
+            location: textView.characterIndexForInsertion(at: NSPoint(x: 0, y: scrolled)),
+            length: 0)
+        let before = containerRect(of: first)
+        redraw()
+        guard let before else { return }
+        textView.scrollRangeToVisible(first)  // lays out down to the line, so its rect is known
+        guard let after = containerRect(of: first) else { return }
+        let place = clip.bounds.offsetBy(dx: 0, dy: scrolled + after.minY - before.minY - clip.bounds.minY)
+        clip.scroll(to: clip.constrainBoundsRect(place).origin)
+        scrollView.reflectScrolledClipView(clip)
     }
 
     // MARK: Text

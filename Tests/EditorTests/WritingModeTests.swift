@@ -46,6 +46,38 @@ import Testing
         #expect(alpha(styled, at: 0) == 0)
     }
 
+    /// A redraw of the whole text estimates the heights above the view anew: the line being read stays where it was.
+    @Test func aNewStyleOrAppearanceKeepsThePlaceInTheText() {
+        let (editor, window) = EmojiTests.makeEditor()
+        defer { window.close() }
+        let lines = (1...300).map {
+            $0.isMultiple(of: 7)
+                ? "# Heading \($0)" : "Line \($0) " + String(repeating: "and more words ", count: $0 % 9)
+        }
+        editor.load(lines.joined(separator: "\n"), selection: NSRange(location: 0, length: 0))
+        let read = (editor.text as NSString).range(of: "Line 200")
+        editor.selectAtTop(read)
+        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))  // the caret elsewhere, as when reading
+        func offset() -> CGFloat {
+            (editor.containerRect(of: read)?.minY ?? .nan) - editor.scrollView.contentView.bounds.minY
+        }
+        let before = offset()
+
+        var style = editor.style
+        style.accent = .systemPink
+        editor.style = style
+        #expect(abs(offset() - before) < 1, "another accent: \(offset()) after \(before)")
+
+        editor.appearanceDidChange()
+        #expect(abs(offset() - before) < 1, "light to dark: \(offset()) after \(before)")
+
+        style.fontSize += 3
+        editor.style = style
+        #expect(
+            abs(offset() - before) < 10,
+            "larger text, and so is what shows of the line above: \(offset()) after \(before)")
+    }
+
     @Test func typewriterModeKeepsTheCaretLineInTheMiddle() async throws {
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }

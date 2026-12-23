@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
@@ -176,6 +177,198 @@ import Testing
         #expect(Backups.list(in: backups).count == Backups.kept + 1)
     }
 
+    /// The backup made before a restore is one more than are kept: the one to go is never the one being restored.
+    @Test func theOldestBackupStaysWhileItIsBeingRestored() async throws {
+        try write("# Lost long ago", to: "Lost.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let oldest = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily, now: start)
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "Lost.md"))
+        try write("# One", to: "One.md")
+        for day in 1..<Backups.kept {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+
+        try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .beforeRestore,
+            now: start.addingTimeInterval(Double(Backups.kept) * 86_400), sparing: oldest)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
+        let report = try await Backups.restore(oldest, into: store)
+
+        #expect(report.restored == 1)
+        #expect(try readString(folder.notes.appending(path: "Lost.md")) == "# Lost long ago")
+    }
+
+    /// Unarchive while a backup runs takes a note out of the archive, not read yet, into the notes, already read.
+    @Test func aNoteMovedWhileTheBackupRunsIsInIt() async throws {
+        try write("# One", to: "One.md")
+        try write("# Old", to: "Old.md", in: outsideArchive)
+        let from = outsideArchive.appending(path: "Old.md")
+        let to = folder.notes.appending(path: "Old.md")
+        // Called as the backup reads One.md: the notes folder has been listed by then, the archive has not.
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: from, to: to)  // the second reading finds it moved already
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(FileManager.default.fileExists(atPath: to.path), "the note moved while the backup ran")
+        #expect(contents(of: backup.url).values.contains("# Old"))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// With the archive inside the notes folder there is one list, and a note on it is gone when its turn comes.
+    @Test func aNoteArchivedBeforeItsTurnIsInTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# Two", to: "Two.md")
+        let archive = folder.notes.appending(path: "Archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let hasMoved = OSAllocatedUnfairLock(initialState: false)
+        // The first of the two to be read sends the other away.
+        let movers = [("One.md", "Two.md"), ("Two.md", "One.md")].map { read, other in
+            let from = folder.notes.appending(path: other)
+            let to = archive.appending(path: other)
+            return MovesOnRead(presenting: folder.notes.appending(path: read)) {
+                guard
+                    !hasMoved.withLock({ moved in
+                        defer { moved = true }
+                        return moved
+                    })
+                else { return }
+                try? FileManager.default.moveItem(at: from, to: to)  // the count below shows whether it moved
+            }
+        }
+        movers.forEach(NSFileCoordinator.addFilePresenter)
+        defer { movers.forEach(NSFileCoordinator.removeFilePresenter) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: archive.path).count == 1, "one moved meanwhile")
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# One", "# Two"]))
+        #expect(backup.noteCount == 2)
+    }
+
+    @Test func aNoteRenamedToOtherLetterCaseMeanwhileDoesNotStopTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# groceries", to: "groceries.md")
+        let from = folder.notes.appending(path: "groceries.md")
+        let to = folder.notes.appending(path: "Groceries.md")
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: from, to: to)  // a second reading finds it renamed already
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(contents(of: backup.url).values.contains("# groceries"))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// The note copied goes to the archive, and an older one comes out of it to the same place.
+    @Test func anotherNoteInACopiedOnesPlaceIsInTheBackupToo() async throws {
+        try write("# New", to: "Groceries.md")
+        try write("# Old", to: "Groceries 2026-09-18.md", in: outsideArchive)
+        let place = folder.notes.appending(path: "Groceries.md")
+        let old = outsideArchive.appending(path: "Groceries 2026-09-18.md")
+        let archived = outsideArchive.appending(path: "Groceries 2026-12-24.md")
+        let mover = MovesOnRead(presenting: old) {
+            // Only the first reading finds both where they were.
+            guard !FileManager.default.fileExists(atPath: archived.path) else { return }
+            try? FileManager.default.moveItem(at: place, to: archived)
+            try? FileManager.default.moveItem(at: old, to: place)
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# New", "# Old"]))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// An archive on a disk that goes away: the notes not copied yet are missing, not deleted.
+    @Test func anArchiveThatGoesAwayFailsTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        try write("# B", to: "B.md", in: outsideArchive)
+        let archive = outsideArchive
+        let away = folder.url.appending(path: "Unmounted")
+        let movers = ["A.md", "B.md"].map { name in
+            MovesOnRead(presenting: archive.appending(path: name)) {
+                try? FileManager.default.moveItem(at: archive, to: away)  // the second reader finds it gone already
+            }
+        }
+        movers.forEach(NSFileCoordinator.addFilePresenter)
+        defer { movers.forEach(NSFileCoordinator.removeFilePresenter) }
+
+        await #expect(throws: (any Error).self) {
+            try await Backups.make(notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+        }
+        #expect(FileManager.default.fileExists(atPath: away.path), "it went away meanwhile")
+        #expect(Backups.list(in: backups).isEmpty)
+    }
+
+    /// Finder's Locked and an access list go with a copy, and such a copy can be neither renamed nor deleted.
+    @Test func aLockedNoteIsBackedUpAndItsBackupCanGo() async throws {
+        try write("# Locked", to: "Locked.md")
+        try write("# Kept", to: "Kept.md")
+        let note = folder.notes.appending(path: "Locked.md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: note.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: note.path) }
+        let kept = folder.notes.appending(path: "Kept.md").path
+        let rule = try await ExternalProgram.run(
+            URL(filePath: "/bin/chmod"), arguments: ["+a", "everyone deny delete", kept], timeout: .seconds(10))
+        #expect(rule.status == 0)
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept"]))
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).isEmpty)
+    }
+
+    /// Saves keep every reading changing, and in the last one a note leaves its place to another and lands where the
+    /// backup has looked already.
+    @Test func aNoteReplacedInTheLastReadingStaysInTheBackup() async throws {
+        try write("# Busy", to: "Busy.md")
+        try write("# First", to: "Plan.md", in: outsideArchive)
+        try write("# Second", to: "Second.md", in: folder.url)
+        let busy = folder.notes.appending(path: "Busy.md")
+        let place = outsideArchive.appending(path: "Plan.md")
+        let second = folder.url.appending(path: "Second.md")
+        let moved = folder.notes.appending(path: "Moved.md")
+        let readings = OSAllocatedUnfairLock(initialState: 0)
+        let writer = MovesOnRead(presenting: busy) {
+            let reading = readings.withLock {
+                $0 += 1
+                return $0
+            }
+            // Another file each time, so the next reading differs.
+            try? Data("# Busy \(reading)".utf8).write(to: busy, options: .atomic)
+            guard reading == 5 else { return }
+            try? FileManager.default.moveItem(at: place, to: moved)
+            try? FileManager.default.moveItem(at: second, to: place)
+        }
+        NSFileCoordinator.addFilePresenter(writer)
+        defer { NSFileCoordinator.removeFilePresenter(writer) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(FileManager.default.fileExists(atPath: moved.path), "five readings")
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# First", "# Second"]))
+    }
+
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
         try write("# One", to: "One.md")
@@ -254,5 +447,22 @@ import Testing
 
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
         #expect(try readString(locked) == "# Locked\nnewer", "never written over unseen")
+    }
+}
+
+/// Does something as soon as another reads its file under coordination, before the read goes on.
+private final class MovesOnRead: NSObject, NSFilePresenter {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    private let act: @Sendable () -> Void
+
+    init(presenting url: URL, act: @escaping @Sendable () -> Void) {
+        presentedItemURL = url
+        self.act = act
+    }
+
+    func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) {
+        act()
+        reader(nil)
     }
 }

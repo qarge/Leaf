@@ -487,9 +487,7 @@ struct SettingsView: View {
             let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
-        if Backups.isInside(url, URL(filePath: notesFolderPath))
-            || Backups.isInside(url, archiveFolder)
-        {
+        if url.isInside(URL(filePath: notesFolderPath)) || url.isInside(archiveFolder) {
             backups.message = String(
                 localized:
                     "That folder is inside your notes. Choose one outside them, or backups would copy themselves.")

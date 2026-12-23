@@ -975,20 +975,20 @@ private struct NotebookPickerCard: View {
     @State private var name = ""
 
     var body: some View {
-        let here = note.url.deletingLastPathComponent().resolvingSymlinksInPath().path
+        let here = note.url.deletingLastPathComponent()
         OverlayCard(
             panel: Text("Move to Notebook"), systemImage: "folder.fill", colors: Look.Tile.notebook, onCancel: dismiss
         ) {
             VStack(alignment: .leading, spacing: Look.Space.xxs) {
                 Destination(
                     title: Text("No Notebook"), systemImage: "tray.full",
-                    isSelected: !model.notebooks.contains { $0.resolvingSymlinksInPath().path == here }
+                    isSelected: !model.notebooks.contains { $0.isSameFile(as: here) }
                 ) { move(into: nil) }
                 ForEach(model.notebooks, id: \.self) { notebook in
                     Destination(
                         title: Text(verbatim: notebook.lastPathComponent),
                         systemImage: model.systemImage(for: .notebook(notebook)),
-                        isSelected: notebook.resolvingSymlinksInPath().path == here
+                        isSelected: notebook.isSameFile(as: here)
                     ) { move(into: notebook) }
                 }
             }

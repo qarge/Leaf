@@ -78,7 +78,7 @@ public enum PictureSealing {
     /// plain link to it still needs the file it resolves to, though Leaf never seals a symlink itself.
     private static func namedInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
         guard let url = Attachments.pictureURL(for: source, in: notesFolder),
-            Backups.isInside(url, Attachments.folder(in: notesFolder))
+            url.isInside(Attachments.folder(in: notesFolder))
         else { return nil }
         return url
     }

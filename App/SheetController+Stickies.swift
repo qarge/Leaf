@@ -11,8 +11,7 @@ import os
 /// Notes in their own windows beside the sheet.
 extension SheetController {
     func sticky(showing url: URL) -> StickyNoteWindow? {
-        let path = url.resolvingSymlinksInPath().path
-        return stickies.first { $0.note.url.resolvingSymlinksInPath().path == path }
+        stickies.first { $0.note.url.isSameFile(as: url) }
     }
 
     /// Saves and closes the window of a note before the gallery moves it. False when its text could not be saved:
@@ -48,7 +47,7 @@ extension SheetController {
     func openInWindow(_ summary: NoteSummary) async {
         await waitWhileOpening(summary.url)  // one reader at a time (`holdOpening`): then it is found where it shows
         if let sticky = sticky(showing: summary.url) { return sticky.show() }
-        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+        if summary.url.isSameFile(as: note?.url) {
             let wasGallery = mode == .gallery
             await openCurrentNoteInWindow()
             if wasGallery { await toggleGallery() }
@@ -66,7 +65,7 @@ extension SheetController {
             await Preferences.testingPause("testingWindowReadDelay")
             let opened = try await store.open(url)
             guard self.store === store, note?.id != opened.id, !opened.isEncrypted,
-                url.resolvingSymlinksInPath().path != note?.url.resolvingSymlinksInPath().path,  // a file with no id
+                !url.isSameFile(as: note?.url),  // a file with no id
                 sticky(showing: url) == nil, !stickies.contains(where: { $0.note.id == opened.id })
             else { return }
             let sticky = StickyNoteWindow(note: opened, store: store, frame: frame)
@@ -134,7 +133,7 @@ extension SheetController {
             else { continue }
             await waitWhileOpening(url)
             guard self.store === store, sticky(showing: url) == nil,
-                url.resolvingSymlinksInPath().path != note?.url.resolvingSymlinksInPath().path
+                !url.isSameFile(as: note?.url)
             else { continue }
             let frame = entry["frame"].map(NSRectFromString)
             let visible =

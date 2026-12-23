@@ -22,9 +22,8 @@ extension SheetController {
         var moved = false
         for summary in await store.allSummaries()
         where !summary.pinned && (summary.deletes.map { $0 <= today } ?? false) {
-            let path = summary.url.resolvingSymlinksInPath().path
-            guard self.store === store, sticky(showing: summary.url) == nil, !notesOpening.contains(path),
-                path != note?.url.resolvingSymlinksInPath().path
+            guard self.store === store, sticky(showing: summary.url) == nil, !isOpening(summary.url),
+                !summary.url.isSameFile(as: note?.url)
             else { continue }
             do {
                 if try await store.trashIfDue(summary.url, today: today) != nil { moved = true }

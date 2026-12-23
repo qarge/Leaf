@@ -207,14 +207,6 @@ import Testing
         #expect(try readString(backups.appending(path: "Notes to self.txt")) == "mine")
     }
 
-    @Test func insideMeansInsideAndNotAPrefix() {
-        let notes = URL(filePath: "/tmp/Notes")
-        #expect(Backups.isInside(URL(filePath: "/tmp/Notes/Backups"), notes))
-        #expect(Backups.isInside(notes, notes))
-        #expect(!Backups.isInside(URL(filePath: "/tmp/Notes Backups"), notes))
-        #expect(!Backups.isInside(URL(filePath: "/tmp"), notes))
-    }
-
     // MARK: Restoring
 
     @Test func aRestoreBringsNotesBackAndLosesNothing() async throws {

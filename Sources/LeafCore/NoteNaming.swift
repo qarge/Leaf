@@ -43,7 +43,7 @@ public enum NoteNaming {
         let base = (fileName as NSString).deletingPathExtension
         var candidate = folder.appending(path: fileName)
         var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path), !isSameFile(candidate, current) {
+        while FileManager.default.fileExists(atPath: candidate.path), !candidate.isSameFile(as: current) {
             candidate = folder.appending(path: "\(base) \(suffix).md")
             suffix += 1
         }
@@ -94,13 +94,5 @@ public enum NoteNaming {
             result.append(character)
         }
         return result.trimmingCharacters(in: .whitespaces)
-    }
-
-    private static func isSameFile(_ a: URL, _ b: URL?) -> Bool {
-        guard let b,
-            let idA = try? a.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
-            let idB = try? b.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
-        else { return false }
-        return idA.isEqual(idB)
     }
 }

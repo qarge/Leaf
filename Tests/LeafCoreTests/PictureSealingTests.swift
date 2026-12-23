@@ -211,7 +211,7 @@ import Testing
         let back = try PictureSealing.unsealLinks(in: body, notesFolder: notes)
         let path = SealedPicture.parts(of: sources(back.body)[0]).path.removingPercentEncoding ?? ""
         let written = notes.appending(path: path)
-        #expect(Backups.isInside(written, Attachments.folder(in: notes)))
+        #expect(written.isInside(Attachments.folder(in: notes)))
         #expect(written.pathExtension == "png")
         #expect(try Data(contentsOf: written) == a)
         #expect(

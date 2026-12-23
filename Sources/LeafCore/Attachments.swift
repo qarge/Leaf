@@ -300,7 +300,7 @@ extension Attachments {
     /// Whether the walk for links leaves out a folder: a hidden one other than the trash, or `skipping`.
     private static func isPassedBy(_ folder: URL, skipping: URL) -> Bool {
         let name = folder.lastPathComponent
-        return (name.hasPrefix(".") && name != ".trash") || Backups.isInside(folder, skipping)
+        return (name.hasPrefix(".") && name != ".trash") || folder.isInside(skipping)
     }
 
     /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no

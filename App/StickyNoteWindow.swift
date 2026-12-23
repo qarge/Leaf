@@ -242,8 +242,7 @@ final class StickyNoteWindow: NSObject, NSWindowDelegate {
 
     /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
     private func reloadIfChanged(_ urls: [URL]) async {
-        let path = note.url.resolvingSymlinksInPath().path
-        guard !isClosed, urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        guard !isClosed, urls.contains(where: { $0.isSameFile(as: note.url) }) else { return }
         if !autosaver.isIdle {
             await flush()
             guard autosaver.isIdle, !isClosed else { return }

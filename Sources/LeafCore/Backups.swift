@@ -54,7 +54,7 @@ public enum Backups {
     public static func make(
         notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date()
     ) async throws -> Backup {
-        for folder in [notesFolder, archiveFolder] where isInside(backups, folder) {
+        for folder in [notesFolder, archiveFolder] where backups.isInside(folder) {
             throw BackupError.insideNotes(backups)
         }
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))  // as Backup.json keeps it
@@ -67,7 +67,7 @@ public enum Backups {
         let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
         do {
             var notes = try copyTree(notesFolder, to: partial.appending(path: notesName))
-            if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
+            if !archiveFolder.isInside(notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
                 notes += try copyTree(archiveFolder, to: partial.appending(path: archiveName))
             }
             let encoder = JSONEncoder()
@@ -121,7 +121,7 @@ public enum Backups {
     @discardableResult
     public static func move(from old: URL, to new: URL) throws -> Bool {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: old.path), !isInside(new, old), !isInside(old, new) else { return false }
+        guard fileManager.fileExists(atPath: old.path), !new.isInside(old), !old.isInside(new) else { return false }
         try fileManager.createDirectory(at: new, withIntermediateDirectories: true)
         guard let volume = volume(old), volume == self.volume(new), !fileManager.isUbiquitousItem(at: old) else {
             return false
@@ -140,17 +140,10 @@ public enum Backups {
         (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
     }
 
-    /// Whether `child` is `parent` or lies inside it.
-    public static func isInside(_ child: URL, _ parent: URL) -> Bool {
-        let child = child.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-        let parent = parent.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-        return child.count >= parent.count && Array(child.prefix(parent.count)) == parent
-    }
-
     /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
     /// holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12).
     static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
-        for backup in list(in: backups).dropFirst(count) where !live.contains(where: { isInside($0, backup.url) }) {
+        for backup in list(in: backups).dropFirst(count) where !live.contains(where: { $0.isInside(backup.url) }) {
             try? FileManager.default.removeItem(at: backup.url)
         }
     }

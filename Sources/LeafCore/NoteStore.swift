@@ -326,7 +326,7 @@ public actor NoteStore {
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(url) }
         var text = NoteText(parsing: string)
         var id = text["id"].flatMap(UUID.init(uuidString:))
-        if let existing = id, let other = urls[existing], !Self.isSameFile(other, url),  // through a link too
+        if let existing = id, let other = urls[existing], !other.isSameFile(as: url),  // through a link too
             FileManager.default.fileExists(atPath: other.path)
         {
             id = nil
@@ -529,7 +529,7 @@ public actor NoteStore {
     public func moveToTrash(_ url: URL) throws -> URL {
         let from = url.deletingLastPathComponent()
         let place =
-            notebooks().first { Self.isSameFolder($0, from) }
+            notebooks().first { $0.isSameFile(as: from) }
             .map { trashFolder.appending(path: $0.lastPathComponent, directoryHint: .isDirectory) } ?? trashFolder
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         let target = NoteNaming.availableURL(for: url.lastPathComponent, in: place)
@@ -591,7 +591,7 @@ public actor NoteStore {
 
     /// A folder directly inside the trash.
     private nonisolated func isStack(_ url: URL) -> Bool {
-        Self.isSameFolder(url.deletingLastPathComponent(), trashFolder)
+        url.deletingLastPathComponent().isSameFile(as: trashFolder)
     }
 
     /// Puts a note from the trash back, named after its title. A note from a stack goes into its notebook, made
@@ -642,7 +642,7 @@ public actor NoteStore {
     /// Deletes a note file in the trash, and its stack once empty. Returns what the note said, to find its pictures.
     private func remove(_ url: URL) throws -> String {
         let from = url.deletingLastPathComponent()
-        guard Self.isSameFolder(from, trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
+        guard from.isSameFile(as: trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
         let text = (try? coordinatedRead(url)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         var coordinationError: NSError?
         var deleteError: Error?
@@ -777,7 +777,7 @@ public actor NoteStore {
         var settled: Set<HeldBackEntry> = []
         var same: [HeldBackEntry] = []
         // Another notes folder's entries are not this store's to judge: they stay as they are.
-        for entry in listed where Backups.isInside(URL(filePath: entry.path), attachments) {
+        for entry in listed where URL(filePath: entry.path).isInside(attachments) {
             do {
                 // Gone, or another file under its name (the original went some other way): it leaves the list.
                 if try HeldBackEntry.current(at: entry.path) == entry {
@@ -927,7 +927,7 @@ public actor NoteStore {
     private nonisolated var linkPlaces: [URL] {
         var places = [folder]
         for archive in [archiveFolder] + pastArchives
-        where !places.contains(where: { Backups.isInside(archive, $0) }) && Self.mayHoldNotes(archive) {
+        where !places.contains(where: { archive.isInside($0) }) && Self.mayHoldNotes(archive) {
             places.append(archive)
         }
         return places
@@ -943,7 +943,7 @@ public actor NoteStore {
         do {
             _ = try manager.attributesOfItem(atPath: archive.path)  // a link too, even to a disk not there now
         } catch CocoaError.fileReadNoSuchFile {
-            if !Backups.isInside(archive, URL(filePath: "/Volumes")),
+            if !archive.isInside(URL(filePath: "/Volumes")),
                 manager.fileExists(atPath: archive.deletingLastPathComponent().path, isDirectory: &isFolder),
                 isFolder.boolValue
             {
@@ -959,7 +959,7 @@ public actor NoteStore {
     private nonisolated func isOriginal(_ url: URL) -> Bool {
         let attachments = Attachments.folder(in: folder)
         let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType
-        return type == .typeRegular && Backups.isInside(url, attachments) && !Self.isSameFolder(url, attachments)
+        return type == .typeRegular && url.isInside(attachments) && !url.isSameFile(as: attachments)
     }
 
     /// The sealed notes an older build wrote, in the notes folder, its notebooks, the trash and its stacks, and the
@@ -1261,7 +1261,7 @@ public actor NoteStore {
             .filter { url in
                 let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
                 return values?.isDirectory == true && values?.isPackage != true
-                    && url.lastPathComponent != Attachments.folderName && !Self.isSameFolder(url, archiveFolder)
+                    && url.lastPathComponent != Attachments.folderName && !url.isSameFile(as: archiveFolder)
             }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
@@ -1269,14 +1269,14 @@ public actor NoteStore {
     /// Whether `notebook` is where this folder keeps its notebooks, directly inside it, even when it was deleted
     /// meanwhile. One of another notes folder, nested in this one or holding it, is not.
     public nonisolated func holdsNotebook(_ notebook: URL) -> Bool {
-        Self.isSameFolder(notebook.deletingLastPathComponent(), folder)
+        notebook.deletingLastPathComponent().isSameFile(as: folder)
     }
 
     /// Makes a notebook, or answers the one of that name that is already there.
     public func createNotebook(named name: String) throws -> URL {
         let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
         let url = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
-        guard url.lastPathComponent != Attachments.folderName, !Self.isSameFolder(url, archiveFolder) else {
+        guard url.lastPathComponent != Attachments.folderName, !url.isSameFile(as: archiveFolder) else {
             throw NoteStoreError.notANotebook(url)
         }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -1287,22 +1287,22 @@ public actor NoteStore {
     /// follow them. A name another folder already has is refused; a new spelling of its own name ("Work" to
     /// "work") is a rename, also on a volume that ignores letter case.
     public func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
-        guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
+        guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
         let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: "Notebook")
         let target = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
-        guard target.lastPathComponent != Attachments.folderName, !Self.isSameFolder(target, archiveFolder) else {
+        guard target.lastPathComponent != Attachments.folderName, !target.isSameFile(as: archiveFolder) else {
             throw NoteStoreError.notANotebook(target)
         }
         // Resolving a path spells it as the disk does, so only the name itself tells a new spelling apart.
-        if Self.isSameFolder(target, notebook),
+        if target.isSameFile(as: notebook),
             target.lastPathComponent == notebook.resolvingSymlinksInPath().lastPathComponent
         {
             return notebook
         }
         try coordinatedMove(notebook, to: target)
-        for (id, url) in urls where Self.isSameFolder(url.deletingLastPathComponent(), notebook) {
+        for (id, url) in urls where url.deletingLastPathComponent().isSameFile(as: notebook) {
             urls[id] = target.appending(path: url.lastPathComponent)
         }
         return target
@@ -1313,7 +1313,7 @@ public actor NoteStore {
     /// - Returns: false when other files (not notes) kept the folder.
     @discardableResult
     public func deleteNotebook(_ notebook: URL, keepingNotes: Bool) throws -> Bool {
-        guard notebooks().contains(where: { Self.isSameFolder($0, notebook) }) else {
+        guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
         for note in Self.noteFiles(in: notebook) {
@@ -1327,7 +1327,7 @@ public actor NoteStore {
     public func move(_ url: URL, toNotebook notebook: URL?) throws -> URL {
         let target = notebook ?? folder
         guard holdsNotesByTitle(target) else { throw NoteStoreError.notANotebook(target) }
-        if Self.isSameFolder(url.deletingLastPathComponent(), target) { return url }
+        if url.deletingLastPathComponent().isSameFile(as: target) { return url }
         let destination = NoteNaming.availableURL(for: url.lastPathComponent, in: target)
         let id = id(of: url)
         try coordinatedMove(url, to: destination)
@@ -1338,12 +1338,12 @@ public actor NoteStore {
     /// The id of the note the store knows at `url`. Asked before a move: once the file is gone, its path no longer
     /// resolves, and `/var/…` and `/private/var/…` would not be taken for the same place.
     private func id(of url: URL) -> UUID? {
-        urls.first { Self.isSameFile($0.value, url) }?.key
+        urls.first { $0.value.isSameFile(as: url) }?.key
     }
 
     /// The notes folder or one of its notebooks: the places whose notes are named after their titles.
     nonisolated func holdsNotesByTitle(_ folder: URL) -> Bool {
-        Self.isSameFolder(folder, self.folder) || notebooks().contains { Self.isSameFolder($0, folder) }
+        folder.isSameFile(as: self.folder) || notebooks().contains { $0.isSameFile(as: folder) }
     }
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
@@ -1406,7 +1406,7 @@ public actor NoteStore {
     /// since the caller looked keeps it; a pinned note, or one in the archive or the trash, stays.
     /// - Returns: where it went, or nil when it stays.
     public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
-        guard !Backups.isInside(url, archiveFolder), !Backups.isInside(url, trashFolder),
+        guard !url.isInside(archiveFolder), !url.isInside(trashFolder),
             let data = try? coordinatedRead(url), let string = String(validating: data, as: UTF8.self),
             SelfDelete.isDue(NoteText(parsing: string), today: today, calendar: calendar)
         else { return nil }
@@ -1696,7 +1696,7 @@ public actor NoteStore {
     /// Only a file this store holds moves: one of another notes folder, shown by a gallery that still holds the folder
     /// left in Settings, would leave that folder for this one's trash, archive or notebooks.
     private func requireHeld(_ url: URL) throws {
-        guard Backups.isInside(url, folder) || Backups.isInside(url, archiveFolder) else {
+        guard url.isInside(folder) || url.isInside(archiveFolder) else {
             throw NoteStoreError.notInStore(url)
         }
     }
@@ -1756,9 +1756,9 @@ public actor NoteStore {
             }
             // Entries are written atomically, so one that does not decode is not ours.
             guard var entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data) else { continue }
-            if Self.isSameFile(entry.url, source) {
+            if entry.url.isSameFile(as: source) {
                 entry.url = target
-            } else if Self.isSameFolder(entry.url.deletingLastPathComponent(), source) {
+            } else if entry.url.deletingLastPathComponent().isSameFile(as: source) {
                 entry.url = target.appending(path: entry.url.lastPathComponent)
             } else {
                 continue
@@ -1766,15 +1766,6 @@ public actor NoteStore {
             try Self.safeWrite(JSONEncoder().encode(entry), to: file)
             changed.append((file, data))
         }
-    }
-
-    private static func isSameFile(_ a: URL, _ b: URL) -> Bool {
-        a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
-    /// Whether two folder URLs name the same folder, however their paths are spelled (/var vs /private/var).
-    private static func isSameFolder(_ a: URL, _ b: URL) -> Bool {
-        a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     private func coordinatedWrite(

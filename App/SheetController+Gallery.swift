@@ -30,8 +30,7 @@ extension SheetController {
         do {
             if let sticky = sticky(showing: url) {
                 try await sticky.change { try await apply(store, $0) }  // or its next save undoes it (audit DS-16)
-            } else if let inView = note, url.resolvingSymlinksInPath().path == inView.url.resolvingSymlinksInPath().path
-            {
+            } else if let inView = note, url.isSameFile(as: inView.url) {
                 // In turn with the editor's saves and the lock: a save asked for meanwhile reads the changed note
                 // rather than writing the older keys over it, and the change writes what was typed.
                 try await autosaver.inTurn {
@@ -85,7 +84,7 @@ extension SheetController {
     @discardableResult
     func move(_ summary: NoteSummary, toNotebook notebook: URL?) async -> Bool {
         guard let store, await closeSticky(showing: summary.url) else { return false }
-        let isOpen = summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path
+        let isOpen = summary.url.isSameFile(as: note?.url)
         if isOpen {
             await flush(renaming: true)
             guard !hasUnsavedChanges else { return false }
@@ -121,7 +120,7 @@ extension SheetController {
 
     /// Whether `url` is a note directly inside `notebook`.
     func isNote(_ url: URL?, in notebook: URL) -> Bool {
-        url?.deletingLastPathComponent().resolvingSymlinksInPath().path == notebook.resolvingSymlinksInPath().path
+        url?.deletingLastPathComponent().isSameFile(as: notebook) ?? false
     }
 
     /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. False when
@@ -268,7 +267,7 @@ extension SheetController {
         guard let store, await closeSticky(showing: summary.url) else { return }
         await waitWhileOpening(summary.url)  // it began to open elsewhere as its window closed
         guard self.store === store, sticky(showing: summary.url) == nil else { return }
-        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+        if summary.url.isSameFile(as: note?.url) {
             return await archiveNote()
         }
         let release = holdOpening(summary.url)  // read and moved before anyone else reads it
@@ -294,7 +293,7 @@ extension SheetController {
 
     func unarchive(_ summary: NoteSummary) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
-        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path { await flush() }
+        if summary.url.isSameFile(as: note?.url) { await flush() }
         do {
             _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
         } catch {
@@ -325,7 +324,7 @@ extension SheetController {
 
     func trash(_ summary: NoteSummary) async {
         guard let store, await closeSticky(showing: summary.url) else { return }
-        if summary.url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+        if summary.url.isSameFile(as: note?.url) {
             return await trashNote()
         }
         do {

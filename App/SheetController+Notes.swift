@@ -188,7 +188,7 @@ extension SheetController {
         guard self.store === store else { return }  // another notes folder opened meanwhile
         // A note is open in one place: in its own window, it is brought forward there.
         if let sticky = sticky(showing: url) { return sticky.show() }
-        if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
+        if url.isSameFile(as: note?.url) {
             present(.editor)
             if let range = selection(editor.text) { editor.select(range) }
             return
@@ -290,7 +290,7 @@ extension SheetController {
             let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
                 URL(filePath: $0).standardizedFileURL
             }
-            if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
+            if let url = lastURL, url.isInside(store.folder),
                 let note = try? await openHeld(url, in: store), note.id == id  // moved since: found by its id next
             {
                 return note
@@ -370,8 +370,7 @@ extension SheetController {
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        let path = note.url.resolvingSymlinksInPath().path
-        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        guard urls.contains(where: { $0.isSameFile(as: note.url) }) else { return }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and

@@ -216,7 +216,7 @@ public enum Importer {
             // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
             // a key or a document beside a chosen note stays where it is.
             guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
-                Backups.isInside(file, root), let data = try? Data(contentsOf: file),
+                file.isInside(root), let data = try? Data(contentsOf: file),
                 let reserved = try? Attachments.reserve(
                     preferredName: file.deletingPathExtension().lastPathComponent,
                     fileExtension: file.pathExtension, in: notesFolder),

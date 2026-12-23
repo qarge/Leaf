@@ -61,7 +61,7 @@ final class ImportModel {
             of: Importer.textExtensions.compactMap { UTType(filenameExtension: $0) }, includesFolders: true)
         guard !chosen.isEmpty else { return }
         // Importing the notes folder into itself, or a folder holding it, would copy notes into their own folder.
-        guard chosen.allSatisfy({ !Backups.isInside($0, notes) && !Backups.isInside(notes, $0) }) else {
+        guard chosen.allSatisfy({ !$0.isInside(notes) && !notes.isInside($0) }) else {
             return show(
                 Message(text: String(localized: "Choose files or folders outside the notes folder."), isError: true))
         }

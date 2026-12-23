@@ -475,8 +475,8 @@ enum EditCommands {
         TableLine(text.substring(with: line.range)).cellIndex(at: selection.location - line.range.location)
     }
 
-    /// A cell's text selected, so typing replaces it, as Tab and Return leave it; in an empty cell the caret goes after the first space, so
-    /// what is typed has a space on each side, as in a new row.
+    /// A cell's text selected, so typing replaces it, as Tab and Return leave it; in an empty cell the caret goes after
+    /// the first space, so what is typed has a space on each side, as in a new row.
     private static func selecting(_ cell: Int, inLineAt index: Int, of document: MarkdownDocument, _ text: NSString)
         -> TextEdit?
     {

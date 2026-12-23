@@ -6,14 +6,21 @@ import CoreGraphics
 /// What a layout fragment draws around its text. Colors are resolved for the view's appearance when the
 /// fragment is created, because TextKit 2 may draw fragments off the main thread.
 struct Decorations: Sendable, Equatable {
+    /// The tint across the text's width: code, a callout, a table row showing its Markdown.
     var background: CGColor?
+    /// How many bars stand left of the text, one per quote level.
     var quoteBars = 0
+    /// The colour of those bars.
     var barColor: CGColor?
+    /// The character of the line the list bullet is drawn at.
     var bulletOffset: Int?
+    /// The checkbox of a task.
     var checkbox: Checkbox?
+    /// The colour of a horizontal rule, when the line is one.
     var horizontalRule: CGColor?
-    /// Colors for bullets, unchecked boxes and ticked boxes.
+    /// The colour of bullets, empty checkboxes and the copy label.
     var markerColor: CGColor?
+    /// The colour of ticked checkboxes and of a picture's hover frame.
     var accentColor: CGColor?
     /// "Copy" / "Copied", drawn at the right of an opening code fence.
     var copyLabel: String?
@@ -33,19 +40,25 @@ struct Decorations: Sendable, Equatable {
     struct TableGrid: Sendable, Equatable {
         /// Where the columns start and end, from the start of the text: the table's left edge first, its right last.
         var edges: [CGFloat]
+        /// The header row, which closes the grid at the top.
         var isHeader: Bool
+        /// The last row, which closes it at the bottom.
         var isLast: Bool
         /// The row below shows its Markdown, so this one draws the line under it too.
         var closesBottom: Bool
         /// Room above and below the text, inside the cell.
         var padding: CGFloat
+        /// The colour of the grid's lines.
         var lineColor: CGColor
+        /// The tint behind the header.
         var headerFill: CGColor
     }
 
     /// A table or a picture wider than the text, moved left by `offset`, with a bar under it saying where it is.
     struct Sideways: Sendable, Equatable {
+        /// How far the block is moved, in points.
         var offset: CGFloat
+        /// The width of the whole block.
         var contentWidth: CGFloat
         /// The width of the text, where the block shows.
         var viewport: CGFloat
@@ -55,18 +68,24 @@ struct Decorations: Sendable, Equatable {
 
     /// `CGImage` is immutable, so it is safe to hand to the layout fragment on another thread.
     struct Picture: @unchecked Sendable, Equatable {
+        /// The decoded picture.
         let image: CGImage
         /// How large it is drawn, in points.
         let size: CGSize
 
+        /// The same decoded picture at the same size: the pixels are not compared.
         static func == (a: Self, b: Self) -> Bool { a.image === b.image && a.size == b.size }
     }
 
+    /// The checkbox drawn over a task's `[ ]` or `[x]`.
     struct Checkbox: Sendable, Equatable {
+        /// The character of the line it is drawn at.
         var offset: Int
+        /// Whether it is ticked.
         var isChecked: Bool
     }
 
+    /// Nothing to draw around the text: a plain paragraph needs no fragment of its own.
     var isEmpty: Bool {
         background == nil && quoteBars == 0 && bulletOffset == nil && checkbox == nil && horizontalRule == nil
             && copyLabel == nil && picture == nil && table == nil

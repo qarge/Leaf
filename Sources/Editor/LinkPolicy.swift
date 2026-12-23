@@ -4,6 +4,7 @@
 import Foundation
 import MarkdownEngine
 
+/// What a ⌘-click on a link may do, decided by its scheme alone: only web and mail links open without a question.
 public enum LinkPolicy {
     /// The action for a link's destination as written in the note, or `nil` when it is not something to follow
     /// (no scheme: a relative path, an anchor).

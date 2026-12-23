@@ -8,15 +8,20 @@ import MarkdownEngine
 public enum ReminderPreset: Int, CaseIterable, Sendable {
     case inAnHour, thisEvening, tomorrowMorning, nextMonday
 
+    /// When the evening starts, for This Evening.
+    private static let eveningHour = 18
+
     /// When the reminder is for, seen from `now`; nil when the preset does not apply (This Evening from 18:00 on).
     public func time(from now: Date, calendar: Calendar = .current) -> ReminderTime? {
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else {
+            return nil
+        }
         let date: Date? =
             switch self {
             case .inAnHour: calendar.date(byAdding: .hour, value: 1, to: now)
             case .thisEvening:
-                calendar.component(.hour, from: now) < 18
-                    ? calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now) : nil
+                calendar.component(.hour, from: now) < Self.eveningHour
+                    ? calendar.date(bySettingHour: Self.eveningHour, minute: 0, second: 0, of: now) : nil
             case .tomorrowMorning:
                 calendar.date(bySettingHour: ReminderSyntax.defaultHour, minute: 0, second: 0, of: tomorrow)
             case .nextMonday:

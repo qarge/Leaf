@@ -10,6 +10,7 @@ public enum ExportFormat: String, CaseIterable, Sendable {
     case pdf
     case richText
 
+    /// The extension of the exported file; rich text with pictures takes `fileExtension(withPictures:)`.
     public var fileExtension: String {
         switch self {
         case .markdown: "md"

@@ -26,6 +26,7 @@ public enum EditorFont: Hashable, Sendable, RawRepresentable {
         }
     }
 
+    /// What the `editorFont` setting stores.
     public var rawValue: String {
         switch self {
         case .system: "system"
@@ -36,6 +37,7 @@ public enum EditorFont: Hashable, Sendable, RawRepresentable {
         }
     }
 
+    /// The system design that draws it; a family's stand-in is the default one.
     var design: NSFontDescriptor.SystemDesign {
         switch self {
         case .system, .family: .default

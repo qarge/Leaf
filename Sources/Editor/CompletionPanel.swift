@@ -6,8 +6,14 @@ import AppKit
 /// The list of suggestions shown under a partial `:shortcode`, `[[note name` or `#tag`. It never becomes key: the
 /// text view keeps the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
 final class CompletionPanel: NSPanel {
+    /// One suggestion of the list.
     private final class Row: NSView {
+        static let height: CGFloat = 24
+        /// The text's distance from the row's sides, in points.
+        private static let inset: CGFloat = 8
+
         let label: NSTextField
+        /// Called on a click, which takes the suggestion.
         var onClick: (() -> Void)?
         /// Called when the pointer moves onto the row, so it becomes the selected one.
         var onHover: (() -> Void)?
@@ -34,10 +40,6 @@ final class CompletionPanel: NSPanel {
         }
 
         required init?(coder: NSCoder) { fatalError("not used") }
-
-        static let height: CGFloat = 24
-        /// The text's distance from the row's sides, in points.
-        private static let inset: CGFloat = 8
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { onClick?() }
@@ -70,17 +72,7 @@ final class CompletionPanel: NSPanel {
         }
     }
 
-    private let stack = NSStackView()
-
-    /// What VoiceOver calls the list; the app sets it in the user's language.
-    var listLabel = "" {
-        didSet { stack.setAccessibilityLabel(listLabel) }
-    }
-    private var rows: [Row] = []
-    private(set) var entries: [Suggestion] = []
-    private(set) var selectedIndex = 0
-    var onPick: ((Suggestion) -> Void)?
-
+    /// The list's width, in points.
     static let width: CGFloat = 260
     /// Around the rows, in points: the panel's corners stay concentric with theirs (DS-2.3).
     private static let inset = EditorLook.Radius.medium - EditorLook.Radius.small
@@ -88,6 +80,20 @@ final class CompletionPanel: NSPanel {
     private static let gap: CGFloat = 4
     private static let material = NSVisualEffectView.Material.menu
 
+    private let stack = NSStackView()
+    /// What VoiceOver calls the list; the app sets it in the user's language.
+    var listLabel = "" {
+        didSet { stack.setAccessibilityLabel(listLabel) }
+    }
+    private var rows: [Row] = []
+    /// The suggestions listed, in order.
+    private(set) var entries: [Suggestion] = []
+    /// The place in `entries` of the selected one.
+    private(set) var selectedIndex = 0
+    /// Called with the suggestion a click takes.
+    var onPick: ((Suggestion) -> Void)?
+
+    /// An empty list, out of view until `show(_:near:parent:)`.
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: Row.height),
@@ -134,6 +140,8 @@ final class CompletionPanel: NSPanel {
         return image
     }
 
+    // MARK: Showing
+
     override var canBecomeKey: Bool { false }
 
     /// Shows `entries` under (or, near the bottom of the screen, above) `anchor`, in screen coordinates.
@@ -164,15 +172,20 @@ final class CompletionPanel: NSPanel {
         orderFront(nil)
     }
 
+    /// Takes the list off the screen.
     func hide() {
         parent?.removeChildWindow(self)
         orderOut(nil)
     }
 
+    // MARK: Selection
+
+    /// The suggestion Return takes.
     var selectedEntry: Suggestion? {
         entries.indices.contains(selectedIndex) ? entries[selectedIndex] : nil
     }
 
+    /// Selects the row `delta` places away, stopping at both ends.
     func moveSelection(by delta: Int) {
         guard !entries.isEmpty else { return }
         select(min(max(selectedIndex + delta, 0), entries.count - 1))

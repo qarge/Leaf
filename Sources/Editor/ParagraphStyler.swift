@@ -6,16 +6,20 @@ import MarkdownEngine
 
 /// Builds the display-only attributes of one paragraph from MarkdownEngine spans (ADR-0011).
 struct ParagraphStyler {
-    let style: EditorStyle
-
     /// Too small to take any room, in points.
     private static let hiddenSize: CGFloat = 0.01
+
+    /// The fonts and metrics it builds with.
+    let style: EditorStyle
     private var hidden: [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: Self.hiddenSize), .foregroundColor: NSColor.clear]
     }
     /// A table's header row, the face its columns are measured with too.
     private var headerFont: NSFont { style.face(size: style.fontSize, bold: true) }
 
+    // MARK: Text
+
+    /// The paragraph as it is shown: fonts, colours and indents from its spans, the markup hidden off the caret line.
     /// - Parameters:
     ///   - paragraph: the paragraph text including its separator, starting at the line start.
     ///   - isRevealed: the caret is on this line, so its syntax is shown.
@@ -165,6 +169,10 @@ struct ParagraphStyler {
         return result
     }
 
+    // MARK: Decorations
+
+    /// What is drawn around the line, its colours resolved for `appearance`; its picture and table grid are the
+    /// editor's to add.
     func decorations(
         line: MarkdownDocument.Line, spans: [Span], isRevealed: Bool, appearance: NSAppearance, copyLabel: String? = nil
     ) -> Decorations {
@@ -222,6 +230,8 @@ struct ParagraphStyler {
             padding: style.tableCellPadding, lineColor: lineColor, headerFill: headerFill)
     }
 
+    // MARK: Tables
+
     /// The text of a cell as it shows: without the markup that is hidden off the caret line (`**`, backticks),
     /// which takes no room on screen and must not widen its column (audit ED-10).
     static func visibleText(of cell: NSRange, in line: NSString, spans: [Span]) -> String {
@@ -278,6 +288,8 @@ struct ParagraphStyler {
         add(hidden, NSRange(location: gapStart, length: max(0, lineLength - gapStart)))
         return firstIndent
     }
+
+    // MARK: Fonts
 
     private func addTrait(_ trait: NSFontTraitMask, range: NSRange, in string: NSMutableAttributedString) {
         replaceFonts(in: range, of: string) { NSFontManager.shared.convert($0, toHaveTrait: trait) }

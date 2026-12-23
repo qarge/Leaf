@@ -9,14 +9,17 @@ import AppKit
 /// `toggleBold(_:)`, `toggleItalic(_:)`, `toggleStrikethrough(_:)`, `toggleHighlight(_:)`, `insertMarkdownLink(_:)`,
 /// `performTableAction(_:)` and `toggleMarkdownSource(_:)`.
 public final class MarkdownTextView: NSTextView {
+    /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
+    /// never needs its shortcuts.
+    public static var formatMenu: NSMenuItem?
+
+    /// The editor this view belongs to, which carries out its keys and commands.
     weak var editor: MarkdownEditor?
+    /// What Esc does (`MarkdownEditor.onCancel`).
     var onCancel: (() -> Void)?
     /// The table commands, offered at the top of the right-click menu inside a table: items calling
     /// `performTableAction(_:)`, each tagged with its place in `TableAction.all`. The app sets it, in its language.
     public var tableMenu: NSMenuItem?
-    /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
-    /// never needs its shortcuts.
-    public static var formatMenu: NSMenuItem?
     /// Remind Me, offered at the top of the right-click menu on an unticked checklist item: items calling
     /// `performReminder(_:)`, tagged with a `ReminderPreset`'s raw value, or -1 to take the reminder away. The app sets
     /// it, in its language.
@@ -141,11 +144,17 @@ public final class MarkdownTextView: NSTextView {
 
     // MARK: Menu actions
 
+    /// Format → Bold.
     @objc public func toggleBold(_ sender: Any?) { editor?.toggleWrap("**") }
+    /// Format → Italic.
     @objc public func toggleItalic(_ sender: Any?) { editor?.toggleWrap("*") }
+    /// Format → Strikethrough.
     @objc public func toggleStrikethrough(_ sender: Any?) { editor?.toggleWrap("~~") }
+    /// Format → Highlight.
     @objc public func toggleHighlight(_ sender: Any?) { editor?.toggleWrap("==") }
+    /// Format → Link.
     @objc public func insertMarkdownLink(_ sender: Any?) { editor?.insertLink() }
+    /// An empty table at the caret.
     @objc public func insertMarkdownTable(_ sender: Any?) { editor?.insertTable() }
 
     /// A table command from a menu: the item's tag is the action's place in `TableAction.all`.
@@ -154,11 +163,13 @@ public final class MarkdownTextView: NSTextView {
         editor?.perform(TableAction.all[tag])
     }
 
+    /// Remind Me from a menu: the item's tag is a `ReminderPreset`'s raw value, or -1 to take the reminder away.
     @objc public func performReminder(_ sender: Any?) {
         guard let tag = (sender as? NSMenuItem)?.tag else { return }
         editor?.remind(tag < 0 ? nil : ReminderPreset(rawValue: tag))
     }
 
+    /// Shows the plain Markdown, or the live preview again.
     @objc public func toggleMarkdownSource(_ sender: Any?) {
         editor?.showsMarkdownSource.toggle()
     }
@@ -270,32 +281,5 @@ public final class MarkdownTextView: NSTextView {
     public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         editor?.appearanceDidChange()
-    }
-}
-
-extension NSPasteboard {
-    /// The nspasteboard.org convention for naming the app a copy came from, by its bundle identifier. Clipboard
-    /// managers (Maccy since 2.4) otherwise credit the app in front when they notice the copy, and Leaf's sheet never
-    /// brings Leaf to the front: the copy went to the app it floats over.
-    public static let sourceType = PasteboardType("org.nspasteboard.source")
-
-    /// The nspasteboard.org mark for a secret: clipboard managers (Maccy among them) do not keep a copy that has it.
-    public static let concealedType = PasteboardType("org.nspasteboard.ConcealedType")
-
-    /// The marks a copy from Leaf carries, each with its value: with `isConcealed` (a copy from an encrypted note) that
-    /// clipboard managers should not keep it, then that it came from this app.
-    public static func copyMarks(isConcealed: Bool) -> [(type: PasteboardType, value: String)] {
-        var marks: [(type: PasteboardType, value: String)] = isConcealed ? [(concealedType, "")] : []
-        if let id = Bundle.main.bundleIdentifier { marks.append((sourceType, id)) }
-        return marks
-    }
-
-    /// Starts a copy: clears the pasteboard and declares Leaf's marks (`copyMarks`), then `types`, in one declaration,
-    /// and writes the marks; the caller then writes each of `types`. A clipboard manager that looks as soon as
-    /// `changeCount` moves never sees the content without the marks (final review, item 5).
-    public func markAsCopiedHere(declaring types: [PasteboardType], isConcealed: Bool = false) {
-        let marks = Self.copyMarks(isConcealed: isConcealed)
-        declareTypes(marks.map(\.type) + types, owner: nil)
-        for mark in marks { setString(mark.value, forType: mark.type) }
     }
 }

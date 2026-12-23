@@ -9,6 +9,11 @@ import UniformTypeIdentifiers
 /// Turns a note into a file. Markdown is the text as written; the other formats go through the same HTML the
 /// live preview shows, so an export looks like the note.
 public enum Export {
+    /// The margin of a PDF page, in points: 2 cm.
+    private static let pageMargin: CGFloat = 56
+    /// The highest a page may end, as a share of its height, so that no line is cut in two.
+    private static let shortestPage: CGFloat = 0.8
+
     /// Writes the note to `url`. Rich text goes as an RTFD package, pictures and all, when `url` ends in `.rtfd`.
     public static func write(_ format: ExportFormat, body: String, title: String, baseURL: URL?, to url: URL) throws {
         guard format == .richText, url.pathExtension.lowercased() == "rtfd" else {
@@ -114,13 +119,13 @@ public enum Export {
     /// page of its rectangle, and the print job that paginates writes a file, which a picture must never be put in
     /// (whole-note encryption design, 2026-12-06).
     private static func pdf(_ text: NSAttributedString) throws -> Data {
-        let margin: CGFloat = 56
+        let margin = pageMargin
         var paper = CGRect(origin: .zero, size: NSPrintInfo.shared.paperSize)
         let content = CGSize(width: paper.width - 2 * margin, height: paper.height - 2 * margin)
         // TextKit 1 draws the lines a page shows; TextKit 2 drew whole paragraphs, the clip only hid the lines a page
         // does not show, and a search in Preview found them on it (review of task 4).
         let view = NSTextView(usingTextLayoutManager: false)
-        view.frame = NSRect(x: 0, y: 0, width: content.width, height: 1)
+        view.frame = NSRect(x: 0, y: 0, width: content.width, height: 0)
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.textStorage?.setAttributedString(text)
@@ -138,7 +143,7 @@ public enum Export {
             var bottom = min(top + content.height, view.frame.height)
             if bottom < view.frame.height {
                 var cut = bottom
-                view.adjustPageHeightNew(&cut, top: top, bottom: bottom, limit: top + content.height * 0.8)
+                view.adjustPageHeightNew(&cut, top: top, bottom: bottom, limit: top + content.height * shortestPage)
                 if cut > top { bottom = cut }
             }
             let slice = CGRect(x: 0, y: top, width: content.width, height: bottom - top)

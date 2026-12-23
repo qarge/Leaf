@@ -11,52 +11,8 @@ import AppKit
 /// Not main-actor isolated: TextKit 2 may lay out and draw fragments off the main thread (ADR-0011),
 /// so everything it draws is captured, already resolved, in `decorations`.
 nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
-    let decorations: Decorations
-    private let quoteIndent: CGFloat
-
-    init(textElement: NSTextElement, range: NSTextRange?, decorations: Decorations, quoteIndent: CGFloat) {
-        self.decorations = decorations
-        self.quoteIndent = quoteIndent
-        super.init(textElement: textElement, range: range)
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("not used")
-    }
-
-    /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.
-    static func copyLabelFrame(_ label: String, line: CGRect, containerWidth: CGFloat, fragmentMinX: CGFloat) -> CGRect
-    {
-        let size = (label as NSString).size(withAttributes: [.font: EditorLook.copyLabelFont])
-        return CGRect(
-            x: containerWidth - fragmentMinX - size.width - EditorLook.copyLabelInset, y: line.midY - size.height / 2,
-            width: size.width, height: size.height)
-    }
-
-    private var containerWidth: CGFloat {
-        textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
-    }
-
-    /// A picture's room is its line's paragraph spacing (`room(for:in:)`), so TextKit lays out what follows under it —
-    /// the next line, and the empty line it adds after a line break at the very end, where the caret goes after
-    /// Return. TextKit leaves out the spacing after the text's last paragraph: there the fragment still reaches the
-    /// picture's bottom, so the view scrolls to all of it.
-    override var layoutFragmentFrame: CGRect {
-        var frame = super.layoutFragmentFrame
-        if let picture = pictureFrame {
-            let bar = decorations.sideways?.showsBar == true ? EditorLook.sidewaysRoom : 0
-            frame.size.height = max(frame.size.height, picture.maxY + Self.imageSpacing / 2 + bar)
-        }
-        return frame
-    }
-
-    /// The room a picture takes under its line, its bar included when it is wider than the text.
-    static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
-        picture.size.height + imageSpacing + (picture.size.width > viewport + 0.5 ? EditorLook.sidewaysRoom : 0)
-    }
-
     /// The room above and below a picture, half on each side, in points.
-    static let imageSpacing: CGFloat = 8
+    static let pictureSpacing: CGFloat = 8
     /// The corner of a picture that resizes it, as a square around the corner, in points.
     static let handleSide: CGFloat = 18
     /// The scroll bar's thickness and its shortest length, and the gap above it, in points.
@@ -70,6 +26,36 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     private static let ruleInset: CGFloat = 4
     /// The knob's distance from the picture's edges, in points.
     private static let knobInset: CGFloat = 3
+
+    /// What to draw, resolved already.
+    let decorations: Decorations
+    private let quoteIndent: CGFloat
+
+    /// - Parameter quoteIndent: how far each level of a quote moves the text in, so its bars stand in that room.
+    init(textElement: NSTextElement, range: NSTextRange?, decorations: Decorations, quoteIndent: CGFloat) {
+        self.decorations = decorations
+        self.quoteIndent = quoteIndent
+        super.init(textElement: textElement, range: range)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("not used")
+    }
+
+    // MARK: Geometry
+
+    /// A picture's room is its line's paragraph spacing (`room(for:in:)`), so TextKit lays out what follows under it —
+    /// the next line, and the empty line it adds after a line break at the very end, where the caret goes after
+    /// Return. TextKit leaves out the spacing after the text's last paragraph: there the fragment still reaches the
+    /// picture's bottom, so the view scrolls to all of it.
+    override var layoutFragmentFrame: CGRect {
+        var frame = super.layoutFragmentFrame
+        if let picture = pictureFrame {
+            let bar = decorations.sideways?.showsBar == true ? EditorLook.sidewaysRoom : 0
+            frame.size.height = max(frame.size.height, picture.maxY + Self.pictureSpacing / 2 + bar)
+        }
+        return frame
+    }
 
     /// A table's first row in the text has no room above it, so its cell reaches above the fragment.
     override var renderingSurfaceBounds: CGRect {
@@ -88,9 +74,29 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         let textBottom =
             textLineFragments.filter { $0.characterRange.length > 0 }.map(\.typographicBounds.maxY).max() ?? 0
         return CGRect(
-            x: -(decorations.sideways?.offset ?? 0), y: textBottom + Self.imageSpacing / 2, width: picture.size.width,
+            x: -(decorations.sideways?.offset ?? 0), y: textBottom + Self.pictureSpacing / 2, width: picture.size.width,
             height: picture.size.height)
     }
+
+    /// The room a picture takes under its line, its bar included when it is wider than the text.
+    static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
+        picture.size.height + pictureSpacing + (picture.size.width > viewport + 0.5 ? EditorLook.sidewaysRoom : 0)
+    }
+
+    /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.
+    static func copyLabelFrame(_ label: String, line: CGRect, containerWidth: CGFloat, fragmentMinX: CGFloat) -> CGRect
+    {
+        let size = (label as NSString).size(withAttributes: [.font: EditorLook.copyLabelFont])
+        return CGRect(
+            x: containerWidth - fragmentMinX - size.width - EditorLook.copyLabelInset, y: line.midY - size.height / 2,
+            width: size.width, height: size.height)
+    }
+
+    private var containerWidth: CGFloat {
+        textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
+    }
+
+    // MARK: Drawing
 
     override func draw(at point: CGPoint, in context: CGContext) {
         let full = CGRect(

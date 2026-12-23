@@ -5,8 +5,11 @@ import Foundation
 
 /// Emoji shortcodes (`:heart:` → ❤️) from the gemoji table.
 enum EmojiShortcodes {
+    /// One emoji offered for what is typed.
     struct Entry: Equatable, Sendable {
+        /// The emoji itself.
         let emoji: String
+        /// The shortcode it is offered under, without colons.
         let shortcode: String
     }
 
@@ -28,6 +31,7 @@ enum EmojiShortcodes {
         for shortcode in record.shortcodes where table[shortcode] == nil { table[shortcode] = record.emoji }
     }
 
+    /// The emoji of a whole shortcode, written without colons, in any case.
     static func emoji(for shortcode: String) -> String? {
         byShortcode[shortcode.lowercased()]
     }

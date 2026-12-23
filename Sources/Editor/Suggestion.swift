@@ -5,17 +5,19 @@ import Foundation
 
 /// One suggestion: the row the list shows and the text it types.
 struct Suggestion: Equatable, Sendable {
-    /// The most a list offers.
-    static let limit = 8
-
-    let label: String
-    let insert: String
-
     /// How an entry fits what is typed so far.
     enum Fit {
         case starts
         case contains
     }
+
+    /// The most a list offers.
+    static let limit = 8
+
+    /// The row's text.
+    let label: String
+    /// What it types.
+    let insert: String
 
     /// What starts with the typed text, sorted by `areInOrder` when there is one, then what only contains it, in the
     /// order found; `limit` at most.

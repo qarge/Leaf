@@ -6,7 +6,12 @@ import MarkdownEngine
 
 /// Fonts and metrics of the editor.
 public struct EditorStyle: Equatable {
+    /// The extra room between a table and the line above it, in points.
+    private static let roomAboveTable: CGFloat = 4
+
+    /// The face of the text; code stays monospaced.
     public var font = EditorFont.system
+    /// The text's size, in points; headings and code follow it.
     public var fontSize: CGFloat = 15
     /// Space between lines, as a share of the font size.
     public var lineSpacing: CGFloat = 0.25
@@ -16,12 +21,17 @@ public struct EditorStyle: Equatable {
     /// Indentation per block quote level while its `>` markers are hidden.
     var quoteIndent: CGFloat = 16
 
+    /// The style before any setting is read.
     public init() {}
 
+    // MARK: Fonts
+
+    /// The font of plain text.
     var baseFont: NSFont { face(size: fontSize) }
     /// Code always stays monospaced, whatever the text face is.
     var codeFont: NSFont { .monospacedSystemFont(ofSize: (fontSize * 0.92).rounded(), weight: .regular) }
 
+    /// A heading's font, from the largest (level 1) to a little under the text (level 6).
     func headingFont(level: Int) -> NSFont {
         let scale: [CGFloat] = [1.6, 1.4, 1.25, 1.1, 1.0, 0.95]
         return face(size: (fontSize * scale[level - 1]).rounded(), bold: true)
@@ -40,6 +50,7 @@ public struct EditorStyle: Equatable {
         return Self.font(font.design, size: size, weight: isBold ? .bold : .regular)
     }
 
+    /// A system font in one of the four designs.
     static func font(_ design: NSFontDescriptor.SystemDesign, size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont
     {
         let base = NSFont.systemFont(ofSize: size, weight: weight)
@@ -47,6 +58,9 @@ public struct EditorStyle: Equatable {
         return NSFont(descriptor: descriptor, size: size) ?? base
     }
 
+    // MARK: Paragraphs
+
+    /// What the stored text carries: all other styling is display-only (ADR-0011).
     var baseAttributes: [NSAttributedString.Key: Any] {
         [.font: baseFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraphStyle()]
     }
@@ -66,11 +80,12 @@ public struct EditorStyle: Equatable {
         let padding = row == .delimiter ? 0 : tableCellPadding
         // A row of empty cells holds only hidden pipes, which take no height: it is still a line high.
         if row != .delimiter { style.minimumLineHeight = (baseFont.ascender - baseFont.descender).rounded(.up) }
-        style.paragraphSpacingBefore = padding + (row == .header ? 4 : 0)
+        style.paragraphSpacingBefore = padding + (row == .header ? Self.roomAboveTable : 0)
         style.paragraphSpacing = padding + (isLast ? EditorLook.sidewaysRoom : 0)  // for its scroll bar, and a gap
         return style
     }
 
+    /// The spacing of every line but a table's rows, with the room and the indents a block asks for, in points.
     func paragraphStyle(
         headIndent: CGFloat = 0, firstLineIndent: CGFloat = 0, spacingBefore: CGFloat = 0, spacingAfter: CGFloat = 0
     ) -> NSParagraphStyle {
@@ -82,6 +97,8 @@ public struct EditorStyle: Equatable {
         style.paragraphSpacing = spacingAfter
         return style
     }
+
+    // MARK: Colours
 
     /// Code colours on semantic system colours, so they adapt to light and dark appearance.
     static func color(for token: CodeToken) -> NSColor {
@@ -96,6 +113,7 @@ public struct EditorStyle: Equatable {
         }
     }
 
+    /// The colour of a callout's kind, Obsidian's names; an unknown kind is blue like a note.
     static func calloutColor(_ type: String) -> NSColor {
         switch type {
         case "tip", "hint", "important", "abstract", "summary", "tldr": .systemTeal

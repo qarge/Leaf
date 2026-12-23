@@ -42,9 +42,10 @@ public final class MarkdownEditor: NSObject {
     private static let copyLabelReach = CGSize(width: 6, height: 4)
     /// How long a code block's button says "Copied".
     private static let copiedLabelDuration = Duration.seconds(1.5)
-    /// The narrowest and the widest a picture can be dragged to, in points. A picture that asks for no width is fitted
-    /// to no less than the first either, however narrow the text.
+    /// The narrowest a picture can be dragged to, in points. A picture that asks for no width is fitted to no less
+    /// either, however narrow the text.
     static let smallestPicture: CGFloat = 40
+    /// The widest a picture can be dragged to, in points.
     static let widestPicture: CGFloat = 4_000
     /// The height a picture that asks for no width is kept to, in points: about what a sheet shows at once.
     private static let tallestFittedPicture: CGFloat = 520
@@ -300,10 +301,10 @@ public final class MarkdownEditor: NSObject {
         textView.setSelectedRange(range)
         textView.scrollRangeToVisible(range)  // lays out down to the line, so its rect is known
         guard let rect = containerRect(of: range) else { return }
-        // A rectangle as tall as the viewport, starting at the line: scrolling the least to show all of it puts
+        // A rectangle the size of the viewport, starting at the line: scrolling the least to show all of it puts
         // the line at the top, and AppKit stops at the end of the text on its own.
         let top = rect.minY + textView.textContainerInset.height - Self.roomAboveHeading
-        textView.scrollToVisible(NSRect(x: 0, y: top, width: 1, height: scrollView.contentView.bounds.height))
+        textView.scrollToVisible(NSRect(origin: NSPoint(x: 0, y: top), size: scrollView.contentView.bounds.size))
     }
 
     /// `range` limited to the text. Unlike `NSIntersectionRange`, keeps an empty range at the very end
@@ -337,6 +338,7 @@ public final class MarkdownEditor: NSObject {
         }
     }
 
+    /// Light turned dark or back: the colours a fragment draws are resolved when it is made, so all are made again.
     func appearanceDidChange() {
         keepingPlace { invalidateDisplay(fullRange) }
     }
@@ -495,6 +497,7 @@ public final class MarkdownEditor: NSObject {
         (currentMatch.map { $0 + 1 } ?? 0, matches.count)
     }
 
+    /// Forgets the query and its highlights; the selection stays.
     public func clearFind() {
         pattern = FindMatches.Pattern("", isRegularExpression: false)
         matches = []
@@ -1111,10 +1114,13 @@ public final class MarkdownEditor: NSObject {
             || run { EditCommands.newline(text: $0, document: document, selection: $1) }
     }
 
+    /// ⌘⌫. Answers whether it changed the text.
     func handleDeleteToLineStart() -> Bool {
         run { EditCommands.deleteToLineStart(document: document, selection: $1) }
     }
 
+    /// Tab, or ⇧Tab with `outdents`: to the next cell in a table, a list item in or out elsewhere. Answers whether it
+    /// did anything; if not, the key is AppKit's.
     func handleTab(outdents: Bool) -> Bool {
         run { EditCommands.tableTab(text: $0, document: document, selection: $1, outdents: outdents) }
             || run { EditCommands.indent(text: $0, document: document, selection: $1, outdents: outdents) }
@@ -1125,10 +1131,12 @@ public final class MarkdownEditor: NSObject {
         _ = run { EditCommands.insertTable(text: $0, selection: $1) }
     }
 
+    /// Puts `marker` around the selection, or takes it away.
     func toggleWrap(_ marker: String) {
         _ = run { EditCommands.toggleWrap(marker, text: $0, selection: $1) }
     }
 
+    /// Makes the selection a Markdown link.
     func insertLink() {
         _ = run { EditCommands.insertLink(text: $0, selection: $1) }
     }
@@ -1301,6 +1309,7 @@ public final class MarkdownEditor: NSObject {
         return window.convertToScreen(textView.convert(bounds.offsetBy(dx: origin.x, dy: origin.y), to: nil))
     }
 
+    /// The arrows, Return, Tab and Esc while suggestions show. Answers whether the key was theirs.
     func handleCompletionCommand(_ selector: Selector) -> Bool {
         guard completionRange != nil else { return false }
         switch selector {
@@ -1325,6 +1334,7 @@ public final class MarkdownEditor: NSObject {
         _ = run { _, _ in EditCommands.completing(range, with: suggestion.insert) }
     }
 
+    /// Turns the shortcode a typed colon just closed into its emoji.
     func replaceCompletedShortcode() {
         guard completesShortcodes else { return }
         _ = run { EditCommands.completedShortcode(text: $0, document: document, caret: $1.location) }
@@ -1346,6 +1356,7 @@ public final class MarkdownEditor: NSObject {
         return lines.joined(separator: "\n")
     }
 
+    /// What the button of the code block that opens at this line says now.
     func currentCopyLabel(inLineAt index: Int) -> String {
         copiedFence == document.line(at: index).range.location ? copiedLabel : copyLabel
     }

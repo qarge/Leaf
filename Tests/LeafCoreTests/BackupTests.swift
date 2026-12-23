@@ -317,13 +317,46 @@ import os
         #expect(Backups.list(in: backups).isEmpty)
     }
 
-    /// Finder's Locked and an access list go with a copy, and such a copy can be neither renamed nor deleted.
+    /// The archive in the notes folder can be a link to another disk; once that goes away, the link leads nowhere.
+    @Test func aLinkedArchiveThatGoesAwayFailsTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        let archive = folder.notes.appending(path: "Archive")
+        try FileManager.default.createSymbolicLink(at: archive, withDestinationURL: outsideArchive)
+        let (disk, away) = (outsideArchive, folder.url.appending(path: "Unmounted"))
+        let note = folder.notes.appending(path: "One.md")
+        let hasSaved = OSAllocatedUnfairLock(initialState: false)
+        let mover = MovesOnRead(presenting: note) {
+            // At the second reading: a save in the first makes one.
+            let isSecond = hasSaved.withLock { saved in
+                defer { saved = true }
+                return saved
+            }
+            if isSecond {
+                try? FileManager.default.moveItem(at: disk, to: away)
+            } else {
+                try? Data("# One 2".utf8).write(to: note, options: .atomic)
+            }
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        await #expect(throws: (any Error).self) {
+            try await Backups.make(notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+        }
+        #expect(FileManager.default.fileExists(atPath: away.path), "it went away meanwhile")
+    }
+
+    /// Finder's Locked, the append-only flag and an access list go with a copy, and such a copy can be neither renamed
+    /// nor deleted.
     @Test func aLockedNoteIsBackedUpAndItsBackupCanGo() async throws {
         try write("# Locked", to: "Locked.md")
         try write("# Kept", to: "Kept.md")
-        let note = folder.notes.appending(path: "Locked.md")
-        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: note.path)
-        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: note.path) }
+        try write("# Grows", to: "Grows.md")
+        let locked = [("Locked.md", UInt32(UF_IMMUTABLE)), ("Grows.md", UInt32(UF_APPEND))]
+            .map { (path: folder.notes.appending(path: $0).path, flag: $1) }
+        for note in locked { #expect(chflags(note.path, note.flag) == 0) }
+        defer { for note in locked { chflags(note.path, 0) } }
         let kept = folder.notes.appending(path: "Kept.md").path
         let rule = try await ExternalProgram.run(
             URL(filePath: "/bin/chmod"), arguments: ["+a", "everyone deny delete", kept], timeout: .seconds(10))
@@ -332,7 +365,9 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept"]))
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept", "# Grows"]))
+        // As an earlier Leaf left its copies.
+        #expect(chflags(backup.url.appending(path: "Notes/Kept.md").path, UInt32(UF_IMMUTABLE)) == 0)
         Backups.prune(in: backups, keeping: 0, sparing: [])
         #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).isEmpty)
     }
@@ -341,10 +376,11 @@ import os
     /// backup has looked already.
     @Test func aNoteReplacedInTheLastReadingStaysInTheBackup() async throws {
         try write("# Busy", to: "Busy.md")
-        try write("# First", to: "Plan.md", in: outsideArchive)
+        let name = String(repeating: "a", count: NoteNaming.maxBaseNameBytes) + ".md"  // no room for a longer one
+        try write("# First", to: name, in: outsideArchive)
         try write("# Second", to: "Second.md", in: folder.url)
         let busy = folder.notes.appending(path: "Busy.md")
-        let place = outsideArchive.appending(path: "Plan.md")
+        let place = outsideArchive.appending(path: name)
         let second = folder.url.appending(path: "Second.md")
         let moved = folder.notes.appending(path: "Moved.md")
         let readings = OSAllocatedUnfairLock(initialState: 0)

@@ -176,6 +176,30 @@ import Testing
         #expect(Backups.list(in: backups).count == Backups.kept + 1)
     }
 
+    /// The backup made before a restore is one more than are kept: the one to go is never the one being restored.
+    @Test func theOldestBackupStaysWhileItIsBeingRestored() async throws {
+        try write("# Lost long ago", to: "Lost.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let oldest = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily, now: start)
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "Lost.md"))
+        try write("# One", to: "One.md")
+        for day in 1..<Backups.kept {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+
+        try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .beforeRestore,
+            now: start.addingTimeInterval(Double(Backups.kept) * 86_400), sparing: oldest)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
+        let report = try await Backups.restore(oldest, into: store)
+
+        #expect(report.restored == 1)
+        #expect(try readString(folder.notes.appending(path: "Lost.md")) == "# Lost long ago")
+    }
+
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
         try write("# One", to: "One.md")

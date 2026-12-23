@@ -20,7 +20,7 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
   sync them.
 - **When** (revised 2026-10-06). "Back Up Now" always works. Daily backups are a setting, off by default
   (`dailyBackups`): when on, a backup is made whenever Leaf runs and the newest is older than a day. Before a backup
-  the note being written is saved. The 30 newest backups are kept; older ones are deleted.
+  the note being written is saved. The 30 newest backups are kept; older ones are deleted, but never the one a restore is about to read (2026-12-24: the backup made before a restore deleted the oldest one, also when that was the one chosen).
 - **What.** One plain folder per backup, `Leaf Backup YYYY-MM-DD HH.mm.ss`, readable in Finder without Leaf:
   - `Notes/`: the notes folder, subfolders included (the archive when it is inside, `attachments/`), without hidden
     files and the trash;

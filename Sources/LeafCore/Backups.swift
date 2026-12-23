@@ -55,11 +55,13 @@ public enum Backups {
     // MARK: Making backups
 
     /// Copies the notes and the archive into a new backup in `backups`, then keeps only the newest `kept` ones.
-    /// Every file is read under file coordination; one that cannot be read fails the whole backup.
+    /// Every file is read under file coordination; one that cannot be read fails the whole backup. The backup made before
+    /// a restore spares the one about to be restored (`restored`): it may be the oldest, the next to go.
     @discardableResult
     @concurrent
     public static func make(
-        notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date()
+        notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date(),
+        sparing restored: Backup? = nil
     ) async throws -> Backup {
         for folder in [notesFolder, archiveFolder] where isInside(backups, folder) {
             throw BackupError.insideNotes(backups)
@@ -91,7 +93,8 @@ public enum Backups {
                     final = freeURL(for: name, in: backups)
                 }
             }
-            prune(in: backups, keeping: kept, sparing: [notesFolder, archiveFolder])
+            prune(
+                in: backups, keeping: kept, sparing: [notesFolder, archiveFolder] + (restored.map { [$0.url] } ?? []))
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
         } catch {
             try? fileManager.removeItem(at: partial)  // Leaf's own unfinished copy
@@ -155,7 +158,8 @@ public enum Backups {
     }
 
     /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
-    /// holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12).
+    /// is or holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12), and so
+    /// would the backup a restore is about to read.
     static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
         for backup in list(in: backups).dropFirst(count) where !live.contains(where: { isInside($0, backup.url) }) {
             try? FileManager.default.removeItem(at: backup.url)

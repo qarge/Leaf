@@ -94,6 +94,18 @@ struct FindPatternTests {
         #expect(!pattern.isBroken)
     }
 
+    /// What an expression looks at around its match counts when one match is replaced too, not only in Replace All.
+    @Test(arguments: ["(foo)(?=bar)", "(?<=x)(foo)", "\\B(foo)\\B"]) func oneMatchIsReplacedAsInReplaceAll(
+        _ query: String
+    ) {
+        let pattern = FindMatches.Pattern(query, isRegularExpression: true)
+        let text = "xfoobar"
+        let match = NSRange(location: 1, length: 3)
+        #expect(pattern.ranges(in: text) == [match])
+        #expect(pattern.replacement("[$1]", for: match, in: text) == "[foo]")
+        #expect(pattern.replacingAll("[$1]", in: text) == "x[foo]bar")
+    }
+
     @Test func aBrokenExpressionFindsNothing() {
         let pattern = FindMatches.Pattern("(unclosed", isRegularExpression: true)
         #expect(pattern.isBroken)

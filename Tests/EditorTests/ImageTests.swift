@@ -43,12 +43,12 @@ import Testing
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
         editor.load("![cat](cat.png)\n  ![cat](cat.png)  \ntext ![cat](cat.png)\n- ![cat](cat.png)")
-        #expect(editor.imageSource(inLineAt: 0) == "cat.png")
-        #expect(editor.imageSource(inLineAt: 1) == "cat.png", "spaces around it are fine")
-        #expect(editor.imageSource(inLineAt: 2) == nil, "text beside it keeps the markup as text")
-        #expect(editor.imageSource(inLineAt: 3) == nil, "a list item is not a picture line")
+        #expect(editor.pictureSource(inLineAt: 0) == "cat.png")
+        #expect(editor.pictureSource(inLineAt: 1) == "cat.png", "spaces around it are fine")
+        #expect(editor.pictureSource(inLineAt: 2) == nil, "text beside it keeps the markup as text")
+        #expect(editor.pictureSource(inLineAt: 3) == nil, "a list item is not a picture line")
         editor.load("![cat](cat.png) 😀")
-        #expect(editor.imageSource(inLineAt: 0) == nil, "an emoji beside it is text too (audit ED-12)")
+        #expect(editor.pictureSource(inLineAt: 0) == nil, "an emoji beside it is text too (audit ED-12)")
     }
 
     @Test func aPictureNextToTheNotesIsLoadedAndDrawn() async throws {
@@ -56,19 +56,19 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](pic.png)")
-        #expect(editor.image(for: "pic.png", width: 300) == nil, "the file is read off the main thread")
-        var picture: Decorations.Image?
+        #expect(editor.picture(for: "pic.png", width: 300) == nil, "the file is read off the main thread")
+        var picture: Decorations.Picture?
         for _ in 0..<100 where picture == nil {
             try await Task.sleep(for: .milliseconds(20))
-            picture = editor.image(for: "pic.png", width: 300)
+            picture = editor.picture(for: "pic.png", width: 300)
         }
         let shown = try #require(picture, "the picture arrives and is kept")
         #expect(shown.size.width > 0 && shown.size.height > 0)
         #expect(shown.size.width <= 300)
-        #expect(editor.image(for: "missing.png", width: 300) == nil)
-        #expect(editor.image(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
+        #expect(editor.picture(for: "missing.png", width: 300) == nil)
+        #expect(editor.picture(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
     }
 
     /// A sealed picture in `attachments`, and the link that carries its key (whole-note encryption design, 2026-12-06).
@@ -91,12 +91,12 @@ import Testing
         #expect(MarkdownEditor.pictureData(for: link, in: folder)?.name == "pic.png")
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](\(link))")
-        var picture: Decorations.Image?
+        var picture: Decorations.Picture?
         for _ in 0..<100 where picture == nil {
             try await Task.sleep(for: .milliseconds(20))
-            picture = editor.image(for: link, width: 300)
+            picture = editor.picture(for: link, width: 300)
         }
         #expect(picture != nil)
     }
@@ -114,10 +114,10 @@ import Testing
         defer { for folder in [wide, tall] { try? FileManager.default.removeItem(at: folder) } }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = wide
+        editor.pictureFolder = wide
         editor.load("![](pic.png)")
-        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first folder")
-        editor.imageFolder = tall
+        #expect(editor.picture(for: "pic.png", width: 300) == nil, "read for the first folder")
+        editor.pictureFolder = tall
         editor.load("![](pic.png)")
         let shown = try await Self.picture(of: editor)
         #expect(shown.size.height > shown.size.width, "the second folder's picture")
@@ -129,24 +129,24 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](pic.png)")
-        #expect(editor.image(for: "pic.png", width: 300) == nil, "read for the first note")
+        #expect(editor.picture(for: "pic.png", width: 300) == nil, "read for the first note")
         editor.load("no pictures")
         try await Task.sleep(for: .milliseconds(500))
         editor.load("![](pic.png)")
-        #expect(editor.image(for: "pic.png", width: 300) == nil, "not kept for a note that did not show it")
+        #expect(editor.picture(for: "pic.png", width: 300) == nil, "not kept for a note that did not show it")
         _ = try await Self.picture(of: editor)
     }
 
     private static func picture(of editor: MarkdownEditor, source: String = "pic.png") async throws
-        -> Decorations.Image
+        -> Decorations.Picture
     {
         for _ in 0..<100 {
-            if let picture = editor.image(for: source, width: 300) { return picture }
+            if let picture = editor.picture(for: source, width: 300) { return picture }
             try await Task.sleep(for: .milliseconds(20))
         }
-        return try #require(editor.image(for: source, width: 300), "the picture arrives")
+        return try #require(editor.picture(for: source, width: 300), "the picture arrives")
     }
 
     /// Audit ED-7: a copied web link is text, not a file to download on the main thread; copied spreadsheet
@@ -157,7 +157,7 @@ import Testing
         link.writeObjects([URL(string: "http://10.255.255.1/picture.png")! as NSURL])  // an address that never answers
         let clock = ContinuousClock()
         var found: (picture: PastedPicture, name: String, fileExtension: String)?
-        let elapsed = clock.measure { found = MarkdownEditor.imageData(on: link) }
+        let elapsed = clock.measure { found = MarkdownEditor.picture(on: link) }
         #expect(found == nil)
         #expect(elapsed < .seconds(1), "nothing is downloaded: took \(elapsed)")
 
@@ -171,7 +171,7 @@ import Testing
         cells.declareTypes([.string, .tiff], owner: nil)
         cells.setString("a\tb", forType: .string)
         cells.setData(image.tiffRepresentation, forType: .tiff)
-        #expect(MarkdownEditor.imageData(on: cells) == nil)
+        #expect(MarkdownEditor.picture(on: cells) == nil)
     }
 
     /// Audit CP-6: decoded pictures (up to 16 MB each) are let go when a note without them is loaded, and kept
@@ -181,20 +181,20 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](pic.png)")
-        _ = editor.image(for: "pic.png", width: 300)
+        _ = editor.picture(for: "pic.png", width: 300)
         var loaded = false
         for _ in 0..<100 where !loaded {
             try await Task.sleep(for: .milliseconds(20))
-            loaded = editor.image(for: "pic.png", width: 300) != nil
+            loaded = editor.picture(for: "pic.png", width: 300) != nil
         }
         #expect(loaded)
 
         editor.load("![](pic.png)\nedited outside")
-        #expect(editor.image(for: "pic.png", width: 300) != nil, "still shown: the note still has it")
+        #expect(editor.picture(for: "pic.png", width: 300) != nil, "still shown: the note still has it")
         editor.load("another note")
-        #expect(editor.image(for: "pic.png", width: 300) == nil, "released")
+        #expect(editor.picture(for: "pic.png", width: 300) == nil, "released")
     }
 
     /// A drag on a picture's lower right corner resizes it along its diagonal only, so it keeps its proportions,
@@ -204,9 +204,9 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](pic.png)", selection: NSRange(location: 0, length: 0))
-        _ = editor.image(for: "pic.png", width: 300)
+        _ = editor.picture(for: "pic.png", width: 300)
         for _ in 0..<100 where editor.pictureFrames(inLineAt: 0) == nil {
             try await Task.sleep(for: .milliseconds(20))
             editor.textView.layoutSubtreeIfNeeded()
@@ -233,9 +233,9 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("text\n![](pic.png)", selection: NSRange(location: 0, length: 0))
-        _ = editor.image(for: "pic.png", width: 300)
+        _ = editor.picture(for: "pic.png", width: 300)
         for _ in 0..<100 where editor.pictureFrames(inLineAt: 1) == nil {
             try await Task.sleep(for: .milliseconds(20))
             editor.textView.layoutSubtreeIfNeeded()
@@ -254,18 +254,18 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](missing.png)")
-        _ = editor.image(for: "missing.png", width: 300)
-        for _ in 0..<100 where !editor.failedImages.contains("missing.png") {
+        _ = editor.picture(for: "missing.png", width: 300)
+        for _ in 0..<100 where !editor.failedPictures.contains("missing.png") {
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(editor.failedImages.contains("missing.png"))
-        #expect(editor.image(for: "missing.png", width: 300) == nil)
-        #expect(editor.imagesBeingLoaded["missing.png"] == nil, "no second read")
+        #expect(editor.failedPictures.contains("missing.png"))
+        #expect(editor.picture(for: "missing.png", width: 300) == nil)
+        #expect(editor.picturesBeingLoaded["missing.png"] == nil, "no second read")
 
         editor.load("![](missing.png)")  // opening the note again tries once more: the file may exist by now
-        #expect(!editor.failedImages.contains("missing.png"))
+        #expect(!editor.failedPictures.contains("missing.png"))
     }
 
     /// Audit SEC-4: a picture path may name a device (`/dev/zero`, whose read never ends) or a pipe. Only
@@ -298,7 +298,7 @@ import Testing
         let pasteboard = NSPasteboard(name: .init("LeafImagePasteBrackets"))
         pasteboard.clearContents()
         pasteboard.writeObjects([folder.appending(path: "a]b (1).png") as NSURL])
-        #expect(editor.insertImage(from: pasteboard))
+        #expect(editor.insertPicture(from: pasteboard))
         let spans = MarkdownDocument(editor.text).spans(inLineAt: 0)
         let sources = spans.compactMap { if case .image(let source, _) = $0.kind { source } else { nil } }
         #expect(sources.count == 1, "\(editor.text)")
@@ -324,7 +324,7 @@ import Testing
         image.unlockFocus()
         pasteboard.setData(image.tiffRepresentation, forType: .tiff)
 
-        #expect(editor.insertImage(from: pasteboard))
+        #expect(editor.insertPicture(from: pasteboard))
         #expect(editor.text == "note ![](attachments/Shot%202.png)")
         #expect(stored?.fileExtension == "png", "a copied picture is stored as PNG")
         guard case .tiff = stored?.picture else {
@@ -338,7 +338,7 @@ import Testing
         let empty = NSPasteboard(name: .init("LeafImagePasteTestsEmpty"))
         empty.clearContents()
         empty.setString("plain", forType: .string)
-        #expect(!editor.insertImage(from: empty), "text is pasted as text")
+        #expect(!editor.insertPicture(from: empty), "text is pasted as text")
     }
 
     /// Audit CP-10: the note links to a picture before its file is written. A load that found it still empty is
@@ -352,22 +352,22 @@ import Testing
         try Data().write(to: file)  // claimed, not written yet
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](attachments/Shot%202.png)")
         let source = "attachments/Shot%202.png"
-        _ = editor.image(for: source, width: 300)
-        for _ in 0..<100 where !editor.failedImages.contains(source) { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(editor.failedImages.contains(source), "an empty file is no picture")
+        _ = editor.picture(for: source, width: 300)
+        for _ in 0..<100 where !editor.failedPictures.contains(source) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(editor.failedPictures.contains(source), "an empty file is no picture")
 
         let picture = try Data(contentsOf: Self.pngFolder().appending(path: "pic.png"))
         try picture.write(to: file)
         editor.pictureSaved(at: "attachments/Shot 2.png")
-        #expect(!editor.failedImages.contains(source))
-        _ = editor.image(for: source, width: 300)
-        var shown: Decorations.Image?
+        #expect(!editor.failedPictures.contains(source))
+        _ = editor.picture(for: source, width: 300)
+        var shown: Decorations.Picture?
         for _ in 0..<100 where shown == nil {
             try await Task.sleep(for: .milliseconds(20))
-            shown = editor.image(for: source, width: 300)
+            shown = editor.picture(for: source, width: 300)
         }
         #expect(shown != nil, "the picture shows once it is saved")
     }
@@ -381,12 +381,12 @@ import Testing
         try Data().write(to: file)  // claimed, not written yet
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load("![](Shot.png)")
-        #expect(editor.image(for: "Shot.png", width: 300) == nil, "being read")
+        #expect(editor.picture(for: "Shot.png", width: 300) == nil, "being read")
         try Data(contentsOf: Self.pngFolder().appending(path: "pic.png")).write(to: file)
         editor.pictureSaved(at: "Shot.png")
-        #expect(editor.imagesBeingLoaded["Shot.png"] == nil, "the read under way is forgotten")
+        #expect(editor.picturesBeingLoaded["Shot.png"] == nil, "the read under way is forgotten")
         _ = try await Self.picture(of: editor, source: "Shot.png")
     }
 
@@ -402,9 +402,9 @@ import Testing
         let data = try #require(
             NSBitmapImageRep(data: image.tiffRepresentation!)?.representation(using: .png, properties: [:]))
         try data.write(to: folder.appending(path: "pic.png"))
-        editor.imageFolder = folder
+        editor.pictureFolder = folder
         editor.load(text)
-        for _ in 0..<100 where editor.image(for: "pic.png", width: 300) == nil {
+        for _ in 0..<100 where editor.picture(for: "pic.png", width: 300) == nil {
             try await Task.sleep(for: .milliseconds(20))
         }
         return folder

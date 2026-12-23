@@ -75,19 +75,19 @@ public final class MarkdownTextView: NSTextView {
     }
 
     private var copyMarks: [(type: NSPasteboard.PasteboardType, value: String)] {
-        NSPasteboard.copyMarks(concealed: editor?.holdsEncryptedNote == true)
+        NSPasteboard.copyMarks(isConcealed: editor?.holdsEncryptedNote == true)
     }
 
-    // MARK: Pasting and dropping images
+    // MARK: Pasting and dropping pictures
 
-    /// Both ⌘V and a drop come through here. An image is saved next to the notes and written as Markdown;
+    /// Both ⌘V and a drop come through here. A picture is saved next to the notes and written as Markdown;
     /// anything else is pasted as usual.
     public override func readSelection(from pasteboard: NSPasteboard) -> Bool {
-        if editor?.insertImage(from: pasteboard) == true { return true }
+        if editor?.insertPicture(from: pasteboard) == true { return true }
         return super.readSelection(from: pasteboard)
     }
 
-    /// Plain text views do not take images or files on their own.
+    /// Plain text views do not take pictures or files on their own.
     public override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
         super.acceptableDragTypes + [.png, .tiff, .fileURL]
     }
@@ -282,10 +282,10 @@ extension NSPasteboard {
     /// The nspasteboard.org mark for a secret: clipboard managers (Maccy among them) do not keep a copy that has it.
     public static let concealedType = PasteboardType("org.nspasteboard.ConcealedType")
 
-    /// The marks a copy from Leaf carries, each with its value: with `concealed` (a copy from an encrypted note) that
+    /// The marks a copy from Leaf carries, each with its value: with `isConcealed` (a copy from an encrypted note) that
     /// clipboard managers should not keep it, then that it came from this app.
-    public static func copyMarks(concealed: Bool) -> [(type: PasteboardType, value: String)] {
-        var marks: [(type: PasteboardType, value: String)] = concealed ? [(concealedType, "")] : []
+    public static func copyMarks(isConcealed: Bool) -> [(type: PasteboardType, value: String)] {
+        var marks: [(type: PasteboardType, value: String)] = isConcealed ? [(concealedType, "")] : []
         if let id = Bundle.main.bundleIdentifier { marks.append((sourceType, id)) }
         return marks
     }
@@ -293,8 +293,8 @@ extension NSPasteboard {
     /// Starts a copy: clears the pasteboard and declares Leaf's marks (`copyMarks`), then `types`, in one declaration,
     /// and writes the marks; the caller then writes each of `types`. A clipboard manager that looks as soon as
     /// `changeCount` moves never sees the content without the marks (final review, item 5).
-    public func markAsCopiedHere(declaring types: [PasteboardType], concealed: Bool = false) {
-        let marks = Self.copyMarks(concealed: concealed)
+    public func markAsCopiedHere(declaring types: [PasteboardType], isConcealed: Bool = false) {
+        let marks = Self.copyMarks(isConcealed: isConcealed)
         declareTypes(marks.map(\.type) + types, owner: nil)
         for mark in marks { setString(mark.value, forType: mark.type) }
     }

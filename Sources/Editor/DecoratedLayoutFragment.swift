@@ -51,7 +51,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     }
 
     /// The room a picture takes under its line, its bar included when it is wider than the text.
-    static func room(for picture: Decorations.Image, in viewport: CGFloat) -> CGFloat {
+    static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
         picture.size.height + imageSpacing + (picture.size.width > viewport + 0.5 ? EditorLook.sidewaysRoom : 0)
     }
 
@@ -82,7 +82,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
 
     /// Where the picture is drawn, in fragment coordinates, moved by its sideways offset.
     var pictureFrame: CGRect? {
-        guard let picture = decorations.image else { return nil }
+        guard let picture = decorations.picture else { return nil }
         // Under the last line that holds text, however many the markup wraps to; not under the empty line TextKit adds
         // after a line break at the very end, which comes after the picture's room.
         let textBottom =
@@ -97,7 +97,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: layoutFragmentFrame.height
         )
         context.saveGState()
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let background = decorations.background {
             context.setFillColor(background)
             context.fill(full)
@@ -129,8 +129,8 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         // The text dims through its colours; only what is drawn here takes the alpha.
         context.saveGState()
         defer { context.restoreGState() }
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
-        if let picture = decorations.image, let local = pictureFrame {
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if let picture = decorations.picture, let local = pictureFrame {
             let frame = local.offsetBy(dx: point.x, dy: point.y)
             context.saveGState()
             if let sideways = decorations.sideways {
@@ -144,7 +144,9 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             context.draw(
                 picture.image, in: CGRect(origin: CGPoint(x: frame.minX, y: -frame.height / 2), size: frame.size))
             context.restoreGState()
-            if decorations.imageHovered, let accent = decorations.accentColor { drawHandle(on: frame, accent, context) }
+            if decorations.isPictureHovered, let accent = decorations.accentColor {
+                drawHandle(on: frame, accent, context)
+            }
             context.restoreGState()
             if let sideways = decorations.sideways {
                 drawBar(sideways, x: point.x, y: frame.maxY + Self.barGap, in: context)
@@ -188,7 +190,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             let path = CGPath(
                 roundedRect: box.insetBy(dx: inset, dy: inset), cornerWidth: radius, cornerHeight: radius,
                 transform: nil)
-            if checkbox.checked, let accent = decorations.accentColor {
+            if checkbox.isChecked, let accent = decorations.accentColor {
                 context.setFillColor(accent)
                 context.addPath(path)
                 context.fillPath()
@@ -241,7 +243,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         context.translateBy(x: -(decorations.sideways?.offset ?? 0), y: 0)
         if table.isHeader {
             context.saveGState()
-            if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+            if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
             context.clip(to: box)
             context.addPath(path)
             context.setFillColor(table.headerFill)
@@ -250,7 +252,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         }
         super.draw(at: point, in: context)
         context.saveGState()
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         context.clip(to: box)
         context.setFillColor(table.lineColor)
         for edge in table.edges.dropFirst().dropLast() {

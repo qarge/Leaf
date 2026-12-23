@@ -27,7 +27,7 @@ import Testing
         let faded = full * MarkdownEditor.focusDimming
         #expect(alpha(paragraph(editor, line: 2), at: 0) == full, "nothing fades while focus mode is off")
 
-        editor.focusMode = true
+        editor.isFocusModeOn = true
         #expect(alpha(paragraph(editor, line: 0), at: 0) == faded)
         #expect(alpha(paragraph(editor, line: 2), at: 0) == full, "the caret's line keeps its colour")
 
@@ -35,7 +35,7 @@ import Testing
         #expect(alpha(paragraph(editor, line: 0), at: 0) == full, "focus follows the caret")
         #expect(alpha(paragraph(editor, line: 2), at: 0) == faded)
 
-        editor.focusMode = false
+        editor.isFocusModeOn = false
         #expect(alpha(paragraph(editor, line: 2), at: 0) == full)
     }
 
@@ -82,7 +82,7 @@ import Testing
         let (editor, window) = EmojiTests.makeEditor()
         defer { window.close() }
         editor.load((1...200).map { "Line \($0)" }.joined(separator: "\n"), selection: NSRange(location: 0, length: 0))
-        editor.typewriterMode = true
+        editor.isTypewriterModeOn = true
         let clip = editor.scrollView.contentView
         #expect(editor.textView.textContainerInset.height == (clip.bounds.height / 2).rounded())
 
@@ -101,7 +101,7 @@ import Testing
         editor.centerCaretLine()
         #expect(abs(caretOffsetFromMiddle()) < 2, "an empty last line: \(caretOffsetFromMiddle())")
 
-        editor.typewriterMode = false
+        editor.isTypewriterModeOn = false
         #expect(editor.textView.textContainerInset == MarkdownEditor.textInset)
     }
 }

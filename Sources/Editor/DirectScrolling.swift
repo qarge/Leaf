@@ -21,7 +21,7 @@ public enum DirectScrolling {
     /// The table or picture a sideways gesture started on, in its text view: the whole gesture moves it sideways.
     private static var sidewaysTarget: (view: MarkdownTextView, block: Int)?
     /// Whether the gesture under way has chosen its direction, up and down or sideways, as it started.
-    private static var gestureDirectionChosen = false
+    private static var isGestureDirectionChosen = false
 
     /// Scrolls the scroll view the event belongs to, and answers whether the event is used up. Every scroll-wheel
     /// event is used up, even where nothing can move, so nothing bounces. Sideways movement moves only a table or a
@@ -33,10 +33,10 @@ public enum DirectScrolling {
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
             gestureTarget = nil
             sidewaysTarget = nil
-            gestureDirectionChosen = false
+            isGestureDirectionChosen = false
         }
-        if !inGesture || !gestureDirectionChosen, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
-            gestureDirectionChosen = inGesture
+        if !inGesture || !isGestureDirectionChosen, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
+            isGestureDirectionChosen = inGesture
             sidewaysTarget =
                 abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
                 ? sidewaysBlock(at: locationInWindow, in: window) : nil

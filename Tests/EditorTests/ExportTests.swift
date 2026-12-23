@@ -270,7 +270,7 @@ import Testing
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
         let before = pasteboard.changeCount
-        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, concealed: true)
+        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, isConcealed: true)
         #expect(pasteboard.changeCount == before + 1, "one declaration")
         #expect(pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
         #expect(pasteboard.string(forType: .string) == Self.note)

@@ -99,7 +99,7 @@ import Testing
     @Test func shortcodesCanBeTurnedOff() {
         let (editor, window) = Self.makeEditor()
         defer { window.close() }
-        editor.emojiShortcodes = false
+        editor.completesShortcodes = false
         editor.load("")
         for character in "ok :tada:" {
             editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())

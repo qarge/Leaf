@@ -39,7 +39,7 @@ extension SheetController {
         gallery.confirmation = nil
         gallery.stackChoice = nil
         gallery.notebookPicker = nil
-        editor.imageFolder = store.folder  // where the relative paths of pictures point
+        editor.pictureFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
             if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {

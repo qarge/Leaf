@@ -254,7 +254,7 @@ extension SheetController {
     /// Finds `query` in the note, and shows the count.
     func runFind(_ query: String) {
         editor.find(query, isRegularExpression: find.isRegularExpression)
-        find.showPattern(isBroken: editor.findPatternIsBroken)
+        find.showPattern(isBroken: editor.isFindPatternBroken)
         find.showProgress(editor.findProgress)
     }
 

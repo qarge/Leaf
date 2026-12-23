@@ -16,11 +16,11 @@ struct ParagraphStyler {
 
     /// - Parameters:
     ///   - paragraph: the paragraph text including its separator, starting at the line start.
-    ///   - active: the caret is on this line, so its syntax is shown.
-    ///   - lastTableRow: the line ends its table, which leaves room under it.
+    ///   - isRevealed: the caret is on this line, so its syntax is shown.
+    ///   - isLastTableRow: the line ends its table, which leaves room under it.
     func attributedParagraph(
-        _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], active: Bool,
-        tableColumns: [CGFloat] = [], lastTableRow: Bool = false, imageShown: Bool = false, imageRoom: CGFloat = 0
+        _ paragraph: String, line: MarkdownDocument.Line, spans: [Span], isRevealed: Bool,
+        tableColumns: [CGFloat] = [], isLastTableRow: Bool = false, showsPicture: Bool = false, pictureRoom: CGFloat = 0
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString(string: paragraph, attributes: style.baseAttributes)
         let lineLength = min(line.range.length, result.length)
@@ -34,7 +34,7 @@ struct ParagraphStyler {
 
         // Block-level fonts, colors and indentation.
         var quoteIndent: CGFloat = 0
-        if info.quoteDepth > 0, !active {
+        if info.quoteDepth > 0, !isRevealed {
             quoteIndent = CGFloat(info.quoteDepth) * style.quoteIndent
         }
         var headIndent = quoteIndent
@@ -48,7 +48,7 @@ struct ParagraphStyler {
             add([.font: style.codeFont], whole)
         case .table(let table):
             if table.row == .header { addTrait(.boldFontMask, range: whole, in: result) }
-            if !active, !tableColumns.isEmpty {
+            if !isRevealed, !tableColumns.isEmpty {
                 quoteIndent += layOutCells(
                     of: table, columns: tableColumns, spans: spans, lineLength: lineLength, in: result, add: add)
                 tableRow = table.row
@@ -71,11 +71,11 @@ struct ParagraphStyler {
         add(
             [
                 .paragraphStyle: tableRow.map {
-                    style.tableRowStyle($0, firstLineIndent: quoteIndent, isLast: lastTableRow)
+                    style.tableRowStyle($0, firstLineIndent: quoteIndent, isLast: isLastTableRow)
                 }
                     ?? style.paragraphStyle(
                         headIndent: headIndent, firstLineIndent: quoteIndent, spacingBefore: spacingBefore,
-                        spacingAfter: imageRoom)
+                        spacingAfter: pictureRoom)
             ],
             NSRange(location: 0, length: result.length))
 
@@ -108,18 +108,18 @@ struct ParagraphStyler {
                     ], range)
             case .image:
                 // The picture is drawn under the line, so its markup steps aside, as other markup does.
-                add(imageShown ? hidden : [.foregroundColor: NSColor.secondaryLabelColor], range)
+                add(showsPicture ? hidden : [.foregroundColor: NSColor.secondaryLabelColor], range)
             case .listMarker(let ordered):
                 let isTask = info.listItem?.checked != nil
                 if ordered {
                     add([.foregroundColor: NSColor.secondaryLabelColor], range)
                 } else {
-                    add([.foregroundColor: active || isTask ? NSColor.tertiaryLabelColor : NSColor.clear], range)
-                    if !active, isTask { add(hidden, range) }
+                    add([.foregroundColor: isRevealed || isTask ? NSColor.tertiaryLabelColor : NSColor.clear], range)
+                    if !isRevealed, isTask { add(hidden, range) }
                 }
-            case .taskMarker(let checked):
-                add([.foregroundColor: active ? NSColor.tertiaryLabelColor : NSColor.clear], range)
-                if checked {
+            case .taskMarker(let isChecked):
+                add([.foregroundColor: isRevealed ? NSColor.tertiaryLabelColor : NSColor.clear], range)
+                if isChecked {
                     add(
                         [
                             .strikethroughStyle: NSUnderlineStyle.single.rawValue,
@@ -128,18 +128,18 @@ struct ParagraphStyler {
                         NSRange(location: NSMaxRange(range), length: lineLength - NSMaxRange(range)))
                 }
             case .quoteMarker:
-                add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
+                add(isRevealed ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
             case .calloutMarker(let type):
-                add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
+                add(isRevealed ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
                 let title = NSRange(location: NSMaxRange(range), length: lineLength - NSMaxRange(range))
                 add([.foregroundColor: EditorStyle.calloutColor(type)], title)
                 addTrait(.boldFontMask, range: clamp(title), in: result)
             case .fence:
                 add([.foregroundColor: NSColor.tertiaryLabelColor], range)
             case .thematicBreak:
-                if !active { add([.foregroundColor: NSColor.clear], range) }
+                if !isRevealed { add([.foregroundColor: NSColor.clear], range) }
             case .tableRule:
-                add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
+                add(isRevealed ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, range)
             case .codeToken(let token):
                 add([.foregroundColor: EditorStyle.color(for: token)], range)
             case .reminder(let time):
@@ -149,7 +149,7 @@ struct ParagraphStyler {
                 add(
                     [.foregroundColor: color, .backgroundColor: color.withAlphaComponent(EditorLook.pillOpacity)], range
                 )
-                if !active {
+                if !isRevealed {
                     add(hidden, NSRange(location: range.location, length: 1))
                     add(hidden, NSRange(location: NSMaxRange(range) - 1, length: 1))
                 }
@@ -158,13 +158,13 @@ struct ParagraphStyler {
             }
         }
         for span in spans where span.kind == .syntax {
-            add(active ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, span.range)
+            add(isRevealed ? [.foregroundColor: NSColor.tertiaryLabelColor] : hidden, span.range)
         }
         return result
     }
 
     func decorations(
-        line: MarkdownDocument.Line, spans: [Span], active: Bool, appearance: NSAppearance, copyLabel: String? = nil
+        line: MarkdownDocument.Line, spans: [Span], isRevealed: Bool, appearance: NSAppearance, copyLabel: String? = nil
     ) -> Decorations {
         var decorations = Decorations()
         let info = line.info
@@ -174,28 +174,28 @@ struct ParagraphStyler {
             decorations.accentColor = style.accent.cgColor
             switch info.block {
             case .code, .fence: decorations.background = NSColor.quaternarySystemFill.cgColor
-            case .thematicBreak where !active: decorations.horizontalRule = NSColor.separatorColor.cgColor
+            case .thematicBreak where !isRevealed: decorations.horizontalRule = NSColor.separatorColor.cgColor
             // A row showing its Markdown is set on a tint across the text, as code is, inside its table.
-            case .table where active: decorations.background = NSColor.quaternarySystemFill.cgColor
+            case .table where isRevealed: decorations.background = NSColor.quaternarySystemFill.cgColor
             default: break
             }
             if let callout = info.callout {
                 let color = EditorStyle.calloutColor(callout)
                 decorations.background = color.withAlphaComponent(0.1).cgColor
                 decorations.barColor = color.cgColor
-                decorations.quoteBars = active ? 0 : 1
-            } else if info.quoteDepth > 0, !active {
+                decorations.quoteBars = isRevealed ? 0 : 1
+            } else if info.quoteDepth > 0, !isRevealed {
                 decorations.quoteBars = info.quoteDepth
                 decorations.barColor = NSColor.tertiaryLabelColor.cgColor
             }
         }
-        guard !active else { return decorations }
+        guard !isRevealed else { return decorations }
         for span in spans {
             switch span.kind {
             case .listMarker(ordered: false) where info.listItem?.checked == nil:
                 decorations.bulletOffset = span.range.location
-            case .taskMarker(let checked):
-                decorations.checkbox = .init(offset: span.range.location, checked: checked)
+            case .taskMarker(let isChecked):
+                decorations.checkbox = .init(offset: span.range.location, isChecked: isChecked)
             default:
                 break
             }

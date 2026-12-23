@@ -76,7 +76,7 @@ final class StickyNoteWindow: NSObject {
         if let content = panel.contentView { tableControls = TableControls(editor: editor, container: content) }
         editor.textView.reminderMenu = ReminderClock.menuItem()
 
-        editor.imageFolder = store.folder
+        editor.pictureFolder = store.folder
         editor.textView.setAccessibilityIdentifier("stickyEditor")
         editor.textView.setAccessibilityLabel(String(localized: "Note"))
         editor.onTextChange = { [weak self] in
@@ -190,7 +190,7 @@ final class StickyNoteWindow: NSObject {
         panel.sharingType = sharingType
         editor.sharingType = sharingType
         editor.textView.isContinuousSpellCheckingEnabled = checksSpelling
-        editor.emojiShortcodes = completesShortcodes
+        editor.completesShortcodes = completesShortcodes
     }
 
     /// Restyles after fonts changed, although the setting did not.

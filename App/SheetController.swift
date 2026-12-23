@@ -764,11 +764,11 @@ final class SheetController: NSObject {
         editor.sharingType = panel.sharingType  // the suggestion list too, which shows note titles and tags
         editor.textView.isContinuousSpellCheckingEnabled = Preferences.isOn(
             Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault)
-        editor.emojiShortcodes = Preferences.isOn(
+        editor.completesShortcodes = Preferences.isOn(
             Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault)
         for sticky in stickies { applyAppearance(to: sticky) }
-        editor.focusMode = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
-        editor.typewriterMode = Preferences.isOn(
+        editor.isFocusModeOn = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        editor.isTypewriterModeOn = Preferences.isOn(
             Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
         // The archive switched off while the gallery shows it: All Notes instead.
         if !Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault),

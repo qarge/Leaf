@@ -33,12 +33,12 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// A ⌘-clicked `#tag`: the app searches the gallery for it.
     public var openTag: (String) -> Void = { _ in }
 
-    /// Where relative image paths point: the note's folder. Pictures are only shown once it is set.
-    public var imageFolder: URL? {
+    /// Where relative picture paths point: the note's folder. Pictures are only shown once it is set.
+    public var pictureFolder: URL? {
         didSet {
-            images.removeAll()
-            imagesBeingLoaded.removeAll()
-            failedImages.removeAll()
+            pictures.removeAll()
+            picturesBeingLoaded.removeAll()
+            failedPictures.removeAll()
             invalidateDisplay(fullRange)
         }
     }
@@ -53,8 +53,8 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     public var holdsEncryptedNote = false
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
-    public var emojiShortcodes = true {
-        didSet { if !emojiShortcodes { dismissCompletion() } }
+    public var completesShortcodes = true {
+        didSet { if !completesShortcodes { dismissCompletion() } }
     }
     /// Note titles suggested inside `[[`; the app keeps them up to date.
     public var noteTitles: [String] = []
@@ -77,13 +77,13 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Shows the raw Markdown with no styling.
     /// Focus mode: every line but the ones being written fades, so the sentence at hand stands out.
-    public var focusMode = false {
-        didSet { if focusMode != oldValue { invalidateDisplay(fullRange) } }
+    public var isFocusModeOn = false {
+        didSet { if isFocusModeOn != oldValue { invalidateDisplay(fullRange) } }
     }
     /// Typewriter mode: the line being written stays in the middle of the view, and the text moves under it.
-    public var typewriterMode = false {
+    public var isTypewriterModeOn = false {
         didSet {
-            guard typewriterMode != oldValue else { return }
+            guard isTypewriterModeOn != oldValue else { return }
             fitTypewriterInset()
             centerCaretLineSoon()
         }
@@ -193,7 +193,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// Whether the query was meant as a regular expression but could not be understood.
-    public var findPatternIsBroken: Bool { pattern.isBroken }
+    public var isFindPatternBroken: Bool { pattern.isBroken }
 
     /// Replaces the match in view, then finds the matches again. `$1` works when the query is an expression.
     /// - Returns: whether something was replaced.
@@ -306,9 +306,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         resizedPicture = nil
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
-        images = images.filter { text.contains($0.key) }
-        imagesBeingLoaded.removeAll()
-        failedImages.removeAll()
+        pictures = pictures.filter { text.contains($0.key) }
+        picturesBeingLoaded.removeAll()
+        failedPictures.removeAll()
         isLoading = true
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))
@@ -433,7 +433,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// middle too; the usual margin otherwise.
     private func fitTypewriterInset() {
         let height =
-            typewriterMode
+            isTypewriterModeOn
             ? max(Self.textInset.height, (scrollView.contentView.bounds.height / 2).rounded()) : Self.textInset.height
         guard textView.textContainerInset.height != height else { return }
         textView.textContainerInset = NSSize(width: Self.textInset.width, height: height)
@@ -445,14 +445,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             redrawWideBlocks()
         }
         placeTableButtonSoon()
-        guard typewriterMode else { return }
+        guard isTypewriterModeOn else { return }
         fitTypewriterInset()
         centerCaretLineSoon()
     }
 
     /// Once the edit or the move that changed the selection is laid out, and once per run of the event loop.
     private func centerCaretLineSoon() {
-        guard typewriterMode, !centeringScheduled else { return }
+        guard isTypewriterModeOn, !centeringScheduled else { return }
         centeringScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -463,7 +463,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Scrolls so the caret's line sits in the middle of the view, as far as the text allows.
     func centerCaretLine() {
-        guard typewriterMode, textView.window != nil else { return }
+        guard isTypewriterModeOn, textView.window != nil else { return }
         let selection = clamped(textView.selectedRange())
         // A caret far from the view (⌘↓, a search hit) is on a line TextKit has not laid out yet.
         textView.scrollRangeToVisible(selection)
@@ -549,14 +549,14 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         invalidateDisplay(range)
     }
 
-    // MARK: Images
+    // MARK: Pictures
 
-    private var images: [String: Decorations.Image] = [:]
+    private var pictures: [String: Decorations.Picture] = [:]
     /// The pictures being read, each by its own read: only a read still named here keeps what it found. Another text,
     /// another folder or a picture saved since forgets the reads under way.
-    private(set) var imagesBeingLoaded: [String: UUID] = [:]
+    private(set) var picturesBeingLoaded: [String: UUID] = [:]
     /// Sources that could not be read or decoded; tried again only when a note is loaded (audit CP-7).
-    private(set) var failedImages: Set<String> = []
+    private(set) var failedPictures: Set<String> = []
 
     /// `CGImage` is immutable, so a background task may hand one back.
     private struct LoadedImage: @unchecked Sendable {
@@ -567,25 +567,25 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// The picture of an `![alt](source)` that stands on a line of its own, once it is loaded, as large as `requested`
     /// says or fitted to `width`. The file is read and decoded off the main thread, and the lines showing it are
     /// redrawn when it arrives.
-    func image(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Image? {
-        if let ready = images[source] { return fitted(ready, width: width, requested: requested) }
-        guard imagesBeingLoaded[source] == nil, !failedImages.contains(source),
-            Self.pictureURL(for: source, in: imageFolder) != nil
+    func picture(for source: String, width: CGFloat, requested: CGFloat? = nil) -> Decorations.Picture? {
+        if let ready = pictures[source] { return fitted(ready, width: width, requested: requested) }
+        guard picturesBeingLoaded[source] == nil, !failedPictures.contains(source),
+            Self.pictureURL(for: source, in: pictureFolder) != nil
         else { return nil }
-        let folder = imageFolder
+        let folder = pictureFolder
         let read = UUID()
-        imagesBeingLoaded[source] = read
+        picturesBeingLoaded[source] = read
         Task { [weak self] in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
             let loaded = await Task.detached(priority: .userInitiated) { Self.load(source, in: folder, scale: scale) }
                 .value
-            guard let self, imagesBeingLoaded[source] == read else { return }
-            imagesBeingLoaded[source] = nil
+            guard let self, picturesBeingLoaded[source] == read else { return }
+            picturesBeingLoaded[source] = nil
             guard let loaded else {
-                failedImages.insert(source)
+                failedPictures.insert(source)
                 return
             }
-            images[source] = Decorations.Image(image: loaded.image, size: loaded.pixels)
+            pictures[source] = Decorations.Picture(image: loaded.image, size: loaded.pixels)
             redrawLines(showing: source)
         }
         return nil
@@ -594,17 +594,17 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// As wide as the note asks, `![alt|300](file)`, in its own proportions, even wider than the text: it then
     /// scrolls sideways. Otherwise scaled to the text width, never enlarged, and never taller than the sheet is likely
     /// to be.
-    private func fitted(_ picture: Decorations.Image, width: CGFloat, requested: CGFloat?) -> Decorations.Image {
+    private func fitted(_ picture: Decorations.Picture, width: CGFloat, requested: CGFloat?) -> Decorations.Picture {
         if let requested, picture.size.width > 0 {
             let height = (requested * picture.size.height / picture.size.width).rounded()
-            return Decorations.Image(image: picture.image, size: CGSize(width: requested.rounded(), height: height))
+            return Decorations.Picture(image: picture.image, size: CGSize(width: requested.rounded(), height: height))
         }
         let available = max(40, width)
         var size = picture.size
         if size.width > available { size = CGSize(width: available, height: size.height * available / size.width) }
         let maxHeight: CGFloat = 520
         if size.height > maxHeight { size = CGSize(width: size.width * maxHeight / size.height, height: maxHeight) }
-        return Decorations.Image(
+        return Decorations.Picture(
             image: picture.image, size: CGSize(width: size.width.rounded(), height: size.height.rounded()))
     }
 
@@ -665,7 +665,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             // A plain substring check first, so only lines that mention the file are parsed (audit CP-7).
             let range = document.line(at: index).range
             guard text.range(of: source, options: .literal, range: range).location != NSNotFound,
-                imageSource(inLineAt: index) == source
+                pictureSource(inLineAt: index) == source
             else { continue }
             let line = document.line(at: index)
             invalidateDisplay(line.rangeWithBreak)
@@ -673,10 +673,10 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         flushInvalidation()
     }
 
-    /// The file of an image that stands alone on a line, with nothing else but spaces around it.
-    func imageSource(inLineAt index: Int) -> String? { picture(inLineAt: index)?.source }
+    /// The file of a picture that stands alone on a line, with nothing else but spaces around it.
+    func pictureSource(inLineAt index: Int) -> String? { picture(inLineAt: index)?.source }
 
-    /// The file and the width written for an image that stands alone on a line.
+    /// The file and the width written for a picture that stands alone on a line.
     private func picture(inLineAt index: Int) -> (source: String, width: Int?)? {
         let line = document.line(at: index)
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
@@ -684,7 +684,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard let image = spans.first(where: \.kind.isImage),
             case .image(let source, let width) = image.kind
         else { return nil }
-        // Everything outside the image markup has to be blank for the picture to take the line.
+        // Everything outside the picture's markup has to be blank for the picture to take the line.
         let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }
         let covered = markup.reduce(into: IndexSet()) {
             $0.insert(integersIn: $1.range.lowerBound..<$1.range.upperBound)
@@ -699,17 +699,17 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// The picture a line shows and how large: the width being dragged, the one the note asks, or the text's.
-    private func shownPicture(inLineAt index: Int) -> Decorations.Image? {
+    private func shownPicture(inLineAt index: Int) -> Decorations.Picture? {
         guard let found = picture(inLineAt: index) else { return nil }
         let key = document.line(at: index).range.location
         let requested = resizedPicture?.key == key ? resizedPicture?.width : found.width.map { CGFloat($0) }
-        return image(for: found.source, width: viewportWidth, requested: requested)
+        return picture(for: found.source, width: viewportWidth, requested: requested)
     }
 
-    /// Saves an image from the pasteboard next to the notes and writes its Markdown. Answers `false` when there
-    /// is no image on it, so the text view pastes as usual.
-    func insertImage(from pasteboard: NSPasteboard) -> Bool {
-        guard textView.isEditable, let found = Self.imageData(on: pasteboard),
+    /// Saves a picture from the pasteboard next to the notes and writes its Markdown. Answers `false` when there
+    /// is no picture on it, so the text view pastes as usual.
+    func insertPicture(from pasteboard: NSPasteboard) -> Bool {
+        guard textView.isEditable, let found = Self.picture(on: pasteboard),
             let path = storeImage(found.picture, found.name, found.fileExtension)
         else { return false }
         return run {
@@ -732,16 +732,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// lines showing it draw it now.
     public func pictureSaved(at relativePath: String) {
         let source = Self.markdownPath(relativePath)
-        imagesBeingLoaded[source] = nil  // a read under way may have found the file still empty
-        failedImages.remove(source)
-        images[source] = nil
+        picturesBeingLoaded[source] = nil  // a read under way may have found the file still empty
+        failedPictures.remove(source)
+        pictures[source] = nil
         redrawLines(showing: source)
     }
 
-    /// An image file on the pasteboard, or raw image data (a screenshot, a copied picture). Nothing is read from a
+    /// A picture's file on the pasteboard, or raw image data (a screenshot, a copied picture). Nothing is read from a
     /// file or converted here: that is the picture's own work, done off the main thread.
-    static func imageData(on pasteboard: NSPasteboard) -> (picture: PastedPicture, name: String, fileExtension: String)?
-    {
+    static func picture(on pasteboard: NSPasteboard) -> (picture: PastedPicture, name: String, fileExtension: String)? {
         // Only files: a copied web link is text, and reading it would download it on the main thread.
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
             as? [URL],
@@ -771,7 +770,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     /// The widths the cells of this row are laid out in, or nothing when the line is not part of a table.
-    func tableColumns(forLineAt index: Int) -> [CGFloat] {
+    func tableColumns(inLineAt index: Int) -> [CGFloat] {
         guard case .table(let info) = document.line(at: index).info.block else { return [] }
         if let cached = tableWidths[index] { return cached }  // every row is cached, so no walk up (audit CP-9)
         guard let rows = document.tableLines(around: index) else { return [] }
@@ -878,7 +877,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             let top = containerRect(of: NSRange(location: table.location, length: 0))
         else { return button.removeFromSuperview() }
         let header = document.line(containing: table.location)
-        let width = tableColumns(forLineAt: header.index).reduce(0, +)
+        let width = tableColumns(inLineAt: header.index).reduce(0, +)
         let shown = min(width - (sidewaysOffsets[table.location] ?? 0), viewportWidth)
         let origin = textView.textContainerOrigin
         let corner = NSPoint(
@@ -913,11 +912,11 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// What a line shows that can be wider than the text, a table off the caret or a picture: the key its offset is
     /// kept under, and its width.
-    private func sidewaysExtent(ofLineAt index: Int) -> (key: Int, width: CGFloat)? {
+    private func sidewaysExtent(inLineAt index: Int) -> (key: Int, width: CGFloat)? {
         let line = document.line(at: index)
         if case .table = line.info.block {
             guard !isRevealed(line), let table = tableRange(containing: index) else { return nil }
-            return (table.location, tableColumns(forLineAt: index).reduce(0, +))
+            return (table.location, tableColumns(inLineAt: index).reduce(0, +))
         }
         guard let picture = shownPicture(inLineAt: index) else { return nil }
         return (line.range.location, picture.size.width)
@@ -929,7 +928,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let index = textView.characterIndexForInsertion(at: point)
         let line = document.lineIndex(containing: clamped(index))
-        guard let block = sidewaysExtent(ofLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
+        guard let block = sidewaysExtent(inLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
         return block.key
     }
 
@@ -937,7 +936,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     func scrollSideways(block key: Int, by delta: CGFloat) {
         guard key <= storage.length else { return }
         let index = document.lineIndex(containing: key)
-        guard let extent = sidewaysExtent(ofLineAt: index), extent.key == key else { return }
+        guard let extent = sidewaysExtent(inLineAt: index), extent.key == key else { return }
         let old = sidewaysOffsets[key] ?? 0
         let new = min(max(0, old - delta), max(0, extent.width - viewportWidth))
         guard new != old else { return }
@@ -955,7 +954,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard case .table = line.info.block, !isRevealed(line), let table = tableRange(containing: line.index)
         else { return 0 }
         return sideways(
-            key: table.location, contentWidth: tableColumns(forLineAt: line.index).reduce(0, +), showsBar: false)?
+            key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?
             .offset ?? 0
     }
 
@@ -969,7 +968,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let line = document.line(
             at: document.lineIndex(containing: min(textView.characterIndexForInsertion(at: point), storage.length)))
         guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
-        let columns = tableColumns(forLineAt: line.index)
+        let columns = tableColumns(inLineAt: line.index)
         guard !columns.isEmpty else { return nil }
         let shift = sidewaysShift(at: point)
         let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
@@ -1119,15 +1118,15 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         guard line.range.location == range.location else { return nil }
         let paragraph = storage.mutableString.substring(with: range)
         let styled = styler.attributedParagraph(
-            paragraph, line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
-            tableColumns: tableColumns(forLineAt: line.index), lastTableRow: isLastTableLine(line.index),
-            imageShown: !isRevealed(line) && imageSource(inLineAt: line.index).flatMap { images[$0] } != nil,
-            imageRoom: shownPicture(inLineAt: line.index).map {
+            paragraph, line: line, spans: document.spans(inLineAt: line.index), isRevealed: isRevealed(line),
+            tableColumns: tableColumns(inLineAt: line.index), isLastTableRow: isLastTableLine(line.index),
+            showsPicture: !isRevealed(line) && pictureSource(inLineAt: line.index).flatMap { pictures[$0] } != nil,
+            pictureRoom: shownPicture(inLineAt: line.index).map {
                 DecoratedLayoutFragment.room(for: $0, in: viewportWidth)
             }
                 ?? 0)
         highlightMatches(in: styled, paragraph: range)
-        if focusMode, !isRevealed(line) { Self.dim(styled) }
+        if isFocusModeOn, !isRevealed(line) { Self.dim(styled) }
         return NSTextParagraph(attributedString: styled)
     }
 
@@ -1166,12 +1165,12 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         let start = contentStorage.offset(from: contentStorage.documentRange.location, to: range.location)
         let line = document.line(containing: start)
         var decorations = styler.decorations(
-            line: line, spans: document.spans(inLineAt: line.index), active: isRevealed(line),
+            line: line, spans: document.spans(inLineAt: line.index), isRevealed: isRevealed(line),
             appearance: textView.effectiveAppearance,
-            copyLabel: currentCopyLabel(forLineAt: line.index))
-        decorations.dimmed = focusMode && !isRevealed(line)
+            copyLabel: currentCopyLabel(inLineAt: line.index))
+        decorations.isDimmed = isFocusModeOn && !isRevealed(line)
         if case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line),
-            let table = tableRange(containing: line.index), case let columns = tableColumns(forLineAt: line.index),
+            let table = tableRange(containing: line.index), case let columns = tableColumns(inLineAt: line.index),
             !columns.isEmpty
         {
             // The delimiter row is drawn as a row of its own only while it shows its Markdown.
@@ -1183,9 +1182,9 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             decorations.sideways = sideways(
                 key: table.location, contentWidth: columns.reduce(0, +), showsBar: next == nil)
         } else if let picture = shownPicture(inLineAt: line.index) {
-            decorations.image = picture
+            decorations.picture = picture
             decorations.sideways = sideways(key: line.range.location, contentWidth: picture.size.width, showsBar: true)
-            decorations.imageHovered = hoveredPicture == line.range.location
+            decorations.isPictureHovered = hoveredPicture == line.range.location
         }
         guard !decorations.isEmpty else { return NSTextLayoutFragment(textElement: textElement, range: range) }
         return DecoratedLayoutFragment(
@@ -1334,7 +1333,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     /// What the caret is in the middle of typing: a `:shortcode`, a `[[note name` or a `#tag`.
     private func completionQuery(at caret: Int) -> (range: NSRange, suggestions: [Suggestion])? {
         let text = storage.mutableString
-        if emojiShortcodes, let found = EditCommands.shortcodeQuery(text: text, document: document, caret: caret) {
+        if completesShortcodes, let found = EditCommands.shortcodeQuery(text: text, document: document, caret: caret) {
             let entries = EmojiShortcodes.suggestions(for: found.query)
             return (found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", insert: $0.emoji) })
         }
@@ -1401,7 +1400,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
     }
 
     func replaceCompletedShortcode() {
-        guard emojiShortcodes else { return }
+        guard completesShortcodes else { return }
         _ = run { EditCommands.completedShortcode(text: $0, document: document, caret: $1.location) }
     }
 
@@ -1421,7 +1420,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
         return lines.joined(separator: "\n")
     }
 
-    func currentCopyLabel(forLineAt index: Int) -> String {
+    func currentCopyLabel(inLineAt index: Int) -> String {
         copiedFence == document.line(at: index).range.location ? copiedLabel : copyLabel
     }
 
@@ -1450,7 +1449,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
 
     /// Copies a code block and shows "Copied" on its button for a moment.
     func copyCodeBlock(openingFenceAt index: Int) {
-        pasteboard.markAsCopiedHere(declaring: [.string], concealed: holdsEncryptedNote)
+        pasteboard.markAsCopiedHere(declaring: [.string], isConcealed: holdsEncryptedNote)
         pasteboard.setString(codeBlockText(openingFenceAt: index), forType: .string)
         let fence = document.line(at: index).range.location
         copiedFence = fence
@@ -1470,7 +1469,7 @@ public final class MarkdownEditor: NSObject, NSTextViewDelegate, NSTextStorageDe
             let first = fragment.textLineFragments.first
         else { return false }
         let frame = fragment.layoutFragmentFrame
-        let label = currentCopyLabel(forLineAt: line.index)
+        let label = currentCopyLabel(inLineAt: line.index)
         let local = DecoratedLayoutFragment.copyLabelFrame(
             label, line: first.typographicBounds,
             containerWidth: layoutManager.textContainer?.size.width ?? frame.width, fragmentMinX: frame.minX)

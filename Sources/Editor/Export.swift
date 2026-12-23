@@ -96,7 +96,7 @@ public enum Export {
     /// fallback.
     public static func copyAsRichText(
         body: String, title: String, baseURL: URL? = nil, to pasteboard: NSPasteboard = .general,
-        concealed: Bool = false
+        isConcealed: Bool = false
     ) throws {
         let text = try attributedText(body: body, title: title, baseURL: baseURL)
         let all = NSRange(location: 0, length: text.length)
@@ -105,7 +105,7 @@ public enum Export {
             (.rtf, text.rtf(from: all, documentAttributes: [:])),
         ].compactMap { type, data in data.map { (type, $0) } }
         // Every type in one declaration with Leaf's marks, which go first (final review, item 5).
-        pasteboard.markAsCopiedHere(declaring: [.string] + rich.map(\.0), concealed: concealed)
+        pasteboard.markAsCopiedHere(declaring: [.string] + rich.map(\.0), isConcealed: isConcealed)
         pasteboard.setString(body, forType: .string)
         for (type, data) in rich { pasteboard.setData(data, forType: type) }
     }

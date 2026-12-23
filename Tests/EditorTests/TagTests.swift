@@ -305,7 +305,7 @@ import Testing
         let rect = try #require(editor.containerRect(of: NSRange(location: row, length: 0)))
         let origin = editor.textView.textContainerOrigin
         let padding = editor.textView.textContainer?.lineFragmentPadding ?? 0
-        let widths = editor.tableColumns(forLineAt: 2)
+        let widths = editor.tableColumns(inLineAt: 2)
         #expect(widths.count == 3)
         func click(column: Int, at fraction: CGFloat) -> Int? {
             let left = widths.prefix(column).reduce(0, +)

@@ -45,15 +45,15 @@ import Testing
     private func decorations(_ index: Int) -> Decorations {
         let line = editor.document.line(at: index)
         return ParagraphStyler(style: editor.style).decorations(
-            line: line, spans: editor.document.spans(inLineAt: index), active: false,
+            line: line, spans: editor.document.spans(inLineAt: index), isRevealed: false,
             appearance: NSAppearance(named: .aqua)!)
     }
 
     private func decorationsWithLabel(_ index: Int) -> Decorations {
         let line = editor.document.line(at: index)
         return ParagraphStyler(style: editor.style).decorations(
-            line: line, spans: editor.document.spans(inLineAt: index), active: false,
-            appearance: NSAppearance(named: .aqua)!, copyLabel: editor.currentCopyLabel(forLineAt: index))
+            line: line, spans: editor.document.spans(inLineAt: index), isRevealed: false,
+            appearance: NSAppearance(named: .aqua)!, copyLabel: editor.currentCopyLabel(inLineAt: index))
     }
 
     @Test func commandDeleteEatsTheLineBreakOnceTheLineIsEmpty() {
@@ -134,7 +134,7 @@ import Testing
         #expect(decorations(3).quoteBars == 1)
         #expect(decorations(4).barColor != nil && decorations(4).background != nil, "callout tint")
         #expect(decorations(5).bulletOffset == 0)
-        #expect(decorations(6).checkbox == .init(offset: 2, checked: true))
+        #expect(decorations(6).checkbox == .init(offset: 2, isChecked: true))
         #expect(decorations(6).bulletOffset == nil)
         #expect(decorations(7).horizontalRule != nil)
         #expect(decorations(8).isEmpty)
@@ -299,7 +299,7 @@ import Testing
     @Test(arguments: [8, 11, 15]) func aTableOfOneEmptyColumnIsDrawn(fontSize: CGFloat) throws {
         editor.style.fontSize = fontSize
         editor.load("| |\n|-|\n| |\n\nend")
-        #expect(editor.tableColumns(forLineAt: 0).count == 1)
+        #expect(editor.tableColumns(inLineAt: 0).count == 1)
         let context = try #require(
             CGContext(
                 data: nil, width: 600, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
@@ -319,27 +319,27 @@ import Testing
     /// Audit ED-8: widths measured for the previous note's table must not shape a table in the next one.
     @Test func loadingANoteForgetsTheTableWidthsOfThePreviousOne() {
         editor.load("| a | b |\n|---|---|\n| 1 | 2 |")
-        #expect(editor.tableColumns(forLineAt: 0).count == 2)
+        #expect(editor.tableColumns(inLineAt: 0).count == 2)
         editor.load("| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |")
-        #expect(editor.tableColumns(forLineAt: 0).count == 3)
+        #expect(editor.tableColumns(inLineAt: 0).count == 3)
     }
 
     /// Audit CP-9: widths are kept for every row, and every row of a table shares them.
     @Test func everyRowOfATableSharesItsColumnWidths() {
         editor.load("text\n| a | bbbbbbbb |\n|---|---|\n| 1 | 2 |\n| 333333 | 4 |\n\n| x |\n|---|")
-        let widths = editor.tableColumns(forLineAt: 4)
+        let widths = editor.tableColumns(inLineAt: 4)
         #expect(widths.count == 2)
-        for row in 1...4 { #expect(editor.tableColumns(forLineAt: row) == widths) }
-        #expect(editor.tableColumns(forLineAt: 6).count == 1, "the next table has its own")
-        #expect(editor.tableColumns(forLineAt: 0).isEmpty)
+        for row in 1...4 { #expect(editor.tableColumns(inLineAt: row) == widths) }
+        #expect(editor.tableColumns(inLineAt: 6).count == 1, "the next table has its own")
+        #expect(editor.tableColumns(inLineAt: 0).isEmpty)
     }
 
     /// Audit ED-10: hidden markup takes no room on screen, so it does not widen a column either.
     @Test func hiddenMarkupDoesNotWidenAColumn() {
         editor.load("| **a** | b |\n|---|---|\n| x | y |")
-        let marked = editor.tableColumns(forLineAt: 0)
+        let marked = editor.tableColumns(inLineAt: 0)
         editor.load("| a | b |\n|---|---|\n| x | y |")
-        let plain = editor.tableColumns(forLineAt: 0)
+        let plain = editor.tableColumns(inLineAt: 0)
         #expect(marked == plain)
     }
 
@@ -483,7 +483,7 @@ struct SplitMix: RandomNumberGenerator {
         }
         #expect(editor.copyCodeBlockAtCaret())
         #expect(editor.pasteboard.string(forType: .string) == "ls -la\necho done")
-        #expect(editor.currentCopyLabel(forLineAt: 1) == editor.copiedLabel, "the button says Copied, as on a click")
+        #expect(editor.currentCopyLabel(inLineAt: 1) == editor.copiedLabel, "the button says Copied, as on a click")
 
         // A block that ends the note, with the caret after its closing fence: the caret is still in it.
         editor.load("Snippet\n```\nsecret code\n```")

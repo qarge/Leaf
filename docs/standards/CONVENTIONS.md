@@ -425,7 +425,7 @@ need. `@unchecked Sendable` and `nonisolated(unsafe)` only with a comment that s
 ## 8. Logging
 
 **CV-8.1 Only the app logs.** LeafCore, MarkdownEngine and Editor return errors or state (`throws`, `Autosaver.onError`,
-`failedImages`, `FindMatches.isBroken`) and never write a log line.
+`failedPictures`, `FindMatches.isBroken`) and never write a log line.
 
 **CV-8.2 One `Logger` per part of the app,** subsystem `"Leaf"`, in `enum Log`:
 

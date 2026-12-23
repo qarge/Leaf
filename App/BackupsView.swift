@@ -69,8 +69,8 @@ final class BackupModel {
     /// Makes the daily backup, when it is on and the newest one is a day old or there is none, quietly unless it
     /// fails.
     func backUpIfDue(now: Date = Date()) {
-        // Not under a question either: the backup about to be restored may be the oldest, and would go.
-        guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking, confirming == nil else { return }
+        // Not under the list either: the backup about to be restored may be the oldest, and would go.
+        guard Preferences.store.bool(forKey: Preferences.dailyBackups), !isWorking, !isListOpen else { return }
         reload()
         if let last = backups.first, now.timeIntervalSince(last.created) < TimeInterval.day { return }
         isWorking = true

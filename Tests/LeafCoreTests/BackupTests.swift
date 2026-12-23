@@ -295,6 +295,80 @@ import os
         #expect(backup.noteCount == 2)
     }
 
+    /// An archive on a disk that goes away: the notes not copied yet are missing, not deleted.
+    @Test func anArchiveThatGoesAwayFailsTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        try write("# B", to: "B.md", in: outsideArchive)
+        let archive = outsideArchive
+        let away = folder.url.appending(path: "Unmounted")
+        let movers = ["A.md", "B.md"].map { name in
+            MovesOnRead(presenting: archive.appending(path: name)) {
+                try? FileManager.default.moveItem(at: archive, to: away)  // the second reader finds it gone already
+            }
+        }
+        movers.forEach(NSFileCoordinator.addFilePresenter)
+        defer { movers.forEach(NSFileCoordinator.removeFilePresenter) }
+
+        await #expect(throws: (any Error).self) {
+            try await Backups.make(notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+        }
+        #expect(FileManager.default.fileExists(atPath: away.path), "it went away meanwhile")
+        #expect(Backups.list(in: backups).isEmpty)
+    }
+
+    /// Finder's Locked and an access list go with a copy, and such a copy can be neither renamed nor deleted.
+    @Test func aLockedNoteIsBackedUpAndItsBackupCanGo() async throws {
+        try write("# Locked", to: "Locked.md")
+        try write("# Kept", to: "Kept.md")
+        let note = folder.notes.appending(path: "Locked.md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: note.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: note.path) }
+        let kept = folder.notes.appending(path: "Kept.md").path
+        let rule = try await ExternalProgram.run(
+            URL(filePath: "/bin/chmod"), arguments: ["+a", "everyone deny delete", kept], timeout: .seconds(10))
+        #expect(rule.status == 0)
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept"]))
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).isEmpty)
+    }
+
+    /// Saves keep every reading changing, and in the last one a note leaves its place to another and lands where the
+    /// backup has looked already.
+    @Test func aNoteReplacedInTheLastReadingStaysInTheBackup() async throws {
+        try write("# Busy", to: "Busy.md")
+        try write("# First", to: "Plan.md", in: outsideArchive)
+        try write("# Second", to: "Second.md", in: folder.url)
+        let busy = folder.notes.appending(path: "Busy.md")
+        let place = outsideArchive.appending(path: "Plan.md")
+        let second = folder.url.appending(path: "Second.md")
+        let moved = folder.notes.appending(path: "Moved.md")
+        let readings = OSAllocatedUnfairLock(initialState: 0)
+        let writer = MovesOnRead(presenting: busy) {
+            let reading = readings.withLock {
+                $0 += 1
+                return $0
+            }
+            // Another file each time, so the next reading differs.
+            try? Data("# Busy \(reading)".utf8).write(to: busy, options: .atomic)
+            guard reading == 5 else { return }
+            try? FileManager.default.moveItem(at: place, to: moved)
+            try? FileManager.default.moveItem(at: second, to: place)
+        }
+        NSFileCoordinator.addFilePresenter(writer)
+        defer { NSFileCoordinator.removeFilePresenter(writer) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+
+        #expect(FileManager.default.fileExists(atPath: moved.path), "five readings")
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# First", "# Second"]))
+    }
+
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
         try write("# One", to: "One.md")

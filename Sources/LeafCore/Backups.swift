@@ -81,11 +81,14 @@ public enum Backups {
             // A note can move while the backup runs (Unarchive, a notebook), out of a folder not read yet into one
             // already read, or be gone when its turn comes. So the folders are read again until nothing changed.
             var copies = Copies()
+            var hasArchive = false
             for pass in 1...mostReadings {
                 copies.hasChanged = false
                 copies.allowsMoves = pass < mostReadings
                 try copyTree(notesFolder, to: partial.appending(path: notesName), into: &copies)
-                if !isInside(archiveFolder, notesFolder), fileManager.fileExists(atPath: archiveFolder.path) {
+                // One seen before and gone now (a disk taken out) fails the backup: its notes are missing, not deleted.
+                hasArchive = hasArchive || fileManager.fileExists(atPath: archiveFolder.path)
+                if hasArchive, !isInside(archiveFolder, notesFolder) {
                     try copyTree(archiveFolder, to: partial.appending(path: archiveName), into: &copies)
                 }
                 if !copies.hasChanged { break }
@@ -196,7 +199,7 @@ public enum Backups {
     /// The files one backup has copied so far.
     private struct Copies {
         /// Each file's copy and the number of the file it was made from, by its place in the backup.
-        var files: [String: (copy: URL, number: Int?)] = [:]
+        var files: [String: (copy: URL, number: UInt64?)] = [:]
         /// The notes (`.md` files) among them.
         var notes = 0
         /// A file was copied, or one listed was gone, since this was last false.
@@ -214,28 +217,56 @@ public enum Backups {
         // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown, the
         // names stay apart: two notes taken for one would leave one out.
         let tellsCaseApart =
-            (try? source.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
+            (try? source.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames ?? true
         for (file, relative) in try files(in: source) {
             let target = destination.appending(path: relative)
             let place = tellsCaseApart ? target.path : target.path.lowercased()
             // Asked before the copy: a file put in its place meanwhile is copied at the next reading.
-            let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? Int
+            let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? UInt64
             let earlier = copies.files[place]
-            if let earlier, earlier.number == number || number == nil { continue }
+            if let earlier, let number, earlier.number == number { continue }
+            // Renamed to other case on a disk that tells case apart, with the backups on one that does not.
+            if earlier == nil, let number, fileManager.fileExists(atPath: target.path),
+                copies.files.contains(where: {
+                    $0.value.number == number && $0.key.lowercased() == place.lowercased()
+                })
+            {
+                continue
+            }
             copies.hasChanged = true
+            if earlier != nil, number == nil, copies.allowsMoves { continue }  // gone since it was listed
             try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             let fresh = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString)")
             do {
                 try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: fresh) }  // a clone on APFS
             } catch  where copies.allowsMoves && !fileManager.fileExists(atPath: file.path) {
+                try? fileManager.removeItem(at: fresh)  // half made, if at all
                 continue  // moved or deleted since it was listed: the next reading finds it where it is
             }
-            if let earlier { try fileManager.removeItem(at: earlier.copy) }  // Leaf's own, in the unfinished backup
+            makeOrdinary(fresh)
+            if let earlier, copies.allowsMoves {
+                try fileManager.removeItem(at: earlier.copy)  // Leaf's own, in the unfinished backup
+            } else if let earlier {
+                // No reading follows to find the replaced note where it went: both stay.
+                let name = "\(earlier.copy.deletingPathExtension().lastPathComponent) \(UUID().uuidString)"
+                let kept = earlier.copy.deletingLastPathComponent().appending(path: name)
+                try fileManager.moveItem(
+                    at: earlier.copy, to: kept.appendingPathExtension(earlier.copy.pathExtension))
+            }
             try fileManager.moveItem(at: fresh, to: target)
             copies.files[place] = (target, number)
-            if earlier == nil, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
+            if earlier == nil || !copies.allowsMoves, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
         }
+    }
+
+    /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's Locked
+    /// and an access list. Where that fails, the rename after it does too, and says so.
+    private static func makeOrdinary(_ copy: URL) {
+        try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: copy.path)
+        guard let none = acl_init(0) else { return }
+        acl_set_file(copy.path, ACL_TYPE_EXTENDED, none)
+        acl_free(UnsafeMutableRawPointer(none))
     }
 
     // MARK: Restoring

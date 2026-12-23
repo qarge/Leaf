@@ -12,7 +12,11 @@ import os
 /// Keychain that Touch ID can guard needs an entitlement an ad-hoc signed Leaf does not have (-34018, the spike of
 /// 2026-10-17); the enclave key does not. Testing runs read nothing kept, so they never ask for Touch ID.
 enum NotesPassword {
-    private static let preferencesKey = "notesPassword"
+    /// Why kept data gives no password.
+    private enum KeptError: Error {
+        /// It opened, but is not text.
+        case notText
+    }
 
     private struct Kept: Sendable {
         let key: Data
@@ -21,7 +25,7 @@ enum NotesPassword {
     }
 
     private static var kept: Kept? {
-        guard !Preferences.isTestingRun, let entry = Preferences.store.dictionary(forKey: preferencesKey),
+        guard !Preferences.isTestingRun, let entry = Preferences.store.dictionary(forKey: Preferences.notesPassword),
             let key = entry["key"] as? Data, let ephemeral = entry["ephemeral"] as? Data,
             let box = entry["box"] as? Data
         else { return nil }
@@ -31,8 +35,9 @@ enum NotesPassword {
     /// A password is kept, so Touch ID (or the Mac's password) gives it.
     static var isKept: Bool { kept != nil }
 
+    /// Removes the kept password.
     static func forget() {
-        Preferences.store.removeObject(forKey: preferencesKey)
+        Preferences.store.removeObject(forKey: Preferences.notesPassword)
     }
 
     /// The kept password, once Touch ID or the Mac's password allows it; nil when none is kept or the person
@@ -43,17 +48,18 @@ enum NotesPassword {
         switch await open(kept, reason: reason) {
         case .success(let password): return password
         case .failure(let error as LAError):
-            Log.app.info("Touch ID gave no password: \(error.code.rawValue, privacy: .public)")
+            Log.encryption.info(
+                "Could not get the kept password by Touch ID: \(error.code.rawValue, privacy: .private)")
             return nil
         case .failure(let error):
-            Log.app.error("The kept notes password is unusable: \(error.localizedDescription, privacy: .private)")
+            Log.encryption.error("Could not open the kept password: \(error.localizedDescription, privacy: .private)")
             forget()
             return nil
         }
     }
 
     /// Blocks while the system asks, so it runs off the main thread.
-    @concurrent private static func open(_ kept: Kept, reason: String) async -> Result<String, any Error> {
+    @concurrent nonisolated private static func open(_ kept: Kept, reason: String) async -> Result<String, any Error> {
         Result {
             let context = LAContext()
             context.localizedReason = reason
@@ -62,7 +68,7 @@ enum NotesPassword {
             let secret = try key.sharedSecretFromKeyAgreement(
                 with: P256.KeyAgreement.PublicKey(rawRepresentation: kept.ephemeral))
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: kept.box), using: boxKey(secret))
-            guard let password = String(validating: plain, as: UTF8.self) else { throw CocoaError(.coderInvalidValue) }
+            guard let password = String(validating: plain, as: UTF8.self) else { throw KeptError.notText }
             return password
         }
     }

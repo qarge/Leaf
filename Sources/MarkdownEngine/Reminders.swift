@@ -16,17 +16,18 @@ public struct ReminderTime: Hashable, Sendable {
         (self.year, self.month, self.day, self.hour, self.minute) = (year, month, day, hour, minute)
     }
 
-    /// The minute `date` falls in, in `calendar`.
+    /// The minute `date` falls in, in `calendar`'s time zone.
     public init(_ date: Date, calendar: Calendar = .current) {
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let parts = calendar.gregorian.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         self.init(
             year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
             minute: parts.minute ?? 0)
     }
 
-    /// The moment in `calendar`; nil for a day that does not exist, such as 30 February. A minute the clocks skip
+    /// The moment in `calendar`'s time zone; nil for a day that does not exist, such as 30 February. A minute the clocks skip
     /// moves on with them, so the reminder still comes.
     public func date(in calendar: Calendar = .current) -> Date? {
+        let calendar = calendar.gregorian
         guard
             let date = calendar.date(
                 from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))

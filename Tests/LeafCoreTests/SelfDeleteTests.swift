@@ -83,6 +83,18 @@ import Testing
         #expect(SelfDelete.date(of: note.text).map { $0 > Date() } == true)
     }
 
+    /// The day is written in Gregorian digits, whatever calendar the Mac is set to: read by another calendar, a day a
+    /// month away was centuries ago, and the note went to the trash at once.
+    @Test func theDayIsTheSameInEveryCalendar() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = calendar.timeZone
+        let note = NoteText(parsing: "---\nid: 1\n---\nbody")
+        let set = SelfDelete.setting(7, on: note, today: day(2026, 10, 15), calendar: buddhist)
+        #expect(set["deletes"] == "2026-10-22")
+        #expect(!SelfDelete.isDue(set, today: day(2026, 10, 21), calendar: buddhist))
+        #expect(SelfDelete.isDue(set, today: day(2026, 10, 22), calendar: buddhist))
+    }
+
     /// A period too long for the calendar must not make the note due today (review): past a hundred years it is
     /// malformed, and a day that cannot be worked out is left out.
     @Test func aHugePeriodKeepsTheNote() {

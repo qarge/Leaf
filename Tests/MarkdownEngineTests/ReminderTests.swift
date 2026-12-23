@@ -60,6 +60,16 @@ import Testing
         #expect(skipped.map { calendar.component(.hour, from: $0) } == 3)
     }
 
+    /// The digits in a note are Gregorian, whatever calendar the Mac is set to.
+    @Test func timesAreTheSameInEveryCalendar() {
+        var gregorian = Calendar(identifier: .gregorian)
+        var buddhist = Calendar(identifier: .buddhist)
+        gregorian.timeZone = .gmt
+        buddhist.timeZone = .gmt
+        #expect(time.date(in: buddhist) == time.date(in: gregorian))
+        #expect(time.date(in: gregorian).map { ReminderTime($0, calendar: buddhist) } == time)
+    }
+
     @Test func exportsKeepTheTextAsWritten() {
         #expect(MarkdownDocument("- [ ] Call (@2026-10-16 15:00)").htmlBody.contains("(@2026-10-16 15:00)"))
     }

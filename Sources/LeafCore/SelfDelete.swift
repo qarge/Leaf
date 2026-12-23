@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qarge
 
 import Foundation
+import MarkdownEngine
 
 /// Self-deleting notes (the owner's design of 2026-10-15): a note with `delete-after: N` goes to the trash N days
 /// after its last edit in Leaf. The day is written in the note as `deletes: YYYY-MM-DD` and moved forward by each
@@ -61,12 +62,13 @@ public enum SelfDelete {
         guard let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: today)) else {
             return nil
         }
-        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let parts = calendar.gregorian.dateComponents([.year, .month, .day], from: day)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     /// `YYYY-MM-DD` as the start of that day; nil for anything else, such as 2026-02-30.
     static func day(from string: String, calendar: Calendar) -> Date? {
+        let calendar = calendar.gregorian
         let parts = string.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
             let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),

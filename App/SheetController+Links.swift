@@ -144,7 +144,8 @@ extension SheetController {
             return pendingLinks.append { [weak self] in await self?.openFromSpotlight(path) }
         }
         let url = URL(filePath: path)
-        guard await store.allSummaries().contains(where: { $0.url.isSameFile(as: url) }) else {
+        // By the path alone: the index keys each note by the path the store lists it at (`SpotlightIndex`).
+        guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else {
             return reportMissingNote()
         }
         await open(url)

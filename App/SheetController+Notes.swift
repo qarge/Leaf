@@ -370,7 +370,7 @@ extension SheetController {
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        guard urls.contains(where: { $0.isSameFile(as: note.url) }) else { return }
+        guard urls.containsFile(note.url) else { return }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and

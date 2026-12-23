@@ -37,13 +37,28 @@ import Testing
         #expect(gone.isSameFile(as: folder.notes.appending(path: "./Gone.md")))
     }
 
-    @Test func aFileReplacedSinceItsIdentityWasReadIsComparedAsItIsNow() throws {
+    /// A tool that replaces copies with hard links leaves two notes with one identity.
+    @Test func twoNotesHardLinkedToEachOtherAreTwoFiles() throws {
+        let note = try file("A.md")
+        let linked = folder.notes.appending(path: "B.md")
+        try FileManager.default.linkItem(at: note, to: linked)
+        #expect(!linked.isSameFile(as: note))
+    }
+
+    @Test func aFileIsFoundAmongChangedOnes() throws {
         let note = try file("Groceries.md")
-        let other = folder.notes.appending(path: "groceries.md")
-        guard FileManager.default.fileExists(atPath: other.path) else { return }  // a disk that tells the cases apart
-        #expect(other.isSameFile(as: note))  // both URLs have been asked for their file's identity
-        try Data("new".utf8).write(to: note, options: .atomic)
-        #expect(other.isSameFile(as: note))
+        let link = folder.url.appending(path: "Link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
+        #expect([folder.notes, link.appending(path: "Groceries.md")].containsFile(note))
+        #expect(try ![folder.notes, file("B.md")].containsFile(note))
+    }
+
+    @Test func aLinkWithTheWantedNameTakesIt() throws {
+        let note = try file("Groceries.md")
+        let link = folder.notes.appending(path: "Todo.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
+        let free = NoteNaming.availableURL(for: "Todo.md", in: folder.notes, current: note)
+        #expect(free.lastPathComponent == "Todo 2.md")
     }
 
     @Test func insideComparesWholePathComponents() {

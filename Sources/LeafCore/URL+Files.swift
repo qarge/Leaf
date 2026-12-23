@@ -5,16 +5,12 @@ import Foundation
 
 extension URL {
     /// Whether both name one file or one folder, however their paths are spelled: through a link, as `/var` for
-    /// `/private/var`, or in other letter case where the disk makes no difference. False without `other`.
+    /// `/private/var`, or in other letter case where the disk makes no difference (a path that exists is resolved to
+    /// the disk's own spelling). False without `other`.
     ///
-    /// The paths come first: a save puts a new file in the note's place, and one put there between the two reads of the
-    /// identity would make a note another file than itself.
-    public func isSameFile(as other: URL?) -> Bool {
-        guard let other else { return false }
-        if resolvedPath == other.resolvedPath { return true }
-        guard let identity = fileIdentity, let otherIdentity = other.fileIdentity else { return false }
-        return identity.isEqual(otherIdentity)
-    }
+    /// Never by the file's identity: two notes hard-linked to each other share it, as a tool that replaces copies with
+    /// links leaves them, and what is done to one of them must not reach the other.
+    public func isSameFile(as other: URL?) -> Bool { resolvedPath == other?.resolvedPath }
 
     /// Whether this is `folder` or lies inside it: whole path components, links followed.
     public func isInside(_ folder: URL) -> Bool {
@@ -23,14 +19,13 @@ extension URL {
         return own.count >= parent.count && Array(own.prefix(parent.count)) == parent
     }
 
-    private var resolvedPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
+    fileprivate var resolvedPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
+}
 
-    /// The file's identity on its disk, asked of the disk each time: a `URL` keeps the values it was once asked for,
-    /// and a note's file is another one after every save.
-    private var fileIdentity: (any NSCopying & NSSecureCoding & NSObjectProtocol)? {
-        var url = resolvingSymlinksInPath()
-        url.removeAllCachedResourceValues()
-        // A file that is gone has no identity: the paths alone decide then.
-        return try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+extension Sequence<URL> {
+    /// Whether one of them names `file` (`isSameFile`). Resolves its path once, for a burst of thousands of changes.
+    public func containsFile(_ file: URL) -> Bool {
+        let path = file.resolvedPath
+        return contains { $0.resolvedPath == path }
     }
 }

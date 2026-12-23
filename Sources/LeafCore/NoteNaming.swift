@@ -43,7 +43,7 @@ public enum NoteNaming {
         let base = (fileName as NSString).deletingPathExtension
         var candidate = folder.appending(path: fileName)
         var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path), !candidate.isSameFile(as: current) {
+        while FileManager.default.fileExists(atPath: candidate.path), !isEntry(candidate, of: current) {
             candidate = folder.appending(path: "\(base) \(suffix).md")
             suffix += 1
         }
@@ -94,5 +94,17 @@ public enum NoteNaming {
             result.append(character)
         }
         return result.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Whether `candidate` is `current`'s own file under another spelling of its name, such as other letter case. By the
+    /// file's identity, and never through a link: a link with the wanted name, to this very note, still takes the name.
+    private static func isEntry(_ candidate: URL, of current: URL?) -> Bool {
+        guard let current, let own = identity(of: current), let found = identity(of: candidate) else { return false }
+        return own.isEqual(found)
+    }
+
+    private static func identity(of url: URL) -> (any NSObjectProtocol)? {
+        // A file that is gone or cannot be looked at is not the note's: its name counts as taken.
+        try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
     }
 }

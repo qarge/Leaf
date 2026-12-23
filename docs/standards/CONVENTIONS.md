@@ -720,7 +720,7 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
 | Id | Task | The one helper | Replaces |
 |---|---|---|---|
-| CV-14.1 | Is it the same file? | `URL.isSameFile(as:)` in LeafCore: the file resource identifier, then resolved paths | `NoteNaming.isSameFile`, `NoteStore.isSameFile`/`isSameFolder`, five path comparisons in the app |
+| CV-14.1 | Is it the same file? | `URL.isSameFile(as:)` in LeafCore: the resolved paths, never the file's identity, which two hard-linked notes share; `containsFile(_:)` for many | `NoteNaming.isSameFile`, `NoteStore.isSameFile`/`isSameFolder`, five path comparisons in the app |
 | CV-14.2 | Is it inside a folder? | `URL.isInside(_:)` in LeafCore, `Backups.isInside`'s rule: whole path components, links followed | `Backups.isInside`, bare `hasPrefix` on paths |
 | CV-14.3 | A free name | `NoteNaming.availableURL(for:in:current:)`, for any extension; a claim that must be atomic (`Attachments.reserve`, `O_EXCL`) takes its candidates | the loops in Backups, Importer and Attachments, `createDirectory` until it succeeds |
 | CV-14.4 | A date in Leaf's own text (file names, frontmatter, reminders, backup folders) | one `DateStamp` enum in LeafCore: one POSIX, Gregorian formatter per format; `created` parsed in one place | three `DateFormatter`s, a format style with characters replaced, three `String(format:)`, two ISO 8601 parses of `created` |

@@ -69,21 +69,22 @@ public enum Backups {
         let name = namePrefix + DateStamp.second(now)
         // Hidden until complete, so a half-made backup is never listed or restored. Each run has its own, so two
         // runs in the same second never write into one (audit DS-14).
-        let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
+        let partial = hiddenURL(for: name, in: backups)
         do {
             // A note can move while the backup runs (Unarchive, a notebook), out of a folder not read yet into one
             // already read, or be gone when its turn comes. So the folders are read again until nothing changed.
             var copies = Copies()
-            // Asked once: when the disk an `Archive` link points to goes away, the link itself seems to be a folder
-            // there.
-            let isArchiveApart = !archiveFolder.isInside(notesFolder)
-            var hasArchive = false
+            // Seen once, here or at any reading, an archive must be there to the end: one gone since (a disk taken out)
+            // fails the backup, its notes missing, not deleted. Once apart from the notes, it stays apart: when the
+            // disk an `Archive` link points to goes away, the link itself seems to be a folder there.
+            var hasArchive = fileManager.fileExists(atPath: archiveFolder.path)
+            var isArchiveApart = !archiveFolder.isInside(notesFolder)
             for pass in 1...mostReadings {
                 copies.hasChanged = false
                 copies.allowsMoves = pass < mostReadings
                 try copyTree(notesFolder, to: partial.appending(path: notesName), into: &copies)
-                // One seen before and gone now (a disk taken out) fails the backup: its notes are missing, not deleted.
                 hasArchive = hasArchive || fileManager.fileExists(atPath: archiveFolder.path)
+                isArchiveApart = isArchiveApart || !archiveFolder.isInside(notesFolder)
                 if hasArchive, isArchiveApart {
                     try copyTree(archiveFolder, to: partial.appending(path: archiveName), into: &copies)
                 }
@@ -163,11 +164,26 @@ public enum Backups {
 
     /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
     /// is or holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12), and so
-    /// would the backup a restore is about to read.
+    /// would the backup a restore is about to read. The newest one that holds an archive stays too: while the archive's
+    /// disk is away, the backups made have none of its notes.
     static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
-        for backup in list(in: backups).dropFirst(count) where !live.contains(where: { $0.isInside(backup.url) }) {
-            remove(backup.url)
+        let fileManager = FileManager.default
+        let all = list(in: backups)
+        let archived = all.first { fileManager.fileExists(atPath: $0.url.appending(path: archiveName).path) }
+        for backup in all.dropFirst(count)
+        where backup != archived && !live.contains(where: { $0.isInside(backup.url) }) {
+            // Hidden first, as an unfinished one: what cannot be deleted now shows in no list, and the next backup
+            // tries it again (`removeLeftovers`).
+            makeOrdinary(backup.url)
+            let hidden = hiddenURL(for: backup.url.lastPathComponent, in: backups)
+            do { try fileManager.moveItem(at: backup.url, to: hidden) } catch { continue }  // stays listed, whole
+            remove(hidden)
         }
+    }
+
+    /// Where a backup named `name` is while it is not whole: being made, or being deleted.
+    private static func hiddenURL(for name: String, in backups: URL) -> URL {
+        backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
     }
 
     /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders, once a day old. A
@@ -252,13 +268,13 @@ public enum Backups {
     /// A place beside `url` that no other file has, for a copy whose own name is taken.
     private static func spareURL(for url: URL) -> URL {
         let suffix = " \(UUID().uuidString)"
-        let base = NoteNaming.truncated(
-            url.deletingPathExtension().lastPathComponent, toBytes: NoteNaming.maxBaseNameBytes - suffix.utf8.count)
+        let room = 255 - suffix.utf8.count - url.pathExtension.utf8.count - 1  // a disk allows 255 bytes per name
+        let base = NoteNaming.truncated(url.deletingPathExtension().lastPathComponent, toBytes: room)
         return url.deletingLastPathComponent().appending(path: base + suffix).appendingPathExtension(url.pathExtension)
     }
 
-    /// Deletes a backup, or what is left of one. One made by an earlier Leaf can hold locked copies, which would stop
-    /// the deletion halfway and leave a folder no list shows.
+    /// Deletes a hidden backup (`hiddenURL`), unfinished or no longer kept. One made by an earlier Leaf can hold locked
+    /// copies, which would stop the deletion halfway.
     private static func remove(_ folder: URL) {
         let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
         makeOrdinary(folder)
@@ -268,10 +284,13 @@ public enum Backups {
 
     /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's
     /// Locked, the append-only flag and an access list. Where that fails, the rename after it does too, and says so. A
-    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's.
+    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's. Nor is a
+    /// file with another name (a tool that replaces duplicates makes a copy and its note one): all of this is the note's
+    /// too.
     private static func makeOrdinary(_ copy: URL) {
         var status = stat()
-        if lstat(copy.path, &status) == 0, status.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 {
+        guard lstat(copy.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR || status.st_nlink == 1 else { return }
+        if status.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 {
             lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND))
         }
         guard let none = acl_init(0) else { return }

@@ -23,14 +23,15 @@ import os
         try Data(text.utf8).write(to: url)
     }
 
-    private func contents(of base: URL) -> [String: String] {
+    private func contents(of base: URL) throws -> [String: String] {
         let root = base.resolvingSymlinksInPath().pathComponents.count
         var result: [String: String] = [:]
-        let enumerator = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey])
-        while let file = enumerator?.nextObject() as? URL {
-            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+        let files = try #require(
+            FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey]))
+        for case let file as URL in files {
+            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
             let relative = file.resolvingSymlinksInPath().pathComponents.dropFirst(root).joined(separator: "/")
-            result[relative] = (try? String(contentsOf: file, encoding: .utf8)) ?? "<binary>"
+            result[relative] = String(data: try Data(contentsOf: file), encoding: .utf8) ?? "<binary>"
         }
         return result
     }
@@ -52,7 +53,7 @@ import os
         #expect(backup.noteCount == 3)
         #expect(backup.reason == .daily)
         #expect(backup.url.lastPathComponent.hasPrefix("Leaf Backup "))
-        let copied = contents(of: backup.url)
+        let copied = try contents(of: backup.url)
         #expect(copied["Notes/One.md"] == "# One")
         #expect(copied["Notes/Two.md"] == "# Two")
         #expect(copied["Notes/attachments/cat.png"] == "png")
@@ -73,7 +74,7 @@ import os
         let backup = try await Backups.make(
             notesFolder: link, archiveFolder: link.appending(path: "Archive"), into: backups, reason: .manual)
         #expect(backup.noteCount == 2)
-        let copied = contents(of: backup.url)
+        let copied = try contents(of: backup.url)
         #expect(copied["Notes/One.md"] == "# One")
         #expect(copied["Notes/Work/Two.md"] == "# Two")
     }
@@ -83,7 +84,7 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: folder.notes.appending(path: "Archive"), into: backups,
             reason: .manual)
-        let copied = contents(of: backup.url)
+        let copied = try contents(of: backup.url)
         #expect(copied["Notes/Archive/Old 2026-09-01.md"] == "# Old")
         #expect(!copied.keys.contains { $0.hasPrefix("Archive/") }, "copied once, not twice")
     }
@@ -108,7 +109,7 @@ import os
         try write("# Hidden", to: "Locked/Hidden.md")
         let locked = folder.notes.appending(path: "Locked").path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+        defer { restorePermissions(of: locked) }
 
         let error = await #expect(throws: BackupError.self) {
             try await Backups.make(
@@ -146,8 +147,8 @@ import os
         #expect(names == ["Leaf Backup \(DateStamp.second(now))", "Leaf Backup \(DateStamp.second(now)) 2"])
     }
 
-    /// Audit DS-14: another Leaf (a second copy, or another Mac sharing the backups folder) may be writing its backup
-    /// right now. Its unfinished folder is not a leftover, and removing it would leave that backup incomplete.
+    /// Another Leaf (a second copy, or another Mac sharing the backups folder) may be writing its backup right now. Its
+    /// unfinished folder is not a leftover, and removing it would leave that backup incomplete (audit DS-14).
     @Test func anUnfinishedBackupStillBeingWrittenIsLeftAlone() async throws {
         try write("# One", to: "One.md")
         let other = backups.appending(path: ".Leaf Backup 2026-10-01 10.00.00.partial")
@@ -229,7 +230,7 @@ import os
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
         #expect(FileManager.default.fileExists(atPath: to.path), "the note moved while the backup ran")
-        #expect(contents(of: backup.url).values.contains("# Old"))
+        #expect(try contents(of: backup.url).values.contains("# Old"))
         #expect(backup.noteCount == 2)
     }
 
@@ -261,7 +262,7 @@ import os
             notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
 
         #expect(try FileManager.default.contentsOfDirectory(atPath: archive.path).count == 1, "one moved meanwhile")
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# One", "# Two"]))
+        #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# One", "# Two"]))
         #expect(backup.noteCount == 2)
     }
 
@@ -279,7 +280,7 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
-        #expect(contents(of: backup.url).values.contains("# groceries"))
+        #expect(try contents(of: backup.url).values.contains("# groceries"))
         #expect(backup.noteCount == 2)
     }
 
@@ -293,8 +294,8 @@ import os
         let mover = MovesOnRead(presenting: old) {
             // Only the first reading finds both where they were.
             guard !FileManager.default.fileExists(atPath: archived.path) else { return }
-            try? FileManager.default.moveItem(at: place, to: archived)
-            try? FileManager.default.moveItem(at: old, to: place)
+            try? FileManager.default.moveItem(at: place, to: archived)  // a move that fails shows in the checks below
+            try? FileManager.default.moveItem(at: old, to: place)  // the same
         }
         NSFileCoordinator.addFilePresenter(mover)
         defer { NSFileCoordinator.removeFilePresenter(mover) }
@@ -302,7 +303,7 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# New", "# Old"]))
+        #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# New", "# Old"]))
         #expect(backup.noteCount == 2)
     }
 
@@ -344,9 +345,9 @@ import os
                 return saved
             }
             if isSecond {
-                try? FileManager.default.moveItem(at: disk, to: away)
+                try? FileManager.default.moveItem(at: disk, to: away)  // one that fails shows in the checks below
             } else {
-                try? Data("# One 2".utf8).write(to: note, options: .atomic)
+                try? Data("# One 2".utf8).write(to: note, options: .atomic)  // the same
             }
         }
         NSFileCoordinator.addFilePresenter(mover)
@@ -394,19 +395,20 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
 
-        #expect(contents(of: backup.url)["Archive/A.md"] == "# A")
+        #expect(try contents(of: backup.url)["Archive/A.md"] == "# A")
     }
 
-    /// With the archive's disk away, the backups made meanwhile hold none of it.
-    /// A disk that is away leaves no folder, or its mount point as an empty one.
-    @Test(arguments: [false, true]) func theNewestBackupWithAnArchiveStays(leavingItsFolder: Bool) async throws {
+    /// With the archive's disk away, the backups made meanwhile hold none of it. Such a disk leaves no folder, or its
+    /// mount point as an empty one.
+    @Test(arguments: [false, true])
+    func theNewestBackupWithAnArchiveStays(leavesItsFolder: Bool) async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: outsideArchive)
         let start = Date(timeIntervalSince1970: 1_790_000_000)
         for day in 0..<4 {
             if day == 2 {
                 try FileManager.default.removeItem(at: outsideArchive)
-                if leavingItsFolder {
+                if leavesItsFolder {
                     try FileManager.default.createDirectory(at: outsideArchive, withIntermediateDirectories: true)
                 }
             }
@@ -419,7 +421,7 @@ import os
 
         let left = Backups.list(in: backups)
         #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * 86_400) })
-        #expect(left.last.map { contents(of: $0.url)["Archive/A.md"] } == "# A")
+        #expect(try left.last.map { try contents(of: $0.url)["Archive/A.md"] } == "# A")
     }
 
     /// Two notes on a disk that tells letter case apart, with the backups on one that does not.
@@ -446,7 +448,7 @@ import os
         }
         try await hdiutil("detach", disk.path, "-force")
 
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Small", "# Large"]))
+        #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# Small", "# Large"]))
         #expect(backup.noteCount == 2)
     }
 
@@ -507,7 +509,7 @@ import os
         let backup = try await Backups.make(
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept", "# Grows"]))
+        #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# Locked", "# Kept", "# Grows"]))
         // As an earlier Leaf left its copies.
         #expect(chflags(backup.url.appending(path: "Notes/Kept.md").path, UInt32(UF_IMMUTABLE)) == 0)
         Backups.prune(in: backups, keeping: 0, sparing: [])
@@ -532,11 +534,11 @@ import os
                 $0 += 1
                 return $0
             }
-            // Another file each time, so the next reading differs.
+            // Another file each time, so the next reading differs. What fails here shows in the checks below.
             try? Data("# Busy \(reading)".utf8).write(to: busy, options: .atomic)
             guard reading == 5 else { return }
-            try? FileManager.default.moveItem(at: place, to: moved)
-            try? FileManager.default.moveItem(at: second, to: place)
+            try? FileManager.default.moveItem(at: place, to: moved)  // as above
+            try? FileManager.default.moveItem(at: second, to: place)  // as above
         }
         NSFileCoordinator.addFilePresenter(writer)
         defer { NSFileCoordinator.removeFilePresenter(writer) }
@@ -545,7 +547,7 @@ import os
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
         #expect(FileManager.default.fileExists(atPath: moved.path), "five readings")
-        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# First", "# Second"]))
+        #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# First", "# Second"]))
     }
 
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
@@ -609,14 +611,14 @@ import os
         let report = try await Backups.restore(backup, into: store)
 
         #expect(report == Backups.RestoreReport(restored: 3, replaced: 1, unchanged: 1))
-        let notes = contents(of: folder.notes)
+        let notes = try contents(of: folder.notes)
         #expect(notes["Kept.md"] == "# Kept\nsame")
         #expect(notes["Changed.md"] == "# Changed\nold text", "the backed-up text is back")
         #expect(notes[".trash/Changed.md"] == "# Changed\nnew text", "and the newer text waits in the trash")
         #expect(notes["Deleted.md"] == "# Deleted\ngone later")
         #expect(notes["attachments/cat.png"] == "png")
         #expect(notes["Written since.md"] == "# Written since", "a note written since stays")
-        #expect(contents(of: outsideArchive)["Old 2026-09-01.md"] == "# Old")
+        #expect(try contents(of: outsideArchive)["Old 2026-09-01.md"] == "# Old")
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Changed"])
     }
 
@@ -628,7 +630,7 @@ import os
         let locked = folder.notes.appending(path: "Locked.md")
         try write("# Locked\nnewer", to: "Locked.md")
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+        defer { restorePermissions(of: locked.path) }
 
         await #expect(throws: (any Error).self) { try await Backups.restore(backup, into: store) }
 

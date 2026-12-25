@@ -28,6 +28,8 @@ import Testing
         return try await store.encrypt(note, with: lock, hint: hint)
     }
 
+    // MARK: What is written
+
     @Test func encryptingSealsTheBodyAndKeepsTheFrontmatter() async throws {
         let note = try await encryptedNote("# Diary\nmy secret", hint: "the usual\none")
         let file = try readString(note.url)
@@ -39,7 +41,7 @@ import Testing
         #expect(try text.opened(with: lock).body == "# Diary\nmy secret")
         #expect(note.body == "# Diary\nmy secret", "the note in memory stays unlocked")
         #expect(note.url.lastPathComponent == "Diary.md")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     /// The note is kept in the order its file opens to, Leaf's own lines first, from Encrypt on: a version read from
@@ -76,7 +78,7 @@ import Testing
         var opened = try await failing.unlock(try await failing.open(note.url), with: lock)
         opened.body = "# Diary\nsecond secret"
         await #expect(throws: (any Error).self) { try await failing.save(opened) }
-        let journal = try #require(folder.journalFiles().first)
+        let journal = try #require(try folder.journalFiles().first)
         let entry = try readString(journal)
         #expect(!entry.contains("secret"))
         let outcomes = try await store.recoverPendingSaves()
@@ -84,6 +86,8 @@ import Testing
         let recovered = try await store.unlock(try await store.open(note.url), with: lock)
         #expect(recovered.body == "# Diary\nsecond secret")
     }
+
+    // MARK: Locking and unlocking
 
     @Test func anOpenedNoteIsLockedUntilUnlocked() async throws {
         let note = try await encryptedNote("# Diary\nsecret")
@@ -171,7 +175,7 @@ import Testing
     /// A version read from disk while the note is unlocked holds its plain text until the editor shows it: the lock, or
     /// an unlock taken back, leaves none of it in the store's memory.
     @Test(arguments: [true, false])
-    func aNoteLockedAgainKeepsNoPlainTextOfAVersionReadMeanwhile(takingTheUnlockBack: Bool) async throws {
+    func aNoteLockedAgainKeepsNoPlainTextOfAVersionReadMeanwhile(takesTheUnlockBack: Bool) async throws {
         let note = try await encryptedNote("# Diary\nfirst")
         let unlocked = try await store.unlock(try await store.open(note.url), with: lock)
         // Another Mac adds a line; the sheet reads it, and locks before it shows it.
@@ -180,7 +184,7 @@ import Testing
         there.body = "# Diary\nfirst\nadded elsewhere"
         _ = try await elsewhere.save(there)
         #expect(try await store.reloadIfChanged(unlocked)?.body == "# Diary\nfirst\nadded elsewhere")
-        if takingTheUnlockBack {
+        if takesTheUnlockBack {
             await store.forgetUnlock(of: try unlocked.locked(notesFolder: folder.notes))
         } else {
             _ = try await store.lock(unlocked)
@@ -213,13 +217,13 @@ import Testing
 
     /// A pin and an unlock of the same note cross: the sheet opens the pinned version with the same key, whether its
     /// unlock found the note pinned (`unlockNote`) or the pin found it unlocked (`change`).
-    @Test(arguments: [false, true]) func anUnlockRedoneOnAPinnedVersionKeepsThePin(pinLandsFirst: Bool) async throws {
+    @Test(arguments: [false, true]) func anUnlockRedoneOnAPinnedVersionKeepsThePin(pinsFirst: Bool) async throws {
         let note = try await encryptedNote("# Diary\none\ntwo")
         let locked = try await store.open(note.url)
         var pinned = locked
-        if pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        if pinsFirst { pinned = try await store.setPinned(true, for: locked) }
         _ = try await store.unlock(locked, with: lock)
-        if !pinLandsFirst { pinned = try await store.setPinned(true, for: locked) }
+        if !pinsFirst { pinned = try await store.setPinned(true, for: locked) }
         await store.forgetUnlock(of: locked)
         var opened = try await store.unlock(pinned, with: lock)
         opened.body = "# Diary\none\ntwo\nthree"
@@ -244,6 +248,8 @@ import Testing
         #expect(saved.body == "# Diary\none\ntwo")
         #expect(try readString(note.url).hasSuffix("# Diary\none\ntwo"))
     }
+
+    // MARK: Changes made elsewhere
 
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
@@ -294,6 +300,8 @@ import Testing
         #expect(try folder.markdownFiles().count == 1)
         #expect(try folder.journalFiles().map(readString).contains { $0.contains("second") })
     }
+
+    // MARK: The rest of the store
 
     @Test func removingEncryptionWritesPlainTextAgain() async throws {
         let note = try await encryptedNote("# Diary\nsecret", hint: "usual")
@@ -364,7 +372,7 @@ import Testing
             NoteText(parsing: file).frontmatter
                 == "---\nid: \(note.id.uuidString)\ncreated: \(created)\npassword-hint: usual\nplain-links:\n---\n")
         #expect(!file.contains("tags:"))
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     @Test func unlockingBringsTheOwnLinesBack() async throws {
@@ -431,12 +439,14 @@ import Testing
     /// The same note unlocked again from its fresh block: the base is the file's own version, opened, never the file's
     /// plain lines with the fresh block's inner ones, which would hold `tags` twice and let a merge drop it. An older
     /// Leaf wrote the hint after the person's lines.
-    @Test(arguments: [false, true]) func aVersion2NoteUnlockedAgainAfterTheSheetLockedItLosesNoLine(hintAfterTags: Bool)
+    @Test(arguments: [false, true]) func aVersion2NoteUnlockedAgainAfterTheSheetLockedItLosesNoLine(
+        putsTheHintLast: Bool
+    )
         async throws
     {
         let url = folder.notes.appending(path: "Old.md")
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
-        let lines = hintAfterTags ? "tags: x\npassword-hint: h" : "password-hint: h\ntags: x"
+        let lines = putsTheHintLast ? "tags: x\npassword-hint: h" : "password-hint: h\ntags: x"
         let text = NoteText(
             parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\n\(lines)\n---\n# Old")
         let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
@@ -509,7 +519,7 @@ import Testing
     }
 
     /// Lines of the person's own come back as they were, after Leaf's, whether the note was unlocked again in between.
-    @Test(arguments: [false, true]) func removingEncryptionWritesTheFrontmatterBack(unlockedAgain: Bool) async throws {
+    @Test(arguments: [false, true]) func removingEncryptionWritesTheFrontmatterBack(unlocksAgain: Bool) async throws {
         let id = UUID().uuidString
         let url = folder.notes.appending(path: "Diary.md")
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
@@ -518,7 +528,7 @@ import Testing
             to: url)
         var note = try await store.encrypt(try await store.open(url), with: lock, hint: "usual")
         #expect(!(try readString(url)).contains("tags:"))
-        if unlockedAgain {
+        if unlocksAgain {
             _ = try await store.lock(note)
             note = try await store.unlock(try await store.open(url), with: lock)
         }

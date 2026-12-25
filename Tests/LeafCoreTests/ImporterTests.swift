@@ -6,8 +6,8 @@ import Testing
 
 @testable import LeafCore
 
-struct HTMLToMarkdownTests {
-    @Test func linesHeadingsAndInlineStyles() {
+@Suite struct HTMLToMarkdownTests {
+    @Test func linesHeadingsAndInlineStylesAreConverted() {
         let html = """
             <div><h1>Trip &amp; plans</h1></div>
             <div>Take <b>boots</b>, <i>maps</i> and <strike>tent</strike>&nbsp;<tt>v2</tt></div>
@@ -20,7 +20,7 @@ struct HTMLToMarkdownTests {
         )
     }
 
-    @Test func nestedListsAndTables() {
+    @Test func nestedListsAndTablesAreConverted() {
         let html = """
             <ul><li>One</li><li><div>Two</div><ul><li>Inner</li></ul></li></ul>
             <ol><li>First</li><li>Second</li></ol>
@@ -47,40 +47,37 @@ struct HTMLToMarkdownTests {
 
     /// The type of a `data:` picture becomes a file's extension: only picture formats are taken, never a path or a
     /// type the Finder would run (`.terminal`, `.command`, `.fileloc`).
-    @Test func dataAddressesOfOtherTypesAreDropped() {
-        let bytes = Data([1, 2, 3]).base64EncodedString()
-        for type in ["../../../evil", "png/../../x", "terminal", "command", "fileloc", "svg+xml", ""] {
-            var handedOver = false
-            let markdown = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,\(bytes)\">") { _, _ in
-                handedOver = true
-                return "attachments/a"
-            }
-            #expect(!handedOver, "data:image/\(type)")
-            #expect(markdown.isEmpty)
+    @Test(arguments: ["../../../evil", "png/../../x", "terminal", "command", "fileloc", "svg+xml", ""])
+    func aDataAddressOfAnotherTypeIsDropped(type: String) {
+        var isHandedOver = false
+        let markdown = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,AQID\">") { _, _ in
+            isHandedOver = true
+            return "attachments/a"
         }
-        for (type, fileExtension) in [("png", "png"), ("PNG", "png"), ("gif", "gif"), ("heic", "heic")] {
-            var received: String?
-            _ = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,\(bytes)\">") { _, ext in
-                received = ext
-                return "attachments/a"
-            }
-            #expect(received == fileExtension, "data:image/\(type)")
+        #expect(!isHandedOver)
+        #expect(markdown.isEmpty)
+    }
+
+    @Test(arguments: [("png", "png"), ("PNG", "png"), ("gif", "gif"), ("heic", "heic")])
+    func thePictureFormatOfADataAddressIsItsExtension(type: String, fileExtension: String) {
+        var received: String?
+        _ = HTMLToMarkdown.convert("<img src=\"data:image/\(type);base64,AQID\">") { _, taken in
+            received = taken
+            return "attachments/a"
         }
+        #expect(received == fileExtension)
     }
 }
 
-struct ImporterTests {
-    private func temporaryFolder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appending(path: "ImporterTests-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
+@Suite struct ImporterTests {
+    let folder: TemporaryFolder
+    var root: URL { folder.url }
+    var notes: URL { folder.notes }
+
+    init() throws { folder = try TemporaryFolder() }
 
     @Test func aFolderIsCopiedByteForByteIntoANewNotebookAndTheSourceStaysUntouched() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Bear Export")
-        let notes = root.appending(path: "notes")
         try FileManager.default.createDirectory(at: source.appending(path: "Trip"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(
             at: notes.appending(path: "Bear Export"), withIntermediateDirectories: true)
@@ -115,13 +112,10 @@ struct ImporterTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
 
-    /// Audit SEC-7: only pictures inside the imported folder are copied. A folder beside it whose name merely starts
-    /// the same way, or a link that leads out of it, stays where it is.
+    /// Only pictures inside the imported folder are copied: a folder beside it whose name merely starts the same way,
+    /// or a link that leads out of it, stays where it is (audit SEC-7).
     @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Export")
-        let notes = root.appending(path: "notes")
         for folder in [source, notes, root.appending(path: "Export-private")] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
@@ -141,10 +135,7 @@ struct ImporterTests {
     /// A link to a file that is no picture copies nothing, even from inside the imported folder: a key or a document
     /// beside a chosen note stays where it is (review of the file import, 2026-12-15).
     @Test func onlyPictureFilesComeIn() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Export")
-        let notes = root.appending(path: "notes")
         for folder in [source, notes] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
@@ -165,11 +156,8 @@ struct ImporterTests {
     /// Files chosen on their own (review of the file import, 2026-12-15): each takes pictures from its own folder
     /// only, never from a folder the files merely share, and the notebook has the name given.
     @Test func chosenFilesTakePicturesFromTheirOwnFolders() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let downloads = root.appending(path: "Downloads")
         let documents = root.appending(path: "Documents")
-        let notes = root.appending(path: "notes")
         for folder in [downloads, documents, notes] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
@@ -198,8 +186,6 @@ struct ImporterTests {
     /// chosen folder with that folder as where their pictures come from, the widest chosen folder when a file is in
     /// two or is also chosen on its own, and a file chosen alone with its own folder, never one the items only share.
     @Test func chosenItemsGiveEachFileTheWidestChosenFolder() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let outer = root.appending(path: "P/A")
         let inner = outer.appending(path: "B")
         let alone = root.appending(path: "Q")
@@ -254,10 +240,7 @@ struct ImporterTests {
     /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
     /// vault's `attachments` beside the folder of notes.
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
-        let root = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appending(path: "Vault")
-        let notes = root.appending(path: "notes")
         for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
@@ -272,8 +255,6 @@ struct ImporterTests {
     }
 
     @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
-        let notes = try temporaryFolder()
-        defer { try? FileManager.default.removeItem(at: notes) }
         let created = Date(timeIntervalSince1970: 1_500_000_000)
         let report = try Importer.importNotes(
             [
@@ -288,11 +269,11 @@ struct ImporterTests {
     }
 }
 
-struct ExternalProgramTests {
+@Suite struct ExternalProgramTests {
     private let shell = URL(filePath: "/bin/sh")
 
     /// More than a pipe holds on both streams: read one after the other, the program would stall on the second.
-    @Test func readsOutputAndErrorsTogether() async throws {
+    @Test func outputAndErrorsAreReadTogether() async throws {
         let script = "yes e | head -c 200000 >&2; yes o | head -c 200000; exit 3"
         let result = try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .seconds(20))
         #expect(result.status == 3)
@@ -302,12 +283,13 @@ struct ExternalProgramTests {
 
     /// Also one that does not listen when asked to end, and one that ends as if all went well.
     @Test(arguments: ["sleep 30", "trap '' TERM; exec sleep 30", "trap 'exit 0' TERM; echo half; while :; do :; done"])
-    func endsAProgramThatRunsPastItsTime(_ script: String) async throws {
-        let started = ContinuousClock.now
-        await #expect(throws: ExternalProgramError.timedOut) {
-            try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .milliseconds(300))
+    func aProgramThatRunsPastItsTimeIsEnded(script: String) async throws {
+        let time = await ContinuousClock().measure {
+            await #expect(throws: ExternalProgramError.timedOut) {
+                try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .milliseconds(300))
+            }
         }
         // Ended, not waited out (30 s); the margin is for a loaded CI runner, where it once took 11 s.
-        #expect(ContinuousClock.now - started < .seconds(25))
+        #expect(time < .seconds(25))
     }
 }

@@ -5,10 +5,10 @@ import Foundation
 import LeafCore
 import Testing
 
-struct LeafLinkTests {
+@Suite struct LeafLinkTests {
     private func link(_ text: String) -> LeafLink? { URL(string: text).flatMap(LeafLink.init) }
 
-    @Test func commands() {
+    @Test func aLinkIsReadAsItsCommand() {
         let id = UUID()
         #expect(link("leaf://open?title=Plans%20A") == .openNote(title: "Plans A"))
         #expect(link("leaf://open?id=\(id.uuidString)") == .openNoteID(id))
@@ -25,7 +25,7 @@ struct LeafLinkTests {
         #expect(link("leaf://new/ideas") == .openNote(title: "new/ideas"))
     }
 
-    @Test func nothingToDoIsNoLink() {
+    @Test func aLinkWithNothingToDoIsNotRead() {
         #expect(link("leaf://open") == nil)
         #expect(link("leaf://open?title=%20") == nil)
         #expect(link("leaf://append?text=%20%0A") == nil)

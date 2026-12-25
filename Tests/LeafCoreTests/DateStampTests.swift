@@ -9,7 +9,9 @@ import Testing
 @Suite struct DateStampTests {
     /// 2026-01-05 21:04:09 UTC, the next day in Moscow.
     private let date = Date(timeIntervalSince1970: 1_767_647_049)
-    private let moscow = TimeZone(secondsFromGMT: 3 * 3600)!
+    private let moscow: TimeZone
+
+    init() throws { moscow = try Calendar.moscow().timeZone }
 
     @Test func eachFormHasItsOwnFixedDigits() {
         #expect(DateStamp.day(date, in: .gmt) == "2026-01-05")

@@ -31,16 +31,18 @@ import Testing
         #expect(throws: SealedPictureError.cannotOpen) { try SealedPicture.open(prefix + made, with: short) }
     }
 
-    @Test func aChangedByteDoesNotOpen() throws {
+    /// In the magic, the version, the nonce, the ciphertext and the tag, which is counted from the end.
+    @Test(arguments: [0, 7, 8, 8 + 12 + 3, -1]) func aChangedByteDoesNotOpen(offset: Int) throws {
         let key = SealedPicture.newKey()
-        let file = try SealedPicture.seal(png, named: "a.png", with: key)
-        // magic, version, nonce, ciphertext, tag
-        for index in [0, 7, 8, 8 + 12 + 3, file.count - 1] {
-            var changed = file
-            changed[index] ^= 0x01
-            #expect(throws: SealedPictureError.self) { try SealedPicture.open(changed, with: key) }
+        var file = try SealedPicture.seal(png, named: "a.png", with: key)
+        file[offset < 0 ? file.count + offset : offset] ^= 0x01
+        #expect(throws: SealedPictureError.self) { try SealedPicture.open(file, with: key) }
+    }
+
+    @Test func aFileThatIsNoSealedPictureIsRefused() {
+        #expect(throws: SealedPictureError.notSealed) {
+            try SealedPicture.open(Data("x".utf8), with: SealedPicture.newKey())
         }
-        #expect(throws: SealedPictureError.notSealed) { try SealedPicture.open(Data("x".utf8), with: key) }
     }
 
     @Test func theKeyTravelsInTheLink() throws {
@@ -79,8 +81,8 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: second.url.path))
     }
 
-    /// A picture pasted into an encrypted note: no plain byte reaches `attachments`, and Remove Encryption gives it back
-    /// under the name a plain paste would have had, a screenshot's included.
+    /// A picture pasted into an encrypted note: no plain byte reaches `attachments`, and Remove Encryption gives it
+    /// back under the name a plain paste would have had, a screenshot's included.
     @Test func aPastedPictureIsWrittenSealedAndComesBackUnderItsName() throws {
         let folder = try TemporaryFolder()
         var body = ""

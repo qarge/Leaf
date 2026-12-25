@@ -10,22 +10,16 @@ import Testing
 @Suite struct ArchiveTests {
     let folder: TemporaryFolder
     let store: NoteStore
-    let day = try! Date("2026-09-18T12:00:00Z", strategy: .iso8601)
+    let day: Date
 
     init() throws {
         folder = try TemporaryFolder()
+        day = try Date("2026-09-18T12:00:00Z", strategy: .iso8601)
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
     }
 
-    private func savedNote(_ body: String) async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = body
-        note = try await store.save(note)
-        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
-    }
-
     @Test func archivingMovesTheFileIntoArchiveWithTheDate() async throws {
-        let note = try await savedNote("# Groceries\nmilk 🥛")
+        let note = try await store.savedNote("# Groceries\nmilk 🥛")
         let before = try Data(contentsOf: note.url)
 
         let archived = try await store.archive(note, now: day)
@@ -38,11 +32,11 @@ import Testing
         #expect(await store.summaries(in: store.archiveFolder).map(\.title) == ["Groceries"])
     }
 
-    /// Audit DS-8: a journal entry left behind must follow the file when it moves, not bring a copy of the
-    /// note back at its old place. Its text is still recovered, into the file where it now is.
+    /// A journal entry left behind must follow the file when it moves, not bring a copy of the note back at its old
+    /// place (audit DS-8). Its text is still recovered, into the file where it now is.
     @Test(arguments: ["archive", "trash", "rename"])
     func aLeftoverJournalEntryFollowsTheMovedFile(move: String) async throws {
-        var note = try await savedNote("# Groceries\nmilk")
+        var note = try await store.savedNote("# Groceries\nmilk")
         let disk = try Data(contentsOf: note.url)
         try await store.writeJournal(
             .init(
@@ -70,13 +64,13 @@ import Testing
     }
 
     @Test func aSecondArchiveOfTheSameNameGetsASuffix() async throws {
-        _ = try await store.archive(try await savedNote("Groceries\none"), now: day)
-        let second = try await store.archive(try await savedNote("Groceries\ntwo"), now: day)
+        _ = try await store.archive(try await store.savedNote("Groceries\none"), now: day)
+        let second = try await store.archive(try await store.savedNote("Groceries\ntwo"), now: day)
         #expect(second.lastPathComponent == "Groceries 2026-09-18 2.md")
     }
 
     @Test func archivedNotesKeepTheirDatedName() async throws {
-        let archived = try await store.archive(try await savedNote("Groceries\nmilk"), now: day)
+        let archived = try await store.archive(try await store.savedNote("Groceries\nmilk"), now: day)
         var note = try await store.open(archived)
         note.body = "Shopping\nmilk"
         note = try await store.save(note)
@@ -98,7 +92,7 @@ import Testing
     }
 
     @Test func unarchivingMovesItBackUnderItsTitle() async throws {
-        let archived = try await store.archive(try await savedNote("Groceries\nmilk"), now: day)
+        let archived = try await store.archive(try await store.savedNote("Groceries\nmilk"), now: day)
         let back = try await store.unarchive(archived, untitledPrefix: "Untitled")
         #expect(back.lastPathComponent == "Groceries.md")
         #expect(back.deletingLastPathComponent().resolvingSymlinksInPath() == folder.notes.resolvingSymlinksInPath())

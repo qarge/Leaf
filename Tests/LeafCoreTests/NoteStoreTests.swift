@@ -60,12 +60,15 @@ import os
 
         let outcomes = try await store.recoverPendingSaves()
         #expect(outcomes.count == 1)
-        guard case .notRecovered = outcomes.first else { return #expect(Bool(false), "\(outcomes)") }
+        guard case .notRecovered = outcomes.first else {
+            Issue.record("\(outcomes)")
+            return
+        }
         #expect(try String(contentsOf: note.url, encoding: .utf8) == "theirs")
         #expect(try journaledTexts().contains { $0.contains("journaled") }, "the entry waits for the next launch")
     }
 
-    /// Audit DS-3: one entry that cannot be recovered must not stop the others, nor be written over later.
+    /// One entry that cannot be recovered must not stop the others, nor be written over later (audit DS-3).
     @Test func aFailedRecoveryEntryIsKeptAndTheOthersStillRecover() async throws {
         let (store, failing) = Self.storeWithFlakyReads(folder)
         var stuck = try await store.createNote(untitledPrefix: "Untitled")
@@ -102,7 +105,10 @@ import os
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)
         let outcomes = try await store.recoverPendingSaves()
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
-        guard case .notRecovered = outcomes.first else { return #expect(Bool(false), "\(outcomes)") }
+        guard case .notRecovered = outcomes.first else {
+            Issue.record("\(outcomes)")
+            return
+        }
 
         failing.withLock { $0 = false }
         note.body = "typed after launch"
@@ -121,7 +127,7 @@ import os
         let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         let recovery = folder.recovery.path
         try FileManager.default.setAttributes([.posixPermissions: 0o333], ofItemAtPath: recovery)  // not listable
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+        defer { restorePermissions(of: recovery) }
         await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
 
@@ -143,7 +149,7 @@ import os
         let relaunched = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
         let outcomes = try await relaunched.recoverPendingSaves()
-        for file in folder.journalFiles() {  // readable again, as after a passing I/O error
+        for file in try folder.journalFiles() {  // readable again, as after a passing I/O error
             try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
         }
         #expect(outcomes.contains { if case .notRecovered = $0 { true } else { false } }, "\(outcomes)")
@@ -164,7 +170,7 @@ import os
         try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: base))
         let recovery = folder.recovery.path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)  // not rewritable
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+        defer { restorePermissions(of: recovery) }
 
         await #expect(throws: (any Error).self) { try await store.archive(note) }
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery)
@@ -190,11 +196,7 @@ import os
         try await store.writeJournal(.init(id: note.id, url: note.url, text: "newest", base: base))
         let newest = await store.journalURL(for: note.id)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: newest.path)
-        defer {
-            for file in folder.journalFiles() {
-                try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
-            }
-        }
+        defer { restorePermissions(of: newest.path) }
         let before = try Data(contentsOf: note.url)
 
         let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
@@ -227,7 +229,7 @@ import os
         try await store.writeJournal(.init(id: note.id, url: note.url, text: "journaled", base: nil))
         let entry = await store.journalURL(for: note.id)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: entry.path) }
+        defer { restorePermissions(of: entry.path) }
 
         do {
             _ = try await store.archive(note)
@@ -238,8 +240,8 @@ import os
         #expect(FileManager.default.fileExists(atPath: note.url.path))
     }
 
-    /// Review RV-3: when an entry was parked and the note was typed in afterwards, the newer text wins the note and
-    /// the parked one is kept beside it — never the other way round.
+    /// When an entry was parked and the note was typed in afterwards, the newer text wins the note and the parked one
+    /// is kept beside it, never the other way round (review RV-3).
     @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
         let (store, failing) = Self.storeWithFlakyReads(folder)
         var note = try await store.createNote(untitledPrefix: "Untitled")
@@ -305,12 +307,11 @@ import os
             })
         await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
         #expect(try Data(contentsOf: note.url) == before, "no text won the note on a guess")
-        #expect(folder.journalFiles().count == 2, "both entries wait")
+        #expect(try folder.journalFiles().count == 2, "both entries wait")
     }
 
     private func journaledTexts() throws -> [String] {
-        try FileManager.default.contentsOfDirectory(at: folder.recovery, includingPropertiesForKeys: nil)
-            .map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }
+        try folder.recovery.items(options: []).map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }
     }
 
     // MARK: Basics
@@ -327,7 +328,7 @@ import os
         let reopened = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).open(note.url)
         #expect(reopened.id == note.id)
         #expect(reopened.body == "# Hello 👋\nМир")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     @Test func savePreservesUnknownFrontmatterAndBytes() async throws {
@@ -535,7 +536,7 @@ import os
         #expect(saved.count == bodies.count)
         #expect(try folder.markdownFiles() == [note.url])
         #expect(bodies.contains(NoteText(parsing: try readString(note.url)).body))
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     // MARK: Deleting emptied notes
@@ -548,7 +549,7 @@ import os
         note = try await store.save(note)
         #expect(try await store.deleteIfBlank(note))
         #expect(try folder.markdownFiles().isEmpty)
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
         #expect(await store.url(forNoteID: note.id) == nil)
     }
 
@@ -599,7 +600,7 @@ import os
         note = try await store.save(note)
         try await store.writeJournal(.init(id: note.id, url: note.url, text: note.text.text, base: nil))
         #expect(try await store.deleteIfBlank(note))
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     // MARK: Renaming
@@ -636,14 +637,14 @@ import os
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.notes.path)
         note.body = "typed while the folder was read-only"
         await #expect(throws: (any Error).self) { try await store.save(note) }
-        #expect(folder.journalFiles().count == 1)
+        #expect(try folder.journalFiles().count == 1)
         #expect(NoteText(parsing: try readString(note.url)).body == "saved")
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.notes.path)
         let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
         #expect(outcomes == [.restored(note.url)])
         #expect(NoteText(parsing: try readString(note.url)).body == "typed while the folder was read-only")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     /// Audit DS-15 (the owner's choice): a notebook deleted or renamed outside Leaf while a note in it is open comes
@@ -659,11 +660,11 @@ import os
         note = try await store.save(note)
 
         #expect(NoteText(parsing: try readString(note.url)).body == "typed after the folder went")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
-    /// Audit DS-15: recovery writes text whose folder is gone into that folder made again, instead of parking it at
-    /// every launch where no screen shows it.
+    /// Recovery writes text whose folder is gone into that folder made again, instead of parking it at every launch
+    /// where no screen shows it (audit DS-15).
     @Test func recoveryMakesTheFolderAgainForTextWhoseFolderIsGone() async throws {
         let gone = folder.notes.appending(path: "Gone notebook")
         var text = NoteText(body: "kept safe")
@@ -676,7 +677,7 @@ import os
 
         #expect(outcomes == [.restored(url)])
         #expect(NoteText(parsing: try readString(url)).body == "kept safe")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     @Test func recoveryOfACompletedSaveOnlyDropsTheEntry() async throws {
@@ -687,7 +688,7 @@ import os
 
         let outcomes = try await store.recoverPendingSaves()
         #expect(outcomes == [.alreadySaved(note.url)])
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 
     @Test func recoveryKeepsBothVersionsWhenTheFileChangedElsewhere() async throws {
@@ -707,6 +708,6 @@ import os
         }
         #expect(try readString(note.url) == "changed elsewhere")
         #expect(NoteText(parsing: try readString(copy)).body == "journaled")
-        #expect(folder.journalFiles().isEmpty)
+        #expect(try folder.journalFiles().isEmpty)
     }
 }

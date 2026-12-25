@@ -95,7 +95,7 @@ import Testing
         _ = try write("![](attachments/Shared.png)", to: "Locked/Kept.md")
         let locked = folder.notes.appending(path: "Locked").path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+        defer { restorePermissions(of: locked) }
 
         try await store.deleteForever(gone)
 
@@ -104,7 +104,7 @@ import Testing
     }
 
     /// The folder it leads to may hold the pictures of notes Leaf never reads.
-    @Test func noPictureGoesFromAFolderThatIsALink() async throws {
+    @Test func aPictureInALinkedFolderIsNeverRemoved() async throws {
         let shared = try TemporaryFolder()
         let photo = shared.notes.appending(path: "Photo.png")
         try Data("png".utf8).write(to: photo)
@@ -153,7 +153,7 @@ import Testing
         "empty", "only Finder's file", "a note deep down", "a text file", "a note iCloud has not brought down",
         "a folder Leaf cannot list", "missing", "a file", "a note in the trash", "a link to a folder with a note",
     ])
-    func whatNamesNothing(kind: String) throws {
+    func onlyAnArchiveHoldingNoNoteNamesNothing(kind: String) throws {
         let archive = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
         let manager = FileManager.default
         if kind != "missing" && kind != "a file" {

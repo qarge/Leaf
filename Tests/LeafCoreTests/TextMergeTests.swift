@@ -6,7 +6,7 @@ import Testing
 
 @testable import LeafCore
 
-struct TextMergeTests {
+@Suite struct TextMergeTests {
     let base = "# Plan\none\ntwo\nthree\nfour"
 
     @Test func changesToDifferentLinesBothLand() {
@@ -42,13 +42,12 @@ struct TextMergeTests {
         #expect(TextMerge.merge(base: base, ours: ours, theirs: theirs) == "Привет!\r\nмир 👋🏽\r\nend\r\n")
     }
 
-    @Test func oneSideUnchangedGivesTheOther() {
-        var generator = SystemRandomNumberGenerator()
-        for _ in 0..<200 {
-            let edited = randomEdit(of: base, using: &generator)
-            #expect(TextMerge.merge(base: base, ours: edited, theirs: base) == edited)
-            #expect(TextMerge.merge(base: base, ours: base, theirs: edited) == edited)
-        }
+    @Test(arguments: 1...200)
+    func oneSideUnchangedGivesTheOther(seed: UInt64) {
+        var random = SeededGenerator(state: seed)
+        let edited = randomEdit(of: base, using: &random)
+        #expect(TextMerge.merge(base: base, ours: edited, theirs: base) == edited)
+        #expect(TextMerge.merge(base: base, ours: base, theirs: edited) == edited)
     }
 
     @Test func caretFollowsTheTextAroundIt() {

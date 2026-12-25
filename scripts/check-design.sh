@@ -380,8 +380,11 @@ for path, lines in FILES.items():
             report(path, line.number, "CV-13.8", "@MainActor on one test; put it on the suite", line.raw)
         if re.match(r"^}", code): in_view_extension = observable = False
 
-# CV-13.5: the shared waits are the exceptions, inside eventually and endUndoGroup.
+# CV-13.5: the shared waits are the exceptions, inside eventually and endUndoGroup, and the seeded moment at which
+# CrashRecoveryTests kills the writer.
 def inside_shared_wait(path, number):
+    if path.endswith("/CrashRecoveryTests.swift"):
+        return True
     lines = FILES[path]
     return any(re.search(r"\bfunc\s+(?:eventually|endUndoGroup)\b", lines[j].code)
                for j in range(max(0, number - 6), number))

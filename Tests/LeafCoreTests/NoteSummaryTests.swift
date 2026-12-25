@@ -3,10 +3,13 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
 @Suite struct NoteSummaryTests {
+    // MARK: The preview
+
     @Test func previewSkipsTheTitleAndMarkdown() {
         let body = "# Groceries\n\n- [ ] **milk**\n- bread `x`\n> quote\n```\ncode\n```\n---\nend"
         #expect(NoteSummary.preview(of: body, skipsTitle: true) == "milk bread x quote code end")
@@ -14,45 +17,50 @@ import Testing
         #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skipsTitle: false).count == 200)
     }
 
-    @Test func aSearchHitIsShownAroundTheMatch() {
+    @Test func aSearchHitIsShownAroundTheMatch() throws {
         let body = String(repeating: "filler words here. ", count: 30) + "the ferry leaves at six"
         let summary = NoteSummary(
             url: URL(filePath: "/tmp/Trip.md"), noteID: nil, title: "Trip", preview: String(body.prefix(200)),
             created: Date(), modified: Date(), isPinned: false, body: body)
-        let shown = try! #require(summary.preview(matching: "ferry"))
-        let match = try! #require(shown.range(of: "ferry"))
+        let shown = try #require(summary.preview(matching: "ferry"))
+        let match = try #require(shown.range(of: "ferry"))
         #expect(shown.hasPrefix("…"), "the line is cut before the match, not after it")
         #expect(shown.distance(from: shown.startIndex, to: match.lowerBound) < 50, "the match is near the start")
         #expect(summary.preview(matching: "") == summary.preview, "without a query the usual preview shows")
         #expect(summary.preview(matching: "Trip") == summary.preview, "a title-only match keeps the preview")
     }
 
-    /// Audit CP-3: reading every note (the gallery, the suggestions) must not hold up a save, which writes the
-    /// recovery journal only once it runs.
-    @Test func aFolderScanDoesNotHoldUpASave() async throws {
-        let folder = try TemporaryFolder()
-        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
-        let filler = String(repeating: "some words for the preview and the search ", count: 60)
-        for index in 0..<1_500 {
-            try Data("# Note \(index)\n\(filler)".utf8).write(to: folder.notes.appending(path: "Note \(index).md"))
-        }
-        let clock = ContinuousClock()
-        var start = clock.now
-        _ = await store.summaries()
-        let scanAlone = clock.now - start
+    // MARK: The scan
 
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "typed right after switching notes"
-        async let scan = store.summaries()
-        try await Task.sleep(for: .milliseconds(10))  // the scan is under way
-        start = clock.now
-        note = try await store.save(note)
-        let save = clock.now - start
-        #expect(await scan.count == 1_500)
-        #expect(save < scanAlone / 2, "the save waited \(save) for a scan of \(scanAlone)")
+    /// Reading every note (the gallery, the suggestions) runs beside the store, so a save, which writes the recovery
+    /// journal only once it runs, never queues behind it (audit CP-3).
+    @Test func aFolderScanRunsBesideABusyStore() async throws {
+        let folder = try TemporaryFolder()
+        try Data("# Read".utf8).write(to: folder.notes.appending(path: "Read.md"))
+        let isBusy = OSAllocatedUnfairLock(initialState: false)
+        let release = DispatchSemaphore(value: 0)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery,
+            readFile: { url in
+                isBusy.withLock { $0 = true }
+                _ = release.wait(timeout: .now() + 5)  // a scan that queues behind this one finds it over
+                isBusy.withLock { $0 = false }
+                return try Data(contentsOf: url)
+            })
+        let note = try await store.createNote(untitledPrefix: "Untitled")
+        let saving = Task { try await store.save(note) }
+        try #require(await eventually { isBusy.withLock { $0 } })
+
+        #expect(await store.summaries().map(\.title) == ["Read"])
+
+        #expect(isBusy.withLock { $0 }, "the scan did not wait for the store")
+        release.signal()
+        _ = try await saving.value
     }
 
-    @Test func summariesOfTheNotesFolder() async throws {
+    // MARK: The notes of a folder
+
+    @Test func summariesShowTheNotesOfTheFolderItself() async throws {
         let folder = try TemporaryFolder()
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         var note = try await store.createNote(untitledPrefix: "Untitled", now: Date(timeIntervalSince1970: 1_000))
@@ -75,6 +83,8 @@ import Testing
         #expect(summaries.contains { $0.title == "Empty file" }, "a note without text is titled by its file name")
         #expect(summaries.first { $0.title == "no frontmatter here" }?.noteID == nil)
     }
+
+    // MARK: Pins and colours
 
     @Test func pinningKeepsTheRestOfTheFile() async throws {
         let folder = try TemporaryFolder()
@@ -136,6 +146,8 @@ import Testing
         #expect(await store.summaries().first?.isPinned == true)
         #expect(await store.summaries().first?.modified == past)
     }
+
+    // MARK: Order and search
 
     @Test func sortingPutsPinnedFirst() {
         func summary(_ title: String, created: Double, modified: Double, isPinned: Bool = false) -> NoteSummary {

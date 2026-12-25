@@ -33,15 +33,14 @@ import Testing
         #expect(try sealed.opened(with: lock) == note)
     }
 
-    @Test func version1And2SealTheBodyOnly() throws {
+    @Test(arguments: [1, 2]) func anOlderVersionSealsTheBodyOnly(version: Int) throws {
         let note = NoteText(parsing: "---\nid: X\ntags: t\n---\n---\nkey: v\n---\nText")
-        for old in [NoteCipher.version1Lock(password: "pw", rounds: 1_000), version2] {
-            let sealed = try note.sealed(with: old, keepingPlain: keys)
-            #expect(sealed.frontmatter == note.frontmatter)
-            let opened = try sealed.opened(with: old)
-            #expect(opened == note)
-            #expect(opened.body.hasPrefix("---\nkey: v\n---\n"))
-        }
+        let old = version == 1 ? NoteCipher.version1Lock(password: "pw", rounds: 1_000) : version2
+        let sealed = try note.sealed(with: old, keepingPlain: keys)
+        #expect(sealed.frontmatter == note.frontmatter)
+        let opened = try sealed.opened(with: old)
+        #expect(opened == note)
+        #expect(opened.body.hasPrefix("---\nkey: v\n---\n"))
     }
 
     @Test func aVersion2LockSealsWholeOnceUpgraded() throws {
@@ -65,15 +64,17 @@ import Testing
         #expect(try note.sealed(with: lock, keepingPlain: keys).opened(with: lock) == note)
     }
 
-    @Test func aContinuationAfterACommentOrBlankStaysWithItsPlainKey() throws {
-        for text in ["---\nid: X\n# c\n  - a\ntags: t\n---\nBody", "---\nid: X\n\n  note\ntags: t\n---\nBody"] {
-            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
-            #expect(sealed.frontmatter.hasPrefix("---\nid: X\n  "), "the continuation stays plain with its key")
-            let opened = try sealed.opened(with: lock)
-            #expect(opened.body == "Body")
-            #expect(opened["id"] == "X" && opened["tags"] == "t")
-            #expect(opened.text.contains(text.contains("# c") ? "  - a\n" : "  note\n"))
-        }
+    @Test(arguments: [
+        ("---\nid: X\n# c\n  - a\ntags: t\n---\nBody", "  - a\n"),
+        ("---\nid: X\n\n  note\ntags: t\n---\nBody", "  note\n"),
+    ])
+    func aContinuationAfterACommentOrBlankStaysWithItsPlainKey(text: String, continuation: String) throws {
+        let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+        #expect(sealed.frontmatter.hasPrefix("---\nid: X\n  "), "the continuation stays plain with its key")
+        let opened = try sealed.opened(with: lock)
+        #expect(opened.body == "Body")
+        #expect(opened["id"] == "X" && opened["tags"] == "t")
+        #expect(opened.text.contains(continuation))
     }
 
     @Test func aContinuationAfterACommentUnderAnInsideKeyGoesInside() throws {
@@ -85,17 +86,15 @@ import Testing
         #expect(opened.text == "---\nid: X\ntags: t\n# c\n  - a\n---\nBody")
     }
 
-    @Test func everyLineKeepsItsOwnEnding() throws {
-        for text in ["---\nid: X\r\ntags: a\n---\nBody", "---\r\nid: X\ntags: a\r\n---\r\nBody"] {
-            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
-            #expect(try sealed.opened(with: lock).text == text)
-        }
+    @Test(arguments: ["---\nid: X\r\ntags: a\n---\nBody", "---\r\nid: X\ntags: a\r\n---\r\nBody"])
+    func everyLineKeepsItsOwnEnding(text: String) throws {
+        let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+        #expect(try sealed.opened(with: lock).text == text)
     }
 
-    @Test func aByteOrderMarkTravelsWithTheOpeningFence() throws {
-        for text in ["\u{FEFF}---\nid: X\ntags: a\n---\nBody", "\u{FEFF}---\ntags: a\n---\nBody"] {
-            let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
-            #expect(try sealed.opened(with: lock).text == text)
-        }
+    @Test(arguments: ["\u{FEFF}---\nid: X\ntags: a\n---\nBody", "\u{FEFF}---\ntags: a\n---\nBody"])
+    func aByteOrderMarkTravelsWithTheOpeningFence(text: String) throws {
+        let sealed = try NoteText(parsing: text).sealed(with: lock, keepingPlain: keys)
+        #expect(try sealed.opened(with: lock).text == text)
     }
 }

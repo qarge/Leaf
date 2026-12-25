@@ -209,12 +209,12 @@ import os
         #expect(try listed() == nil)
     }
 
-    @Test(arguments: [false, true]) func aLostListOnlyLeavesOriginals(malformed: Bool) async throws {
+    @Test(arguments: [false, true]) func aLostListOnlyLeavesOriginals(isMalformed: Bool) async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
         _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
         try FileManager.default.removeItem(at: list)
-        if malformed { try Data("not a list".utf8).write(to: list) }
+        if isMalformed { try Data("not a list".utf8).write(to: list) }
         try FileManager.default.removeItem(at: older)
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
@@ -222,7 +222,7 @@ import os
         #expect(retry == PictureRemoval())
         #expect(exists(a))
         #expect(try listed() == nil)
-        if malformed {
+        if isMalformed {
             let aside = folder.url.appending(path: "Held back (damaged).json")
             #expect(try Data(contentsOf: aside) == Data("not a list".utf8), "set aside, never written over")
         }
@@ -253,7 +253,7 @@ import os
         #expect(retry.namedElsewhere.isEmpty && retry.heldBack.isEmpty)
         #expect(!exists(a))
         #expect(exists(note) && exists(outside) && exists(inFolder))
-        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)) != nil)
+        #expect(throws: Never.self) { try FileManager.default.destinationOfSymbolicLink(atPath: link.path) }
         #expect(try listed() == elsewhere, "only this folder's entries are settled")
     }
 
@@ -261,7 +261,7 @@ import os
         let a = try picture("a")
         let attachments = Attachments.folder(in: folder.notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: attachments) }
+        defer { restorePermissions(of: attachments) }
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -283,15 +283,15 @@ import os
         #expect(exists(picture))
     }
 
-    @Test(arguments: [true, false]) func theOtherUnicodeFormOfANameKeepsThePicture(fileDecomposed: Bool) async throws {
+    @Test(arguments: [true, false]) func theOtherUnicodeFormOfANameKeepsThePicture(isDecomposed: Bool) async throws {
         let name = "Café.png"
         let picture = Attachments.folder(in: folder.notes).appending(
-            path: fileDecomposed
+            path: isDecomposed
                 ? name.decomposedStringWithCanonicalMapping : name.precomposedStringWithCanonicalMapping)
         try FileManager.default.createDirectory(
             at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("png".utf8).write(to: picture)
-        try write("![](attachments/\(fileDecomposed ? "Caf%C3%A9.png" : "Cafe%CC%81.png"))", to: "Plain.md")
+        try write("![](attachments/\(isDecomposed ? "Caf%C3%A9.png" : "Cafe%CC%81.png"))", to: "Plain.md")
 
         let removal = await store.removeOriginals([picture], keepingThoseNamedIn: { [] })
 
@@ -364,8 +364,8 @@ import os
             folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
             readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
             beforeRemovingOriginal: { url in
-                try? FileManager.default.removeItem(at: url)
-                try? Data("someone else's".utf8).write(to: url)
+                try? FileManager.default.removeItem(at: url)  // what fails here shows in the checks below
+                try? Data("someone else's".utf8).write(to: url)  // the same
             })
 
         let retry = await replacing.retryHeldBack(keepingThoseNamedIn: { [] })
@@ -382,7 +382,7 @@ import os
         try FileManager.default.removeItem(at: older)
         let locked = b.deletingLastPathComponent().path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+        defer { restorePermissions(of: locked) }
 
         let unreachable = await store.retryHeldBack(keepingThoseNamedIn: { [] })
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
@@ -406,6 +406,7 @@ import os
             folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
             readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
             beforeRemovingOriginal: { _ in
+                // A list that cannot be read counts as empty, which the check below refuses.
                 let entries = (try? JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))) ?? []
                 seen.withLock { $0.append(Set(entries)) }
             })
@@ -435,7 +436,7 @@ import os
         let readOnly = folder.url.appending(path: "Read only")
         let (store, list) = try store(listIn: readOnly)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
+        defer { restorePermissions(of: readOnly.path) }
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -483,7 +484,7 @@ import os
         note = try await store.save(note)
         let before = try Data(contentsOf: note.url)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
+        defer { restorePermissions(of: readOnly.path) }
 
         note.body = "# Photo\n![](attachments/sealed.leafpic#key=x)"
         await #expect(throws: NoteStoreError.heldBackListUnavailable) {
@@ -516,7 +517,9 @@ import os
         let next = NoteStore(
             folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
             readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            beforeRemovingOriginal: { _ in listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) } })
+            beforeRemovingOriginal: { _ in
+                listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) }  // nil is refused below
+            })
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
         let atRemoval = try #require(listedAtRemoval.withLock { $0 })
         #expect(
@@ -696,8 +699,7 @@ import os
             })
         var note = try await slow.createNote(untitledPrefix: "Untitled")
         let sweep = Task { await slow.removeOriginals([a], keepingThoseNamedIn: { [] }) }
-        for _ in 0..<500 where !walking.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(walking.withLock { $0 }, "the walk began")
+        try #require(await eventually { walking.withLock { $0 } }, "the walk began")
 
         note.body = "typed during the walk"
         _ = try await slow.save(note)
@@ -980,7 +982,7 @@ import os
         let a = try picture("a")
         let path = Attachments.folder(in: folder.notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }  // tidying
+        defer { restorePermissions(of: path) }  // tidying
         let note = try await sealedNote("# Linked\n![[a.png]]")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
         #expect(try marks(in: note).isEmpty)
@@ -1132,19 +1134,19 @@ import os
     // MARK: The recovery journal is read too (final review, item 4)
 
     /// A journal entry holding `text` (or bytes that are no entry), under a note's own name or a parked one.
-    private func journal(_ text: String?, parked: Bool = false) throws {
+    private func journal(_ text: String?, isParked: Bool = false) throws {
         try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
         let id = UUID()
         let entry = NoteStore.RecoveryEntry(id: id, url: folder.notes.appending(path: "Gone.md"), text: text ?? "")
         let data = try text.map { _ in try JSONEncoder().encode(entry) } ?? Data("not an entry".utf8)
-        let name = parked ? "\(id.uuidString)-unrecovered-\(UUID().uuidString)" : id.uuidString
+        let name = isParked ? "\(id.uuidString)-unrecovered-\(UUID().uuidString)" : id.uuidString
         try data.write(to: folder.recovery.appending(path: "\(name).json"))
     }
 
     /// Its text comes back at the next launch, with the link in it.
     @Test func aParkedJournalEntryKeepsThePicturesItLinks() async throws {
         let a = try picture("a")
-        try journal("# Gone\n![](attachments/a.png)", parked: true)
+        try journal("# Gone\n![](attachments/a.png)", isParked: true)
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -1308,7 +1310,7 @@ import os
         let a = try picture("a")
         try journal("# Gone")
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.recovery.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.recovery.path) }
+        defer { restorePermissions(of: folder.recovery.path) }
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -1364,7 +1366,7 @@ import os
             .write(to: entry)
         let path = entry.path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }  // tidying
+        defer { restorePermissions(of: path) }  // tidying
 
         #expect(await store.removeWrittenBack([a], of: note) == [a])
         #expect(exists(a))

@@ -10,17 +10,18 @@ import Testing
     private let space = 49, n = 45, b = 11, f5 = 96
 
     private func issues(
-        _ key: Int, _ modifiers: ShortcutKeys.Modifiers, function: Bool = false, _ scope: ShortcutScope,
+        _ key: Int, _ modifiers: ShortcutKeys.Modifiers, isFunctionKey: Bool = false, _ scope: ShortcutScope,
         others: [(title: String, keys: ShortcutKeys)] = []
     ) -> [ShortcutIssue] {
         ShortcutRules.issues(
-            for: ShortcutKeys(key: key, modifiers: modifiers, isFunctionKey: function), scope: scope, others: others)
+            for: ShortcutKeys(key: key, modifiers: modifiers, isFunctionKey: isFunctionKey), scope: scope,
+            others: others)
     }
 
     @Test func aGlobalShortcutNeedsAModifier() {
         #expect(issues(n, [], .global) == [.needsModifier])
         #expect(issues(n, [.shift], .global) == [.needsModifier], "Shift alone does not count")
-        #expect(issues(f5, [], function: true, .global) == [.needsModifier], "not even an F key, everywhere")
+        #expect(issues(f5, [], isFunctionKey: true, .global) == [.needsModifier], "not even an F key, everywhere")
         #expect(issues(n, [.control, .option], .global).isEmpty)
         #expect(issues(n, [.command], .global).isEmpty)
     }
@@ -32,13 +33,13 @@ import Testing
         #expect(issues(n, [.option, .shift], .global) == [.optionOnly])
     }
 
-    @Test func insideTheSheetCommandOrControlOrAnFKey() {
+    @Test func anInSheetShortcutNeedsCommandControlOrAnFKey() {
         #expect(issues(b, [.option], .inSheet) == [.needsCommandOrControl], "⌥B types ∫")
         #expect(issues(b, [], .inSheet) == [.needsCommandOrControl])
         #expect(issues(b, [.shift, .option], .inSheet) == [.needsCommandOrControl])
         #expect(issues(b, [.command], .inSheet).isEmpty)
         #expect(issues(b, [.control, .shift], .inSheet).isEmpty)
-        #expect(issues(f5, [], function: true, .inSheet).isEmpty, "an F key types nothing")
+        #expect(issues(f5, [], isFunctionKey: true, .inSheet).isEmpty, "an F key types nothing")
     }
 
     @Test func twoLeafActionsCannotShareKeys() {
@@ -67,7 +68,7 @@ import Testing
         #expect(issues(n, [.command], .inSheet, others: others) == [.alreadyUsed(by: "All notes")])
     }
 
-    @Test func whatBlocksAndWhatOnlyWarns() {
+    @Test func aShortcutThatCannotWorkBlocksAndADoubtfulOneOnlyWarns() {
         #expect(ShortcutIssue.needsModifier.blocks)
         #expect(ShortcutIssue.needsCommandOrControl.blocks)
         #expect(ShortcutIssue.alreadyUsed(by: "x").blocks)

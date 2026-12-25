@@ -82,7 +82,7 @@ import Testing
         #expect(NoteText(parsing: file).body == file)
     }
 
-    @Test func splitsFrontmatterFromBody() {
+    @Test func frontmatterIsSplitFromTheBody() {
         let text = NoteText(parsing: "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n# Hello\n")
         #expect(text.frontmatter == "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n")
         #expect(text.body == "# Hello\n")
@@ -91,7 +91,7 @@ import Testing
         #expect(text["missing"] == nil)
     }
 
-    @Test func blankNotes() {
+    @Test func aNoteWithOnlyLeafsOwnKeysIsBlank() {
         let own: Set<String> = ["id", "created"]
         #expect(NoteText(parsing: "").isBlank(allowingKeys: own))
         #expect(NoteText(parsing: "---\nid: 1\ncreated: x\n---\n \n\t").isBlank(allowingKeys: own))
@@ -106,7 +106,7 @@ import Testing
         #expect(text["id"] == nil)
     }
 
-    @Test func readsQuotedValuesAndIgnoresNestedLines() {
+    @Test func quotedValuesAreReadAndNestedLinesIgnored() {
         let text = NoteText(parsing: "---\ntitle: \"Quoted: value\"\nlist:\n  id: nested\n# id: comment\n---\n")
         #expect(text["title"] == "Quoted: value")
         #expect(text["id"] == nil)

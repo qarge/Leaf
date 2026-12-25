@@ -79,7 +79,7 @@ import Testing
         #expect(try Data(contentsOf: claimed.url).isEmpty)
     }
 
-    @Test func matchesAllowsCollisionSuffix() {
+    @Test func aCollisionSuffixStillMatchesTheTitle() {
         let url = URL(filePath: "/tmp/Title 2.md")
         #expect(NoteNaming.matches(url, fileName: "Title.md"))
         #expect(NoteNaming.matches(URL(filePath: "/tmp/Title.md"), fileName: "Title.md"))

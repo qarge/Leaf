@@ -676,11 +676,12 @@ runners the editor's suites hold the main actor for seconds, so a wait on the cl
 
 - One exception **(C)**: an undo group closes only when the run loop turns, so a test that checks undo calls one
   TestSupport helper, `endUndoGroup()`, which runs the loop once.
+- Another **(C)**: CrashRecoveryTests sleeps a seeded time before it kills the writer. The moment of the kill is that
+  test's input, not a wait for something to happen.
 - A check that something did *not* happen first waits through `eventually` for a sign that the code it watches has run
   (for the autosaver, the count of the `TestClock`'s sleepers), so it cannot pass before that code ran **(C)**.
 - Don't: `settle()` (`LeafCoreTests/TestSupport.swift:102`), the 100 × 20 ms loops in ImageTests, the waits in
-  ScrollTests (:168, :174, :197), the sleeps in FolderWatcherTests, NoteSummaryTests and CrashRecoveryTests,
-  `Thread.sleep` in SheetFlowUITests (:353, :650).
+  ScrollTests (:168, :174, :197), the sleeps in FolderWatcherTests and NoteSummaryTests, `Thread.sleep` in SheetFlowUITests (:353, :650).
 
 **CV-13.6 Helpers and fixtures.** A helper more than one file uses lives in the module's `TestSupport.swift`: the saved
 note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A test target cannot depend on another,

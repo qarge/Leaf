@@ -136,6 +136,7 @@ struct GalleryView: View {
 
     @AppStorage(Preferences.archiveEnabled, store: Preferences.store)
     private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
+    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = Preferences.defaultTrashDays
 
     var body: some View {
         let needed = Self.toolbarMinimum + (model.isSearching ? Self.searchMinimum : 0)
@@ -395,7 +396,12 @@ struct GalleryView: View {
                 ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
             case .trash:
                 // Red like the cards that delete, whatever the accent (the owner's request, 2026-10-06).
-                ("trash.fill", Look.Tile.trash, "The trash is empty", "Deleted notes wait here for 30 days.")
+                (
+                    "trash.fill", Look.Tile.trash, "The trash is empty",
+                    trashDays > 0
+                        ? "Deleted notes wait here for \(trashDays) days."
+                        : "Deleted notes wait here until you delete them."
+                )
             }
         return EmptyState(
             systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),

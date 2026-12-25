@@ -701,6 +701,70 @@
         }
       }
     },
+    "Deleted notes wait here for %lld days.": {
+      "comment": "The empty trash: how many days deleted notes stay in it, as Settings say",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted notes wait here for %lld day."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted notes wait here for %lld days."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дня."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дней."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld день."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дня."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleted notes wait here until you delete them.": {
+      "comment": "The empty trash, when Settings say it is never emptied",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалённые заметки хранятся здесь, пока вы сами их не удалите."
+          }
+        }
+      }
+    },
     "Markdown or text files": {
       "localizations": {
         "ru": {
@@ -1802,16 +1866,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить «%@» и его заметки навсегда?"
-          }
-        }
-      }
-    },
-    "Deleted notes wait here for 30 days.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалённые заметки хранятся здесь 30 дней."
           }
         }
       }
@@ -5054,6 +5108,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Главное сочетание открывает"
+          }
+        }
+      }
+    },
+    "The note could not be laid out for this format.": {
+      "comment": "Why an export failed, under “Leaf could not export the note”",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметку не удалось подготовить в этом формате."
           }
         }
       }

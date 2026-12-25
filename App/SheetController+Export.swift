@@ -55,7 +55,11 @@ extension SheetController {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not export the note")
-        alert.informativeText = error.localizedDescription
+        alert.informativeText =
+            switch error {
+            case ExportError.couldNotRender: String(localized: "The note could not be laid out for this format.")
+            default: error.localizedDescription
+            }
         presentAlert(alert)
     }
 }

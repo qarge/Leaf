@@ -108,9 +108,7 @@ public enum Backups {
     /// The finished backups in `backups`, newest first. Only folders Leaf made count: named `Leaf Backup …` and
     /// holding a readable `Backup.json`.
     public static func list(in backups: URL) -> [Backup] {
-        let folders =
-            (try? FileManager.default.contentsOfDirectory(
-                at: backups, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        let folders = (try? backups.items()) ?? []  // not listed: none to show, and none to prune
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return
@@ -144,7 +142,7 @@ public enum Backups {
             guard !fileManager.fileExists(atPath: target.path) else { continue }
             try fileManager.moveItem(at: backup.url, to: target)
         }
-        let left = try fileManager.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)
+        let left = try old.items(options: [])
         if left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) { try? fileManager.removeItem(at: old) }
         return true
     }
@@ -180,9 +178,9 @@ public enum Backups {
     /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders, once a day old. A
     /// younger one may still be written by another Leaf, on this Mac or on another sharing the folder (audit DS-14).
     private static func removeLeftovers(in backups: URL) {
+        // Not listed: they wait for the next backup.
         let items =
-            (try? FileManager.default.contentsOfDirectory(
-                at: backups, includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey])) ?? []
+            (try? backups.items(prefetching: [.creationDateKey, .contentModificationDateKey], options: [])) ?? []
         for item in items where item.lastPathComponent.hasPrefix(".\(namePrefix)") && item.pathExtension == "partial" {
             // Shares that keep no creation date have a modification date (or neither: then it is old).
             let values = try? item.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])

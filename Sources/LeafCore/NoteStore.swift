@@ -573,17 +573,18 @@ public actor NoteStore {
             stamp: trashStamp(of: url), added: values?.addedToDirectoryDate, modified: values?.contentModificationDate)
     }
 
-    /// The stacks in the trash, the one trashed into last first.
+    /// The stacks in the trash, the one trashed into last first, to show them: none when the trash cannot be listed.
     public nonisolated func trashStacks() -> [TrashStack] {
-        let items =
-            (try? FileManager.default.contentsOfDirectory(
-                at: trashFolder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
-        return
-            items
-            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        (try? listedStacks()) ?? []  // nothing is done to what is not shown
+    }
+
+    private nonisolated func listedStacks() throws -> [TrashStack] {
+        try trashFolder.items(prefetching: [.isDirectoryKey])
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }  // else left alone
             .map { stack in
-                let dates = Self.noteFiles(in: stack, prefetching: Self.trashDateKeys).compactMap(Self.trashedDate(of:))
-                return TrashStack(url: stack, trashed: dates.max() ?? .distantPast)
+                let notes = (try? Self.noteFiles(in: stack, prefetching: Self.trashDateKeys)) ?? []  // only its order
+                return TrashStack(
+                    url: stack, trashed: notes.compactMap(Self.trashedDate(of:)).max() ?? .distantPast)
             }
             .sorted { $0.trashed > $1.trashed }
     }
@@ -612,7 +613,9 @@ public actor NoteStore {
     public func restoreStack(_ stack: URL, untitledPrefix: String) throws -> URL {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
         let notebook = try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix)
-        for note in Self.noteFiles(in: stack) { _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix) }
+        for note in try Self.noteFiles(in: stack) {
+            _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix)
+        }
         _ = try? removeIfEmpty(stack)
         return notebook
     }
@@ -622,12 +625,12 @@ public actor NoteStore {
     @discardableResult
     public func restoreAll(untitledPrefix: String) throws -> Int {
         var restored = 0
-        for note in Self.noteFiles(in: trashFolder) {
+        for note in try Self.noteFiles(in: trashFolder) {
             _ = try moveOut(note, into: folder, untitledPrefix: untitledPrefix)
             restored += 1
         }
-        for stack in trashStacks() {
-            restored += Self.noteFiles(in: stack.url).count
+        for stack in try listedStacks() {
+            restored += try Self.noteFiles(in: stack.url).count
             _ = try restoreStack(stack.url, untitledPrefix: untitledPrefix)
         }
         return restored
@@ -668,7 +671,7 @@ public actor NoteStore {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
         var texts: [String] = []
         defer { discardPictures(linkedFrom: texts) }  // one look for links, after every note has gone
-        for note in Self.noteFiles(in: stack) { texts.append(try remove(note)) }
+        for note in try Self.noteFiles(in: stack) { texts.append(try remove(note)) }
     }
 
     /// Deletes for good the notes that went into the trash before `date` (all of them by default), in stacks too.
@@ -676,8 +679,8 @@ public actor NoteStore {
     @discardableResult
     public func emptyTrash(trashedBefore date: Date = .distantFuture) throws -> Int {
         let notes =
-            Self.noteFiles(in: trashFolder, prefetching: Self.trashDateKeys)
-            + trashStacks().flatMap { Self.noteFiles(in: $0.url, prefetching: Self.trashDateKeys) }
+            try Self.noteFiles(in: trashFolder, prefetching: Self.trashDateKeys)
+            + listedStacks().flatMap { try Self.noteFiles(in: $0.url, prefetching: Self.trashDateKeys) }
         var texts: [String] = []
         defer { discardPictures(linkedFrom: texts) }
         for url in notes {
@@ -820,9 +823,8 @@ public actor NoteStore {
     /// hold one (final review); a file that does not decode is no entry.
     private func hasJournalEntry(for id: UUID) -> Bool {
         guard
-            let files = try? FileManager.default.contentsOfDirectory(
-                at: recoveryFolder, includingPropertiesForKeys: nil)
-        else { return FileManager.default.fileExists(atPath: recoveryFolder.path) }
+            let files = try? recoveryFolder.items(options: [])
+        else { return true }
         return files.contains { file in
             guard !file.lastPathComponent.hasPrefix(id.uuidString) else { return true }
             guard file.pathExtension == "json" else { return false }
@@ -964,7 +966,7 @@ public actor NoteStore {
     /// this build trusts. One unlock each lets Leaf finish (one in an archive used before is named all the same).
     private nonisolated func olderEncryptedNotes() -> [URL] {
         let places = [folder, trashFolder, archiveFolder] + pastArchives + notebooks() + trashStacks().map(\.url)
-        return places.flatMap { Self.noteFiles(in: $0) }.filter { note in
+        return places.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { note in
             guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
             let text = NoteText(parsing: String(decoding: data, as: UTF8.self))
             let version = NoteCipher.version(of: text.body)
@@ -1071,7 +1073,7 @@ public actor NoteStore {
     /// - Returns: false when something else kept it.
     @discardableResult
     private func removeIfEmpty(_ folder: URL) throws -> Bool {
-        let left = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let left = try folder.items(options: [])
         guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
         try Self.coordinated(writing: folder, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
         return true
@@ -1111,7 +1113,8 @@ public actor NoteStore {
     @concurrent
     public nonisolated func summaries(in folder: URL? = nil) async -> [NoteSummary] {
         let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
-        return Self.noteFiles(in: folder ?? self.folder, prefetching: keys).compactMap { url in
+        let files = (try? Self.noteFiles(in: folder ?? self.folder, prefetching: keys)) ?? []
+        return files.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)), let data = try? Data(contentsOf: url)
             else { return nil }
             let modified = values.contentModificationDate ?? Date()
@@ -1247,7 +1250,7 @@ public actor NoteStore {
     /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
     /// pictures' `attachments` folder and the archive are not notebooks.
     public nonisolated func notebooks() -> [URL] {
-        let items = Self.items(in: folder, prefetching: [.isDirectoryKey, .isPackageKey])
+        let items = (try? folder.items(prefetching: [.isDirectoryKey, .isPackageKey])) ?? []
         return
             items
             .filter { url in
@@ -1308,7 +1311,7 @@ public actor NoteStore {
         guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
             throw NoteStoreError.notANotebook(notebook)
         }
-        for note in Self.noteFiles(in: notebook) {
+        for note in try Self.noteFiles(in: notebook) {
             _ = keepsNotes ? try move(note, toNotebook: nil) : try moveToTrash(note)
         }
         return try removeIfEmpty(notebook)
@@ -1339,19 +1342,11 @@ public actor NoteStore {
     }
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
-    public static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) -> [URL] {
-        items(in: folder, prefetching: keys + [.isRegularFileKey]).filter {
+    static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) throws -> [URL] {
+        try folder.items(prefetching: keys + [.isRegularFileKey]).filter {
             $0.pathExtension.lowercased() == "md"
                 && (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         }
-    }
-
-    /// The items of `folder`, hidden ones left out, listed through its resolved path: a folder that is itself a link
-    /// (a notes folder chosen through one) lists nothing otherwise. Listings name resolved paths anyway (`/private/var`
-    /// for `/var`).
-    static func items(in folder: URL, prefetching keys: [URLResourceKey]) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
     }
 
     /// Pins or unpins a note (the `pinned` frontmatter key) and saves it. The file keeps its modification date:
@@ -1469,7 +1464,7 @@ public actor NoteStore {
     // ponytail: reads every note file when the id is not known yet; an id → path cache if large folders make it slow.
     public func url(forNoteID id: UUID) -> URL? {
         if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
-        let files = ([folder] + notebooks()).flatMap { Self.noteFiles(in: $0) }
+        let files = ([folder] + notebooks()).flatMap { (try? Self.noteFiles(in: $0)) ?? [] }
         for file in files {
             guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
                 NoteText(parsing: string)["id"] == id.uuidString
@@ -1487,9 +1482,8 @@ public actor NoteStore {
     public func recoverPendingSaves() throws -> [RecoveryOutcome] {
         let entries: [URL]
         do {
-            entries = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+            entries = try recoveryFolder.items(options: [])
         } catch {
-            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return [] }  // nothing journaled yet
             recoveryIncomplete = true
             throw error
         }
@@ -1727,14 +1721,7 @@ public actor NoteStore {
     /// Throws when the journal, or an entry in it, cannot be read or rewritten: an entry that may name the note
     /// cannot follow it then. `changed` gets each rewritten entry's file and what it held before.
     private func retargetJournal(from source: URL, to target: URL, changed: inout [(file: URL, data: Data)]) throws {
-        let files: [URL]
-        do {
-            files = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
-        } catch {
-            if !FileManager.default.fileExists(atPath: recoveryFolder.path) { return }  // nothing journaled yet
-            throw error
-        }
-        for file in files where file.pathExtension == "json" {
+        for file in try recoveryFolder.items(options: []) where file.pathExtension == "json" {
             let data: Data
             do {
                 data = try Data(contentsOf: file)

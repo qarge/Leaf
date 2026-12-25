@@ -135,6 +135,7 @@ public enum PictureSealing {
         guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]
         do {
+            // By path, not as `URL.items`: a URL respells accented letters, and the list keeps the disk's own bytes.
             names = try FileManager.default.contentsOfDirectory(atPath: Attachments.folder(in: notesFolder).path)
         } catch CocoaError.fileReadNoSuchFile {
             return []  // no pictures yet

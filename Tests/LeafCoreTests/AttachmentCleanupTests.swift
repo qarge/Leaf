@@ -103,6 +103,20 @@ import Testing
         #expect(exists(shared), "a note in the folder that cannot be read may still link to it")
     }
 
+    /// The folder it leads to may hold the pictures of notes Leaf never reads.
+    @Test func noPictureGoesFromAFolderThatIsALink() async throws {
+        let shared = try TemporaryFolder()
+        let photo = shared.notes.appending(path: "Photo.png")
+        try Data("png".utf8).write(to: photo)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: folder.notes), withDestinationURL: shared.notes)
+        let gone = try write("![](attachments/Photo.png)", to: ".trash/Gone.md")
+
+        try await store.deleteForever(gone)
+
+        #expect(!exists(gone) && exists(photo))
+    }
+
     @Test func emptyingTheTrashTakesThePicturesOnlyItsNotesLinkedTo() async throws {
         let first = try picture("One")
         let second = try picture("Two")

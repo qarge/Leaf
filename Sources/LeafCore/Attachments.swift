@@ -117,10 +117,10 @@ extension Attachments {
                         ?? [])
             }
         let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
-        let files =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder(in: notesFolder), includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles])) ?? []
+        // A folder of pictures that is itself a link may hold those of other notes too: none of them is taken.
+        let folder = folder(in: notesFolder)
+        guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { return [] }
+        let files = (try? folder.items(prefetching: [.isRegularFileKey])) ?? []  // not listed: none to take
         return files.filter { file in
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
                 && linked.contains(file.lastPathComponent.lowercased())
@@ -277,14 +277,7 @@ extension Attachments {
     /// since the listing is one whose save finished, and a file that does not decode is no entry: it is never written
     /// back.
     private static func entryTexts(in journal: URL) -> [String]? {
-        let files: [URL]
-        do {
-            files = try FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil)
-        } catch CocoaError.fileReadNoSuchFile {
-            return []
-        } catch {
-            return nil
-        }
+        guard let files = try? journal.items(options: []) else { return nil }
         var texts: [String] = []
         for file in files where file.pathExtension == "json" {
             let data: Data

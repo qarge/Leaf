@@ -19,6 +19,23 @@ extension URL {
         return own.count >= parent.count && Array(own.prefix(parent.count)) == parent
     }
 
+    /// The items directly in this folder, hidden ones left out unless `options` is empty: none when there is no such
+    /// folder. Throws when it is there and cannot be listed, so nothing takes it for an empty one.
+    ///
+    /// Listed through its resolved path: a folder that is itself a link (a notes folder chosen through one) lists
+    /// nothing otherwise. Listings name resolved paths anyway (`/private/var` for `/var`).
+    func items(
+        prefetching keys: [URLResourceKey] = [],
+        options: FileManager.DirectoryEnumerationOptions = .skipsHiddenFiles
+    ) throws -> [URL] {
+        do {
+            return try FileManager.default.contentsOfDirectory(
+                at: resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: options)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+    }
+
     fileprivate var resolvedPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
 }
 

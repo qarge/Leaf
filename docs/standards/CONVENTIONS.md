@@ -740,7 +740,7 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 | CV-14.17 | Hiding the sheet after opening something elsewhere | `SheetController.showInFinder` and one `stepAside()` | the copies in SheetController+Links (:19, :31, :66) |
 | CV-14.18 | A mark on a tile (pin, lock, hourglass) | one `TileMark(systemImage:)` | `PinMark`, `LockMark`, `HourglassMark` |
 | CV-14.19 | A click outside, Esc | `MenuEvents`, `.onExitCommand` (CV-11.7, CV-11.8) | six monitors, key code 53 |
-| CV-14.20 | Listing a folder | one throwing helper per module | `try? contentsOfDirectory ?? []` eight times beside enumerators |
+| CV-14.20 | Listing a folder | one throwing helper per module (`URL.items(prefetching:options:)` in LeafCore) | `try? contentsOfDirectory ?? []` eight times beside enumerators |
 
 ## 15. Lint
 

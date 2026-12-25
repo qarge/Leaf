@@ -70,6 +70,15 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
                 height: layoutFragmentFrame.height + above + EditorLook.sidewaysRoom))
     }
 
+    /// How far down what marks the paragraph reaches: a code block's background, a quote's bars, a rule. Not over the
+    /// empty line TextKit adds after a line break at the very end, which is no part of it.
+    var markedHeight: CGFloat {
+        guard textLineFragments.count > 1, textLineFragments.last?.characterRange.length == 0 else {
+            return layoutFragmentFrame.height
+        }
+        return textLineFragments.dropLast().last?.typographicBounds.maxY ?? 0
+    }
+
     /// Where the picture is drawn, in fragment coordinates, moved by its sideways offset.
     var pictureFrame: CGRect? {
         guard let picture = decorations.picture else { return nil }
@@ -104,8 +113,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
 
     override func draw(at point: CGPoint, in context: CGContext) {
         let full = CGRect(
-            x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: layoutFragmentFrame.height
-        )
+            x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: markedHeight)
         context.saveGState()
         if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let background = decorations.background {

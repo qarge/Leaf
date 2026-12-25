@@ -258,6 +258,26 @@ import Testing
         #expect(editor.text == "- [x] task\nnext")
     }
 
+    // MARK: Marks behind a paragraph
+
+    /// The empty line at the end of a note lies in the last paragraph's fragment, and a code block's background, a
+    /// quote's bars or a rule reached over it.
+    @Test(arguments: ["```\nx\n```", "> quote", "---"]) func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
+        let height = { (text: String) in
+            editor.load(text)
+            try editor.select(marked: "t‸ext")  // the caret's own line shows its marks as they are written
+            let layout = try #require(editor.textView.textLayoutManager)
+            var last: DecoratedLayoutFragment?
+            layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) {
+                last = $0 as? DecoratedLayoutFragment ?? last
+                return true
+            }
+            return try #require(last).markedHeight
+        }
+        let alone = try height("text\n\n\(paragraph)")
+        #expect(try height("text\n\n\(paragraph)\n") == alone)
+    }
+
     // MARK: Tables
 
     /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics used to trap.

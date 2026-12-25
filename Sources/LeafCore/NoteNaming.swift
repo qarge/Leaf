@@ -33,7 +33,7 @@ public enum NoteNaming {
             .joined()
             .trimmingCharacters(in: .whitespaces)
         while name.hasPrefix(".") { name = String(name.dropFirst()).trimmingCharacters(in: .whitespaces) }
-        if name.isEmpty { name = "\(untitledPrefix) \(minuteStamp(created))" }
+        if name.isEmpty { name = "\(untitledPrefix) \(DateStamp.minute(created))" }
         return truncated(name.precomposedStringWithCanonicalMapping, toBytes: maxBaseNameBytes) + ".md"
     }
 
@@ -52,7 +52,7 @@ public enum NoteNaming {
 
     /// A free name for a conflict copy of `url`: `"<name> (conflict YYYY-MM-DD HH.mm).md"`.
     public static func conflictURL(for url: URL, date: Date) -> URL {
-        let suffix = " (conflict \(minuteStamp(date)))"
+        let suffix = " (conflict \(DateStamp.minute(date)))"
         let base = truncated(
             url.deletingPathExtension().lastPathComponent, toBytes: maxBaseNameBytes - suffix.utf8.count)
         return availableURL(for: base + suffix + ".md", in: url.deletingLastPathComponent())
@@ -60,10 +60,7 @@ public enum NoteNaming {
 
     /// The name of `url` once archived on `date`: "Groceries 2026-09-18.md".
     static func archivedFileName(for url: URL, date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let suffix = " " + formatter.string(from: date)
+        let suffix = " " + DateStamp.day(date)
         let base = truncated(
             url.deletingPathExtension().lastPathComponent, toBytes: maxBaseNameBytes - suffix.utf8.count)
         return base + suffix + ".md"
@@ -77,13 +74,6 @@ public enum NoteNaming {
         guard current.hasPrefix(wanted + " ") else { return false }
         let suffix = current.dropFirst(wanted.count + 1)
         return !suffix.isEmpty && suffix.allSatisfy(\.isASCII) && suffix.allSatisfy(\.isNumber)
-    }
-
-    private static func minuteStamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH.mm"
-        return formatter.string(from: date)
     }
 
     static func truncated(_ name: String, toBytes limit: Int) -> String {

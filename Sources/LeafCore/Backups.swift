@@ -66,7 +66,7 @@ public enum Backups {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: backups, withIntermediateDirectories: true)
         removeLeftovers(in: backups)
-        let name = namePrefix + stamp(now)
+        let name = namePrefix + DateStamp.second(now)
         // Hidden until complete, so a half-made backup is never listed or restored. Each run has its own, so two
         // runs in the same second never write into one (audit DS-14).
         let partial = backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
@@ -364,14 +364,6 @@ public enum Backups {
             do { try body(url) } catch { bodyError = error }
         }
         if let error = coordinationError ?? bodyError { throw error }
-    }
-
-    /// `Leaf Backup 2026-09-29 14.30.05`, in local time, the same in every language.
-    private static func stamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        return formatter.string(from: date)
     }
 
     /// `name`, or `name 2`, `name 3`… when a folder of that name exists.

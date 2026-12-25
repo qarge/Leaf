@@ -77,9 +77,8 @@ import Testing
         #expect(Attachments.name(from: "holiday/photo:1", untitledPrefix: "Image", now: now) == "holiday-photo-1")
         #expect(Attachments.name(from: "  .hidden  ", untitledPrefix: "Image", now: now) == "hidden")
         #expect(
-            Attachments.name(from: "", untitledPrefix: "Image", now: now).hasPrefix("Image "),
-            "an unnamed image is dated")
-        #expect(!Attachments.name(from: "", untitledPrefix: "Image", now: now).contains("/"))
+            Attachments.name(from: "", untitledPrefix: "Image", now: now) == "Image \(DateStamp.minute(now))",
+            "an unnamed image is dated, the year first and the hour of 24")
         #expect(
             Attachments.name(from: String(repeating: "x", count: 300), untitledPrefix: "Image", now: now).count == 80)
     }

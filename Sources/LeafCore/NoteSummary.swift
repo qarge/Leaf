@@ -97,7 +97,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             noteID: text["id"].flatMap(UUID.init(uuidString:)),
             title: title ?? url.deletingPathExtension().lastPathComponent,
             preview: Self.preview(of: text.body, skippingTitle: title != nil),
-            created: text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) } ?? fileCreated,
+            created: text["created"].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
             modified: fileModified,
             pinned: text["pinned"] == "true",
             color: text["color"].flatMap(NoteColor.init(rawValue:)),

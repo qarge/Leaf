@@ -75,19 +75,9 @@ public enum Attachments {
         var name = preferred.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = "\(untitledPrefix) \(stamp(now))" }
+        if name.isEmpty { name = "\(untitledPrefix) \(DateStamp.minute(now))" }
         // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
         return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
-    }
-
-    private static func stamp(_ date: Date) -> String {
-        date.formatted(
-            Date.FormatStyle(date: .numeric, time: .shortened, locale: Locale(identifier: "en_US_POSIX"))
-                .year(.defaultDigits).month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted))
-                .minute(.twoDigits)
-        )
-        .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
-        .replacingOccurrences(of: ",", with: "")
     }
 }
 

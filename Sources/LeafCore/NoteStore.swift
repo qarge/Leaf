@@ -24,7 +24,7 @@ public struct Note: Sendable, Equatable, Identifiable {
     }
 
     public var created: Date? {
-        text["created"].flatMap { try? Date.ISO8601FormatStyle().parse($0) }
+        text["created"].flatMap(DateStamp.date(ofMoment:))
     }
 
     /// The note locked again: sealed with its key as a save seals it (`NoteStore.sealing`), and the key gone. Neither
@@ -313,7 +313,7 @@ public actor NoteStore {
         var text = NoteText(body: "")
         let id = UUID()
         text["id"] = id.uuidString
-        text["created"] = now.formatted(.iso8601)
+        text["created"] = DateStamp.moment(now)
         let name = NoteNaming.fileName(title: nil, created: now, untitledPrefix: untitledPrefix)
         let url = NoteNaming.availableURL(for: name, in: folder)
         bases[id] = .some(nil)
@@ -339,7 +339,7 @@ public actor NoteStore {
         }
         if text["created"] == nil {
             let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
-            text["created"] = created.formatted(.iso8601)
+            text["created"] = DateStamp.moment(created)
         }
         bases[id!] = SHA256.hash(data: data)
         baseTexts[id!] = string

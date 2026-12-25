@@ -105,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- A picture without a name of its own is named by the date with the year first and a 24-hour time (`Image 2026-09-30 14.05`), as every other name Leaf makes. It was `09-30-2026 02.05`, the same for two in the morning and two in the afternoon.
 - The import's list of notes found waits while another card is open over Settings, instead of coming over it while that card still answered Return and Esc. A menu, a bubble or the tag suggestions left open when a card comes over them close, instead of taking Esc and the next click under the dimming.
 - In the Fonts list a click on a font's download cloud chooses it, and a font still downloading no longer replaces one chosen later, from another list or with the Font segments.
 - While Unarchive Them moves the archived notes back, the notes and archive folders' Choose… and Restore… wait: a folder chosen meanwhile left the rest of the notes in the old archive, out of sight. Back from Settings while the archive's notes were being counted no longer asks "Turn off the archive?" the next time Settings open.

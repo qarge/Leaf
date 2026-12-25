@@ -25,10 +25,7 @@ public enum NoteTemplate {
 
     /// The title of the daily note for `date`: `2026-09-30`, the same in every language, so it sorts and is found.
     public static func dailyTitle(for date: Date, timeZone: TimeZone = .current) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        DateStamp.day(date, in: timeZone)
     }
 
     /// A daily note: its title as a heading, then the daily template.

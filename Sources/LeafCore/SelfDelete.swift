@@ -62,8 +62,7 @@ public enum SelfDelete {
         guard let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: today)) else {
             return nil
         }
-        let parts = calendar.gregorian.dateComponents([.year, .month, .day], from: day)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        return DateStamp.day(day, in: calendar.timeZone)
     }
 
     /// `YYYY-MM-DD` as the start of that day; nil for anything else, such as 2026-02-30.

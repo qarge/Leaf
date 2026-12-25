@@ -156,6 +156,22 @@ import Testing
         #expect(try await store.emptyTrash() == 0, "no trash, or an empty one, is no error")
     }
 
+    /// Whatever lies there is not Leaf's to delete, as `coordinatedMove` moves nothing out of it.
+    @Test func nothingIsDeletedThroughATrashThatIsALinkOutOfTheNotes() async throws {
+        let outside = try TemporaryFolder()
+        let loose = outside.notes.appending(path: "Loose.md")
+        let stacked = outside.notes.appending(path: "Work/Plan.md")
+        try FileManager.default.createDirectory(
+            at: stacked.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for file in [loose, stacked] { try Data("# Mine".utf8).write(to: file) }
+        try FileManager.default.createSymbolicLink(at: store.trashFolder, withDestinationURL: outside.notes)
+
+        await #expect(throws: NoteStoreError.self) { try await store.emptyTrash() }
+        await #expect(throws: NoteStoreError.self) { try await store.deleteForever(loose) }
+        await #expect(throws: NoteStoreError.self) { try await store.deleteStack(stacked.deletingLastPathComponent()) }
+        #expect(exists(loose) && exists(stacked))
+    }
+
     @Test func deletingOnlyANotebookKeepsItsNotesInAllNotes() async throws {
         let work = try await store.createNotebook(named: "Work")
         let note = try await savedNote("# Plan\nsea", in: work)

@@ -645,6 +645,7 @@ public actor NoteStore {
     private func remove(_ url: URL) throws -> String {
         let from = url.deletingLastPathComponent()
         guard from.isSameFile(as: trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
+        try requireHeld(url)  // a trash that is a link out of the notes folder: what it leads to is not Leaf's
         let text = (try? coordinatedRead(url)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         try Self.coordinated(writing: url, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
         if isStack(from) { _ = try? removeIfEmpty(from) }
@@ -1681,7 +1682,7 @@ public actor NoteStore {
         return try result.get()
     }
 
-    /// Only a file this store holds moves: one of another notes folder, shown by a gallery that still holds the folder
+    /// Only a file this store holds moves or is deleted for good: one of another notes folder, shown by a gallery that still holds the folder
     /// left in Settings, would leave that folder for this one's trash, archive or notebooks.
     private func requireHeld(_ url: URL) throws {
         guard url.isInside(folder) || url.isInside(archiveFolder) else {

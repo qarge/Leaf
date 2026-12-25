@@ -105,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- - Empty Trash and Delete Forever no longer delete files outside the notes folder when `.trash` there is a link to another folder.
 - - Restore All, Empty Trash and the actions on a stack said nothing when the trash, or a stack in it, could not be read; now they say so instead of seeming to have worked.
 - A save that fails is always told: after a failed save in a note's own window, a later one was only logged, even when saves had gone well in between.
 - A self-deleting note whose day or period holds a plus sign (`+026`), which Leaf never writes, is kept, like one with any other malformed date.

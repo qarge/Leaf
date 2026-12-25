@@ -32,11 +32,13 @@ struct RoundCheck: View {
                 )
                 .font(.system(size: Self.checkSize))
                 .foregroundStyle(state == .none ? Look.faint : Look.accent)
+                .accessibilityHidden(true)
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.leafIcon)
                         .foregroundStyle(Look.muted)
                         .frame(width: Look.rowIcon.width)
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: Look.Space.xxs) {
                     title.font(.leafBody).lineLimit(1)

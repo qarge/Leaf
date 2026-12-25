@@ -683,8 +683,10 @@ public actor NoteStore {
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
         var same: [HeldBackEntry] = []
+        let identity = HeldBackEntry.FolderIdentity(at: folder)
         // Another notes folder's entries are not this store's to judge: they stay as they are.
-        for entry in listed where URL(filePath: entry.path).isInside(attachments) {
+        for entry in listed
+        where !entry.isOwn(ofAnotherThan: identity) && URL(filePath: entry.path).isInside(attachments) {
             do {
                 if try HeldBackEntry.current(at: entry.path)?.isSameFile(as: entry) == true {
                     same.append(entry)

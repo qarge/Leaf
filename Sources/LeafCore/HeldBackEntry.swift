@@ -13,6 +13,8 @@ struct HeldBackEntry: Codable, Hashable {
     var inode: UInt64
     /// The file's creation date, in seconds since 1970.
     var created: Double
+    /// When the file was last changed, in seconds since 1970; nil in an entry an earlier build wrote.
+    var changed: Double?
     /// The notes folder it was held back in, as a path with its links followed; nil in an entry an earlier build wrote.
     var notesFolder: String?
     /// Which folder that is, so it is known again when it is renamed or moved; nil as above.
@@ -25,9 +27,10 @@ struct HeldBackEntry: Codable, Hashable {
             if errno == ENOENT { return nil }
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        let born = status.st_birthtimespec
+        let seconds = { (time: timespec) in Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000 }
         return HeldBackEntry(
-            path: path, inode: status.st_ino, created: Double(born.tv_sec) + Double(born.tv_nsec) / 1_000_000_000,
+            path: path, inode: status.st_ino, created: seconds(status.st_birthtimespec),
+            changed: seconds(status.st_mtimespec),
             notesFolder: notesFolder?.resolvingSymlinksInPath().path,
             notesFolderIdentity: notesFolder.flatMap(FolderIdentity.init(at:)))
     }
@@ -119,10 +122,11 @@ struct HeldBackEntry: Codable, Hashable {
             if let nameInOwnFolder { entry.path = attachments.appending(path: nameInOwnFolder).path }
         } else if folder.path == notesFolder, nameInOwnFolder != nil, isNotesFolderUnknown,
             // Not read, it is not known yet, and the entry waits.
-            let copy = try? Self.current(at: path), copy.created == created
+            let copy = try? Self.current(at: path), copy.created == created, copy.changed == changed
         {
-            // Copied to another disk under its path, as to a new Mac: the copy there is known by its creation date. The
-            // folder and the picture are taken together: by its old number alone the picture would count as deleted.
+            // Copied to another disk under its path, as to a new Mac: the copy there is known by its dates; one saved
+            // again since is another file, and a copy that did not keep them waits (review of 73ead48). The folder and
+            // the picture are taken together: by its old number alone the picture would count as deleted.
             (entry.notesFolderIdentity, entry.inode) = (identity, copy.inode)
         }
         let isNamed = identity == entry.notesFolderIdentity
@@ -135,17 +139,28 @@ struct HeldBackEntry: Codable, Hashable {
         let place = attachments.appending(path: name).path
         // This folder is asked first: the other one's disk may be a server that does not answer.
         guard isFile(at: place), !FileManager.default.fileExists(atPath: entry.path),
-            !Attachments.mayBeShared(in: folder), isNamed || isLeftByItsNotes
+            !Attachments.mayBeShared(in: folder), isNamed || isLeft(for: folder)
         else { return entry }
         (entry.path, entry.notesFolder, entry.notesFolderIdentity) = (place, folder.path, identity)
         return entry
     }
 
     /// Whether the notes folder it was held back in had its own pictures and is deleted now, or holds nothing that may
-    /// show one.
-    private var isLeftByItsNotes: Bool {
+    /// show one beside the notes folder `newFolder`, which may lie in it and is read by its own check (review of
+    /// 051c581).
+    private func isLeft(for newFolder: URL) -> Bool {
         guard nameInOwnFolder != nil, pictures == .own else { return false }
-        do { return try notesFolderNow.map(Attachments.namesNothing) ?? true } catch { return false }  // not known
+        do {
+            return try notesFolderNow.map { Attachments.namesNothing(in: $0, besides: newFolder) } ?? true
+        } catch {
+            return false  // not known
+        }
+    }
+
+    /// Whether it is another notes folder's own, which that folder's store judges: told without its disk, which may be
+    /// a server that does not answer (review of 051c581).
+    func isOwn(ofAnotherThan identity: FolderIdentity?) -> Bool {
+        notesFolderIdentity != nil && notesFolderIdentity != identity && nameInOwnFolder != nil
     }
 
     /// Whether it cannot be told where the notes folder it was held back in is.

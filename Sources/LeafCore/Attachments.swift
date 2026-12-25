@@ -154,8 +154,9 @@ extension Attachments {
 
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,
     /// and it holds no file but hidden ones and no file iCloud has not brought down. Such a folder, once the archive,
-    /// is not remembered among the archives used before (review of the past-archives fix).
-    public static func namesNothing(in folder: URL) -> Bool {
+    /// is not remembered among the archives used before (review of the past-archives fix). `other`, a folder that may
+    /// lie in it, is left out.
+    public static func namesNothing(in folder: URL, besides other: URL? = nil) -> Bool {
         let folder = folder.resolvingSymlinksInPath()  // walked as the link, it is no folder
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -173,6 +174,10 @@ extension Attachments {
         for case let file as URL in walk {
             let values: URLResourceValues
             do { values = try file.resourceValues(forKeys: [.isDirectoryKey]) } catch { return false }  // may be a note
+            if values.isDirectory == true, let other, file.isSameFile(as: other) {
+                walk.skipDescendants()
+                continue
+            }
             let name = file.lastPathComponent
             if values.isDirectory != true && (name.hasSuffix(".icloud") || !name.hasPrefix(".")) { return false }
         }

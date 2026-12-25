@@ -476,6 +476,23 @@ import os
         #expect(!exists(a))
     }
 
+    /// A copy on another disk that another program saved again is no longer the picture held back, though it kept its
+    /// creation date (review of 73ead48).
+    @Test func aCopySavedAgainOnAnotherDiskStays() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: older)
+        var entry = try #require(try listed()?.first)
+        entry.notesFolderIdentity?.disk = UUID().uuidString
+        entry.inode += 1
+        try JSONEncoder().encode([entry]).write(to: list)
+        try Data("png, edited".utf8).write(to: a)  // in place: the creation date stays, as a safe save keeps it
+
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }).removed.isEmpty)
+        #expect(exists(a))
+    }
+
     /// Once Leaf has seen a folder's pictures behind a link, a folder that takes its place, link and all, still shows
     /// them (review of 29dde4f).
     @Test func aPictureSeenBehindALinkStaysWhenItsNotesMoveOn() async throws {
@@ -594,6 +611,25 @@ import os
         #expect(removal.removed.count == 1 && removal.shared.isEmpty)
         #expect(!exists(moved))
         #expect(try listed() == nil)
+    }
+
+    /// So do notes moved into a folder inside the old one: the new notes folder is read by its own check, and does not
+    /// count as notes left behind (review of 051c581).
+    @Test func anOriginalMovedIntoAFolderInsideTheOldOneIsRemoved() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let inner = folder.notes.appending(path: "Leaf", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: Attachments.folder(in: folder.notes), to: Attachments.folder(in: inner))
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "Old.md"))
+        try Data("# Plain".utf8).write(to: inner.appending(path: "Plain.md"))
+        let next = NoteStore(
+            folder: inner, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(!exists(inner.appending(path: "attachments/a.png")))
     }
 
     /// Pictures copied to another notes folder, with a link to them left in their place: the notes there still show the

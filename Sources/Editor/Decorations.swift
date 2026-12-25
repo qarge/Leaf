@@ -8,7 +8,7 @@ import CoreGraphics
 struct Decorations: Sendable, Equatable {
     /// The tint across the text's width: code, a callout, a table row showing its Markdown.
     var background: CGColor?
-    /// How many bars stand left of the text, one per quote level.
+    /// How many bars stand left of the text: one per quote level, a single one for a callout at any level.
     var quoteBars = 0
     /// The colour of those bars.
     var barColor: CGColor?

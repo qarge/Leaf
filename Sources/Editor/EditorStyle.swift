@@ -85,7 +85,7 @@ public struct EditorStyle: Equatable {
         return style
     }
 
-    /// The spacing of every line but a table's rows, with the room and the indents a block asks for, in points.
+    /// The spacing of every line but a table's drawn rows (one showing its Markdown is like any other), with the room and the indents a block asks for, in points.
     func paragraphStyle(
         headIndent: CGFloat = 0, firstLineIndent: CGFloat = 0, spacingBefore: CGFloat = 0, spacingAfter: CGFloat = 0
     ) -> NSParagraphStyle {

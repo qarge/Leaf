@@ -93,7 +93,7 @@ final class FontChooserModel {
         }
     }
 
-    /// Asks for font files, keeps a copy of each and uses the first one's family.
+    /// Asks for font files, keeps a copy of each and uses the first family in them, by name.
     func addFiles() {
         let files = OpenPanel.chooseFiles(
             String(localized: "Choose font files. Leaf keeps a copy and uses it only in Leaf."), of: [.font])

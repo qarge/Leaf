@@ -364,7 +364,7 @@ extension SheetController {
         await reloadGallery()
     }
 
-    /// Puts everything in the trash back where it came from.
+    /// Puts everything in the trash back: each stack into its notebook, any other note into the notes folder.
     func restoreAll() async {
         guard let store else { return }
         do {

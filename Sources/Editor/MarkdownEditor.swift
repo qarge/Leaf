@@ -1119,8 +1119,8 @@ public final class MarkdownEditor: NSObject {
         run { EditCommands.deleteToLineStart(document: document, selection: $1) }
     }
 
-    /// Tab, or ⇧Tab with `outdents`: to the next cell in a table, a list item in or out elsewhere. Answers whether it
-    /// did anything; if not, the key is AppKit's.
+    /// Tab, or ⇧Tab with `outdents`: to the next cell in a table, a list item in or out elsewhere. Answers whether the
+    /// key was the editor's, also when nothing changed (⇧Tab on an item that is out already); if not, it is AppKit's.
     func handleTab(outdents: Bool) -> Bool {
         run { EditCommands.tableTab(text: $0, document: document, selection: $1, outdents: outdents) }
             || run { EditCommands.indent(text: $0, document: document, selection: $1, outdents: outdents) }

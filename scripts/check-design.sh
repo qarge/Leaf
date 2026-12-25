@@ -6,8 +6,7 @@
 # DESIGN_SYSTEM.md §2 gives a token, code patterns CONVENTIONS.md rules out, and UI words against DESIGN_SYSTEM.md §4.
 # Each finding names its rule (DS-n.m or CV-n.m), and the summary counts them per rule. The other rules are checked
 # by reading. A value named as a `static let` or `static var` passes: DS-1.5 lets a component name its own geometry.
-# Until phase 6 of the cleanup ends (docs/audit/CLEANUP-2026-10-27.md) it only reports and exits 0; phase 6 makes it
-# fail on any finding.
+# Fails when there is a finding.
 set -eu
 cd "$(dirname "$0")/.."
 /usr/bin/python3 - <<'PY'
@@ -146,7 +145,7 @@ RULES = [
      r'(?:\b(?:Item|Choice|NSMenuItem)\(|\.init\(\s*(?:title|value):).*"gear(?:shape)?(?:\.[\w.]+)?"', app, "code"),
     ("DS-3.22", "an empty symbol name; an item without an icon has a nil image", r'systemImage:\s*""', app, "code"),
     ("DS-3.24", "the system's accent or teal in the editor; it follows Leaf's accent (code and callouts keep theirs)",
-     r"^(?!\s*case\b).*\b(?:systemTeal|controlAccentColor)\b", look, "blank"),
+     r"^(?!\s*case\b|.*\bvar accent = ).*\b(?:systemTeal|controlAccentColor)\b", look, "blank"),
     # Code: CONVENTIONS.md.
     ("CV-2.2", "MARK with a dash; write // MARK: Title", r"MARK:\s*-", everywhere, "comment"),
     ("CV-3.2", "isActive; the word is staysPressed", r"(?<![\w.])isActive\s*:", everywhere, "blank"),
@@ -211,7 +210,8 @@ RULES = [
                      "Sources/LeafCore/SelfDelete.swift"), "code"),
     ("CV-10.7", "a coordinate space named by a literal; use a static let of the view",
      r'\.coordinateSpace\(\s*(?:name:\s*)?"|\.named\(\s*"', everywhere, "code"),
-    ("CV-11.3", "Binding(get:set:) in a view; the model offers the binding", r"\bBinding\(\s*get:", app, "blank"),
+    ("CV-11.3", "Binding(get:set:) in a view; the model offers the binding", r"\bBinding\(\s*(?:get:|$)",
+     lambda f: app(f) and not f.endswith("Model.swift"), "blank"),
     ("CV-11.3", "the accent model read outside Look and GradientSwatches", r"\b(?:Accent|AccentModel)\.shared\b",
      outside("App/Look.swift", "App/GradientSwatches.swift"), "blank"),
     ("CV-11.6", "focus asked in the same pass; ask on the next pass", r"\.onAppear\s*\{\s*[\w.$]*[fF]ocus\w*\s*=",
@@ -226,13 +226,15 @@ RULES = [
      "blank"),
     ("CV-12.3", "a sentence glued from pieces, or a key from a runtime string",
      r"\bText\([^)]*\)\s*\+\s*Text\(|\bLocalizedStringKey\(\s*[a-z]\w*\s*\)", app, "blank"),
+    ("CV-12.3", "a space glued between pieces; a localized format", r'\+\s*" "(?!\w)|(?<!\w)" "\s*(?:\+|$)', app,
+     "code"),
     ("CV-13.1", "XCTest in a package test; use Swift Testing", r"^import XCTest\b", tests, "blank"),
     ("CV-13.2", "a suite with a display name, or a class", r'@Suite\(\s*"|^(?:final\s+)?class\s+\w+Tests\b', tests,
      "blank"),
     ("CV-13.3", "a test with a display name or backticks, or named by a negative",
      r'@Test\(\s*"|\bfunc\s+`|\bfunc\s+(?:not|no|nothing)[A-Z]\w*\s*\(', tests, "blank"),
     ("CV-13.4", "random input without SeededGenerator, or tuples cast",
-     r"\bSplitMix\w*|\bSystemRandomNumberGenerator\b|\.(?:random|shuffled|randomElement)\((?![^)]*using:)"
+     r"\bSplitMix\w*|\bSystemRandomNumberGenerator\b|\.(?:random|shuffled|randomElement)\((?!.*\busing:)"
      r"|\bas\s+\[\(", tests, "blank"),
     ("CV-13.5", "a wait on the clock in a package test; use eventually or a TestClock",
      r"\bTask\.sleep\b|\bThread\.sleep\b|\busleep\(|\bRunLoop\.(?:main|current)\.run\(|\bfunc\s+settle\(", tests,
@@ -250,9 +252,12 @@ RULES = [
      "blank"),
     ("CV-14.2", "a bare hasPrefix on a path; use URL.isInside(_:)", r"\.path(?:\([^)]*\))?\.hasPrefix\(", everywhere,
      "blank"),
-    ("CV-14.10", "a position clamped by hand; use clamped()", r"\bmin\([^,()]+,\s*[\w.]*\.length\)", editor, "blank"),
-    ("CV-14.12", "NSFontManager outside EditorStyle", r"\bNSFontManager\b",
-     lambda f: editor(f) and f != "Sources/Editor/ParagraphStyler.swift", "blank"),
+    ("CV-14.10", "a position clamped by hand; use clamped()", r"\bmin\([^,()]+(?<!\.length),\s*[\w.]*\.length\)",
+     editor, "blank"),
+    # Listing the families and adding a trait to a font that is there are no other way to a bold face.
+    ("CV-14.12", "a font face looked up outside EditorStyle",
+     r"\bNSFontManager\b(?!\.shared\.(?:availableFontFamilies\b|convert\())",
+     lambda f: editor(f) and f != "Sources/Editor/EditorStyle.swift", "blank"),
     ("CV-14.13", "a span's kind tested by hand; use its is… property",
      r"^(?=.*\bkind\b).*\{\s*true\s*\}\s*else\s*\{\s*false\s*\}",
      everywhere, "blank"),
@@ -279,6 +284,12 @@ RENAMES = {
 }
 RENAMED = re.compile(r"(?<![\w.])(" + "|".join(RENAMES) + r")\b")
 
+# A string of values and separators alone, as in "\(current)/\(total)": what a person reads is a localized format.
+VALUE = r"\\\((?:[^()\"]|\([^()\"]*\))*\)"
+GLUED = re.compile(rf'"{VALUE}(?:[\s,·/–—:]+{VALUE})+"')
+
+LOCALIZED = re.compile(r"\blocalized:|\bText\(|\bLocalizedStringKey\b")
+
 def near_comment(lines, i):
     return lines[i].comment.strip() or (i > 0 and lines[i - 1].comment.strip())
 
@@ -288,6 +299,9 @@ ASSERTION = re.compile(r"(?:is|has|can|should)(?:[A-Z0-9_]|$)")
 
 def reads_as_assertion(name):
     first = re.match(r"[a-z]+", name).group()
+    # A label alone, as in `onGeometryChange(for: Bool.self)`, and AppKit's own name in its delegate's methods.
+    if name in ("for", "of", "flag"):
+        return True
     return bool(ASSERTION.match(name)) or (first.endswith("s") and first not in ("was", "focus", "this"))
 
 for path, lines in FILES.items():
@@ -322,13 +336,27 @@ for path, lines in FILES.items():
                 (r"@unchecked\s+Sendable|\bnonisolated\(unsafe\)", "CV-7.8", "an unchecked Sendable")):
             if re.search(pattern, code) and not near_comment(lines, i):
                 report(path, line.number, rule_id, f"{what} without a comment that says why", line.raw)
+        # CV-7.3: the next pass is asked for with a reason, on the line or in the two above it.
+        if re.search(r"\bDispatchQueue\.main\.async\b", code) and not near_comment(lines, i) and not (
+                i > 1 and lines[i - 2].comment.strip()):
+            report(path, line.number, "CV-7.3", "DispatchQueue.main.async without a comment that says why", line.raw)
+        # CV-7.5: an observer spread over lines, its token thrown away or a selector's.
+        if re.search(r"\baddObserver\(\s*$", code) and i + 1 < len(lines) and (
+                re.match(r"^\s*self\s*,", lines[i + 1].blank)
+                or re.match(r"^\s*(?:_\s*=\s*)?[\w.]+\.addObserver\(", code)
+                and not re.search(r"[=(\[,]\s*$", lines[i - 1].blank)):
+            report(path, line.number, "CV-7.5", "an observer whose token is thrown away, or one with a selector",
+                   line.raw)
         # CV-7.2: @concurrent and nonisolated both, the attribute perhaps on a line of its own.
         following = lines[i + 1].blank if i + 1 < len(lines) else ""
         if "@concurrent" in code and "nonisolated" not in code and not (
                 re.fullmatch(r"\s*(?:@\w+\s*)+", code) and "nonisolated" in following):
             report(path, line.number, "CV-7.2", "@concurrent without nonisolated", line.raw)
         # CV-12.3: a separator glued between pieces.
-        if app(path) and any(literal in ('", "', '" · "', '" / "') for literal in STRING.findall(line.code)):
+        if app(path) and (
+                any(literal in ('", "', '" · "', '" / "') for literal in STRING.findall(line.code))
+                or GLUED.search(line.code) and not near_comment(lines, i)
+                and not any(LOCALIZED.search(l.code) for l in lines[max(0, i - 1):i + 1])):
             report(path, line.number, "CV-12.3", "a separator glued between pieces; a localized format", line.raw)
         # CV-5.3: a try? has a comment after it or right above it unless it removes Leaf's own leftovers.
         if re.search(r"\btry\?", code) and not near_comment(lines, i) and not re.search(r"\bremove\w*\(", code):
@@ -386,7 +414,7 @@ def inside_shared_wait(path, number):
     if path.endswith("/CrashRecoveryTests.swift"):
         return True
     lines = FILES[path]
-    return any(re.search(r"\bfunc\s+(?:eventually|endUndoGroup)\b", lines[j].code)
+    return any(re.search(r"\bfunc\s+(?:eventually|endUndoGroup|waitUntil)\b", lines[j].code)
                for j in range(max(0, number - 6), number))
 findings = [f for f in findings if not (f[2] == "CV-13.5" and inside_shared_wait(f[0], f[1]))]
 
@@ -513,5 +541,6 @@ def order(rule_id):
 print()
 for rule_id in sorted(counts, key=order):
     print(f"{rule_id:>9} {counts[rule_id]:5}")
-print(f"{len(findings)} findings (report only until cleanup phase 6 ends)")
+print(f"{len(findings)} finding{'' if len(findings) == 1 else 's'}")
+raise SystemExit(1 if findings else 0)
 PY

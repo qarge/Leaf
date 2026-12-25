@@ -31,13 +31,19 @@ final class FontChooserModel {
     var message: String?
     /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
     /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
-    /// Font segment chosen meanwhile forgets it (`forgetRequest`), also when a later one goes back to the setting it
+    /// Font segment chosen meanwhile forgets it (`segmentChoice`), also when a later one goes back to the setting it
     /// replaced. Shared, so a closed chooser's download never wins over a later choice.
     private static var requested: (family: String, replacing: String?)?
 
-    /// A Font segment was chosen: a download under way no longer chooses its family when it ends.
-    static func forgetRequest() {
-        requested = nil
+    /// The `editorFont` setting as the Font segments choose it: a face chosen there wins over a family still
+    /// downloading, which no longer becomes the choice when it ends.
+    static func segmentChoice(of setting: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { setting.wrappedValue },
+            set: {
+                if $0 != setting.wrappedValue { requested = nil }  // an arrow at the end, or VoiceOver's press
+                setting.wrappedValue = $0
+            })
     }
     @ObservationIgnored private var previews: [String: Font] = [:]
 

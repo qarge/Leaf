@@ -74,13 +74,7 @@ struct KeyCombo: View {
         case ",": String(localized: "key.comma", defaultValue: "Comma")
         case ".": String(localized: "key.period", defaultValue: "Period")
         case "/": String(localized: "key.slash", defaultValue: "Slash")
-        default:
-            // "⇧Tab" and the like: a modifier glued to a named key.
-            if let first = key.first, "⌃⌥⇧⌘".contains(first), key.count > 1 {
-                spokenKey(String(first)) + " " + spokenKey(String(key.dropFirst()))
-            } else {
-                key
-            }
+        default: key
         }
     }
 

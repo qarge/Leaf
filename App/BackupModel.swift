@@ -15,6 +15,8 @@ final class BackupModel {
         let text: String
         /// Leaf could not do it, or would not.
         var isError = false
+        /// It is about the daily backup, so the next one that works takes it away.
+        var isDaily = false
     }
 
     /// A folder chosen in Settings, or empty for Leaf's own.
@@ -105,6 +107,7 @@ final class BackupModel {
                 // Another folder chosen meanwhile has its own outcome to show (`folderPath`'s didSet).
                 guard self.folder == folder else { return }
                 dailyFailure = nil
+                if message?.isDaily == true { message = nil }
                 reload()
             } catch {
                 let reason = error.localizedDescription
@@ -112,7 +115,8 @@ final class BackupModel {
                 guard self.folder == folder else { return }
                 dailyFailure = reason
                 message = Message(
-                    text: String(localized: "Leaf could not make the daily backup: \(reason)"), isError: true)
+                    text: String(localized: "Leaf could not make the daily backup: \(reason)"), isError: true,
+                    isDaily: true)
             }
         }
     }
@@ -167,11 +171,11 @@ final class BackupModel {
             defer {
                 isWorking = false
                 isRestoring = false
+                isListOpen = false  // the message is under it
             }
             do {
                 let report = try await onRestore(backup)
                 reload()
-                isListOpen = false
                 message = Message(text: Self.describe(report))
             } catch {
                 message = Message(

@@ -253,6 +253,7 @@ extension SheetController {
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         switchesAsked += 1
+        if next.id != historyTarget { switchesOutsideHistory += 1 }
         let asked = switchesAsked
         if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
         guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
@@ -319,7 +320,7 @@ extension SheetController {
 
     /// Shows `note` with `selection`, or with the caret where it was last left.
     func display(_ note: Note, selection: NSRange? = nil) {
-        if !isWalkingHistory { record(note.id) }
+        if note.id != historyTarget { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
@@ -469,26 +470,30 @@ extension SheetController {
     var canGoForward: Bool { historyIndex < history.count - 1 }
 
     /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped. Quick
-    /// presses go one after another, each from the note the one before it opened (CV-7.7).
+    /// presses go one after another, each from the note the one before it opened (CV-7.7); one whose turn comes after
+    /// another note was opened does nothing.
     func goInHistory(by step: Int) {
         let previous = historyWalk
+        let switches = switchesOutsideHistory
         historyWalk = Task { [weak self] in
             await previous?.value
-            await self?.walkHistory(by: step)
+            await self?.walkHistory(by: step, unlessSwitchedSince: switches)
         }
     }
 
-    private func walkHistory(by step: Int) async {
-        guard let store else { return }
+    private func walkHistory(by step: Int, unlessSwitchedSince switches: Int) async {
+        guard let store, switches == switchesOutsideHistory else { return }
         var index = historyIndex + step
         while history.indices.contains(index) {
             let id = history[index]
             let url = await store.url(forNoteID: id)
             // Another note opened meanwhile is where the person is now.
-            guard self.store === store, history.indices.contains(index), history[index] == id else { return }
+            guard self.store === store, switches == switchesOutsideHistory, history.indices.contains(index),
+                history[index] == id
+            else { return }
             if let url {
-                isWalkingHistory = true
-                defer { isWalkingHistory = false }
+                historyTarget = id
+                defer { historyTarget = nil }
                 await open(url)
                 if note?.id == id { historyIndex = index }
                 return

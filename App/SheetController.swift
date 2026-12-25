@@ -164,8 +164,10 @@ final class SheetController: NSObject {
     var history: [UUID] = []
     /// The place in `history` of the note in view; -1 before the first.
     var historyIndex = -1
-    /// A note is being opened by ⌘[ or ⌘], so it is not recorded as a new one.
-    var isWalkingHistory = false
+    /// The note ⌘[ or ⌘] is opening, so it is not recorded as a new one.
+    var historyTarget: UUID?
+    /// How many switches anything but ⌘[ and ⌘] asked for: one since the press is where the person is now.
+    var switchesOutsideHistory = 0
     /// The last ⌘[ or ⌘]: the next one waits for it.
     var historyWalk: Task<Void, Never>?
     /// The notes being opened, by resolved path (`holdOpening`).

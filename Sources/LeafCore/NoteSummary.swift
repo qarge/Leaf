@@ -122,23 +122,3 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         return joined.count > limit ? String(joined.prefix(limit - 1)) + "…" : joined
     }
 }
-
-public enum NoteSortOrder: String, CaseIterable, Sendable {
-    case modified
-    case created
-    case title
-
-    /// Pinned notes first, then newest first for dates or A–Z (numbers in natural order) for titles.
-    public func sorted(_ notes: [NoteSummary]) -> [NoteSummary] {
-        notes.sorted { a, b in
-            if a.isPinned != b.isPinned { return a.isPinned }
-            switch self {
-            case .modified where a.modified != b.modified: return a.modified > b.modified
-            case .created where a.created != b.created: return a.created > b.created
-            default:
-                let order = a.title.localizedStandardCompare(b.title)
-                return order == .orderedSame ? a.url.path < b.url.path : order == .orderedAscending
-            }
-        }
-    }
-}

@@ -5,165 +5,12 @@ import CryptoKit
 import Foundation
 import os
 
-/// A note loaded into memory.
-public struct Note: Sendable, Equatable, Identifiable {
-    public let id: UUID
-    public internal(set) var url: URL
-    public internal(set) var text: NoteText
-    /// The key of an encrypted note while it is unlocked: `text` holds the whole plain note then, the person's own
-    /// frontmatter lines included, and every save seals it.
-    public internal(set) var lock: NoteLock? = nil
-
-    /// Encrypted and not unlocked: `body` is the sealed block, which `NoteStore.unlock` opens.
-    public var isLocked: Bool { lock == nil && NoteCipher.isSealed(text.body) }
-    public var isEncrypted: Bool { lock != nil || isLocked }
-
-    public var body: String {
-        get { text.body }
-        set { text.body = newValue }
-    }
-
-    public var created: Date? {
-        text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:))
-    }
-
-    /// The note locked again: sealed with its key as a save seals it (`NoteStore.sealing`), and the key gone. Neither
-    /// the file nor the store changes; `NoteStore.forgetUnlock` then takes the plain text out of the store.
-    public func locked(notesFolder: URL) throws -> Note {
-        guard let lock else { return self }
-        var locked = self
-        locked.text = try NoteStore.sealing(text, with: lock, notesFolder: notesFolder).sealed
-        locked.lock = nil
-        return locked
-    }
-
-    /// Whether the note's stored `plain-links` is what its next version 3 write gives it. Not so for a note an older
-    /// build wrote (no key, or `true`), which the sweep does not trust: `finishSealing` writes it again at unlock (final
-    /// review, item 1).
-    public func plainLinksAreCurrent(notesFolder: URL) -> Bool {
-        text[PictureSealing.plainLinksKey] == NoteStore.plainLinks(of: text, notesFolder: notesFolder)
-    }
-}
-
-public enum NoteStoreError: Error, Equatable, Sendable {
-    /// The file is not valid UTF-8; Leaf does not edit it, so no bytes can be lost in decoding.
-    case notUTF8(URL)
-    /// Only notes already in the trash can be deleted for good.
-    case notInTrash(URL)
-    /// Notes move only into the notes folder or one of its notebooks, never the archive, the trash or pictures.
-    case notANotebook(URL)
-    /// The note is sealed on disk and this would write it in plain text: only `removeEncryption` does that.
-    case locked(URL)
-    /// A file in the recovery journal cannot be read. It may hold a note's unsaved text, so no note moves until it can
-    /// be read, or until someone moves the file out of the journal's folder.
-    case unreadableJournalEntry(URL)
-    /// The held-back list cannot be read or written now, so a save that would unlink plain originals writes nothing:
-    /// an original is never unlinked without a record of it (final review, residual 1).
-    case heldBackListUnavailable
-    /// The file is in neither this store's notes folder nor its archive, so the store never moves it: a note of
-    /// another folder would leave that folder for this one's trash, archive or notebooks.
-    case notInStore(URL)
-}
-
-extension NoteStoreError: LocalizedError {
-    /// The words for a case the person has to act on; the app says the others in its own words. They live in the
-    /// app's catalog: `String(localized:)` reads the main bundle.
-    public var errorDescription: String? {
-        switch self {
-        case .unreadableJournalEntry(let file):
-            String(
-                localized:
-                    "A file in Leaf’s recovery journal cannot be read: “\(file.path)”. It may hold a note’s unsaved text, so no note moves until Leaf can read it. Move the file out of that folder, to the Desktop for example, and notes move again.",
-                comment: "A move failed; the argument is the full path of the journal file to move away by hand")
-        case .notUTF8:
-            String(localized: "This file is not UTF-8 text, so Leaf leaves it untouched.")
-        case .notInTrash, .notANotebook, .locked, .notInStore, .heldBackListUnavailable:
-            nil
-        }
-    }
-}
-
-/// A notebook's notes in the trash: a folder of the notebook's name inside it (ADR-0014).
-public struct TrashStack: Sendable, Equatable {
-    public let url: URL
-    /// When the newest of its notes went into the trash.
-    public let trashed: Date
-    /// The notebook its notes came from, and go back to.
-    public var name: String { url.lastPathComponent }
-}
-
-/// What became of the plain originals of sealed pictures (whole-note encryption design, 2026-12-06).
-public struct PictureRemoval: Sendable, Equatable {
-    /// Deleted for good.
-    public var removed: [URL] = []
-    /// Another note or file names them: they stay.
-    public var namedElsewhere: [URL] = []
-    /// Could not be checked, or could not be deleted: they stay, remembered when asked, and are removed later.
-    public var heldBack: [URL] = []
-    /// The version 1 and 2 notes that keep them back: their links cannot be read.
-    public var olderNotes: [URL] = []
-    /// The held-back list could not take them: they stay, and nothing tries them again (final review, residual 1).
-    public var unrecorded: [URL] = []
-}
-
-/// An original on the held-back list, which every notes folder served by one recovery folder shares: where it is, and
-/// which file it is, so a file that later takes its name is never taken for it (whole-note encryption design,
-/// 2026-12-06).
-struct HeldBackEntry: Codable, Hashable {
-    /// Absolute and standardized.
-    var path: String
-    var inode: UInt64
-    /// The file's creation date, in seconds since 1970.
-    var created: Double
-
-    /// The file at `path` as it is now, a link itself and never its target; nil when nothing is there.
-    static func current(at path: String) throws -> HeldBackEntry? {
-        var status = stat()
-        guard lstat(path, &status) == 0 else {
-            if errno == ENOENT { return nil }
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-        let born = status.st_birthtimespec
-        return HeldBackEntry(
-            path: path, inode: status.st_ino, created: Double(born.tv_sec) + Double(born.tv_nsec) / 1_000_000_000)
-    }
-
-    /// Whether the file at `path` is still this one: false when it is gone, another, or cannot be looked at.
-    func isFile(at path: String) -> Bool {
-        guard let now = try? Self.current(at: path) else { return false }
-        return now.inode == inode && now.created == created
-    }
-}
-
-/// What happened to a save that was still in the recovery journal at launch.
-public enum RecoveryOutcome: Sendable, Equatable {
-    /// The save had completed; only the journal entry was left behind.
-    case alreadySaved(URL)
-    /// The journaled text was written to the note file.
-    case restored(URL)
-    /// The note file changed elsewhere, so the journaled text was saved as a separate copy.
-    case savedAsConflictCopy(URL)
-    /// The text could not be written back this time (the folder is not reachable, the file cannot be read). The
-    /// entry is kept, under a name later saves never write to, and tried again at the next launch. The URL is the
-    /// note's, or the entry's own when the entry itself could not be read.
-    case notRecovered(URL)
-}
-
 /// Reads and writes notes as Markdown files without ever losing text. See docs/adr/0005-storage.md.
 ///
 /// Every save: (1) recovery journal entry → (2) coordinated safe write that first copies away a version
 /// changed by someone else → (3) journal entry deleted.
 public actor NoteStore {
-    public nonisolated let folder: URL
-    public nonisolated let recoveryFolder: URL
-
-    /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
-    private var bases: [UUID: SHA256.Digest?] = [:]
-    /// The text of that same version, the common ancestor for a three-way merge.
-    private var baseTexts: [UUID: String] = [:]
-    /// The version `reloadIfChanged` read last of each note, which becomes the base once the editor shows it
-    /// (`acceptDiskVersion`).
-    private var pendingDisk: [UUID: DiskVersion] = [:]
+    /// One version of a note's file, as `reloadIfChanged` read it.
     private struct DiskVersion {
         let digest: SHA256.Digest
         /// Its text, opened when the note is unlocked.
@@ -175,6 +22,17 @@ public actor NoteStore {
         /// The file's text when `text` is that version opened.
         let file: String?
     }
+
+    public nonisolated let folder: URL
+    public nonisolated let recoveryFolder: URL
+
+    /// The last content hash we read or wrote for each note; `nil` for a note that is not on disk yet.
+    private var bases: [UUID: SHA256.Digest?] = [:]
+    /// The text of that same version, the common ancestor for a three-way merge.
+    private var baseTexts: [UUID: String] = [:]
+    /// The version `reloadIfChanged` read last of each note, which becomes the base once the editor shows it
+    /// (`acceptDiskVersion`).
+    private var pendingDisk: [UUID: DiskVersion] = [:]
     /// The file's text, as last read or written, while `baseTexts` holds it opened (an unlocked note): `forgetUnlock`
     /// and `lock` make it the base again, so no line the person wrote stays in the store (whole-note encryption design,
     /// 2026-12-06).

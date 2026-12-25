@@ -187,7 +187,7 @@ public actor NoteStore {
     private var unparked: Set<UUID> = []
     /// The launch's recovery could not look at every entry, so any of them may still hold text: until the store
     /// writes a note's entry itself, it moves one found under the note's name aside first.
-    private var recoveryIncomplete = false
+    private var isRecoveryIncomplete = false
     /// The notes whose journal entry this store has written: theirs is never an entry a failed recovery left.
     private var journaledHere: Set<UUID> = []
     /// Journal entries written, moved aside or removed after a save, by recovery folder, counted by every store of this
@@ -468,9 +468,9 @@ public actor NoteStore {
         guard let ancestor, let raw = String(validating: disk, as: UTF8.self) else { return nil }
         var theirs = NoteText(parsing: raw)
         if let key, let opened = try? theirs.opened(with: key) { theirs = opened }
-        let sealed = NoteCipher.isSealed(ours.body)
-        guard sealed == NoteCipher.isSealed(theirs.body),
-            !sealed || NoteText(parsing: ancestor).body == ours.body
+        let isSealed = NoteCipher.isSealed(ours.body)
+        guard isSealed == NoteCipher.isSealed(theirs.body),
+            !isSealed || NoteText(parsing: ancestor).body == ours.body
         else { return nil }
         // The `plain-links` list is made again from the merged text (`sealing`): left in, two sides that link other
         // files would both change its one line and never merge (review of Task 8).
@@ -597,12 +597,12 @@ public actor NoteStore {
     /// the notes folder. A stack left empty is removed.
     public func restoreFromTrash(_ url: URL, returnsToNotebook: Bool = true, untitledPrefix: String) throws -> URL {
         let stack = url.deletingLastPathComponent()
-        let stacked = isStack(stack)
+        let isStacked = isStack(stack)
         let place =
-            stacked && returnsToNotebook
+            isStacked && returnsToNotebook
             ? try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix) : folder
         let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
-        if stacked { _ = try? removeIfEmpty(stack) }
+        if isStacked { _ = try? removeIfEmpty(stack) }
         return back
     }
 
@@ -705,10 +705,10 @@ public actor NoteStore {
         // only those still held back (review of Task 8). One that cannot be looked at now only stays in place, and so
         // does every one when the list cannot take them: none is removed with no record (final review, item 3).
         let entries = entries(of: originals)
-        let listed = remembers && (try? list(entries)) != nil
+        let areListed = remembers && (try? list(entries)) != nil
         var removal = await sweep(
-            originals, keepingThoseNamedIn: openTexts, heldAs: remembers && !listed ? [] : entries)
-        if listed {
+            originals, keepingThoseNamedIn: openTexts, heldAs: remembers && !areListed ? [] : entries)
+        if areListed {
             let stillHeld = Set(removal.heldBack.map(\.standardizedFileURL.path))
             settle(Set(entries.filter { !stillHeld.contains($0.path) }))
         } else if remembers {
@@ -915,7 +915,7 @@ public actor NoteStore {
         guard
             let named = Attachments.stillNamed(
                 pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
-                trustingVersion3: true, walking: lookingForLinks)
+                trustsVersion3: true, walking: lookingForLinks)
         else { return (nil, olderEncryptedNotes()) }
         return (named, [])
     }
@@ -1090,9 +1090,9 @@ public actor NoteStore {
         guard bases[note.id].flatMap({ $0 }) != digest else { return nil }
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(note.url) }
         var disk = NoteText(parsing: string)
-        let sealed = NoteCipher.isSealed(disk.body)
+        let isSealed = NoteCipher.isSealed(disk.body)
         var lock: NoteLock?
-        if sealed, let key = note.lock {
+        if isSealed, let key = note.lock {
             disk = try disk.opened(with: key)
             lock = key
         }
@@ -1100,7 +1100,7 @@ public actor NoteStore {
         text[Self.idKey] = note.id.uuidString
         if text[Self.createdKey] == nil { text[Self.createdKey] = note.text[Self.createdKey] }
         pendingDisk[note.id] = DiskVersion(
-            digest: digest, text: disk.text, isSealed: sealed, shown: text, file: lock == nil ? nil : string)
+            digest: digest, text: disk.text, isSealed: isSealed, shown: text, file: lock == nil ? nil : string)
         return Note(id: note.id, url: note.url, text: text, lock: lock)
     }
 
@@ -1350,8 +1350,8 @@ public actor NoteStore {
 
     /// Pins or unpins a note (the `pinned` frontmatter key) and saves it. The file keeps its modification date:
     /// pinning is not an edit, so "Date Modified" order does not change. (Sync and conflict checks compare content.)
-    public func setPinned(_ pinned: Bool, for note: Note) throws -> Note {
-        try setOwnKey(Self.pinnedKey, to: pinned ? "true" : nil, for: note)
+    public func setPinned(_ isPinned: Bool, for note: Note) throws -> Note {
+        try setOwnKey(Self.pinnedKey, to: isPinned ? "true" : nil, for: note)
     }
 
     /// Gives a note a colour label (the `color` frontmatter key), or takes it away. Like pinning, not an edit: the
@@ -1434,16 +1434,16 @@ public actor NoteStore {
             }
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
-        var deleted = false
+        var isDeleted = false
         try Self.coordinated(writing: url, options: .forDeleting) { url in
             guard let data = try? Data(contentsOf: url),  // one that cannot be read may hold text: it stays
                 let string = String(validating: data, as: UTF8.self),
                 NoteText(parsing: string).isBlank(allowingKeys: Self.ownKeys)
             else { return }
             try FileManager.default.removeItem(at: url)
-            deleted = true
+            isDeleted = true
         }
-        return deleted
+        return isDeleted
     }
 
     /// Makes `note`'s text the base again, so the file on disk counts as changed outside Leaf at the next save.
@@ -1489,7 +1489,7 @@ public actor NoteStore {
         do {
             entries = try recoveryFolder.items(options: [])
         } catch {
-            recoveryIncomplete = true
+            isRecoveryIncomplete = true
             throw error
         }
         var outcomes: [RecoveryOutcome] = []
@@ -1503,7 +1503,7 @@ public actor NoteStore {
         do {
             for file in entries where parked(file) { written[file] = try entryDate(file) }
         } catch {
-            recoveryIncomplete = true
+            isRecoveryIncomplete = true
             throw error
         }
         let ordered = entries.sorted { a, b in
@@ -1593,7 +1593,7 @@ public actor NoteStore {
         defer { countJournalChange() }  // once the entry is there: a sweep that reads the count after it finds it
         try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
         // A failed recovery's text: moved aside, or this save fails instead.
-        if unparked.contains(entry.id) || (recoveryIncomplete && !journaledHere.contains(entry.id)) {
+        if unparked.contains(entry.id) || (isRecoveryIncomplete && !journaledHere.contains(entry.id)) {
             if FileManager.default.fileExists(atPath: journalURL(for: entry.id).path) { try park(entry.id) }
             unparked.remove(entry.id)
         }
@@ -1682,8 +1682,8 @@ public actor NoteStore {
         return try result.get()
     }
 
-    /// Only a file this store holds moves or is deleted for good: one of another notes folder, shown by a gallery that still holds the folder
-    /// left in Settings, would leave that folder for this one's trash, archive or notebooks.
+    /// Only a file this store holds moves or is deleted for good: one of another notes folder, shown by a gallery that
+    /// still holds the folder left in Settings, would leave that folder for this one's trash, archive or notebooks.
     private func requireHeld(_ url: URL) throws {
         guard url.isInside(folder) || url.isInside(archiveFolder) else {
             throw NoteStoreError.notInStore(url)

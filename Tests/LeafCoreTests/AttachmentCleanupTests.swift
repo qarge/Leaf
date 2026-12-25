@@ -271,7 +271,7 @@ import Testing
         let a = try picture("a")
         try sealedNote(version: 3, at: "Secret.md")
         let named = Attachments.stillNamed(
-            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustsVersion3: true)
         #expect(named == [])
     }
 
@@ -289,7 +289,7 @@ import Testing
         #expect(
             Attachments.stillNamed(
                 [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
-                trustingVersion3: true) == nil)
+                trustsVersion3: true) == nil)
     }
 
     @Test func aSealedPictureIsKeptWhileAnyEncryptedNoteMayNameIt() throws {
@@ -298,7 +298,7 @@ import Testing
         #expect(
             Attachments.stillNamed(
                 [x], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
-                trustingVersion3: true) == nil)
+                trustsVersion3: true) == nil)
     }
 
     @Test func aPlainNoteLinkingASealedPictureKeepsIt() throws {
@@ -307,7 +307,7 @@ import Testing
         _ = try write("![](\(link))", to: "Plain.md")
         let named = Attachments.stillNamed(
             [x.url], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
-            trustingVersion3: true)
+            trustsVersion3: true)
         #expect(named == [x.url])
     }
 
@@ -321,7 +321,7 @@ import Testing
         _ = try write("---\nplain-links: Shot%20%281%29%202.png a.png\n---\n" + body, to: "Secret.md")
         let named = Attachments.stillNamed(
             [a, b, shot], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes),
-            trustingVersion3: true)
+            trustsVersion3: true)
         #expect(named == [a, shot])
     }
 
@@ -331,7 +331,7 @@ import Testing
         let body = try NoteCipher.seal("secret", with: lock)
         _ = try write("---\npassword-hint: see attachments/a.png\nplain-links:\n---\n" + body, to: "Secret.md")
         let named = Attachments.stillNamed(
-            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustsVersion3: true)
         #expect(named == [a])
     }
 
@@ -340,7 +340,7 @@ import Testing
         try sealedNote(version: 3, at: "Secret.md")
         _ = try write("![](attachments/a.png)", to: "Plain.md")
         let named = Attachments.stillNamed(
-            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustingVersion3: true)
+            [a], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes), trustsVersion3: true)
         #expect(named == [a])
     }
 }

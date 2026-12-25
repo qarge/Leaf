@@ -361,15 +361,15 @@ struct GalleryView: View {
         if let deletes = goes(note) {
             put(Text("Goes to the trash on \(deletes, format: .dateTime.day().month(.wide))"))
         }
-        if note.encrypted { put(Text("Encrypted")) }
+        if note.isEncrypted { put(Text("Encrypted")) }
         if let color = note.color { put(Text(color.label)) }
-        if note.pinned { put(Text("Pinned")) }
+        if note.isPinned { put(Text("Pinned")) }
         return value
     }
 
     /// The day a self-deleting note goes, where it can: never when pinned, nor from the archive or the trash.
     private func goes(_ note: NoteSummary) -> Date? {
-        note.pinned || model.source == .archive || model.source == .trash ? nil : note.deletes
+        note.isPinned || model.source == .archive || model.source == .trash ? nil : note.deletes
     }
 
     /// A stack's tile or row as a gallery item.
@@ -678,10 +678,10 @@ struct GalleryView: View {
                 ? [.init(title: "note-menu.archive", systemImage: "archivebox") { model.onArchive(note) }] : []
             // An encrypted note never goes to its own window: only the sheet, which locks it as it hides.
             let sticky: [ActionMenu.Item] =
-                note.encrypted
+                note.isEncrypted
                 ? [] : [.init(title: "Sticky Note", systemImage: "note.text") { model.onOpenInWindow(note) }]
             return [open] + sticky + [
-                note.pinned
+                note.isPinned
                     ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
                 .init(title: "Move to…", systemImage: "arrow.forward.folder") {
@@ -890,9 +890,9 @@ private struct NoteTile: View {
             // The label and the pin together in the top left corner, on the title's first line.
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.s) {
                 LabelDot(color: note.color)
-                if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                if note.isPinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
                 if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
-                if note.encrypted { TileMark(systemImage: "lock.fill") }
+                if note.isEncrypted { TileMark(systemImage: "lock.fill") }
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
             }
             if let preview = note.preview(matching: query) {
@@ -923,12 +923,12 @@ private struct NoteRow: View {
     var body: some View {
         HStack(spacing: Look.Space.m) {
             // The label and the pin together at the left, centred on the row's height; no gap when neither shows.
-            if note.color != nil || note.pinned || deletes != nil || note.encrypted {
+            if note.color != nil || note.isPinned || deletes != nil || note.isEncrypted {
                 HStack(spacing: Look.Space.s) {
                     LabelDot(color: note.color)
-                    if note.pinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                    if note.isPinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
                     if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
-                    if note.encrypted { TileMark(systemImage: "lock.fill") }
+                    if note.isEncrypted { TileMark(systemImage: "lock.fill") }
                 }
             }
             VStack(alignment: .leading, spacing: Look.Space.xxs) {

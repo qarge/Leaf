@@ -21,8 +21,8 @@ public struct NoteText: Sendable, Equatable {
     public init(parsing text: String) {
         let scalars = text.unicodeScalars
         let lines = scalars.split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.count > 1, Self.isFence(lines[0], allowBOM: true),
-            let closingIndex = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0], allowBOM: false) }),
+        guard lines.count > 1, Self.isFence(lines[0], allowsBOM: true),
+            let closingIndex = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0], allowsBOM: false) }),
             Self.holdsKeyValuePairs(lines[1..<closingIndex])
         else {
             frontmatter = ""
@@ -103,14 +103,14 @@ public struct NoteText: Sendable, Equatable {
     /// the end of the line), with indented or `- ` lines under a key, `#` comments and blank lines. Anything else —
     /// a sentence, a link — means the fences were Markdown rules around text (audit DS-9).
     private static func holdsKeyValuePairs(_ lines: ArraySlice<Substring.UnicodeScalarView>) -> Bool {
-        var underKey = false
+        var isUnderKey = false
         for scalars in lines {
             var line = String(scalars)
             if line.hasSuffix("\r") { line.removeLast() }
             if isSkippable(line) { continue }
             if keyName(of: line) != nil {
-                underKey = true
-            } else if !(underKey && isContinuation(line)) {
+                isUnderKey = true
+            } else if !(isUnderKey && isContinuation(line)) {
                 return false
             }
         }
@@ -158,9 +158,9 @@ public struct NoteText: Sendable, Equatable {
         return (String(lines[0]) + "\n", String(lines[closing]) + (closing < lines.count - 1 ? "\n" : ""))
     }
 
-    private static func isFence(_ line: Substring.UnicodeScalarView, allowBOM: Bool = false) -> Bool {
+    private static func isFence(_ line: Substring.UnicodeScalarView, allowsBOM: Bool = false) -> Bool {
         var line = line
-        if allowBOM, line.first == "\u{FEFF}" { line.removeFirst() }
+        if allowsBOM, line.first == "\u{FEFF}" { line.removeFirst() }
         if line.last == "\r" { line.removeLast() }
         return String(line) == "---"
     }

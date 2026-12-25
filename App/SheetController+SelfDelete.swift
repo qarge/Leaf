@@ -21,7 +21,7 @@ extension SheetController {
         let today = Date()
         var hasMoved = false
         for summary in await store.allSummaries()
-        where !summary.pinned && (summary.deletes.map { $0 <= today } ?? false) {
+        where !summary.isPinned && (summary.deletes.map { $0 <= today } ?? false) {
             guard self.store === store, sticky(showing: summary.url) == nil, !isOpening(summary.url),
                 !summary.url.isSameFile(as: note?.url)
             else { continue }

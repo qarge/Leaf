@@ -9,16 +9,16 @@ import Testing
 @Suite struct NoteSummaryTests {
     @Test func previewSkipsTheTitleAndMarkdown() {
         let body = "# Groceries\n\n- [ ] **milk**\n- bread `x`\n> quote\n```\ncode\n```\n---\nend"
-        #expect(NoteSummary.preview(of: body, skippingTitle: true) == "milk bread x quote code end")
-        #expect(NoteSummary.preview(of: "only a title", skippingTitle: true) == "")
-        #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skippingTitle: false).count == 200)
+        #expect(NoteSummary.preview(of: body, skipsTitle: true) == "milk bread x quote code end")
+        #expect(NoteSummary.preview(of: "only a title", skipsTitle: true) == "")
+        #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skipsTitle: false).count == 200)
     }
 
     @Test func aSearchHitIsShownAroundTheMatch() {
         let body = String(repeating: "filler words here. ", count: 30) + "the ferry leaves at six"
         let summary = NoteSummary(
             url: URL(filePath: "/tmp/Trip.md"), noteID: nil, title: "Trip", preview: String(body.prefix(200)),
-            created: Date(), modified: Date(), pinned: false, body: body)
+            created: Date(), modified: Date(), isPinned: false, body: body)
         let shown = try! #require(summary.preview(matching: "ferry"))
         let match = try! #require(shown.range(of: "ferry"))
         #expect(shown.hasPrefix("…"), "the line is cut before the match, not after it")
@@ -70,7 +70,7 @@ import Testing
         let plans = try #require(summaries.first { $0.title == "Plans 🍃" })
         #expect(plans.noteID == note.id)
         #expect(plans.preview == "Trip to the sea")
-        #expect(plans.pinned)
+        #expect(plans.isPinned)
         #expect(plans.created == Date(timeIntervalSince1970: 1_000))
         #expect(summaries.contains { $0.title == "Empty file" }, "a note without text is titled by its file name")
         #expect(summaries.first { $0.title == "no frontmatter here" }?.noteID == nil)
@@ -133,20 +133,20 @@ import Testing
         note = try await store.setPinned(true, for: note)
         let modified = try FileManager.default.attributesOfItem(atPath: note.url.path)[.modificationDate] as? Date
         #expect(modified == past)
-        #expect(await store.summaries().first?.pinned == true)
+        #expect(await store.summaries().first?.isPinned == true)
         #expect(await store.summaries().first?.modified == past)
     }
 
     @Test func sortingPutsPinnedFirst() {
-        func summary(_ title: String, created: Double, modified: Double, pinned: Bool = false) -> NoteSummary {
+        func summary(_ title: String, created: Double, modified: Double, isPinned: Bool = false) -> NoteSummary {
             NoteSummary(
                 url: URL(filePath: "/n/\(title).md"), noteID: nil, title: title, preview: "",
                 created: Date(timeIntervalSince1970: created), modified: Date(timeIntervalSince1970: modified),
-                pinned: pinned)
+                isPinned: isPinned)
         }
         let notes = [
             summary("b note 10", created: 1, modified: 5), summary("A note 2", created: 3, modified: 1),
-            summary("pinned", created: 0, modified: 0, pinned: true), summary("c", created: 2, modified: 9),
+            summary("pinned", created: 0, modified: 0, isPinned: true), summary("c", created: 2, modified: 9),
         ]
         #expect(NoteSortOrder.modified.sorted(notes).map(\.title) == ["pinned", "c", "b note 10", "A note 2"])
         #expect(NoteSortOrder.created.sorted(notes).map(\.title) == ["pinned", "A note 2", "c", "b note 10"])
@@ -156,7 +156,7 @@ import Testing
     @Test func galleryMatchesEveryWordInTitleOrBody() {
         let note = NoteSummary(
             url: URL(filePath: "/tmp/a.md"), noteID: nil, title: "Café plans", preview: "", created: .now,
-            modified: .now, pinned: false, body: "Café plans\nBook the train to Ёлкино")
+            modified: .now, isPinned: false, body: "Café plans\nBook the train to Ёлкино")
         #expect(note.matches("cafe"))
         #expect(note.matches("TRAIN plans"))
         #expect(note.matches("ёлкино"))

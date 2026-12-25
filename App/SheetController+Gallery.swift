@@ -15,7 +15,7 @@ extension SheetController {
     /// Pins a note, or takes its pin away.
     func togglePin(_ summary: NoteSummary) async {
         await change(summary.url, failure: String(localized: "Leaf could not pin the note")) {
-            try await $0.setPinned(!summary.pinned, for: $1)
+            try await $0.setPinned(!summary.isPinned, for: $1)
         }
     }
 

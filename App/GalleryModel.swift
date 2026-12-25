@@ -272,7 +272,7 @@ final class GalleryModel {
         if isSearching, !query.isEmpty, !note.matches(query) { return false }
         return switch filter {
         case .all: true
-        case .pinned: note.pinned
+        case .pinned: note.isPinned
         case .color(let color): note.color == color
         }
     }

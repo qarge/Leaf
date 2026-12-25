@@ -13,7 +13,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public let preview: String
     public let created: Date
     public let modified: Date
-    public let pinned: Bool
+    public let isPinned: Bool
     /// The colour label, if the note has one Leaf knows.
     public let color: NoteColor?
     /// Delete When Unused: the days without an edit after which it goes, if it deletes itself.
@@ -23,12 +23,12 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     /// The whole body, for searching the gallery.
     public let body: String
     /// Sealed (ADR-0018): its title is the file's name, and nothing of its body shows or is searched.
-    public let encrypted: Bool
+    public let isEncrypted: Bool
 
     public init(
-        url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, pinned: Bool,
+        url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, isPinned: Bool,
         color: NoteColor? = nil, deleteAfter: Int? = nil, deletes: Date? = nil, body: String = "",
-        encrypted: Bool = false
+        isEncrypted: Bool = false
     ) {
         self.color = color
         self.deleteAfter = deleteAfter
@@ -39,9 +39,9 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.preview = preview
         self.created = created
         self.modified = modified
-        self.pinned = pinned
+        self.isPinned = isPinned
         self.body = body
-        self.encrypted = encrypted
+        self.isEncrypted = isEncrypted
     }
 
     /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
@@ -89,26 +89,26 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
     init(url: URL, text: NoteText, fileCreated: Date, fileModified: Date) {
         var text = text
-        let encrypted = NoteCipher.isSealed(text.body)
-        if encrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
+        let isEncrypted = NoteCipher.isSealed(text.body)
+        if isEncrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
         let title = NoteNaming.title(of: text.body)
         self.init(
             url: url,
             noteID: text[NoteStore.idKey].flatMap(UUID.init(uuidString:)),
             title: title ?? url.deletingPathExtension().lastPathComponent,
-            preview: Self.preview(of: text.body, skippingTitle: title != nil),
+            preview: Self.preview(of: text.body, skipsTitle: title != nil),
             created: text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
             modified: fileModified,
-            pinned: text[NoteStore.pinnedKey] == "true",
+            isPinned: text[NoteStore.pinnedKey] == "true",
             color: text[NoteStore.colorKey].flatMap(NoteColor.init(rawValue:)),
             deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
-            body: text.body, encrypted: encrypted)
+            body: text.body, isEncrypted: isEncrypted)
     }
 
     /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.
-    static func preview(of body: String, skippingTitle: Bool, limit: Int = 200) -> String {
+    static func preview(of body: String, skipsTitle: Bool, limit: Int = 200) -> String {
         var lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        if skippingTitle, let first = lines.firstIndex(where: { !$0.isEmpty }) { lines.removeSubrange(...first) }
+        if skipsTitle, let first = lines.firstIndex(where: { !$0.isEmpty }) { lines.removeSubrange(...first) }
         var words: [String] = []
         var length = 0
         for line in lines where !line.isEmpty && !line.hasPrefix("```") && !line.hasPrefix("---") {
@@ -131,7 +131,7 @@ public enum NoteSortOrder: String, CaseIterable, Sendable {
     /// Pinned notes first, then newest first for dates or A–Z (numbers in natural order) for titles.
     public func sorted(_ notes: [NoteSummary]) -> [NoteSummary] {
         notes.sorted { a, b in
-            if a.pinned != b.pinned { return a.pinned }
+            if a.isPinned != b.isPinned { return a.isPinned }
             switch self {
             case .modified where a.modified != b.modified: return a.modified > b.modified
             case .created where a.created != b.created: return a.created > b.created

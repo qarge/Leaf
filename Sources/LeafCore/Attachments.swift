@@ -163,7 +163,7 @@ extension Attachments {
     /// (open item of 2026-12-08). `walking` runs as the walk starts; tests replace it.
     static func stillNamed(
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
-        trustingVersion3: Bool = false, walking: () -> Void = {}
+        trustsVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
         // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
         // folder, and every picture would stay for good (review of the past-archives fix, round 2). One pointed
@@ -203,7 +203,7 @@ extension Attachments {
                 }
                 guard let data = try? Data(contentsOf: file) else { return nil }
                 let text = String(decoding: data, as: UTF8.self)
-                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
             if isUnreadable { return nil }
@@ -211,7 +211,7 @@ extension Attachments {
         if let journal {
             guard let texts = entryTexts(in: journal) else { return nil }
             for text in texts {
-                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }
@@ -299,10 +299,10 @@ extension Attachments {
     /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (whole-note
     /// encryption design, 2026-12-06), and only with the list as this build writes it. Its plain frontmatter is still
     /// read for names: the sealed block is base64 and names nothing.
-    static func canRead(_ text: String, asking pictures: [URL], trustingVersion3: Bool) -> Bool {
+    static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
         let note = NoteText(parsing: text)
         guard NoteCipher.isSealed(note.body) else { return true }
-        return trustingVersion3 && listsItsPlainLinks(note)
+        return trustsVersion3 && listsItsPlainLinks(note)
             && !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
     }
 

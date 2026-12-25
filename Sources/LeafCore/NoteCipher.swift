@@ -175,16 +175,16 @@ public enum NoteCipher {
     /// the password opens the note key but the body does not open.
     public static func lock(opening body: String, password: String) throws -> NoteLock {
         let block = try parsedBlock(of: body)
-        var keyOpened = false
+        var hasOpenedKey = false
         for case .password(let rounds, let salt, let sealedKey) in block.openings {
             let derived = derive(password, salt: salt, rounds: rounds)
             // Version 1 has no note key: the derived key seals the body itself, so a wrong one cannot be told apart.
             guard let key = block.version == 1 ? derived : try? openKey(sealedKey, with: derived, kind: .password)
             else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
-            keyOpened = block.version != 1
+            hasOpenedKey = block.version != 1
         }
-        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
+        throw hasOpenedKey ? NoteCipherError.damaged : NoteCipherError.cannotOpen
     }
 
     /// The lock that opens `body` through its Touch ID opening for `thisMac` (any, when nil): `agreeing` gives the
@@ -195,14 +195,14 @@ public enum NoteCipher {
         opening body: String, on thisMac: Data?, agreeing: (EnclaveOpening) throws -> SharedSecret
     ) throws -> NoteLock {
         let block = try parsedBlock(of: body)
-        var keyOpened = false
+        var hasOpenedKey = false
         for case .enclave(let opening) in block.openings where isFor(thisMac, opening) {
             let secret = try agreeing(opening)  // outside `try?`: a cancel is thrown, not taken for a failing key
             guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave) else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
-            keyOpened = true
+            hasOpenedKey = true
         }
-        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
+        throw hasOpenedKey ? NoteCipherError.damaged : NoteCipherError.cannotOpen
     }
 
     /// The lock for a new password: a new note key, so the old password opens only blocks sealed before. Every Touch

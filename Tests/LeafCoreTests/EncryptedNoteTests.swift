@@ -336,7 +336,7 @@ import Testing
     @Test func aSummaryShowsOnlyTheTitleOfTheFile() async throws {
         _ = try await encryptedNote("# Diary\nsecret #tag (@2026-10-20 09:00)")
         let summary = try #require(await store.summaries().first)
-        #expect(summary.encrypted)
+        #expect(summary.isEncrypted)
         #expect(summary.title == "Diary")
         #expect(summary.preview.isEmpty && summary.body.isEmpty)
         #expect(!summary.matches("secret"))
@@ -631,7 +631,7 @@ import Testing
         var opened = try await store.open(url)
         #expect(opened.isLocked)
         let summary = try #require(await store.summaries().first)
-        #expect(summary.encrypted && summary.preview.isEmpty)
+        #expect(summary.isEncrypted && summary.preview.isEmpty)
         #expect(try await store.renameToMatchTitle(opened, untitledPrefix: "Untitled").url == url)
         opened.body = "# Typed over it"
         await #expect(throws: NoteStoreError.locked(url)) { try await store.save(opened) }

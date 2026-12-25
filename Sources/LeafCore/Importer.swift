@@ -55,6 +55,7 @@ public enum Importer {
             at: source, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
         return (files?.allObjects as? [URL] ?? [])
             .filter { textExtensions.contains($0.pathExtension.lowercased()) }
+            // One that cannot be looked at is not offered.
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
             .sorted { $0.path < $1.path }
     }
@@ -127,9 +128,10 @@ public enum Importer {
             notebook: try newNotebook(named: notebookName, untitledPrefix: untitledPrefix, in: notesFolder))
         for (file, root) in files {
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
-                report.skipped.append(file)
+                report.skipped.append(file)  // named to the person
                 continue
             }
+            // Without them the note counts as made now.
             let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
             let markdown = relinkPictures(
                 in: text, from: file.deletingLastPathComponent(), within: root, notesFolder: notesFolder,
@@ -155,16 +157,23 @@ public enum Importer {
         return report
     }
 
-    /// A picture for a note being imported, saved in `attachments` under `untitledPrefix` and the time, since the other
-    /// app gives it no name; the path to link.
+    /// A picture for a note being imported, saved in `attachments`: under `untitledPrefix` and the time when the other
+    /// app gives it no name.
+    /// - Returns: the path to link; nil when it cannot be saved, and the note comes in without it.
     public static func savePicture(
-        _ data: Data, untitledPrefix: String, fileExtension: String, in notesFolder: URL
+        _ data: Data, preferredName: String = "", untitledPrefix: String, fileExtension: String, in notesFolder: URL
     ) -> String? {
         guard
-            let reserved = try? Attachments.reserve(
-                preferredName: "", untitledPrefix: untitledPrefix, fileExtension: fileExtension, in: notesFolder),
-            (try? Attachments.write(data, to: reserved.url)) != nil
+            let reserved = try? Attachments.reserve(  // refused, or no room: as documented
+                preferredName: preferredName, untitledPrefix: untitledPrefix, fileExtension: fileExtension,
+                in: notesFolder)
         else { return nil }
+        do {
+            try Attachments.write(data, to: reserved.url)
+        } catch {
+            try? FileManager.default.removeItem(at: reserved.url)
+            return nil
+        }
         return reserved.relativePath
     }
 
@@ -178,7 +187,7 @@ public enum Importer {
         try NoteStore.safeWrite(Data(note.markdown.utf8), to: url)
         var dates: [FileAttributeKey: Any] = [.creationDate: created]
         if let modified = note.modified { dates[.modificationDate] = modified }
-        try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)
+        try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)  // the text is in, dated today
     }
 
     /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,
@@ -199,13 +208,12 @@ public enum Importer {
             // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
             // a key or a document beside a chosen note stays where it is.
             guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
-                file.isInside(root), let data = try? Data(contentsOf: file),
-                let reserved = try? Attachments.reserve(
-                    preferredName: file.deletingPathExtension().lastPathComponent, untitledPrefix: untitledPrefix,
-                    fileExtension: file.pathExtension, in: notesFolder),
-                (try? Attachments.write(data, to: reserved.url)) != nil
+                file.isInside(root), let data = try? Data(contentsOf: file),  // cannot be read: the link stays
+                let copy = savePicture(
+                    data, preferredName: file.deletingPathExtension().lastPathComponent,
+                    untitledPrefix: untitledPrefix, fileExtension: file.pathExtension, in: notesFolder)
             else { return original }
-            return "![\(match.1)](\(reserved.relativePath)\(match.3))"
+            return "![\(match.1)](\(copy)\(match.3))"
         }
     }
 }

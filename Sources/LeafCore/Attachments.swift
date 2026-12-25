@@ -122,6 +122,7 @@ extension Attachments {
         guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { return [] }
         let files = (try? folder.items(prefetching: [.isRegularFileKey])) ?? []  // not listed: none to take
         return files.filter { file in
+            // One that cannot be looked at is not taken.
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
                 && linked.contains(file.lastPathComponent.lowercased())
         }
@@ -201,7 +202,7 @@ extension Attachments {
                     if file.pathExtension.lowercased() == "md" { return nil }
                     continue
                 }
-                guard let data = try? Data(contentsOf: file) else { return nil }
+                guard let data = try? Data(contentsOf: file) else { return nil }  // unknown too
                 let text = String(decoding: data, as: UTF8.self)
                 guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
@@ -323,7 +324,7 @@ extension Attachments {
     /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
     public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
         let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-        let name = String((0..<10).map { _ in letters.randomElement()! })
+        let name = String((0..<10).map { _ in letters[Int.random(in: letters.indices)] })
         return try reserve(
             preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }

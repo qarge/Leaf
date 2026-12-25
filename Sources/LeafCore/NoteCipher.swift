@@ -179,6 +179,7 @@ public enum NoteCipher {
         for case .password(let rounds, let salt, let sealedKey) in block.openings {
             let derived = derive(password, salt: salt, rounds: rounds)
             // Version 1 has no note key: the derived key seals the body itself, so a wrong one cannot be told apart.
+            // A password that does not open this opening may open the next.
             guard let key = block.version == 1 ? derived : try? openKey(sealedKey, with: derived, kind: .password)
             else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
@@ -198,6 +199,7 @@ public enum NoteCipher {
         var hasOpenedKey = false
         for case .enclave(let opening) in block.openings where isFor(thisMac, opening) {
             let secret = try agreeing(opening)  // outside `try?`: a cancel is thrown, not taken for a failing key
+            // An opening this enclave does not open is passed over: the next may be its own.
             guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave) else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
             hasOpenedKey = true
@@ -244,7 +246,8 @@ public enum NoteCipher {
     /// The text sealed in `body`, opened with the lock's key.
     public static func open(_ body: String, with lock: NoteLock) throws -> String {
         let block = try parsedBlock(of: body)
-        guard let box = try? AES.GCM.SealedBox(combined: block.box),
+        guard let box = try? AES.GCM.SealedBox(combined: block.box),  // too short
+            // Another key, or changed.
             let plain = try? AES.GCM.open(box, using: lock.key, authenticating: block.header),
             let text = String(validating: plain, as: UTF8.self)
         else { throw NoteCipherError.cannotOpen }
@@ -335,7 +338,7 @@ public enum NoteCipher {
 
     /// `lock` when it opens the block's body: a note key from a damaged opening does not.
     private static func checked(_ lock: NoteLock, opening block: Block) -> NoteLock? {
-        guard let box = try? AES.GCM.SealedBox(combined: block.box),
+        guard let box = try? AES.GCM.SealedBox(combined: block.box),  // too short
             (try? AES.GCM.open(box, using: lock.key, authenticating: block.header)) != nil
         else { return nil }
         return lock

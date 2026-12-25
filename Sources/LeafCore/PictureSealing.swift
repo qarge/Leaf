@@ -69,6 +69,7 @@ public enum PictureSealing {
     /// The file in `attachments` a source names: a regular file inside the folder, found by the editor's own rule.
     private static func fileInAttachments(_ source: String, _ notesFolder: URL) -> URL? {
         guard let url = namedInAttachments(source, notesFolder),
+            // One that cannot be looked at is left plain, or sealed, as it is.
             (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         else { return nil }
         return url
@@ -86,6 +87,7 @@ public enum PictureSealing {
     /// The file `url` is, symlinks followed: two spellings of one file give one value.
     private static func resolved(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
 
+    /// Nil when it cannot be read: the picture then stays as it is.
     private static func size(of url: URL) -> Int? {
         try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
     }
@@ -263,6 +265,7 @@ public enum PictureSealing {
                 let id = resolved(url)
                 if results[id] == nil {
                     results[id] = .some(nil)
+                    // One that cannot be read or opened keeps its sealed link.
                     if let length = size(of: url), length <= largest, let file = try? Data(contentsOf: url),
                         let opened = try? SealedPicture.open(file, with: key),
                         let dot = opened.name.lastIndex(of: "."), dot != opened.name.startIndex

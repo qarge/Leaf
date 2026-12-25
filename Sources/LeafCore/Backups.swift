@@ -116,6 +116,7 @@ public enum Backups {
             folders
             .filter { $0.lastPathComponent.hasPrefix(namePrefix) }
             .compactMap { folder in
+                // Without a manifest Leaf can read, it is not Leaf's to show or to delete.
                 guard let data = try? Data(contentsOf: folder.appending(path: manifestName)),
                     let manifest = try? decoder.decode(Manifest.self, from: data)
                 else { return nil }
@@ -144,10 +145,13 @@ public enum Backups {
             try fileManager.moveItem(at: backup.url, to: target)
         }
         let left = try old.items(options: [])
-        if left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) { try? fileManager.removeItem(at: old) }
+        if left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) {
+            try? fileManager.removeItem(at: old)  // left, it is an empty folder
+        }
         return true
     }
 
+    /// Nil when it is unknown: then no backup moves.
     private static func volume(_ url: URL) -> NSObject? {
         (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
     }
@@ -222,7 +226,8 @@ public enum Backups {
         for (file, relative) in try files(in: source) {
             let target = destination.appending(path: relative)
             let place = tellsCaseApart ? target.path : target.path.lowercased()
-            // Asked before the copy: a file put in its place meanwhile is copied at the next reading.
+            // Asked before the copy: a file put in its place meanwhile is copied at the next reading. Unknown, it is
+            // copied again.
             let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? UInt64
             let earlier = copies.files[place]
             if let earlier, let number, earlier.number == number { continue }

@@ -333,6 +333,7 @@ public actor NoteStore {
         let id = ownID ?? UUID()
         if ownID == nil { text[Self.idKey] = id.uuidString }
         if text[Self.createdKey] == nil {
+            // A disk that keeps no creation date: the note counts as made now.
             let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
             text[Self.createdKey] = DateStamp.moment(created)
         }
@@ -467,7 +468,7 @@ public actor NoteStore {
     private static func merge(ancestor: String?, ours: NoteText, disk: Data, opening key: NoteLock?) -> String? {
         guard let ancestor, let raw = String(validating: disk, as: UTF8.self) else { return nil }
         var theirs = NoteText(parsing: raw)
-        if let key, let opened = try? theirs.opened(with: key) { theirs = opened }
+        if let key, let opened = try? theirs.opened(with: key) { theirs = opened }  // else a conflict copy, below
         let isSealed = NoteCipher.isSealed(ours.body)
         guard isSealed == NoteCipher.isSealed(theirs.body),
             !isSealed || NoteText(parsing: ancestor).body == ours.body
@@ -566,7 +567,7 @@ public actor NoteStore {
     private static let trashDateKeys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
 
     private static func trashedDate(of url: URL) -> Date? {
-        let values = try? url.resourceValues(forKeys: Set(trashDateKeys))
+        let values = try? url.resourceValues(forKeys: Set(trashDateKeys))  // no date: never old enough to go
         return trashedDate(
             stamp: trashStamp(of: url), added: values?.addedToDirectoryDate, modified: values?.contentModificationDate)
     }
@@ -602,7 +603,7 @@ public actor NoteStore {
             isStacked && returnsToNotebook
             ? try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix) : folder
         let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
-        if isStacked { _ = try? removeIfEmpty(stack) }
+        if isStacked { _ = try? removeIfEmpty(stack) }  // left, it is an empty stack
         return back
     }
 
@@ -614,7 +615,7 @@ public actor NoteStore {
         for note in try Self.noteFiles(in: stack) {
             _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix)
         }
-        _ = try? removeIfEmpty(stack)
+        _ = try? removeIfEmpty(stack)  // left, it is an empty stack
         return notebook
     }
 
@@ -646,9 +647,10 @@ public actor NoteStore {
         let from = url.deletingLastPathComponent()
         guard from.isSameFile(as: trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
         try requireHeld(url)  // a trash that is a link out of the notes folder: what it leads to is not Leaf's
+        // One that cannot be read still goes, as asked; the pictures it links are not known, and stay.
         let text = (try? coordinatedRead(url)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         try Self.coordinated(writing: url, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
-        if isStack(from) { _ = try? removeIfEmpty(from) }
+        if isStack(from) { _ = try? removeIfEmpty(from) }  // left, it is an empty stack
         return text
     }
 
@@ -662,7 +664,9 @@ public actor NoteStore {
             let named = Attachments.stillNamed(
                 pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder))
         else { return }
-        for picture in pictures where !named.contains(picture) { try? discardPicture(picture) }
+        for picture in pictures where !named.contains(picture) {
+            try? discardPicture(picture)  // one the macOS Trash does not take stays
+        }
     }
 
     /// Deletes every note of a stack for good, then the stack, once nothing else is in it.
@@ -956,6 +960,7 @@ public actor NoteStore {
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.
     private nonisolated func isOriginal(_ url: URL) -> Bool {
         let attachments = Attachments.folder(in: folder)
+        // One that cannot be looked at is none, and stays.
         let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType
         return type == .typeRegular && url.isInside(attachments) && !url.isSameFile(as: attachments)
     }
@@ -965,8 +970,9 @@ public actor NoteStore {
     /// this build trusts. One unlock each lets Leaf finish (one in an archive used before is named all the same).
     private nonisolated func olderEncryptedNotes() -> [URL] {
         let places = [folder, trashFolder, archiveFolder] + pastArchives + notebooks() + trashStacks().map(\.url)
+        // What cannot be listed or read is left out: this only names the notes to unlock.
         return places.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { note in
-            guard let data = try? Data(contentsOf: note) else { return false }  // only names the notes it could read
+            guard let data = try? Data(contentsOf: note) else { return false }
             let text = NoteText(parsing: String(decoding: data, as: UTF8.self))
             let version = NoteCipher.version(of: text.body)
             return version == 1 || version == 2 || (version == 3 && !Attachments.listsItsPlainLinks(text))
@@ -1112,6 +1118,7 @@ public actor NoteStore {
     @concurrent
     public nonisolated func summaries(in folder: URL? = nil) async -> [NoteSummary] {
         let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
+        // What cannot be listed or read is not shown, so nothing is done to it: no self-delete, no move.
         let files = (try? Self.noteFiles(in: folder ?? self.folder, prefetching: keys)) ?? []
         return files.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)), let data = try? Data(contentsOf: url)
@@ -1249,6 +1256,7 @@ public actor NoteStore {
     /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
     /// pictures' `attachments` folder and the archive are not notebooks.
     public nonisolated func notebooks() -> [URL] {
+        // What cannot be listed or looked at is no notebook, so nothing moves into it or out of it.
         let items = (try? folder.items(prefetching: [.isDirectoryKey, .isPackageKey])) ?? []
         return
             items
@@ -1344,6 +1352,7 @@ public actor NoteStore {
     static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) throws -> [URL] {
         try folder.items(prefetching: keys + [.isRegularFileKey]).filter {
             $0.pathExtension.lowercased() == "md"
+                // One that cannot be looked at is left out, and stays as it is.
                 && (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
         }
     }
@@ -1372,12 +1381,14 @@ public actor NoteStore {
     /// Changes Leaf's own frontmatter keys and saves, keeping the file's modification date.
     private func changeOwnKeys(of note: Note, _ change: (NoteText) -> NoteText) throws -> Note {
         let path = (urls[note.id] ?? note.url).path
+        // A date that cannot be kept only moves the note in "Date Modified" order.
         let modified = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
         var note = note
         note.text = change(note.text)
         let saved = try save(note)
         if let modified {
-            try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: saved.url.path)
+            try? FileManager.default.setAttributes(  // as above
+                [.modificationDate: modified], ofItemAtPath: saved.url.path)
         }
         return saved
     }
@@ -1393,7 +1404,8 @@ public actor NoteStore {
     /// - Returns: where it went, or nil when it stays.
     public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
         guard !url.isInside(archiveFolder), !url.isInside(trashFolder),
-            let data = try? coordinatedRead(url), let string = String(validating: data, as: UTF8.self),
+            let data = try? coordinatedRead(url),  // cannot be read: it stays
+            let string = String(validating: data, as: UTF8.self),
             SelfDelete.isDue(NoteText(parsing: string), today: today, calendar: calendar)
         else { return nil }
         return try moveToTrash(url)
@@ -1424,7 +1436,8 @@ public actor NoteStore {
             sealedTexts[note.id] = nil
             urls[note.id] = nil
             encrypted.remove(note.id)
-            // Only Leaf's own blank text goes with the note: text a save did not write waits for the next launch.
+            // Only Leaf's own blank text goes with the note: text a save did not write, and an entry that cannot be
+            // read, wait for the next launch.
             let journal = journalURL(for: note.id)
             if let data = try? Data(contentsOf: journal),
                 let entry = try? JSONDecoder().decode(RecoveryEntry.self, from: data),
@@ -1469,6 +1482,7 @@ public actor NoteStore {
     // ponytail: reads every note file when the id is not known yet; an id → path cache if large folders make it slow.
     public func url(forNoteID id: UUID) -> URL? {
         if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
+        // What cannot be listed or read is passed over: the note is not found, and nothing opens.
         let files = ([folder] + notebooks()).flatMap { (try? Self.noteFiles(in: $0)) ?? [] }
         for file in files {
             guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),

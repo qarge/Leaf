@@ -94,7 +94,7 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         return Task { [clock] in
             do { try await clock.sleep(until: deadline, tolerance: nil) } catch { return }
             guard !Task.isCancelled else { return }
-            try? await self.saveNow()
+            try? await self.saveNow()  // it tells `onError` itself, and tries again
         }
     }
 
@@ -107,7 +107,7 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         let previous = inFlight
         savesWaiting += 1
         let task = Task { @MainActor [save] in
-            _ = try? await previous?.value
+            _ = try? await previous?.value  // reported by its own `saveNow`
             self.savesWaiting -= 1  // it reads the text now
             try await save()
         }

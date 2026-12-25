@@ -10,10 +10,11 @@ final class StickyPanel: SheetPanel {
     var onDismiss: () -> Void = {}
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let keys = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if keys == .command,
-            event.charactersIgnoringModifiers == "w" || (event.charactersIgnoringModifiers == "q" && !NSApp.isActive)
-        {
+        let keys = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        // With ⌘ the Russian layout types Latin letters; without modifiers, as `charactersIgnoringModifiers` gives
+        // them, it types Cyrillic ones, and ⌘Q went on to quit Leaf.
+        let key = event.characters?.lowercased()
+        if keys == .command, key == "w" || (key == "q" && !NSApp.isActive) {
             onDismiss()
             return true
         }

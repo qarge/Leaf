@@ -42,6 +42,19 @@ struct HeldBackEntry: Codable, Hashable {
     /// Whether `other` is the same file, whatever its path and whichever notes folder holds it back.
     func isSameFile(as other: HeldBackEntry) -> Bool { other.inode == inode && other.created == created }
 
+    /// Whether the file is nowhere on its disk any more: false when it was only renamed or moved, as into the Trash, or
+    /// when that cannot be told (review of 29dde4f).
+    var isDeleted: Bool {
+        do {
+            guard let place = try FolderIdentity.path(ofNumber: inode, onDiskOf: URL(filePath: path)),
+                let now = try Self.current(at: place)
+            else { return true }
+            return !isSameFile(as: now)
+        } catch {
+            return false
+        }
+    }
+
     /// Whether the file at `path` is still this one: false when it is gone, another, or cannot be looked at.
     func isFile(at path: String) -> Bool {
         guard let now = try? Self.current(at: path) else { return false }  // not known: it stays
@@ -81,13 +94,11 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     private var pictures: Pictures {
-        guard let heldBackIn else { return .own }
-        var folder: URL? = heldBackIn
-        if let notesFolderIdentity {
-            do { folder = try notesFolderIdentity.place(lastSeenAt: heldBackIn) } catch { return .unknown }
-        }
+        guard heldBackIn != nil else { return .own }
         let hadItsOwn = nameInOwnFolder != nil
-        guard let folder else { return hadItsOwn ? .own : .unknown }
+        let now: URL?
+        do { now = try notesFolderNow } catch { return .unknown }
+        guard let folder = now else { return hadItsOwn ? .own : .unknown }
         let attachments = Attachments.folder(in: folder)
         let isThere = FileManager.default.fileExists(atPath: attachments.path)
         guard Attachments.mayBeShared(in: folder) else { return hadItsOwn || isThere ? .own : .unknown }
@@ -96,8 +107,8 @@ struct HeldBackEntry: Codable, Hashable {
 
     /// The entry as the notes folder `folder` has it: with where it is now when it is the one the entry names, renamed
     /// or moved since, and as its own when the picture was moved into its `attachments` from the one the entry names,
-    /// which has it no more (review of a8b90ff). A hard link to a picture still in its place is no such picture (review
-    /// of b0afbc7).
+    /// once that one holds no note that may show it (reviews of a8b90ff and 29dde4f). A hard link to a picture still in
+    /// its place is no such picture (review of b0afbc7).
     func following(_ folder: URL) -> HeldBackEntry {
         guard let identity = FolderIdentity(at: folder) else { return self }
         let folder = folder.resolvingSymlinksInPath()
@@ -106,15 +117,48 @@ struct HeldBackEntry: Codable, Hashable {
         if identity == notesFolderIdentity, folder.path != notesFolder {
             entry.notesFolder = folder.path
             if let nameInOwnFolder { entry.path = attachments.appending(path: nameInOwnFolder).path }
+        } else if folder.path == notesFolder, nameInOwnFolder != nil, isNotesFolderUnknown {
+            entry.notesFolderIdentity = identity  // copied to another disk under its path, as to a new Mac
         }
-        guard identity == notesFolderIdentity || (nameInOwnFolder != nil && pictures == .own),
-            !FileManager.default.fileExists(atPath: entry.path), !Attachments.mayBeShared(in: folder)
-        else { return entry }
+        let isNamed = identity == entry.notesFolderIdentity
+        if isNamed, entry.nameInOwnFolder != nil, Attachments.mayBeShared(in: folder) {
+            // Its pictures lie behind a link now: from here on the entry says so, wherever the notes go next.
+            let real = Self.path(of: URL(filePath: entry.path))
+            if isFile(at: real) { entry.path = real }
+        }
         let name = nameInOwnFolder ?? URL(filePath: path).lastPathComponent
         let place = attachments.appending(path: name).path
-        guard isFile(at: place) else { return entry }
+        // This folder is asked first: the other one's disk may be a server that does not answer.
+        guard isFile(at: place), !FileManager.default.fileExists(atPath: entry.path),
+            !Attachments.mayBeShared(in: folder), isNamed || isLeftByItsNotes
+        else { return entry }
         (entry.path, entry.notesFolder, entry.notesFolderIdentity) = (place, folder.path, identity)
         return entry
+    }
+
+    /// Whether the notes folder it was held back in had its own pictures and is deleted now, or holds nothing that may
+    /// show one.
+    private var isLeftByItsNotes: Bool {
+        guard nameInOwnFolder != nil, pictures == .own else { return false }
+        do { return try notesFolderNow.map(Attachments.namesNothing) ?? true } catch { return false }  // not known
+    }
+
+    /// Whether it cannot be told where the notes folder it was held back in is.
+    private var isNotesFolderUnknown: Bool {
+        do {
+            _ = try notesFolderNow
+            return false
+        } catch {
+            return true
+        }
+    }
+
+    /// Where the notes folder it was held back in is now; nil when it was deleted. Throws when that cannot be told.
+    private var notesFolderNow: URL? {
+        get throws {
+            guard let heldBackIn, let notesFolderIdentity else { return heldBackIn }
+            return try notesFolderIdentity.place(lastSeenAt: heldBackIn)
+        }
     }
 
     /// Its path inside the notes folder's own folder of pictures, when it lay there and that was no link: by the paths
@@ -161,23 +205,32 @@ extension HeldBackEntry {
         /// deleted. Throws when that cannot be told, as when its disk is not there.
         func place(lastSeenAt url: URL) throws -> URL? {
             if Self(at: url) == self { return url }
-            var onDisk = url
-            while !FileManager.default.fileExists(atPath: onDisk.path), onDisk.pathComponents.count > 1 {
-                onDisk.deleteLastPathComponent()
-            }
+            guard let disk, Self.disk(of: Self.nearest(to: url)) == disk else { throw CocoaError(.fileReadUnknown) }
+            guard let path = try Self.path(ofNumber: inode, onDiskOf: url) else { return nil }
+            let place = URL(filePath: path, directoryHint: .isDirectory)
+            return Self(at: place) == self ? place : nil
+        }
+
+        /// Where the file or folder with the number `inode` is on the disk `url` lies on, or would; nil when no such
+        /// one is there. Throws when the disk does not tell.
+        static func path(ofNumber inode: UInt64, onDiskOf url: URL) throws -> String? {
             var disk = statfs()
-            guard let known = self.disk, Self.disk(of: onDisk) == known, statfs(onDisk.path, &disk) == 0 else {
-                throw CocoaError(.fileReadUnknown)
-            }
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            guard fsgetpath(&path, path.count, &disk.f_fsid, inode) > 0 else {
-                if errno == ENOENT { return nil }
+            let isDiskKnown = statfs(nearest(to: url).path, &disk) == 0
+            guard isDiskKnown, fsgetpath(&path, path.count, &disk.f_fsid, inode) > 0 else {
+                if isDiskKnown, errno == ENOENT { return nil }
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
-            let place = URL(
-                filePath: String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self),
-                directoryHint: .isDirectory)
-            return Self(at: place) == self ? place : nil
+            return String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+        }
+
+        /// `url`, or the nearest folder above it that is there.
+        private static func nearest(to url: URL) -> URL {
+            var place = url
+            while !FileManager.default.fileExists(atPath: place.path), place.pathComponents.count > 1 {
+                place.deleteLastPathComponent()
+            }
+            return place
         }
 
         private static func disk(of url: URL) -> String? {

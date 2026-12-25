@@ -688,10 +688,10 @@ public actor NoteStore {
             do {
                 if try HeldBackEntry.current(at: entry.path)?.isSameFile(as: entry) == true {
                     same.append(entry)
-                } else if !entry.isPossiblyShared {
-                    // Gone, or another file under its name (the original went some other way): it leaves the list. One
-                    // another notes folder may show stays: those notes show what is put back under its name (review of
-                    // b0afbc7).
+                } else if !entry.isPossiblyShared, entry.isDeleted {
+                    // It leaves the list once it is deleted, not while it is only moved: another notes folder may have
+                    // it now (review of 29dde4f). One another notes folder may show stays: those notes show what is
+                    // put back under its name (review of b0afbc7).
                     settled.insert(entry)
                 }
             } catch {

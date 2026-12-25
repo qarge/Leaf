@@ -373,6 +373,95 @@ import os
         #expect(try listed()?.count == 1, "the first folder's entry waits for its own check")
     }
 
+    /// Opened again under its old path, which is made anew, a renamed notes folder's new namesake keeps its entries for
+    /// it (review of 29dde4f).
+    @Test func aFolderMadeAnewKeepsTheRenamedOnesEntries() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let renamed = folder.url.appending(path: "Renamed", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: folder.notes, to: renamed)
+        try write("# New", to: "New.md")
+
+        _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed()?.count == 1, "the picture is still on the disk")
+        try FileManager.default.removeItem(at: renamed.appending(path: "Old.md"))
+        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(try listed() == nil)
+    }
+
+    /// The old notes folder opened once more, left empty, does not drop the entry of a picture moved out with the notes
+    /// (review of 29dde4f).
+    @Test(arguments: [true, false]) func anOriginalMovedAwayStaysListed(isOldOneDeleted: Bool) async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let other = try TemporaryFolder()
+        try FileManager.default.moveItem(
+            at: Attachments.folder(in: folder.notes), to: Attachments.folder(in: other.notes))
+        try FileManager.default.removeItem(at: isOldOneDeleted ? folder.notes : older)
+
+        _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed()?.count == 1, "the picture is still on the disk")
+
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(try listed() == nil)
+    }
+
+    /// Pictures moved to another notes folder before their notes: a note left behind may name them, and that folder's
+    /// check never reads it (review of 29dde4f).
+    @Test func anOriginalMovedBeforeItsNotesStays() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let other = try TemporaryFolder()
+        try FileManager.default.moveItem(
+            at: Attachments.folder(in: folder.notes), to: Attachments.folder(in: other.notes))
+
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(exists(other.notes.appending(path: "attachments/a.png")))
+        #expect(try listed()?.count == 1)
+    }
+
+    /// The notes folder on another disk under the same path, as on a new Mac: its own entries never stand in the way of
+    /// its own removals (review of 29dde4f).
+    @Test func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: older)
+        var entry = try #require(try listed()?.first)
+        entry.notesFolderIdentity?.disk = UUID().uuidString
+        entry.inode += 1  // a copy has a number of its own
+        try JSONEncoder().encode([entry]).write(to: list)
+
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(!exists(a))
+        _ = await store.retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed() == nil, "the picture is gone: its entry leaves the list")
+    }
+
+    /// Once Leaf has seen a folder's pictures behind a link, a folder that takes its place, link and all, still shows
+    /// them (review of 29dde4f).
+    @Test func aPictureSeenBehindALinkStaysWhenItsNotesMoveOn() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let other = try TemporaryFolder()
+        let link = Attachments.folder(in: folder.notes)
+        try FileManager.default.moveItem(at: link, to: Attachments.folder(in: other.notes))
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: Attachments.folder(in: other.notes))
+        _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
+        try FileManager.default.copyItem(at: folder.notes, to: folder.url.appending(path: "Restored"))
+        try FileManager.default.removeItem(at: folder.notes)
+
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }).removed.isEmpty)
+        #expect(exists(other.notes.appending(path: "attachments/a.png")))
+        #expect(try listed()?.count == 1)
+    }
+
     /// A shared picture deleted and put back is shown by the same notes again: a retry in between keeps its entry
     /// (review of b0afbc7).
     @Test func aSharedPicturePutBackStays() async throws {

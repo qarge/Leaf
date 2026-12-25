@@ -118,7 +118,10 @@ struct HeldBackEntry: Codable, Hashable {
             entry.notesFolder = folder.path
             if let nameInOwnFolder { entry.path = attachments.appending(path: nameInOwnFolder).path }
         } else if folder.path == notesFolder, nameInOwnFolder != nil, isNotesFolderUnknown {
-            entry.notesFolderIdentity = identity  // copied to another disk under its path, as to a new Mac
+            // Copied to another disk under its path, as to a new Mac: the copy there is known by its creation date.
+            entry.notesFolderIdentity = identity
+            // Unread, the entry keeps its old number and the picture stays.
+            if let copy = try? Self.current(at: path), copy.created == created { entry.inode = copy.inode }
         }
         let isNamed = identity == entry.notesFolderIdentity
         if isNamed, entry.nameInOwnFolder != nil, Attachments.mayBeShared(in: folder) {

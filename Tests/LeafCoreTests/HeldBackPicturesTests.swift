@@ -427,7 +427,7 @@ import os
 
     /// The notes folder on another disk under the same path, as on a new Mac: its own entries never stand in the way of
     /// its own removals (review of 29dde4f).
-    @Test func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn() async throws {
+    @Test(arguments: [true, false]) func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn(isRetried: Bool) async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
         _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
@@ -437,7 +437,12 @@ import os
         entry.inode += 1  // a copy has a number of its own
         try JSONEncoder().encode([entry]).write(to: list)
 
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        let removal =
+            isRetried
+            ? await store.retryHeldBack(keepingThoseNamedIn: { [] })
+            : await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal.removed.count == 1 && removal.shared.isEmpty)
         #expect(!exists(a))
         _ = await store.retryHeldBack(keepingThoseNamedIn: { [] })
         #expect(try listed() == nil, "the picture is gone: its entry leaves the list")

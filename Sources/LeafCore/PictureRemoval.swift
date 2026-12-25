@@ -9,8 +9,10 @@ public struct PictureRemoval: Sendable, Equatable {
     public var removed: [URL] = []
     /// Another note or file names them: they stay.
     public var namedElsewhere: [URL] = []
-    /// Could not be checked, or could not be deleted: they stay, remembered when asked, for a later try. Those in a
-    /// folder of pictures that is a link stay as long as it is one.
+    /// Notes this check does not read may show them, since a folder of pictures is a link: they stay, remembered when
+    /// asked, for as long as it is one.
+    public var shared: [URL] = []
+    /// Could not be checked, or could not be deleted: they stay, remembered when asked, for a later try.
     public var heldBack: [URL] = []
     /// The version 1 and 2 notes that keep them back: their links cannot be read.
     public var olderNotes: [URL] = []

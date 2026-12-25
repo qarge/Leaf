@@ -51,12 +51,12 @@ import os
         return try JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))
     }
 
-    /// The list's entry for the file at `path` as it is now. Kept out of line: inlined into
-    /// `aListEntryOutsideAttachmentsIsNeverRemoved`, it crashed the optimizer's coroutine split in `-c release` builds
-    /// (Swift 6.4, `emitSetAndGetSwiftErrorValueAround`), which `PerformanceTests` need.
+    /// The list's entry for the file at `path` as it is now, or as earlier builds wrote it. Kept out of line: inlined
+    /// into `aListEntryOutsideAttachmentsIsNeverRemoved`, it crashed the optimizer's coroutine split in `-c release`
+    /// builds (Swift 6.4, `emitSetAndGetSwiftErrorValueAround`), which `PerformanceTests` need.
     @inline(never)
-    private func entry(_ path: String) throws -> HeldBackEntry {
-        try #require(try HeldBackEntry.current(at: path))
+    private func entry(_ path: String, isOlder: Bool = false) throws -> HeldBackEntry {
+        try #require(try HeldBackEntry.current(at: path, heldBackIn: isOlder ? nil : folder.notes))
     }
 
     @Test func theListLiesBesideTheRecoveryFolder() {
@@ -97,12 +97,13 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemoval(shared: [a]))
         #expect(exists(a))
     }
 
     /// Held back through a link in one notes folder, then the folder that really holds the pictures is opened: the
-    /// first folder's notes, which this store never reads, may still show it (review of 52b7cd4).
+    /// first folder's notes, which this store never reads, may still show it (review of 52b7cd4). The entry is as
+    /// earlier builds wrote it: it names no notes folder.
     @Test func anOriginalHeldBackThroughALinkStaysWhenItsRealFolderIsOpened() async throws {
         let other = try TemporaryFolder()
         let real = Attachments.folder(in: other.notes)
@@ -111,14 +112,124 @@ import os
             at: folder.notes.appending(path: Attachments.folderName), withDestinationURL: real)
         let a = try picture("a")
         try write("![](attachments/a.png)", to: "Plain.md")
-        try JSONEncoder().encode([try entry(a.standardizedFileURL.path)]).write(to: list)
+        try JSONEncoder().encode([try entry(a.standardizedFileURL.path, isOlder: true)]).write(to: list)
         let next = NoteStore(folder: other.notes, recoveryFolder: folder.recovery, heldBackList: list)
 
         let removal = await next.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(heldBack: [a.standardizedFileURL]))
+        #expect(removal == PictureRemoval(shared: [a.standardizedFileURL]))
         #expect(exists(a))
         #expect(try listed()?.count == 1, "it stays listed")
+    }
+
+    /// Another notes folder, whose real folder of pictures this one's `attachments` is a link to, with a picture.
+    private func folderSharingItsPictures() throws -> (folder: TemporaryFolder, picture: URL) {
+        let other = try TemporaryFolder()
+        let picture = try Attachments.save(
+            Data("png".utf8), preferredName: "a", fileExtension: "png", in: other.notes
+        ).url
+        try FileManager.default.createSymbolicLink(
+            at: folder.notes.appending(path: Attachments.folderName),
+            withDestinationURL: Attachments.folder(in: other.notes))
+        return (other, picture)
+    }
+
+    /// A store of another notes folder that shares this one's list, opened now: the newest one removes originals.
+    private func store(of other: TemporaryFolder) -> NoteStore {
+        NoteStore(
+            folder: other.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+    }
+
+    /// A note may write a picture's path in full, or in other letter case: the link it was held back through is known
+    /// all the same (review of e7fac22).
+    @Test(arguments: ["attachments/a.png", "Attachments/a.png", "in full"])
+    func anOriginalHeldBackThroughALinkStaysHoweverItsPathIsWritten(path: String) async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let original = path == "in full" ? real : folder.notes.appending(path: path)
+        guard exists(original) else { return }  // a disk that tells letter case apart
+
+        #expect(await store.removeOriginals([original], keepingThoseNamedIn: { [] }).shared == [original])
+        let removal = await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] })
+
+        #expect(removal.removed.isEmpty && removal.shared.count == 1)
+        #expect(exists(real))
+        #expect(try listed()?.count == 1, "it stays listed")
+    }
+
+    /// Held back in both notes folders, a picture stays, and stays listed for both, while either may show it (review of
+    /// e7fac22).
+    @Test(arguments: [true, false])
+    func aPictureTwoNotesFoldersHoldBackStaysListedForBoth(isLinkedOneFirst: Bool) async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let linked = folder.notes.appending(path: "attachments/a.png")
+        let older = other.notes.appending(path: "Old.md")
+        try FileManager.default.moveItem(at: olderNote(at: "Old.md"), to: older)
+        for isLinked in [isLinkedOneFirst, !isLinkedOneFirst] {
+            let store = isLinked ? store(of: folder) : store(of: other)
+            _ = await store.removeOriginals([isLinked ? linked : real], keepingThoseNamedIn: { [] })
+        }
+        #expect(try listed()?.count == 2)
+        _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed()?.count == 2, "a retry in the folder with the link drops neither")
+
+        try FileManager.default.removeItem(at: older)
+        let removal = await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] })
+
+        #expect(removal.removed.isEmpty && removal.shared.count == 1)
+        #expect(exists(real))
+        #expect(try listed()?.count == 2)
+    }
+
+    /// Sealed or deleted in the notes folder that really holds it, a picture another one holds back stays: that one's
+    /// notes may show it (review of e7fac22).
+    @Test func aPictureAnotherNotesFolderHoldsBackStays() async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let linked = folder.notes.appending(path: "attachments/a.png")
+        _ = await store.removeOriginals([linked], keepingThoseNamedIn: { [] })
+        let next = store(of: other)
+
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        let note = other.notes.appending(path: ".trash/Plain.md")
+        try FileManager.default.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: note, atomically: true, encoding: .utf8)
+        _ = await next.retryHeldBack(keepingThoseNamedIn: { [] })
+        try await next.deleteForever(note)
+
+        #expect(exists(real))
+        #expect(try listed()?.contains { $0.notesFolder == folder.notes.resolvingSymlinksInPath().path } == true)
+    }
+
+    /// Once no link leads to it, a picture held back through one is judged by the notes folder it lies in, whichever is
+    /// opened first (review of e7fac22).
+    @Test(arguments: [true, false]) func aPictureNoLinkLeadsToAnyMoreIsRemoved(isLinkReplaced: Bool) async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let link = folder.notes.appending(path: Attachments.folderName)
+        _ = await store.removeOriginals([link.appending(path: "a.png")], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: link)
+        if isLinkReplaced { try FileManager.default.createDirectory(at: link, withIntermediateDirectories: true) }
+
+        _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
+        let removal = await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] })
+
+        #expect(removal.removed.count == 1)
+        #expect(!exists(real))
+        #expect(try listed() == nil)
+    }
+
+    /// Only a notes folder's own folder of pictures counts, not a link of that name above the notes folder (review of
+    /// e7fac22).
+    @Test func aLinkCalledAttachmentsAboveTheNotesHoldsNothingBack() async throws {
+        let disk = folder.url.appending(path: "Disk", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: disk.appending(path: "Notes"), withIntermediateDirectories: true)
+        let link = folder.url.appending(path: Attachments.folderName)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: disk)
+        let notes = link.appending(path: "Notes", directoryHint: .isDirectory)
+        let a = try Attachments.save(Data("png".utf8), preferredName: "a", fileExtension: "png", in: notes).url
+        let store = NoteStore(folder: notes, recoveryFolder: folder.recovery, heldBackList: list)
+
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(!exists(a))
     }
 
     /// The folder of pictures is moved away and a link put in its place while the notes are read (review of 52b7cd4).
@@ -242,9 +353,9 @@ import os
         let notes = folder.notes.path
         let elsewhere = try [
             "\(notes)/../outside.md", outside.path, note.path, "\(notes)/attachments/../Note.md", link.path,
-        ].map(entry)
+        ].map { try entry($0) }
         let entries =
-            try elsewhere + [attachments.path, inFolder.deletingLastPathComponent().path, a.path].map(entry)
+            try elsewhere + [attachments.path, inFolder.deletingLastPathComponent().path, a.path].map { try entry($0) }
         try JSONEncoder().encode(entries).write(to: list)
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })

@@ -67,8 +67,10 @@ or program on the Mac. The owner decided (2026-12-06):
   text: in a code block, in plain words or in the person's own frontmatter lines.
 - **The held-back list.** An original kept only because some file could not be read is written to a list in Leaf's
   support folder (`Held-back pictures.json`, beside the recovery folder), not in the notes folder. An entry is the
-  absolute path, the inode and the creation date. Nothing is removed that is not on it. The sealed save that unlinks
-  the originals lists them (`NoteStore.save(_:holdingBack:)`): it checks the list first and writes nothing when the
+  absolute path with its links followed, the inode, the creation date and the notes folder that held the original back
+  (2026-12-25). While that folder's `attachments` is a link, its entry stays listed and the file stays, in the notes
+  folder it really lies in too: that one's check does not read the first one's notes. Nothing is removed that is not on
+  it. The sealed save that unlinks the originals lists them (`NoteStore.save(_:holdingBack:)`): it checks the list first and writes nothing when the
   list cannot take entries, names them in its journal entry, so recovery lists them after a quit, and lists them once
   its text is on disk. A save that fails lists nothing, since its note may still show them, and its sealed copies are
   removed again, or wait with its journal entry. While the list cannot take entries, Encrypt seals the note with its

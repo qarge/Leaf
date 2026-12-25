@@ -468,6 +468,12 @@ extension SheetController {
                         still being written.
                         """))
         }
+        if !removal.shared.isEmpty {
+            lines.append(
+                String(
+                    localized: "\(removal.shared.count) may be shown in another notes folder that shares the pictures.")
+            )
+        }
         if !removal.heldBack.isEmpty {
             if removal.olderNotes.isEmpty {  // too large, not brought down by iCloud, unread or changed meanwhile
                 lines.append(

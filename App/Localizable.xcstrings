@@ -82,6 +82,41 @@
         }
       }
     },
+    "%lld may be shown in another notes folder that shares the pictures.": {
+      "comment": "After Encrypt: how many pictures stay readable, since Leaf’s attachments folder is a link and notes kept elsewhere may use it too; a line under a heading about pictures",
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка может быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notes": {
       "comment": "How many notes a backup holds, in the backups list and inside “Backup made: %@.”, or a deleted notebook in the trash; it stands alone",
       "localizations": {

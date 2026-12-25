@@ -24,7 +24,7 @@ public struct Note: Sendable, Equatable, Identifiable {
     }
 
     public var created: Date? {
-        text["created"].flatMap(DateStamp.date(ofMoment:))
+        text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:))
     }
 
     /// The note locked again: sealed with its key as a save seals it (`NoteStore.sealing`), and the key gone. Neither
@@ -309,8 +309,8 @@ public actor NoteStore {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var text = NoteText(body: "")
         let id = UUID()
-        text["id"] = id.uuidString
-        text["created"] = DateStamp.moment(now)
+        text[Self.idKey] = id.uuidString
+        text[Self.createdKey] = DateStamp.moment(now)
         let name = NoteNaming.fileName(title: nil, created: now, untitledPrefix: untitledPrefix)
         let url = NoteNaming.availableURL(for: name, in: folder)
         bases[id] = .some(nil)
@@ -324,26 +324,24 @@ public actor NoteStore {
         let data = try coordinatedRead(url)
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(url) }
         var text = NoteText(parsing: string)
-        var id = text["id"].flatMap(UUID.init(uuidString:))
-        if let existing = id, let other = urls[existing], !other.isSameFile(as: url),  // through a link too
+        var ownID = text[Self.idKey].flatMap(UUID.init(uuidString:))
+        if let taken = ownID, let other = urls[taken], !other.isSameFile(as: url),  // through a link too
             FileManager.default.fileExists(atPath: other.path)
         {
-            id = nil
+            ownID = nil
         }
-        if id == nil {
-            id = UUID()
-            text["id"] = id!.uuidString
-        }
-        if text["created"] == nil {
+        let id = ownID ?? UUID()
+        if ownID == nil { text[Self.idKey] = id.uuidString }
+        if text[Self.createdKey] == nil {
             let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
-            text["created"] = DateStamp.moment(created)
+            text[Self.createdKey] = DateStamp.moment(created)
         }
-        bases[id!] = SHA256.hash(data: data)
-        baseTexts[id!] = string
-        sealedTexts[id!] = nil
-        urls[id!] = url
-        if NoteCipher.isSealed(text.body) { encrypted.insert(id!) } else { encrypted.remove(id!) }
-        return Note(id: id!, url: url, text: text)
+        bases[id] = SHA256.hash(data: data)
+        baseTexts[id] = string
+        sealedTexts[id] = nil
+        urls[id] = url
+        if NoteCipher.isSealed(text.body) { encrypted.insert(id) } else { encrypted.remove(id) }
+        return Note(id: id, url: url, text: text)
     }
 
     /// Writes the note to disk durably. If the file was changed by someone else since we last read or wrote it,
@@ -1098,8 +1096,8 @@ public actor NoteStore {
             lock = key
         }
         var text = disk
-        text["id"] = note.id.uuidString
-        if text["created"] == nil { text["created"] = note.text["created"] }
+        text[Self.idKey] = note.id.uuidString
+        if text[Self.createdKey] == nil { text[Self.createdKey] = note.text[Self.createdKey] }
         pendingDisk[note.id] = DiskVersion(
             digest: digest, text: disk.text, isSealed: sealed, shown: text, file: lock == nil ? nil : string)
         return Note(id: note.id, url: note.url, text: text, lock: lock)
@@ -1352,13 +1350,13 @@ public actor NoteStore {
     /// Pins or unpins a note (the `pinned` frontmatter key) and saves it. The file keeps its modification date:
     /// pinning is not an edit, so "Date Modified" order does not change. (Sync and conflict checks compare content.)
     public func setPinned(_ pinned: Bool, for note: Note) throws -> Note {
-        try setOwnKey("pinned", to: pinned ? "true" : nil, for: note)
+        try setOwnKey(Self.pinnedKey, to: pinned ? "true" : nil, for: note)
     }
 
     /// Gives a note a colour label (the `color` frontmatter key), or takes it away. Like pinning, not an edit: the
     /// file keeps its modification date, and everything else in it stays as it was.
     public func setColor(_ color: NoteColor?, for note: Note) throws -> Note {
-        try setOwnKey("color", to: color?.rawValue, for: note)
+        try setOwnKey(Self.colorKey, to: color?.rawValue, for: note)
     }
 
     /// Sets or removes one of Leaf's own frontmatter keys and saves, keeping the file's modification date.
@@ -1400,11 +1398,17 @@ public actor NoteStore {
         return try moveToTrash(url)
     }
 
-    /// Frontmatter keys Leaf writes itself.
+    /// Frontmatter keys Leaf writes itself, those of a feature beside its code.
     public static let ownKeys: Set<String> = [
-        "id", "created", "pinned", "color", "archived", SelfDelete.periodKey, SelfDelete.dateKey, NoteCipher.hintKey,
-        PictureSealing.plainLinksKey,
+        idKey, createdKey, pinnedKey, colorKey, archivedKey, SelfDelete.periodKey, SelfDelete.dateKey,
+        NoteCipher.hintKey, PictureSealing.plainLinksKey,
     ]
+    static let idKey = "id"
+    static let createdKey = "created"
+    static let pinnedKey = "pinned"
+    static let colorKey = "color"
+    /// Written by earlier builds; the archive is a folder.
+    static let archivedKey = "archived"
 
     /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides
     /// Leaf's own keys, both in `note` and in the file on disk (a sync may have added text meanwhile).
@@ -1467,7 +1471,7 @@ public actor NoteStore {
         let files = ([folder] + notebooks()).flatMap { (try? Self.noteFiles(in: $0)) ?? [] }
         for file in files {
             guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
-                NoteText(parsing: string)["id"] == id.uuidString
+                NoteText(parsing: string)[Self.idKey] == id.uuidString
             else { continue }
             return file
         }
@@ -1564,7 +1568,7 @@ public actor NoteStore {
             return .restored(entry.url)
         }
         var text = NoteText(parsing: entry.text)
-        text["id"] = UUID().uuidString
+        text[Self.idKey] = UUID().uuidString
         let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
         try Self.coordinated(writing: copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
         return .savedAsConflictCopy(copy)
@@ -1621,7 +1625,7 @@ public actor NoteStore {
         var copy = data
         if let string = String(validating: data, as: UTF8.self) {
             var text = NoteText(parsing: string)
-            if text["id"] != nil { text["id"] = UUID().uuidString }  // the copy is a separate note
+            if text[Self.idKey] != nil { text[Self.idKey] = UUID().uuidString }  // the copy is a separate note
             // Kept for good: a copy that trashed itself could go before anyone saw it.
             for key in [SelfDelete.periodKey, SelfDelete.dateKey] where text[key] != nil { text[key] = nil }
             copy = Data(text.text.utf8)

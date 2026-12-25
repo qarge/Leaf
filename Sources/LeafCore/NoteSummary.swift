@@ -94,13 +94,13 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         let title = NoteNaming.title(of: text.body)
         self.init(
             url: url,
-            noteID: text["id"].flatMap(UUID.init(uuidString:)),
+            noteID: text[NoteStore.idKey].flatMap(UUID.init(uuidString:)),
             title: title ?? url.deletingPathExtension().lastPathComponent,
             preview: Self.preview(of: text.body, skippingTitle: title != nil),
-            created: text["created"].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
+            created: text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
             modified: fileModified,
-            pinned: text["pinned"] == "true",
-            color: text["color"].flatMap(NoteColor.init(rawValue:)),
+            pinned: text[NoteStore.pinnedKey] == "true",
+            color: text[NoteStore.colorKey].flatMap(NoteColor.init(rawValue:)),
             deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
             body: text.body, encrypted: encrypted)
     }
@@ -112,14 +112,10 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         var words: [String] = []
         var length = 0
         for line in lines where !line.isEmpty && !line.hasPrefix("```") && !line.hasPrefix("---") {
-            var text = line[...]
-            for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
-                while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
-            }
-            let cleaned = text.filter { !"*`~=".contains($0) }
-            guard !cleaned.isEmpty else { continue }
-            words.append(cleaned)
-            length += cleaned.count + 1
+            let plain = NoteNaming.plainTitle(line)
+            guard !plain.isEmpty else { continue }
+            words.append(plain)
+            length += plain.count + 1
             if length >= limit { break }
         }
         let joined = words.joined(separator: " ")

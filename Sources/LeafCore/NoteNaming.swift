@@ -8,20 +8,19 @@ public enum NoteNaming {
     /// APFS allows 255 UTF-8 bytes per name. Keep room for ".md" and a " 999" collision suffix.
     static let maxBaseNameBytes = 255 - 3 - 4
 
-    /// The note title: the first non-empty line of the body with leading Markdown markers
-    /// (headings, list items, checkboxes, quotes) and inline emphasis characters removed.
+    /// The note title: the body's first line that says something, in plain words.
     public static func title(of body: String) -> String? {
-        for rawLine in body.split(whereSeparator: \.isNewline) {
-            var line = rawLine.drop(while: \.isWhitespace)
-            for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
-                while line.hasPrefix(marker) {
-                    line = line.dropFirst(marker.count).drop(while: \.isWhitespace)
-                }
-            }
-            let title = line.filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
-            if !title.isEmpty { return title }
+        body.split(whereSeparator: \.isNewline).lazy.map(plainTitle).first { !$0.isEmpty }
+    }
+
+    /// A line of Markdown in plain words: without the markers it begins with (headings, list items, checkboxes, quotes)
+    /// and the characters of inline emphasis.
+    static func plainTitle(_ line: some StringProtocol) -> String {
+        var text = line[...].drop(while: \.isWhitespace)
+        for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
+            while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
         }
-        return nil
+        return String(text).filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
     }
 
     /// A safe file name (with the `.md` extension) for a note title. Untitled notes are named

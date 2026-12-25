@@ -53,7 +53,7 @@ public enum SelfDelete {
 
     /// Whether the note's day has come. A pinned note is never due.
     public static func isDue(_ text: NoteText, today: Date, calendar: Calendar = .current) -> Bool {
-        guard text["pinned"] != "true", let date = date(of: text, calendar: calendar) else { return false }
+        guard text[NoteStore.pinnedKey] != "true", let date = date(of: text, calendar: calendar) else { return false }
         return calendar.startOfDay(for: today) >= date
     }
 

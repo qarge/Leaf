@@ -275,15 +275,14 @@ enum Preferences {
     }
 
     /// The archive folders chosen before the one in use. The picture check reads them too: a note archived there may
-    /// link a picture (`NoteStore.pastArchives`; review of the race fix, round 4).
+    /// link a picture (`NoteStore.pastArchives`).
     static var pastArchiveFolders: [URL] {
         (store.stringArray(forKey: pastArchiveFolderPaths) ?? []).map { URL(filePath: $0) }
     }
 
     /// Adds the archive folder in use to `pastArchiveFolders` before another is chosen. `Archive` inside the notes
     /// folder needs no place there: the notes folder is read whole. Nor does one that holds nothing the picture check
-    /// reads, such as a folder chosen by mistake: read at every check, it would only slow it, or stop it for good
-    /// (review of the past-archives fix).
+    /// reads, such as a folder chosen by mistake: read at every check, it would only slow it, or stop it for good.
     static func rememberArchiveFolder() {
         guard let folder = archiveFolder, !Attachments.namesNothing(in: folder) else { return }
         let path = folder.path

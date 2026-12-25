@@ -22,7 +22,7 @@ extension NSPasteboard {
 
     /// Starts a copy: clears the pasteboard and declares Leaf's marks (`copyMarks`), then `types`, in one declaration,
     /// and writes the marks; the caller then writes each of `types`. A clipboard manager that looks as soon as
-    /// `changeCount` moves never sees the content without the marks (final review, item 5).
+    /// `changeCount` moves never sees the content without the marks.
     public func markAsCopiedHere(declaring types: [PasteboardType], isConcealed: Bool = false) {
         let marks = Self.copyMarks(isConcealed: isConcealed)
         declareTypes(marks.map(\.type) + types, owner: nil)

@@ -6,7 +6,7 @@ import Testing
 
 @testable import LeafCore
 
-/// Whether the app that opens a link comes to the front, from its own Info.plist (PROGRESS item 26).
+/// Whether the app that opens a link comes to the front, from its own Info.plist.
 @Suite struct AppBundleTests {
     let folder: TemporaryFolder
 

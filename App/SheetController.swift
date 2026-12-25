@@ -408,7 +408,7 @@ final class SheetController: NSObject {
     /// Something opened in another app takes the user there: the sheet hides, when Settings ask for that (CV-14.17).
     /// The app opened takes the keyboard: handed back to the last app as well, that one could come in front of it.
     /// One that never comes to the front (`AppBundle.isBackgroundOnly`) takes none, so it goes back to the last app,
-    /// or Leaf stayed active with no window (PROGRESS item 26).
+    /// or Leaf stayed active with no window.
     private func stepAside(opener: URL? = nil) {
         guard
             Preferences.isOn(

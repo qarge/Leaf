@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// What became of the plain originals of sealed pictures (whole-note encryption design, 2026-12-06).
+/// What became of the plain originals of sealed pictures (ADR-0020).
 public struct PictureRemoval: Sendable, Equatable {
     /// Deleted for good.
     public var removed: [URL] = []
@@ -16,6 +16,6 @@ public struct PictureRemoval: Sendable, Equatable {
     public var heldBack: [URL] = []
     /// The version 1 and 2 notes that keep them back: their links cannot be read.
     public var olderNotes: [URL] = []
-    /// The held-back list could not take them: they stay, and nothing tries them again (final review, residual 1).
+    /// The held-back list could not take them: they stay, and nothing tries them again.
     public var unrecorded: [URL] = []
 }

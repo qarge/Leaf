@@ -7,7 +7,7 @@ import Testing
 
 @testable import LeafCore
 
-/// Sealed picture files (whole-note encryption design, 2026-12-06).
+/// Sealed picture files (ADR-0020).
 @Suite struct SealedPictureTests {
     let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 1, 2, 3, 4])
 
@@ -21,7 +21,7 @@ import Testing
     }
 
     /// Every key is 256 bits, as `newKey` and a link's 43 characters make it: a shorter one neither seals nor opens a
-    /// file made with it (review of Task 3).
+    /// file made with it.
     @Test func onlyA256BitKeySealsOrOpens() throws {
         let short = SymmetricKey(size: .bits128)
         #expect(throws: (any Error).self) { try SealedPicture.seal(png, named: "a.png", with: short) }

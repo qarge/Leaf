@@ -12,7 +12,7 @@ public enum Attachments {
     public static let folderName = "attachments"
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
-    /// shows none, and sealing leaves none as it is (whole-note encryption design, 2026-12-06).
+    /// shows none, and sealing leaves none as it is (ADR-0020).
     public static let largestPicture = 200 * 1024 * 1024
 
     /// The folder of pictures of `notesFolder`, whether it exists or not.
@@ -41,8 +41,7 @@ public enum Attachments {
 
     /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
     /// editor, the exports and the sealing of a note's pictures find pictures by this one rule, and read the scheme as
-    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (whole-note
-    /// encryption design, 2026-12-06).
+    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (ADR-0020).
     public static func pictureURL(for source: String, in folder: URL?) -> URL? {
         let source = SealedPicture.parts(of: source).path
         switch LinkScheme.of(source) {
@@ -107,7 +106,7 @@ extension Attachments {
     /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
     /// folder or an embed (`PictureSealing.plainLinkNames`, `namesPointedAt`), and, for a sealed note, by its plain
     /// `plain-links` list. A name inside another, `data.png` for `a.png`, is no link: it sent a picture no note links
-    /// to the Trash with a note (Task 6's review). Only the folder's own files are taken, matched by name: the list is
+    /// to the Trash with a note. Only the folder's own files are taken, matched by name: the list is
     /// text anyone can edit.
     static func files(linkedFrom texts: [String], notesFolder: URL) -> [URL] {
         let joined = texts.joined(separator: "\n")
@@ -154,7 +153,7 @@ extension Attachments {
 
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,
     /// and it holds no file but hidden ones and no file iCloud has not brought down. Such a folder, once the archive,
-    /// is not remembered among the archives used before (review of the past-archives fix). `other`, a folder that may
+    /// is not remembered among the archives used before. `other`, a folder that may
     /// lie in it, is left out.
     public static func namesNothing(in folder: URL, besides other: URL? = nil) -> Bool {
         let folder = folder.resolvingSymlinksInPath()  // walked as the link, it is no folder
@@ -186,17 +185,17 @@ extension Attachments {
 
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
-    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final
-    /// review, item 4). `nil` when that cannot be known for sure — a file, an entry or a folder could not be read, or
-    /// iCloud has not downloaded a file yet — and then every picture stays. So does every picture when a file it reads
-    /// was written, replaced, added or moved in while it read them: that file may now name one the walk passed by
-    /// (open item of 2026-12-08). `walking` runs as the walk starts; tests replace it.
+    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back. `nil`
+    /// when that cannot be known for sure — a file, an entry or a folder could not be read, or iCloud has not
+    /// downloaded a file yet — and then every picture stays. So does every picture when a file it reads was written,
+    /// replaced, added or moved in while it read them: that file may now name one the walk passed by. `walking` runs as
+    /// the walk starts; tests replace it.
     static func stillNamed(
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
         trustsVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
         // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
-        // folder, and every picture would stay for good (review of the past-archives fix, round 2). One pointed
+        // folder, and every picture would stay for good. One pointed
         // elsewhere during the walk leads to a folder it did not read (round 3).
         let given = places
         let places = places.map { $0.resolvingSymlinksInPath() }
@@ -254,8 +253,7 @@ extension Attachments {
     }
 
     /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
-    /// changed, which any write, move or change of its dates moves on and no program can set back (open item of
-    /// 2026-12-08).
+    /// changed, which any write, move or change of its dates moves on and no program can set back.
     struct FileStamp: Equatable {
         /// The file's number on its disk; nil when it cannot be read.
         let number: UInt64?
@@ -328,10 +326,10 @@ extension Attachments {
     }
 
     /// Whether the links of a note's file `text` can be read. An encrypted note's cannot: it may name any picture
-    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it (review of Task 8),
-    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (whole-note
-    /// encryption design, 2026-12-06), and only with the list as this build writes it. Its plain frontmatter is still
-    /// read for names: the sealed block is base64 and names nothing.
+    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it,
+    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (ADR-0020), and only
+    /// with the list as this build writes it. Its plain frontmatter is still read for names: the sealed block is base64
+    /// and names nothing.
     static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
         let note = NoteText(parsing: text)
         guard NoteCipher.isSealed(note.body) else { return true }
@@ -341,7 +339,7 @@ extension Attachments {
 
     /// Whether a sealed note's plain `plain-links` can be trusted: a version 3 note that carries the key, empty when it
     /// links no plain file. A build before the list wrote none, and an early one wrote `true`: that note may link any
-    /// plain file until an unlock writes it again (final review, item 1).
+    /// plain file until an unlock writes it again.
     static func listsItsPlainLinks(_ note: NoteText) -> Bool {
         guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
             return false
@@ -363,7 +361,7 @@ extension Attachments {
 
     /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under
     /// the name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it
-    /// back under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    /// back under that name (ADR-0020). Call it off the main thread.
     public static func writeSealed(
         _ bytes: Data, preferredName: String, untitledPrefix: String, fileExtension: String, with key: SymmetricKey,
         to reserved: URL, now: Date = Date()

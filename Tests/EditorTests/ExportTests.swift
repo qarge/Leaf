@@ -156,7 +156,7 @@ import Testing
     // MARK: PDF pages
 
     /// No page of a PDF goes through a file, pictures included: one from an encrypted note is never written plain
-    /// (whole-note encryption design, 2026-12-06). Other tests write their own folders there meanwhile, so only PDFs
+    /// (ADR-0020). Other tests write their own folders there meanwhile, so only PDFs
     /// are compared.
     @Test func aPDFLeavesNothingInTheTemporaryFolder() throws {
         func pdfs() throws -> Set<String> {
@@ -176,7 +176,7 @@ import Testing
     }
 
     /// A picture taller than a page is one line no page can hold: AppKit moves the cut back to the line's top, and the
-    /// pages never advanced (final review, item 6). It is cut through, as the print machinery does.
+    /// pages never advanced. It is cut through, as the print machinery does.
     @Test func aLineTallerThanAPageEnds() throws {
         try redPNG(width: 100, height: 3000).write(to: folder.attachments.appending(path: "tall.png"))
 
@@ -189,7 +189,7 @@ import Testing
     }
 
     /// Each page holds only the lines it shows: a page drew a whole paragraph and hid what fell outside it, so a search
-    /// in Preview found a page's neighbouring lines on it (review of task 4).
+    /// in Preview found a page's neighbouring lines on it.
     @Test(arguments: [" ", "\n\n"]) func eachWordIsOnOnePage(apart space: String) throws {
         let words = (1...1500).map { String(format: "w%04d", $0) }
         let data = try Export.data(.pdf, body: words.joined(separator: space), title: "t")

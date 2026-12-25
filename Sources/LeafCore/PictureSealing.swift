@@ -4,9 +4,9 @@
 import Foundation
 import MarkdownEngine
 
-/// Seals a note's pictures when it is encrypted and gives them back when the encryption is removed (whole-note
-/// encryption design, 2026-12-06). Links are found as the Markdown engine reads them, so text in code blocks stays
-/// text, and only a link's source is replaced.
+/// Seals a note's pictures when it is encrypted and gives them back when the encryption is removed (ADR-0020). Links
+/// are found as the Markdown engine reads them, so text in code blocks stays text, and only a link's source is
+/// replaced.
 public enum PictureSealing {
     /// A link of the note to a file, a picture or not.
     private struct FileLink {
@@ -34,7 +34,7 @@ public enum PictureSealing {
                 }
                 // The destination follows the text as `](source`, kept as written (the parser unescapes nothing, and
                 // `<…>` holds it as it is), so it is found there. An empty source names no file: nothing of it stays
-                // readable, and it is counted nowhere (review of Task 5).
+                // readable, and it is counted nowhere.
                 let lineEnd = line.range.location + line.range.length
                 let after = line.range.location + span.range.location + span.range.length
                 guard after < lineEnd else { continue }
@@ -86,7 +86,7 @@ public enum PictureSealing {
     }
 
     /// Leaf's own plain frontmatter key on a version 3 note whose text still links files in `attachments` plain: it
-    /// lists their names, which the sweep cannot read in the block, so those files stay (review of Task 8).
+    /// lists their names, which the sweep cannot read in the block, so those files stay.
     public static let plainLinksKey = "plain-links"
 
     /// The names of the files in `attachments` that `text` links by anything but a sealed link: a picture or any other
@@ -111,9 +111,9 @@ public enum PictureSealing {
     /// a file by its name, `[[…`: how HTML, a reference link, a file address or a person's own frontmatter, and
     /// Obsidian's `![[a.png]]`, link a picture the Markdown engine does not read as a link. Encoded as
     /// `plainLinkNames` lists them. Only those places are compared with the folder's names: searching the text for
-    /// every file took seconds for a long note and a thousand pictures (final review). Only files there are named, a
+    /// every file took seconds for a long note and a thousand pictures. Only files there are named, a
     /// picture iCloud has evicted (`.name.icloud`) included: what follows `attachments/` or `[[` may be any words, or
-    /// another note's title, which an encrypted note's plain list must not show (review of group A). Throws when the
+    /// another note's title, which an encrypted note's plain list must not show. Throws when the
     /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
         let lower = text.lowercased()
@@ -258,7 +258,7 @@ public enum PictureSealing {
                         let base = String(opened.name[..<dot])
                         let ext = String(opened.name[opened.name.index(after: dot)...])
                         // A name Leaf makes no file with keeps the sealed link; any other failure to make the file
-                        // stops the unsealing, as a write that fails does (review of Task 5).
+                        // stops the unsealing, as a write that fails does.
                         var reserved: (url: URL, relativePath: String)?
                         do {
                             reserved =

@@ -17,7 +17,7 @@ public enum NoteStoreError: Error, Equatable, Sendable {
     /// be read, or until someone moves the file out of the journal's folder.
     case unreadableJournalEntry(URL)
     /// The held-back list cannot be read or written now, so a save that would unlink plain originals writes nothing:
-    /// an original is never unlinked without a record of it (final review, residual 1).
+    /// an original is never unlinked without a record of it.
     case heldBackListUnavailable
     /// The file is in neither this store's notes folder nor its archive, so the store never moves it: a note of
     /// another folder would leave that folder for this one's trash, archive or notebooks.

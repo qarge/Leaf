@@ -150,7 +150,7 @@ import Testing
 
     /// Clipboard managers skip a copy that carries `org.nspasteboard.ConcealedType`; an encrypted note's copy has it,
     /// declared in the one declaration that clears the pasteboard and names the content's types, before them: a manager
-    /// that looks as soon as `changeCount` moves never sees the content without it (final review, item 5).
+    /// that looks as soon as `changeCount` moves never sees the content without it.
     @Test func aCopyFromAnEncryptedNoteIsConcealed() {
         editor.load(marked: "one «two» three")
         let pasteboard = makePasteboard()

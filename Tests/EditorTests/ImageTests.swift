@@ -90,7 +90,7 @@ import Testing
         #expect(editor.picture(for: "https://example.com/a.png", width: 300) == nil, "the web is not fetched")
     }
 
-    /// A sealed copy of the picture in `attachments` (whole-note encryption design, 2026-12-06).
+    /// A sealed copy of the picture in `attachments` (ADR-0020).
     private func sealPicture() throws -> (path: String, key: SymmetricKey, png: Data) {
         let png = try Data(contentsOf: folder.url.appending(path: "pic.png"))
         let key = SealedPicture.newKey()

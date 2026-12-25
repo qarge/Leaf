@@ -130,8 +130,7 @@ public struct NoteText: Sendable, Equatable {
     }
 
     /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil:
-    /// YAML's rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses (review of
-    /// Task 1).
+    /// YAML's rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses.
     static func keyName(of line: String) -> String? { keyAndValue(of: line)?.key }
 
     /// The key and what follows its colon.

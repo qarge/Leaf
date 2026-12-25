@@ -5,7 +5,7 @@ import Testing
 
 @testable import LeafCore
 
-/// The owner's rules for shortcuts (audit AP-7, 2026-09-26).
+/// The owner's rules for shortcuts (audit AP-7).
 @Suite struct ShortcutRulesTests {
     private let space = 49, n = 45, b = 11, f5 = 96
 
@@ -59,7 +59,7 @@ import Testing
                 ])
     }
 
-    /// A global action and an in-sheet one share a title: the one with the keys still counts (PROGRESS item 27).
+    /// A global action and an in-sheet one share a title: the one with the keys still counts.
     @Test func actionsWithOneTitleAllCount() {
         let global = ShortcutKeys(key: n, modifiers: [.control, .option], isFunctionKey: false)
         let inSheet = ShortcutKeys(key: n, modifiers: [.command], isFunctionKey: false)

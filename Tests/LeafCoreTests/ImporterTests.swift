@@ -45,7 +45,7 @@ import Testing
         #expect(HTMLToMarkdown.convert("<style>div{}</style><div>Only text</div>") == "Only text")
     }
 
-    /// A picture that cannot be taken is told of, never dropped without a word (review of ee35d77).
+    /// A picture that cannot be taken is told of, never dropped without a word.
     @Test(arguments: ["data:image/svg+xml;base64,AQID", "data:image/png,AQID", "https://x.org/a.png"])
     func aPictureThatCannotBeTakenIsToldOf(source: String) {
         var lost = 0
@@ -142,7 +142,7 @@ import Testing
     }
 
     /// A link to a file that is no picture copies nothing, even from inside the imported folder: a key or a document
-    /// beside a chosen note stays where it is (review of the file import, 2026-12-15).
+    /// beside a chosen note stays where it is.
     @Test func onlyPictureFilesComeIn() throws {
         let source = root.appending(path: "Export")
         for folder in [source, notes] {
@@ -162,7 +162,7 @@ import Testing
         #expect(attachments.count == 1 && attachments[0].hasSuffix(".JPG"), "the picture alone")
     }
 
-    /// Files chosen on their own (review of the file import, 2026-12-15): each takes pictures from its own folder
+    /// Files chosen on their own: each takes pictures from its own folder
     /// only, never from a folder the files merely share, and the notebook has the name given.
     @Test func chosenFilesTakePicturesFromTheirOwnFolders() throws {
         let downloads = root.appending(path: "Downloads")
@@ -191,7 +191,7 @@ import Testing
             try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
     }
 
-    /// What chosen items bring in (reviews of the file import, 2026-12-15): each file once, the text files of a
+    /// What chosen items bring in: each file once, the text files of a
     /// chosen folder with that folder as where their pictures come from, the widest chosen folder when a file is in
     /// two or is also chosen on its own, and a file chosen alone with its own folder, never one the items only share.
     @Test func chosenItemsGiveEachFileTheWidestChosenFolder() throws {
@@ -232,8 +232,7 @@ import Testing
         #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
     }
 
-    /// A picture's name may hold spaces, as one without a name does: the link is written so that Markdown reads it
-    /// (review of ee35d77).
+    /// A picture's name may hold spaces, as one without a name does: the link is written so that Markdown reads it.
     @Test func aSavedPicturesLinkIsAPicture() throws {
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
 
@@ -277,7 +276,7 @@ import Testing
         #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
     }
 
-    /// Chosen folders of one name are listed apart (a review of 2026-12-15): each by as much of its path's end as no
+    /// Chosen folders of one name are listed apart: each by as much of its path's end as no
     /// other chosen folder shares, two called Notes in folders called 2024 too; a name nothing shares stays short.
     @Test func chosenFoldersOfOneNameAreListedApart() {
         let folders = [
@@ -293,7 +292,7 @@ import Testing
             ])
     }
 
-    /// A folder inside a chosen folder never shares a heading with another chosen folder (a review of 2026-12-15):
+    /// A folder inside a chosen folder never shares a heading with another chosen folder:
     /// `2024` holding a `Notes` beside a chosen `2024/Notes` read apart, and a subfolder keeps its chosen folder's name
     /// in front of it.
     @Test func foldersInsideChosenFoldersAreListedApart() {

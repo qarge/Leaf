@@ -14,8 +14,7 @@ public enum SealedPictureError: Error, Equatable, Sendable {
 
 /// A picture of an encrypted note, sealed in its own file with its own key; the key travels in the note's link. The
 /// file is `"LEAFPIC"` and a version byte, then an AES-GCM combined box that authenticates those 8 bytes; its plaintext
-/// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (whole-note
-/// encryption design, 2026-12-06).
+/// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (ADR-0020).
 public enum SealedPicture {
     /// The extension of a sealed picture's file.
     public static let fileExtension = "leafpic"

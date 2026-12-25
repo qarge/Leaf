@@ -10,7 +10,7 @@ public enum ReminderSyntax {
     public static let defaultHour = 9
 
     /// The first reminder in `range` of `c` that does not touch `code` (inline code ranges, sorted). Each `(@` is
-    /// looked at once, a fixed number of characters on, so a line full of them stays linear (PERF-1).
+    /// looked at once, a fixed number of characters on, so a line full of them stays linear (audit PERF-1).
     static func first(in c: [UInt16], range: Range<Int>, avoiding code: [NSRange]) -> (
         range: NSRange, time: ReminderTime
     )? {

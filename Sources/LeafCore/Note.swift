@@ -42,8 +42,7 @@ public struct Note: Sendable, Equatable, Identifiable {
     }
 
     /// Whether the note's stored `plain-links` is what its next version 3 write gives it. Not so for a note an older
-    /// build wrote (no key, or `true`), which the sweep does not trust: `finishSealing` writes it again at unlock
-    /// (final review, item 1).
+    /// build wrote (no key, or `true`), which the sweep does not trust: `finishSealing` writes it again at unlock.
     public func plainLinksAreCurrent(notesFolder: URL) -> Bool {
         text[PictureSealing.plainLinksKey] == NoteStore.plainLinks(of: text, notesFolder: notesFolder)
     }

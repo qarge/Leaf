@@ -22,8 +22,8 @@ final class ReminderClock {
     /// How long after a change the notes are read again, so a burst of saves reads them once.
     private static let reloadDelay = Duration.seconds(1)
 
-    /// macOS refused the notifications: an ad-hoc build gets no prompt, only a place in System Settings (the spike of
-    /// 2026-10-15). Called once per run, the first time reminders need them.
+    /// macOS refused the notifications: an ad-hoc build gets no prompt, only a place in System Settings. Called once
+    /// per run, the first time reminders need them.
     var onNotAllowed: () -> Void = {}
     private var reminders: [Due] = []
     private var timer: Timer?

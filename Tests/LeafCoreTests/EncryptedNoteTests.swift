@@ -45,7 +45,7 @@ import Testing
     }
 
     /// The note is kept in the order its file opens to, Leaf's own lines first, from Encrypt on: a version read from
-    /// disk then merges over the same lines, and lines that only moved make no conflict copy (review of Task 2).
+    /// disk then merges over the same lines, and lines that only moved make no conflict copy.
     @Test func aNoteSealedWholeIsKeptInTheOrderItsFileOpens() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
         note.text["tags"] = "a"  // a line of the person's own, above one of Leaf's
@@ -362,7 +362,7 @@ import Testing
         #expect(named == nil, "unknown, so every picture stays")
     }
 
-    // MARK: Sealed whole (whole-note encryption design, 2026-12-06)
+    // MARK: Sealed whole (ADR-0020)
 
     @Test func anEncryptedFileShowsOnlyLeafsKeys() async throws {
         let note = try await encryptedNote("# Diary\nsecret", hint: "usual", tags: "x")

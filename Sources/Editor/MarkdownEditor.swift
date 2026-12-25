@@ -114,8 +114,8 @@ public final class MarkdownEditor: NSObject {
     /// The scroll to the caret's line that waits for the layout.
     private var centering: Task<Void, Never>?
 
-    /// The note in the editor is encrypted, locked or not: a picture pasted into it is sealed (whole-note encryption
-    /// design, 2026-12-06). The app sets it with the note; a note's own window never shows an encrypted note.
+    /// The note in the editor is encrypted, locked or not: a picture pasted into it is sealed (ADR-0020). The app sets
+    /// it with the note; a note's own window never shows an encrypted note.
     public var holdsEncryptedNote = false
     /// The new text of `load()` is going in: it is no edit of the person's.
     private var isLoading = false
@@ -638,13 +638,12 @@ public final class MarkdownEditor: NSObject {
 
     /// The bytes and the file name (a sealed picture's own name) of the picture `source` names; nil when missing, not a
     /// regular file, over `largestPicture`, or sealed and not opened by the link's key. The one reader of the editor
-    /// and the exports: a sealed picture is opened in memory, its plain bytes never reach the disk (whole-note
-    /// encryption design, 2026-12-06).
+    /// and the exports: a sealed picture is opened in memory, its plain bytes never reach the disk (ADR-0020).
     nonisolated static func pictureData(for source: String, in folder: URL?) -> (bytes: Data, name: String)? {
         guard let url = pictureURL(for: source, in: folder), isReadablePicture(url) else { return nil }
         let isSealed = url.pathExtension.lowercased() == SealedPicture.fileExtension
         let key = SealedPicture.parts(of: source).key
-        // A sealed file its link holds no key for is not read: nothing could open it (review of Task 4).
+        // A sealed file its link holds no key for is not read: nothing could open it.
         guard !isSealed || key != nil,
             let file = try? Data(contentsOf: url, options: .mappedIfSafe)  // unreadable: shown as missing
         else { return nil }
@@ -861,7 +860,7 @@ public final class MarkdownEditor: NSObject {
     // MARK: Tables
 
     /// The characters of the whole table a line belongs to, when it is part of one.
-    private func tableRange(containing index: Int) -> NSRange? {
+    private func tableRange(inLineAt index: Int) -> NSRange? {
         document.tableLines(around: index).map(document.rangeWithBreaks)
     }
 
@@ -940,7 +939,7 @@ public final class MarkdownEditor: NSObject {
         guard let button = tableButton else { return }
         let selection = clamped(textView.selectedRange())
         guard textView.isEditable, !showsMarkdownSource, storage.length > 0, textView.selectedRanges.count == 1,
-            let table = tableRange(containing: document.lineIndex(containing: selection.location)),
+            let table = tableRange(inLineAt: document.lineIndex(containing: selection.location)),
             let top = containerRect(of: NSRange(location: table.location, length: 0))
         else { return button.removeFromSuperview() }
         let header = document.line(containing: table.location)
@@ -1003,7 +1002,7 @@ public final class MarkdownEditor: NSObject {
     private func sidewaysExtent(inLineAt index: Int) -> (key: Int, width: CGFloat)? {
         let line = document.line(at: index)
         if case .table = line.info.block {
-            guard !isRevealed(line), let table = tableRange(containing: index) else { return nil }
+            guard !isRevealed(line), let table = tableRange(inLineAt: index) else { return nil }
             return (table.location, tableColumns(inLineAt: index).reduce(0, +))
         }
         guard let picture = shownPicture(inLineAt: index) else { return nil }
@@ -1030,7 +1029,7 @@ public final class MarkdownEditor: NSObject {
         guard new != old else { return }
         sidewaysOffsets[key] = new
         let line = document.line(at: index)
-        invalidateDisplay(tableRange(containing: index) ?? line.rangeWithBreak)
+        invalidateDisplay(tableRange(inLineAt: index) ?? line.rangeWithBreak)
         placeTableButtonSoon()
     }
 
@@ -1038,7 +1037,7 @@ public final class MarkdownEditor: NSObject {
     func sidewaysShift(at point: NSPoint) -> CGFloat {
         guard !showsMarkdownSource, storage.length > 0 else { return 0 }
         let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table = line.info.block, !isRevealed(line), let table = tableRange(containing: line.index)
+        guard case .table = line.info.block, !isRevealed(line), let table = tableRange(inLineAt: line.index)
         else { return 0 }
         return sideways(
             key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?
@@ -1538,7 +1537,7 @@ extension MarkdownEditor: NSTextStorageDelegate {
         var affected = document.rangeWithBreaks(of: changedLines.lowerBound...changedLines.upperBound - 1)
         // Widening one cell re-aligns the whole table, so every row of it is redrawn, not just the edited line.
         for index in [changedLines.lowerBound, changedLines.upperBound - 1] {
-            if let table = tableRange(containing: index) { affected = NSUnionRange(affected, table) }
+            if let table = tableRange(inLineAt: index) { affected = NSUnionRange(affected, table) }
         }
         if let copied {  // its button said "Copied"; the edit forgot the copy, so it says Copy again
             let fence = shift(NSRange(location: copied, length: 0), by: replaced, delta: delta).location
@@ -1599,7 +1598,7 @@ extension MarkdownEditor: NSTextLayoutManagerDelegate {
             copyLabel: currentCopyLabel(inLineAt: line.index))
         decorations.isDimmed = isFocusModeOn && !isRevealed(line)
         if case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line),
-            let table = tableRange(containing: line.index), case let columns = tableColumns(inLineAt: line.index),
+            let table = tableRange(inLineAt: line.index), case let columns = tableColumns(inLineAt: line.index),
             !columns.isEmpty
         {
             // The delimiter row is drawn as a row of its own only while it shows its Markdown.

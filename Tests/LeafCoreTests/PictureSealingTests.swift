@@ -7,7 +7,7 @@ import Testing
 
 @testable import LeafCore
 
-/// Sealing and unsealing a note's picture links (whole-note encryption design, 2026-12-06).
+/// Sealing and unsealing a note's picture links (ADR-0020).
 @Suite struct PictureSealingTests {
     let a = Data([1, 2, 3, 4, 5])
     let b = Data([9, 8, 7])
@@ -37,7 +37,7 @@ import Testing
             .filter { $0.pathExtension == SealedPicture.fileExtension }
     }
 
-    /// What a version 3 note's `plain-links` lists (review of Task 8): the name of every file in `attachments` a link
+    /// What a version 3 note's `plain-links` lists: the name of every file in `attachments` a link
     /// of any kind names, the file there or not, unless the link is sealed; encoded as Leaf writes links, so a name
     /// with spaces stays one word, sorted, each once.
     @Test func thePlainLinksIntoAttachmentsAreListedByName() throws {
@@ -125,7 +125,7 @@ import Testing
     }
 
     /// A picture iCloud has evicted shows as `.name.icloud` until it comes down: still a file the text points at, and
-    /// listed (review of group A).
+    /// listed.
     @Test func anEvictedPictureIsStillPointedAt() throws {
         _ = try put(a, ".b.png.icloud", in: notes)
         _ = try put(a, ".x.leafpic.icloud", in: notes)
@@ -134,7 +134,7 @@ import Testing
     }
 
     /// A text that points nowhere into the folder needs no listing of it, which every save of an unlocked note would
-    /// pay for: nothing is named, even when the folder cannot be listed (review of group A).
+    /// pay for: nothing is named, even when the folder cannot be listed.
     @Test func aTextPointingNowhereNeedsNoListing() throws {
         let folder = Attachments.folder(in: notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder)
@@ -214,7 +214,7 @@ import Testing
     }
 
     /// A plain file that cannot be made stops the unsealing, as one that cannot be written does, so the note stays
-    /// encrypted with every picture; only a name Leaf makes no file with keeps its sealed link (review of Task 5).
+    /// encrypted with every picture; only a name Leaf makes no file with keeps its sealed link.
     @Test func aPlainFileThatCannotBeMadeStopsTheUnsealing() throws {
         let key = SealedPicture.newKey()
         _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
@@ -230,7 +230,7 @@ import Testing
     }
 
     /// A copy that fails takes the copies made before it away, and the body is not rewritten: nothing half-sealed, and
-    /// no sealed file that no link opens (Task 5, ruling 3).
+    /// no sealed file that no link opens.
     @Test func aCopyThatFailsTakesTheOthersAway() throws {
         _ = try put(a, "a.png", in: notes)
         let unreadable = try put(b, "b.png", in: notes).path
@@ -243,7 +243,7 @@ import Testing
     }
 
     /// A plain link to a sealed picture, `[photo](….leafpic#key=…)`, is unsealed with the picture links to it: left
-    /// sealed, it would name a file no key opens once the note is plain (review of Task 5).
+    /// sealed, it would name a file no key opens once the note is plain.
     @Test func aPlainLinkToASealedPictureIsUnsealedToo() throws {
         let key = SealedPicture.newKey()
         _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
@@ -254,7 +254,7 @@ import Testing
     }
 
     /// Every destination is found where it is written, escaped or in `<…>`; an empty one names nothing that stays
-    /// readable (review of Task 5).
+    /// readable.
     @Test func everyDestinationIsFoundAsWritten() throws {
         _ = try put(a, "a (1).png", in: notes)
         let body = "![](<attachments/a (1).png>) ![](attachments/a%20\\(1\\).png) ![]()"

@@ -47,11 +47,10 @@ public actor NoteStore {
     /// Journal entries written, moved aside or removed after a save, by recovery folder, counted by every store of this
     /// run: the folder opened again makes a new store, and the old one may still save. A sweep that sees the
     /// count change while it looks for links holds every picture back. A count, not the journal folder's time, which
-    /// moves in whole seconds on some disks (reviews of the race fix).
+    /// moves in whole seconds on some disks.
     private static let journalChanges = OSAllocatedUnfairLock(initialState: [String: Int]())
     /// The stores opened for each recovery folder in this run. Only the last one removes pictures: an older one walks
-    /// the archive it was opened with, and a note the newer one moved into its own goes unread (review of the race
-    /// fix, round 3).
+    /// the archive it was opened with, and a note the newer one moved into its own goes unread.
     private static let storesOpened = OSAllocatedUnfairLock(initialState: [String: Int]())
 
     /// The notes folder.
@@ -67,8 +66,7 @@ public actor NoteStore {
     /// (`acceptDiskVersion`).
     private var pendingDisk: [UUID: DiskVersion] = [:]
     /// The file's text, as last read or written, while `baseTexts` holds it opened (an unlocked note): `forgetUnlock`
-    /// and `lock` make it the base again, so no line the person wrote stays in the store (whole-note encryption design,
-    /// 2026-12-06).
+    /// and `lock` make it the base again, so no line the person wrote stays in the store (ADR-0020).
     private var sealedTexts: [UUID: String] = [:]
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
@@ -119,7 +117,7 @@ public actor NoteStore {
     /// The plain originals of sealed pictures held back until no note may name them: a JSON array of `HeldBackEntry`,
     /// beside the recovery folder (never in it: recovery lists that folder), so shared by every notes folder. Losing it
     /// leaves those originals in place, and one another notes folder shows through a link is no longer known to be
-    /// shared (whole-note encryption design, 2026-12-06).
+    /// shared (ADR-0020).
     nonisolated let heldBackList: URL
 
     /// Reads a note file before it is written over. Tests replace it to make a read fail.
@@ -237,9 +235,8 @@ public actor NoteStore {
     /// text; otherwise the other version is first preserved as a conflict copy.
     ///
     /// `originals` are the plain pictures this save unlinks, sealed (`PictureSealing.sealLinks`): they go on the
-    /// held-back list once the text is on disk, and never for a save that fails, whose note may still show them
-    /// (final review, residual 2). The list is checked first: when it cannot take them, nothing is written
-    /// (`NoteStoreError.heldBackListUnavailable`).
+    /// held-back list once the text is on disk, and never for a save that fails, whose note may still show them. The
+    /// list is checked first: when it cannot take them, nothing is written (`NoteStoreError.heldBackListUnavailable`).
     @discardableResult
     public func save(_ note: Note, holdingBack originals: [URL] = []) throws -> Note {
         // An empty editor over a locked note, or a stale copy of it, must not replace the sealed text (ADR-0018).
@@ -318,14 +315,13 @@ public actor NoteStore {
         return (sealing.marked, sealing.sealed.text)
     }
 
-    /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (whole-note encryption design,
-    /// 2026-12-06). A version 3 block's `PictureSealing.plainLinksKey` lists the names of the files in `attachments`
-    /// that `text` links plain, written again on every write, empty (`plain-links:`) when there are none and left out
-    /// when the folder cannot be listed (`plainLinks(of:notesFolder:)`): the sweep cannot read the links in the block,
-    /// and keeps the files listed (review of Task 8). A version 3 note without the key, or with an older build's
-    /// `true`, is not trusted (final review, item 1). The body is read on its own as well, as the editor reads it: a
-    /// frontmatter line can open a code fence that would hide its links (re-review of Task 8). `marked` is `text` with
-    /// that list, in the order the sealed text opens to (`NoteText.inOpenedOrder`).
+    /// `text` sealed under `lock`, only Leaf's own frontmatter lines left plain (ADR-0020). A version 3 block's
+    /// `PictureSealing.plainLinksKey` lists the names of the files in `attachments` that `text` links plain, written
+    /// again on every write, empty (`plain-links:`) when there are none and left out when the folder cannot be listed
+    /// (`plainLinks(of:notesFolder:)`): the sweep cannot read the links in the block, and keeps the files listed. A
+    /// version 3 note without the key, or with an older build's `true`, is not trusted. The body is read on its own as
+    /// well, as the editor reads it: a frontmatter line can open a code fence that would hide its links. `marked` is
+    /// `text` with that list, in the order the sealed text opens to (`NoteText.inOpenedOrder`).
     static func sealing(_ text: NoteText, with lock: NoteLock, notesFolder: URL) throws -> (
         marked: NoteText, sealed: NoteText
     ) {
@@ -339,7 +335,7 @@ public actor NoteStore {
     /// body and in the whole text, and those `namesPointedAt` finds in the whole text, sorted and separated by spaces.
     /// A list of one file called `true` is written `./true`, which still names it: `true` alone is an early build's
     /// mark for a list not kept. Nil, the list left out, when the folder of pictures cannot be listed: then no one can
-    /// tell what the note names, and the sweep keeps every picture (final review).
+    /// tell what the note names, and the sweep keeps every picture.
     static func plainLinks(of text: NoteText, notesFolder: URL) -> String? {
         let pointed = try? PictureSealing.namesPointedAt(in: text.text, notesFolder: notesFolder)  // nil keeps all
         guard let pointed else { return nil }
@@ -363,7 +359,7 @@ public actor NoteStore {
             !isSealed || NoteText(parsing: ancestor).body == ours.body
         else { return nil }
         // The `plain-links` list is made again from the merged text (`sealing`): left in, two sides that link other
-        // files would both change its one line and never merge (review of Task 8).
+        // files would both change its one line and never merge.
         func unlisted(_ text: NoteText) -> String {
             guard key?.version == 3 else { return text.text }
             var text = text
@@ -589,15 +585,15 @@ public actor NoteStore {
     /// `openTexts` gives (the open notes, which the files cannot show yet), asked again after the walk: not to the
     /// macOS Trash, where a readable copy would defeat the encryption. While any file may name one and cannot be read
     /// (a version 1 or 2 note among them), they all stay, held back and remembered on the list unless `remembers` is
-    /// false (whole-note encryption design, 2026-12-06).
+    /// false (ADR-0020).
     public func removeOriginals(
         _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
         remembers: Bool = true
     ) async -> PictureRemoval {
         // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
         // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
-        // only those still held back (review of Task 8). One that cannot be looked at now only stays in place, and so
-        // does every one when the list cannot take them: none is removed with no record (final review, item 3).
+        // only those still held back. One that cannot be looked at now only stays in place, and so
+        // does every one when the list cannot take them: none is removed with no record.
         let entries = entries(of: originals)
         let areListed = remembers && (try? list(entries)) != nil  // else none is removed, as above
         var removal = await sweep(
@@ -613,8 +609,7 @@ public actor NoteStore {
 
     /// After a sealed save that failed: removes the sealed `copies` its pictures were written to, which only its text
     /// links, once nothing can write that text: no journal entry of the note waits. One waits when the write itself
-    /// failed, and the next launch may write it back: they wait with it, until a later save of the note replaces it
-    /// (Task 7's review).
+    /// failed, and the next launch may write it back: they wait with it, until a later save of the note replaces it.
     public func discardSealedCopies(_ copies: [URL], of note: Note) {
         guard !copies.isEmpty else { return }
         if hasJournalEntry(for: note.id) {
@@ -637,8 +632,7 @@ public actor NoteStore {
 
     /// Throws `heldBackListUnavailable` unless the list can take entries now: it can be read (or there is none yet),
     /// and the file, or the folder it is written in, can be written. The app asks before it seals a note's pictures at
-    /// a switch or a hide: a save that holds originals back would be refused, and the copies thrown away, every time
-    /// (review of group A).
+    /// a switch or a hide: a save that holds originals back would be refused, and the copies thrown away, every time.
     public func requireHeldBackList() throws {
         let manager = FileManager.default
         let folder = heldBackList.deletingLastPathComponent()
@@ -662,7 +656,7 @@ public actor NoteStore {
 
     /// The entries of `held` that leave the list after the check that gave `removal`: removed, named by another note
     /// (its picture now), or not a file to remove at all. One held back through a link stays listed: it tells the notes
-    /// folder the picture lies in that notes it does not read may show it (review of e7fac22).
+    /// folder the picture lies in that notes it does not read may show it.
     private func checked(_ held: [HeldBackEntry], against removal: PictureRemoval) -> Set<HeldBackEntry> {
         let stillHeld = Set((removal.shared + removal.heldBack).map(HeldBackEntry.path))
         return Set(
@@ -672,8 +666,7 @@ public actor NoteStore {
     }
 
     /// Runs the same check on this notes folder's originals on the list, each still the file that was held back, and
-    /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (whole-note
-    /// encryption design, 2026-12-06).
+    /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (ADR-0020).
     @discardableResult
     public func retryHeldBack(keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String]) async
         -> PictureRemoval
@@ -691,8 +684,8 @@ public actor NoteStore {
                     same.append(entry)
                 } else if !entry.isPossiblyShared, entry.isDeleted {
                     // It leaves the list once it is deleted, not while it is only moved: another notes folder may have
-                    // it now (review of 29dde4f). One another notes folder may show stays: those notes show what is
-                    // put back under its name (review of b0afbc7).
+                    // it now. One another notes folder may show stays: those notes show what is
+                    // put back under its name.
                     settled.insert(entry)
                 }
             } catch {
@@ -707,7 +700,7 @@ public actor NoteStore {
 
     /// After a Remove Encryption whose write failed: deletes for good the plain `pictures` unsealing wrote for `note`,
     /// but only while nothing can link them: the note's file is still sealed, and no journal entry of the note waits,
-    /// whose plain text the next launch would put back with their names in it (review of Task 7). Answers those kept.
+    /// whose plain text the next launch would put back with their names in it. Answers those kept.
     public func removeWrittenBack(_ pictures: [URL], of note: Note) -> [URL] {
         guard !pictures.isEmpty, !hasJournalEntry(for: note.id),
             let disk = try? coordinatedRead(urls[note.id] ?? note.url),  // gone or unreadable: they stay
@@ -728,7 +721,7 @@ public actor NoteStore {
 
     /// Whether the journal holds an entry of the note, its own or one set aside, as recovery reads them: by the id its
     /// name begins with, or the one it holds. A journal that cannot be listed, or an entry that cannot be read, may
-    /// hold one (final review); a file that does not decode is no entry.
+    /// hold one; a file that does not decode is no entry.
     private func hasJournalEntry(for id: UUID) -> Bool {
         guard let files = try? recoveryFolder.items(options: []) else { return true }  // it may hold one
         return files.contains { file in
@@ -774,7 +767,7 @@ public actor NoteStore {
         guard !unnamed.isEmpty else { return removal }
         // A save meanwhile may write a note the walk has passed, and let go of its editor before the open texts are
         // read again; a failed one leaves its entry, unread. A newer store may have moved a note out of this one's
-        // places (reviews of the race fix).
+        // places.
         let changes = journalChangeCount
         let (found, olderNotes) = await lookForLinks(to: unnamed)
         guard let named = found else {
@@ -782,7 +775,7 @@ public actor NoteStore {
             removal.olderNotes = olderNotes
             return removal
         }
-        // Read again: a link pasted into an open note during the walk keeps its picture (final review).
+        // Read again: a link pasted into an open note during the walk keeps its picture.
         let textsNow = await openTexts()
         guard journalChangeCount == changes, isNewestStore else {
             removal.heldBack += unnamed
@@ -826,8 +819,7 @@ public actor NoteStore {
     }
 
     /// `Attachments.stillNamed` over the notes folder, the archives and the recovery journal, and the older encrypted
-    /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it
-    /// (review of Task 8).
+    /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it.
     @concurrent
     private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
         guard
@@ -839,7 +831,7 @@ public actor NoteStore {
     }
 
     /// The folders whose files may link a picture: the notes folder, and each archive that lies elsewhere, the one in
-    /// use and those used before (review of the race fix, round 4).
+    /// use and those used before.
     private nonisolated var linkPlaces: [URL] {
         var places = [folder]
         for archive in [archiveFolder] + pastArchives
@@ -850,9 +842,8 @@ public actor NoteStore {
     }
 
     /// Whether an archive folder may hold notes. One not made yet, in a folder that is there, holds nothing; one whose
-    /// folder is missing too may be on a disk that is not there now, and is read as one that cannot be (Task 6's
-    /// review). So is one Leaf cannot look at, and one under `/Volumes`, where a disk not mounted leaves nothing or an
-    /// empty mount point (review of group A).
+    /// folder is missing too may be on a disk that is not there now, and is read as one that cannot be. So is one Leaf
+    /// cannot look at, and one under `/Volumes`, where a disk not mounted leaves nothing or an empty mount point.
     private nonisolated static func mayHoldNotes(_ archive: URL) -> Bool {
         let manager = FileManager.default
         var isFolder: ObjCBool = false
@@ -873,7 +864,7 @@ public actor NoteStore {
 
     /// Those of `pictures` that notes this store does not read may show: all of them while its folder of pictures is a
     /// link or the held-back list cannot be read, else those the held-back list says another notes folder may show
-    /// through its own link (reviews of e7fac22 and b0afbc7).
+    /// through its own link.
     private func shared(among pictures: [URL]) -> Set<URL> {
         guard !Attachments.mayBeShared(in: folder),
             // Not known, as said above: any of them may be.
@@ -905,10 +896,10 @@ public actor NoteStore {
     }
 
     /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read: its
-    /// entries may still be needed, so it is never written over (final review, item 3). One that reads but does not
+    /// entries may still be needed, so it is never written over. One that reads but does not
     /// decode is set aside whole, beside it, and a new list starts: left in place, it would keep every later picture
-    /// from being sealed (final review, residual 1). Called holding `listChange`: unheld, it could set aside a list
-    /// another store has just written anew (review of group A).
+    /// from being sealed. Called holding `listChange`: unheld, it could set aside a list
+    /// another store has just written anew.
     private func heldBackEntries() throws -> [HeldBackEntry] {
         let data: Data
         do {
@@ -918,7 +909,7 @@ public actor NoteStore {
         }
         do {
             let listed = try JSONDecoder().decode([HeldBackEntry].self, from: data)
-            // Renamed or moved since, this notes folder is where its entries say from now on (review of b0afbc7).
+            // Renamed or moved since, this notes folder is where its entries say from now on.
             let entries = listed.map { $0.following(folder) }
             if entries != listed { try? writeHeldBack(entries) }  // not written, they follow again at the next read
             return entries
@@ -962,7 +953,7 @@ public actor NoteStore {
     }
 
     /// Held while a store reads and writes the held-back list: a store for each notes folder shares the one list, as
-    /// when the folder changes during a sweep, and neither may write over the other's entries (final review).
+    /// when the folder changes during a sweep, and neither may write over the other's entries.
     // ponytail: one lock for every list in the process; one per list file if tests or folders ever contend on it
     private static let listChange = OSAllocatedUnfairLock()
 
@@ -1101,7 +1092,7 @@ public actor NoteStore {
 
     /// Opens a locked note with its key (`NoteCipher.lock(opening:password:)`), so it can be shown and edited. The note
     /// comes back under `key.sealingWhole`, so a version 2 note is sealed whole from its next save on; a version 1 note
-    /// keeps its key, and its frontmatter plain (whole-note encryption design, 2026-12-06).
+    /// keeps its key, and its frontmatter plain (ADR-0020).
     public func unlock(_ note: Note, with key: NoteLock) throws -> Note {
         var unlocked = note
         unlocked.text = try note.text.opened(with: key)
@@ -1112,7 +1103,7 @@ public actor NoteStore {
         // block this key does not open stays sealed, so a merge keeps a copy rather than guess. The file's text is kept
         // for when the note locks again. A plain base is already opened, or was written plain since (Remove
         // Encryption): then the file is not counted as sealed again, or every save of the plain note would be refused
-        // (whole-note encryption design, 2026-12-06).
+        // (ADR-0020).
         let file = baseTexts[note.id] ?? note.text.text
         let base = NoteText(parsing: file)
         if NoteCipher.isSealed(base.body) {
@@ -1154,8 +1145,7 @@ public actor NoteStore {
     /// The base of a note locked again: the file's text as last read or written, with the block `locked` holds when
     /// both have the same plain lines. `Note.locked` seals anew, and a pin of it merges only over its own block; a
     /// note whose lines go inside only now (a version 2 note not saved since its unlock) keeps the file's block, so a
-    /// change made elsewhere is kept as a conflict copy rather than merged over lines it never had (whole-note
-    /// encryption design, 2026-12-06).
+    /// change made elsewhere is kept as a conflict copy rather than merged over lines it never had (ADR-0020).
     private static func lockedBase(_ file: String, showing locked: Note) -> String {
         var base = NoteText(parsing: file)
         if base.frontmatter == locked.text.frontmatter { base.body = locked.body }
@@ -1163,7 +1153,7 @@ public actor NoteStore {
     }
 
     /// Writes an unlocked note in plain text again, without its hint or the `plain-links` list: Leaf's frontmatter
-    /// lines first, then the person's, as an unlock gives them (whole-note encryption design, 2026-12-06).
+    /// lines first, then the person's, as an unlock gives them (ADR-0020).
     public func removeEncryption(_ note: Note) throws -> Note {
         guard let key = note.lock else { return note }
         var plain = note

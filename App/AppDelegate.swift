@@ -192,7 +192,7 @@ final class AppDelegate: NSObject {
     }
 
     /// ⌘Q. While the sheet floats over another app, whose menu bar is the one on screen, it works like Esc: the
-    /// note is saved and the sheet hides, and Leaf keeps running (the owner's decision, audit AP-3). Leaf quits from
+    /// note is saved and the sheet hides, and Leaf keeps running (audit AP-3). Leaf quits from
     /// its menu bar icon (Quit Leaf), or with ⌘Q while Leaf itself is the active app.
     @objc private func quitOrHideSheet(_ sender: Any?) {
         if !NSApp.isActive, sheet.isVisible {

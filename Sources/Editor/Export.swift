@@ -90,7 +90,7 @@ public enum Export {
     }
 
     /// The bytes and media type when `source` names a picture stored on this Mac, no larger than the editor shows;
-    /// read through the editor's own reader, which opens sealed pictures (whole-note encryption design, 2026-12-06).
+    /// read through the editor's own reader, which opens sealed pictures (ADR-0020).
     private static func storedPicture(_ source: String, in folder: URL?) -> (data: Data, mime: String)? {
         guard let (data, name) = MarkdownEditor.pictureData(for: source, in: folder),
             let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image),
@@ -111,7 +111,7 @@ public enum Export {
             (NSPasteboard.PasteboardType.rtfd, text.rtfd(from: all, documentAttributes: [:])),
             (.rtf, text.rtf(from: all, documentAttributes: [:])),
         ].compactMap { type, data in data.map { (type, $0) } }
-        // Every type in one declaration with Leaf's marks, which go first (final review, item 5).
+        // Every type in one declaration with Leaf's marks, which go first.
         pasteboard.markAsCopiedHere(declaring: [.string] + rich.map(\.0), isConcealed: isConcealed)
         pasteboard.setString(body, forType: .string)
         for (type, data) in rich { pasteboard.setData(data, forType: type) }
@@ -119,13 +119,13 @@ public enum Export {
 
     /// Laid out on paper in memory, one slice of the text view per page: a PDF print operation into memory makes one
     /// page of its rectangle, and the print job that paginates writes a file, which a picture must never be put in
-    /// (whole-note encryption design, 2026-12-06).
+    /// (ADR-0020).
     private static func pdf(_ text: NSAttributedString) throws -> Data {
         let margin = pageMargin
         var paper = CGRect(origin: .zero, size: NSPrintInfo.shared.paperSize)
         let content = CGSize(width: paper.width - 2 * margin, height: paper.height - 2 * margin)
         // TextKit 1 draws the lines a page shows; TextKit 2 drew whole paragraphs, the clip only hid the lines a page
-        // does not show, and a search in Preview found them on it (review of task 4).
+        // does not show, and a search in Preview found them on it.
         let view = NSTextView(usingTextLayoutManager: false)
         view.frame = NSRect(x: 0, y: 0, width: content.width, height: 0)
         view.textContainerInset = .zero
@@ -139,7 +139,7 @@ public enum Export {
         else { throw ExportError.couldNotRender }
         // Each page ends where a line ends: the view moves a cut that would split one up to the line's top, as the
         // print machinery does. A line taller than a page (a tall picture) has its top at or above the page's: the
-        // page is then cut through it, or the pages would never advance (final review, item 6).
+        // page is then cut through it, or the pages would never advance.
         var top: CGFloat = 0
         repeat {
             var bottom = min(top + content.height, view.frame.height)

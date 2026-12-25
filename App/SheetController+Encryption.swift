@@ -66,8 +66,7 @@ extension SheetController {
         switch outcome {
         case .success(let opened): key = opened
         case .failure(let problem):
-            // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock (review of the
-            // deferred minors, 2026-12-06).
+            // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock.
             if isLockInView(), problem != .damaged || note?.body == locked.body { lockModel.showProblem(problem) }
             return
         }
@@ -92,13 +91,13 @@ extension SheetController {
             return
         }
         // A version 2 note is written whole now. A version 1 note gets a note key for the password just typed for it;
-        // opened through the kept password, it stays as it is (whole-note encryption design, 2026-12-06).
+        // opened through the kept password, it stays as it is (ADR-0020).
         var upgrade: NoteLock?
         if key.version == 1 {
             guard let typed else { return }
             upgrade = await Self.newKey(password: typed, enclave: nil)
         }
-        // Another note may have come while the key was made: the new key is this note's alone (review of Task 8).
+        // Another note may have come while the key was made: the new key is this note's alone.
         guard note?.id == current.id else { return }
         await finishSealing(upgradingTo: upgrade)
     }
@@ -135,7 +134,7 @@ extension SheetController {
     /// note takes the sheet, and after a version 1 note's password change. `newLock`, a version 1 note's upgrade, is
     /// written in place of its key. Typing waits while the note is written, as in `encrypt`, and nothing waits for the
     /// originals. Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported
-    /// as a save is (whole-note encryption design, 2026-12-06).
+    /// as a save is (ADR-0020).
     func finishSealing(upgradingTo newLock: NoteLock? = nil) async {
         guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return }
         let originals: [URL]?
@@ -158,7 +157,7 @@ extension SheetController {
                 }
                 // The common case, at every switch and hide: nothing plain, a version 3 file and a current
                 // `plain-links`, so nothing is written. An older build's note (no list, or `true`) is written once,
-                // so the sweep can trust its list (final review, item 1).
+                // so the sweep can trust its list.
                 var mustWrite = newLock != nil || isOlder || links.body != typed
                 if !mustWrite {
                     var sealed = current
@@ -167,7 +166,7 @@ extension SheetController {
                 }
                 guard mustWrite else { return nil }
                 guard self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed else {
-                    // Only the text not written linked them, and their keys go with it (review of groups B-D).
+                    // Only the text not written linked them, and their keys go with it.
                     await store.discardSealedCopies(links.copies, of: current)
                     return nil
                 }
@@ -180,12 +179,12 @@ extension SheetController {
                 var sealed = links
                 let written: Note
                 do {
-                    // The originals go on the held-back list with the save, never for one that fails (final review).
+                    // The originals go on the held-back list with the save, never for one that fails.
                     written = try await write(current, holdingBack: links.originals)
                 } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The pictures stay plain and linked as they are, listed in `plain-links`, and the next unlock,
-                    // switch or hide tries again (final review, residual 1).
+                    // switch or hide tries again.
                     Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
@@ -218,12 +217,12 @@ extension SheetController {
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts and again before anything is removed (review of Task 8, final review). Those held back earlier get
-        // their next try also when nothing was written (review of the race fix, item 2).
+        // it starts and again before anything is removed. Those held back earlier get
+        // their next try also when nothing was written.
         Task {
             if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
-                if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
+                if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again
                     Log.encryption.error("Could not list \(removal.unrecorded.count) plain originals to remove")
                 }
             }
@@ -326,8 +325,8 @@ extension SheetController {
     }
 
     /// Seals the note in view, and the pictures it shows, for `password` and, when `usesTouchID`, for this Mac's
-    /// enclave; then removes the plain originals for good and says what stays readable (whole-note encryption design,
-    /// 2026-12-06). Answers whether the note in view was sealed.
+    /// enclave; then removes the plain originals for good and says what stays readable (ADR-0020). Answers whether the
+    /// note in view was sealed.
     @discardableResult
     func encrypt(with password: String?, hint: String?, usesTouchID: Bool) async -> Bool {
         guard let store, let start = note, !start.isEncrypted, password != nil || usesTouchID, !lockModel.isWorking
@@ -380,7 +379,7 @@ extension SheetController {
                 } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The note is sealed with its pictures plain and linked as they are, listed in `plain-links`; the
-                    // next lock seals them (final review, residual 1).
+                    // next lock seals them.
                     Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
@@ -407,8 +406,8 @@ extension SheetController {
     }
 
     /// Shows the note Encrypt or Remove Encryption wrote with its links rewritten, with a new undo history as when it
-    /// is read from disk: an undo back to a removed link would show a missing picture (whole-note encryption design,
-    /// 2026-12-06). The editor is not editable meanwhile, so `typed` is still its text.
+    /// is read from disk: an undo back to a removed link would show a missing picture (ADR-0020). The editor is not
+    /// editable meanwhile, so `typed` is still its text.
     private func showAfresh(_ written: Note, replacing typed: String) {
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: typed, to: written.body)
         display(written, selection: NSRange(location: caret, length: 0))
@@ -420,9 +419,8 @@ extension SheetController {
     /// Runs `work`, which reads the editor's text into the note (Encrypt, the sealing, Change Password, Remove
     /// Encryption), in turn with the saves, the lock and the changes of Leaf's own keys. Typing waits, or a key
     /// pressed meanwhile would go with the text replaced: editing goes off, what was typed before is saved, and editing
-    /// goes off again as the turn starts, because a turn queued before turned it back on as it ended (final review,
-    /// item 2). Editing comes back after, unless the note locked. `otherwise` when an edit could not be saved or
-    /// another notes folder opened.
+    /// goes off again as the turn starts, because a turn queued before turned it back on as it ended. Editing comes
+    /// back after, unless the note locked. `otherwise` when an edit could not be saved or another notes folder opened.
     private func editingTurn<T>(in store: NoteStore, otherwise: T, _ work: () async throws -> T) async throws -> T {
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
@@ -586,8 +584,7 @@ extension SheetController {
     }
 
     /// More → Remove Encryption: the unlocked note is written in plain text again, its pictures as plain files under
-    /// their own names; then the sealed copies no other note links are removed (whole-note encryption design,
-    /// 2026-12-06).
+    /// their own names; then the sealed copies no other note links are removed (ADR-0020).
     func removeEncryption() async {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
         let sealedCopies: [URL]?

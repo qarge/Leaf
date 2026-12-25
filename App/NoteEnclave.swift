@@ -16,7 +16,7 @@ enum NoteEnclave {
 
     /// What the enclave asks for: Touch ID when it can be used now, or the Mac's password: where there is no sensor,
     /// and where one has no finger enrolled, is locked out, or sits on a closed lid. `biometryType` alone names the
-    /// sensor whatever `canEvaluatePolicy` answers (review of items 15-27).
+    /// sensor whatever `canEvaluatePolicy` answers.
     static var usesTouchID: Bool {
         let context = LAContext()
         return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)

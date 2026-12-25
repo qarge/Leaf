@@ -59,7 +59,7 @@ import Testing
     }
 
     /// Only what the note links goes with it: a name inside another (`data.png` holds `a.png`) is no link, and a
-    /// picture no note links stays, as editing leaves it (Task 6's review).
+    /// picture no note links stays, as editing leaves it.
     @Test func aNameInsideAnotherIsNoLink() async throws {
         let a = try picture("a")
         let data = try picture("data")
@@ -148,7 +148,7 @@ import Testing
     }
 
     /// An archive left holding nothing the check reads is not remembered; anything else it holds, or anything Leaf
-    /// cannot look at, may name a picture (review of the past-archives fix).
+    /// cannot look at, may name a picture.
     @Test(arguments: [
         "empty", "only Finder's file", "a note deep down", "a text file", "a note iCloud has not brought down",
         "a folder Leaf cannot list", "missing", "a file", "a note in the trash", "a link to a folder with a note",
@@ -201,7 +201,7 @@ import Testing
     }
 
     /// A sync may write a note in place and give it back its old date: the time its attributes changed still moves,
-    /// and no program can set that back (open item of 2026-12-08).
+    /// and no program can set that back.
     @Test func aNoteWrittenInPlaceWithItsOldDateIsSeenAsChanged() throws {
         let note = try write("first", to: "Note.md")
         let skipping = Attachments.folder(in: folder.notes)
@@ -234,7 +234,7 @@ import Testing
         #expect(exists(photo))
     }
 
-    // MARK: Version 3 notes link no plain picture (whole-note encryption design, 2026-12-06)
+    // MARK: Version 3 notes link no plain picture (ADR-0020)
 
     /// A version 3 note carries `plain-links`, empty when it lists nothing, as this build writes it.
     private func sealedNote(version: UInt8, at path: String) throws {
@@ -245,7 +245,7 @@ import Testing
     }
 
     /// A place that is a link, pointed elsewhere while the walk reads, leads to a folder the walk did not read: every
-    /// picture stays (review of the past-archives fix, round 3).
+    /// picture stays.
     @Test func aLinkPointedElsewhereDuringTheWalkKeepsEveryPicture() throws {
         let a = try picture("a")
         let manager = FileManager.default
@@ -311,7 +311,7 @@ import Testing
         #expect(named == [x.url])
     }
 
-    /// Its plain `plain-links` names the plain files it still links (review of Task 8): those stay, written as Leaf
+    /// Its plain `plain-links` names the plain files it still links: those stay, written as Leaf
     /// writes links, and only those.
     @Test func aVersion3NoteKeepsThePlainFilesItLists() throws {
         let a = try picture("a")

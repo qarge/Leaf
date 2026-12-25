@@ -83,7 +83,7 @@ public final class MarkdownDocument {
             let characters = characters(of: record)
             let inlineSpans = InlineParser.parse(characters, range: inline)
             spans += inlineSpans
-            // A reminder counts only in an unticked checklist item (the owner's design of 2026-10-15).
+            // A reminder counts only in an unticked checklist item (ADR-0017).
             if record.parsed.spans.contains(where: \.kind.isUntickedTask),
                 let reminder = ReminderSyntax.first(
                     in: characters, range: inline,

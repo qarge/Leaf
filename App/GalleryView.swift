@@ -493,8 +493,8 @@ struct GalleryView: View {
     }
 
     /// The filter in view by its icon alone, round like the buttons beside it, in the colour of its label (the owner's
-    /// request of 2026-10-13). Another icon is redrawn in ink; from one label to another, only the colour changes, and
-    /// it blends into the next.
+    /// request, 2026-10-13). Another icon is redrawn in ink; from one label to another, only the colour changes, and it
+    /// blends into the next.
     private var filterButton: some View {
         let current = Self.filterChoices.first { $0.value == model.filter } ?? Self.filterChoices[0]
         return MenuButton(

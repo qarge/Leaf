@@ -83,8 +83,8 @@ extension SheetController {
         presentAlert(alert)
     }
 
-    /// macOS refused Leaf's notifications: an ad-hoc build gets no prompt, only a switch in System Settings (the spike
-    /// of 2026-10-15). Said once per run, the first time reminders need them.
+    /// macOS refused Leaf's notifications: an ad-hoc build gets no prompt, only a switch in System Settings. Said once
+    /// per run, the first time reminders need them.
     func showNotificationsOffAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Reminders cannot show")

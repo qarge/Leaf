@@ -4,8 +4,7 @@
 import Foundation
 
 /// An original on the held-back list, which every notes folder served by one recovery folder shares: where it is, and
-/// which file it is, so a file that later takes its name is never taken for it (whole-note encryption design,
-/// 2026-12-06).
+/// which file it is, so a file that later takes its name is never taken for it (ADR-0020).
 struct HeldBackEntry: Codable, Hashable {
     /// Absolute, its links followed; one an earlier build wrote is standardized only.
     var path: String
@@ -46,7 +45,7 @@ struct HeldBackEntry: Codable, Hashable {
     func isSameFile(as other: HeldBackEntry) -> Bool { other.inode == inode && other.created == created }
 
     /// Whether the file is nowhere on its disk any more: false when it was only renamed or moved, as into the Trash, or
-    /// when that cannot be told (review of 29dde4f).
+    /// when that cannot be told.
     var isDeleted: Bool {
         do {
             guard let place = try FolderIdentity.path(ofNumber: inode, onDiskOf: URL(filePath: path)),
@@ -65,9 +64,8 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     /// Whether the notes of the folder it was held back in may show `picture`, which lies in another notes folder: by
-    /// where that folder and its `attachments` are now, not by where the picture lay then (review of b0afbc7). By its
-    /// name, since another program may have saved it again, or by the file, since it may be renamed (review of
-    /// a8b90ff).
+    /// where that folder and its `attachments` are now, not by where the picture lay then. By its
+    /// name, since another program may have saved it again, or by the file, since it may be renamed.
     func mayBeShown(at picture: URL) -> Bool {
         let name = URL(filePath: path).lastPathComponent
         guard picture.lastPathComponent.caseInsensitiveCompare(name) == .orderedSame || isFile(at: picture.path)
@@ -80,7 +78,7 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     /// Whether the notes of the folder it was held back in may show a picture of another notes folder. Only its own
-    /// check may tell, and it never does while that is so (review of 52b7cd4): the entry stays listed.
+    /// check may tell, and it never does while that is so: the entry stays listed.
     var isPossiblyShared: Bool { pictures != .own }
 
     /// Where the notes folder it was held back in has its pictures now.
@@ -92,7 +90,7 @@ struct HeldBackEntry: Codable, Hashable {
         case shared(URL)
         /// Not known: the notes folder, or what its `attachments` leads to, is on a disk not there now or cannot be
         /// looked at. Or its notes showed pictures through a link, and it is deleted or has no `attachments` now: the
-        /// link may have moved on with them (review of a8b90ff).
+        /// link may have moved on with them.
         case unknown
     }
 
@@ -110,8 +108,8 @@ struct HeldBackEntry: Codable, Hashable {
 
     /// The entry as the notes folder `folder` has it: with where it is now when it is the one the entry names, renamed
     /// or moved since, and as its own when the picture was moved into its `attachments` from the one the entry names,
-    /// once that one holds no note that may show it (reviews of a8b90ff and 29dde4f). A hard link to a picture still in
-    /// its place is no such picture (review of b0afbc7).
+    /// once that one holds no note that may show it. A hard link to a picture still in
+    /// its place is no such picture.
     func following(_ folder: URL) -> HeldBackEntry {
         guard let identity = FolderIdentity(at: folder) else { return self }
         let folder = folder.resolvingSymlinksInPath()
@@ -125,7 +123,7 @@ struct HeldBackEntry: Codable, Hashable {
             let copy = try? Self.current(at: path), copy.created == created, copy.changed == changed
         {
             // Copied to another disk under its path, as to a new Mac: the copy there is known by its dates; one saved
-            // again since is another file, and a copy that did not keep them waits (review of 73ead48). The folder and
+            // again since is another file, and a copy that did not keep them waits. The folder and
             // the picture are taken together: by its old number alone the picture would count as deleted.
             (entry.notesFolderIdentity, entry.inode) = (identity, copy.inode)
         }
@@ -146,8 +144,7 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     /// Whether the notes folder it was held back in had its own pictures and is deleted now, or holds nothing that may
-    /// show one beside the notes folder `newFolder`, which may lie in it and is read by its own check (review of
-    /// 051c581).
+    /// show one beside the notes folder `newFolder`, which may lie in it and is read by its own check.
     private func isLeft(for newFolder: URL) -> Bool {
         guard nameInOwnFolder != nil, pictures == .own else { return false }
         do {
@@ -158,7 +155,7 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     /// Whether it is another notes folder's own, which that folder's store judges: told without its disk, which may be
-    /// a server that does not answer (review of 051c581).
+    /// a server that does not answer.
     func isOwn(ofAnotherThan folder: URL) -> Bool {
         notesFolder != nil && notesFolder != folder.resolvingSymlinksInPath().path && nameInOwnFolder != nil
     }

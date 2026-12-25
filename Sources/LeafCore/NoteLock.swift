@@ -21,7 +21,7 @@ public struct NoteLock: Sendable, Equatable {
     public var version: UInt8 { header.first ?? 0 }
 
     /// The same key and openings written as version 3, which seals the whole note; nil for version 1, which has no
-    /// note key to carry over (whole-note encryption design, 2026-12-06).
+    /// note key to carry over (ADR-0020).
     public var sealingWhole: NoteLock? {
         switch version {
         case 3: self

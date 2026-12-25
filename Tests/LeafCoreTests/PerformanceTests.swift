@@ -11,7 +11,7 @@ import Testing
 @Suite struct PerformanceTests {
     /// The `plain-links` list is made on every write of an encrypted note: read where the text points into the folder,
     /// never by searching the text for each file, which took seconds for a long note and a folder of a thousand
-    /// pictures (final review).
+    /// pictures.
     @Test func listingPlainLinksStaysQuickWithAThousandPictures() throws {
         let folder = try TemporaryFolder()
         let attachments = Attachments.folder(in: folder.notes)
@@ -27,7 +27,7 @@ import Testing
     }
 
     /// Every save of an unlocked encrypted note seals it again and writes its `plain-links` list: the text is parsed
-    /// twice, its links into the folder resolved and the folder listed (final review). Measured for a long note with a
+    /// twice, its links into the folder resolved and the folder listed. Measured for a long note with a
     /// picture every hundred lines in a folder of a thousand pictures: in a release build about 50 ms, against 18 ms
     /// for the same note plain, on the store's actor and never on the main thread. A link costs about 70 µs more, so a
     /// note of two thousand picture links takes about 0.3 s.

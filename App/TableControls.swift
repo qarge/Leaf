@@ -6,11 +6,11 @@ import Editor
 import MarkdownEngine
 import SwiftUI
 
-/// The round button at the top right corner of the table the caret is in, and the menu it opens (the owner's choice
-/// of 2026-10-06): rows and columns added and removed, a column lined up, the table deleted. The editor lays the
-/// button at the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other
-/// menus: on a choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click
-/// menu inside a table hold the same commands.
+/// The round button at the top right corner of the table the caret is in, and the menu it opens (the owner's choice,
+/// 2026-10-06): rows and columns added and removed, a column lined up, the table deleted. The editor lays the button at
+/// the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other menus: on a
+/// choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click menu inside a
+/// table hold the same commands.
 final class TableControls {
     /// Every command with its name and symbol, in the order of the menus: the order of `TableAction.all`.
     static let commands: [(action: TableAction, title: LocalizedStringResource, symbol: String)] = [

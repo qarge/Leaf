@@ -98,7 +98,7 @@ extension SheetController {
             backupTimer = timer
         }
         // Last, as it may read every note: plain originals held back for older encrypted notes, some of them upgraded
-        // or deleted since (whole-note encryption design, 2026-12-06).
+        // or deleted since (ADR-0020).
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
@@ -248,7 +248,7 @@ extension SheetController {
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
     /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
     /// another notes folder opened meanwhile, or when another switch was asked for meanwhile: that one shows its note,
-    /// also when this one, started first, would finish last (review of Task 8). A note read from a file is held while
+    /// also when this one, started first, would finish last. A note read from a file is held while
     /// it opens (`holdOpening`), so no window can open it meanwhile.
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
@@ -580,7 +580,7 @@ extension SheetController {
     /// relative link, so the note and its pictures travel together; nil without a notes folder. Reading, converting
     /// and writing the picture happen off the main thread, so a large one never stalls typing (audit CP-10). In an
     /// encrypted note it is sealed under a random name with a key of its own, which goes into the link: its plain
-    /// bytes never reach the disk (whole-note encryption design, 2026-12-06).
+    /// bytes never reach the disk (ADR-0020).
     private func claimPicture(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor
     ) throws -> String? {

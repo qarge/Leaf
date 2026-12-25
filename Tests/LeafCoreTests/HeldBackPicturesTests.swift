@@ -8,7 +8,7 @@ import os
 @testable import LeafCore
 
 /// The plain originals of sealed pictures are deleted for good once no other note or file names them, or held back
-/// and removed later (whole-note encryption design, 2026-12-06).
+/// and removed later (ADR-0020).
 @Suite struct HeldBackPicturesTests {
     let folder: TemporaryFolder
     let store: NoteStore
@@ -102,7 +102,7 @@ import os
     }
 
     /// Held back through a link in one notes folder, then the folder that really holds the pictures is opened: the
-    /// first folder's notes, which this store never reads, may still show it (review of 52b7cd4). The entry is as
+    /// first folder's notes, which this store never reads, may still show it. The entry is as
     /// earlier builds wrote it: it names no notes folder.
     @Test func anOriginalHeldBackThroughALinkStaysWhenItsRealFolderIsOpened() async throws {
         let other = try TemporaryFolder()
@@ -142,7 +142,7 @@ import os
     }
 
     /// A note may write a picture's path in full, or in other letter case: the link it was held back through is known
-    /// all the same (review of e7fac22).
+    /// all the same.
     @Test(arguments: ["attachments/a.png", "Attachments/a.png", "in full"])
     func anOriginalHeldBackThroughALinkStaysHoweverItsPathIsWritten(path: String) async throws {
         let (other, real) = try folderSharingItsPictures()
@@ -157,8 +157,7 @@ import os
         #expect(try listed()?.count == 1, "it stays listed")
     }
 
-    /// Held back in both notes folders, a picture stays, and stays listed for both, while either may show it (review of
-    /// e7fac22).
+    /// Held back in both notes folders, a picture stays, and stays listed for both, while either may show it.
     @Test(arguments: [true, false])
     func aPictureTwoNotesFoldersHoldBackStaysListedForBoth(isLinkedOneFirst: Bool) async throws {
         let (other, real) = try folderSharingItsPictures()
@@ -182,7 +181,7 @@ import os
     }
 
     /// Sealed or deleted in the notes folder that really holds it, a picture another one holds back stays: that one's
-    /// notes may show it (review of e7fac22).
+    /// notes may show it.
     @Test func aPictureAnotherNotesFolderHoldsBackStays() async throws {
         let (other, real) = try folderSharingItsPictures()
         let linked = folder.notes.appending(path: "attachments/a.png")
@@ -201,7 +200,7 @@ import os
     }
 
     /// Once a folder of its own stands in the link's place, a picture held back through the link is judged by the notes
-    /// folder it lies in, whichever is opened first (review of e7fac22).
+    /// folder it lies in, whichever is opened first.
     @Test func aPictureNoLinkLeadsToAnyMoreIsRemoved() async throws {
         let (other, real) = try folderSharingItsPictures()
         let link = folder.notes.appending(path: Attachments.folderName)
@@ -217,7 +216,7 @@ import os
         #expect(try listed() == nil)
     }
 
-    /// A link that leads to another folder since, where no picture has that name, shows it no more (review of be3f710).
+    /// A link that leads to another folder since, where no picture has that name, shows it no more.
     @Test func aPictureTheLinkNoLongerLeadsToIsRemoved() async throws {
         let (other, real) = try folderSharingItsPictures()
         let link = folder.notes.appending(path: Attachments.folderName)
@@ -233,8 +232,8 @@ import os
         #expect(!exists(real))
     }
 
-    /// A disk not mounted can leave its folder empty: a notes folder there without its pictures may still show this one
-    /// (review of be3f710).
+    /// A disk not mounted can leave its folder empty: a notes folder there without its pictures may still show this
+    /// one.
     @Test func aPictureHeldBackOnADiskNotMountedStays() async throws {
         let a = try picture("a")
         let entry = try #require(try HeldBackEntry.current(at: a.path, heldBackIn: URL(filePath: "/Volumes")))
@@ -247,7 +246,7 @@ import os
     }
 
     /// Another program that saves a shared picture again makes another file of it: the notes that show it through the
-    /// link show that one (review of be3f710).
+    /// link show that one.
     @Test func aSharedPictureSavedAgainStays() async throws {
         let (other, real) = try folderSharingItsPictures()
         let linked = folder.notes.appending(path: "attachments/a.png")
@@ -261,8 +260,7 @@ import os
         #expect(exists(real))
     }
 
-    /// An open note that names a shared picture in the folder it lies in takes no other folder's entry off the list
-    /// (review of be3f710).
+    /// An open note that names a shared picture in the folder it lies in takes no other folder's entry off the list.
     @Test func aNoteThatNamesASharedPictureLeavesItListed() async throws {
         let (other, _) = try folderSharingItsPictures()
         let linked = folder.notes.appending(path: "attachments/a.png")
@@ -274,8 +272,7 @@ import os
         #expect(try listed()?.count == 1)
     }
 
-    /// A notes folder renamed since takes the originals it holds back along: they are its own, shared with no other
-    /// (review of be3f710).
+    /// A notes folder renamed since takes the originals it holds back along: they are its own, shared with no other.
     @Test(arguments: [true, false]) func anOriginalInARenamedNotesFolderIsRemoved(isRetried: Bool) async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -296,8 +293,7 @@ import os
         if isRetried { #expect(try listed() == nil) }
     }
 
-    /// The folder a link led to, moved into the link's place, still holds what was held back through it (review of
-    /// be3f710).
+    /// The folder a link led to, moved into the link's place, still holds what was held back through it.
     @Test func anOriginalInAFolderMovedIntoTheLinksPlaceIsRemoved() async throws {
         let pictures = folder.url.appending(path: "Pictures", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
@@ -315,7 +311,7 @@ import os
     }
 
     /// Pictures moved to another notes folder, with a link to it left in their place, are that folder's now, and the
-    /// first one's notes show them through the link (review of b0afbc7).
+    /// first one's notes show them through the link.
     @Test func aPictureMovedBehindALinkStays() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -334,7 +330,7 @@ import os
     }
 
     /// The notes folder that holds the pictures renamed, and the link pointed at it again: what it shows stays, in a
-    /// folder among the pictures or saved again by another program too (review of b0afbc7).
+    /// folder among the pictures or saved again by another program too.
     @Test(arguments: ["a.png", "Sub/a.png"], [true, false])
     func aSharedPictureInARenamedNotesFolderStays(name: String, isSavedAgain: Bool) async throws {
         let (other, _) = try folderSharingItsPictures()
@@ -357,7 +353,7 @@ import os
     }
 
     /// A hard link to an original in another notes folder, as a tool that removes duplicates leaves, is that folder's
-    /// own file, never the original moved there (review of b0afbc7).
+    /// own file, never the original moved there.
     @Test func aHardLinkInAnotherNotesFolderIsNoMovedOriginal() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -374,7 +370,7 @@ import os
     }
 
     /// Opened again under its old path, which is made anew, a renamed notes folder's new namesake keeps its entries for
-    /// it (review of 29dde4f).
+    /// it.
     @Test func aFolderMadeAnewKeepsTheRenamedOnesEntries() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -392,8 +388,8 @@ import os
         #expect(try listed() == nil)
     }
 
-    /// The old notes folder opened once more, left empty, does not drop the entry of a picture moved out with the notes
-    /// (review of 29dde4f).
+    /// The old notes folder opened once more, left empty, does not drop the entry of a picture moved out with the
+    /// notes.
     @Test(arguments: [true, false]) func anOriginalMovedAwayStaysListed(isOldOneDeleted: Bool) async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
@@ -411,7 +407,7 @@ import os
     }
 
     /// Pictures moved to another notes folder before their notes: a note left behind may name them, and that folder's
-    /// check never reads it (review of 29dde4f).
+    /// check never reads it.
     @Test func anOriginalMovedBeforeItsNotesStays() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -426,7 +422,7 @@ import os
     }
 
     /// The notes folder on another disk under the same path, as on a new Mac: its own entries never stand in the way of
-    /// its own removals (review of 29dde4f).
+    /// its own removals.
     @Test(arguments: [true, false]) func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn(isRetried: Bool) async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
@@ -449,7 +445,7 @@ import os
     }
 
     /// A copy of the notes folder on another disk whose picture is not there yet, or is another file: the entry waits,
-    /// and is taken over once the picture is there (automated review of 73ead48).
+    /// and is taken over once the picture is there.
     @Test func anEntryOnAnotherDiskWaitsForItsPicture() async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
@@ -477,7 +473,7 @@ import os
     }
 
     /// A copy on another disk that another program saved again is no longer the picture held back, though it kept its
-    /// creation date (review of 73ead48).
+    /// creation date.
     @Test func aCopySavedAgainOnAnotherDiskStays() async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
@@ -494,7 +490,7 @@ import os
     }
 
     /// Once Leaf has seen a folder's pictures behind a link, a folder that takes its place, link and all, still shows
-    /// them (review of 29dde4f).
+    /// them.
     @Test func aPictureSeenBehindALinkStaysWhenItsNotesMoveOn() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -512,8 +508,7 @@ import os
         #expect(try listed()?.count == 1)
     }
 
-    /// A shared picture deleted and put back is shown by the same notes again: a retry in between keeps its entry
-    /// (review of b0afbc7).
+    /// A shared picture deleted and put back is shown by the same notes again: a retry in between keeps its entry.
     @Test func aSharedPicturePutBackStays() async throws {
         let (other, real) = try folderSharingItsPictures()
         let linked = folder.notes.appending(path: "attachments/a.png")
@@ -528,7 +523,7 @@ import os
     }
 
     /// Another folder made under the name of a notes folder renamed since says nothing of what that one's notes show;
-    /// its own next check brings the entry along (review of b0afbc7).
+    /// its own next check brings the entry along.
     @Test(arguments: [true, false])
     func aPictureARenamedNotesFolderSharesStays(isRetriedThere: Bool) async throws {
         let (other, real) = try folderSharingItsPictures()
@@ -550,7 +545,7 @@ import os
     }
 
     /// Pointed at a copy of the pictures, the link shows the copy: that one stays, and the first one is judged by the
-    /// notes folder it lies in (review of b0afbc7).
+    /// notes folder it lies in.
     @Test func aLinkPointedAtACopySharesOnlyTheCopy() async throws {
         let (other, real) = try folderSharingItsPictures()
         let link = Attachments.folder(in: folder.notes)
@@ -571,7 +566,7 @@ import os
         #expect(!exists(real) && exists(copied))
     }
 
-    /// An original in a folder among the pictures goes along with a renamed notes folder too (review of b0afbc7).
+    /// An original in a folder among the pictures goes along with a renamed notes folder too.
     @Test func anOriginalDeepInARenamedNotesFolderIsRemoved() async throws {
         let b = folder.notes.appending(path: "attachments/Sub/b.png")
         try FileManager.default.createDirectory(at: b.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -589,7 +584,7 @@ import os
     }
 
     /// The notes moved into another folder take their originals along, whether the old one is left empty or deleted,
-    /// and the new one's check removes them (review of a8b90ff).
+    /// and the new one's check removes them.
     @Test(arguments: [true, false], [true, false])
     func anOriginalMovedToANewNotesFolderIsRemoved(isOldOneDeleted: Bool, isRetried: Bool) async throws {
         let a = try picture("a")
@@ -614,7 +609,7 @@ import os
     }
 
     /// So do notes moved into a folder inside the old one: the new notes folder is read by its own check, and does not
-    /// count as notes left behind (review of 051c581).
+    /// count as notes left behind.
     @Test func anOriginalMovedIntoAFolderInsideTheOldOneIsRemoved() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -632,8 +627,7 @@ import os
         #expect(!exists(inner.appending(path: "attachments/a.png")))
     }
 
-    /// So does one in a notes folder made anew under the old path, as by hand from what was in it (automated review of
-    /// 30a51c2).
+    /// So does one in a notes folder made anew under the old path, as by hand from what was in it.
     @Test func anOriginalInAFolderMadeAnewIsRemoved() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -650,7 +644,7 @@ import os
     }
 
     /// Pictures copied to another notes folder, with a link to them left in their place: the notes there still show the
-    /// copy, with their folder renamed since or on a disk not there now (review of a8b90ff).
+    /// copy, with their folder renamed since or on a disk not there now.
     @Test(arguments: [true, false]) func aPictureCopiedBehindALinkStays(isRenamed: Bool) async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -678,7 +672,7 @@ import os
     }
 
     /// The other notes folder renamed, the link pointed at it again and the folder with the link opened, then renamed
-    /// too: a picture saved again meanwhile is still shown through the link (review of a8b90ff).
+    /// too: a picture saved again meanwhile is still shown through the link.
     @Test func anEntryFollowedThroughALinkStaysShared() async throws {
         let (other, _) = try folderSharingItsPictures()
         let link = Attachments.folder(in: folder.notes)
@@ -698,7 +692,7 @@ import os
     }
 
     /// A new notes folder under the old one's name, with the old one's pictures and a link to them left in the old one,
-    /// is not the old one: its notes still show them (review of a8b90ff).
+    /// is not the old one: its notes still show them.
     @Test func aNewFolderUnderTheOldNameIsAnotherNotesFolder() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -716,7 +710,7 @@ import os
     }
 
     /// A notes folder left with no `attachments` after its notes showed pictures through a link may have been emptied
-    /// into another one, link and all (review of a8b90ff).
+    /// into another one, link and all.
     @Test func aPictureSharedByNotesMovedAwayStays() async throws {
         let (other, real) = try folderSharingItsPictures()
         let link = Attachments.folder(in: folder.notes)
@@ -731,8 +725,7 @@ import os
         #expect(exists(real))
     }
 
-    /// A shared picture renamed where it lies is the same file, which the other notes may show by its new name (review
-    /// of a8b90ff).
+    /// A shared picture renamed where it lies is the same file, which the other notes may show by its new name.
     @Test func aSharedPictureRenamedStays() async throws {
         let (other, real) = try folderSharingItsPictures()
         _ = await store.removeOriginals(
@@ -746,8 +739,7 @@ import os
         #expect(exists(renamed))
     }
 
-    /// Only a notes folder's own folder of pictures counts, not a link of that name above the notes folder (review of
-    /// e7fac22).
+    /// Only a notes folder's own folder of pictures counts, not a link of that name above the notes folder.
     @Test func aLinkCalledAttachmentsAboveTheNotesHoldsNothingBack() async throws {
         let disk = folder.url.appending(path: "Disk", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: disk.appending(path: "Notes"), withIntermediateDirectories: true)
@@ -761,7 +753,7 @@ import os
         #expect(!exists(a))
     }
 
-    /// The folder of pictures is moved away and a link put in its place while the notes are read (review of 52b7cd4).
+    /// The folder of pictures is moved away and a link put in its place while the notes are read.
     @Test func anOriginalStaysWhenItsFolderBecomesALinkDuringTheWalk() async throws {
         let a = try picture("a")
         let attachments = Attachments.folder(in: folder.notes)
@@ -811,7 +803,7 @@ import os
         #expect(try listed() == nil, "an empty list is no file")
     }
 
-    /// An original held back twice, by two Encrypts or a retry, is listed once (review of Task 6).
+    /// An original held back twice, by two Encrypts or a retry, is listed once.
     @Test func anOriginalHeldBackTwiceIsListedOnce() async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
@@ -823,7 +815,7 @@ import os
     }
 
     /// An original a note has linked since it was held back is that note's picture now: the retry keeps the file and
-    /// takes it off the list, so no later retry removes it (review of Task 6).
+    /// takes it off the list, so no later retry removes it.
     @Test func aRetryDropsAnEntryANoteNowNames() async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
@@ -1033,7 +1025,7 @@ import os
         #expect(!exists(b))
     }
 
-    // MARK: The sweep (review of Task 8)
+    // MARK: The sweep
 
     /// A quit between the check and a removal leaves every original on the list, for the next retry to finish.
     @Test func everyOriginalIsListedBeforeAnyIsRemoved() async throws {
@@ -1058,7 +1050,7 @@ import os
         #expect(try listed() == nil, "and off the list once removed")
     }
 
-    // MARK: An original is removed only once it is on the list (final review, item 3)
+    // MARK: An original is removed only once it is on the list
 
     /// A store whose list lies in `folder`, a folder of its own.
     private func store(listIn folder: URL) throws -> (store: NoteStore, list: URL) {
@@ -1086,7 +1078,7 @@ import os
     }
 
     /// A list that does not decode is set aside, whole, beside it, and a new one is started: kept in place, it would
-    /// stop every later picture from being sealed (final review, residual 1).
+    /// stop every later picture from being sealed.
     @Test func aDamagedListIsSetAsideAndANewOneIsStarted() async throws {
         let a = try picture("a")
         let damaged = Data("[{\"path\": \"half a list".utf8)
@@ -1181,7 +1173,7 @@ import os
     }
 
     /// A plain note linking `a.png`, saved by `store`, and a sealed save of it that fails after its journal entry: the
-    /// person may then delete the link, so nothing is listed (residual 2 of the final review).
+    /// person may then delete the link, so nothing is listed.
     private func failedSealedSave(of a: URL) async throws -> Note {
         let (store, failing) = storeFailingReads()
         var note = try await store.createNote(untitledPrefix: "Untitled")
@@ -1236,7 +1228,7 @@ import os
         #expect(try listed() == [entry(a.standardizedFileURL.path)])
     }
 
-    // MARK: The sealed copies of a save that failed (Task 7)
+    // MARK: The sealed copies of a save that failed
 
     @Test func theCopiesOfAFailedSealedSaveGoWhenNothingCanWriteItBack() async throws {
         let copy = try Attachments.save(Data("x".utf8), preferredName: "c", fileExtension: "leafpic", in: folder.notes)
@@ -1276,7 +1268,7 @@ import os
 
     /// The walk reads every note and file: a save goes on meanwhile.
     /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
-    /// the other's entries (final review).
+    /// the other's entries.
     @Test func twoStoresSharingTheListLoseNoEntry() async throws {
         let other = try TemporaryFolder()
         let stores = [
@@ -1308,7 +1300,7 @@ import os
     }
 
     /// The open notes are read again after the walk, right before anything is removed: a link pasted meanwhile keeps
-    /// the picture (final review).
+    /// the picture.
     @Test func aLinkPastedDuringTheWalkKeepsThePicture() async throws {
         let a = try picture("a")
         let pasted = OSAllocatedUnfairLock(initialState: "")
@@ -1350,7 +1342,7 @@ import os
     }
 
     /// A note written or moved in while the folders are read may link a picture after the walk passed it: the picture
-    /// stays on the list, and a later try with nothing changing removes it (open item of 2026-12-08).
+    /// stays on the list, and a later try with nothing changing removes it.
     @Test func aNoteWrittenDuringTheWalkHoldsThePictureBackUntilAQuietTry() async throws {
         let a = try picture("a")
         let other = folder.notes.appending(path: "Other.md")
@@ -1379,7 +1371,7 @@ import os
     }
 
     /// A save that ends after the walk passed its note, and lets go of its editor before the open texts are read again:
-    /// the picture waits for a later try (reviews of the race fix).
+    /// the picture waits for a later try.
     @Test func aSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
         let a = try picture("a")
         let store = store
@@ -1417,8 +1409,7 @@ import os
     }
 
     /// The same, saved by a store opened before the one that sweeps (the folder opened again while a sticky note still
-    /// saves through the store it was opened with): every store of a recovery folder counts its journal (review of the
-    /// race fix, round 2).
+    /// saves through the store it was opened with): every store of a recovery folder counts its journal.
     @Test func anOlderStoresSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
         let a = try picture("a")
         let older = store
@@ -1457,7 +1448,7 @@ import os
 
     /// A store opened again with another archive: the older store still walks the archive it was opened with, and a
     /// note the newer one moved into its own goes unread. Only the newest store of a recovery folder removes pictures;
-    /// the older one leaves them listed for the newer one's retries (review of the race fix, round 3).
+    /// the older one leaves them listed for the newer one's retries.
     @Test func anOlderStoreHoldsThePicturesBack() async throws {
         let a = try picture("a")
         let older = store
@@ -1476,8 +1467,7 @@ import os
         #expect(exists(a))
     }
 
-    /// The same, with the newer store opened while the older one walks: the check comes after the walk (review of the
-    /// race fix, round 4).
+    /// The same, with the newer store opened while the older one walks: the check comes after the walk.
     @Test func aStoreOpenedDuringTheWalkHoldsThePicturesBack() async throws {
         let a = try picture("a")
         let (notes, recovery, list) = (folder.notes, folder.recovery, list)
@@ -1524,7 +1514,7 @@ import os
         #expect(removal == PictureRemoval(removed: [a]))
     }
 
-    // MARK: A version 3 note lists the plain files it still links (review of Task 8)
+    // MARK: A version 3 note lists the plain files it still links
 
     /// A version 3 note, unlocked in memory, saved with `body`.
     private func sealedNote(_ body: String) async throws -> Note {
@@ -1566,7 +1556,7 @@ import os
     }
 
     /// A frontmatter value's continuation line can open a code fence that the whole file never closes, which turns
-    /// the body into code; the editor reads the body alone and shows the picture (re-review of Task 8).
+    /// the body into code; the editor reads the body alone and shows the picture.
     @Test func aFenceOpenedInTheFrontmatterDoesNotHideTheBodysLinks() async throws {
         let a = try picture("a")
         var note = try await store.createNote(untitledPrefix: "Untitled")
@@ -1593,7 +1583,7 @@ import os
     }
 
     /// Another app's way to link a picture keeps it as a plain note's mention would: an Obsidian embed, HTML, a
-    /// reference link, a person's own frontmatter (final review). A word that only starts like a name lists nothing.
+    /// reference link, a person's own frontmatter. A word that only starts like a name lists nothing.
     @Test func everyWayToLinkAPictureIsListed() async throws {
         let pictures = try ["a", "b", "c", "d", "e", "f"].map { try picture($0) }
         let note = try await sealedNote(
@@ -1617,7 +1607,7 @@ import os
     }
 
     /// A folder of pictures that cannot be listed leaves the list out: no one can tell what the note names, so every
-    /// picture stays until a write can list it again (final review).
+    /// picture stays until a write can list it again.
     @Test func aFolderOfPicturesThatCannotBeListedLeavesTheListOut() async throws {
         let a = try picture("a")
         let path = Attachments.folder(in: folder.notes).path
@@ -1634,7 +1624,7 @@ import os
     }
 
     /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has
-    /// nothing to write again (final review).
+    /// nothing to write again.
     @Test func aListNamingAFileCalledTrueIsTrusted() async throws {
         let b = try picture("b")
         let odd = folder.notes.appending(path: "attachments/true")
@@ -1654,7 +1644,7 @@ import os
         #expect(try marks(in: note) == ["plain-links: \(name)"])
     }
 
-    /// The key stays, empty: a version 3 note without it is one an older build wrote (final review, item 1).
+    /// The key stays, empty: a version 3 note without it is one an older build wrote.
     @Test func aSealedLinkOrALinkToTheWebIsNotListed() async throws {
         let x = try Attachments.reserveSealed(in: folder.notes)
         let sealed = SealedPicture.link(to: x.relativePath, key: SealedPicture.newKey())
@@ -1713,7 +1703,7 @@ import os
         #expect(try marks(in: merged) == ["plain-links: b.png"])
     }
 
-    // MARK: Version 3 notes an older build wrote (final review, item 1)
+    // MARK: Version 3 notes an older build wrote
 
     /// A version 3 file as builds before the `plain-links` list wrote it (no key), or with the `true` an early one
     /// wrote: its block links `attachments/a.png` plain.
@@ -1771,7 +1761,7 @@ import os
         #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).namedElsewhere == [a])
     }
 
-    // MARK: The recovery journal is read too (final review, item 4)
+    // MARK: The recovery journal is read too
 
     /// A journal entry holding `text` (or bytes that are no entry), under a note's own name or a parked one.
     private func journal(_ text: String?, isParked: Bool = false) throws {
@@ -1817,7 +1807,7 @@ import os
     }
 
     /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may, and so may one
-    /// Leaf cannot look at (Task 6; review of group A: a disk not mounted, or a folder Leaf may not search).
+    /// Leaf cannot look at: a disk not mounted, or a folder Leaf may not search.
     @Test(arguments: [
         "not made yet", "on a disk not there", "linked to a disk not there", "in a folder Leaf cannot search",
         "a disk not mounted",
@@ -1849,8 +1839,7 @@ import os
         #expect(removal == (kind == "not made yet" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
     }
 
-    /// Notes archived before the archive folder changed stay where they were: their links keep a picture (review of the
-    /// race fix, round 4).
+    /// Notes archived before the archive folder changed stay where they were: their links keep a picture.
     @Test func aNoteInAnArchiveUsedBeforeKeepsItsPicture() async throws {
         let a = try picture("a")
         let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
@@ -1868,7 +1857,7 @@ import os
     }
 
     /// An archive folder that is a link to a folder is read through the link, as the store lists notes: walked as the
-    /// link, it was no folder, and every picture was held back for good (review of the past-archives fix, round 2).
+    /// link, it was no folder, and every picture was held back for good.
     @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
         let a = try picture("a")
         let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
@@ -1887,7 +1876,7 @@ import os
     }
 
     /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
-    /// Encrypt names it (review of the past-archives fix).
+    /// Encrypt names it.
     @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {
         let a = try picture("a")
         let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
@@ -1922,7 +1911,7 @@ import os
     }
 
     /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
-    /// back, so it names nothing (final review: it held every removal back for good).
+    /// back, so it names nothing.
     @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {
         let a = try picture("a")
         try journal(nil)
@@ -1965,7 +1954,7 @@ import os
         #expect(plain.text[PictureSealing.plainLinksKey] == nil)
     }
 
-    // MARK: Pictures written back by a Remove Encryption that failed (review of Task 7)
+    // MARK: Pictures written back by a Remove Encryption that failed
 
     private func sealedNote() async throws -> Note {
         var note = try await store.createNote(untitledPrefix: "Untitled")
@@ -1995,8 +1984,7 @@ import os
         #expect(exists(a))
     }
 
-    /// An entry that cannot be read may be the note's, whatever its name: recovery reads the id it holds (final
-    /// review).
+    /// An entry that cannot be read may be the note's, whatever its name: recovery reads the id it holds.
     @Test func aJournalEntryThatCannotBeReadKeepsThem() async throws {
         let note = try await sealedNote()
         let a = try picture("a")
@@ -2012,8 +2000,7 @@ import os
         #expect(exists(a))
     }
 
-    /// The note is read through file coordination, as iCloud would leave it: a presenter that has it plain saves first
-    /// (final review).
+    /// The note is read through file coordination, as iCloud would leave it: a presenter that has it plain saves first.
     @Test func aNoteAnotherAppHoldsPlainKeepsThem() async throws {
         let note = try await sealedNote()
         let a = try picture("a")

@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// A note sealed whole (whole-note encryption design, 2026-12-06): with a version 3 lock the block holds the person's
+/// A note sealed whole (ADR-0020): with a version 3 lock the block holds the person's
 /// own frontmatter lines as an inner `---` block, then the body; Leaf's own keys stay plain.
 extension NoteText {
     /// The note with its body sealed in `body`. A version 3 lock also seals every frontmatter line that is not one of
@@ -26,8 +26,7 @@ extension NoteText {
     }
 
     /// The note in the order a version 3 block opens to (`opened`): the lines of `keys` first, then the rest. A note
-    /// sealed whole is kept in that order once written, so a version read from disk merges over the same lines (review
-    /// of Task 2).
+    /// sealed whole is kept in that order once written, so a version read from disk merges over the same lines.
     public func inOpenedOrder(keepingPlain keys: Set<String>) -> NoteText {
         guard let (opening, closing) = fences else { return self }
         let (plain, inside) = frontmatterLines(keepingPlain: keys)

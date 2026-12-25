@@ -315,7 +315,7 @@ public enum NoteCipher {
                 + sealKey(key, with: enclaveKey(secret), kind: .enclave) + enclave.keyBlob
             openings.append((.enclave, payload))
         }
-        var header = Data([3, UInt8(openings.count)])  // version 3 seals the whole note (design 2026-12-06)
+        var header = Data([3, UInt8(openings.count)])  // version 3 seals the whole note (ADR-0020)
         for (kind, payload) in openings {
             header.append(kind.rawValue)
             header.append(UInt8(payload.count >> 8))

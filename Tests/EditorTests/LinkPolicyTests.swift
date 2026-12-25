@@ -6,7 +6,7 @@ import Foundation
 import LeafCore
 import Testing
 
-/// What a ⌘-click on a link does (audit SEC-1, the owner's decision, 2026-09-26).
+/// What a ⌘-click on a link does (audit SEC-1).
 @Suite struct LinkPolicyTests {
     private func action(_ destination: String) -> LinkAction? { LinkPolicy.action(for: destination) }
 
@@ -42,7 +42,7 @@ import Testing
     }
 
     /// The commands of the `leaf:` scheme do in a note what they do from another app; the ones that only look go at
-    /// once, one that writes (`new`, and `append`, which is gone) asks first (the owner's choice, audit ED-15).
+    /// once, one that writes (`new`, and `append`, which is gone) asks first (audit ED-15).
     @Test(arguments: [
         ("leaf://open?id=D6F3A1B2-0000-4000-8000-000000000001", false),
         ("leaf://open?title=Plans", false),

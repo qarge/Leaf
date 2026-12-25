@@ -206,7 +206,7 @@ import Testing
     }
 
     /// Change Password seals the new note key for every Mac's Touch ID opening: it kept the last one only, so a note
-    /// sealed for this Mac and then another lost this Mac's (review of items 15-27).
+    /// sealed for this Mac and then another lost this Mac's.
     @Test func changingThePasswordKeepsEveryMacsTouchID() throws {
         let otherKey = P256.KeyAgreement.PrivateKey()
         let otherMac = Data(repeating: 9, count: 16)
@@ -230,7 +230,7 @@ import Testing
     }
 
     /// The right key over a body changed after sealing (a byte a sync flipped): the note key opens, the body does not.
-    /// The lock says the note is damaged, never that the password is wrong (review of items 15-27).
+    /// The lock says the note is damaged, never that the password is wrong.
     @Test func theRightKeyOverADamagedBodySaysDamaged() throws {
         let both = NoteCipher.newLock(password: "correct horse", enclaves: [try recipient], rounds: 1_000)
         var blob = try #require(NoteCipher.blob(of: NoteCipher.seal("secret", with: both)))

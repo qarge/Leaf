@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 
 /// A hosting view that keeps the arrow cursor, even where it floats over the text view. Not generic: Xcode 26.6's
-/// optimizer crashed on the deinit of the generic form in Release builds for Intel (CI, 2026-10-01).
+/// optimizer crashed on the deinit of the generic form in Release builds for Intel.
 final class ArrowCursorHostingView: NSHostingView<AnyView> {
     /// False while the menu it holds fades out: a click goes to what is under it.
     var takesClicks = true

@@ -994,7 +994,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(leave.waitForNonExistence(timeout: 5), "Esc answers the question")
         XCTAssertEqual(template.value as? String, "Idea", "nothing typed over the question reaches the template")
 
-        // A size half typed as the question comes is put back, not settled at 8 (the same review).
+        // A size half typed as the question comes is put back, not settled at 8.
         let size = app.textFields["fontSizeField"]
         archiveSwitch.click()  // counted again, while the Writing card scrolls into view
         settings.scroll(byDeltaX: 0, deltaY: 5000)  // to the top at once: each scroll takes a second of the count
@@ -2078,8 +2078,7 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Encrypt seals the pictures a note shows and removes their plain originals for good (whole-note encryption
-    /// design, 2026-12-06).
+    /// Encrypt seals the pictures a note shows and removes their plain originals for good (ADR-0020).
     @MainActor
     func testEncryptingSealsThePicturesAndRemovesTheOriginals() throws {
         _ = try writePhotoNote()

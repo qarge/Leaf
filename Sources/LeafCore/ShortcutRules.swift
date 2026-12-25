@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
-/// The owner's rules for shortcuts (audit AP-7, 2026-09-26). System conflicts are found by the app, which can
+/// The owner's rules for shortcuts (audit AP-7). System conflicts are found by the app, which can
 /// ask macOS; everything else is decided here.
 public enum ShortcutRules {
     /// - Parameter others: every other Leaf action's title and keys. A list, not keyed by title: a global action and an

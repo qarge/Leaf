@@ -24,7 +24,7 @@ import Testing
         #expect(Data(NoteText(parsing: text).text.utf8) == Data(text.utf8))
     }
 
-    // MARK: What counts as frontmatter (audit DS-9, the owner's decision of 2026-09-26)
+    // MARK: What counts as frontmatter (audit DS-9)
 
     /// Fences around lines that are not `key: value` pairs are Markdown rules around text, not frontmatter.
     @Test(arguments: [
@@ -41,7 +41,7 @@ import Testing
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
-    /// One rule reads a key everywhere, YAML's (review of Task 1): a quoted key is its name, a `#` line is a comment,
+    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment,
     /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
     /// the subscript and the blank check now do too.
     @Test func aKeyIsReadByOneRule() {
@@ -143,7 +143,7 @@ import Testing
         #expect(NoteText(parsing: text.text).body == "typed")
     }
 
-    /// A version 3 note with no plain links carries `plain-links:` with nothing after it (final review, item 1): it is
+    /// A version 3 note with no plain links carries `plain-links:` with nothing after it: it is
     /// frontmatter, it reads as empty, it round-trips, and it is written with no space after the colon.
     @Test func anEmptyValueIsFrontmatterAndRoundTrips() {
         let file = "---\nid: 1\nplain-links:\n---\nbody"

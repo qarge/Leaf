@@ -4,7 +4,7 @@
 import Foundation
 import MarkdownEngine
 
-/// Self-deleting notes (the owner's design of 2026-10-15): a note with `delete-after: N` goes to the trash N days
+/// Self-deleting notes (ADR-0017): a note with `delete-after: N` goes to the trash N days
 /// after its last edit in Leaf. The day is written in the note as `deletes: YYYY-MM-DD` and moved forward by each
 /// edit. Both keys are Leaf's own (`NoteStore.ownKeys`). Anything malformed means "keep the note".
 public enum SelfDelete {

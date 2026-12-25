@@ -53,7 +53,7 @@ enum InlineParser {
 
     /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
     /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
-    /// took time n·√n (inventory 3.4).
+    /// took time n·√n.
     private struct BacktickRuns {
         private var starts: [Int: [Int]]?
         /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.

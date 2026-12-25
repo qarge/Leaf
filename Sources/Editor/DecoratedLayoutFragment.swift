@@ -288,6 +288,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         let position = (track - length) * sideways.offset / (sideways.contentWidth - track)
         let bar = CGRect(x: x + position, y: y, width: length, height: Self.barHeight)
         context.saveGState()
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         context.setFillColor(EditorLook.scrollBar)
         let radius = EditorLook.Radius.scrollBar
         context.addPath(CGPath(roundedRect: bar, cornerWidth: radius, cornerHeight: radius, transform: nil))

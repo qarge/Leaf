@@ -17,18 +17,18 @@ extension SheetController {
         case .open(let url):
             openElsewhere(url)
         case .revealInFinder(let url):
-            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-                let alert = NSAlert()
-                alert.alertStyle = .informational
-                alert.messageText = String(localized: "The file is not there")
-                alert.informativeText = url.path(percentEncoded: false)
-                return presentAlert(alert)
-            }
             showInFinder(url)
         case .openNote(let name):
             Task { [weak self] in await self?.openWikiLink(name) }
         case .leafCommand(let url, let asksFirst):
-            guard let link = LeafLink(url) else { return NSSound.beep() }
+            guard let link = LeafLink(url) else {
+                Log.sheet.error("Could not read a leaf: link")
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Leaf cannot read this link")
+                alert.informativeText = url.absoluteString
+                return presentAlert(alert)
+            }
             guard asksFirst else {
                 Task { [weak self] in await self?.perform(link) }
                 return

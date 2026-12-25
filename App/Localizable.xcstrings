@@ -765,6 +765,17 @@
         }
       }
     },
+    "Leaf cannot read this link": {
+      "comment": "A ⌘-clicked leaf: link names no command Leaf has; the link stands under it",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не может прочитать эту ссылку"
+          }
+        }
+      }
+    },
     "Markdown or text files": {
       "localizations": {
         "ru": {

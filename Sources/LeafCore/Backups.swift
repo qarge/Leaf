@@ -150,7 +150,9 @@ public enum Backups {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: old.path), !new.isInside(old), !old.isInside(new) else { return false }
         try fileManager.createDirectory(at: new, withIntermediateDirectories: true)
-        guard let volume = volume(old), volume == self.volume(new), !fileManager.isUbiquitousItem(at: old) else {
+        guard let volume = volume(old), volume == self.volume(new),
+            !fileManager.isUbiquitousItem(at: old.resolvingSymlinksInPath())
+        else {
             return false
         }
         for backup in list(in: old) {
@@ -165,9 +167,11 @@ public enum Backups {
         return true
     }
 
+    /// The volume a folder lies on, a link followed.
     private static func volume(_ url: URL) -> NSObject? {
         // Unknown: then no backup moves.
-        (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
+        (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier
+            as? NSObject
     }
 
     /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
@@ -241,7 +245,7 @@ public enum Backups {
             let target = destination.appending(path: relative)
             let place = tellsCaseApart ? target.path : target.path.lowercased()
             // Asked before the copy: a file put in its place meanwhile is copied at the next reading. Unknown, it is
-            // copied again.
+            // copied, or, copied before, taken as gone until the last reading.
             let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? UInt64
             let earlier = copies.files[place]
             if let earlier, let number, earlier.number == number { continue }

@@ -567,6 +567,14 @@ import os
         #expect(try !Backups.move(from: backups, to: moved), "nothing is left to move")
     }
 
+    /// The disk that counts is the one the backups lie on. `/dev` is a volume of its own on every Mac.
+    @Test func aBackupsFolderThatLinksToAnotherDiskStays() throws {
+        let link = folder.url.appending(path: "Linked backups")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/dev"))
+
+        #expect(try !Backups.move(from: link, to: folder.url.appending(path: "moved")))
+    }
+
     @Test func aFolderHoldingOtherFilesStaysAfterTheMove() async throws {
         try write("# One", to: "One.md")
         try await Backups.make(notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)

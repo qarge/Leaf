@@ -121,14 +121,20 @@ extension Attachments {
             }
         let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
         let folder = folder(in: notesFolder)
-        // One that is itself a link, or cannot be looked at, may hold pictures of other notes too: none is taken.
-        guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { return [] }
+        guard !mayBeShared(in: notesFolder) else { return [] }
         let files = (try? folder.items(prefetching: [.isRegularFileKey])) ?? []  // not listed: none to take
         return files.filter { file in
             // One that cannot be looked at is not taken.
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
                 && linked.contains(file.lastPathComponent.lowercased())
         }
+    }
+
+    /// Whether the folder of pictures is itself a link, or cannot be looked at: notes kept elsewhere may use it too,
+    /// and no check for links reads them, so no picture is ever removed from it.
+    static func mayBeShared(in notesFolder: URL) -> Bool {
+        // Unknown: it may be.
+        (try? folder(in: notesFolder).resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != false
     }
 
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,

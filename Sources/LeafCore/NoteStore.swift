@@ -133,7 +133,8 @@ public actor NoteStore {
     /// Runs as the sweep starts reading the folder for links. Tests replace it to hold the walk up.
     let lookingForLinks: @Sendable () -> Void
 
-    /// A store for one notes folder. The one opened last for a recovery folder is the one that removes pictures.
+    /// A store for one notes folder. The one opened last for a recovery folder is the one that removes the
+    /// originals of sealed pictures.
     public init(
         folder: URL, recoveryFolder: URL, archiveFolder: URL? = nil, pastArchives: [URL] = [], heldBackList: URL? = nil
     ) {
@@ -353,7 +354,9 @@ public actor NoteStore {
     private static func merge(ancestor: String?, ours: NoteText, disk: Data, opening key: NoteLock?) -> String? {
         guard let ancestor, let raw = String(validating: disk, as: UTF8.self) else { return nil }
         var theirs = NoteText(parsing: raw)
-        if let key, let opened = try? theirs.opened(with: key) { theirs = opened }  // else a conflict copy, below
+        // Not opened, it is plain already (its encryption was removed) and merges as it is, or another key sealed it:
+        // a conflict copy, below.
+        if let key, let opened = try? theirs.opened(with: key) { theirs = opened }
         let isSealed = NoteCipher.isSealed(ours.body)
         guard isSealed == NoteCipher.isSealed(theirs.body),
             !isSealed || NoteText(parsing: ancestor).body == ours.body
@@ -494,8 +497,9 @@ public actor NoteStore {
     /// - Returns: the notebook.
     public func restoreStack(_ stack: URL, untitledPrefix: String) throws -> URL {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
+        let notes = try Self.noteFiles(in: stack)  // first: a stack that cannot be listed makes no notebook
         let notebook = try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix)
-        for note in try Self.noteFiles(in: stack) {
+        for note in notes {
             _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix)
         }
         _ = try? removeIfEmpty(stack)  // left, it is an empty stack
@@ -747,6 +751,10 @@ public actor NoteStore {
             }
         }
         guard !unnamed.isEmpty else { return removal }
+        guard !Attachments.mayBeShared(in: folder) else {
+            removal.heldBack = unnamed
+            return removal
+        }
         // A save meanwhile may write a note the walk has passed, and let go of its editor before the open texts are
         // read again; a failed one leaves its entry, unread. A newer store may have moved a note out of this one's
         // places (reviews of the race fix).
@@ -1000,7 +1008,7 @@ public actor NoteStore {
     @concurrent
     public nonisolated func summaries(in folder: URL? = nil) async -> [NoteSummary] {
         let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
-        // What cannot be listed or read is not shown, so nothing is done to it: no self-delete, no move.
+        // What cannot be listed or read is not shown, and never deletes itself; its notebook, deleted, takes it along.
         let files = (try? Self.noteFiles(in: folder ?? self.folder, prefetching: keys)) ?? []
         return files.compactMap { url in
             // One that cannot be read is not shown either.
@@ -1139,7 +1147,7 @@ public actor NoteStore {
     /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
     /// pictures' `attachments` folder and the archive are not notebooks.
     public nonisolated func notebooks() -> [URL] {
-        // What cannot be listed or looked at is no notebook, so nothing moves into it or out of it.
+        // What cannot be listed or looked at is not shown. A note deleted from it lies loose in the trash, in no stack.
         let items = (try? folder.items(prefetching: [.isDirectoryKey, .isPackageKey])) ?? []
         return
             items

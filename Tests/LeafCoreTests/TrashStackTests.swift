@@ -156,6 +156,19 @@ import Testing
         #expect(try await store.emptyTrash() == 0, "no trash, or an empty one, is no error")
     }
 
+    @Test func aStackThatCannotBeListedMakesNoNotebook() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        let note = try await store.moveToTrash(try await savedNote("# One", in: work).url)
+        let stack = note.deletingLastPathComponent()
+        try FileManager.default.removeItem(at: work)
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: stack.path)
+        defer { restorePermissions(of: stack.path) }
+
+        await #expect(throws: CocoaError.self) { try await store.restoreStack(stack, untitledPrefix: "Untitled") }
+
+        #expect(!exists(work))
+    }
+
     /// Whatever lies there is not Leaf's to delete, as `coordinatedMove` moves nothing out of it.
     @Test func nothingIsDeletedThroughATrashThatIsALinkOutOfTheNotes() async throws {
         let outside = try TemporaryFolder()

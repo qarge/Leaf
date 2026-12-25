@@ -87,6 +87,20 @@ import os
         #expect(try listed() == nil, "a picture another note shows is never on the list")
     }
 
+    /// A folder of pictures that is a link may be shared with notes kept elsewhere, which the check never reads.
+    @Test func anOriginalInASharedFolderOfPicturesStays() async throws {
+        let shared = folder.url.appending(path: "Shared pictures", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: folder.notes.appending(path: Attachments.folderName), withDestinationURL: shared)
+        let a = try picture("a")
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+    }
+
     @Test func theOpenNotesTextKeepsAnOriginal() async throws {
         let a = try picture("a")
 

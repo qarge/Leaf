@@ -3,37 +3,6 @@
 
 import Foundation
 
-/// What one line hands to the next. Everything else about a line depends only on its own text,
-/// which is what lets incremental parsing stop early.
-struct BlockState: Hashable, Sendable {
-    struct Fence: Hashable, Sendable {
-        var character: UInt16
-        var length: Int
-        var language: String?
-        /// Whether the code is inside a block comment or a multi-line string.
-        var lexer: CodeLexer.State = .normal
-    }
-
-    var fence: Fence?
-    var callout: String?
-    /// Set while a table is being read: its alignments, and which row comes next.
-    var table: Table?
-
-    struct Table: Hashable, Sendable {
-        var alignments: [TableAlignment]
-        var next: TableInfo.Row
-    }
-}
-
-/// The block-level parse of one line.
-struct ParsedLine: Hashable, Sendable {
-    var info: LineInfo
-    var spans: [Span]
-    /// Where inline syntax is parsed; `nil` for code, fences, breaks and blank lines.
-    var inlineRange: Range<Int>?
-    var stateAfter: BlockState
-}
-
 /// Line-by-line block parsing. Supported: ATX headings, thematic breaks, fenced code, block quotes, callouts,
 /// bullet / ordered / task list items, paragraphs. Deliberately not supported (documented deviations from
 /// CommonMark): setext headings, indented code blocks, HTML blocks, link reference definitions, lazy
@@ -48,10 +17,10 @@ enum BlockParser {
         // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting.
         var quoteDepth = 0
         while true {
-            let j = skip(c, from: i, max: 3, where: isSpace)
+            let j = skip(c, from: i, max: 3, where: { $0 == ascii(" ") })
             guard j < c.count, c[j] == ascii(">") else { break }
             var end = j + 1
-            if end < c.count, c[end] == ascii(" ") || c[end] == ascii("\t") { end += 1 }
+            if end < c.count, isSpaceOrTab(c[end]) { end += 1 }
             spans.append(Span(.quoteMarker, NSRange(location: j, length: end - j)))
             quoteDepth += 1
             i = end
@@ -274,7 +243,9 @@ enum BlockParser {
     private static func calloutHeader(_ c: [UInt16], at start: Int) -> (type: String, end: Int)? {
         guard start + 3 < c.count, c[start] == ascii("["), c[start + 1] == ascii("!") else { return nil }
         var end = start + 2
-        while end < c.count, isAlphanumeric(c[end]) || c[end] == ascii("-") || c[end] == ascii("_") { end += 1 }
+        while end < c.count, isDigit(c[end]) || isASCIILetter(c[end]) || c[end] == ascii("-") || c[end] == ascii("_") {
+            end += 1
+        }
         guard end > start + 2, end < c.count, c[end] == ascii("]") else { return nil }
         let type = String(decoding: c[(start + 2)..<end], as: UTF16.self).lowercased()
         end += 1
@@ -345,28 +316,21 @@ enum BlockParser {
 
     // MARK: Character helpers
 
-    static func ascii(_ scalar: Unicode.Scalar) -> UInt16 { UInt16(scalar.value) }
-    static func isSpace(_ unit: UInt16) -> Bool { unit == 0x20 }
-    static func isSpaceOrTab(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 }
-    static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) }
-    static func isAlphanumeric(_ unit: UInt16) -> Bool {
-        isDigit(unit) || (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
-    }
-
-    static func skip(_ c: [UInt16], from start: Int, max: Int = .max, where predicate: (UInt16) -> Bool) -> Int {
+    private static func skip(_ c: [UInt16], from start: Int, max: Int = .max, where predicate: (UInt16) -> Bool) -> Int
+    {
         var index = start
         while index < c.count, index - start < max, predicate(c[index]) { index += 1 }
         return index
     }
 
-    static func count(_ c: [UInt16], from start: Int, of unit: UInt16) -> Int {
+    private static func count(_ c: [UInt16], from start: Int, of unit: UInt16) -> Int {
         skip(c, from: start, where: { $0 == unit }) - start
     }
 
     private static func columns(_ c: [UInt16], from start: Int, to end: Int) -> Int {
         var column = 0
         for unit in c[start..<end] {
-            column = unit == 0x09 ? (column / 4 + 1) * 4 : column + 1
+            column = unit == ascii("\t") ? (column / 4 + 1) * 4 : column + 1
         }
         return column
     }

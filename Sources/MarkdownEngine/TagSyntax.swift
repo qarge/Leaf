@@ -17,16 +17,12 @@ public enum TagSyntax {
     public static func isNameCharacter(at index: Int, count: Int, unit: (Int) -> UInt16) -> Bool {
         let current = unit(index)
         if UTF16.isLeadSurrogate(current), index + 1 < count, UTF16.isTrailSurrogate(unit(index + 1)) {
-            return isName(pair(current, unit(index + 1)))
+            return unicodeScalar(lead: current, trail: unit(index + 1)).map(isName) ?? false
         }
         if UTF16.isTrailSurrogate(current), index > 0, UTF16.isLeadSurrogate(unit(index - 1)) {
-            return isName(pair(unit(index - 1), current))
+            return unicodeScalar(lead: unit(index - 1), trail: current).map(isName) ?? false
         }
         return isNameCharacter(current)
-    }
-
-    private static func pair(_ lead: UInt16, _ trail: UInt16) -> Unicode.Scalar {
-        Unicode.Scalar(0x10000 + ((UInt32(lead) - 0xD800) << 10) + (UInt32(trail) - 0xDC00)) ?? "?"
     }
 
     private static func isName(_ scalar: Unicode.Scalar) -> Bool {

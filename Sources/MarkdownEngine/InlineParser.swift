@@ -204,7 +204,7 @@ enum InlineParser {
             var scale = 1
             let end = i
             while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
-                value += Int(c[i - 1] - 0x30) * scale
+                value += Int(c[i - 1] - ascii("0")) * scale
                 scale *= 10
                 i -= 1
             }
@@ -450,13 +450,6 @@ enum InlineParser {
 
     // MARK: Character helpers
 
-    private static func ascii(_ scalar: Unicode.Scalar) -> UInt16 { UInt16(scalar.value) }
-    private static func isSpaceOrTab(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 }
-    private static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) }
-    private static func isASCIILetter(_ unit: UInt16) -> Bool {
-        (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
-    }
-
     private static func isASCIIPunctuation(_ unit: UInt16) -> Bool {
         (0x21...0x2F).contains(unit) || (0x3A...0x40).contains(unit) || (0x5B...0x60).contains(unit)
             || (0x7B...0x7E).contains(unit)
@@ -478,7 +471,7 @@ enum InlineParser {
         guard start + prefix.count <= end else { return false }
         for (offset, unit) in prefix.enumerated() {
             let character = c[start + offset]
-            let lowered = (0x41...0x5A).contains(character) ? character + 0x20 : character
+            let lowered = isASCIICapital(character) ? character + 0x20 : character
             if lowered != unit { return false }
         }
         return true
@@ -487,7 +480,7 @@ enum InlineParser {
     private static func scalar(_ c: [UInt16], endingAt index: Int) -> Unicode.Scalar? {
         let last = c[index - 1]
         if UTF16.isTrailSurrogate(last), index >= 2, UTF16.isLeadSurrogate(c[index - 2]) {
-            return combine(c[index - 2], last)
+            return unicodeScalar(lead: c[index - 2], trail: last)
         }
         return Unicode.Scalar(last)
     }
@@ -495,13 +488,9 @@ enum InlineParser {
     private static func scalar(_ c: [UInt16], startingAt index: Int) -> Unicode.Scalar? {
         let first = c[index]
         if UTF16.isLeadSurrogate(first), index + 1 < c.count, UTF16.isTrailSurrogate(c[index + 1]) {
-            return combine(first, c[index + 1])
+            return unicodeScalar(lead: first, trail: c[index + 1])
         }
         return Unicode.Scalar(first)
-    }
-
-    private static func combine(_ lead: UInt16, _ trail: UInt16) -> Unicode.Scalar? {
-        Unicode.Scalar(0x10000 + (UInt32(lead) - 0xD800) << 10 + (UInt32(trail) - 0xDC00))
     }
 
     /// CommonMark: Unicode Zs, tab, line feed, form feed, carriage return.

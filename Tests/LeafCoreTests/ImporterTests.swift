@@ -300,10 +300,12 @@ struct ExternalProgramTests {
         #expect(result.errors.count == 200_000 && result.errors.prefix(2) == Data("e\n".utf8))
     }
 
-    @Test func endsAProgramThatRunsPastItsTime() async throws {
+    /// Also one that does not listen when asked to end, and one that ends as if all went well.
+    @Test(arguments: ["sleep 30", "trap '' TERM; exec sleep 30", "trap 'exit 0' TERM; echo half; while :; do :; done"])
+    func endsAProgramThatRunsPastItsTime(_ script: String) async throws {
         let started = ContinuousClock.now
         await #expect(throws: ExternalProgramError.timedOut) {
-            try await ExternalProgram.run(shell, arguments: ["-c", "sleep 30"], timeout: .milliseconds(300))
+            try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .milliseconds(300))
         }
         // Ended, not waited out (30 s); the margin is for a loaded CI runner, where it once took 11 s.
         #expect(ContinuousClock.now - started < .seconds(25))

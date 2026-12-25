@@ -5,8 +5,12 @@ import Foundation
 
 /// Another program run to its end, such as `osascript` reading Apple Notes (audit PERF-2): what it wrote is read from
 /// both its output and its errors at once, so neither pipe fills up and stalls it, and one that runs past its time
-/// is ended, so a program that stops answering never leaves the caller waiting for good.
+/// is ended, so a program that stops answering never leaves the caller waiting for good. A program it started in turn
+/// is not ended, and is waited for while it keeps the output open.
 public enum ExternalProgram {
+    /// How long a program asked to end has, before it is ended without being asked.
+    private static let grace: Duration = .seconds(2)
+
     /// What a program left when it ended.
     public struct Output: Sendable {
         /// Its exit status, 0 when all went well.
@@ -31,8 +35,11 @@ public enum ExternalProgram {
         process.standardError = errors
         try process.run()
         let deadline = Task {
-            try await Task.sleep(for: timeout)
+            do { try await Task.sleep(for: timeout) } catch { return false }  // cancelled: it ended in time
             process.terminate()
+            try? await Task.sleep(for: grace)  // cancelled once it has ended
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            return true
         }
         // Both end once the program has closed its ends, which it does as it exits or is ended.
         async let written = onItsOwnThread { output.fileHandleForReading.readDataToEndOfFile() }
@@ -40,8 +47,7 @@ public enum ExternalProgram {
         let result = await (written, complaints)
         await onItsOwnThread { process.waitUntilExit() }
         deadline.cancel()
-        let ended = await deadline.result
-        if case .success = ended, process.terminationReason == .uncaughtSignal { throw ExternalProgramError.timedOut }
+        if await deadline.value { throw ExternalProgramError.timedOut }
         return Output(status: process.terminationStatus, output: result.0, errors: result.1)
     }
 

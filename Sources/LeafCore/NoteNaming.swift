@@ -37,17 +37,44 @@ public enum NoteNaming {
         return truncated(name.precomposedStringWithCanonicalMapping, toBytes: maxBaseNameBytes) + ".md"
     }
 
-    /// `folder/fileName`, or `folder/<name> 2.md`, `<name> 3.md`… if that name belongs to another file.
-    /// A name already used by `current` (the same file, compared by identity) counts as available.
+    /// `folder/fileName`, or `folder/<name> 2.md`, `<name> 3.md`… (each with the name's own extension) if that name
+    /// belongs to another file. A name already used by `current` (the same file, by its path) counts as available.
     public static func availableURL(for fileName: String, in folder: URL, current: URL? = nil) -> URL {
-        let base = (fileName as NSString).deletingPathExtension
-        var candidate = folder.appending(path: fileName)
-        var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path), !isEntry(candidate, of: current) {
-            candidate = folder.appending(path: "\(base) \(suffix).md")
-            suffix += 1
+        var number = 1
+        while true {
+            let candidate = folder.appending(path: numbered(fileName, number))
+            if !FileManager.default.fileExists(atPath: candidate.path) || isEntry(candidate, of: current) {
+                return candidate
+            }
+            number += 1
         }
-        return candidate
+    }
+
+    /// The names a free one is looked for among, by `number` from 1: `Plans.md`, `Plans 2.md`, `Plans 3.md`… A folder's
+    /// name has no extension: whatever follows its last dot stays where it is.
+    static func numbered(_ name: String, _ number: Int, isFolder: Bool = false) -> String {
+        guard number > 1 else { return name }
+        let fileExtension = isFolder ? "" : (name as NSString).pathExtension
+        guard !fileExtension.isEmpty else { return "\(name) \(number)" }
+        return "\((name as NSString).deletingPathExtension) \(number).\(fileExtension)"
+    }
+
+    /// Takes `fileName` in `folder`, or the first free name after it, with an empty file at once. The claim is atomic
+    /// (`O_EXCL`): another call, or another app, can never be handed the same name, and nothing is ever written over.
+    /// - Returns: the file, and its name as it was asked for: a URL spells an accented letter as two characters.
+    static func claim(_ fileName: String, in folder: URL) throws -> (url: URL, name: String) {
+        var number = 1
+        while true {
+            let name = numbered(fileName, number)
+            let url = folder.appending(path: name)
+            let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, NoteStore.newFileMode)
+            if descriptor >= 0 {
+                close(descriptor)
+                return (url, name)
+            }
+            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            number += 1
+        }
     }
 
     /// A free name for a conflict copy of `url`: `"<name> (conflict YYYY-MM-DD HH.mm).md"`.

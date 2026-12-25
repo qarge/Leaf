@@ -1666,14 +1666,18 @@ public actor NoteStore {
         _ = try fileManager.replaceItemAt(url, withItemAt: temporary)
     }
 
+    /// The permissions of a new file, as macOS makes one: the person writes it, others may read it.
+    static let newFileMode: mode_t = 0o644
+
     private static func writeFlushed(_ data: Data, to url: URL) throws {
-        let fd = Darwin.open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { close(fd) }
+        let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_TRUNC, newFileMode)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
         try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            guard let start = buffer.baseAddress else { return }  // no bytes to write
             var offset = 0
             while offset < buffer.count {
-                let written = write(fd, buffer.baseAddress! + offset, buffer.count - offset)
+                let written = write(descriptor, start + offset, buffer.count - offset)
                 if written < 0 {
                     if errno == EINTR { continue }
                     throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
@@ -1682,7 +1686,7 @@ public actor NoteStore {
             }
         }
         // F_FULLFSYNC asks the drive to flush its cache; some file systems (e.g. SMB) only support fsync.
-        if fcntl(fd, F_FULLFSYNC) != 0, fsync(fd) != 0 {
+        if fcntl(descriptor, F_FULLFSYNC) != 0, fsync(descriptor) != 0 {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }

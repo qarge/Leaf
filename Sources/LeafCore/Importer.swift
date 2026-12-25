@@ -36,15 +36,15 @@ public enum Importer {
     static func newNotebook(named name: String, untitledPrefix: String, in notesFolder: URL) throws -> URL {
         let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let stem = (base as NSString).deletingPathExtension
-        var suffix = 1
+        var number = 1
         while true {
             let candidate = notesFolder.appending(
-                path: suffix == 1 ? stem : "\(stem) \(suffix)", directoryHint: .isDirectory)
+                path: NoteNaming.numbered(stem, number, isFolder: true), directoryHint: .isDirectory)
             do {
                 try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: false)
                 return candidate
             } catch CocoaError.fileWriteFileExists {
-                suffix += 1
+                number += 1
             }
         }
     }
@@ -174,25 +174,11 @@ public enum Importer {
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: NoteText(parsing: note.markdown).body), created: created,
             untitledPrefix: untitledPrefix)
-        let url = try claim(name, in: notebook)
+        let url = try NoteNaming.claim(name, in: notebook).url
         try NoteStore.safeWrite(Data(note.markdown.utf8), to: url)
         var dates: [FileAttributeKey: Any] = [.creationDate: created]
         if let modified = note.modified { dates[.modificationDate] = modified }
         try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)
-    }
-
-    /// Creates an empty file under `name`, or the first free `name 2`, `name 3`…, and never over an existing one.
-    static func claim(_ name: String, in folder: URL) throws -> URL {
-        var candidate = NoteNaming.availableURL(for: name, in: folder)
-        while true {
-            let descriptor = open(candidate.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
-            if descriptor >= 0 {
-                close(descriptor)
-                return candidate
-            }
-            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-            candidate = NoteNaming.availableURL(for: name, in: folder)
-        }
     }
 
     /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,

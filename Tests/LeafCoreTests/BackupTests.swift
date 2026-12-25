@@ -135,6 +135,17 @@ import os
         #expect(Backups.list(in: backups).count == 1)
     }
 
+    @Test func twoBackupsOfOneSecondAreBothKept() async throws {
+        try write("# One", to: "One.md")
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        for _ in 0..<2 {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual, now: now)
+        }
+        let names = Backups.list(in: backups).map(\.url.lastPathComponent).sorted()
+        #expect(names == ["Leaf Backup \(DateStamp.second(now))", "Leaf Backup \(DateStamp.second(now)) 2"])
+    }
+
     /// Audit DS-14: another Leaf (a second copy, or another Mac sharing the backups folder) may be writing its backup
     /// right now. Its unfinished folder is not a leftover, and removing it would leave that backup incomplete.
     @Test func anUnfinishedBackupStillBeingWrittenIsLeftAlone() async throws {

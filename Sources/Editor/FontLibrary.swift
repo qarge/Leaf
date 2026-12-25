@@ -3,6 +3,7 @@
 
 import AppKit
 import CoreText
+import LeafCore
 import os
 
 /// Fonts beyond the four system designs (ADR-0012): every family on this Mac, the families Apple offers to download,
@@ -84,7 +85,7 @@ public enum FontLibrary {
         if let file = found.first(where: \.families.isEmpty)?.file { throw FontLibraryError.notAFont(file) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for file in files {
-            let copy = freeURL(for: file.lastPathComponent, in: folder)
+            let copy = NoteNaming.availableURL(for: file.lastPathComponent, in: folder)  // never over another
             try FileManager.default.copyItem(at: file, to: copy)
             var error: Unmanaged<CFError>?
             if !CTFontManagerRegisterFontsForURL(copy as CFURL, .process, &error),
@@ -147,19 +148,6 @@ public enum FontLibrary {
         } catch CocoaError.fileReadNoSuchFile {
             return []
         }
-    }
-
-    /// `Name.ttf`, `Name 2.ttf`, …: never overwrites a file that is already there.
-    private nonisolated static func freeURL(for name: String, in folder: URL) -> URL {
-        let base = (name as NSString).deletingPathExtension
-        let pathExtension = (name as NSString).pathExtension
-        var candidate = folder.appending(path: name)
-        var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appending(path: "\(base) \(suffix)").appendingPathExtension(pathExtension)
-            suffix += 1
-        }
-        return candidate
     }
 
     private nonisolated static func sorted(_ families: some Sequence<String>) -> [String] {

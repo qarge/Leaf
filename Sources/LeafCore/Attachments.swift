@@ -19,9 +19,9 @@ public enum Attachments {
     }
 
     /// Picks a free name in the attachments folder and claims it with an empty file at once, so the note can link
-    /// to it before the picture is written in the background (audit CP-10). The claim is atomic (`O_EXCL`): a second
-    /// paste, or another app, can never be handed the same name. A picture without a name is named
-    /// `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is relative to the notes folder, so moving it keeps the link.
+    /// to it before the picture is written in the background (audit CP-10): a second paste is never handed the same name
+    /// (`NoteNaming.claim`). A picture without a name is named `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is
+    /// relative to the notes folder, so moving it keeps the link.
     public static func reserve(
         preferredName: String, untitledPrefix: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
     ) throws -> (url: URL, relativePath: String) {
@@ -33,18 +33,8 @@ public enum Attachments {
         let folder = folder(in: notesFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name(from: preferredName, untitledPrefix: untitledPrefix, now: now)
-        var suffix = 1
-        while true {
-            let name = suffix == 1 ? "\(base).\(fileExtension)" : "\(base) \(suffix).\(fileExtension)"
-            let url = folder.appending(path: name)
-            let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
-            if descriptor >= 0 {
-                close(descriptor)
-                return (url, "\(folderName)/\(name)")
-            }
-            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-            suffix += 1
-        }
+        let claimed = try NoteNaming.claim("\(base).\(fileExtension)", in: folder)
+        return (claimed.url, "\(folderName)/\(claimed.name)")
     }
 
     /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The

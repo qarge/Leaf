@@ -59,6 +59,26 @@ import Testing
         #expect(NoteNaming.availableURL(for: "Other.md", in: folder.notes).lastPathComponent == "Other.md")
     }
 
+    @Test(arguments: [
+        ("Note.md", false, "Note 2.md"),
+        ("Held-back pictures (damaged).json", false, "Held-back pictures (damaged) 2.json"),
+        ("Leaf Backup 2026-09-29 14.30.05", true, "Leaf Backup 2026-09-29 14.30.05 2"), ("LICENSE", false, "LICENSE 2"),
+    ])
+    func aTakenNameIsNumberedBeforeItsExtension(_ name: String, isFolder: Bool, second: String) {
+        #expect(NoteNaming.numbered(name, 1, isFolder: isFolder) == name)
+        #expect(NoteNaming.numbered(name, 2, isFolder: isFolder) == second)
+    }
+
+    /// A link that leads nowhere seems to be no file, but its name is taken.
+    @Test func aClaimGoesPastALinkThatLeadsNowhere() throws {
+        let folder = try TemporaryFolder()
+        try FileManager.default.createSymbolicLink(
+            at: folder.notes.appending(path: "Été.png"), withDestinationURL: folder.url.appending(path: "gone"))
+        let claimed = try NoteNaming.claim("Été.png", in: folder.notes)
+        #expect(claimed.name == "Été 2.png" && claimed.name.unicodeScalars.count == 9, "spelled as it was asked for")
+        #expect(try Data(contentsOf: claimed.url).isEmpty)
+    }
+
     @Test func matchesAllowsCollisionSuffix() {
         let url = URL(filePath: "/tmp/Title 2.md")
         #expect(NoteNaming.matches(url, fileName: "Title.md"))

@@ -96,15 +96,7 @@ public enum Backups {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let manifest = Manifest(created: now, reason: reason, notes: notes)
             try encoder.encode(manifest).write(to: partial.appending(path: manifestName))
-            var final = freeURL(for: name, in: backups)
-            while true {  // another run may take the free name first: then the next one
-                do {
-                    try fileManager.moveItem(at: partial, to: final)
-                    break
-                } catch CocoaError.fileWriteFileExists {
-                    final = freeURL(for: name, in: backups)
-                }
-            }
+            let final = try moveToFreeName(partial, named: name, in: backups)
             prune(
                 in: backups, keeping: kept, sparing: [notesFolder, archiveFolder] + (restored.map { [$0.url] } ?? []))
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
@@ -385,15 +377,20 @@ public enum Backups {
         if let error = coordinationError ?? bodyError { throw error }
     }
 
-    /// `name`, or `name 2`, `name 3`… when a folder of that name exists.
-    private static func freeURL(for name: String, in folder: URL) -> URL {
-        var candidate = folder.appending(path: name, directoryHint: .isDirectory)
-        var suffix = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appending(path: "\(name) \(suffix)", directoryHint: .isDirectory)
-            suffix += 1
+    /// Names the finished backup `name`, or `name 2`, `name 3`… when that is taken: a rename never goes over a folder
+    /// that is there, so another run at the same second gets a name of its own.
+    private static func moveToFreeName(_ partial: URL, named name: String, in folder: URL) throws -> URL {
+        var number = 1
+        while true {
+            let target = folder.appending(
+                path: NoteNaming.numbered(name, number, isFolder: true), directoryHint: .isDirectory)
+            do {
+                try FileManager.default.moveItem(at: partial, to: target)
+                return target
+            } catch CocoaError.fileWriteFileExists {
+                number += 1
+            }
         }
-        return candidate
     }
 }
 

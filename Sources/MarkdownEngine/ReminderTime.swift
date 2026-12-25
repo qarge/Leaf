@@ -6,12 +6,18 @@ import Foundation
 /// A reminder's time as written in a checklist item, in local time. The parser keeps the numbers; the moment depends
 /// on the time zone, so it is worked out when it is needed.
 public struct ReminderTime: Hashable, Sendable {
+    /// In the Gregorian calendar, like the month and the day.
     public let year: Int
+    /// 1 to 12.
     public let month: Int
+    /// 1 to 31, whether the month has that day or not.
     public let day: Int
+    /// 0 to 23.
     public let hour: Int
+    /// 0 to 59.
     public let minute: Int
 
+    /// The time these numbers write.
     public init(year: Int, month: Int, day: Int, hour: Int, minute: Int) {
         (self.year, self.month, self.day, self.hour, self.minute) = (year, month, day, hour, minute)
     }
@@ -24,8 +30,8 @@ public struct ReminderTime: Hashable, Sendable {
             minute: parts.minute ?? 0)
     }
 
-    /// The moment in `calendar`'s time zone; nil for a day that does not exist, such as 30 February. A minute the clocks skip
-    /// moves on with them, so the reminder still comes.
+    /// The moment in `calendar`'s time zone; nil for a day that does not exist, such as 30 February. A minute the
+    /// clocks skip moves on with them, so the reminder still comes.
     public func date(in calendar: Calendar = .current) -> Date? {
         let calendar = calendar.gregorian
         guard

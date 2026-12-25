@@ -8,19 +8,31 @@ import Foundation
 /// `==highlight==` (exactly two characters), `#tags` and `[[wiki links]]`.
 /// Inline syntax never spans a line break (documented deviation).
 enum InlineParser {
+    /// A run of `*`, `_`, `~` or `=`.
     private struct Delimiter {
+        /// The character it is made of.
         var character: UInt16
-        var start: Int  // first unused character of the run
-        var count: Int  // unused characters left
-        let originalStart: Int  // stable identity: runs never overlap
+        /// The first character of the run not used yet.
+        var start: Int
+        /// The characters of the run not used yet.
+        var count: Int
+        /// Where the run began: it tells runs apart, since they never overlap.
+        let originalStart: Int
+        /// How long the run was.
         let originalCount: Int
+        /// It may begin emphasis.
         let canOpen: Bool
+        /// It may end emphasis.
         let canClose: Bool
     }
 
+    /// A `[` or `![` that may open a link or a picture.
     private struct Bracket {
+        /// Where it is; for a picture, where its `!` is.
         let start: Int
+        /// A `![`, rather than a `[`.
         let isImage: Bool
+        /// How many delimiters came before it: emphasis inside the link pairs only the later ones.
         let delimiterBottom: Int
     }
 
@@ -30,6 +42,7 @@ enum InlineParser {
     private struct TitleSearches {
         private var last: [UInt16: (from: Int, close: Int?)] = [:]
 
+        /// Where the next unescaped `closing` from `start` on is.
         mutating func close(_ closing: UInt16, in c: [UInt16], from start: Int, end: Int) -> Int? {
             if let (from, close) = last[closing], from <= start, start <= (close ?? end) { return close }
             let close = (start..<end).first { c[$0] == closing && c[$0 - 1] != ascii("\\") }
@@ -38,28 +51,45 @@ enum InlineParser {
         }
     }
 
-    /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
-    private static func wikiLinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
-        var i = start
-        while i + 1 < end {
-            if c[i] == ascii("]") && c[i + 1] == ascii("]") { return i > start ? i : nil }
-            if c[i] == ascii("[") { return nil }
-            i += 1
+    /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
+    /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
+    /// took time n·√n (inventory 3.4).
+    private struct BacktickRuns {
+        private var starts: [Int: [Int]]?
+        /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.
+        private var passed: [Int: Int] = [:]
+
+        /// Where the next run of `length` backticks from `start` on is.
+        mutating func close(length: Int, from start: Int, in c: [UInt16], end: Int) -> Int? {
+            let starts = self.starts ?? Self.runs(in: c, from: start, end: end)
+            self.starts = starts
+            guard let runs = starts[length] else { return nil }
+            var next = passed[length, default: 0]
+            while next < runs.count, runs[next] < start { next += 1 }
+            passed[length] = next
+            return next < runs.count ? runs[next] : nil
         }
-        return nil
+
+        private static func runs(in c: [UInt16], from start: Int, end: Int) -> [Int: [Int]] {
+            var runs: [Int: [Int]] = [:]
+            var i = start
+            while i < end {
+                guard c[i] == ascii("`") else {
+                    i += 1
+                    continue
+                }
+                let length = runLength(c, from: i, end: end)
+                runs[length, default: []].append(i)
+                i += length
+            }
+            return runs
+        }
     }
 
-    /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
-    /// starting with a digit, so `#1` and `x#y` are plain text.
-    private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
-        func isName(_ index: Int) -> Bool { TagSyntax.isNameCharacter(at: index, count: c.count) { c[$0] } }
-        if start > range.lowerBound, isName(start - 1) { return nil }
-        var i = start + 1
-        guard i < range.upperBound, isName(i), !isDigit(c[i]) else { return nil }
-        while i < range.upperBound, isName(i) { i += 1 }
-        return i
-    }
+    // MARK: Parsing
 
+    /// The inline spans of one line, in the order they are found. `c` is the line's UTF-16 units, here and in the
+    /// helpers; only `range` of it is read as inline syntax.
     static func parse(_ c: [UInt16], range: Range<Int>) -> [Span] {
         var spans: [Span] = []
         var delimiters: [Delimiter] = []
@@ -195,31 +225,7 @@ enum InlineParser {
 
     // MARK: Emphasis (CommonMark "process emphasis")
 
-    /// `|300` or `|300x200` closing an image's alt text, a picture's size as Obsidian writes it: where the `|` is,
-    /// and the width in points. The height is left out: a picture keeps its own proportions.
-    private static func imageSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
-        var i = NSMaxRange(alt)
-        func number() -> Int? {  // read backwards, at most five digits
-            var value = 0
-            var scale = 1
-            let end = i
-            while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
-                value += Int(c[i - 1] - ascii("0")) * scale
-                scale *= 10
-                i -= 1
-            }
-            return i < end ? value : nil
-        }
-        guard var width = number() else { return nil }
-        if i > alt.location, c[i - 1] == ascii("x") {
-            i -= 1
-            guard let first = number() else { return nil }
-            width = first
-        }
-        guard i > alt.location, c[i - 1] == ascii("|"), width > 0 else { return nil }
-        return (i - 1, width)
-    }
-
+    /// Pairs the delimiters from `bottom` on, adds their spans, and takes them off the list.
     private static func processEmphasis(_ delimiters: inout [Delimiter], bottom: Int, into spans: inout [Span]) {
         // Per closer kind, the run where a previous opener search failed: searching below it again is pointless,
         // which keeps pathological lines linear. Keyed by text position.
@@ -276,6 +282,7 @@ enum InlineParser {
         delimiters.removeSubrange(bottom...)
     }
 
+    /// Whether two runs of one character may pair.
     private static func matches(_ opener: Delimiter, _ closer: Delimiter) -> Bool {
         guard opener.character == ascii("*") || opener.character == ascii("_") else {
             return opener.originalCount == 2 && closer.originalCount == 2
@@ -291,6 +298,7 @@ enum InlineParser {
         return true
     }
 
+    /// Whether a run may open and may close emphasis, by the characters around it (CommonMark).
     private static func flanking(_ c: [UInt16], runStart: Int, runEnd: Int, range: Range<Int>, character: UInt16)
         -> (canOpen: Bool, canClose: Bool)
     {
@@ -300,51 +308,39 @@ enum InlineParser {
         let afterIsSpace = after.map(isUnicodeWhitespace) ?? true
         let beforeIsPunctuation = before.map(isUnicodePunctuation) ?? false
         let afterIsPunctuation = after.map(isUnicodePunctuation) ?? false
-        let leftFlanking = !afterIsSpace && (!afterIsPunctuation || beforeIsSpace || beforeIsPunctuation)
-        let rightFlanking = !beforeIsSpace && (!beforeIsPunctuation || afterIsSpace || afterIsPunctuation)
+        let isLeftFlanking = !afterIsSpace && (!afterIsPunctuation || beforeIsSpace || beforeIsPunctuation)
+        let isRightFlanking = !beforeIsSpace && (!beforeIsPunctuation || afterIsSpace || afterIsPunctuation)
         if character == ascii("_") {  // no intraword emphasis with underscores
             return (
-                leftFlanking && (!rightFlanking || beforeIsPunctuation),
-                rightFlanking && (!leftFlanking || afterIsPunctuation)
+                isLeftFlanking && (!isRightFlanking || beforeIsPunctuation),
+                isRightFlanking && (!isLeftFlanking || afterIsPunctuation)
             )
         }
-        return (leftFlanking, rightFlanking)
+        return (isLeftFlanking, isRightFlanking)
     }
 
-    // MARK: Links, code spans, URLs
+    // MARK: Links, pictures, tags and addresses
 
-    /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
-    /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
-    /// took time n·√n (inventory 3.4).
-    private struct BacktickRuns {
-        private var starts: [Int: [Int]]?
-        /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.
-        private var passed: [Int: Int] = [:]
-
-        mutating func close(length: Int, from start: Int, in c: [UInt16], end: Int) -> Int? {
-            let starts = self.starts ?? Self.runs(in: c, from: start, end: end)
-            self.starts = starts
-            guard let runs = starts[length] else { return nil }
-            var next = passed[length, default: 0]
-            while next < runs.count, runs[next] < start { next += 1 }
-            passed[length] = next
-            return next < runs.count ? runs[next] : nil
+    /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
+    private static func wikiLinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
+        var i = start
+        while i + 1 < end {
+            if c[i] == ascii("]") && c[i + 1] == ascii("]") { return i > start ? i : nil }
+            if c[i] == ascii("[") { return nil }
+            i += 1
         }
+        return nil
+    }
 
-        private static func runs(in c: [UInt16], from start: Int, end: Int) -> [Int: [Int]] {
-            var runs: [Int: [Int]] = [:]
-            var i = start
-            while i < end {
-                guard c[i] == ascii("`") else {
-                    i += 1
-                    continue
-                }
-                let length = runLength(c, from: i, end: end)
-                runs[length, default: []].append(i)
-                i += length
-            }
-            return runs
-        }
+    /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
+    /// starting with a digit, so `#1` and `x#y` are plain text.
+    private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
+        func isName(_ index: Int) -> Bool { TagSyntax.isNameCharacter(at: index, count: c.count) { c[$0] } }
+        if start > range.lowerBound, isName(start - 1) { return nil }
+        var i = start + 1
+        guard i < range.upperBound, isName(i), !isDigit(c[i]) else { return nil }
+        while i < range.upperBound, isName(i) { i += 1 }
+        return i
     }
 
     /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`. Parentheses in a
@@ -393,6 +389,32 @@ enum InlineParser {
         }
         guard i < end, c[i] == ascii(")") else { return nil }
         return (String(decoding: c[urlStart..<urlEnd], as: UTF16.self), i + 1)
+    }
+
+    /// `|300` or `|300x200` closing an image's alt text, a picture's size as Obsidian writes it: where the `|` is,
+    /// and the width in points. The height is left out: a picture keeps its own proportions.
+    private static func imageSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
+        var i = NSMaxRange(alt)
+        // Read backwards, at most five digits.
+        func number() -> Int? {
+            var value = 0
+            var scale = 1
+            let end = i
+            while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
+                value += Int(c[i - 1] - ascii("0")) * scale
+                scale *= 10
+                i -= 1
+            }
+            return i < end ? value : nil
+        }
+        guard var width = number() else { return nil }
+        if i > alt.location, c[i - 1] == ascii("x") {
+            i -= 1
+            guard let first = number() else { return nil }
+            width = first
+        }
+        guard i > alt.location, c[i - 1] == ascii("|"), width > 0 else { return nil }
+        return (i - 1, width)
     }
 
     /// `<scheme:...>` with a 2–32 character scheme and no spaces; returns the index of `>`.

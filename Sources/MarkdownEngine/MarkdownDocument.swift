@@ -9,35 +9,49 @@ import Foundation
 /// Lines end at `\n`, `\r\n`, `\r` or U+2029 (the same paragraph separators TextKit uses). A text ending
 /// with a separator has one more, empty, line.
 public final class MarkdownDocument {
+    /// One line and its block-level facts.
     public struct Line: Hashable, Sendable {
+        /// Its place in the document, counting from 0.
         public let index: Int
         /// The line's text, without its separator, in document coordinates.
         public let range: NSRange
         /// Length of the separator after the line: 0 (last line), 1 or 2 (`\r\n`).
         public let separatorLength: Int
+        /// What the line is.
         public let info: LineInfo
     }
 
+    /// A line as it is kept between edits.
     private struct Record {
+        /// Where the line starts in the document.
         var start: Int
+        /// Without its separator.
         var length: Int
+        /// As `Line.separatorLength`.
         var separatorLength: Int
+        /// Its block-level parse.
         var parsed: ParsedLine
-        var inlineSpans: [Span]?  // computed on first request
+        /// Every span of the line, found when they are first asked for.
+        var spans: [Span]?
     }
 
     private let text: NSMutableString
     private var records: [Record] = []
 
+    /// Parses the block structure of `string`; the spans of a line wait until they are asked for.
     public init(_ string: String) {
         text = NSMutableString(string: string)
         records = parse(splitLines(in: 0..<text.length), state: BlockState())
     }
 
+    /// The whole text.
     public var string: String { text as String }
+    /// Its length in UTF-16 units.
     public var length: Int { text.length }
+    /// How many lines it has: at least one.
     public var lineCount: Int { records.count }
 
+    /// The line at `index`.
     public func line(at index: Int) -> Line {
         let record = records[index]
         return Line(
@@ -58,9 +72,11 @@ public final class MarkdownDocument {
         return low
     }
 
+    // MARK: Spans
+
     /// Block and inline spans of a line, sorted by location, with ranges relative to the line start.
     public func spans(inLineAt index: Int) -> [Span] {
-        if let cached = records[index].inlineSpans { return cached }
+        if let cached = records[index].spans { return cached }
         let record = records[index]
         var spans = record.parsed.spans
         if let inline = record.parsed.inlineRange, !inline.isEmpty {
@@ -84,9 +100,11 @@ public final class MarkdownDocument {
                 )
             }
             .map(\.element)
-        records[index].inlineSpans = spans
+        records[index].spans = spans
         return spans
     }
+
+    // MARK: Editing
 
     /// Applies an edit and re-parses what it affects: the edited lines, one line on each side (a separator can
     /// be split or joined), and following lines while the block state they start with differs from before
@@ -123,14 +141,14 @@ public final class MarkdownDocument {
             records[index].parsed = BlockParser.parse(
                 characters(of: records[index]), state: state,
                 nextLine: { [self] in lineBelow(records[index]) })
-            records[index].inlineSpans = nil
+            records[index].spans = nil
             state = records[index].parsed.stateAfter
             index += 1
         }
         return first..<index
     }
 
-    // MARK: Private
+    // MARK: Reading and splitting the text
 
     /// The characters of the line after `record`, for the one-line lookahead a table header needs. It reads the
     /// text directly, so it is right even while the records around an edit are being rebuilt.

@@ -5,6 +5,7 @@ import Foundation
 
 /// How long a text is: words, characters and minutes to read it.
 public struct TextStats: Equatable, Sendable {
+    /// Words as the system counts them.
     public let words: Int
     /// Characters as people see them (emoji count once), line breaks left out.
     public let characters: Int
@@ -12,6 +13,7 @@ public struct TextStats: Equatable, Sendable {
     /// At about 220 words a minute, never less than a minute once there is a word.
     public var readingMinutes: Int { words == 0 ? 0 : max(1, Int((Double(words) / 220).rounded())) }
 
+    /// Counts `text`.
     public init(_ text: String) {
         var words = 0
         let string = text as NSString

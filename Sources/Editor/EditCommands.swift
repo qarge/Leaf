@@ -51,7 +51,7 @@ enum EditCommands {
                 next = "\(number + 1)\(item.marker.suffix(1))"
             }
             let prefix = lineText.substring(to: marker.range.location)
-            return insert("\n" + prefix + next + " " + (item.checked == nil ? "" : "[ ] "))
+            return insert("\n" + prefix + next + " " + (item.isChecked == nil ? "" : "[ ] "))
         }
 
         if line.info.quoteDepth > 0 {
@@ -628,7 +628,7 @@ enum EditCommands {
     /// Ticks or unticks the checkbox of a task line; the selection stays. Nil for any other line.
     static func toggleTask(inLineAt index: Int, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
         let line = document.line(at: index)
-        guard let isChecked = line.info.listItem?.checked,
+        guard let isChecked = line.info.listItem?.isChecked,
             let box = document.spans(inLineAt: index).first(where: \.kind.isTaskMarker)
         else { return nil }
         return TextEdit(

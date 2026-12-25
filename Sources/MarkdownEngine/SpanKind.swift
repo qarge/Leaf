@@ -26,9 +26,9 @@ public enum SpanKind: Hashable, Sendable {
     /// The name inside a `[[wiki link]]`.
     case wikiLink(String)
     /// `-`, `*`, `+` or `1.` / `1)`.
-    case listMarker(ordered: Bool)
+    case listMarker(isOrdered: Bool)
     /// `[ ]` or `[x]`.
-    case taskMarker(checked: Bool)
+    case taskMarker(isChecked: Bool)
     /// A reminder in an unticked checklist item, `(@2026-10-16 15:00)`, parentheses included: exports keep the text
     /// as written, and the editor hides the parentheses itself.
     case reminder(ReminderTime)
@@ -59,7 +59,7 @@ extension SpanKind {
     /// A checkbox, ticked or not.
     public var isTaskMarker: Bool { if case .taskMarker = self { true } else { false } }
     /// The checkbox of a task still to do.
-    public var isUntickedTask: Bool { self == .taskMarker(checked: false) }
+    public var isUntickedTask: Bool { self == .taskMarker(isChecked: false) }
     /// A line inside a fenced code block.
     public var isCodeBlock: Bool { if case .codeBlock = self { true } else { false } }
     /// Code of any kind, fences included, where markup means nothing.

@@ -5,6 +5,7 @@ import Foundation
 
 /// A heading of the note, for the outline panel.
 public struct Heading: Hashable, Sendable {
+    /// 1 to 6.
     public let level: Int
     /// The heading text without its `#` markers and inline emphasis characters.
     public let title: String

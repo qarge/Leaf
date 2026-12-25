@@ -89,7 +89,7 @@ import Testing
         #expect(bullet.marker == "-")
         #expect(bullet.number == nil)
         #expect(bullet.contentStart == 2)
-        #expect(bullet.checked == nil)
+        #expect(bullet.isChecked == nil)
 
         let ordered = try #require(info("12) twelve").listItem)
         #expect(ordered.marker == "12)")
@@ -105,15 +105,16 @@ import Testing
     }
 
     @Test func tasks() {
-        #expect(info("- [ ] todo").listItem?.checked == false)
-        #expect(info("* [x] done").listItem?.checked == true)
-        #expect(info("1. [X] done").listItem?.checked == true)
-        #expect(info("- [ ]").listItem?.checked == false)
-        #expect(info("- [y] not a task").listItem?.checked == nil)
-        #expect(info("- [ ]not a task").listItem?.checked == nil)
+        #expect(info("- [ ] todo").listItem?.isChecked == false)
+        #expect(info("* [x] done").listItem?.isChecked == true)
+        #expect(info("1. [X] done").listItem?.isChecked == true)
+        #expect(info("- [ ]").listItem?.isChecked == false)
+        #expect(info("- [y] not a task").listItem?.isChecked == nil)
+        #expect(info("- [ ]not a task").listItem?.isChecked == nil)
         #expect(
             spans("- [x] Done **now**") == [
-                Pair(.listMarker(ordered: false), "-"), Pair(.taskMarker(checked: true), "[x]"), Pair(.syntax, "**"),
+                Pair(.listMarker(isOrdered: false), "-"), Pair(.taskMarker(isChecked: true), "[x]"),
+                Pair(.syntax, "**"),
                 Pair(.strong, "now"), Pair(.syntax, "**"),
             ])
     }
@@ -137,8 +138,8 @@ import Testing
         #expect(info(">>tight").quoteDepth == 2)
         #expect(
             spans("> - [ ] task").prefix(3) == [
-                Pair(.quoteMarker, "> "), Pair(.listMarker(ordered: false), "-"),
-                Pair(.taskMarker(checked: false), "[ ]"),
+                Pair(.quoteMarker, "> "), Pair(.listMarker(isOrdered: false), "-"),
+                Pair(.taskMarker(isChecked: false), "[ ]"),
             ])
         #expect(info(">").block == .blank)
     }

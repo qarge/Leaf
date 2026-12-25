@@ -11,8 +11,10 @@ public struct Reminder: Hashable, Sendable {
     public let text: String
     /// The whole line as written, to find it again.
     public let written: String
+    /// When it is due.
     public let time: ReminderTime
 
+    /// A reminder on line `line`.
     public init(line: Int, text: String, written: String, time: ReminderTime) {
         (self.line, self.text, self.written, self.time) = (line, text, written, time)
     }

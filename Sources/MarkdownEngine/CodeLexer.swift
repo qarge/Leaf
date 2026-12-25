@@ -8,38 +8,46 @@ import Foundation
 /// a parser. Its state (inside a block comment or a multi-line string) is carried from line to line in
 /// `BlockState`, so edits re-highlight exactly the lines they affect.
 enum CodeLexer {
+    /// What a line of code hands to the next.
     enum State: Hashable, Sendable {
         case normal
         case blockComment(close: String)
         case string(close: String)
     }
 
+    /// What one language looks like.
     struct Rules: Sendable {
+        /// The words shown as keywords, in lower case when `ignoresKeywordCase`.
         var keywords: Set<String> = []
-        var caseInsensitiveKeywords = false
+        /// As in SQL.
+        var ignoresKeywordCase = false
+        /// What starts a comment that ends with the line.
         var lineComments: [String] = []
+        /// What opens and closes a comment that may span lines.
         var blockComments: [(open: String, close: String)] = []
         /// Single-line strings with backslash escapes.
         var strings: [String] = ["\"", "'"]
         /// Strings that may span lines, closed by the same delimiter.
         var multilineStrings: [String] = []
-        var capitalizedTypes = false
+        /// A name that starts with a capital is a type.
+        var hasCapitalizedTypes = false
         /// `#include`, `#if`.
-        var hashDirectives = false
+        var hasHashDirectives = false
         /// `@decorator`, `@media`, `@objc`.
-        var atAttributes = false
+        var hasAtAttributes = false
         /// `$VAR`, `${VAR}`.
-        var dollarVariables = false
+        var hasDollarVariables = false
         /// A name (or a string) directly followed by this character is a key: `"key":`, `key:`, `attr=`.
         var propertySeparator: UInt16?
         /// `<tag>` names.
-        var tags = false
+        var hasTags = false
         /// Extra identifier characters besides letters, digits and `_`.
         var identifierCharacters: Set<UInt16> = []
     }
 
     // MARK: Languages
 
+    /// The rules of a fence's language; nil for one Leaf does not colour.
     static func rules(for language: String?) -> Rules? {
         guard let language else { return nil }
         return languages[language.lowercased()]
@@ -62,9 +70,9 @@ enum CodeLexer {
         swift.blockComments = cComments.blockComments
         swift.strings = ["\""]
         swift.multilineStrings = ["\"\"\""]
-        swift.capitalizedTypes = true
-        swift.hashDirectives = true
-        swift.atAttributes = true
+        swift.hasCapitalizedTypes = true
+        swift.hasHashDirectives = true
+        swift.hasAtAttributes = true
         add(["swift"], swift)
 
         var python = Rules()
@@ -73,7 +81,7 @@ enum CodeLexer {
         )
         python.lineComments = ["#"]
         python.multilineStrings = ["\"\"\"", "'''"]
-        python.atAttributes = true
+        python.hasAtAttributes = true
         add(["python", "py", "python3"], python)
 
         var javascript = Rules()
@@ -83,7 +91,7 @@ enum CodeLexer {
         javascript.lineComments = cComments.lineComments
         javascript.blockComments = cComments.blockComments
         javascript.multilineStrings = ["`"]
-        javascript.atAttributes = true
+        javascript.hasAtAttributes = true
         javascript.identifierCharacters = [ascii("$")]
         add(["javascript", "js", "jsx", "mjs", "cjs"], javascript)
 
@@ -92,7 +100,7 @@ enum CodeLexer {
             words(
                 "interface type enum implements namespace declare abstract private protected public readonly as any unknown never keyof infer is satisfies module string number boolean"
             ))
-        typescript.capitalizedTypes = true
+        typescript.hasCapitalizedTypes = true
         add(["typescript", "ts", "tsx"], typescript)
 
         var json = Rules()
@@ -106,7 +114,7 @@ enum CodeLexer {
             "if then else elif fi case esac for while until do done in function return exit local export readonly declare echo cd set unset shift source alias true false"
         )
         shell.lineComments = ["#"]
-        shell.dollarVariables = true
+        shell.hasDollarVariables = true
         add(["shell", "sh", "bash", "zsh", "fish"], shell)
 
         var go = Rules()
@@ -125,8 +133,8 @@ enum CodeLexer {
         rust.lineComments = cComments.lineComments
         rust.blockComments = cComments.blockComments
         rust.strings = ["\""]  // a single quote also starts lifetimes ('a), so it is not a string here
-        rust.capitalizedTypes = true
-        rust.atAttributes = false
+        rust.hasCapitalizedTypes = true
+        rust.hasAtAttributes = false
         add(["rust", "rs"], rust)
 
         var cFamily = Rules()
@@ -135,8 +143,8 @@ enum CodeLexer {
         )
         cFamily.lineComments = cComments.lineComments
         cFamily.blockComments = cComments.blockComments
-        cFamily.hashDirectives = true
-        cFamily.atAttributes = true
+        cFamily.hasHashDirectives = true
+        cFamily.hasAtAttributes = true
         add(["c", "h", "cpp", "c++", "cc", "cxx", "hpp", "objc", "objective-c", "objectivec", "m", "mm"], cFamily)
 
         var csharp = Rules()
@@ -146,8 +154,8 @@ enum CodeLexer {
         csharp.lineComments = cComments.lineComments
         csharp.blockComments = cComments.blockComments
         csharp.multilineStrings = ["\"\"\""]
-        csharp.capitalizedTypes = true
-        csharp.hashDirectives = true
+        csharp.hasCapitalizedTypes = true
+        csharp.hasHashDirectives = true
         add(["csharp", "cs", "c#"], csharp)
 
         var java = Rules()
@@ -157,8 +165,8 @@ enum CodeLexer {
         java.lineComments = cComments.lineComments
         java.blockComments = cComments.blockComments
         java.multilineStrings = ["\"\"\""]
-        java.capitalizedTypes = true
-        java.atAttributes = true
+        java.hasCapitalizedTypes = true
+        java.hasAtAttributes = true
         add(["java"], java)
 
         var kotlin = Rules()
@@ -168,8 +176,8 @@ enum CodeLexer {
         kotlin.lineComments = cComments.lineComments
         kotlin.blockComments = cComments.blockComments
         kotlin.multilineStrings = ["\"\"\""]
-        kotlin.capitalizedTypes = true
-        kotlin.atAttributes = true
+        kotlin.hasCapitalizedTypes = true
+        kotlin.hasAtAttributes = true
         add(["kotlin", "kt", "kts"], kotlin)
 
         var ruby = Rules()
@@ -177,15 +185,15 @@ enum CodeLexer {
             "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require puts"
         )
         ruby.lineComments = ["#"]
-        ruby.capitalizedTypes = true
-        ruby.atAttributes = true
+        ruby.hasCapitalizedTypes = true
+        ruby.hasAtAttributes = true
         add(["ruby", "rb"], ruby)
 
         var sql = Rules()
         sql.keywords = words(
             "select from where and or not insert into values update set delete create table drop alter add index view join left right inner outer full cross on as group by order having limit offset union all distinct null is in like between exists case when then else end primary key foreign references default unique check with returning desc asc count sum avg min max begin commit rollback transaction if integer int text varchar boolean date timestamp true false"
         )
-        sql.caseInsensitiveKeywords = true
+        sql.ignoresKeywordCase = true
         sql.lineComments = ["--"]
         sql.blockComments = cComments.blockComments
         sql.strings = ["'", "\""]
@@ -200,7 +208,7 @@ enum CodeLexer {
 
         var html = Rules()
         html.blockComments = [(open: "<!--", close: "-->")]
-        html.tags = true
+        html.hasTags = true
         html.propertySeparator = ascii("=")
         html.identifierCharacters = [ascii("-")]
         add(["html", "xml", "svg", "plist", "xhtml"], html)
@@ -208,7 +216,7 @@ enum CodeLexer {
         var css = Rules()
         css.keywords = words("none auto inherit initial unset important")
         css.blockComments = cComments.blockComments
-        css.atAttributes = true
+        css.hasAtAttributes = true
         css.propertySeparator = ascii(":")
         css.identifierCharacters = [ascii("-")]
         add(["css", "scss", "less"], css)
@@ -218,7 +226,8 @@ enum CodeLexer {
 
     // MARK: Lexing
 
-    /// Tokens of one code line in `range`, starting in `state`; returns the state after the line.
+    /// Tokens of one code line in `range`, starting in `state`, and the state after the line. `c` is the line's UTF-16
+    /// units, here and in the helpers.
     static func tokenize(_ c: [UInt16], range: Range<Int>, rules: Rules, state: State) -> (spans: [Span], state: State)
     {
         var spans: [Span] = []
@@ -315,18 +324,18 @@ enum CodeLexer {
                 let start = i
                 while i < end, isIdentifierCharacter(c[i], rules) { i += 1 }
                 let word = String(decoding: c[start..<i], as: UTF16.self)
-                if rules.keywords.contains(rules.caseInsensitiveKeywords ? word.lowercased() : word) {
+                if rules.keywords.contains(rules.ignoresKeywordCase ? word.lowercased() : word) {
                     add(.keyword, start, i)
                 } else if isKey(c, after: i, end: end, rules: rules) {
                     add(.property, start, i)
                 } else if nextNonSpace(c, from: i, end: end) == ascii("(") {
                     add(.function, start, i)
-                } else if rules.capitalizedTypes, isASCIICapital(c[start]) {
+                } else if rules.hasCapitalizedTypes, isASCIICapital(c[start]) {
                     add(.type, start, i)
                 }
                 continue
             }
-            if (unit == ascii("#") && rules.hashDirectives) || (unit == ascii("@") && rules.atAttributes),
+            if (unit == ascii("#") && rules.hasHashDirectives) || (unit == ascii("@") && rules.hasAtAttributes),
                 i + 1 < end, isIdentifierStart(c[i + 1], rules)
             {
                 let start = i
@@ -335,7 +344,7 @@ enum CodeLexer {
                 add(.keyword, start, i)
                 continue
             }
-            if unit == ascii("$"), rules.dollarVariables, i + 1 < end {
+            if unit == ascii("$"), rules.hasDollarVariables, i + 1 < end {
                 let start = i
                 i += 1
                 if c[i] == ascii("{") {  // ${...}
@@ -349,7 +358,7 @@ enum CodeLexer {
                 add(.property, start, i)
                 continue
             }
-            if unit == ascii("<"), rules.tags {  // <tag or </tag
+            if unit == ascii("<"), rules.hasTags {  // <tag or </tag
                 var nameStart = i + 1
                 if nameStart < end, c[nameStart] == ascii("/") { nameStart += 1 }
                 var nameEnd = nameStart

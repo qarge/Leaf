@@ -116,7 +116,7 @@ struct ParagraphStyler {
                 // The picture is drawn under the line, so its markup steps aside, as other markup does.
                 add(showsPicture ? hidden : [.foregroundColor: NSColor.secondaryLabelColor], range)
             case .listMarker(let ordered):
-                let isTask = info.listItem?.checked != nil
+                let isTask = info.listItem?.isChecked != nil
                 if ordered {
                     add([.foregroundColor: NSColor.secondaryLabelColor], range)
                 } else {
@@ -202,7 +202,7 @@ struct ParagraphStyler {
         guard !isRevealed else { return decorations }
         for span in spans {
             switch span.kind {
-            case .listMarker(ordered: false) where info.listItem?.checked == nil:
+            case .listMarker(isOrdered: false) where info.listItem?.isChecked == nil:
                 decorations.bulletOffset = span.range.location
             case .taskMarker(let isChecked):
                 decorations.checkbox = .init(offset: span.range.location, isChecked: isChecked)

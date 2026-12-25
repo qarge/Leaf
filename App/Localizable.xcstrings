@@ -626,7 +626,7 @@
       "comment": "The find bar's counter: the match at the caret, then how many there are",
       "shouldTranslate": false
     },
-    "30 days": {
+    "30 Days": {
       "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
@@ -637,7 +637,7 @@
         }
       }
     },
-    "7 days": {
+    "7 Days": {
       "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
@@ -648,7 +648,7 @@
         }
       }
     },
-    "90 days": {
+    "90 Days": {
       "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
@@ -659,22 +659,22 @@
         }
       }
     },
+    "A backup of every note, made once a day while Leaf runs. The 30 newest are kept.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
+          }
+        }
+      }
+    },
     "A click in another app sends the sheet away.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Клик в другом приложении убирает лист."
-          }
-        }
-      }
-    },
-    "A copy of every note, made once a day while Leaf runs. The 30 newest are kept.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Резервная копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
           }
         }
       }
@@ -697,6 +697,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл в журнале восстановления Leaf не читается: «%@». В нём может быть несохранённый текст заметки, поэтому ни одна заметка не перемещается, пока Leaf не сможет его прочитать. Переместите этот файл из той папки, например на рабочий стол, и заметки снова будут перемещаться."
+          }
+        }
+      }
+    },
+    "A New Note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "Bad expression": {
+      "comment": "The find bar, in place of the number of matches: the regular expression cannot be read",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверное выражение"
+          }
+        }
+      }
+    },
+    "Centered on the Screen with the Pointer": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По центру экрана с курсором"
+          }
+        }
+      }
+    },
+    "Choose What to Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите, что импортировать"
           }
         }
       }
@@ -765,6 +806,37 @@
         }
       }
     },
+    "Find and Replace": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск и замена"
+          }
+        }
+      }
+    },
+    "In the Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В листе"
+          }
+        }
+      }
+    },
+    "Its Notebook": {
+      "comment": "Where a deleted notebook’s notes go back to; the other choice is All Notes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свой блокнот"
+          }
+        }
+      }
+    },
     "Leaf cannot read this link": {
       "comment": "A ⌘-clicked leaf: link names no command Leaf has; the link stands under it",
       "localizations": {
@@ -772,6 +844,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf не может прочитать эту ссылку"
+          }
+        }
+      }
+    },
+    "Leaf could not create the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать блокнот"
+          }
+        }
+      }
+    },
+    "Leaf could not unarchive the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось вернуть заметку из архива"
+          }
+        }
+      }
+    },
+    "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep backups apart.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить резервные копии отдельно."
           }
         }
       }
@@ -792,16 +894,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf копирует добавленный файл шрифта и пользуется им только сам."
-          }
-        }
-      }
-    },
-    "A new note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка"
           }
         }
       }
@@ -877,17 +969,6 @@
         }
       }
     },
-    "Add Link…": {
-      "comment": "Format menu: turns the selection into a Markdown link",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить ссылку…"
-          }
-        }
-      }
-    },
     "Add Row Above": {
       "localizations": {
         "ru": {
@@ -909,7 +990,7 @@
       }
     },
     "Add Link": {
-      "comment": "The same command as “Add Link…”, in the list of shortcuts, without its ellipsis",
+      "comment": "A command: makes the selected text a link",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1035,6 +1116,17 @@
         }
       }
     },
+    "Regular Expression": {
+      "comment": "VoiceOver: the .* button of the find bar",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регулярное выражение"
+          }
+        }
+      }
+    },
     "Show Gallery": {
       "comment": "A command: shows the screen of notes",
       "localizations": {
@@ -1047,7 +1139,7 @@
       }
     },
     "All Shortcuts": {
-      "comment": "A command and a button: shows the list of keyboard shortcuts",
+      "comment": "A button in Settings: shows the list of keyboard shortcuts",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1225,17 +1317,6 @@
         }
       }
     },
-    "Bad pattern": {
-      "comment": "The find bar, in place of the number of matches: the regular expression cannot be read",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неверное выражение"
-          }
-        }
-      }
-    },
     "Before a restore": {
       "localizations": {
         "ru": {
@@ -1361,16 +1442,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "По центру"
-          }
-        }
-      }
-    },
-    "Centered on the screen with the pointer": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "По центру экрана с курсором"
           }
         }
       }
@@ -1536,16 +1607,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите файлы шрифтов. Leaf сохранит копию и будет пользоваться ею только сам."
-          }
-        }
-      }
-    },
-    "Choose what to import": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите, что импортировать"
           }
         }
       }
@@ -2122,7 +2183,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экспортировать заметку"
+            "value": "Экспорт заметки"
           }
         }
       }
@@ -2177,16 +2238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Найти ранее"
-          }
-        }
-      }
-    },
-    "Find and replace": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск и замена"
           }
         }
       }
@@ -2271,7 +2322,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выполнить ссылку"
+            "value": "Перейти по ссылке"
           }
         }
       }
@@ -2695,16 +2746,6 @@
         }
       }
     },
-    "In the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В листе"
-          }
-        }
-      }
-    },
     "Indent a list item": {
       "localizations": {
         "ru": {
@@ -2753,17 +2794,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Курсив"
-          }
-        }
-      }
-    },
-    "Its notebook": {
-      "comment": "Where a deleted notebook’s notes go back to; the other choice is All Notes",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Свой блокнот"
           }
         }
       }
@@ -3036,32 +3066,12 @@
         }
       }
     },
-    "Leaf could not make the notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось создать блокнот"
-          }
-        }
-      }
-    },
     "Leaf could not move the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось переместить заметку"
-          }
-        }
-      }
-    },
-    "Leaf could not move the note out of the archive": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось вернуть заметку из архива"
           }
         }
       }
@@ -3183,16 +3193,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf запускается вместе с Mac и ждёт сочетания."
-          }
-        }
-      }
-    },
-    "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep copies apart.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить резервные копии отдельно."
           }
         }
       }
@@ -4229,17 +4229,6 @@
         }
       }
     },
-    "Regular expression": {
-      "comment": "VoiceOver: the .* button of the find bar",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Регулярное выражение"
-          }
-        }
-      }
-    },
     "Relaxed": {
       "comment": "Settings, Line spacing: the largest",
       "localizations": {
@@ -4257,7 +4246,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напомнить"
+            "value": "Напоминание"
           }
         }
       }
@@ -4784,7 +4773,7 @@
         }
       }
     },
-    "Slides in from an edge of the screen": {
+    "Slides In from an Edge of the Screen": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4877,7 +4866,7 @@
         }
       }
     },
-    "Start writing": {
+    "Start Writing": {
       "comment": "Welcome’s last button: closes the tour",
       "localizations": {
         "ru": {
@@ -5114,7 +5103,7 @@
         }
       }
     },
-    "The last note": {
+    "The Last Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5859,7 +5848,7 @@
         }
       }
     },
-    "Where you left it": {
+    "Where You Left It": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5879,7 +5868,7 @@
         }
       }
     },
-    "Where you left off": {
+    "Where You Left Off": {
       "localizations": {
         "ru": {
           "stringUnit": {

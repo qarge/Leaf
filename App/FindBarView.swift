@@ -33,7 +33,7 @@ struct FindBarView: View {
                 .layoutPriority(-1)  // the field shrinks; the buttons stay
                 // A text face, `.*`, in the accent while it is on (DS-3.2).
                 SoftIconButton(
-                    face: .text(".*"), label: "Regular expression", size: Look.IconButtonSize.small, isBordered: false,
+                    face: .text(".*"), label: "Regular Expression", size: Look.IconButtonSize.small, isBordered: false,
                     tint: model.isRegularExpression ? Look.accent : Look.muted, staysPressed: model.isRegularExpression
                 ) {
                     model.isRegularExpression.toggle()
@@ -112,7 +112,7 @@ struct FindBarView: View {
 
     private var counter: String {
         model.isBroken
-            ? String(localized: "Bad pattern")
+            ? String(localized: "Bad expression")
             : model.total == 0
                 ? String(localized: "No matches")
                 : String(

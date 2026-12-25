@@ -105,7 +105,7 @@ extension KeyboardShortcuts.Name {
         (.sheetArchive, "Move Note to Archive"), (.openInWindow, "Open as Sticky Note"),
         (.sheetOutline, "Outline of Headings"), (.maximizeSheet, "Maximize the Sheet"),
         (.sheetSettings, "Settings"),
-        (.sheetHide, "Hide the Sheet"), (.sheetShortcuts, "All Shortcuts"),
+        (.sheetHide, "Hide the Sheet"), (.sheetShortcuts, "Keyboard Shortcuts"),
     ]
     /// The shortcuts of the find bar.
     static let finding: [(name: Self, title: LocalizedStringResource)] = [

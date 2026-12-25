@@ -933,10 +933,10 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(dropdown.waitForExistence(timeout: 5))
         dropdown.click()
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label == %@", "The last note")).firstMatch.waitForExistence(
+            app.buttons.matching(NSPredicate(format: "label == %@", "The Last Note")).firstMatch.waitForExistence(
                 timeout: 5), "the menu opens")
         dropdown.click()
-        for choice in ["Search", "A new note", "Where you left off"] {
+        for choice in ["Search", "A New Note", "Where You Left Off"] {
             dropdown.click()
             let row = app.buttons.matching(NSPredicate(format: "label == %@", choice)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), "\(choice) is in the menu")

@@ -115,7 +115,7 @@ extension SheetController {
             if let summary, await move(summary, toNotebook: notebook) { return }
             await reloadGallery()
         } catch {
-            reportError(String(localized: "Leaf could not make the notebook"), error)
+            reportError(String(localized: "Leaf could not create the notebook"), error)
         }
     }
 
@@ -300,7 +300,7 @@ extension SheetController {
         do {
             _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
         } catch {
-            reportError(String(localized: "Leaf could not move the note out of the archive"), error)
+            reportError(String(localized: "Leaf could not unarchive the note"), error)
         }
         await reloadGallery()
     }

@@ -5,7 +5,7 @@ import KeyboardShortcuts
 import LeafCore
 import SwiftUI
 
-/// Every shortcut Leaf knows (⌘/, or All Shortcuts… in Settings), grouped: the ones that can be changed with a
+/// Every shortcut Leaf knows (⌘/, or All Shortcuts in Settings), grouped: the ones that can be changed with a
 /// recorder, the fixed keys drawn as keys.
 struct ShortcutsView: View {
     /// The narrowest a column of cards gets, in points, and the most columns side by side.
@@ -16,7 +16,7 @@ struct ShortcutsView: View {
     let onBack: () -> Void
     /// Hides the sheet.
     let onDismiss: () -> Void
-    /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
+    /// Bumped by every recorder, so the warnings beside the shortcuts are worked out again.
     @State private var changes = 0
 
     var body: some View {
@@ -50,7 +50,7 @@ struct ShortcutsView: View {
                 title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", systemImage: "globe",
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
             ShortcutGroup(
-                title: "In the sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
+                title: "In the Sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
                 colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the Sheet")]),
             ShortcutGroup(
                 title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
@@ -61,7 +61,7 @@ struct ShortcutsView: View {
                     ("⌘⌫", "Delete to the start of the line"),
                 ]),
             ShortcutGroup(
-                title: "Find and replace", detail: "The bar in a note, and the gallery’s search.",
+                title: "Find and Replace", detail: "The bar in a note, and the gallery’s search.",
                 systemImage: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
             ShortcutGroup(
                 title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
@@ -100,7 +100,7 @@ private struct ShortcutCard: View {
                     onChange: onChange)
             }
             ForEach(Array(group.fixed.enumerated()), id: \.offset) { _, item in
-                HStack {
+                HStack(spacing: Look.Space.m) {
                     Text(item.what)
                     Spacer(minLength: Look.Space.m)
                     KeyCombo(shortcut: item.keys)

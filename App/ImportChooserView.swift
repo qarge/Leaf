@@ -16,7 +16,7 @@ struct ImportChooserView: View {
             let everything = count == choice.candidates.count
             OverlayCard(
                 kind: .panel, systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing,
-                title: Text("Choose what to import"), onCancel: dismiss
+                title: Text("Choose What to Import"), onCancel: dismiss
             ) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Look.Space.xxs) {

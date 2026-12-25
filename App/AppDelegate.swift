@@ -288,7 +288,7 @@ final class AppDelegate: NSObject {
                 String(localized: "Highlight"), "highlighter", #selector(MarkdownTextView.toggleHighlight(_:)),
                 .formatHighlight
             ),
-            (String(localized: "Add Link…"), "link", #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
+            (String(localized: "Add Link"), "link", #selector(MarkdownTextView.insertMarkdownLink(_:)), .formatLink),
             (
                 String(localized: "Insert Table"), "tablecells", #selector(MarkdownTextView.insertMarkdownTable(_:)),
                 .formatTable

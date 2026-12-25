@@ -51,7 +51,7 @@ struct WelcomeView: View {
 
             VStack(spacing: 0) {
                 // Clear over the backdrop, not a toolbar strip (DS-3.16).
-                HStack {
+                HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     if step != .ready {
                         Button("Skip", action: onStart)
@@ -206,7 +206,7 @@ struct WelcomeView: View {
             (KeyboardShortcuts.Name.sheetGallery.label, "Show Gallery"),
             (KeyboardShortcuts.Name.sheetSearch.label, "Search All Notes"),
             (KeyboardShortcuts.Name.sheetFind.label, "Find in Note"),
-            (KeyboardShortcuts.Name.sheetShortcuts.label, "All Shortcuts"),
+            (KeyboardShortcuts.Name.sheetShortcuts.label, "Keyboard Shortcuts"),
         ]
     }
 
@@ -214,14 +214,14 @@ struct WelcomeView: View {
     private var footer: some View {
         ZStack {
             StepMark(step: step.rawValue, count: Step.allCases.count)
-            HStack {
+            HStack(spacing: 0) {
                 if step != .hello {
                     SoftTextButton(title: "Back", isProminent: true) { go(-1) }  // painted like Next (DS-3.3)
                         .accessibilityIdentifier("welcomeBack")
                 }
                 Spacer()
                 if step == .ready {
-                    SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
+                    SoftTextButton(title: "Start Writing", isProminent: true, action: onStart)
                         .accessibilityIdentifier("startWritingButton")
                 } else {
                     SoftTextButton(title: "Next", isProminent: true) { go(1) }

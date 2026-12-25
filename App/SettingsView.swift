@@ -7,7 +7,7 @@ import LeafCore
 import ServiceManagement
 import SwiftUI
 
-/// Settings, shown inside the sheet as cards. Every row says in a line what it does.
+/// Settings, shown inside the sheet as cards. A row whose name does not say it all has a line on what it does.
 struct SettingsView: View {
     /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
     private static let backupPathMaxWidth: CGFloat = 150
@@ -150,15 +150,15 @@ struct SettingsView: View {
                                 segments: [
                                     .init(
                                         value: SheetPlacement.whereLeft.rawValue, systemImage: "pin",
-                                        label: "Where you left it"),
+                                        label: "Where You Left It"),
                                     .init(
                                         value: SheetPlacement.pointerScreen.rawValue,
                                         systemImage: "rectangle.center.inset.filled",
-                                        label: "Centered on the screen with the pointer"),
+                                        label: "Centered on the Screen with the Pointer"),
                                     .init(
                                         value: SheetPlacement.edge.rawValue,
                                         systemImage: "rectangle.righthalf.inset.filled",
-                                        label: "Slides in from an edge of the screen"),
+                                        label: "Slides In from an Edge of the Screen"),
                                 ])
                         }
                         if placement == SheetPlacement.edge.rawValue {
@@ -215,8 +215,8 @@ struct SettingsView: View {
                             SoftSegments(
                                 selection: $trashDays,
                                 segments: [
-                                    .init(value: 7, label: "7 days"), .init(value: 30, label: "30 days"),
-                                    .init(value: 90, label: "90 days"), .init(value: 0, label: "Never"),
+                                    .init(value: 7, label: "7 Days"), .init(value: 30, label: "30 Days"),
+                                    .init(value: 90, label: "90 Days"), .init(value: 0, label: "Never"),
                                 ])
                         }
                     }
@@ -271,7 +271,7 @@ struct SettingsView: View {
         }
         .onExitCommand(perform: onDismiss)
         .onAppear(perform: readLoginItemStatus)
-        // Back, or All Shortcuts…: a count of the archive that ends later would ask "Turn off the archive?" when
+        // Back, or All Shortcuts: a count of the archive that ends later would ask "Turn off the archive?" when
         // Settings next open, long after the press; it goes with Settings, as it does when the sheet hides.
         .onDisappear(perform: archive.dismiss)
         // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
@@ -413,7 +413,7 @@ struct SettingsView: View {
         ScreenCard(Text("Backups"), systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups) {
             SettingRow(
                 "Back up every day",
-                detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
+                detail: "A backup of every note, made once a day while Leaf runs. The 30 newest are kept."
             ) {
                 SoftToggle(isOn: $backsUpDaily, label: "Back up every day")
                     .onChange(of: backsUpDaily) { _, isOn in if isOn { backups.backUpIfDue() } }
@@ -422,13 +422,13 @@ struct SettingsView: View {
             SettingRow(
                 "Backup folder",
                 detail: backups.folderPath.isEmpty
-                    ? "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
+                    ? "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep backups apart."
                     : "Chosen by you."
             ) {
                 HStack(spacing: Look.Space.s) {
                     FolderRow.PathLabel(backups.folder.path, maxWidth: Self.backupPathMaxWidth)
                     SoftIconButton(
-                        systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
+                        systemImage: "finder", label: "Show in Finder", size: Look.IconButtonSize.medium,
                         isBordered: false
                     ) {
                         backups.revealFolder()
@@ -506,7 +506,7 @@ struct SettingsView: View {
 
     // MARK: Shortcuts
 
-    /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts…: dozens of recorders
+    /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts: dozens of recorders
     /// made Settings slow to open and to resize.
     private var shortcuts: some View {
         ScreenCard(Text("Shortcuts"), systemImage: "command", colors: Look.Tile.shortcuts) {
@@ -519,7 +519,7 @@ struct SettingsView: View {
                 )
                 .accessibilityIdentifier("mainShortcutOpensButton")
             }
-            HStack {
+            HStack(spacing: 0) {
                 Spacer()
                 SoftTextButton(title: "All Shortcuts", action: onShowShortcuts)
                     .accessibilityIdentifier("allShortcutsButton")
@@ -529,10 +529,10 @@ struct SettingsView: View {
 
     private var openingChoices: [ChoiceMenu<String>.Choice] {
         [
-            .init(value: SheetOpening.lastPlace.rawValue, label: "Where you left off", systemImage: "bookmark"),
-            .init(value: SheetOpening.lastNote.rawValue, label: "The last note", systemImage: "note.text"),
+            .init(value: SheetOpening.lastPlace.rawValue, label: "Where You Left Off", systemImage: "bookmark"),
+            .init(value: SheetOpening.lastNote.rawValue, label: "The Last Note", systemImage: "note.text"),
             .init(value: SheetOpening.gallery.rawValue, label: "Gallery", systemImage: "square.grid.2x2"),
-            .init(value: SheetOpening.newNote.rawValue, label: "A new note", systemImage: "square.and.pencil"),
+            .init(value: SheetOpening.newNote.rawValue, label: "A New Note", systemImage: "square.and.pencil"),
             .init(value: SheetOpening.search.rawValue, label: "Search", systemImage: "magnifyingglass"),
         ]
     }

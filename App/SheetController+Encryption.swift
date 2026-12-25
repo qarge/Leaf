@@ -212,7 +212,7 @@ extension SheetController {
                 return sealed.originals
             }
         } catch {
-            reportSaveError(error)
+            reportSaveError(error, of: note?.id)
             originals = nil
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not

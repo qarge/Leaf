@@ -346,7 +346,7 @@ extension SheetController {
             if saved.body != sent { await showMerged(saved, sent: note) }
         }
         rememberCurrentNote()
-        isShowingSaveError = false
+        notesNotSaved.remove(saved.id)
     }
 
     /// The save merged in a change made outside Leaf: show it, keeping whatever was typed while the save ran.

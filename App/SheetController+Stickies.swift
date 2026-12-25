@@ -76,7 +76,8 @@ extension SheetController {
                 self?.rememberStickies()
             }
             sticky.onChange = { [weak self] in self?.rememberStickies() }
-            sticky.onError = { [weak self] error in self?.reportSaveError(error) }
+            sticky.onSaved = { [weak self] saved in self?.notesNotSaved.remove(saved.id) }
+            sticky.onError = { [weak self, weak sticky] error in self?.reportSaveError(error, of: sticky?.note.id) }
             sticky.onOpenInSheet = { [weak self] sticky in Task { await self?.moveToSheet(sticky) } }
             sticky.editor.openLink = { [weak self] action in self?.follow(action) }
             sticky.editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }

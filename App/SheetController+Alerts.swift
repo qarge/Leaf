@@ -59,11 +59,10 @@ extension SheetController {
         for answer in answers { answer() }
     }
 
-    /// Says that a note could not be saved: once, until a save goes well again.
-    func reportSaveError(_ error: any Error) {
+    /// Says that the note `id` could not be saved: once, until a save of it goes well again.
+    func reportSaveError(_ error: any Error, of id: UUID?) {
         Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
-        guard !isShowingSaveError else { return }
-        isShowingSaveError = true
+        guard notesNotSaved.insert(id).inserted else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not save the note")

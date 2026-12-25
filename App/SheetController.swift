@@ -136,8 +136,9 @@ final class SheetController: NSObject {
     }
     /// Tells when something changes in the notes folder.
     var watcher: FolderWatcher?
-    /// A failed save was reported and none has gone well since, so the next failure says nothing.
-    var isShowingSaveError = false
+    /// The notes whose failed save was reported and that no save has gone well for since: their next failure says
+    /// nothing.
+    var notesNotSaved: Set<UUID?> = []
     /// Alerts that came while the sheet was hidden, shown one at a time (`presentAlert`).
     var waitingAlerts: [(alert: NSAlert, answer: ((NSApplication.ModalResponse) -> Void)?)] = []
     /// The last other app that became active: the one the user was in before Leaf, which gets the keyboard back.
@@ -146,7 +147,7 @@ final class SheetController: NSObject {
     /// Saves the sheet's note as it is typed.
     lazy var autosaver: Autosaver<ContinuousClock> = {
         let autosaver = Autosaver { [weak self] in try await self?.saveCurrentText() }
-        autosaver.onError = { [weak self] error in self?.reportSaveError(error) }
+        autosaver.onError = { [weak self] error in self?.reportSaveError(error, of: self?.note?.id) }
         return autosaver
     }()
 

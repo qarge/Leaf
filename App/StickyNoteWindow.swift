@@ -44,6 +44,8 @@ final class StickyNoteWindow: NSObject {
     var onClosed: (StickyNoteWindow) -> Void = { _ in }
     /// The window moved, was resized or changed note: time to remember the windows again.
     var onChange: () -> Void = {}
+    /// A save went well.
+    var onSaved: (Note) -> Void = { _ in }
     /// A save failed.
     var onError: (any Error) -> Void = { _ in }
     /// Brings the note back into the sheet (and closes this window).
@@ -217,6 +219,7 @@ final class StickyNoteWindow: NSObject {
         sent.body = editor.text
         sent.renewSelfDelete()
         let saved = try await store.save(sent)
+        onSaved(saved)
         guard saved.id == note.id else { return }
         note = saved
         if saved.body != sent.body { await showMerged(saved, sent: sent) }

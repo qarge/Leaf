@@ -47,8 +47,10 @@ final class ImportModel {
     struct Message: Equatable {
         /// The words.
         let text: String
-        /// The import failed; such a message stays.
+        /// The import failed.
         var isError = false
+        /// It tells of something left out, so it stays, as a failure does.
+        var tellsOfLoss = false
         /// A new one for each message, so an older one's fading away never takes a newer one.
         let id = UUID()
     }
@@ -57,7 +59,8 @@ final class ImportModel {
     private(set) var isWorking = false
     /// The list of notes found, while it is open.
     var choice: Choice?
-    /// The outcome of the last import, shown under the buttons. A success fades away after a few seconds.
+    /// The outcome of the last import, shown under the buttons. One that all went well fades away after a few
+    /// seconds.
     private(set) var message: Message?
 
     // MARK: Finding notes
@@ -92,7 +95,7 @@ final class ImportModel {
                 return {
                     var report = try await Self.importFiles(
                         chosen, notebook: notebook, into: notes, untitled: untitled)
-                    report.skipped += unreadable
+                    report.unreadableFolders = unreadable
                     return report
                 }
             }
@@ -132,18 +135,17 @@ final class ImportModel {
         run {
             let report = try await work()
             let notebook = report.notebook.lastPathComponent
-            var lines = [
-                report.skipped.isEmpty
-                    ? String(localized: "\(report.imported) notes imported into “\(notebook)”.")
-                    : String(
-                        localized:
-                            "\(report.imported) notes imported into “\(notebook)”. Left out, not readable as text: \(report.skipped.count)."
-                    )
-            ]
-            if report.lostPictures > 0 {
-                lines.append(String(localized: "Pictures Leaf could not save: \(report.lostPictures)."))
+            var lines = [String(localized: "\(report.imported) notes imported into “\(notebook)”.")]
+            if !report.skipped.isEmpty {
+                lines.append(String(localized: "Files left out, not readable as text: \(report.skipped.count)."))
             }
-            self.show(Message(text: lines.joined(separator: "\n")))
+            if !report.unreadableFolders.isEmpty {
+                lines.append(String(localized: "Folders Leaf could not open: \(report.unreadableFolders.count)."))
+            }
+            if report.lostPictures > 0 {
+                lines.append(String(localized: "Pictures Leaf could not bring in: \(report.lostPictures)."))
+            }
+            self.show(Message(text: lines.joined(separator: "\n"), tellsOfLoss: lines.count > 1))
         }
     }
 
@@ -183,7 +185,7 @@ final class ImportModel {
 
     private func show(_ message: Message) {
         self.message = message
-        guard !message.isError else { return }
+        guard !message.isError, !message.tellsOfLoss else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))  // nothing cancels it; cancelled, it would only clear sooner
             if self?.message?.id == message.id { self?.message = nil }
@@ -211,15 +213,17 @@ final class ImportModel {
         var lostPictures = 0
         let converted = incoming.map { note in
             Importer.Incoming(
-                markdown: HTMLToMarkdown.convert(note.body) { data, fileExtension in
-                    do {
-                        return try Importer.savePicture(
-                            data, untitledPrefix: untitledPicture, fileExtension: fileExtension, in: notes)
-                    } catch {
-                        lostPictures += 1  // the note comes in without it, and the message says so
-                        return nil
-                    }
-                },
+                markdown: HTMLToMarkdown.convert(
+                    note.body,
+                    picture: { data, fileExtension in
+                        do {
+                            return try Importer.savePicture(
+                                data, untitledPrefix: untitledPicture, fileExtension: fileExtension, in: notes)
+                        } catch {
+                            lostPictures += 1  // the note comes in without it, and the message says so
+                            return nil
+                        }
+                    }, onUnreadablePicture: { lostPictures += 1 }),
                 created: Date(timeIntervalSince1970: note.created / 1000),
                 modified: Date(timeIntervalSince1970: note.modified / 1000))
         }

@@ -223,79 +223,6 @@
         }
       }
     },
-    "%lld notes imported into “%@”. Left out, not readable as text: %lld.": {
-      "comment": "The import is done: the number of notes, the new notebook’s name, then how many files and folders were left out because they are not text or cannot be read",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@notes@ into “%2$@”. Left out, not readable as text: %3$lld."
-          },
-          "substitutions": {
-            "notes": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg note imported"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg notes imported"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@notes@ в «%2$@». Пропущено (не читается как текст): %3$lld."
-          },
-          "substitutions": {
-            "notes": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "few": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Импортированы %arg заметки"
-                    }
-                  },
-                  "many": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Импортировано %arg заметок"
-                    }
-                  },
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Импортирована %arg заметка"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Импортировано %arg заметки"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld other files the note links stay in Leaf’s attachments folder.": {
       "comment": "After Encrypt: files that are no pictures (a PDF) and stay readable",
       "localizations": {
@@ -806,12 +733,34 @@
         }
       }
     },
+    "Files left out, not readable as text: %lld.": {
+      "comment": "After an import: how many of the chosen files are no text or cannot be read",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов пропущено (не читаются как текст): %lld."
+          }
+        }
+      }
+    },
     "Find and Replace": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Поиск и замена"
+          }
+        }
+      }
+    },
+    "Folders Leaf could not open: %lld.": {
+      "comment": "After an import: how many folders among the chosen ones could not be listed",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папок не удалось открыть: %lld."
           }
         }
       }
@@ -1105,13 +1054,13 @@
         }
       }
     },
-    "Pictures Leaf could not save: %lld.": {
+    "Pictures Leaf could not bring in: %lld.": {
       "comment": "After an import: how many of the notes’ pictures are missing from them",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Картинок не удалось сохранить: %lld."
+            "value": "Картинок не удалось перенести: %lld."
           }
         }
       }

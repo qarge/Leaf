@@ -101,7 +101,7 @@ public enum HTMLToMarkdown {
         }
 
         /// Adds what a tag stands for.
-        mutating func tag(_ tag: Tag, picture: (Data, String) -> String?) {
+        mutating func tag(_ tag: Tag, picture: (Data, String) -> String?, onUnreadablePicture: () -> Void) {
             if ["style", "script", "head", "title"].contains(tag.name) {
                 skipping = max(0, skipping + (tag.isClosing ? -1 : 1))
                 return
@@ -144,10 +144,9 @@ public enum HTMLToMarkdown {
             case ("a", true):
                 if let href = links.popLast() ?? nil { emit("](\(href))") }
             case ("img", false):
-                guard let source = tag.attribute("src"), let (data, fileExtension) = HTMLToMarkdown.dataURL(source),
-                    let path = picture(data, fileExtension)
-                else { return }
-                emit("![](\(path))")
+                guard let source = tag.attribute("src"), let (data, fileExtension) = HTMLToMarkdown.dataURL(source)
+                else { return onUnreadablePicture() }
+                if let path = picture(data, fileExtension) { emit("![](\(path))") }
             case ("table", false):
                 newline()
                 rowsInTable = 0
@@ -183,15 +182,19 @@ public enum HTMLToMarkdown {
 
     // MARK: Converting
 
-    /// The Markdown of `html`.
-    public static func convert(_ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil })
-        -> String
-    {
+    /// The Markdown of `html`. `picture` saves a picture's bytes and answers with the path to link; one whose bytes
+    /// cannot be had, or in a format Leaf does not take, is left out and `onUnreadablePicture` told.
+    public static func convert(
+        _ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil },
+        onUnreadablePicture: () -> Void = {}
+    ) -> String {
         var writer = Writer()
         var rest = Substring(html)
         while !rest.isEmpty {
             if rest.first == "<", let close = rest.firstIndex(of: ">") {
-                writer.tag(Tag(rest[rest.index(after: rest.startIndex)..<close]), picture: picture)
+                writer.tag(
+                    Tag(rest[rest.index(after: rest.startIndex)..<close]), picture: picture,
+                    onUnreadablePicture: onUnreadablePicture)
                 rest = rest[rest.index(after: close)...]
             } else {
                 let end = rest.dropFirst().firstIndex(of: "<") ?? rest.endIndex

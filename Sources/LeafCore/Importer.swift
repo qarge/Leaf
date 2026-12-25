@@ -31,9 +31,11 @@ public enum Importer {
         public var notebook: URL
         /// How many notes came in.
         public var imported = 0
-        /// Files left out, not UTF-8 text or unreadable, and folders that could not be listed.
+        /// Files left out, not UTF-8 text or unreadable.
         public var skipped: [URL] = []
-        /// Pictures the notes had that could not be read or saved, so they came in without them.
+        /// Chosen folders, or folders in them, that could not be listed, so nothing in them came in.
+        public var unreadableFolders: [URL] = []
+        /// Pictures the notes had that could not be read or saved, or are in a format Leaf does not take.
         public var lostPictures = 0
     }
 
@@ -58,8 +60,8 @@ public enum Importer {
         }
     }
 
-    /// Every Markdown or text file in `source` and its subfolders, hidden ones left out, in a stable order, and the
-    /// folders that could not be listed, each with why.
+    /// Every Markdown or text file in `source` and its subfolders, hidden ones left out and links not followed, in a
+    /// stable order, and the folders that could not be listed, each with why.
     static func textFiles(in source: URL) -> (files: [URL], unreadable: [(folder: URL, error: any Error)]) {
         var unreadable: [(folder: URL, error: any Error)] = []
         let walk = FileManager.default.enumerator(
@@ -156,7 +158,7 @@ public enum Importer {
         var report = Report(
             notebook: try newNotebook(named: notebookName, untitledPrefix: untitledPrefix, in: notesFolder))
         for (file, root) in files {
-            // One that cannot be read is named to the person.
+            // One that cannot be read is counted for the person.
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
                 report.skipped.append(file)
                 continue
@@ -190,7 +192,7 @@ public enum Importer {
 
     /// A picture for a note being imported, saved in `attachments`: under `untitledPrefix` and the time when the other
     /// app gives it no name.
-    /// - Returns: the path to link.
+    /// - Returns: the path, as a link writes it.
     public static func savePicture(
         _ data: Data, preferredName: String = "", untitledPrefix: String, fileExtension: String, in notesFolder: URL
     ) throws -> String {
@@ -202,7 +204,7 @@ public enum Importer {
             try? FileManager.default.removeItem(at: reserved.url)  // left, it is an empty file no note links
             throw error
         }
-        return reserved.relativePath
+        return Attachments.linkPath(reserved.relativePath)
     }
 
     /// One note as a new file named after its title, with the note's own dates.
@@ -238,11 +240,13 @@ public enum Importer {
             // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
             // a key or a document beside a chosen note stays where it is.
             guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
-                file.isInside(root), FileManager.default.fileExists(atPath: file.path)
+                file.isInside(root)
             else { return original }
             do {
+                let data: Data
+                do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return original }
                 let copy = try savePicture(
-                    try Data(contentsOf: file), preferredName: file.deletingPathExtension().lastPathComponent,
+                    data, preferredName: file.deletingPathExtension().lastPathComponent,
                     untitledPrefix: untitledPrefix, fileExtension: file.pathExtension, in: notesFolder)
                 return "![\(match.1)](\(copy)\(match.3))"
             } catch {

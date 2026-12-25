@@ -45,6 +45,15 @@ import Testing
         #expect(HTMLToMarkdown.convert("<style>div{}</style><div>Only text</div>") == "Only text")
     }
 
+    /// A picture that cannot be taken is told of, never dropped without a word (review of ee35d77).
+    @Test(arguments: ["data:image/svg+xml;base64,AQID", "data:image/png,AQID", "https://x.org/a.png"])
+    func aPictureThatCannotBeTakenIsToldOf(source: String) {
+        var lost = 0
+        let markdown = HTMLToMarkdown.convert("a<img src=\"\(source)\">b", onUnreadablePicture: { lost += 1 })
+        #expect(markdown == "ab")
+        #expect(lost == 1)
+    }
+
     /// The type of a `data:` picture becomes a file's extension: only picture formats are taken, never a path or a
     /// type the Finder would run (`.terminal`, `.command`, `.fileloc`).
     @Test(arguments: ["../../../evil", "png/../../x", "terminal", "command", "fileloc", "svg+xml", ""])
@@ -102,7 +111,7 @@ import Testing
         #expect(try Data(contentsOf: odd2) == Data(odd.utf8))
         #expect(try odd2.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate == old)
         let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
-        #expect(trip == "# Trip\n![view](attachments/view 1.png \"t\") ![web](https://x.org/a.png)")
+        #expect(trip == "# Trip\n![view](attachments/view%201.png \"t\") ![web](https://x.org/a.png)")
         #expect(try Data(contentsOf: notes.appending(path: "attachments/view 1.png")) == Data([9, 9]))
         #expect(try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted() == before)
         #expect(try Data(contentsOf: source.appending(path: "Odd.md")) == Data(odd.utf8))
@@ -221,6 +230,35 @@ import Testing
         #expect(found.files.map(\.file.lastPathComponent) == ["a.md"])
         #expect(found.unreadable.map(\.lastPathComponent) == ["Locked"])
         #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
+    }
+
+    /// A picture's name may hold spaces, as one without a name does: the link is written so that Markdown reads it
+    /// (review of ee35d77).
+    @Test func aSavedPicturesLinkIsAPicture() throws {
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+
+        let path = try Importer.savePicture(Data([9]), untitledPrefix: "Image", fileExtension: "png", in: notes)
+
+        #expect(!path.contains(" "))
+        let name = try #require(path.removingPercentEncoding)
+        #expect(FileManager.default.fileExists(atPath: notes.appending(path: name).path))
+    }
+
+    /// A picture in a folder Leaf may not look into is lost, one that is not there was lost before.
+    @Test func aPictureOutOfReachIsCounted() throws {
+        let source = root.appending(path: "Export")
+        let locked = source.appending(path: "img", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data([9]).write(to: locked.appending(path: "a.png"))
+        let file = source.appending(path: "Note.md")
+        try Data("# Note\n![a](img/a.png) ![b](gone.png)".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { restorePermissions(of: locked.path) }
+
+        let report = try Importer.importFiles(
+            [(file, source)], notebookName: "Export", into: notes, untitledPrefix: "Untitled")
+
+        #expect(report.imported == 1 && report.lostPictures == 1)
     }
 
     /// A picture that cannot be saved is counted, and its link stays as it was.

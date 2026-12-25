@@ -46,7 +46,7 @@ import Testing
     /// Anything Leaf did not write the pair for means "keep the note".
     @Test(arguments: [
         ("0", "2026-10-01"), ("-3", "2026-10-01"), ("week", "2026-10-01"), ("7", "2026-02-30"),
-        ("7", "15.10.2026"), ("7", "2026-10-1"),
+        ("7", "15.10.2026"), ("7", "2026-10-1"), ("7", "+026-10-01"), ("7", "2026-+1-05"), ("+7", "2026-10-01"),
     ])
     func malformedKeysKeepTheNote(_ period: String, _ date: String) {
         let note = NoteText(parsing: "---\ndelete-after: \(period)\ndeletes: \(date)\n---\n")

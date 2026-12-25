@@ -16,7 +16,7 @@ public enum SelfDelete {
 
     /// The period in whole days, or nil when the note does not delete itself.
     public static func period(of text: NoteText) -> Int? {
-        guard let value = text[periodKey].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
+        guard let value = text[periodKey].flatMap({ number($0.trimmingCharacters(in: .whitespaces)) }),
             (1...longestPeriod).contains(value)
         else { return nil }
         return value
@@ -70,11 +70,16 @@ public enum SelfDelete {
         let calendar = calendar.gregorian
         let parts = string.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-            let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+            let year = number(parts[0]), let month = number(parts[1]), let day = number(parts[2]),
             let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
         else { return nil }
         let back = calendar.dateComponents([.year, .month, .day], from: date)
         return back.year == year && back.month == month && back.day == day ? date : nil
+    }
+
+    /// Digits only: `Int` alone reads `+026` too, which Leaf never writes.
+    private static func number(_ text: some StringProtocol) -> Int? {
+        text.allSatisfy { $0.isASCII && $0.isNumber } ? Int(text) : nil
     }
 }
 

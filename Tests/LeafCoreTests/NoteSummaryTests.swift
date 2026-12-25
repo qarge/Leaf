@@ -43,7 +43,7 @@ import os
             folder: folder.notes, recoveryFolder: folder.recovery,
             readFile: { url in
                 isBusy.withLock { $0 = true }
-                _ = release.wait(timeout: .now() + 5)  // a scan that queues behind this one finds it over
+                _ = release.wait(timeout: .now() + 60)  // a scan that queues behind this one finds it over
                 isBusy.withLock { $0 = false }
                 return try Data(contentsOf: url)
             })

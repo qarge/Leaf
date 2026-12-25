@@ -136,12 +136,20 @@ extension Attachments {
         do {
             return try folder(in: notesFolder).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != false
         } catch CocoaError.fileReadNoSuchFile {
-            // On a disk not there now, it may be: that leaves no notes folder, or an empty mount point.
+            // On a disk not there now, it may be: that leaves no notes folder, or an empty mount point, a folder on the
+            // startup disk under `/Volumes`.
+            let volumes = URL(filePath: "/Volumes")
             return !FileManager.default.fileExists(atPath: notesFolder.path)
-                || notesFolder.isInside(URL(filePath: "/Volumes"))
+                || (notesFolder.isInside(volumes) && diskNumber(of: notesFolder) == diskNumber(of: volumes))
         } catch {
             return true  // unknown: it may be
         }
+    }
+
+    /// The number of the disk `folder` is on, links followed; nil when it cannot be looked at.
+    private static func diskNumber(of folder: URL) -> Int? {
+        // Not known: two unknown ones count as the same disk, and the picture stays.
+        try? FileManager.default.attributesOfItem(atPath: folder.resolvingSymlinksInPath().path)[.systemNumber] as? Int
     }
 
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,

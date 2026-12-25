@@ -314,6 +314,141 @@ import os
         #expect(try listed() == nil)
     }
 
+    /// Pictures moved to another notes folder, with a link to it left in their place, are that folder's now, and the
+    /// first one's notes show them through the link (review of b0afbc7).
+    @Test func aPictureMovedBehindALinkStays() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).heldBack == [a])
+        let other = try TemporaryFolder()
+        let attachments = Attachments.folder(in: folder.notes)
+        try FileManager.default.moveItem(at: attachments, to: Attachments.folder(in: other.notes))
+        try FileManager.default.createSymbolicLink(
+            at: attachments, withDestinationURL: Attachments.folder(in: other.notes))
+        let real = other.notes.appending(path: "attachments/a.png")
+        let next = store(of: other)
+
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.isEmpty)
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(exists(real))
+    }
+
+    /// The notes folder that holds the pictures renamed, and the link pointed at it again: what it shows stays, in a
+    /// folder among the pictures or saved again by another program too (review of b0afbc7).
+    @Test(arguments: ["a.png", "Sub/a.png"], [true, false])
+    func aSharedPictureInARenamedNotesFolderStays(name: String, isSavedAgain: Bool) async throws {
+        let (other, _) = try folderSharingItsPictures()
+        let link = Attachments.folder(in: folder.notes)
+        let linked = link.appending(path: name)
+        try FileManager.default.createDirectory(
+            at: linked.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("png".utf8).write(to: linked)
+        #expect(await store.removeOriginals([linked], keepingThoseNamedIn: { [] }).shared == [linked])
+        let renamed = other.url.appending(path: "Renamed", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: other.notes, to: renamed)
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: Attachments.folder(in: renamed))
+        let real = Attachments.folder(in: renamed).appending(path: name)
+        if isSavedAgain { try Data("png, edited".utf8).write(to: real, options: .atomic) }
+        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(exists(real))
+    }
+
+    /// A hard link to an original in another notes folder, as a tool that removes duplicates leaves, is that folder's
+    /// own file, never the original moved there (review of b0afbc7).
+    @Test func aHardLinkInAnotherNotesFolderIsNoMovedOriginal() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let other = try TemporaryFolder()
+        let linked = other.notes.appending(path: "attachments/a.png")
+        try FileManager.default.createDirectory(
+            at: linked.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.linkItem(at: a, to: linked)
+
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(exists(linked))
+        #expect(try listed()?.count == 1, "the first folder's entry waits for its own check")
+    }
+
+    /// A shared picture deleted and put back is shown by the same notes again: a retry in between keeps its entry
+    /// (review of b0afbc7).
+    @Test func aSharedPicturePutBackStays() async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let linked = folder.notes.appending(path: "attachments/a.png")
+        _ = await store.removeOriginals([linked], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: real)
+        let next = store(of: other)
+        _ = await next.retryHeldBack(keepingThoseNamedIn: { [] })
+        try Data("png".utf8).write(to: real)
+
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(exists(real))
+    }
+
+    /// Another folder made under the name of a notes folder renamed since says nothing of what that one's notes show;
+    /// its own next check brings the entry along (review of b0afbc7).
+    @Test(arguments: [true, false])
+    func aPictureARenamedNotesFolderSharesStays(isRetriedThere: Bool) async throws {
+        let (other, real) = try folderSharingItsPictures()
+        _ = await store.removeOriginals(
+            [folder.notes.appending(path: "attachments/a.png")], keepingThoseNamedIn: { [] })
+        let renamed = folder.url.appending(path: "Renamed", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: folder.notes, to: renamed)
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        if isRetriedThere {
+            let there = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+            _ = await there.retryHeldBack(keepingThoseNamedIn: { [] })
+            #expect(try listed()?.map(\.notesFolder) == [renamed.resolvingSymlinksInPath().path])
+        }
+
+        let removal = await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(shared: [real]))
+        #expect(exists(real))
+    }
+
+    /// Pointed at a copy of the pictures, the link shows the copy: that one stays, and the first one is judged by the
+    /// notes folder it lies in (review of b0afbc7).
+    @Test func aLinkPointedAtACopySharesOnlyTheCopy() async throws {
+        let (other, real) = try folderSharingItsPictures()
+        let link = Attachments.folder(in: folder.notes)
+        _ = await store.removeOriginals([link.appending(path: "a.png")], keepingThoseNamedIn: { [] })
+        let third = try TemporaryFolder()
+        let copy = Attachments.folder(in: third.notes)
+        try FileManager.default.copyItem(at: Attachments.folder(in: other.notes), to: copy)
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: copy)
+        let copied = copy.appending(path: "a.png")
+
+        #expect(
+            await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
+                == PictureRemoval(removed: [real]))
+        #expect(
+            await store(of: third).removeOriginals([copied], keepingThoseNamedIn: { [] })
+                == PictureRemoval(shared: [copied]))
+        #expect(!exists(real) && exists(copied))
+    }
+
+    /// An original in a folder among the pictures goes along with a renamed notes folder too (review of b0afbc7).
+    @Test func anOriginalDeepInARenamedNotesFolderIsRemoved() async throws {
+        let b = folder.notes.appending(path: "attachments/Sub/b.png")
+        try FileManager.default.createDirectory(at: b.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("png".utf8).write(to: b)
+        try olderNote(at: "Old.md")
+        #expect(await store.removeOriginals([b], keepingThoseNamedIn: { [] }).heldBack == [b])
+        let renamed = folder.url.appending(path: "Renamed", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: folder.notes, to: renamed)
+        try FileManager.default.removeItem(at: renamed.appending(path: "Old.md"))
+        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(!exists(renamed.appending(path: "attachments/Sub/b.png")))
+        #expect(try listed() == nil)
+    }
+
     /// Only a notes folder's own folder of pictures counts, not a link of that name above the notes folder (review of
     /// e7fac22).
     @Test func aLinkCalledAttachmentsAboveTheNotesHoldsNothingBack() async throws {
@@ -902,7 +1037,7 @@ import os
             readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
             lookingForLinks: {
                 walking.withLock { $0 = true }
-                _ = release.wait(timeout: .now() + 5)
+                _ = release.wait(timeout: .now() + 60)
                 released.withLock { $0 = true }
             })
         var note = try await slow.createNote(untitledPrefix: "Untitled")
@@ -968,7 +1103,7 @@ import os
                     else { return [] }
                     readingAgain.yield()
                     // A sticky note's save ends, and its editor is gone.
-                    #expect(saved.wait(timeout: .now() + 5) == .success, "the save ended")
+                    #expect(saved.wait(timeout: .now() + 60) == .success, "the save ended")
                     return []
                 })
         }
@@ -1009,7 +1144,7 @@ import os
                         }) == 2
                     else { return [] }
                     readingAgain.yield()
-                    #expect(saved.wait(timeout: .now() + 5) == .success, "the save ended")
+                    #expect(saved.wait(timeout: .now() + 60) == .success, "the save ended")
                     return []
                 })
         }

@@ -68,7 +68,7 @@ extension MarkdownEditor {
 
 // MARK: The editor on screen
 
-/// An editor in a window of its own, which the test closes.
+/// An editor in a window of its own, never shown.
 func makeEditor(size: NSSize = NSSize(width: 500, height: 400)) -> (MarkdownEditor, NSWindow) {
     let editor = MarkdownEditor()
     return (editor, makeWindow(size: size, showing: editor.scrollView))

@@ -448,6 +448,34 @@ import os
         #expect(try listed() == nil, "the picture is gone: its entry leaves the list")
     }
 
+    /// A copy of the notes folder on another disk whose picture is not there yet, or is another file: the entry waits,
+    /// and is taken over once the picture is there (automated review of 73ead48).
+    @Test func anEntryOnAnotherDiskWaitsForItsPicture() async throws {
+        let a = try picture("a")
+        let older = try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: older)
+        var entry = try #require(try listed()?.first)
+        entry.notesFolderIdentity?.disk = UUID().uuidString
+        entry.inode += 1
+        try JSONEncoder().encode([entry]).write(to: list)
+        let aside = folder.url.appending(path: "a.png")
+        try FileManager.default.moveItem(at: a, to: aside)
+
+        _ = await store.retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed()?.count == 1, "not there")
+
+        try Data([9]).write(to: a)
+        _ = await store.retryHeldBack(keepingThoseNamedIn: { [] })
+        #expect(try listed()?.count == 1, "another file")
+        #expect(exists(a))
+
+        try FileManager.default.removeItem(at: a)
+        try FileManager.default.moveItem(at: aside, to: a)
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(!exists(a))
+    }
+
     /// Once Leaf has seen a folder's pictures behind a link, a folder that takes its place, link and all, still shows
     /// them (review of 29dde4f).
     @Test func aPictureSeenBehindALinkStaysWhenItsNotesMoveOn() async throws {

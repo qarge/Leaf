@@ -147,7 +147,6 @@ struct MenuRow: View {
             SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isRaised: false, isLit: isLit)
         )
         .disabled(isDisabled)
-        .opacity(isDisabled ? Look.disabled : 1)
         .accessibilityLabel(title)
         .accessibilityValue(spokenValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

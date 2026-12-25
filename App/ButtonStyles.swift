@@ -5,7 +5,7 @@ import SwiftUI
 
 /// How a soft control answers: it lifts a little under the pointer and presses in when clicked. `isRaised` draws
 /// the matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
-/// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing.
+/// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing. Disabled, it is dimmed (DS-2.5).
 struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
     /// The surface's shape, which is also what takes the click.
     let shape: S
@@ -33,6 +33,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let paint: (top: Color, bottom: Color, shade: Color)?
         let isLit: Bool
         @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
         /// Under the pointer, or lit as if it were.
         private var looksHovered: Bool { isHovered || isLit }
 
@@ -58,6 +59,7 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                     }
                 }
                 .brightness(looksHovered && !isDown && paint == nil ? Self.hoverBrightness : 0)
+                .opacity(isEnabled ? 1 : Look.disabled)
                 .animation(Look.Motion.hover, value: looksHovered)
                 .animation(Look.Motion.press, value: configuration.isPressed)
                 .onHover { isHovered = $0 }

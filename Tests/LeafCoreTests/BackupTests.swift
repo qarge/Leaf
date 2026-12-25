@@ -347,6 +347,131 @@ import os
         #expect(FileManager.default.fileExists(atPath: away.path), "it went away meanwhile")
     }
 
+    /// The first reading is the longest, and the archive is copied last in it.
+    @Test(arguments: [false, true])
+    func anArchiveThatGoesAwayDuringTheFirstReadingFailsTheBackup(isLinked: Bool) async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        let archive = isLinked ? folder.notes.appending(path: "Archive") : outsideArchive
+        if isLinked { try FileManager.default.createSymbolicLink(at: archive, withDestinationURL: outsideArchive) }
+        let (disk, away) = (outsideArchive, folder.url.appending(path: "Unmounted"))
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: disk, to: away)  // checked below
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        await #expect(throws: (any Error).self) {
+            try await Backups.make(notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+        }
+        #expect(FileManager.default.fileExists(atPath: away.path), "it went away meanwhile")
+        #expect(Backups.list(in: backups).isEmpty)
+    }
+
+    @Test func aLinkedArchiveWhoseDiskComesBackMeanwhileIsInTheBackup() async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: folder.url.appending(path: "Unmounted"))
+        let archive = folder.notes.appending(path: "Archive")
+        try FileManager.default.createSymbolicLink(at: archive, withDestinationURL: outsideArchive)
+        let (disk, away) = (outsideArchive, folder.url.appending(path: "Unmounted"))
+        let mover = MovesOnRead(presenting: folder.notes.appending(path: "One.md")) {
+            try? FileManager.default.moveItem(at: away, to: disk)  // the backup shows whether it came back
+        }
+        NSFileCoordinator.addFilePresenter(mover)
+        defer { NSFileCoordinator.removeFilePresenter(mover) }
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: archive, into: backups, reason: .manual)
+
+        #expect(contents(of: backup.url)["Archive/A.md"] == "# A")
+    }
+
+    /// With the archive's disk away, the backups made meanwhile hold none of it.
+    @Test func theNewestBackupWithAnArchiveStays() async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        for day in 0..<4 {
+            if day == 2 { try FileManager.default.removeItem(at: outsideArchive) }
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+
+        Backups.prune(in: backups, keeping: 1, sparing: [])
+
+        let left = Backups.list(in: backups)
+        #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * 86_400) })
+        #expect(left.last.map { contents(of: $0.url)["Archive/A.md"] } == "# A")
+    }
+
+    /// Two notes on a disk that tells letter case apart, with the backups on one that does not.
+    @Test func notesWhoseNamesDifferOnlyInCaseAreBothInTheBackup() async throws {
+        let image = folder.url.appending(path: "Case.sparseimage").path
+        let disk = folder.url.appending(path: "Case", directoryHint: .isDirectory)
+        func hdiutil(_ arguments: String...) async throws {
+            let run = try await ExternalProgram.run(
+                URL(filePath: "/usr/bin/hdiutil"), arguments: arguments, timeout: .seconds(60))
+            try #require(run.status == 0)
+        }
+        try await hdiutil(
+            "create", "-size", "20m", "-type", "SPARSE", "-fs", "Case-sensitive APFS", "-volname", "Leaf test", image)
+        try await hdiutil("attach", image, "-nobrowse", "-mountpoint", disk.path)
+        let backup: Backups.Backup
+        do {
+            try write("# Small", to: "a.md", in: disk)
+            try write("# Large", to: "A.md", in: disk)
+            backup = try await Backups.make(
+                notesFolder: disk, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        } catch {
+            try await hdiutil("detach", disk.path, "-force")
+            throw error
+        }
+        try await hdiutil("detach", disk.path, "-force")
+
+        #expect(Set(contents(of: backup.url).values).isSuperset(of: ["# Small", "# Large"]))
+        #expect(backup.noteCount == 2)
+    }
+
+    /// A tool that replaces duplicates with hard links leaves a copy in a backup and the note itself one file, with one
+    /// set of flags.
+    @Test func deletingABackupLeavesALockedNoteLinkedToItsCopyLocked() async throws {
+        try write("# One", to: "One.md")
+        let note = folder.notes.appending(path: "One.md")
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        let copy = backup.url.appending(path: "Notes/One.md")
+        try FileManager.default.removeItem(at: copy)
+        try FileManager.default.linkItem(at: note, to: copy)
+        #expect(chflags(note.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(note.path, 0) }
+
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+
+        var status = stat()
+        #expect(lstat(note.path, &status) == 0 && status.st_flags & UInt32(UF_IMMUTABLE) != 0)
+        #expect(try readString(note) == "# One")
+    }
+
+    @Test func aBackupThatCannotBeDeletedWholeIsTriedAgain() async throws {
+        try write("# One", to: "Work/One.md")
+        let old = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        let shut = old.url.appending(path: "Notes/Work").path
+        #expect(chmod(shut, 0o555) == 0)
+
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+
+        let left = try #require(try FileManager.default.contentsOfDirectory(atPath: backups.path).first)
+        #expect(left.hasPrefix(".") && left.hasSuffix(".partial"), "no list shows it, and the next backup finds it")
+        let hidden = backups.appending(path: left)
+        #expect(chmod(hidden.appending(path: "Notes/Work").path, 0o755) == 0)
+        try FileManager.default.setAttributes([.creationDate: Date.distantPast], ofItemAtPath: hidden.path)
+        try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        #expect(!FileManager.default.fileExists(atPath: hidden.path))
+    }
+
     /// Finder's Locked, the append-only flag and an access list go with a copy, and such a copy can be neither renamed
     /// nor deleted.
     @Test func aLockedNoteIsBackedUpAndItsBackupCanGo() async throws {
@@ -374,9 +499,10 @@ import os
 
     /// Saves keep every reading changing, and in the last one a note leaves its place to another and lands where the
     /// backup has looked already.
-    @Test func aNoteReplacedInTheLastReadingStaysInTheBackup() async throws {
+    @Test(arguments: [".md", ".markdown"])
+    func aNoteReplacedInTheLastReadingStaysInTheBackup(ending: String) async throws {
         try write("# Busy", to: "Busy.md")
-        let name = String(repeating: "a", count: NoteNaming.maxBaseNameBytes) + ".md"  // no room for a longer one
+        let name = String(repeating: "a", count: 255 - ending.count) + ending  // no room for a longer one
         try write("# First", to: name, in: outsideArchive)
         try write("# Second", to: "Second.md", in: folder.url)
         let busy = folder.notes.appending(path: "Busy.md")

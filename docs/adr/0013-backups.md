@@ -21,7 +21,8 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
 - **When** (revised 2026-10-06). "Back Up Now" always works. Daily backups are a setting, off by default
   (`dailyBackups`): when on, a backup is made whenever Leaf runs and the newest is older than a day. Before a backup
   the note being written is saved. The 30 newest backups are kept; older ones are deleted. The
-  backup made before a restore leaves the one about to be read alone (2026-12-24: it deleted the oldest one, also
+  newest backup that holds an `Archive/` stays beyond the 30: while the archive's disk is away, the backups made hold
+  none of its notes (2026-12-25). The backup made before a restore leaves the one about to be read alone (2026-12-24: it deleted the oldest one, also
   when that was the one chosen), and no daily backup runs while the list of backups is open. That holds for this
   one restore, in this Leaf: another Mac sharing the backups folder may still delete the backup, and so may the next
   backup after a restore that failed partway.
@@ -34,10 +35,10 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
   Every file is read under file coordination, so iCloud files are downloaded first. `FileManager.copyItem` clones
   files on APFS, so a backup on the same volume takes almost no space. A backup is written as a hidden
   `.partial` folder of its own and renamed once complete, so a half-made backup is never listed or restored;
-  leftovers a day old are removed by the next backup (a younger one may be another Leaf's backup in progress). A file or a folder that cannot be read fails the whole backup rather than leave a gap. The folders
+  leftovers a day old are removed by the next backup (a younger one may be another Leaf's backup in progress). A backup no longer kept is hidden the same way before it is deleted, so one that cannot be deleted whole is tried again. A file or a folder that cannot be read fails the whole backup rather than leave a gap. The folders
   are read again until nothing in them changed, five times at most, so a note moved while the backup runs is in it,
   at its old place, its new one or both. When another file has a copied one's place by then (a save, another note),
-  its copy replaces the earlier one, and a note that left that place is copied where it went; in the fifth reading both copies stay, as none follows. An archive seen once and gone later (a disk taken out) fails the backup. Names that differ only in case, from a disk that tells it apart, are both kept in backups on one that does not. Finder's Locked, the append-only flag and access lists are taken off the copies, or the backup could not be renamed or deleted. A daily backup that fails says so once a day, in an alert the next time the sheet opens, naming the folder that could not be read (the owner's decision, 2026-10-30).
+  its copy replaces the earlier one, and a note that left that place is copied where it went; in the fifth reading both copies stay, as none follows. An archive seen once, before the first reading or later, and gone after that (a disk taken out) fails the backup; one that is not there at all is left out. Names that differ only in case, from a disk that tells it apart, are both kept in backups on one that does not, one of them with a number of its own in its name: a restore brings that one back as another note. Finder's Locked, the append-only flag and access lists are taken off the copies, or the backup could not be renamed or deleted; never off a file that has another name too, which may be the note itself. A daily backup that fails says so once a day, in an alert the next time the sheet opens, naming the folder that could not be read (the owner's decision, 2026-10-30).
 - **Restore** (the owner's choice: nothing lost). Leaf saves the note being written, then:
   1. backs up the notes as they are now ("before restore");
   2. writes back every note the backup holds that is missing now;

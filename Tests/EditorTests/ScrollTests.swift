@@ -7,18 +7,19 @@ import Testing
 
 @testable import Editor
 
-@MainActor
 @Suite struct ScrollTests {
+    // MARK: Fixtures
+
     /// A scroll event as a trackpad sends it (precise points, a gesture phase) or as a mouse wheel does (lines).
     private static func scrollEvent(
-        dy: Int32, dx: Int32 = 0, phase: NSEvent.Phase = .changed, momentum: NSEvent.Phase = [], wheel: Bool = false
+        dy: Int32, dx: Int32 = 0, phase: NSEvent.Phase = .changed, momentum: NSEvent.Phase = [], isWheel: Bool = false
     ) throws -> NSEvent {
         let event = try #require(
             CGEvent(
-                scrollWheelEvent2Source: nil, units: wheel ? .line : .pixel, wheelCount: 2, wheel1: dy, wheel2: dx,
+                scrollWheelEvent2Source: nil, units: isWheel ? .line : .pixel, wheelCount: 2, wheel1: dy, wheel2: dx,
                 wheel3: 0))
-        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: wheel ? 0 : 1)
-        if !wheel {
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: isWheel ? 0 : 1)
+        if !isWheel {
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(dy))
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(dx))
         }
@@ -32,23 +33,17 @@ import Testing
             default: 0
             }
         }
-        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: wheel ? 0 : number(phase, ended: 4))
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: isWheel ? 0 : number(phase, ended: 4))
         event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: number(momentum, ended: 3))
         return try #require(NSEvent(cgEvent: event))
     }
 
     /// A window with a scroll view over a tall flipped document.
     private static func tallDocument(height: CGFloat = 2000) -> (NSWindow, NSScrollView) {
-        _ = NSApplication.shared
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: [.titled], backing: .buffered,
-            defer: false)
-        window.isReleasedWhenClosed = false
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 400))
         scrollView.hasVerticalScroller = true
         scrollView.documentView = FlippedView(frame: NSRect(x: 0, y: 0, width: 300, height: height))
-        window.contentView = scrollView
-        return (window, scrollView)
+        return (makeWindow(size: scrollView.frame.size, showing: scrollView), scrollView)
     }
 
     private final class FlippedView: NSView {
@@ -64,8 +59,10 @@ import Testing
         #expect(trackpad.phase == .began)
         #expect(try Self.scrollEvent(dy: -40, phase: [], momentum: .changed).momentumPhase == .changed)
         #expect(try Self.scrollEvent(dy: -40, phase: .ended).phase == .ended)
-        #expect(try !Self.scrollEvent(dy: -3, wheel: true).hasPreciseScrollingDeltas)
+        #expect(try !Self.scrollEvent(dy: -3, isWheel: true).hasPreciseScrollingDeltas)
     }
+
+    // MARK: One view
 
     @Test func theViewMovesExactlyAsFarAsTheFingers() throws {
         let (window, scrollView) = Self.tallDocument()
@@ -75,7 +72,7 @@ import Testing
         #expect(clip.bounds.origin.y == 40)  // fingers up: further down the document
         #expect(DirectScrolling.handle(try Self.scrollEvent(dy: 15), at: Self.middle, in: window))
         #expect(clip.bounds.origin.y == 25)
-        #expect(DirectScrolling.handle(try Self.scrollEvent(dy: -3, wheel: true), at: Self.middle, in: window))
+        #expect(DirectScrolling.handle(try Self.scrollEvent(dy: -3, isWheel: true), at: Self.middle, in: window))
         #expect(clip.bounds.origin.y == 25 + 3 * DirectScrolling.lineStep)
     }
 
@@ -103,6 +100,23 @@ import Testing
         #expect(clip.bounds.origin.y == lastTop)
     }
 
+    @Test func theViewStopsDeadAtBothEndsAndNeverMovesSideways() throws {
+        let (window, scrollView) = Self.tallDocument()
+        defer { window.close() }
+        let clip = scrollView.contentView
+        let lastTop = 2000 - clip.bounds.height
+        for _ in 0..<30 {
+            _ = DirectScrolling.handle(try Self.scrollEvent(dy: -300, dx: -50), at: Self.middle, in: window)
+        }
+        #expect(clip.bounds.origin == NSPoint(x: 0, y: lastTop))
+        for _ in 0..<30 {
+            _ = DirectScrolling.handle(try Self.scrollEvent(dy: 300, dx: 50), at: Self.middle, in: window)
+        }
+        #expect(clip.bounds.origin == .zero)
+    }
+
+    // MARK: Views in views
+
     @Test func aGestureAndItsMomentumStayWithTheViewItStartedIn() throws {
         let (window, outer) = Self.tallDocument()
         defer { window.close() }
@@ -128,21 +142,6 @@ import Testing
         #expect(outer.contentView.bounds.origin.y == 120)
     }
 
-    @Test func itStopsDeadAtBothEndsAndNeverMovesSideways() throws {
-        let (window, scrollView) = Self.tallDocument()
-        defer { window.close() }
-        let clip = scrollView.contentView
-        let lastTop = 2000 - clip.bounds.height
-        for _ in 0..<30 {
-            _ = DirectScrolling.handle(try Self.scrollEvent(dy: -300, dx: -50), at: Self.middle, in: window)
-        }
-        #expect(clip.bounds.origin == NSPoint(x: 0, y: lastTop))
-        for _ in 0..<30 {
-            _ = DirectScrolling.handle(try Self.scrollEvent(dy: 300, dx: 50), at: Self.middle, in: window)
-        }
-        #expect(clip.bounds.origin == .zero)
-    }
-
     @Test func aViewThatFitsLeavesTheScrollToTheOneAroundIt() throws {
         let (window, outer) = Self.tallDocument()
         defer { window.close() }
@@ -161,41 +160,46 @@ import Testing
         #expect(outer.contentView.bounds.origin.y == before)
     }
 
-    @Test func theNoteScrollsWithinItsText() throws {
-        let (editor, window) = EmojiTests.makeEditor()
+    // MARK: Leaf's own views
+
+    @Test func theNoteScrollsWithinItsText() async throws {
+        let (editor, window) = makeEditor()
         defer { window.close() }
-        editor.load((0..<400).map { "Line \($0) with a few words" }.joined(separator: "\n"), selection: NSRange())
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        editor.load(marked: "‸" + (0..<400).map { "Line \($0) with a few words" }.joined(separator: "\n"))
+        window.layoutIfNeeded()
         let clip = editor.scrollView.contentView
         let point = NSPoint(x: 200, y: 200)
         _ = DirectScrolling.handle(try Self.scrollEvent(dy: -120, phase: .began), at: point, in: window)
         #expect(clip.bounds.origin.y == 120)
-        for _ in 0..<400 { _ = DirectScrolling.handle(try Self.scrollEvent(dy: -400), at: point, in: window) }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        for _ in 0..<5 { _ = DirectScrolling.handle(try Self.scrollEvent(dy: -400), at: point, in: window) }
-        // The end is where AppKit puts it, room below the text included, so the scroller reads exactly 1.
-        let end = editor.textView.frame.maxY - clip.bounds.height + clip.contentInsets.bottom
-        #expect(clip.bounds.origin.y == end, "at the very end, and never past it")
+
+        // TextKit measures the lines as they come into view, so the text's end moves until all of them have. It is
+        // where AppKit puts it, room below the text included, so the scroller reads exactly 1.
+        func end() -> CGFloat { editor.textView.frame.maxY - clip.bounds.height + clip.contentInsets.bottom }
+        let swipe = try Self.scrollEvent(dy: -400)
+        for _ in 0..<400 { _ = DirectScrolling.handle(swipe, at: point, in: window) }
+        #expect(
+            await eventually {
+                _ = DirectScrolling.handle(swipe, at: point, in: window)
+                return clip.bounds.origin.y == end()
+            }, "at the very end")
+        _ = DirectScrolling.handle(swipe, at: point, in: window)
+        #expect(clip.bounds.origin.y == end(), "and never past it")
         #expect(clip.bounds.origin.x == 0)
     }
 
-    @Test func aSwiftUIScrollViewScrollsTheSameWay() throws {
-        _ = NSApplication.shared
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: [.titled], backing: .buffered,
-            defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        window.contentView = NSHostingView(
+    @Test func aSwiftUIScrollViewScrollsTheSameWay() async throws {
+        let rows = NSHostingView(
             rootView: ScrollView {
                 VStack(spacing: 0) {
                     ForEach(0..<100, id: \.self) { Text("Row \($0)").frame(height: 30) }
                 }
                 .frame(maxWidth: .infinity)
             })
+        let window = makeWindow(size: NSSize(width: 300, height: 400), showing: rows)
+        defer { window.close() }
         window.layoutIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        let scrollView = try #require(Self.firstScrollView(in: window.contentView!))
+        #expect(await eventually { (Self.firstScrollView(in: rows)?.documentView?.frame.height ?? 0) >= 3000 })
+        let scrollView = try #require(Self.firstScrollView(in: rows))
         _ = DirectScrolling.handle(try Self.scrollEvent(dy: -90, phase: .began), at: Self.middle, in: window)
         #expect(scrollView.contentView.bounds.origin.y == 90)
     }

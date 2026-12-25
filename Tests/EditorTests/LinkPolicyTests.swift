@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import Editor
 import Foundation
 import LeafCore
 import Testing
-
-@testable import Editor
 
 /// What a ⌘-click on a link does (audit SEC-1, the owner's decision, 2026-09-26).
 @Suite struct LinkPolicyTests {
@@ -21,8 +20,8 @@ import Testing
         ("https://example.com/a b", "https://example.com/a%20b"),
         ("https://example.com/a%20b?q=1%262", "https://example.com/a%20b?q=1%262"),
     ])
-    func webAndMailLinksOpenAtOnce(destination: String, opened: String) {
-        #expect(action(destination) == .open(URL(string: opened)!))
+    func webAndMailLinksOpenAtOnce(destination: String, opened: String) throws {
+        #expect(action(destination) == .open(try #require(URL(string: opened))))
     }
 
     @Test func fileLinksAreOnlyShownInFinderNeverOpened() {
@@ -42,20 +41,22 @@ import Testing
         #expect(action("leaf://") == nil, "no note named: nothing to open")
     }
 
-    /// Audit ED-15 (the owner's choice): the commands of the `leaf:` scheme do in a note what they do from another
-    /// app; the ones that only look go at once, the ones that write (`new`, `append`) ask first.
-    @Test func leafCommandsAreCarriedOutAndTheOnesThatWriteAskFirst() {
-        let id = "D6F3A1B2-0000-4000-8000-000000000001"
-        #expect(action("leaf://open?id=\(id)") == .leafCommand(URL(string: "leaf://open?id=\(id)")!, asksFirst: false))
-        #expect(
-            action("leaf://open?title=Plans") == .leafCommand(URL(string: "leaf://open?title=Plans")!, asksFirst: false)
-        )
-        #expect(
-            action("leaf://search?q=%23work") == .leafCommand(URL(string: "leaf://search?q=%23work")!, asksFirst: false)
-        )
-        #expect(action("leaf://new?text=Hi") == .leafCommand(URL(string: "leaf://new?text=Hi")!, asksFirst: true))
-        #expect(action("LEAF://Append?text=x") == .leafCommand(URL(string: "LEAF://Append?text=x")!, asksFirst: true))
-        #expect(action("leaf://open") == .openNote("open"), "a note's name without a query stays a name")
+    /// The commands of the `leaf:` scheme do in a note what they do from another app; the ones that only look go at
+    /// once, the ones that write (`new`, `append`) ask first (the owner's choice, audit ED-15).
+    @Test(arguments: [
+        ("leaf://open?id=D6F3A1B2-0000-4000-8000-000000000001", false),
+        ("leaf://open?title=Plans", false),
+        ("leaf://search?q=%23work", false),
+        ("leaf://new?text=Hi", true),
+        ("LEAF://Append?text=x", true),
+    ])
+    func leafCommandsAreCarriedOutAndTheOnesThatWriteAskFirst(destination: String, asksFirst: Bool) throws {
+        let url = try #require(URL(string: destination))
+        #expect(action(destination) == .leafCommand(url, asksFirst: asksFirst))
+    }
+
+    @Test func aCommandsNameWithoutAQueryIsANotesName() {
+        #expect(action("leaf://open") == .openNote("open"))
     }
 
     /// Telegram Desktop's CVE-2026-107181: a delimiter in a link made a harmless-looking command carry out another.
@@ -80,7 +81,8 @@ import Testing
     ])
     func everyOtherSchemeAsksFirst(destination: String) {
         guard case .confirm(let url) = action(destination) else {
-            return #expect(Bool(false), "\(destination) → \(String(describing: action(destination)))")
+            Issue.record("\(destination) → \(String(describing: action(destination)))")
+            return
         }
         #expect(url.absoluteString == destination, "the dialog shows the full address as written")
     }

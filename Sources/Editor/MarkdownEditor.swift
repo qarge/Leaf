@@ -184,7 +184,7 @@ public final class MarkdownEditor: NSObject {
     private var pictures: [String: Decorations.Picture] = [:]
     /// The pictures being read, each by its own read: only a read still named here keeps what it found. Another text,
     /// another folder or a picture saved since forgets the reads under way.
-    private(set) var picturesBeingLoaded: [String: UUID] = [:]
+    private(set) var picturesBeingLoaded: [String: (id: UUID, read: Task<Void, Never>)] = [:]
     /// Sources that could not be read or decoded; tried again only when a note is loaded (audit CP-7).
     private(set) var failedPictures: Set<String> = []
     /// The picture under the pointer, by the start of its line: it shows its outline and the corner that resizes it.
@@ -587,11 +587,10 @@ public final class MarkdownEditor: NSObject {
             Self.pictureURL(for: source, in: pictureFolder) != nil
         else { return nil }
         let folder = pictureFolder
-        let read = UUID()
-        picturesBeingLoaded[source] = read
-        Task { [weak self] in
+        let id = UUID()
+        let read = Task { [weak self] in
             let loaded = await Self.load(source, in: folder, scale: NSScreen.main?.backingScaleFactor ?? 2)
-            guard let self, picturesBeingLoaded[source] == read else { return }
+            guard let self, picturesBeingLoaded[source]?.id == id else { return }
             picturesBeingLoaded[source] = nil
             guard let loaded else {
                 failedPictures.insert(source)
@@ -600,6 +599,7 @@ public final class MarkdownEditor: NSObject {
             pictures[source] = Decorations.Picture(image: loaded.image, size: loaded.pixels)
             redrawLines(showing: source)
         }
+        picturesBeingLoaded[source] = (id, read)
         return nil
     }
 

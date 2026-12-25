@@ -671,8 +671,9 @@ TestSupport.swift, with the seed as an argument.
 **CV-13.5 Waiting.** A package test waits only through `eventually` (it counts polls, never the clock) or a `TestClock`:
 no `Task.sleep`, no `settle()` that sleeps, no polling loop of its own, no `RunLoop.main.run(until:)`. On GitHub's
 runners the editor's suites hold the main actor for seconds, so a wait on the clock fails there. A UI test waits with
-`waitForExistence`, `waitForNonExistence` or `waitUntil`, never `Thread.sleep`; `waitUntil { !x.exists }` is
-`waitForNonExistence`.
+`waitForExistence`, `waitForNonExistence` or `waitUntil`, never `Thread.sleep` outside `waitUntil`; `waitUntil {
+!x.exists }` is `waitForNonExistence`. A UI test that checks something does *not* happen watches for it as long as the bug
+would take to show: `XCTAssertFalse(waitUntil(timeout: 5) { … })`.
 
 - One exception **(C)**: an undo group closes only when the run loop turns, so a test that checks undo calls one
   TestSupport helper, `endUndoGroup()`, which runs the loop once.
@@ -680,8 +681,7 @@ runners the editor's suites hold the main actor for seconds, so a wait on the cl
   test's input, not a wait for something to happen.
 - A check that something did *not* happen first waits through `eventually` for a sign that the code it watches has run
   (for the autosaver, the count of the `TestClock`'s sleepers), so it cannot pass before that code ran **(C)**.
-- Don't: `settle()` (`LeafCoreTests/TestSupport.swift:102`), the 100 × 20 ms loops in ImageTests, the waits in
-  ScrollTests (:168, :174, :197), the sleeps in FolderWatcherTests and NoteSummaryTests, `Thread.sleep` in SheetFlowUITests (:353, :650).
+- Don't: a `settle()` that sleeps, a loop of 100 × 20 ms, `Thread.sleep(forTimeInterval: 1)` before a check.
 
 **CV-13.6 Helpers and fixtures.** A helper more than one file uses lives in the module's `TestSupport.swift`: the saved
 note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A test target cannot depend on another,

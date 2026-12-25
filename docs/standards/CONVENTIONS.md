@@ -34,7 +34,8 @@ per task](#14-one-helper-per-task) · [15. Lint](#15-lint)
 
 **CV-1.1 A file is named after its main type and holds it.** Private helpers used only by that type (small views,
 extensions, enums) live beside it. A type that another file uses has its own file, unless DESIGN_SYSTEM.md §3.1 lists
-it with others in one file: such a family stays in that file (the owner's choice, 2026-10-29).
+it with others in one file: such a family stays in that file (the owner's choice, 2026-10-29). A test file may hold
+several suites on its one subject **(C)**.
 
 - Do: `NoteNaming.swift` holds `enum NoteNaming`; `InkSymbol.swift` holds `InkSymbol` and its private `Ink`, which
   nothing else uses.
@@ -133,7 +134,8 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
 | kept pressed while what it opened shows **(C)** | `staysPressed` | `isActive` |
 | under the pointer | `isHovered` | `pointed`, `hovering`, `hovered`, `accessoryHovered` → `isAccessoryHovered` |
 | an SF Symbol parameter | `systemImage` | `icon`, `symbol`, `systemName` (also in `InkSymbol`) |
-| the text a control shows or is named by | `title` (`LocalizedStringKey` or `Text`) | `label`, `words`, `name` |
+| the text a control shows | `title` (`LocalizedStringKey` or `Text`) | `words`, `name` |
+| what VoiceOver says of a control or an item that shows no text, or needs other words than it shows **(C)** | `label` | `name`, `hint` |
 | a line under it | `detail` | |
 | a callback the caller passes | `on<Event>`: `onDismiss`, `onBack`, `onCancel` | `close`, `onClose`, `onHide` |
 | the method that closes it | `dismiss()` | `close()` |
@@ -186,12 +188,12 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
   `replacing(_:with emoji:)`, which also completes wiki links and tags, → `completing(_:with:)`; `imageWidth` →
   `pictureWidth` (CV-3.2).
 
-**CV-3.6 A position in the text (C).** A UTF-16 location that picks a line is labelled `inLineAt:`, whatever the
-function returns about that line. A location that must be a particular line names that line: `openingFenceAt:`.
+**CV-3.6 A position in the text (C).** A line's index is labelled `inLineAt:`, whatever the function returns about that
+line; one that must be a particular line names that line: `openingFenceAt:`. A UTF-16 location that picks a line is
+labelled `containing:`.
 
-- Do: `pictureFrames(inLineAt:)`, `toggleTask(inLineAt:)`, `codeBlockText(openingFenceAt:)`.
-- Don't: `tableColumns(forLineAt:)`, `currentCopyLabel(forLineAt:)`, `sidewaysExtent(ofLineAt:)`, `containing:`,
-  `fenceLine:`.
+- Do: `pictureFrames(inLineAt:)`, `toggleTask(inLineAt:)`, `codeBlockText(openingFenceAt:)`, `line(containing:)`.
+- Don't: `tableColumns(forLineAt:)`, `currentCopyLabel(forLineAt:)`, `sidewaysExtent(ofLineAt:)`, `fenceLine:`.
 
 **CV-3.7 A setting's Boolean accessor takes its prefix** (CV-3.1) **(C)**. Other accessors keep their names: each
 reads its key, so a search for the key finds it.
@@ -199,8 +201,8 @@ reads its key, so a search for the key finds it.
 - Do: `isWelcomeShown` for the key `welcomeShown`.
 - Don't: `welcomeWasShown`.
 
-**CV-3.8 No abbreviations** except `url`, `id`, `x`, `y` and acronyms that are words of their own (`HTML`, `PNG`, `PDF`,
-`UTF8`, `UTF16`) **(C)**.
+**CV-3.8 No abbreviations** except `url`, `id`, `x`, `y`, acronyms that are words of their own (`HTML`, `PNG`, `PDF`,
+`UTF8`, `UTF16`), a loop's `i` and `j`, and the two sides of a comparison or an operator (`lhs`, `rhs`, `a`, `b`) **(C)**.
 
 - Don't: `fd` → `descriptor`; `b`, `o`, `t` in `TextMerge` → `base`, `ours`, `theirs`.
 - The one exception: `c`, the UTF-16 buffer in MarkdownEngine's parsers, declared once per parser with a comment that
@@ -238,7 +240,8 @@ an explicit `public init`; one they only read has none.
 - Don't: internal `ascii`, `isSpaceOrTab`, `isDigit` (`BlockParser.swift:348-351`) beside private copies
   (`InlineParser.swift:432-434`).
 
-**CV-4.5 In tests,** helpers are `private`, except the shared ones of CV-13.6.
+**CV-4.5 In tests,** helpers are `private`, except the shared ones of CV-13.6. A suite's fixtures (its stored properties)
+and its `@Test` functions need no access word: nothing else can reach them in any sense that matters **(C)**.
 
 ## 5. Errors
 
@@ -441,6 +444,7 @@ one short sentence. `info` and `debug` only for what a check needs.
 Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
 ```
 
+- A step the person cancelled (Touch ID, a panel) is `info`, not `error` **(C)**.
 - Don't: "Save failed: …", "Recovery failed: …"; the alert's title as the message (SheetController+Alerts);
   `String(describing: error)`.
 
@@ -457,7 +461,8 @@ names are note titles. Only fixed text is `.public`.
 `makeBody`, `makeNSView`, `errorDescription`, a delegate's method) needs none, and neither does an enum's case whose
 name says it. A private member has one when its reason is not plain from its name. The first sentence says what it is or
 does; the next say why, when that is not obvious. `AllPublicDeclarationsHaveDocumentation` checks the public ones
-(CV-15.1), a delegate's methods too: a public one says what Leaf does there.
+(CV-15.1), a delegate's methods too: a public one says what Leaf does there. In the tests, a suite, its fixtures and a
+test whose name says all of it need none **(C)**.
 
 - Don't: about 35 members of the `SheetController` parts without one (`SheetController.swift:546`,
   `SheetController+Gallery.swift:280`, `SheetController+NoteTools.swift:42`…), about a dozen in Editor
@@ -474,10 +479,12 @@ commit as its code.
   twice (`MarkdownEditor.swift:189`, `FindMatches.swift:25`), one that restates the code (`ImportView.swift:97`).
 
 **CV-9.3 Where a decision came from** goes at the end of the sentence, in parentheses, in one of these forms: "(audit
-CP-6)", "(review RV-4)", "(ADR-0012)", "(the owner's choice, 2026-09-29)", "(the owner's report, 2026-10-06)". Only the
-owner's choices and reports carry a date. Never a bare "(review)", never in an `#expect` message.
+CP-6)", "(review RV-4)", "(ADR-0012)", "(the owner's choice, 2026-09-29)", "(the owner's report, 2026-10-06)", "(the
+owner's request, 2026-10-06)". Only the owner's choices, reports and requests carry a date. A review without an id, a
+plan's task and a commit are not named: `git blame` leads to them, and the comment gives the reason itself **(C)**. A
+design document is named by its ADR. Never in an `#expect` message.
 
-- Don't: "Audit DS-7:" at the start, "(review)", "(the owner's choice of 2026-10-14)", "Review focus:" inside an
+- Don't: "Audit DS-7:" at the start, "(review)", "(review of Task 8)", "(the owner's choice of 2026-10-14)", "Review focus:" inside an
   `#expect` (`ReminderTests.swift:21`).
 
 **CV-9.4 A deliberate shortcut is a `// ponytail:` note** that says what would replace it if it shows. No `TODO` or
@@ -498,6 +505,8 @@ trailing `//` **(C)**.
 (a computed `static var` in a generic type, where Swift allows no stored one), with a `///` that gives the unit
 (seconds, points, pixels, bytes, a count).
 
+- Numbers that need no name **(C)**: one the Markdown grammar or a file format fixes, with a comment beside it that says
+  so; the coordinates of a one-off drawing (Welcome's backdrop and pictures); the inputs and expected values of a test.
 - Do: `SelfDelete.longestPeriod`, `PressInStyle.pressDepth`, `NoteCipher.defaultRounds`.
 - Don't: `30 * 60` (SheetController+Notes), the history cap of 100 and the caret cap of 200, 400 ms
   (SheetController+NoteTools), the 1.5 s of the Copied label (MarkdownEditor) and of AppDelegate, the largest picture's
@@ -545,8 +554,8 @@ follows CV-11.2, and a protocol's own requirement (`makeBody`, `body(content:)`)
 `softSurface(in:)`, `softInset(in:)`) or for the overlay that draws dropdown menus (`dropdownMenus()`, DESIGN_SYSTEM.md
 DS-3.6); a `ViewModifier` only for a transition's states. A chain of modifiers written out twice becomes a component.
 
-**CV-11.3 A model reaches a view one way for each case.** `@Bindable` when the view changes it; a plain `let` when the
-view only reads it; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the
+**CV-11.3 A model reaches a view one way for each case.** `@Bindable` when the view binds to it (`$model.query`); a plain
+`let` when it only reads it, assigns to it or calls its methods; `@State` in the view that owns it. No `Binding(get:set:)` built in a view: the model offers the
 binding or a method. Views and components read the accent through `Look`; only the accent chooser (`GradientSwatches`)
 reaches the model, to change it **(C)**.
 
@@ -643,7 +652,8 @@ names.
 
 **CV-13.3 A test's name is a sentence in the present tense** that starts with what it is about, the code tested or the
 input it gets: active when that acts (`saveKeepsCreationDate`), passive when something is done to it
-(`invalidUTF8IsRefused`). A negative case says `Never`, `IsNot` or `DoesNot`. A UI test is `test` and the same
+(`invalidUTF8IsRefused`). A negative case says `Never`, `IsNot`, `DoesNot` or `Cannot`, or has No or Nothing as its
+subject, as long as it has a verb (`nothingIsWrittenForABlankNote`) **(C)**. A UI test is `test` and the same
 sentence. No display names, no backticks.
 
 - Do: `saveKeepsCreationDate`, `aDueNoteGoesToTheTrashAndTheRestStay`, `invalidUTF8IsRefused`,
@@ -679,8 +689,8 @@ would take to show: `XCTAssertFalse(waitUntil(timeout: 5) { … })`.
 note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A test target cannot depend on another,
 and a support target for these few helpers is not worth it **(C)**, so a helper two test modules need is the same copy
 in each one's TestSupport.swift (an exception to §14); the UI tests keep theirs in their own target. A temporary folder
-is a `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID
-and released.
+is a `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-` (`LeafUITests-` in the UI tests). A test
+pasteboard is named with a UUID and released.
 
 - Don't: `savedNote(_:)` five times; a red PNG drawn six times; `EmojiTests.makeEditor()` as the shared editor set-up of
   five other files; `FontTests` and `ImageTests` folders never removed; the six folder prefixes; fixed pasteboard names

@@ -478,7 +478,8 @@ centred. A search or a filter that hides every note says "No matching notes", no
 **DS-3.14 The chosen item has one mark per kind of control:** a menu row, the check at its right (in the places menu,
 its icon in the accent, DS-3.4); a swatch, a ring (`Stroke.mark` for labels, `Stroke.ring` in the gradient for accents);
 a segment, a raised pill with `Look.brand` content; a gallery tile, the accent outline at `Stroke.ring`; a row chosen or
-not, a `RoundCheck` (a dash for a group partly chosen); a notebook's icon, pressed in.
+not, a `RoundCheck` (a dash for a group partly chosen); a notebook's icon, pressed in. In Move to Notebook the place the
+note is in keeps its check and is dimmed (DS-3.4), since the note cannot move there.
 
 **DS-3.15 What only a colour or a mark shows also goes to VoiceOver** (DS-3.26): a label's colour, the pin, the current
 notebook, a partly chosen group.

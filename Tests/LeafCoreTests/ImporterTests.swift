@@ -196,13 +196,47 @@ import Testing
             try Data("# x".utf8).write(to: file)
         }
 
-        let files = Importer.files(choosing: [
+        let (files, unreadable) = try Importer.files(choosing: [
             outer.appending(path: "a.md"), inner, outer, alone.appending(path: "q.md"),
         ])
 
         let roots = Dictionary(uniqueKeysWithValues: files.map { ($0.file.lastPathComponent, $0.root.path) })
         #expect(files.count == 3, "each file once")
         #expect(roots == ["a.md": outer.path, "b.md": outer.path, "q.md": alone.path])
+        #expect(unreadable.isEmpty)
+    }
+
+    /// A folder that cannot be listed is told of, never left out without a word: beside the files found elsewhere, or
+    /// as the error when there is none.
+    @Test func aFolderThatCannotBeListedIsNamed() throws {
+        let source = root.appending(path: "Export")
+        let locked = source.appending(path: "Locked", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("# x".utf8).write(to: source.appending(path: "a.md"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { restorePermissions(of: locked.path) }
+
+        let found = try Importer.files(choosing: [source])
+
+        #expect(found.files.map(\.file.lastPathComponent) == ["a.md"])
+        #expect(found.unreadable.map(\.lastPathComponent) == ["Locked"])
+        #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
+    }
+
+    /// A picture that cannot be saved is counted, and its link stays as it was.
+    @Test func aPictureThatCannotBeSavedIsCounted() throws {
+        let source = root.appending(path: "Export")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data([9]).write(to: source.appending(path: "a.png"))
+        let text = "# Note\n![a](a.png) ![b](gone.png)"
+        try Data(text.utf8).write(to: source.appending(path: "Note.md"))
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        try Data().write(to: notes.appending(path: "attachments"))  // a file where the folder of pictures would be
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        #expect(report.imported == 1 && report.lostPictures == 1, "the one that is not there was lost before")
+        #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
     }
 
     /// Chosen folders of one name are listed apart (a review of 2026-12-15): each by as much of its path's end as no

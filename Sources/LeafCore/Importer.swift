@@ -31,8 +31,10 @@ public enum Importer {
         public var notebook: URL
         /// How many notes came in.
         public var imported = 0
-        /// Files left out: not UTF-8 text, or unreadable.
+        /// Files left out, not UTF-8 text or unreadable, and folders that could not be listed.
         public var skipped: [URL] = []
+        /// Pictures the notes had that could not be read or saved, so they came in without them.
+        public var lostPictures = 0
     }
 
     /// The extensions of the files an import copies.
@@ -56,31 +58,50 @@ public enum Importer {
         }
     }
 
-    /// Every Markdown or text file in `source` and its subfolders, hidden ones left out, in a stable order.
-    public static func textFiles(in source: URL) -> [URL] {
-        let files = FileManager.default.enumerator(
-            at: source, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
-        return (files?.allObjects as? [URL] ?? [])
+    /// Every Markdown or text file in `source` and its subfolders, hidden ones left out, in a stable order, and the
+    /// folders that could not be listed, each with why.
+    static func textFiles(in source: URL) -> (files: [URL], unreadable: [(folder: URL, error: any Error)]) {
+        var unreadable: [(folder: URL, error: any Error)] = []
+        let walk = FileManager.default.enumerator(
+            at: source, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles],
+            errorHandler: { folder, error in
+                unreadable.append((folder, error))
+                return true
+            })
+        let files = (walk?.allObjects as? [URL] ?? [])
             .filter { textExtensions.contains($0.pathExtension.lowercased()) }
             // One that cannot be looked at is not offered.
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
             .sorted { $0.path < $1.path }
+        return (files, unreadable)
     }
 
     /// The files an import of `chosen` copies, each with the folder its pictures may come from: the text files of a
     /// chosen folder with that folder, a file chosen on its own with the folder it is in. A file reached twice is
     /// listed once, with the widest chosen folder that lists it, so chosen folders go first, the widest first. A
-    /// folder's listing leaves hidden folders out, so a file in one, chosen on its own, keeps its own folder.
-    public static func files(choosing chosen: [URL]) -> [(file: URL, root: URL)] {
+    /// folder's listing leaves hidden folders out, so a file in one, chosen on its own, keeps its own folder. The
+    /// folders that could not be listed come beside them; with no file at all, the first one's error is thrown.
+    public static func files(choosing chosen: [URL]) throws -> (files: [(file: URL, root: URL)], unreadable: [URL]) {
         let depth = { (url: URL) in url.standardizedFileURL.pathComponents.count }
         let ordered = chosen.map { (url: $0, isFolder: isFolder($0)) }
             .sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.isFolder && depth($0.url) < depth($1.url) }
-        var listed = Set<String>()
-        return ordered.flatMap { item in
-            item.isFolder
-                ? textFiles(in: item.url).map { ($0, item.url) } : [(item.url, item.url.deletingLastPathComponent())]
+        var files: [(file: URL, root: URL)] = []
+        var unreadable: [(folder: URL, error: any Error)] = []
+        for item in ordered {
+            guard item.isFolder else {
+                files.append((item.url, item.url.deletingLastPathComponent()))
+                continue
+            }
+            let found = textFiles(in: item.url)
+            files += found.files.map { ($0, item.url) }
+            unreadable += found.unreadable
         }
-        .filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted }
+        if files.isEmpty, let first = unreadable.first { throw first.error }
+        var listed = Set<String>()
+        return (
+            files.filter { listed.insert($0.file.resolvingSymlinksInPath().path).inserted },
+            Set(unreadable.map(\.folder)).sorted { $0.path < $1.path }
+        )
     }
 
     /// What each folder is listed under, keyed by its standardized URL: as much of its path's end as no other folder's
@@ -142,9 +163,10 @@ public enum Importer {
             }
             // Without them the note counts as made now.
             let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-            let markdown = relinkPictures(
+            let (markdown, lost) = relinkPictures(
                 in: text, from: file.deletingLastPathComponent(), within: root, notesFolder: notesFolder,
                 untitledPrefix: untitledPrefix)
+            report.lostPictures += lost
             try write(
                 Incoming(markdown: markdown, created: dates?.creationDate, modified: dates?.contentModificationDate),
                 into: report.notebook, untitledPrefix: untitledPrefix)
@@ -168,20 +190,17 @@ public enum Importer {
 
     /// A picture for a note being imported, saved in `attachments`: under `untitledPrefix` and the time when the other
     /// app gives it no name.
-    /// - Returns: the path to link; nil when it cannot be saved, and the note comes in without it.
+    /// - Returns: the path to link.
     public static func savePicture(
         _ data: Data, preferredName: String = "", untitledPrefix: String, fileExtension: String, in notesFolder: URL
-    ) -> String? {
-        guard
-            let reserved = try? Attachments.reserve(  // refused, or no room: as documented
-                preferredName: preferredName, untitledPrefix: untitledPrefix, fileExtension: fileExtension,
-                in: notesFolder)
-        else { return nil }
+    ) throws -> String {
+        let reserved = try Attachments.reserve(
+            preferredName: preferredName, untitledPrefix: untitledPrefix, fileExtension: fileExtension, in: notesFolder)
         do {
             try Attachments.write(data, to: reserved.url)
         } catch {
-            try? FileManager.default.removeItem(at: reserved.url)
-            return nil
+            try? FileManager.default.removeItem(at: reserved.url)  // left, it is an empty file no note links
+            throw error
         }
         return reserved.relativePath
     }
@@ -201,13 +220,15 @@ public enum Importer {
 
     /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,
     /// copied into `attachments` and linked there, as Leaf links pasted pictures. Web addresses, missing files and
-    /// files outside `root` stay as they were.
-    static func relinkPictures(
+    /// files outside `root` stay as they were, and so does the link of a picture there that cannot be read or saved.
+    /// - Returns: the text, and how many pictures were lost so.
+    private static func relinkPictures(
         in text: String, from folder: URL, within root: URL, notesFolder: URL, untitledPrefix: String
-    ) -> String {
-        guard text.contains("![") else { return text }
+    ) -> (text: String, lost: Int) {
+        guard text.contains("![") else { return (text, 0) }
+        var lost = 0
         let pattern = /!\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"\n]*")?)\)/
-        return text.replacing(pattern) { match in
+        let relinked = text.replacing(pattern) { match in
             let written = String(match.2)
             let path = written.removingPercentEncoding ?? written
             let original = String(match.0)
@@ -217,12 +238,18 @@ public enum Importer {
             // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
             // a key or a document beside a chosen note stays where it is.
             guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
-                file.isInside(root), let data = try? Data(contentsOf: file),  // cannot be read: the link stays
-                let copy = savePicture(
-                    data, preferredName: file.deletingPathExtension().lastPathComponent,
-                    untitledPrefix: untitledPrefix, fileExtension: file.pathExtension, in: notesFolder)
+                file.isInside(root), FileManager.default.fileExists(atPath: file.path)
             else { return original }
-            return "![\(match.1)](\(copy)\(match.3))"
+            do {
+                let copy = try savePicture(
+                    try Data(contentsOf: file), preferredName: file.deletingPathExtension().lastPathComponent,
+                    untitledPrefix: untitledPrefix, fileExtension: file.pathExtension, in: notesFolder)
+                return "![\(match.1)](\(copy)\(match.3))"
+            } catch {
+                lost += 1
+                return original
+            }
         }
+        return (relinked, lost)
     }
 }

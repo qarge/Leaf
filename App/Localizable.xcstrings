@@ -223,13 +223,13 @@
         }
       }
     },
-    "%lld notes imported into “%@”. Left out, not text: %lld.": {
-      "comment": "The import is done: the number of notes, the new notebook’s name, then how many files were left out because they are not text",
+    "%lld notes imported into “%@”. Left out, not readable as text: %lld.": {
+      "comment": "The import is done: the number of notes, the new notebook’s name, then how many files and folders were left out because they are not text or cannot be read",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@notes@ into “%2$@”. Left out, not text: %3$lld."
+            "value": "%#@notes@ into “%2$@”. Left out, not readable as text: %3$lld."
           },
           "substitutions": {
             "notes": {
@@ -257,7 +257,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@notes@ в «%2$@». Пропущено (не текст): %3$lld."
+            "value": "%#@notes@ в «%2$@». Пропущено (не читается как текст): %3$lld."
           },
           "substitutions": {
             "notes": {
@@ -1020,6 +1020,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все заметки"
+          }
+        }
+      }
+    },
+    "Pictures Leaf could not save: %lld.": {
+      "comment": "After an import: how many of the notes’ pictures are missing from them",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинок не удалось сохранить: %lld."
           }
         }
       }

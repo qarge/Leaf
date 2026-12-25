@@ -173,7 +173,7 @@ extension Importer {
     /// Imports the text files of one chosen folder, or only `files` of them.
     static func importFolder(_ source: URL, files: [URL]? = nil, into notesFolder: URL) throws -> Report {
         try importFiles(
-            (files ?? textFiles(in: source)).map { ($0, source) }, notebookName: source.lastPathComponent,
+            (files ?? textFiles(in: source).files).map { ($0, source) }, notebookName: source.lastPathComponent,
             into: notesFolder, untitledPrefix: "Untitled")
     }
 }

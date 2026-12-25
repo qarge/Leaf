@@ -81,7 +81,7 @@ final class ImportModel {
             ? chosen[0].lastPathComponent : chosen[0].deletingLastPathComponent().lastPathComponent
         let untitled = String(localized: "Untitled")
         find {
-            let files = await Self.textFiles(in: chosen)
+            let (files, unreadable) = try await Self.textFiles(in: chosen)
             let headings = Importer.headings(of: files)  // two chosen folders called Notes listed apart
             let candidates = files.enumerated().map { index, item in
                 Candidate(
@@ -89,7 +89,12 @@ final class ImportModel {
             }
             return Choice(candidates: candidates, chosen: Set(candidates.map(\.id))) { ids in
                 let chosen = ids.map { files[$0] }
-                return { try await Self.importFiles(chosen, notebook: notebook, into: notes, untitled: untitled) }
+                return {
+                    var report = try await Self.importFiles(
+                        chosen, notebook: notebook, into: notes, untitled: untitled)
+                    report.skipped += unreadable
+                    return report
+                }
             }
         }
     }
@@ -127,14 +132,18 @@ final class ImportModel {
         run {
             let report = try await work()
             let notebook = report.notebook.lastPathComponent
-            let text =
+            var lines = [
                 report.skipped.isEmpty
-                ? String(localized: "\(report.imported) notes imported into “\(notebook)”.")
-                : String(
-                    localized:
-                        "\(report.imported) notes imported into “\(notebook)”. Left out, not text: \(report.skipped.count)."
-                )
-            self.show(Message(text: text))
+                    ? String(localized: "\(report.imported) notes imported into “\(notebook)”.")
+                    : String(
+                        localized:
+                            "\(report.imported) notes imported into “\(notebook)”. Left out, not readable as text: \(report.skipped.count)."
+                    )
+            ]
+            if report.lostPictures > 0 {
+                lines.append(String(localized: "Pictures Leaf could not save: \(report.lostPictures)."))
+            }
+            self.show(Message(text: lines.joined(separator: "\n")))
         }
     }
 
@@ -184,8 +193,10 @@ final class ImportModel {
     // MARK: Off the main actor
 
     /// The files the chosen items bring in, each with where its pictures may come from (`Importer.files(choosing:)`).
-    @concurrent nonisolated private static func textFiles(in chosen: [URL]) async -> [(file: URL, root: URL)] {
-        Importer.files(choosing: chosen)
+    @concurrent nonisolated private static func textFiles(in chosen: [URL]) async throws
+        -> (files: [(file: URL, root: URL)], unreadable: [URL])
+    {
+        try Importer.files(choosing: chosen)
     }
 
     @concurrent nonisolated private static func importFiles(
@@ -197,15 +208,24 @@ final class ImportModel {
     @concurrent nonisolated private static func importNotes(
         _ incoming: [AppleNotes.Note], into notes: URL, notebook: String, untitled: String, untitledPicture: String
     ) async throws -> Importer.Report {
+        var lostPictures = 0
         let converted = incoming.map { note in
             Importer.Incoming(
                 markdown: HTMLToMarkdown.convert(note.body) { data, fileExtension in
-                    Importer.savePicture(
-                        data, untitledPrefix: untitledPicture, fileExtension: fileExtension, in: notes)
+                    do {
+                        return try Importer.savePicture(
+                            data, untitledPrefix: untitledPicture, fileExtension: fileExtension, in: notes)
+                    } catch {
+                        lostPictures += 1  // the note comes in without it, and the message says so
+                        return nil
+                    }
                 },
                 created: Date(timeIntervalSince1970: note.created / 1000),
                 modified: Date(timeIntervalSince1970: note.modified / 1000))
         }
-        return try Importer.importNotes(converted, notebookName: notebook, into: notes, untitledPrefix: untitled)
+        var report = try Importer.importNotes(
+            converted, notebookName: notebook, into: notes, untitledPrefix: untitled)
+        report.lostPictures = lostPictures
+        return report
     }
 }

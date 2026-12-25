@@ -25,6 +25,16 @@ public final class MarkdownTextView: NSTextView {
     /// it, in its language.
     public var reminderMenu: NSMenuItem?
 
+    // MARK: Scrolling
+
+    /// Every scroll to the caret comes through here, AppKit's own after each key too. Laid out first: until the edited
+    /// line is, TextKit measures the text without it, the view shrinks and jumps up, and a new last line stays under
+    /// the edge.
+    public override func scrollRangeToVisible(_ range: NSRange) {
+        textLayoutManager?.textViewportLayoutController.layoutViewport()
+        super.scrollRangeToVisible(range)
+    }
+
     // MARK: Keys
 
     public override func doCommand(by selector: Selector) {

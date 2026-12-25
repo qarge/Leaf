@@ -52,6 +52,38 @@ import Testing
 
     private static let middle = NSPoint(x: 150, y: 200)
 
+    /// Leaving a table is where the text's height changes most: its last row is drawn again as a cell.
+    @Test func typingOnTheLastLineNeverScrollsBack() throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        let clip = editor.scrollView.contentView
+        /// Where the view stands once a key's edit is drawn, as between two key presses. Asking the editor for a line's
+        /// place here would lay the text out and hide the fault.
+        func drawn() -> CGFloat {
+            for _ in 0..<10 {
+                window.displayIfNeeded()
+                endUndoGroup()
+            }
+            return clip.bounds.minY
+        }
+        let lines = (1...30).map { "Line \($0)" }.joined(separator: "\n")
+        editor.load(marked: "‸" + lines + "\n\n| Day | Place |\n|---|---|\n| Monday | Kyoto |")
+        _ = drawn()
+        editor.textView.moveToEndOfDocument(nil)
+        var top = drawn()
+        editor.textView.insertNewline(nil)  // a new row
+        _ = drawn()
+        editor.textView.insertNewline(nil)  // and out of the table
+        for key in ["Return", "a", "b", "c"] {
+            if key != "Return" { editor.type(key) }
+            let now = drawn()
+            #expect(now >= top, "\(key) moved the text back from \(top) to \(now)")
+            top = now
+        }
+        let last = try #require(editor.containerRect(of: try editor.range(marked: "«abc»")))
+        #expect(last.maxY + editor.textView.textContainerOrigin.y <= clip.bounds.maxY, "the line typed is in view")
+    }
+
     @Test func theEventsCarryWhatATrackpadAndAWheelSend() throws {
         let trackpad = try Self.scrollEvent(dy: -40, phase: .began)
         #expect(trackpad.scrollingDeltaY == -40)

@@ -510,7 +510,7 @@
   - Done: sections 3.5, 3.6, 3.7, 4, 5.1 and 5.2 of the backlog. Of 5.3: `Sendable` error enums, `ExternalProgram`,
     `FolderWatcher` and `TextMerge` (c11da40), and a bug found on the way (76442ed: on a Mac set to another calendar
     a reminder never showed, and a self-deleting note from another Mac went to the trash at once; tests failed first).
-  - **Waiting for a review** in a fresh subagent (both were stopped by the limit before they answered): 60cfab2, d9626ac,
+  - Reviewed in the session of 2026-12-25 (both reviews were first stopped by the limit): 60cfab2, d9626ac,
     d7b3c35, c3fcc19, 8628f0e, 69199cc, f089f58 (5.2); 95d92be, a2806c4 (5.1), 6437794 and the merge 537f058 (backups);
     c11da40, 76442ed (5.3).
   - Waiting for the owner: `fix/backups-2026-12-24` (82b0c2a to 6437794, worktree `../Leaf-fix-backups`), whose merge
@@ -524,6 +524,27 @@
   - CHANGELOG and HISTORY do not name this session yet: the CRLF emptied-row fix, ⌘⌫, the stale "Copied" label, Replace
     with lookaround, the fonts folder's errors, a font that could not be removed stays chosen, the table header, and the
     two Russian words of 4dbaf66 (Quit «Завершить», Copy Code Block «Скопировать»).
+
+- Phase 6, session of 2026-12-25, on `cleanup/2026-12-24` (not pushed, not merged). Stopped by the usage limit inside
+  section 5.5.
+  - Done: the reviews above and their fixes; the rest of 5.3 and all of 5.4; of 5.5, MarkdownEngine's tests (9cb1b55).
+  - Reviewed in fresh subagents: everything up to 52b7cd4. The last review found that a picture held back because
+    `attachments` is a link was deleted once the folder it leads to was opened as the notes folder, and that a link put
+    in the folder's place during the walk was not seen: fixed in e7fac22, both tests failed first.
+  - **Waiting for a review** in a fresh subagent: 9cb1b55, e7fac22.
+  - Open from that review: after Encrypt in a linked `attachments` the alert says "Leaf tries again later", though such
+    a picture stays for as long as the folder is a link (`SheetController+Encryption.swift:474`); it needs a sentence of
+    its own in both languages.
+  - Next in 5.5: LeafCoreTests, where nothing is changed yet. Decided: `savedNote` on `NoteStore` and the Moscow
+    calendar in TestSupport.swift; `settle()` goes for a count of `TestClock`'s sleepers, and `TestClock.sleep` throws
+    when its task was cancelled before it began; the folder scan's test holds the store in `readFile` instead of timing
+    it; the seeded delay before CrashRecoveryTests kills the writer is input, not a wait, so CV-13.5 and
+    `check-design.sh` get that one exception first. Then EditorTests, 5.6, 5.7 and the end of phase 6.
+  - Checks at e7fac22: LeafCoreTests 417, lint clean, the package builds. MarkdownEngineTests 89 at 9cb1b55; two doc
+    comments of the engine changed since. Not run: the whole `swift test`, the app build since deef38e, the
+    translations check, any UI test of the changes of 2026-12-24 and 2026-12-25, the visual pass. Not installed.
+  - `fix/backups-2026-12-24` has one more commit (3666402). CHANGELOG still misses what the entry above lists, and
+    HISTORY both sessions.
 
 ## Audit of 2026-10-01
 

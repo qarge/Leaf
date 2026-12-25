@@ -1095,7 +1095,10 @@ final class SheetFlowUITests: XCTestCase {
         for page in 1...6 {
             if page > 1 { turnWelcome(to: page, in: app) }
             let images = app.dialogs.images  // the sheet is a panel: a dialog to XCUI, not a window
-            if images.count > 0 { shown.append("page \(page): \(images.allElementsBoundByIndex.map(\.label))") }
+            // Watched for a while: the page fades in after its step shows.
+            if waitUntil(timeout: 1, { images.count > 0 }) {
+                shown.append("page \(page): \(images.allElementsBoundByIndex.map(\.label))")
+            }
         }
         XCTAssertEqual(shown, [], "pictures VoiceOver reads")
         app.terminate()

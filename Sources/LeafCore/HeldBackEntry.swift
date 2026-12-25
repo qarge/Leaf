@@ -48,7 +48,25 @@ struct HeldBackEntry: Codable, Hashable {
     /// Whether the notes of the folder it was held back in may still show it from another one's folder of pictures: its
     /// own is a link, or cannot be looked at. Only its own check may tell, and it never does while that is so (review
     /// of 52b7cd4).
-    var isPossiblyShared: Bool { heldBackIn.map(Attachments.mayBeShared(in:)) ?? false }
+    var isPossiblyShared: Bool {
+        guard let heldBackIn, !liesInOwnFolder, Attachments.mayBeShared(in: heldBackIn) else { return false }
+        let attachments = Attachments.folder(in: heldBackIn)
+        let file = URL(filePath: path)
+        // A link that leads elsewhere now, where no picture has this name, shows it no more.
+        return !FileManager.default.fileExists(atPath: attachments.path) || file.isInside(attachments)
+            || FileManager.default.fileExists(atPath: attachments.appending(path: file.lastPathComponent).path)
+    }
+
+    /// Whether it lay in the notes folder's own folder of pictures, no link: by the paths as they were then, since the
+    /// notes folder may be renamed or moved, and its pictures go along. Unknown, so false, for an entry an earlier
+    /// build wrote.
+    private var liesInOwnFolder: Bool {
+        guard let notesFolder else { return false }
+        let own = Attachments.folder(in: URL(filePath: notesFolder, directoryHint: .isDirectory)).pathComponents
+        return URL(filePath: path).pathComponents.starts(with: own) {
+            $0.caseInsensitiveCompare($1) == .orderedSame
+        }
+    }
 
     /// The notes folder it was held back in; for an entry an earlier build wrote, the one its path goes through.
     private var heldBackIn: URL? {

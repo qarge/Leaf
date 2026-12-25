@@ -118,7 +118,8 @@ public actor NoteStore {
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
     /// The plain originals of sealed pictures held back until no note may name them: a JSON array of `HeldBackEntry`,
     /// beside the recovery folder (never in it: recovery lists that folder), so shared by every notes folder. Losing it
-    /// only leaves those originals in place (whole-note encryption design, 2026-12-06).
+    /// leaves those originals in place, and one another notes folder shows through a link is no longer known to be
+    /// shared (whole-note encryption design, 2026-12-06).
     nonisolated let heldBackList: URL
 
     /// Reads a note file before it is written over. Tests replace it to make a read fail.
@@ -598,11 +599,12 @@ public actor NoteStore {
         // only those still held back (review of Task 8). One that cannot be looked at now only stays in place, and so
         // does every one when the list cannot take them: none is removed with no record (final review, item 3).
         let entries = entries(of: originals)
+        let held = entries.map { (entry: $0, file: URL(filePath: $0.path)) }
         let areListed = remembers && (try? list(entries)) != nil  // else none is removed, as above
         var removal = await sweep(
-            originals, keepingThoseNamedIn: openTexts, heldAs: remembers && !areListed ? [] : entries)
+            originals, keepingThoseNamedIn: openTexts, heldAs: remembers && !areListed ? [] : held)
         if areListed {
-            settle(checked(entries, against: removal))
+            settle(checked(held, against: removal))
         } else if remembers {
             removal.unrecorded = removal.shared + removal.heldBack
             (removal.shared, removal.heldBack, removal.olderNotes) = ([], [], [])
@@ -659,15 +661,16 @@ public actor NoteStore {
         }
     }
 
-    /// Those of `entries` that leave the list after the check that gave `removal`: removed, named by another note (its
-    /// picture now), or not a file to remove at all. One held back through a link stays listed: it tells the notes
+    /// The entries of `held` that leave the list after the check that gave `removal`: removed, named by another note
+    /// (its picture now), or not a file to remove at all. One held back through a link stays listed: it tells the notes
     /// folder the picture lies in that notes it does not read may show it (review of e7fac22).
-    private func checked(_ entries: [HeldBackEntry], against removal: PictureRemoval) -> Set<HeldBackEntry> {
+    private func checked(
+        _ held: [(entry: HeldBackEntry, file: URL)], against removal: PictureRemoval
+    ) -> Set<HeldBackEntry> {
         let stillHeld = Set((removal.shared + removal.heldBack).map(HeldBackEntry.path))
         return Set(
-            entries.filter {
-                !stillHeld.contains(HeldBackEntry.path(of: URL(filePath: $0.path))) && !$0.isPossiblyShared
-            })
+            held.filter { !stillHeld.contains(HeldBackEntry.path(of: $0.file)) && !$0.entry.isPossiblyShared }
+                .map(\.entry))
     }
 
     /// Runs the same check on this notes folder's originals on the list, each still the file that was held back, and
@@ -681,21 +684,27 @@ public actor NoteStore {
         guard let listed = read else { return PictureRemoval() }
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
-        var same: [HeldBackEntry] = []
-        // Another notes folder's entries are not this store's to judge: they stay as they are.
-        for entry in listed where URL(filePath: entry.path).isInside(attachments) {
+        var same: [(entry: HeldBackEntry, file: URL)] = []
+        for entry in listed {
+            let place = URL(filePath: entry.path)
+            let isInFolder = place.isInside(attachments)
+            // The notes folder, or its pictures, may have been moved or renamed since: known here by the file itself.
+            let file = isInFolder ? place : attachments.appending(path: place.lastPathComponent)
+            // Another notes folder's entries are not this store's to judge: they stay as they are.
+            guard isInFolder || (isOriginal(file) && entry.isFile(at: file.path)) else { continue }
             do {
-                // Gone, or another file under its name (the original went some other way): it leaves the list.
-                if try HeldBackEntry.current(at: entry.path)?.isSameFile(as: entry) == true {
-                    same.append(entry)
-                } else {
+                let now = try HeldBackEntry.current(at: file.path)
+                if now?.isSameFile(as: entry) == true {
+                    same.append((entry, file))
+                } else if now == nil || !entry.isPossiblyShared {
+                    // Gone, or another file under its name (the original went some other way): it leaves the list.
                     settled.insert(entry)
                 }
             } catch {
                 continue  // cannot be looked at now: it stays listed, for a later try
             }
         }
-        let removal = await sweep(same.map { URL(filePath: $0.path) }, keepingThoseNamedIn: openTexts, heldAs: same)
+        let removal = await sweep(same.map(\.file), keepingThoseNamedIn: openTexts, heldAs: same)
         settle(settled.union(checked(same, against: removal)))
         return removal
     }
@@ -743,14 +752,13 @@ public actor NoteStore {
 
     /// Sorts `originals` into removed, named elsewhere, shared and held back. Only a regular file in `attachments` is
     /// ever looked at, judged on the file itself and never on a link's target: the list is a file anyone can edit. An
-    /// original with an entry (`entries`, read before the check) is removed only while it is still that file.
+    /// original with an entry (in `entries`, read before the check) is removed only while it is still that file.
     private func sweep(
         _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
-        heldAs entries: [HeldBackEntry]
+        heldAs entries: [(entry: HeldBackEntry, file: URL)]
     ) async -> PictureRemoval {
         let held = Dictionary(
-            entries.map { (HeldBackEntry.path(of: URL(filePath: $0.path)), $0) },
-            uniquingKeysWith: { first, _ in first })
+            entries.map { (HeldBackEntry.path(of: $0.file), $0.entry) }, uniquingKeysWith: { first, _ in first })
         let texts = await openTexts()
         var removal = PictureRemoval()
         var seen: Set<String> = []
@@ -874,8 +882,13 @@ public actor NoteStore {
             // Not known, as said above: any of them may be.
             let listed = try? Self.listChange.withLockUnchecked({ try heldBackEntries() })
         else { return Set(pictures) }
-        let elsewhere = listed.filter(\.isPossiblyShared)
-        return Set(pictures.filter { picture in elsewhere.contains { $0.isFile(at: picture.path) } })
+        let elsewhere = listed.filter(\.isPossiblyShared).map { (HeldBackEntry.path(of: URL(filePath: $0.path)), $0) }
+        return Set(
+            pictures.filter { picture in
+                let path = HeldBackEntry.path(of: picture)
+                // By its place too: another program that saves it again makes another file, which those notes show.
+                return elsewhere.contains { place, entry in place == path || entry.isFile(at: picture.path) }
+            })
     }
 
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.

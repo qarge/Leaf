@@ -136,7 +136,9 @@ extension Attachments {
         do {
             return try folder(in: notesFolder).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != false
         } catch CocoaError.fileReadNoSuchFile {
-            return !FileManager.default.fileExists(atPath: notesFolder.path)  // on a disk not there now, it may be
+            // On a disk not there now, it may be: that leaves no notes folder, or an empty mount point.
+            return !FileManager.default.fileExists(atPath: notesFolder.path)
+                || notesFolder.isInside(URL(filePath: "/Volumes"))
         } catch {
             return true  // unknown: it may be
         }

@@ -39,7 +39,10 @@ import Testing
 
     @Test func alignmentsComeFromTheDelimiterRow() {
         let document = MarkdownDocument("| l | c | r | n |\n|:--|:-:|--:|---|\n| 1 | 2 | 3 | 4 |")
-        guard case .table(let info) = document.line(at: 2).info.block else { return #expect(Bool(false)) }
+        guard case .table(let info) = document.line(at: 2).info.block else {
+            Issue.record("no table on the third line")
+            return
+        }
         #expect(info.alignments == [.left, .center, .right, .none])
     }
 

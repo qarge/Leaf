@@ -9,7 +9,7 @@ import Testing
 /// Budgets are for release builds (ADR-0011: well under 1 ms per paragraph). `swift test` builds debug code,
 /// which is several times slower, so the assertions are loose and the real numbers are printed.
 @Suite struct PerformanceTests {
-    static func note(lines: Int) -> String {
+    private static func note(lines: Int) -> String {
         (0..<lines).map { index in
             switch index % 50 {
             case 0: "# Heading \(index) 🍃"
@@ -22,10 +22,10 @@ import Testing
         }.joined(separator: "\n")
     }
 
-    @Test func tenThousandLines() {
+    @Test func tenThousandLinesAreParsedAndEditedQuickly() throws {
         let clock = ContinuousClock()
         let text = Self.note(lines: 10_000)
-        var document: MarkdownDocument!
+        var document = MarkdownDocument("")
         let open = clock.measure { document = MarkdownDocument(text) }
 
         let middle = document.line(at: document.lineCount / 2).range.location
@@ -44,8 +44,9 @@ import Testing
         }
         typing.sort()
         let p95 = typing[typing.count * 95 / 100]
+        let slowest = try #require(typing.last)
         print(
-            "MarkdownEngine, 10,000 lines: parse \(open), keystroke p95 \(p95), max \(typing.last!), open fence at top \(fence)"
+            "MarkdownEngine, 10,000 lines: parse \(open), keystroke p95 \(p95), max \(slowest), open fence at top \(fence)"
         )
         #expect(open < .seconds(2))
         #expect(p95 < .milliseconds(10))
@@ -59,65 +60,67 @@ import Testing
         "[a](", "![a](", "[a](x[", "[a](x (", "[a](x \"\\\"", "[[a](b)", "*a", "**a", "*a**", "_a ", "==a", "~~a",
         "[[a", "`a", "<ab:",
     ])
-    func pathologicalLine(_ unit: String) {
+    func aLineOfOneOpeningOverAndOverIsParsedInLinearTime(unit: String) {
         func line(_ length: Int) -> String { String(repeating: unit, count: length / unit.utf16.count) }
-        assertLinear(unit.debugDescription) { line($0) }
-        assertLinear(unit.debugDescription + " + )") { line($0) + ")" }
+        expectLinear(unit.debugDescription) { parsing(line($0)) }
+        expectLinear(unit.debugDescription + " + )") { parsing(line($0) + ")") }
     }
 
     /// Reminders are found after the inline parse, on checklist lines only: each `(@` is looked at once.
     @Test(arguments: ["(@", "(@2026-10-1", "(@2026-10-16 15:0", "`(@2026-10-16)`"])
-    func checklistLineFullOfReminderOpenings(_ unit: String) {
-        func fastest(_ length: Int) -> Duration {
+    func reminderOpeningsAreReadInLinearTime(unit: String) {
+        expectLinear("\(unit.debugDescription) in a checklist item", orWithin: .milliseconds(40)) { length in
             let line = "- [ ] " + String(repeating: unit, count: length / unit.utf16.count)
-            return (0..<3).map { _ in
-                ContinuousClock().measure { _ = MarkdownDocument(line).spans(inLineAt: 0) }
-            }.min()!
+            return { _ = MarkdownDocument(line).spans(inLineAt: 0) }
         }
-        let short = fastest(8_000)
-        let long = fastest(32_000)
-        print("MarkdownEngine, 32,000 × \(unit.debugDescription) in a checklist item: \(long)")
-        #expect(long < .milliseconds(40) || long / short < 8, "\(unit): \(long), \(long / short) times 8,000")
     }
 
     /// Backtick runs of every length, `` ` `` then ``` `` ``` and so on, none of them closed: each searched the rest of
-    /// the line for its closing run, about n·√n in all. Linear, a line 16 times as long takes about 16 times as long.
-    @Test func backtickRunsOfEveryLength() {
-        func line(_ length: Int) -> [UInt16] {
+    /// the line for its closing run, about n·√n in all.
+    @Test func backtickRunsOfEveryLengthAreReadInLinearTime() {
+        expectLinear("backtick runs of every length", from: 4_000, to: 64_000) { length in
             var text = ""
             var run = 1
             while text.utf16.count + run + 1 <= length {
                 text += String(repeating: "`", count: run) + "a"
                 run += 1
             }
-            return Array(text.utf16)
+            return parsing(text)
         }
-        func fastest(_ length: Int) -> Duration {
-            let units = line(length)
-            return (0..<3).map { _ in
-                ContinuousClock().measure { _ = InlineParser.parse(units, range: 0..<units.count) }
-            }.min()!
-        }
-        let short = fastest(4_000)
-        let long = fastest(64_000)
-        print("MarkdownEngine, 64,000 of backtick runs of every length: \(long), \(long / short) times 4,000")
-        #expect(long < .milliseconds(20) || long / short < 32, "\(long), \(long / short) times 4,000")
     }
 
-    @Test func urlEndingInManyParentheses() {
-        assertLinear("http://a + ))))") { "http://a" + String(repeating: ")", count: $0) }
+    @Test func aURLEndingInManyParenthesesIsReadInLinearTime() {
+        expectLinear("http://a + ))))") { parsing("http://a" + String(repeating: ")", count: $0)) }
     }
 
-    private func assertLinear(_ name: String, _ line: (Int) -> String) {
+    /// The inline parse of `line`, its characters read beforehand.
+    private func parsing(_ line: String) -> () -> Void {
+        let units = Array(line.utf16)
+        return { _ = InlineParser.parse(units, range: 0..<units.count) }
+    }
+
+    /// Checks that a line `long` characters long takes no more than twice its share of the time one of `short` does,
+    /// or is done within `limit`. Whatever else the Mac does can slow one try down, a quadratic parse is slow in each
+    /// of three. `prepare` makes the parse to time for a length.
+    private func expectLinear(
+        _ name: String, from short: Int = 8_000, to long: Int = 32_000, orWithin limit: Duration = .milliseconds(20),
+        _ prepare: (Int) -> () -> Void
+    ) {
+        let clock = ContinuousClock()
         func fastest(_ length: Int) -> Duration {
-            let units = Array(line(length).utf16)
-            return (0..<3).map { _ in
-                ContinuousClock().measure { _ = InlineParser.parse(units, range: 0..<units.count) }
-            }.min()!
+            let parse = prepare(length)
+            return min(clock.measure(parse), clock.measure(parse), clock.measure(parse))
         }
-        let short = fastest(8_000)
-        let long = fastest(32_000)
-        print("MarkdownEngine, 32,000 × \(name): \(long), \(long / short) times 8,000")
-        #expect(long < .milliseconds(20) || long / short < 8, "\(name): \(long), \(long / short) times 8,000")
+        var elapsed = Duration.zero
+        var ratio = 0.0
+        var isLinear = false
+        for _ in 0..<3 where !isLinear {
+            let share = fastest(short)
+            elapsed = fastest(long)
+            ratio = elapsed / share
+            isLinear = elapsed < limit || ratio < Double(2 * long / short)
+        }
+        print("MarkdownEngine, \(long) × \(name): \(elapsed), \(ratio) times \(short)")
+        #expect(isLinear, "\(name): \(elapsed), \(ratio) times \(short)")
     }
 }

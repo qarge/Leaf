@@ -9,7 +9,7 @@ import Testing
 @Suite struct InlineTests {
     // MARK: Emphasis
 
-    @Test func strongAndEmphasis() {
+    @Test func strongAndEmphasisTakeStarsOrUnderscores() {
         #expect(spans("**bold**") == [Pair(.syntax, "**"), Pair(.strong, "bold"), Pair(.syntax, "**")])
         #expect(spans("*em*") == [Pair(.syntax, "*"), Pair(.emphasis, "em"), Pair(.syntax, "*")])
         #expect(styled("_em_ and __strong__") == [Pair(.emphasis, "em"), Pair(.strong, "strong")])
@@ -19,17 +19,17 @@ import Testing
         #expect(styled("***both***") == [Pair(.emphasis, "**both**"), Pair(.strong, "both")])
     }
 
-    @Test func nestedEmphasis() {
+    @Test func emphasisAndStrongNest() {
         #expect(styled("*a **b** c*") == [Pair(.emphasis, "a **b** c"), Pair(.strong, "b")])
         #expect(styled("**a *b* c**") == [Pair(.strong, "a *b* c"), Pair(.emphasis, "b")])
     }
 
-    @Test func ruleOfThree() {
+    @Test func emphasisFollowsTheRuleOfThree() {
         #expect(styled("*foo**bar**baz*") == [Pair(.emphasis, "foo**bar**baz"), Pair(.strong, "bar")])
         #expect(styled("*foo**bar*") == [Pair(.emphasis, "foo**bar")])
     }
 
-    @Test func flankingRules() {
+    @Test func emphasisNeedsItsDelimitersAgainstTheText() {
         #expect(styled("x * not emphasis *").isEmpty)
         #expect(styled("a * b * c").isEmpty)
         #expect(styled("**unclosed").isEmpty)
@@ -44,7 +44,7 @@ import Testing
         #expect(styled("(_quoted_)") == [Pair(.emphasis, "quoted")])
     }
 
-    @Test func unicodeTextAndEmoji() {
+    @Test func emphasisWorksInUnicodeTextAndBesideEmoji() {
         #expect(styled("**жирный** и _курсив_") == [Pair(.strong, "жирный"), Pair(.emphasis, "курсив")])
         #expect(styled("👍**bold**👍") == [Pair(.strong, "bold")])
         let document = MarkdownDocument("👨‍👩‍👧 **b**")
@@ -60,7 +60,7 @@ import Testing
 
     // MARK: Code spans and escapes
 
-    @Test func codeSpans() {
+    @Test func codeSpansHoldNoMarkdown() {
         #expect(spans("`code`") == [Pair(.syntax, "`"), Pair(.code, "code"), Pair(.syntax, "`")])
         #expect(styled("``a ` b``") == [Pair(.code, "a ` b")])
         #expect(styled("`*not emphasis*`") == [Pair(.code, "*not emphasis*")])
@@ -69,7 +69,7 @@ import Testing
         #expect(styled("``one` ").isEmpty)
     }
 
-    @Test func backslashEscapes() {
+    @Test func aBackslashEscapesPunctuation() {
         #expect(spans("\\*not\\*") == [Pair(.syntax, "\\"), Pair(.syntax, "\\")])
         #expect(styled("\\**strong?**").isEmpty == false)  // escaped first star leaves "*strong?**"
         #expect(spans("a \\b c").isEmpty)  // letters cannot be escaped
@@ -78,7 +78,7 @@ import Testing
 
     // MARK: Links and images
 
-    @Test func inlineLinks() {
+    @Test func inlineLinksTakeTheirDestinationWithoutTheTitle() {
         #expect(
             spans("[Leaf](https://example.com)") == [
                 Pair(.syntax, "["), Pair(.link(destination: "https://example.com"), "Leaf"),
@@ -89,7 +89,7 @@ import Testing
         #expect(styled("[empty]()") == [Pair(.link(destination: ""), "empty")])
     }
 
-    @Test func images() {
+    @Test func imagesTakeTheirSourceAndWidth() {
         #expect(
             spans("![a cat](cat.png)") == [
                 Pair(.syntax, "!["), Pair(.image(source: "cat.png"), "a cat"), Pair(.syntax, "](cat.png)"),
@@ -102,10 +102,11 @@ import Testing
         #expect(
             spans("![|240x100](cat.png)").first(where: \.kind.isImage)
                 == Pair(.image(source: "cat.png", width: 240), ""), "a height is left to the picture")
-        for alt in ["a|b", "a|", "a|0", "a|123456", "a 300", "a|3x"] {
-            #expect(
-                spans("![\(alt)](cat.png)").contains(Pair(.image(source: "cat.png"), alt)), "\(alt) is only text")
-        }
+    }
+
+    @Test(arguments: ["a|b", "a|", "a|0", "a|123456", "a 300", "a|3x"])
+    func anAltTextThatEndsInNoWidthIsOnlyText(alt: String) {
+        #expect(spans("![\(alt)](cat.png)").contains(Pair(.image(source: "cat.png"), alt)))
     }
 
     @Test func linkTextHasEmphasisButNoNestedLinks() {
@@ -115,13 +116,13 @@ import Testing
     }
 
     @Test(arguments: ["[not a link]", "[a](b", "[a] (b)", "[a](b c d)"])
-    func notLinks(text: String) {
+    func bracketsWithoutADestinationAreNotALink(text: String) {
         #expect(styled(text).allSatisfy { if case .link = $0.kind { false } else { true } })
     }
 
     // MARK: URLs
 
-    @Test func autolinks() {
+    @Test func autolinksTakeTheAddressInTheirBrackets() {
         #expect(
             spans("<https://example.com/a?b=1>") == [
                 Pair(.syntax, "<"), Pair(.url("https://example.com/a?b=1"), "https://example.com/a?b=1"),
@@ -131,7 +132,7 @@ import Testing
         #expect(styled("<not a link> <x:y z>").isEmpty)
     }
 
-    @Test func bareURLs() {
+    @Test func bareURLsEndBeforeClosingPunctuation() {
         #expect(
             styled("see https://example.com/path.") == [
                 Pair(.url("https://example.com/path"), "https://example.com/path")
@@ -154,16 +155,14 @@ import Testing
 
     // MARK: Robustness
 
-    @Test func pathologicalLinesStayFast() {
-        let clock = ContinuousClock()
-        for line in [
-            String(repeating: "*a ", count: 5_000), String(repeating: "_", count: 10_000),
-            String(repeating: "[", count: 5_000) + String(repeating: "]", count: 5_000),
-            String(repeating: "**a*", count: 3_000), String(repeating: "`", count: 5_000) + "x",
-        ] {
-            let elapsed = clock.measure { _ = MarkdownDocument(line).spans(inLineAt: 0) }
-            #expect(elapsed < .seconds(1), "slow on \(line.prefix(10))…: \(elapsed)")
-        }
+    @Test(arguments: [
+        String(repeating: "*a ", count: 5_000), String(repeating: "_", count: 10_000),
+        String(repeating: "[", count: 5_000) + String(repeating: "]", count: 5_000),
+        String(repeating: "**a*", count: 3_000), String(repeating: "`", count: 5_000) + "x",
+    ])
+    func aPathologicalLineIsParsedWithinASecond(line: String) {
+        let elapsed = ContinuousClock().measure { _ = MarkdownDocument(line).spans(inLineAt: 0) }
+        #expect(elapsed < .seconds(1), "slow on \(line.prefix(10))…: \(elapsed)")
     }
 
     // MARK: Tags and wiki links
@@ -175,7 +174,7 @@ import Testing
         #expect(styled("issue#12 and #1 and x#y") == [], "no tag after a word, and none starting with a digit")
     }
 
-    /// Audit ED-11: emoji beyond the first 65,536 code points are symbols like ✅, not letters of a tag.
+    /// Emoji beyond the first 65,536 code points are symbols like ✅, not letters of a tag (audit ED-11).
     @Test func emojiEndATagWhereverTheyAreEncoded() {
         #expect(styled("🔥#hot") == [Pair(.tag("hot"), "#hot")], "an emoji before # is a boundary")
         #expect(styled("#done👍") == [Pair(.tag("done"), "#done")], "and after the name it ends the tag")

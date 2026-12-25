@@ -8,7 +8,7 @@ import Testing
 
 @Suite struct IncrementalTests {
     /// Everything observable about a document, for comparing an incremental parse with a fresh one.
-    static func snapshot(_ document: MarkdownDocument) -> [String] {
+    private static func snapshot(_ document: MarkdownDocument) -> [String] {
         (0..<document.lineCount).map { index in
             let line = document.line(at: index)
             return "\(line.range) +\(line.separatorLength) \(line.info) \(document.spans(inLineAt: index))"
@@ -45,7 +45,7 @@ import Testing
         #expect(Self.snapshot(document) == Self.snapshot(MarkdownDocument(document.string)))
     }
 
-    @Test func insertingBetweenCarriageReturnAndLineFeed() {
+    @Test func insertingBetweenCarriageReturnAndLineFeedSplitsTheBreak() {
         let document = MarkdownDocument("a\r\nb")
         document.replaceCharacters(in: NSRange(location: 2, length: 0), with: "# x")
         #expect(document.string == "a\r# x\nb")
@@ -72,14 +72,15 @@ import Testing
             "`", "#if", "--", "| a | b |", "|---|---|", "| 1 | 2 |", "|", ":--", "--:", " | ",
             "(@2026-10-16 15:00)", "(@",
         ]
-        var text = (0..<30).map { _ in pieces.randomElement(using: &random)! }.joined()
+        var text = (0..<30).map { _ in pieces[Int.random(in: pieces.indices, using: &random)] }.joined()
         let document = MarkdownDocument(text)
         for step in 0..<500 {
             let ns = text as NSString
             let location = Int.random(in: 0...ns.length, using: &random)
-            let length = Int.random(in: 0...min(6, ns.length - location), using: &random)
+            let longest = min(6, ns.length - location)
+            let length = Int.random(in: 0...longest, using: &random)
             let replacement = (0..<Int.random(in: 0...3, using: &random)).map { _ in
-                pieces.randomElement(using: &random)!
+                pieces[Int.random(in: pieces.indices, using: &random)]
             }
             .joined()
             // Never split a surrogate pair: TextKit does not either.

@@ -51,15 +51,15 @@ import Testing
         #expect(html("[a](notes/Other.md)").contains("href=\"notes/Other.md\""))
     }
 
-    /// Audit ED-5: pasted pictures are written as `attachments/Image%202026….png`; the export must keep `%20`.
+    /// Pasted pictures are written as `attachments/Image%202026….png`; the export must keep `%20` (audit ED-5).
     @Test func percentEscapesAreKeptAsWritten() {
         #expect(html("![a](attachments/A%20B.png)").contains("src=\"attachments/A%20B.png\""))
         #expect(html("[q](https://x.example/?q=a%20b)").contains("href=\"https://x.example/?q=a%20b\""))
         #expect(html("[[Other note]]").contains("href=\"./Other%20note.md\""), "spaces are still encoded")
     }
 
-    /// Audit ED-6: AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures
-    /// they become links to them.
+    /// AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures they become links to
+    /// them (audit ED-6).
     @Test func webPicturesCanBeLeftOutAsLinks() {
         let note = "![logo](https://example.com/logo.png)\n\n![local](attachments/a.png)"
         let offline = MarkdownDocument(note).htmlPage(title: "t", showsWebImages: false)
@@ -71,14 +71,14 @@ import Testing
         )
     }
 
-    /// Review RV-8: a wiki link is a relative path; a colon in the note's name is not a scheme.
+    /// A wiki link is a relative path; a colon in the note's name is not a scheme (review RV-8).
     @Test func aWikiLinkWithAColonStaysALink() {
         let link = html("[[Meeting: notes]]")
         #expect(!link.contains("href=\"#\""), "\(link)")
         #expect(link.contains("href=\"./Meeting:%20notes.md\""), "\(link)")
     }
 
-    /// Review RV-7: a literal `%` is encoded; an escape that is already there is kept.
+    /// A literal `%` is encoded; an escape that is already there is kept (review RV-7).
     @Test func aLiteralPercentIsEncodedAndEscapesAreKept() {
         #expect(html("[x](100%.md)").contains("href=\"100%25.md\""))
         #expect(html("[x](a%2x.md)").contains("href=\"a%252x.md\""))

@@ -8,7 +8,7 @@ import Testing
 
 @Suite struct CodeLexerTests {
     /// Tokens of line `line` of a fenced block, as (token, text) pairs.
-    static func tokens(_ language: String, _ code: String, line: Int = 0) -> [Pair] {
+    private static func tokens(_ language: String, _ code: String, line: Int = 0) -> [Pair] {
         let text = "```\(language)\n\(code)\n```"
         let document = MarkdownDocument(text)
         let lineRange = document.line(at: line + 1).range
@@ -19,43 +19,43 @@ import Testing
         }
     }
 
-    static func t(_ token: CodeToken, _ text: String) -> Pair { Pair(.codeToken(token), text) }
+    private static func token(_ token: CodeToken, _ text: String) -> Pair { Pair(.codeToken(token), text) }
 
-    @Test func swift() {
+    @Test func swiftCodeHasItsTokens() {
         #expect(
             Self.tokens("swift", #"let name: String = "a\"b" // note"#) == [
-                Self.t(.keyword, "let"), Self.t(.type, "String"), Self.t(.string, #""a\"b""#),
-                Self.t(.comment, "// note"),
+                Self.token(.keyword, "let"), Self.token(.type, "String"), Self.token(.string, #""a\"b""#),
+                Self.token(.comment, "// note"),
             ])
         #expect(
             Self.tokens("swift", "@MainActor func run() { #if DEBUG }") == [
-                Self.t(.keyword, "@MainActor"), Self.t(.keyword, "func"), Self.t(.function, "run"),
-                Self.t(.keyword, "#if"),
-                Self.t(.type, "DEBUG"),
+                Self.token(.keyword, "@MainActor"), Self.token(.keyword, "func"), Self.token(.function, "run"),
+                Self.token(.keyword, "#if"),
+                Self.token(.type, "DEBUG"),
             ])
     }
 
-    @Test func numbers() {
+    @Test func numbersKeepTheirPrefixAndExponent() {
         #expect(
             Self.tokens("c", "x1 = 0x1F + 3.14e-2 + .5;") == [
-                Self.t(.number, "0x1F"), Self.t(.number, "3.14e-2"), Self.t(.number, ".5"),
+                Self.token(.number, "0x1F"), Self.token(.number, "3.14e-2"), Self.token(.number, ".5"),
             ])
     }
 
     @Test func blockCommentsSpanLines() {
         let code = "int a; /* start\nstill a comment \"x\"\nend */ int b;"
-        #expect(Self.tokens("c", code, line: 0) == [Self.t(.keyword, "int"), Self.t(.comment, "/* start")])
-        #expect(Self.tokens("c", code, line: 1) == [Self.t(.comment, "still a comment \"x\"")])
-        #expect(Self.tokens("c", code, line: 2) == [Self.t(.comment, "end */"), Self.t(.keyword, "int")])
+        #expect(Self.tokens("c", code, line: 0) == [Self.token(.keyword, "int"), Self.token(.comment, "/* start")])
+        #expect(Self.tokens("c", code, line: 1) == [Self.token(.comment, "still a comment \"x\"")])
+        #expect(Self.tokens("c", code, line: 2) == [Self.token(.comment, "end */"), Self.token(.keyword, "int")])
     }
 
-    @Test func multilineStrings() {
+    @Test func multilineStringsSpanLines() {
         let code = "def f():\n    \"\"\"Doc\n    # not a comment\n    \"\"\"\n    return None"
-        #expect(Self.tokens("python", code, line: 1) == [Self.t(.string, "\"\"\"Doc")])
-        #expect(Self.tokens("py", code, line: 2) == [Self.t(.string, "    # not a comment")])
-        #expect(Self.tokens("py", code, line: 3) == [Self.t(.string, "    \"\"\"")])
-        #expect(Self.tokens("py", code, line: 4) == [Self.t(.keyword, "return"), Self.t(.keyword, "None")])
-        #expect(Self.tokens("js", "const s = `a\nb ${x}`;", line: 1) == [Self.t(.string, "b ${x}`")])
+        #expect(Self.tokens("python", code, line: 1) == [Self.token(.string, "\"\"\"Doc")])
+        #expect(Self.tokens("py", code, line: 2) == [Self.token(.string, "    # not a comment")])
+        #expect(Self.tokens("py", code, line: 3) == [Self.token(.string, "    \"\"\"")])
+        #expect(Self.tokens("py", code, line: 4) == [Self.token(.keyword, "return"), Self.token(.keyword, "None")])
+        #expect(Self.tokens("js", "const s = `a\nb ${x}`;", line: 1) == [Self.token(.string, "b ${x}`")])
     }
 
     @Test func fenceEndsOpenLexerState() {
@@ -64,39 +64,41 @@ import Testing
         #expect(document.spans(inLineAt: 3).contains { $0.kind == .strong })
     }
 
-    @Test func keysAndDataFormats() {
+    @Test func dataFormatsMarkTheirKeys() {
         #expect(
             Self.tokens("json", #"{"name": "Leaf", "ok": true, "n": 3}"#) == [
-                Self.t(.property, #""name""#), Self.t(.string, #""Leaf""#), Self.t(.property, #""ok""#),
-                Self.t(.keyword, "true"), Self.t(.property, #""n""#), Self.t(.number, "3"),
+                Self.token(.property, #""name""#), Self.token(.string, #""Leaf""#), Self.token(.property, #""ok""#),
+                Self.token(.keyword, "true"), Self.token(.property, #""n""#), Self.token(.number, "3"),
             ])
         #expect(
             Self.tokens("yaml", "build-dir: out#1 # comment") == [
-                Self.t(.property, "build-dir"), Self.t(.comment, "# comment"),
+                Self.token(.property, "build-dir"), Self.token(.comment, "# comment"),
             ])
         #expect(
             Self.tokens("css", "@media screen { a { background-color: red; } } /* x */") == [
-                Self.t(.keyword, "@media"), Self.t(.property, "background-color"), Self.t(.comment, "/* x */"),
+                Self.token(.keyword, "@media"), Self.token(.property, "background-color"),
+                Self.token(.comment, "/* x */"),
             ])
     }
 
-    @Test func markupShellAndSQL() {
+    @Test func markupShellAndSQLHaveTheirTokens() {
         #expect(
             Self.tokens("html", #"<a href="https://x">link</a> <!-- note -->"#) == [
-                Self.t(.keyword, "a"), Self.t(.property, "href"), Self.t(.string, #""https://x""#),
-                Self.t(.keyword, "a"),
-                Self.t(.comment, "<!-- note -->"),
+                Self.token(.keyword, "a"), Self.token(.property, "href"), Self.token(.string, #""https://x""#),
+                Self.token(.keyword, "a"),
+                Self.token(.comment, "<!-- note -->"),
             ])
         #expect(
             Self.tokens("sh", #"echo "$HOME" $# ${PATH} # done"#) == [
-                Self.t(.keyword, "echo"), Self.t(.string, #""$HOME""#), Self.t(.property, "$#"),
-                Self.t(.property, "${PATH}"),
-                Self.t(.comment, "# done"),
+                Self.token(.keyword, "echo"), Self.token(.string, #""$HOME""#), Self.token(.property, "$#"),
+                Self.token(.property, "${PATH}"),
+                Self.token(.comment, "# done"),
             ])
         #expect(
             Self.tokens("SQL", "SELECT name FROM notes WHERE id = 'a' -- all") == [
-                Self.t(.keyword, "SELECT"), Self.t(.keyword, "FROM"), Self.t(.keyword, "WHERE"), Self.t(.string, "'a'"),
-                Self.t(.comment, "-- all"),
+                Self.token(.keyword, "SELECT"), Self.token(.keyword, "FROM"), Self.token(.keyword, "WHERE"),
+                Self.token(.string, "'a'"),
+                Self.token(.comment, "-- all"),
             ])
     }
 

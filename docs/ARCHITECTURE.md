@@ -78,7 +78,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 
 **Guarantee:** randomized tests apply thousands of edits and check after each one that the incremental parse equals a fresh parse of the text.
 
-**Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms. Inline parsing is linear in the line's length, also on hostile lines (audit PERF-1): a 32,000-character line of `[a](`, `*a` or `==a` parses in about 2 ms. `PerformanceTests.pathologicalLine` compares each such line with one a quarter as long, so a quadratic parse fails on any machine.
+**Performance, release build, 10,000 lines:** a full parse takes 11 ms, a keystroke with its spans takes 36 µs at p95, and opening a fence at the top takes under 0.1 ms. Inline parsing is linear in the line's length, also on hostile lines (audit PERF-1): a 32,000-character line of `[a](`, `*a` or `==a` parses in about 2 ms. `PerformanceTests.aLineOfOneOpeningOverAndOverIsParsedInLinearTime` compares each such line with one a quarter as long, so a quadratic parse fails on any machine.
 
 ## Export (MarkdownEngine, Editor)
 

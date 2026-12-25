@@ -99,11 +99,11 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func goBack() {
-        Task { await sheet.goInHistory(by: -1) }
+        sheet.goInHistory(by: -1)
     }
 
     @objc private func goForward() {
-        Task { await sheet.goInHistory(by: 1) }
+        sheet.goInHistory(by: 1)
     }
 
     /// View → Focus Mode and Typewriter Mode: settings, so Settings shows them too and they last.

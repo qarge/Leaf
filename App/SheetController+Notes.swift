@@ -60,6 +60,7 @@ extension SheetController {
             guard self.store === store else { return }
             display(last)
             await restoreStickies()
+            guard self.store === store else { return }  // another folder chosen meanwhile: Spotlight holds its notes
             spotlight.reload(from: store)
             // A gallery in view, emptied above, shows this folder's notes.
             if mode == .gallery { await reloadGallery() }
@@ -467,16 +468,29 @@ extension SheetController {
     /// There is a note opened after this one (⌘]).
     var canGoForward: Bool { historyIndex < history.count - 1 }
 
-    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped.
-    func goInHistory(by step: Int) async {
+    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped. Quick
+    /// presses go one after another, each from the note the one before it opened (CV-7.7).
+    func goInHistory(by step: Int) {
+        let previous = historyWalk
+        historyWalk = Task { [weak self] in
+            await previous?.value
+            await self?.walkHistory(by: step)
+        }
+    }
+
+    private func walkHistory(by step: Int) async {
         guard let store else { return }
         var index = historyIndex + step
         while history.indices.contains(index) {
-            if let url = await store.url(forNoteID: history[index]) {
+            let id = history[index]
+            let url = await store.url(forNoteID: id)
+            // Another note opened meanwhile is where the person is now.
+            guard self.store === store, history.indices.contains(index), history[index] == id else { return }
+            if let url {
                 isWalkingHistory = true
                 defer { isWalkingHistory = false }
                 await open(url)
-                if note?.id == history[index] { historyIndex = index }
+                if note?.id == id { historyIndex = index }
                 return
             }
             history.remove(at: index)

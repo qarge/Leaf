@@ -166,6 +166,8 @@ final class SheetController: NSObject {
     var historyIndex = -1
     /// A note is being opened by ⌘[ or ⌘], so it is not recorded as a new one.
     var isWalkingHistory = false
+    /// The last ⌘[ or ⌘]: the next one waits for it.
+    var historyWalk: Task<Void, Never>?
     /// The notes being opened, by resolved path (`holdOpening`).
     var notesOpening: [String] = []
     /// Waiting for an opening to end (`waitWhileOpening`): resumed whenever one does.
@@ -389,7 +391,14 @@ final class SheetController: NSObject {
     /// steps aside.
     func showInFinder(_ url: URL) {
         // Gone since it was listed: Finder would not come forward, and the sheet would hide with the keyboard nowhere.
-        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return NSSound.beep() }
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            Log.sheet.error("Could not show a file in Finder: it is not there")
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "The file is not there")
+            alert.informativeText = url.path(percentEncoded: false)
+            return presentAlert(alert)
+        }
         NSWorkspace.shared.activateFileViewerSelecting([url])
         stepAside()
     }

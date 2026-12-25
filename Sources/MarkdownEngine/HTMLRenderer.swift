@@ -174,8 +174,13 @@ enum HTMLRenderer {
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
                     closeLists(downTo: item.indent)
+                    if let last = lists.last, last == (item.indent, !item.isOrdered) {
+                        closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
+                    }
                     if lists.last?.indent != item.indent {
-                        out += item.isOrdered ? "<ol>\n" : "<ul>\n"
+                        // Counted from the first item's number, as a blank line in a list ends it here.
+                        let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
+                        out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
                         lists.append((item.indent, item.isOrdered))
                     } else {
                         out += "</li>\n"

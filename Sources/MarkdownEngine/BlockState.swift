@@ -26,7 +26,7 @@ struct BlockState: Hashable, Sendable {
 
     /// Set inside a fenced code block.
     var fence: Fence?
-    /// The type of the callout the quote began with.
+    /// The type of the callout the quote is in: its latest `> [!type]` line sets it.
     var callout: String?
     /// Set while a table is being read.
     var table: Table?

@@ -751,24 +751,23 @@ public actor NoteStore {
             }
         }
         guard !unnamed.isEmpty else { return removal }
-        guard !Attachments.mayBeShared(in: folder) else {
-            removal.heldBack = unnamed
-            return removal
-        }
+        removal.heldBack = unnamed.filter(mayBeShared)
+        unnamed.removeAll(where: mayBeShared)
+        guard !unnamed.isEmpty else { return removal }
         // A save meanwhile may write a note the walk has passed, and let go of its editor before the open texts are
         // read again; a failed one leaves its entry, unread. A newer store may have moved a note out of this one's
         // places (reviews of the race fix).
         let changes = journalChangeCount
         let (found, olderNotes) = await lookForLinks(to: unnamed)
         guard let named = found else {
-            removal.heldBack = unnamed
+            removal.heldBack += unnamed
             removal.olderNotes = olderNotes
             return removal
         }
         // Read again: a link pasted into an open note during the walk keeps its picture (final review).
         let textsNow = await openTexts()
         guard journalChangeCount == changes, isNewestStore else {
-            removal.heldBack = unnamed
+            removal.heldBack += unnamed
             return removal
         }
         for original in unnamed {
@@ -786,9 +785,11 @@ public actor NoteStore {
             beforeRemovingOriginal(original)
             do {
                 try Self.coordinated(writing: original, options: .forDeleting) { url in
-                    // Changed since it was checked: no longer a regular file in `attachments`, or another file in its
-                    // place while the folder was read.
-                    guard isOriginal(url), entry.isFile(at: url.path) else { throw CocoaError(.fileNoSuchFile) }
+                    // Changed since it was checked: no longer a regular file in `attachments`, another file in its
+                    // place while the folder was read, or a link in the folder's place.
+                    guard isOriginal(url), entry.isFile(at: url.path), !mayBeShared(original) else {
+                        throw CocoaError(.fileNoSuchFile)
+                    }
                     try FileManager.default.removeItem(at: url)
                 }
                 removal.removed.append(original)
@@ -845,6 +846,12 @@ public actor NoteStore {
             // There, but Leaf may not look at it: read as a folder that cannot be read, so every picture stays.
         }
         return true
+    }
+
+    /// Whether notes this store does not read may show `picture`: its folder of pictures is a link, or its own path
+    /// goes through one.
+    private nonisolated func mayBeShared(_ picture: URL) -> Bool {
+        Attachments.mayBeShared(in: folder) || Attachments.isReachedThroughLink(picture)
     }
 
     /// Whether `url` is a regular file inside `attachments`, not a link: the only kind of file removed as an original.

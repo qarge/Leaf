@@ -131,10 +131,23 @@ extension Attachments {
     }
 
     /// Whether the folder of pictures is itself a link, or cannot be looked at: notes kept elsewhere may use it too,
-    /// and no check for links reads them, so no picture is ever removed from it.
+    /// and no check for links reads them, so no picture a note may show is removed from it.
     static func mayBeShared(in notesFolder: URL) -> Bool {
         // Unknown: it may be.
         (try? folder(in: notesFolder).resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != false
+    }
+
+    /// Whether the path of `picture` goes through a folder of pictures that is itself a link: held back in one notes
+    /// folder, it lies in another one's real folder, whose notes do not tell whether the first one's still show it
+    /// (review of 52b7cd4).
+    static func isReachedThroughLink(_ picture: URL) -> Bool {
+        var parent = picture.standardizedFileURL.deletingLastPathComponent()
+        while parent.pathComponents.count > 1 {
+            let above = parent.deletingLastPathComponent()
+            if parent.lastPathComponent == folderName, mayBeShared(in: above) { return true }
+            parent = above
+        }
+        return false
     }
 
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,

@@ -6,8 +6,8 @@ import Foundation
 extension MarkdownDocument {
     /// The note as a standalone HTML page: the same document the editor shows, with a small stylesheet.
     /// - Parameters:
-    /// - showsWebImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes PDF
-    /// and rich text, downloads pictures on the main thread and can block for a minute.
+    ///   - showsWebImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes
+    ///     PDF and rich text, downloads pictures on the main thread and can block for a minute.
     ///   - pictureAddress: the address to put in place of a picture's source, such as a `data:` address that carries
     ///     the picture inside the page; `nil` keeps the source as written.
     public func htmlPage(
@@ -34,7 +34,7 @@ extension MarkdownDocument {
     public var htmlBody: String { HTMLRenderer.body(of: self) }
 }
 
-/// Markdown to HTMLRenderer. Blocks come from the line facts, inline markup from the spans of each line, so the export
+/// Markdown to HTML. Blocks come from the line facts, inline markup from the spans of each line, so the export
 /// matches what the editor shows. A list item is one line: the parser classifies every line on its own.
 enum HTMLRenderer {
     /// How the page shows pictures: see `htmlPage`.

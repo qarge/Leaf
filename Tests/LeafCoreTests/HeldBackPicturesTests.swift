@@ -101,6 +101,47 @@ import os
         #expect(exists(a))
     }
 
+    /// Held back through a link in one notes folder, then the folder that really holds the pictures is opened: the
+    /// first folder's notes, which this store never reads, may still show it (review of 52b7cd4).
+    @Test func anOriginalHeldBackThroughALinkStaysWhenItsRealFolderIsOpened() async throws {
+        let other = try TemporaryFolder()
+        let real = Attachments.folder(in: other.notes)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: folder.notes.appending(path: Attachments.folderName), withDestinationURL: real)
+        let a = try picture("a")
+        try write("![](attachments/a.png)", to: "Plain.md")
+        try JSONEncoder().encode([try entry(a.standardizedFileURL.path)]).write(to: list)
+        let next = NoteStore(folder: other.notes, recoveryFolder: folder.recovery, heldBackList: list)
+
+        let removal = await next.retryHeldBack(keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(heldBack: [a.standardizedFileURL]))
+        #expect(exists(a))
+        #expect(try listed()?.count == 1, "it stays listed")
+    }
+
+    /// The folder of pictures is moved away and a link put in its place while the notes are read (review of 52b7cd4).
+    @Test func anOriginalStaysWhenItsFolderBecomesALinkDuringTheWalk() async throws {
+        let a = try picture("a")
+        let attachments = Attachments.folder(in: folder.notes)
+        let moved = folder.url.appending(path: "Moved pictures", directoryHint: .isDirectory)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
+            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            beforeRemovingOriginal: { _ in
+                // One that fails shows below: the picture is then removed.
+                try? FileManager.default.moveItem(at: attachments, to: moved)
+                // The same.
+                try? FileManager.default.createSymbolicLink(at: attachments, withDestinationURL: moved)
+            })
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(exists(a))
+    }
+
     @Test func theOpenNotesTextKeepsAnOriginal() async throws {
         let a = try picture("a")
 

@@ -467,11 +467,11 @@ struct SettingsView: View {
                     .accessibilityIdentifier("openRestoreButton")
             }
             if let message = backups.message {
-                Text(verbatim: message)
-                    .font(.leafCaption)
-                    .foregroundStyle(Look.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("backupMessage")
+                MessageLine(
+                    kind: message.isError ? .error : .info, text: Text(verbatim: message.text),
+                    systemImage: message.isError ? nil : "checkmark.circle.fill"
+                )
+                .accessibilityIdentifier("backupMessage")
             }
         }
         .onAppear(perform: backups.reload)
@@ -492,9 +492,11 @@ struct SettingsView: View {
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
         if url.isInside(URL(filePath: notesFolderPath)) || url.isInside(archiveFolder) {
-            backups.message = String(
-                localized:
-                    "That folder is inside your notes. Choose one outside them, or backups would copy themselves.")
+            backups.message = BackupModel.Message(
+                text: String(
+                    localized:
+                        "That folder is inside your notes. Choose one outside them, or backups would copy themselves."),
+                isError: true)
             return
         }
         backups.message = nil

@@ -9,6 +9,14 @@ import SwiftUI
 /// being written first, and opens the notes folder again after a restore.
 @Observable
 final class BackupModel {
+    /// What the last action came to, for the line under the backup rows.
+    struct Message {
+        /// The words.
+        let text: String
+        /// Leaf could not do it, or would not.
+        var isError = false
+    }
+
     /// A folder chosen in Settings, or empty for Leaf's own.
     var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
@@ -24,7 +32,7 @@ final class BackupModel {
     /// A restore is under way: it opens the notes folder anew when it ends, also after its list has closed.
     private(set) var isRestoring = false
     /// The outcome of the last action, good or bad, shown under the backup rows.
-    var message: String?
+    var message: Message?
     /// The list of backups shows over Settings.
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
@@ -103,7 +111,8 @@ final class BackupModel {
                 Log.backups.error("Could not make the daily backup: \(reason, privacy: .private)")
                 guard self.folder == folder else { return }
                 dailyFailure = reason
-                message = String(localized: "Leaf could not make the daily backup: \(reason)")
+                message = Message(
+                    text: String(localized: "Leaf could not make the daily backup: \(reason)"), isError: true)
             }
         }
     }
@@ -137,9 +146,11 @@ final class BackupModel {
                 let backup = try await onBackUp(.manual)
                 dailyFailure = nil  // backups are made again
                 reload()
-                message = String(localized: "Backup made: \(Self.notes(backup.noteCount)).")
+                message = Message(text: String(localized: "Backup made: \(Self.notes(backup.noteCount))."))
             } catch {
-                message = String(localized: "Leaf could not make the backup: \(error.localizedDescription)")
+                message = Message(
+                    text: String(localized: "Leaf could not make the backup: \(error.localizedDescription)"),
+                    isError: true)
             }
         }
     }
@@ -161,9 +172,11 @@ final class BackupModel {
                 let report = try await onRestore(backup)
                 reload()
                 isListOpen = false
-                message = Self.describe(report)
+                message = Message(text: Self.describe(report))
             } catch {
-                message = String(localized: "Leaf could not restore the notes: \(error.localizedDescription)")
+                message = Message(
+                    text: String(localized: "Leaf could not restore the notes: \(error.localizedDescription)"),
+                    isError: true)
             }
         }
     }

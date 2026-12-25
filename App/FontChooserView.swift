@@ -37,7 +37,7 @@ struct FontChooserView: View {
                 }
             }
             if let message = model.message {
-                MessageLine(kind: .warning, text: Text(verbatim: message))
+                MessageLine(kind: .error, text: Text(verbatim: message))
             }
             HStack(spacing: Look.Space.l) {
                 Text("A font file you add is copied, and only Leaf uses it.")

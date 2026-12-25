@@ -18,7 +18,7 @@ changes it.
   `scripts/check-design.sh` checks the ones a script can, names the rule in each finding and fails CI on any; four
   swift-format rules check others (CV-15.1).
 - **Examples.** "Do" and "Don't" come from this code base. A "Don't" is quoted as the code stood before the cleanup
-  (`b63dfe8`, its files and lines too), and so are the copies in §14's last column: the code no longer has them.
+  (`b63dfe8`, its files and lines too), and so are the copies in §14's last column.
 - **Changing a rule** changes this document first, then the code.
 - **Renames.** A rename this document asks for also renames the identifier where CLAUDE.md, ARCHITECTURE.md or an ADR
   names it, in the same commit, so their rules keep pointing at the code (`sheetShown`, `Backups.isInside`,
@@ -261,7 +261,7 @@ own.
   `ExternalProgramError.timedOut`, `ScriptFailed` → `AppleNotesError.scriptFailed`, `NotSavedFirst` →
   `BackupError.notSavedFirst`, `SaveFailed` in AutosaverTests → `TestError.saveFailed`; a `CocoaError` thrown to mean
   "no store" (SheetController+Gallery); a raw `CFError` (FontLibrary). LeafCore's error enums without `Sendable`.
-- The app's `Explanation` carries failures only. A notice that is not one ("The notes are in All Notes") is its own type
+- The app's `SheetError` carries failures only. A notice that is not one ("The notes are in All Notes") is its own type
   **(C)**.
 
 **CV-5.3 `try?` only where a failure changes nothing** for the notes or the person: removing Leaf's own temporary or
@@ -403,8 +403,8 @@ object that holds it goes; a SwiftUI view uses `.onReceive`. No selector-based o
   anything that writes): each new `Task` awaits the one before it, as `perform(_:)` does with `linkInProgress`. Never
   cancel one: a cancelled link's text never gets in.
 - A burst becomes one rerun (a newer request asks for the same work again: reloads for outside changes): one flag for
-  the running work and one for "again", as `reloadGalleryForOutsideChanges` does with `galleryReloading` and
-  `galleryReloadAgain` (audit CP-12). Cancelling instead would start a folder scan per change.
+  the running work and one for "again", as `reloadGalleryForOutsideChanges` does with `isGalleryReloading` and
+  `shouldReloadGalleryAgain` (audit CP-12). Cancelling instead would start a folder scan per change.
 - Don't: a guard flag before `DispatchQueue.main.async`.
 
 **CV-7.8 Locks and `Sendable` (C).** State shared between threads is guarded by `OSAllocatedUnfairLock`, not `NSLock`:
@@ -630,7 +630,7 @@ names.
   back or an ADR fixes stays the same in every language: a backup's (`Backups.namePrefix`, ADR-0013) and a conflict
   copy's suffix (ADR-0005). So the names of new files are in the person's language.
 - Editor has no localization of its own: the app hands it every word (`MarkdownEditor`'s labels), and Editor's English
-  defaults are written once (`CompletionPanel`'s "Suggestions" is written twice).
+  defaults are written once.
 
 ## 13. Tests
 

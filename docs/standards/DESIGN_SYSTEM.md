@@ -215,7 +215,7 @@ symbol, a swatch's check. A template image is drawn in black: only its opacity c
 | `menu` | black 0.18, 12, 4 | menus, bubbles, the find bar, the outline, More, the table's menu |
 | `card` | black 0.2, 16, 6 | every card over a screen: questions and panels |
 
-Welcome's hero circles (0.25) take `card`. `glassSurface(in:)`'s own fallback shadow on macOS 15 is part of that
+Welcome's hero circles take `card`. `glassSurface(in:)`'s own fallback shadow on macOS 15 is part of that
 surface, not a token of its own.
 
 **DS-2.10 Soft UI has three states, defined once each** (`softSurface`, `softInset`, `SoftButtonStyle`):
@@ -227,7 +227,7 @@ surface, not a token of its own.
 | inset (a track, a field, a pressed button) | inner `softShade` 2 at (1, 1.5), inner `softLight` 1.5 at (−1, −1) |
 
 Every raised surface takes one of them: buttons, the toggle's and the slider's knobs, the new notebook's flying tile,
-the stack's `PaperCard`. A pressed button is inset. A painted button's shadows are part
+a stack's tile and row. A pressed button is inset. A painted button's shadows are part
 of `SoftButtonStyle`'s paint, and `PressInStyle`'s blurred rim is part of that style.
 
 ### 2.6 Materials
@@ -286,7 +286,7 @@ curve (a change in place), it is ease out **(C)**.
   one rises 10 points with a fade at `standard`, snappy, and the strip's name and width move with it; 0.27 s in all);
   the sort and the filter (`slow`, snappy: notes moving, coming and going); the new notebook's flight (`slow`, snappy);
   Welcome's step (`slow`: the next one rises 12 points with a fade, ease out, as the last one fades out at `quick`,
-  ease out); the sheet's slide (`standard`, through AppKit's ease out and ease in); a `MessageLine` (`quick`, a fade
+  ease out); the sheet's slide (`quick`, through AppKit's ease out and ease in); a `MessageLine` (`quick`, a fade
   in and out, ease out) **(C)**.
 
 - Exceptions, constants of their own components: `InkSymbol` (out 0.18 ease in, in 0.26 ease out after 0.04, blur

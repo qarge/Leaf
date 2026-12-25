@@ -226,7 +226,7 @@ RULES = [
      "blank"),
     ("CV-12.3", "a sentence glued from pieces, or a key from a runtime string",
      r"\bText\([^)]*\)\s*\+\s*Text\(|\bLocalizedStringKey\(\s*[a-z]\w*\s*\)", app, "blank"),
-    ("CV-12.3", "a space glued between pieces; a localized format", r'\+\s*" "(?!\w)|(?<!\w)" "\s*(?:\+|$)', app,
+    ("CV-12.3", "a space glued between pieces; a localized format", r'\+\s*" "(?!\w)|(?<!\w)" "\s*\+', app,
      "code"),
     ("CV-13.1", "XCTest in a package test; use Swift Testing", r"^import XCTest\b", tests, "blank"),
     ("CV-13.2", "a suite with a display name, or a class", r'@Suite\(\s*"|^(?:final\s+)?class\s+\w+Tests\b', tests,
@@ -234,8 +234,8 @@ RULES = [
     ("CV-13.3", "a test with a display name or backticks, or named by a negative",
      r'@Test\(\s*"|\bfunc\s+`|\bfunc\s+(?:not|no|nothing)[A-Z]\w*\s*\(', tests, "blank"),
     ("CV-13.4", "random input without SeededGenerator, or tuples cast",
-     r"\bSplitMix\w*|\bSystemRandomNumberGenerator\b|\.(?:random|shuffled|randomElement)\((?!.*\busing:)"
-     r"|\bas\s+\[\(", tests, "blank"),
+     r"\bSplitMix\w*|\bSystemRandomNumberGenerator\b"
+     r"|\.(?:random|shuffled|randomElement)\((?!(?:[^()]|\([^()]*\))*\busing:)|\bas\s+\[\(", tests, "blank"),
     ("CV-13.5", "a wait on the clock in a package test; use eventually or a TestClock",
      r"\bTask\.sleep\b|\bThread\.sleep\b|\busleep\(|\bRunLoop\.(?:main|current)\.run\(|\bfunc\s+settle\(", tests,
      "blank"),
@@ -293,14 +293,16 @@ LOCALIZED = re.compile(r"\blocalized:|\bText\(|\bLocalizedStringKey\b")
 def near_comment(lines, i):
     return lines[i].comment.strip() or (i > 0 and lines[i - 1].comment.strip())
 
-BOOL = re.compile(r"(?<![\w.])([a-z]\w*)\s*:\s*(?:Bool\b|Binding<Bool>)(?!\s*[\]>]|\.self)"
+# Not the name AppKit's own delegate method gives its second parameter.
+BOOL = re.compile(r"(?<![\w.])(?<!hasVisibleWindows )([a-z]\w*)"
+                  r"\s*:\s*(?:Bool\b|Binding<Bool>)(?!\s*[\]>]|\.self)"
                   r"|\b(?:var|let)\s+([a-z]\w*)\s*=\s*(?:true|false)\b")
 ASSERTION = re.compile(r"(?:is|has|can|should)(?:[A-Z0-9_]|$)")
 
 def reads_as_assertion(name):
     first = re.match(r"[a-z]+", name).group()
-    # A label alone, as in `onGeometryChange(for: Bool.self)`, and AppKit's own name in its delegate's methods.
-    if name in ("for", "of", "flag"):
+    # A label alone, as in `onGeometryChange(for: Bool.self)`.
+    if name in ("for", "of"):
         return True
     return bool(ASSERTION.match(name)) or (first.endswith("s") and first not in ("was", "focus", "this"))
 
@@ -344,7 +346,8 @@ for path, lines in FILES.items():
         if re.search(r"\baddObserver\(\s*$", code) and i + 1 < len(lines) and (
                 re.match(r"^\s*self\s*,", lines[i + 1].blank)
                 or re.match(r"^\s*(?:_\s*=\s*)?[\w.]+\.addObserver\(", code)
-                and not re.search(r"[=(\[,]\s*$", lines[i - 1].blank)):
+                # The token is assigned, passed on, or what a function or a map returns.
+                and not re.search(r"[=(\[,]\s*$|->.*\{\s*$|\bmap\s*\{[^}]*$", lines[i - 1].blank)):
             report(path, line.number, "CV-7.5", "an observer whose token is thrown away, or one with a selector",
                    line.raw)
         # CV-7.2: @concurrent and nonisolated both, the attribute perhaps on a line of its own.
@@ -354,7 +357,8 @@ for path, lines in FILES.items():
             report(path, line.number, "CV-7.2", "@concurrent without nonisolated", line.raw)
         # CV-12.3: a separator glued between pieces.
         if app(path) and (
-                any(literal in ('", "', '" · "', '" / "') for literal in STRING.findall(line.code))
+                re.search(r'(?<!\w)" "\s*$', line.code) and following.lstrip().startswith("+")
+                or any(literal in ('", "', '" · "', '" / "') for literal in STRING.findall(line.code))
                 or GLUED.search(line.code) and not near_comment(lines, i)
                 and not any(LOCALIZED.search(l.code) for l in lines[max(0, i - 1):i + 1])):
             report(path, line.number, "CV-12.3", "a separator glued between pieces; a localized format", line.raw)

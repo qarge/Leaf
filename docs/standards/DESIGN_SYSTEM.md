@@ -6,27 +6,20 @@ chose them in the interview of 2026-10-28 (phase 2 of the [cleanup](../audit/CLE
 Where the owner left a detail to Claude, the rule is marked **(C)**: Claude's choice, the value or word the code used
 most, and on a tie the one on the scale or that changes least; a (C) rule chosen for another reason gives it. The mark
 covers the sentence, row or bullet it ends (in a table's first cell, its row), or the whole rule when it is in the
-rule's title. A (C) rule applies like any other until the owner changes it; the owner reviews them in phase 3.
+rule's title. A (C) rule applies like any other until the owner changes it.
 
 - **Where the tokens live.** `Look` and `Font.leaf…` in the app, in `App/Look.swift` ([CONVENTIONS.md
   CV-1.5](CONVENTIONS.md#1-files)); `EditorLook` in the Editor module, which cannot see the app, in
-  `Sources/Editor/EditorLook.swift`. Phase 4 added every token this document names, used by no view yet; phase 6
-  moves the views onto them.
+  `Sources/Editor/EditorLook.swift`.
 - **The values here are the source.** A change of a value or a rule changes this document first. A literal in a view
-  that this document gives a token for is a finding of `scripts/check-design.sh`. Where a row says "as now", the value
-  in `Look` is the source until this document writes it out; a change to it is written out here first **(C)**.
+  that this document gives a token for is a finding of `scripts/check-design.sh`, which fails CI.
 - **Ids.** Each rule has an id (DS-n.m) for the drift report and the backlog: n is the section (§1 to §6), m counts the
   rules through the whole section, so DS-2.9 sits in §2.5. A subsection is cited with §, a rule with DS-. An id is never
   reused: a rule that moves to another section takes that section's next id and leaves its old one empty.
-- **Visible changes.** Where a rule moves a value (a radius, a duration, a shadow) or changes how something looks or
-  acts (a menu's placement, a key on a card), the backlog item that applies it is marked for the owner to look at.
-- **Notes for the cleanup.** "(new)" marks a token, component or family that phase 4 or 6 adds; "(from X)" a rename of
-  today's X; "becomes", "→", "had", "was", "were", "no longer", "moves to" and "as now" give today's value beside the
-  rule's; "Don't:" and "Fix:" list code as it stood at the inventory (`b63dfe8`). These notes go when phase 6 ends.
-  Before phase 4, of §2 only `toolbarHeight`, the colours not marked (new), the first six `Font.leaf…`,
-  `GalleryView.toolbarMinimum` and `tileSide` existed; phase 4 added the rest, `EditorLook` and
-  `GalleryView.placeWidth`. How today's
-  literals move onto the tokens is phase 5's, in the [cleanup plan](../audit/CLEANUP-2026-10-27.md), not a rule here.
+- **Visible changes.** A change that moves a value (a radius, a duration, a shadow) or how something looks or acts (a
+  menu's placement, a key on a card) is named to the owner, to look at.
+- **Before the cleanup.** What a value or a name was before the cleanup is in its
+  [backlog](../audit/BACKLOG-2026-10-27.md) and [inventory](../audit/INVENTORY-2026-10-27.md), not here.
 - **Shorthand.** In §3 a token drops `Look.` (`Radius.small` is `Look.Radius.small`) and a spacing step its group (`xs`
   is `Look.Space.xs`).
 - **Scope** **(C)**. The look: every view and drawing in `App/` and `Sources/Editor/`, the AppKit windows included; not
@@ -67,8 +60,7 @@ CV-10.3](CONVENTIONS.md#10-constants)), so `scripts/check-design.sh` passes a va
 own modifiers; when a component lacks something a screen needs, the component gains it.
 
 **DS-1.7 Two languages.** The UI is in English and Russian. Every string has both: `scripts/check-translations.sh`
-checks the catalog, `scripts/check-design.sh` the Services strings and the Apple Events usage description (English
-only today).
+checks the catalog, `scripts/check-design.sh` the Services strings and the Apple Events usage description.
 
 ## 2. Tokens
 
@@ -101,7 +93,7 @@ only today).
 | `Look.Inset.menuRow` | `l` 10 × `s` 6 | a menu row, horizontal × vertical |
 | `Look.Inset.field` | `l` 10 | a field's text from its edge |
 | `Look.Inset.toolbar` | `xl` 12 | the strip's sides |
-| `Look.Inset.bubble` | 14 → `xl` 12 × `l` 10 | an `InfoMark` bubble |
+| `Look.Inset.bubble` | `xl` 12 × `l` 10 | an `InfoMark` bubble |
 
 - `Inset.panel` is a panel card's (DS-3.7); a `MenuPanel` takes `Inset.menu`.
 
@@ -116,10 +108,9 @@ only today).
 | `large` | 16 | cards on a screen, panel cards, gallery tiles, Welcome's cards |
 | `dialog` | 20 | question cards |
 
-- 10 (`TextArea`'s field) becomes 8, 14 (the find bar) 12, 18 (Welcome's cards) 16, 5 (the completion panel's rows) 8,
-  8 (the completion panel) 12. The completion panel's radii and the editor's line widths (DS-2.13) live with the
-  editor's other values (DS-3.23), on these steps; the editor cannot read `Look`.
-- The gallery's list rows keep 12, `medium` **(C)**.
+- The completion panel's radii and the editor's line widths (DS-2.13) live with the editor's other values (DS-3.23), on
+  these steps; the editor cannot read `Look`.
+- The gallery's list rows take `medium` **(C)**.
 - A capsule is `Capsule()`, or a box of half its height, never a number written for it (the segments' 17 is half of 34).
 - **Concentric corners.** A ring drawn outside a shape has the shape's radius plus the gap: the segments' focus ring, 3
   points outside a 17-point box, is 20. A shape that nearly fills another (inset by less than half the outer radius)
@@ -140,9 +131,9 @@ only today).
 | `leafBody` | 14 | regular | | rows, fields, buttons (semibold), text |
 | `leafCallout` | 13 | regular | | secondary text, bubbles, segments (semibold) |
 | `leafCaption` | 11.5 | medium | | small print, menu headers, messages, dates |
-| `leafFootnote` (new) | 11 | regular | | the smallest labels |
-| `leafIcon` (new) | 13 | semibold | | icons in rows, menus and dropdowns |
-| `leafMark` (new) | 11 | bold | | checks, chevrons and other small marks |
+| `leafFootnote` | 11 | regular | | the smallest labels |
+| `leafIcon` | 13 | semibold | | icons in rows, menus and dropdowns |
+| `leafMark` | 11 | bold | | checks, chevrons and other small marks |
 
 - A token is used as it is, with two changes allowed **(C)**: `.weight(.semibold)` for a button's text and a selected
   item, and `.monospaced()` or `.monospacedDigit()` for monospaced text and figures (`Font.leafCallout.monospaced()`
@@ -160,25 +151,29 @@ an opacity; it writes the token. Opacities live inside the tokens. A tone that b
 button's symbol at primary 0.8, a label swatch's ring at 0.55 and "No Label" at 0.35, `KeyCombo`'s caps, an icon tile's
 coloured shadow) is a named constant of it (DS-1.5) **(C)**.
 
-| Token | What | Value now |
+| Token | What | Value |
 |---|---|---|
 | `Look.brand` | the accent as a gradient: selections, switches, the slider's track, the leaf mark | Settings → Accent color |
 | `Look.accent` | the accent as one colour, its deeper end: checks, chosen icons, found words | Settings → Accent color |
 | `Look.muted` | secondary text and icons | primary at 0.68 |
 | `Look.faint` | tertiary text, an unchosen round check | primary at 0.5 |
-| `Look.danger` (new) | errors and destructive items and buttons | system red |
-| `Look.accentPaint` (new) | a painted prominent button | the accent's two colours, shaded in a deeper tone of it |
-| `Look.dangerTop`, `dangerBottom`, `dangerShade` | a painted destructive button | as now |
-| `Look.warning` (new) | warnings, a rule's mark | system orange |
-| `Look.hover` (new) | a row or plain button under the pointer | primary at 0.06 (the segments' 0.07 too) |
-| `Look.pressed` (new) | the same while pressed | primary at 0.12 |
-| `Look.hairline` (new) | the toolbar's rule, separators | primary at 0.1 |
+| `Look.danger` | errors and destructive items and buttons | system red |
+| `Look.accentPaint` | a painted prominent button | the accent's two colours, shaded in a deeper tone of it |
+| `Look.dangerTop`, `dangerBottom`, `dangerShade` | a painted destructive button | RGB 0.95, 0.33, 0.32; 0.84, 0.19, 0.21; 0.45, 0.03, 0.07 |
+| `Look.warning` | warnings, a rule's mark | system orange |
+| `Look.hover` | a row or plain button under the pointer | primary at 0.06 |
+| `Look.pressed` | the same while pressed | primary at 0.12 |
+| `Look.hairline` | the toolbar's rule, separators | primary at 0.1 |
 | `Look.paper` | the sheet of paper behind the text | the system's text background |
-| `Look.toolbarFill` (new) | the strip's background | `paper` at 0.5 |
-| `Look.dimming` (new) | the layer behind a card over a screen | black at 0.18 |
-| `Look.focusRing` (new) | the keyboard focus ring | accent at 0.75 |
-| `Look.softTop`, `softBottom`, `softFill`, `softLight`, `softShade` | the soft UI surfaces | as now, light and dark |
-| `Look.disabled` (new) **(C)** | the opacity of a control that cannot act | 0.4 |
+| `Look.toolbarFill` | the strip's background | `paper` at 0.5 |
+| `Look.dimming` | the layer behind a card over a screen | black at 0.18 |
+| `Look.focusRing` | the keyboard focus ring | accent at 0.75 |
+| `Look.softTop` | a soft surface's lit top | light: white 0.985; dark: white 0.25 |
+| `Look.softBottom` | its bottom, and the floor of a pressed-in track or field | light: RGB 0.90, 0.915, 0.935; dark: white 0.18 |
+| `Look.softFill` | the soft surface | `softTop` to `softBottom`, top to bottom |
+| `Look.softLight` | the light edge above it | white at 0.95; dark: white at 0.09 |
+| `Look.softShade` | the shadow below it | light: RGB 0.45, 0.5, 0.6 at 0.32; dark: black at 0.6 |
+| `Look.disabled` **(C)** | the opacity of a control that cannot act | 0.4 |
 
 - `Look.mint` and `Look.teal` are the two ends of the mint accent and of the notes' tile. A control never uses them
   directly: it uses `Look.brand` or `Look.accent`, which follow the setting.
@@ -188,7 +183,7 @@ coloured shadow) is a named constant of it (DS-1.5) **(C)**.
 
 **DS-2.6 Icon tiles take their gradient from `Look.Tile`,** named by subject:
 
-| Token | Colours now | Used by |
+| Token | Colours | Used by |
 |---|---|---|
 | `notes`, `general` | mint, teal | All Notes empty, Settings → General, Anywhere shortcuts |
 | `notebook`, `storage`, `keys` | cyan, blue | notebooks, stacks, Settings → Storage, the sheet's keys |
@@ -218,7 +213,7 @@ symbol, a swatch's check. A template image is drawn in black: only its opacity c
 | Token | Colour, radius, y | For |
 |---|---|---|
 | `menu` | black 0.18, 12, 4 | menus, bubbles, the find bar, the outline, More, the table's menu |
-| `card` | black 0.2, 16, 6 | every card over a screen: questions and panels (the questions had 0.2, 20, 8) |
+| `card` | black 0.2, 16, 6 | every card over a screen: questions and panels |
 
 Welcome's hero circles (0.25) take `card`. `glassSurface(in:)`'s own fallback shadow on macOS 15 is part of that
 surface, not a token of its own.
@@ -232,7 +227,7 @@ surface, not a token of its own.
 | inset (a track, a field, a pressed button) | inner `softShade` 2 at (1, 1.5), inner `softLight` 1.5 at (−1, −1) |
 
 Every raised surface takes one of them: buttons, the toggle's and the slider's knobs, the new notebook's flying tile,
-the stack's `PaperCard`. A pressed button is inset (it had its own 3 at (1.5, 2)). A painted button's shadows are part
+the stack's `PaperCard`. A pressed button is inset. A painted button's shadows are part
 of `SoftButtonStyle`'s paint, and `PressInStyle`'s blurred rim is part of that style.
 
 ### 2.6 Materials
@@ -245,7 +240,7 @@ window, a sticky note `.popover`, the completion panel `.menu`.
 
 **DS-2.13 Line widths are `Look.Stroke`** **(C)**: `thin` 0.5 (glass and soft edges, key caps), `line` 1
 (separators, the toolbar's rule, a table's grid), `mark` 1.5 (a swatch's ring, a picture's hover frame), `ring` 2.5 (the
-selected tile's outline, the focus ring, the chosen gradient swatch, which had 2).
+selected tile's outline, the focus ring, the chosen gradient swatch).
 
 ### 2.8 Motion
 
@@ -264,9 +259,7 @@ selected tile's outline, the focus ring, the chosen gradient swatch, which had 2
 | snappy | something moving or changing size |
 
 No other springs and no ease-in-out: `snappy` is SwiftUI's `.snappy(duration:)` with its own small bounce, and
-`.spring`, `.bouncy` and `.interpolatingSpring` are not written (the owner's choice, 2026-10-29). The press (0.08)
-moves to `quick`; the sort and filter (a spring of 0.4), the flight (0.5) and Welcome's step (0.45) move to `slow` (the
-owner's choice, 2026-10-28).
+`.spring`, `.bouncy` and `.interpolatingSpring` are not written (the owner's choice, 2026-10-29).
 
 **DS-2.15 Animations come from `Look.Motion`.** One that several components share has a name there; any other is built
 in its component from DS-2.14's durations and curves. A view never writes a duration as a number or an inline
@@ -282,7 +275,7 @@ curve (a change in place), it is ease out **(C)**.
 |---|---|---|---|
 | `hover` | `quick` | ease out | a control's lift or highlight under the pointer |
 | `press` | `quick` | ease out | a control pressing in, and back |
-| `blend` (new) **(C)** | `quick` | ease out | a colour or a mark changing in place: the filter's colour, the chosen icon |
+| `blend` **(C)** | `quick` | ease out | a colour or a mark changing in place: the filter's colour, the chosen icon |
 | `menuIn` | `standard` | ease out | a menu: a 4-point drop and a fade |
 | `menuOut` **(C)** | `quick` | ease out | a menu: a fade |
 | `menu` | | | a menu's `.transition`: `menuIn` coming, `menuOut` going |
@@ -297,30 +290,30 @@ curve (a change in place), it is ease out **(C)**.
   in and out, ease out) **(C)**.
 
 - Exceptions, constants of their own components: `InkSymbol` (out 0.18 ease in, in 0.26 ease out after 0.04, blur
-  2.5; nothing else animates its frame, so the 0.3 ease-in-out around it goes **(C)**), and Welcome's backdrop, which is
+  2.5; nothing else animates its frame **(C)**), and Welcome's backdrop, which is
   scenery, not motion of a control (its hue drift of 0.8 s, its blobs).
 
 **DS-2.16 Icons never move.** An icon never moves or changes size within its control in an animation. A change from one
 symbol to another is an `InkSymbol` (the old one soaks away, the new one comes up in the same frame), the dropdown's
-chevron included (`chevron.down` to `chevron.up`, no longer turned). No SF Symbols replace effects for a change of icon.
+chevron included (`chevron.down` to `chevron.up`, never turned). No SF Symbols replace effects for a change of icon.
 A colour change alone blends, with no redraw. The one motion allowed is the outline button's bounce after a jump
 (`SoftIconButton(bounce:)`).
 
 ### 2.9 Sizes
 
-**DS-2.18 Fixed sizes are named** **(C)**; a value with no "becomes" is the code's:
+**DS-2.18 Fixed sizes are named** **(C)**:
 
 | Token | Points | What |
 |---|---|---|
 | `Look.toolbarHeight` | 46 | every screen's strip |
 | `Look.controlHeight` | 30 | fields, dropdowns, the default icon button |
 | `Look.segmentHeight` | 28 | a segment |
-| `Look.IconButtonSize.large`, `.medium`, `.small` | 30, 26, 22 | round icon buttons (24 becomes 22 or 26) |
-| `Look.TileSize.small`, `.dialog`, `.hero` | 24, 40, 64 | icon tiles (22 becomes 24, 44 becomes 40) |
+| `Look.IconButtonSize.large`, `.medium`, `.small` | 30, 26, 22 | round icon buttons |
+| `Look.TileSize.small`, `.dialog`, `.hero` | 24, 40, 64 | icon tiles |
 | `Look.rowIcon` | 18 × 16 | an icon's frame in a row, under the text's line |
 | `Look.menuMinWidth` | 210 | a menu panel |
-| `Look.Width.dialog`, `.panel` | 340, 420 | question cards (360 becomes 340), panel cards (360 and 440 become 420) |
-| `Look.panelHeight` | 520 | a panel with a list (560 becomes 520) |
+| `Look.Width.dialog`, `.panel` | 340, 420 | question cards, panel cards |
+| `Look.panelHeight` | 520 | a panel with a list |
 | `GalleryView.toolbarMinimum` | 490 | the sheet's narrowest |
 | `GalleryView.tileSide` | 160 | a gallery tile |
 | `GalleryView.placeWidth` | 222 | the place capsule |
@@ -336,20 +329,20 @@ DS-1.6 holds for every component here.
 | `glassSurface(in:)`, `softSurface(in:)`, `softInset(in:)` | `Surfaces.swift` | the three surfaces (DS-1.3, DS-2.10) |
 | `SheetToolbar` | `SheetToolbar.swift` | the strip at the top of every screen, the window's handle |
 | `SoftButtonStyle`, `PressInStyle` | `ButtonStyles.swift` | how a soft control and a gallery note answer |
-| `SoftIconButton` (from `GlassIconButton`) | `SoftIconButton.swift` | every round button |
-| `SoftTextButton` (from `GlassTextButton`) | `SoftTextButton.swift` | every capsule button with words |
-| `SoftToggle`, `SoftSlider` (from `GlassSlider`), `NumberField` | one file each | switch, slider, number |
-| `SoftSegments` (from `GlassSegments`) | `SoftSegments.swift` | a choice of a few, side by side or stacked |
-| `SoftField` (new), `TextArea` | one file each | a line of text; a few lines |
+| `SoftIconButton` | `SoftIconButton.swift` | every round button |
+| `SoftTextButton` | `SoftTextButton.swift` | every capsule button with words |
+| `SoftToggle`, `SoftSlider`, `NumberField` | one file each | switch, slider, number |
+| `SoftSegments` | `SoftSegments.swift` | a choice of a few, side by side or stacked |
+| `SoftField`, `TextArea` | one file each | a line of text; a few lines |
 | `ChoiceDropdown`, `DropdownLabel`, `dropdownMenus()` | `Dropdowns.swift` | a capsule with a menu dropping from it |
-| `MenuPanel` (new), `MenuRow` (new, from `ChoiceRow`), `ChoiceMenu`, `ActionMenu`, `MenuEvents` | `Menus.swift` | every menu |
+| `MenuPanel`, `MenuRow`, `ChoiceMenu`, `ActionMenu`, `MenuEvents` | `Menus.swift` | every menu |
 | `InfoMark` | `InfoMark.swift` | a mark that shows its words in a bubble |
-| `OverlayCard` (new) | `OverlayCard.swift` | a card over a screen: a question or a panel |
-| `ScreenCard` (new) **(C)** | `ScreenCard.swift` | a card on a screen: Settings', the shortcuts', Welcome's |
-| `SettingRow` (shared from Settings) | `SettingRow.swift` | a setting's name and control |
-| `ShortcutRecorder` (from `WideRecorder`) **(C)** | `ShortcutRecorder.swift` | every shortcut recorder |
-| `MessageLine` (new, from `ImportMessageCapsule`), `EmptyState` (new) | one file each | a message; an empty screen or area |
-| `IconTile`, `TileMark` (new), `KeyCombo`, `InkSymbol` | one file each | tile, mark on a tile, keys, a changing icon |
+| `OverlayCard` | `OverlayCard.swift` | a card over a screen: a question or a panel |
+| `ScreenCard` **(C)** | `ScreenCard.swift` | a card on a screen: Settings', the shortcuts', Welcome's |
+| `SettingRow` | `SettingRow.swift` | a setting's name and control |
+| `ShortcutRecorder` **(C)** | `ShortcutRecorder.swift` | every shortcut recorder |
+| `MessageLine`, `EmptyState` | one file each | a message; an empty screen or area |
+| `IconTile`, `TileMark`, `KeyCombo`, `InkSymbol` | one file each | tile, mark on a tile, keys, a changing icon |
 | `RoundCheck`, `ColorLabelRow`, `GradientSwatches` | one file each | a chosen-or-not row; label and accent swatches |
 
 The types of one row share its file ([CONVENTIONS.md CV-1.1](CONVENTIONS.md#1-files)).
@@ -367,11 +360,11 @@ symbol, for a notebook's bin), and a text face for a short label in place of a s
 draws the symbol in a token's colour (the filter button, in its label's colour) **(C)**. A button that opens a menu
 stays pressed while the menu is open, and the other buttons keep working.
 
-- Don't: the filter button, a notebook's delete, the notebook icon grid and the regex button drawn outside it.
+- Don't: a filter button, a notebook's delete, a grid of icons or a regex button drawn outside it.
 - `InfoMark` and a shortcut's reset are not `SoftIconButton`s: they keep their 16 points (the reset sits inside its
-  recorder, DS-3.10) and take hover and press from an unraised `SoftButtonStyle` (they had neither).
+  recorder, DS-3.10) and take hover and press from an unraised `SoftButtonStyle`.
 
-**DS-3.3 Every capsule button with words is a `SoftTextButton`:** `leafBody` semibold, padding 14 → `xl` 12 by `s` 6,
+**DS-3.3 Every capsule button with words is a `SoftTextButton`:** `leafBody` semibold, padding `xl` 12 by `s` 6,
 raised; `prominent` paints it in the accent, `role: .destructive` in red. Welcome's Back is painted like its Next;
 its Skip is plain white text over the backdrop, with no capsule (the owner's choices, 2026-12-05).
 
@@ -387,7 +380,7 @@ notebook picker and of the lists inside panel cards (fonts, backups) are `MenuRo
 - **The check** is at the row's right, in `leafMark` and `Look.accent`. In a menu where any row can be checked, every
   row keeps the check's room, so the titles line up. A row with a button laid over its end (a notebook's pencil, the
   trash's …) keeps that button's room instead; in such a menu (the places menu) the chosen row shows its icon in
-  `Look.accent` in place of the check, as it does now.
+  `Look.accent` in place of the check.
 - A destructive row is `Look.danger`, with a separator above it. A separator in a menu is a `Divider()` with `m` at the
   sides and `xs` above and below **(C)**.
 - A row that cannot act is shown at `Look.disabled` and does nothing.
@@ -396,7 +389,7 @@ notebook picker and of the lists inside panel cards (fonts, backups) are `MenuRo
 container opens the menu from its left edge, one in the right half from its right edge; a menu that would not fit moves
 in, never closer than 8 points (`Look.Space.m`) to the edge of the screen it is drawn over **(C)**. A menu that would
 not fit under its button goes above it, or beside it when neither fits (the table's menu); More and the outline hang 4
-points under the toolbar at the right **(C)**. The `ChoiceDropdown`s in Settings no longer centre their menus. A note's
+points under the toolbar at the right **(C)**. A note's
 right-click menu opens at the pointer and moves up to fit instead of flipping above it (`GalleryView.lift`).
 
 **DS-3.6 How menus are drawn and closed.**
@@ -437,22 +430,21 @@ The menu bar's menus are AppKit's: DS-3.22.
 - **Buttons in one order:** Cancel at the left, with `.keyboardShortcut(.cancelAction)` (Esc); the action at the right,
   painted red when it destroys. The action is `.defaultAction` (Return) only when it can be undone (trash, restore,
   archive, import, restore from a backup); on a card for an action that cannot be undone, Return does nothing (the
-  owner's choice, 2026-10-29). The backups and import confirmations, whose Esc did nothing, follow it too.
+  owner's choice, 2026-10-29).
 - Restore All, Empty Trash and every other confirmation ask on a card, wherever the gallery is.
 
 ### 3.5 Cards on a screen and settings
 
 **DS-3.8 A card on a screen is a `ScreenCard`** **(C)**: glass in `Radius.large`, `Inset.panel`, `xl` between its parts,
 an optional header (an `IconTile`, small, and a `leafHeadline` title; Welcome's cards have none), an optional detail
-line in `leafCaption` and `Look.muted`. Settings' `card()`, the shortcut screen's cards and Welcome's `glassCard` become
-it.
+line in `leafCaption` and `Look.muted`: in Settings, on the shortcut screen and in Welcome.
 
 **DS-3.9 A setting's row is a `SettingRow`:** the control beside the name while it fits, under it in a narrow sheet.
 Every row with a name and a control uses it, Welcome's look rows, the main shortcut's row and the templates included.
 
 **DS-3.10 Every shortcut recorder is a `ShortcutRecorder`:** KeyboardShortcuts' `RecorderCocoa` at 160 points (its
 SwiftUI view keeps to 130), the reset button inside it drawn like its ×, and a rule's words in an `InfoMark` beside it,
-never under the row. Welcome's recorder becomes one too, so a rule's warning shows there.
+never under the row. Welcome's recorder is one too, so a rule's warning shows there.
 
 ### 3.6 Fields
 
@@ -461,16 +453,14 @@ never under the row. Welcome's recorder becomes one too, so a rule's warning sho
 on glass without the inset surface: the find bar's fields. A field inside a menu row is exactly as tall as the row: it
 stands on an unseen `MenuRow` (the places menu's name fields).
 
-- Don't: the looks of today (the gallery's search, the new notebook's name, the rename field at 26 high, the font
-  search's inline modifiers, `fieldSurface()` with padding 12).
+- Don't: a field with a surface, a height or a padding of its own.
 
 ### 3.7 Messages and empty states
 
 **DS-3.12 A message is a `MessageLine`:** a symbol and a `leafCaption` text, no capsule, under what it is about. Its
 kind sets the colour: info `Look.muted`, warning `Look.warning`, error `Look.danger`.
 
-- Don't: the import's capsule in the accent or orange, the font chooser's orange caption, Settings' red caption, the
-  encryption card's red callout.
+- Don't: a message in a capsule, or a caption coloured by hand.
 
 **DS-3.13 An empty screen or area is an `EmptyState`:** an `IconTile` of 40, a `leafTitle` title, and one line in
 `leafCallout` that says what to do ("Press ⌘N to write one."). An empty list inside a panel is one `Look.muted` line,
@@ -490,7 +480,8 @@ notebook, a partly chosen group.
 
 **DS-3.16 Every screen begins with a `SheetToolbar`** of `toolbarHeight`, `Look.toolbarFill` ruled off by a line of
 `Look.hairline` at `Stroke.line`. Its empty parts drag the window. Welcome's top row is the exception: as tall, but
-clear over its backdrop, with no strip and no rule (the owner's choice, 2026-12-05). A sticky note's window has its own 34-point strip, a constant of `StickyNoteWindow`.
+clear over its backdrop, with no strip and no rule (the owner's choice, 2026-12-05). A sticky note's window has its own
+34-point strip, a constant of `StickyNoteWindow`.
 
 **DS-3.17 Nothing reports a width larger than it is offered.** An overflowing child widens the whole screen, and
 `NSHostingView` centres it, so everything slides past both edges. `SheetToolbar` takes `minWidth: 0`; the gallery
@@ -511,7 +502,7 @@ capsule swelled for a frame each time the trash opened.
   (`PressInStyle.hoverGrowth`, `pressDepth`), measured in points so a wide row moves as much as a tile.
 - A list row keeps its preview line, empty for a note with nothing under its title. Dates keep a fixed width. A note's
   colour label and pin stand together: before the title in a tile's top left, at a row's left centred on its height.
-- A note is outlined only while the arrow keys move a selection (`isSelectionShown`, from `selectionShown`) or while
+- A note is outlined only while the arrow keys move a selection (`isSelectionShown`) or while
   its menu is open, never because it was opened last.
 - The strip: layout, sort (the order's icon), filter (its icon alone, in its label's colour) and the place capsule at
   the left; Search, then New Note at the far right. No Settings button (the menu bar opens them, with Leaf's own nut,
@@ -535,13 +526,13 @@ icon into the title (13 points in a 20 × 16 box). A menu item without an icon h
 ### 3.10 The editor's drawing
 
 **DS-3.23 The editor draws with `EditorLook`,** in the Editor module: one value per idea, on the same steps as `Look`
-where a step fits. It holds the radii (a table 6 → `small` 8, a checkbox 3, a scroll bar 1.5, the completion panel
+where a step fits. It holds the radii (a table `small` 8, a checkbox 3, a scroll bar 1.5, the completion panel
 `medium` 12 and its rows `small` 8), the line widths, the room under a block that scrolls sideways (one value for tables
-and pictures, 10, which had 10 and 8), the copy label (11 points medium, `l` 10 from the right), the bullet, the
+and pictures, 10), the copy label (11 points medium, `l` 10 from the right), the bullet, the
 checkbox, the resize knob and the find highlights' opacities.
 
 **DS-3.24 The editor follows Leaf's accent:** the app hands the Settings accent to `EditorStyle`, and the ticked
-checkboxes, a picture's hover frame and tags are drawn in it (they were the macOS accent and teal). Links stay
+checkboxes, a picture's hover frame and tags are drawn in it. Links stay
 `linkColor`; code highlighting, callout kinds and find highlights stay system colours. The editor's look in DS-3.23 and
 DS-3.24 is the owner's choice of 2026-10-28, which narrows the earlier "redesign only the tables" (CLAUDE.md).
 
@@ -591,16 +582,15 @@ placeholder **(C)**.
 `ScreenCard`s; **sentence case** for setting names, descriptions, placeholders, messages, an empty state's title and
 line, and a question card's title, which is a question ("Delete this note forever?"). A command's name is the same
 everywhere it appears, as the menu writes it: in the shortcut list, in Welcome and to VoiceOver ("New Note", not "New
-note"); a context menu may leave out the object it is about ("Delete" for "Delete Note"). The 12 pairs that differ only
-in capitals become one string each; the 2 that also differ in an ellipsis (All Shortcuts…, New Notebook…) follow
-DS-4.5.
+note"); a context menu may leave out the object it is about ("Delete" for "Delete Note"). Two strings
+never differ only in capitals.
 
 **DS-4.5 Ellipses.** One character, `…`. A command that needs more before it acts (a panel, a card, a form, a question)
 has one; a command that acts at once or only shows a screen has none. The ellipsis belongs to a menu item or a button,
 not to the command's name in the shortcut list or an accessibility label **(C)**.
 
-- Fix: Search All Notes… and All Shortcuts… (they only show a screen) lose theirs; Empty and Restore in the trash's menu
-  (they ask) gain one; Delete Notebook…, an accessibility label, loses it, as Edit Notebook has none.
+- So Search All Notes and All Shortcuts (they only show a screen) have none, Empty… and Restore… in the trash's menu
+  (they ask) have one, and Delete Notebook, an accessibility label, has none, like Edit Notebook.
 
 ### 4.3 Russian forms
 
@@ -661,8 +651,8 @@ trash.
 | an encrypted note | encrypted note | зашифрованная заметка | |
 | a reminder | reminder | напоминание | |
 
-- ⌃⌥G's command becomes Show Gallery.
-- Russian words that collided are split **(C)**: Layout «Раскладка» and View «Вид»; Default «Стандартный» and Normal
+- ⌃⌥G's command is Show Gallery.
+- Russian words that would collide are split **(C)**: Layout «Раскладка» and View «Вид»; Default «Стандартный» and Normal
   «Обычный»; Title «Название» (a note's) and Header «Заголовок» (a table's).
 
 ## 5. Checking a screen

@@ -165,9 +165,9 @@ extension Look {
     enum Motion {
         /// Hover, press, a fade out, a small change, the sheet sliding in and out, in seconds.
         static let quick: TimeInterval = 0.15
-        /// Menus, unfolding, a switch, in seconds.
+        /// Menus, unfolding, a switch, a new place's notes coming in, in seconds.
         static let standard: TimeInterval = 0.22
-        /// The place switch, the sort and the filter, the new notebook's flight, Welcome's steps, in seconds.
+        /// The sort and the filter, the new notebook's flight, Welcome's steps, in seconds.
         static let slow: TimeInterval = 0.35
         /// A control's lift or highlight under the pointer.
         static let hover = Animation.easeOut(duration: quick)

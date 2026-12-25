@@ -1472,6 +1472,7 @@ public final class MarkdownEditor: NSObject {
 // MARK: NSTextViewDelegate
 
 extension MarkdownEditor: NSTextViewDelegate {
+    /// Notes a table row the change is about to empty, which goes once the text has changed.
     public func textView(
         _ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?
     ) -> Bool {
@@ -1482,6 +1483,7 @@ extension MarkdownEditor: NSTextViewDelegate {
         return true
     }
 
+    /// Follows an edit: the styling, the app's callback, the suggestions and the table's button.
     public func textDidChange(_ notification: Notification) {
         removeEmptiedTableRow()
         flushInvalidation()
@@ -1490,6 +1492,7 @@ extension MarkdownEditor: NSTextViewDelegate {
         placeTableButtonSoon()
     }
 
+    /// Follows the caret: the line under it shows its Markdown.
     public func textViewDidChangeSelection(_ notification: Notification) {
         flushInvalidation()
         updateRevealedLines()
@@ -1498,12 +1501,14 @@ extension MarkdownEditor: NSTextViewDelegate {
         placeTableButtonSoon()
     }
 
+    /// The editor's own undo, emptied when a note loads.
     public func undoManager(for view: NSTextView) -> UndoManager? { undo }
 }
 
 // MARK: NSTextStorageDelegate
 
 extension MarkdownEditor: NSTextStorageDelegate {
+    /// Keeps the parsed document and what is measured from it in step with every change of characters.
     public func textStorage(
         _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
         range editedRange: NSRange,
@@ -1550,6 +1555,7 @@ extension MarkdownEditor: NSTextStorageDelegate {
 // MARK: NSTextContentStorageDelegate
 
 extension MarkdownEditor: NSTextContentStorageDelegate {
+    /// The paragraph as it is shown, its Markdown hidden off the caret line; the stored text stays plain.
     public func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange)
         -> NSTextParagraph?
     {
@@ -1576,6 +1582,7 @@ extension MarkdownEditor: NSTextContentStorageDelegate {
 // MARK: NSTextLayoutManagerDelegate
 
 extension MarkdownEditor: NSTextLayoutManagerDelegate {
+    /// The fragment that draws what a line shows beside its text: a table's grid, a picture, bars and boxes.
     public func textLayoutManager(
         _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation,
         in textElement: NSTextElement

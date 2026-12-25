@@ -6,7 +6,7 @@ How Leaf's Swift is written: one way for each kind of task. The owner chose thes
 **(C)**: it is Claude's choice, made by the Swift API Design Guidelines where they speak and otherwise by the variant
 that changes the least code, and a (C) rule chosen for another reason gives it. The mark covers the sentence, row or
 bullet it ends, or the whole rule when it is in the rule's title. A (C) rule applies like any other until the owner
-changes it; the owner reviews them in phase 3.
+changes it.
 
 - **Scope.** `Sources/`, `App/`, `Tests/`, `UITests/` and `Package.swift`. Not `Sources/Editor/EmojiData.swift`
   (generated) or `Spikes/` (throwaway).
@@ -15,15 +15,10 @@ changes it; the owner reviews them in phase 3.
   rules of the editor's architecture are in [CLAUDE.md](../../CLAUDE.md) and [ARCHITECTURE.md](../ARCHITECTURE.md);
   nothing here weakens them.
 - **Ids.** Each rule has an id (CV-n.m) for the drift report and the backlog. A rule is checked by reading the code;
-  `scripts/check-design.sh` checks the ones a script can, naming the rule in each finding, and four swift-format rules
-  join when phase 6 ends (CV-15.1).
-- **Examples.** "Do" and "Don't" come from this code base. A "Do" shows the rule's form: as the code has it, or, where
-  phase 6 has still to bring the code there, the name or file it gets (`GalleryModel.swift`, `presentAlert` internal).
-  A "don't" is quoted as the code stood at the inventory (`b63dfe8`); phase 6 brings it to the rule.
-- **Changes of behaviour.** Some rules change what a person sees or how Leaf acts once the code follows them; phase 5
-  marks the backlog items that do, for the owner to look at, as DESIGN_SYSTEM.md does for visible changes.
-- **Notes for the cleanup.** Three passages are notes for the cleanup, not rules, and go when phase 6 ends: CV-5.3's
-  "Phase 6 reads all 88", the count of places in CV-7.4's "Do" and the sentence above §14's table.
+  `scripts/check-design.sh` checks the ones a script can, names the rule in each finding and fails CI on any; four
+  swift-format rules check others (CV-15.1).
+- **Examples.** "Do" and "Don't" come from this code base. A "Don't" is quoted as the code stood before the cleanup
+  (`b63dfe8`, its files and lines too), and so are the copies in §14's last column: the code no longer has them.
 - **Changing a rule** changes this document first, then the code.
 - **Renames.** A rename this document asks for also renames the identifier where CLAUDE.md, ARCHITECTURE.md or an ADR
   names it, in the same commit, so their rules keep pointing at the code (`sheetShown`, `Backups.isInside`,
@@ -278,8 +273,6 @@ comment after it or right above it says why the failure is harmless. Never on a 
 try? FileManager.default.removeItem(at: partial)  // our own unfinished backup; the next run retries
 ```
 
-- Phase 6 reads all 88 and turns the others into `do`/`catch` or `throws`.
-
 **CV-5.4 Catching a specific error (C):** `catch FontLibraryError.notAFont` for a case, `catch is ExternalProgramError`
 for a type, `catch let error as BackupError` to use it. Not `error is` or `case … = error` after a general catch.
 
@@ -287,7 +280,7 @@ for a type, `catch let error as BackupError` to use it. Not `error is` or `case 
 `fatalError` only in an `init(coder:)` that is never called. No `!` force unwrap, no `as!`, no `try!`, in the app, the
 modules or the tests: a `guard` that returns, throws or reports, or `preconditionFailure` with the reason; in tests
 `try #require`. A declared `T!` (an implicitly unwrapped optional) counts as a force unwrap, with the same exceptions as
-`!` (the owner's choice, 2026-10-29). swift-format checks both outside the tests once phase 6 ends (CV-15.1); it skips
+`!` (the owner's choice, 2026-10-29). swift-format checks both outside the tests (CV-15.1); it skips
 every file that imports `Testing` or `XCTest`, so in the tests they are checked by reading.
 
 - Don't: `MarkdownEditor.swift:1557-1559`, `ReminderPreset.swift:13`, `Export.swift:130` (`as!`),
@@ -380,7 +373,7 @@ continuation over `DispatchQueue.global()`, with a comment that says why.
 **CV-7.4 `[weak self]` in every escaping closure and every `Task` of a class** (controllers, windows, models). A strong
 capture is allowed only with a comment that says why it must keep the object alive.
 
-- Do: `Task { [weak self] in … }` (102 places in the controllers).
+- Do: `Task { [weak self] in … }`.
 - Don't: the `pendingLinks` closures (SheetController+Links) and `StickyNoteWindow.close()`'s task without a comment; a
   sticky note that must finish saving while it closes says so.
 
@@ -463,8 +456,8 @@ names are note titles. Only fixed text is `.public`.
 **CV-9.1 Every type and every non-private member has a `///`.** What a system protocol asks for (`body`,
 `makeBody`, `makeNSView`, `errorDescription`, a delegate's method) needs none, and neither does an enum's case whose
 name says it. A private member has one when its reason is not plain from its name. The first sentence says what it is or
-does; the next say why, when that is not obvious.
-`AllPublicDeclarationsHaveDocumentation` checks the public ones once phase 6 ends (CV-15.1).
+does; the next say why, when that is not obvious. `AllPublicDeclarationsHaveDocumentation` checks the public ones
+(CV-15.1), a delegate's methods too: a public one says what Leaf does there.
 
 - Don't: about 35 members of the `SheetController` parts without one (`SheetController.swift:546`,
   `SheetController+Gallery.swift:280`, `SheetController+NoteTools.swift:42`…), about a dozen in Editor
@@ -635,8 +628,7 @@ names.
 - LeafCore writes no words of its own into what a person sees **(C)**: a new notebook's name, the import folder's and
   a picture's come from the app, as a new note's prefix already does (`NoteStore.swift:125`). A name that code reads
   back or an ADR fixes stays the same in every language: a backup's (`Backups.namePrefix`, ADR-0013) and a conflict
-  copy's suffix (ADR-0005). This changes the names of new files for Russian users, so it is a backlog item for the owner
-  to look at.
+  copy's suffix (ADR-0005). So the names of new files are in the person's language.
 - Editor has no localization of its own: the app hands it every word (`MarkdownEditor`'s labels), and Editor's English
   defaults are written once (`CompletionPanel`'s "Suggestions" is written twice).
 
@@ -687,9 +679,8 @@ would take to show: `XCTAssertFalse(waitUntil(timeout: 5) { … })`.
 note, the red PNG, the Moscow calendar, the seeded generator, the editor set-up. A test target cannot depend on another,
 and a support target for these few helpers is not worth it **(C)**, so a helper two test modules need is the same copy
 in each one's TestSupport.swift (an exception to §14); the UI tests keep theirs in their own target. A temporary folder
-is a
-`TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID and
-released.
+is a `TemporaryFolder` (removed in `deinit`), with the one prefix `LeafTests-`. A test pasteboard is named with a UUID
+and released.
 
 - Don't: `savedNote(_:)` five times; a red PNG drawn six times; `EmojiTests.makeEditor()` as the shared editor set-up of
   five other files; `FontTests` and `ImageTests` folders never removed; the six folder prefixes; fixed pasteboard names
@@ -717,8 +708,7 @@ positions in the same notation **(C)**, not as `NSRange`s, `range(of:)` or hard-
 
 ## 14. One helper per task
 
-For each task the code does in several places, one helper does it, and the copies call it **(C)**. Where the table names
-a helper that does not exist yet, phase 6 makes it from the best of the copies.
+For each task the code does in several places, one helper does it, and every place calls it **(C)**.
 
 | Id | Task | The one helper | Replaces |
 |---|---|---|---|
@@ -733,7 +723,7 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 | CV-14.9 | Is this offset in code? | `EditCommands.isInCode` | the copy inline in EditCommands (:243-248) |
 | CV-14.10 | A position kept inside the text | `clamped()` | `min(x, storage.length)` six times |
 | CV-14.11 | A line and its break | one helper in MarkdownEditor | written out six times |
-| CV-14.12 | A bold face | `EditorStyle.face(size:bold:)` | `NSFontManager` in MarkdownEditor and ParagraphStyler |
+| CV-14.12 | A bold face | `EditorStyle.face(size:bold:)`; a trait added to a font that is there is `NSFontManager.convert` | `NSFontManager` in MarkdownEditor and ParagraphStyler |
 | CV-14.13 | A span's kind | a computed `is…` on `SpanKind` | `if case … { true } else { false }`, `==` and `switch` |
 | CV-14.14 | Choosing a folder or file | one helper that activates Leaf and runs `NSOpenPanel` | SettingsView, FontChooser, ImportView |
 | CV-14.15 | A path shown to a person | one helper with `abbreviatingWithTildeInPath` | SettingsView ×2, WelcomeView |
@@ -745,9 +735,8 @@ a helper that does not exist yet, phase 6 makes it from the best of the copies.
 
 ## 15. Lint
 
-**CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). When phase 6 ends, `.swift-format` also
-turns on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the owner's choice,
-2026-10-28) and `NeverUseImplicitlyUnwrappedOptionals` (2026-10-29, for CV-5.5's `T!`), and they fail the lint like the
-other rules; nothing reports them before then (the owner's choice, 2026-10-29).
+**CV-15.1 swift-format** runs as in CLAUDE.md (`swift format lint --strict`). Beyond its default rules,
+`.swift-format` turns on `AllPublicDeclarationsHaveDocumentation`, `NeverForceUnwrap` and `NeverUseForceTry` (the
+owner's choice, 2026-10-28) and `NeverUseImplicitlyUnwrappedOptionals` (2026-10-29, for CV-5.5's `T!`).
 
 **CV-15.2 Clean builds have no compiler warnings.**

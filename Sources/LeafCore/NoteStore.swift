@@ -296,12 +296,9 @@ public actor NoteStore {
 
     /// The macOS Trash, under file coordination, so a picture removed by mistake can still be put back.
     static func moveToSystemTrash(_ url: URL) throws {
-        var coordinationError: NSError?
-        var trashError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) {
-            do { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) } catch { trashError = error }
+        try coordinated(writing: url, options: .forDeleting) {
+            try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
         }
-        if let error = coordinationError ?? trashError { throw error }
     }
 
     // MARK: Notes
@@ -393,7 +390,7 @@ public actor NoteStore {
         // A folder removed outside Leaf comes back with the note, so nothing typed is left out of reach (audit DS-15).
         try FileManager.default.createDirectory(
             at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try coordinatedWrite(note.url) { url in
+        try Self.coordinated(writing: note.url) { url in
             if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
                 // Sealed meanwhile, on another Mac: plain text never goes over it, and stays in the journal instead.
                 if key == nil, !NoteCipher.isSealed(note.body),
@@ -648,12 +645,7 @@ public actor NoteStore {
         let from = url.deletingLastPathComponent()
         guard from.isSameFile(as: trashFolder) || isStack(from) else { throw NoteStoreError.notInTrash(url) }
         let text = (try? coordinatedRead(url)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        var coordinationError: NSError?
-        var deleteError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
-            do { try FileManager.default.removeItem(at: url) } catch { deleteError = error }
-        }
-        if let error = coordinationError ?? deleteError { throw error }
+        try Self.coordinated(writing: url, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
         if isStack(from) { _ = try? removeIfEmpty(from) }
         return text
     }
@@ -739,7 +731,8 @@ public actor NoteStore {
     /// Deletes each sealed copy that is still a regular file in `attachments`.
     private func removeSealedCopies(_ copies: [URL]) {
         for copy in copies {
-            try? coordinatedWrite(copy, options: .forDeleting) { url in  // one left is unreadable without its key
+            // One left is unreadable without its key.
+            try? Self.coordinated(writing: copy, options: .forDeleting) { url in
                 guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }
                 try FileManager.default.removeItem(at: url)
             }
@@ -811,7 +804,7 @@ public actor NoteStore {
         else { return pictures }
         return pictures.filter { picture in
             do {
-                try coordinatedWrite(picture, options: .forDeleting) { url in
+                try Self.coordinated(writing: picture, options: .forDeleting) { url in
                     guard isOriginal(url) else { throw CocoaError(.fileNoSuchFile) }  // not the file written
                     try FileManager.default.removeItem(at: url)
                 }
@@ -897,7 +890,7 @@ public actor NoteStore {
             }
             beforeRemovingOriginal(original)
             do {
-                try coordinatedWrite(original, options: .forDeleting) { url in
+                try Self.coordinated(writing: original, options: .forDeleting) { url in
                     // Changed since it was checked: no longer a regular file in `attachments`, or another file in its
                     // place while the folder was read.
                     guard isOriginal(url), entry.isFile(at: url.path) else { throw CocoaError(.fileNoSuchFile) }
@@ -1080,12 +1073,7 @@ public actor NoteStore {
     private func removeIfEmpty(_ folder: URL) throws -> Bool {
         let left = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
-        var coordinationError: NSError?
-        var deleteError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: folder, options: .forDeleting, error: &coordinationError) {
-            do { try FileManager.default.removeItem(at: $0) } catch { deleteError = error }
-        }
-        if let error = coordinationError ?? deleteError { throw error }
+        try Self.coordinated(writing: folder, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
         return true
     }
 
@@ -1447,20 +1435,14 @@ public actor NoteStore {
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         var deleted = false
-        var coordinationError: NSError?
-        var deleteError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { url in
-            guard let data = try? Data(contentsOf: url), let string = String(validating: data, as: UTF8.self),
+        try Self.coordinated(writing: url, options: .forDeleting) { url in
+            guard let data = try? Data(contentsOf: url),  // one that cannot be read may hold text: it stays
+                let string = String(validating: data, as: UTF8.self),
                 NoteText(parsing: string).isBlank(allowingKeys: Self.ownKeys)
             else { return }
-            do {
-                try FileManager.default.removeItem(at: url)
-                deleted = true
-            } catch {
-                deleteError = error
-            }
+            try FileManager.default.removeItem(at: url)
+            deleted = true
         }
-        if let error = coordinationError ?? deleteError { throw error }
         return deleted
     }
 
@@ -1584,13 +1566,13 @@ public actor NoteStore {
             // Its folder may be gone: made again, the text is back where it was (audit DS-15).
             try FileManager.default.createDirectory(
                 at: entry.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try coordinatedWrite(entry.url) { try Self.safeWrite(data, to: $0) }
+            try Self.coordinated(writing: entry.url) { try Self.safeWrite(data, to: $0) }
             return .restored(entry.url)
         }
         var text = NoteText(parsing: entry.text)
         text["id"] = UUID().uuidString
         let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
-        try coordinatedWrite(copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
+        try Self.coordinated(writing: copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
         return .savedAsConflictCopy(copy)
     }
 
@@ -1776,8 +1758,10 @@ public actor NoteStore {
         }
     }
 
-    private func coordinatedWrite(
-        _ url: URL, options: NSFileCoordinator.WritingOptions = .forReplacing, _ body: (URL) throws -> Void
+    /// Runs `body`, which writes or deletes the file it is given, under file coordination, and throws its error or the
+    /// coordinator's.
+    static func coordinated(
+        writing url: URL, options: NSFileCoordinator.WritingOptions = .forReplacing, _ body: (URL) throws -> Void
     ) throws {
         var coordinationError: NSError?
         var bodyError: Error?

@@ -54,8 +54,7 @@ public enum Backups {
     /// file is read under file coordination; one that cannot be read fails the whole backup. The backup made before a
     /// restore spares the one about to be restored (`restored`): it may be the oldest, the next to go.
     @discardableResult
-    @concurrent
-    public static func make(
+    @concurrent public nonisolated static func make(
         notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date(),
         sparing restored: Backup? = nil
     ) async throws -> Backup {
@@ -295,8 +294,9 @@ public enum Backups {
     /// Brings the notes back from `backup` without losing anything: a note that is missing is written back; one that
     /// differs goes to Leaf's trash first; identical files and notes written since are left alone. Make a backup of
     /// the current state first, and open the notes folder again afterwards.
-    @concurrent
-    public static func restore(_ backup: Backup, into store: NoteStore) async throws -> RestoreReport {
+    @concurrent public nonisolated static func restore(_ backup: Backup, into store: NoteStore) async throws
+        -> RestoreReport
+    {
         var report = RestoreReport()
         var sources = [(backup.url.appending(path: notesName), store.folder)]
         let archive = backup.url.appending(path: archiveName)
@@ -317,7 +317,7 @@ public enum Backups {
                 }
                 try FileManager.default.createDirectory(
                     at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try coordinated(writing: target) { try NoteStore.safeWrite(saved, to: $0) }
+                try NoteStore.coordinated(writing: target) { try NoteStore.safeWrite(saved, to: $0) }
             }
         }
         return report
@@ -363,15 +363,6 @@ public enum Backups {
         var coordinationError: NSError?
         var bodyError: Error?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { url in
-            do { try body(url) } catch { bodyError = error }
-        }
-        if let error = coordinationError ?? bodyError { throw error }
-    }
-
-    private static func coordinated(writing url: URL, _ body: (URL) throws -> Void) throws {
-        var coordinationError: NSError?
-        var bodyError: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
             do { try body(url) } catch { bodyError = error }
         }
         if let error = coordinationError ?? bodyError { throw error }

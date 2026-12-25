@@ -300,8 +300,7 @@ every file that imports `Testing` or `XCTest`, so in the tests they are checked 
 `NoteStore.coordinatedRead` and `Backups.coordinated(reading:)`, moving through `coordinatedMove`, writing and deleting
 through one `coordinated(writing:options:)` in LeafCore that NoteStore and Backups share.
 
-- Don't: `Backups.coordinated(writing:)`, the same code as `NoteStore.coordinatedWrite`; the four `.forDeleting` sites
-  in NoteStore written out by hand.
+- Do: `NoteStore.coordinated(writing:options:)` for every write and every delete, in `Backups` too.
 
 ## 6. After a failure
 

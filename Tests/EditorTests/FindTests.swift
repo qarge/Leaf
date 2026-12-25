@@ -106,6 +106,15 @@ struct FindPatternTests {
         #expect(pattern.replacingAll("[$1]", in: text) == "x[foo]bar")
     }
 
+    /// A group that never gives back (`++`, `(?>…)`) looks past the match's end before another branch takes it.
+    @Test(arguments: [("(\\d++)(?!px)|(\\d)", "12px"), ("(?>(a+))(?=a)|(aa)", "aaac")])
+    func oneMatchFillsTheSameGroupsAsReplaceAll(_ query: String, _ text: String) throws {
+        let pattern = FindMatches.Pattern(query, isRegularExpression: true)
+        let match = try #require(pattern.ranges(in: text).first)
+        let one = pattern.replacement("<$1|$2>", for: match, in: text)
+        #expect(pattern.replacingAll("<$1|$2>", in: text).hasPrefix(one))
+    }
+
     @Test func aBrokenExpressionFindsNothing() {
         let pattern = FindMatches.Pattern("(unclosed", isRegularExpression: true)
         #expect(pattern.isBroken)

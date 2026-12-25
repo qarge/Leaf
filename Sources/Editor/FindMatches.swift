@@ -45,10 +45,10 @@ public enum FindMatches {
         /// What `replacement` becomes for the match at `range`: the text itself, or the template filled in.
         public func replacement(_ replacement: String, for range: NSRange, in text: String) -> String {
             guard let regularExpression else { return replacement }
-            // The expression sees the text around the match, as it did when it was found (`(?=…)`, `\b`, `^`).
-            guard
-                let match = regularExpression.firstMatch(
-                    in: text, options: [.withTransparentBounds, .withoutAnchoringBounds], range: range)
+            // Found again in the whole text, as Replace All finds it: searched for in its own range alone, it could
+            // fill other groups (`(?=…)`, `\b`, `a++` look past its end).
+            let whole = NSRange(location: 0, length: (text as NSString).length)
+            guard let match = regularExpression.matches(in: text, range: whole).first(where: { $0.range == range })
             else { return replacement }
             return regularExpression.replacementString(for: match, in: text, offset: 0, template: replacement)
         }

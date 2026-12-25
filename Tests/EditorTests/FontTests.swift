@@ -111,6 +111,19 @@ import Testing
         await #expect(throws: CocoaError.self) { try await FontLibrary.registerAddedFonts(in: fonts) }
     }
 
+    /// A font that could not be removed stays chosen, so it must go on drawing the text.
+    @Test func aFontThatCannotBeRemovedStaysRegistered() throws {
+        let fonts = try Self.folder()
+        try FontLibrary.add([Self.georgia], to: fonts)
+        let copy = try #require(try FontLibrary.addedFonts(in: fonts)["Georgia"]?.first)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fonts.path)
+        #expect(throws: CocoaError.self) { try FontLibrary.remove(family: "Georgia", from: fonts) }
+        #expect(Self.isRegistered(copy))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fonts.path)
+        try FontLibrary.remove(family: "Georgia", from: fonts)
+        #expect(!Self.isRegistered(copy))
+    }
+
     @Test func aFamilyThisMacHasNeedsNoDownload() async throws {
         try await FontLibrary.download("Georgia", timeout: .seconds(20))
     }

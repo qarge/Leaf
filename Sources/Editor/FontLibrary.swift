@@ -118,7 +118,12 @@ public enum FontLibrary {
             var error: Unmanaged<CFError>?
             _ = CTFontManagerUnregisterFontsForURL(file as CFURL, .process, &error)
             _ = error?.takeRetainedValue()
-            try FileManager.default.removeItem(at: file)
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)  // still there, and maybe in use
+                throw error
+            }
         }
     }
 

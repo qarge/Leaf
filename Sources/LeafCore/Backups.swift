@@ -50,9 +50,10 @@ public enum Backups {
 
     // MARK: Making backups
 
-    /// Copies the notes and the archive into a new backup in `backups`, then keeps only the newest `kept` ones. Every
-    /// file is read under file coordination; one that cannot be read fails the whole backup. The backup made before a
-    /// restore spares the one about to be restored (`restored`): it may be the oldest, the next to go.
+    /// Copies the notes and the archive into a new backup in `backups`, then keeps the newest `kept` ones and those
+    /// `prune` spares. Every file is read under file coordination; one that cannot be read fails the whole backup. The
+    /// backup made before a restore spares the one about to be restored (`restored`): it may be the oldest, the next to
+    /// go.
     @discardableResult
     @concurrent public nonisolated static func make(
         notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date(),
@@ -153,12 +154,17 @@ public enum Backups {
 
     /// Deletes the oldest backups beyond `count`. Only backups `list` recognizes are ever deleted, and never one that
     /// is or holds a folder in use (`live`): notes opened from inside a backup would go with it (audit DS-12), and so
-    /// would the backup a restore is about to read. The newest one that holds an archive stays too: while the archive's
-    /// disk is away, the backups made have none of its notes.
+    /// would the backup a restore is about to read. The newest one with files in its archive stays too: while the
+    /// archive's disk is away, the backups made have none of its notes.
     static func prune(in backups: URL, keeping count: Int, sparing live: [URL]) {
         let fileManager = FileManager.default
         let all = list(in: backups)
-        let archived = all.first { fileManager.fileExists(atPath: $0.url.appending(path: archiveName).path) }
+        let archived = all.first { backup in
+            let archive = backup.url.appending(path: archiveName)
+            guard fileManager.fileExists(atPath: archive.path) else { return false }
+            // Empty when the disk's mount point outlives it as an empty folder. One that cannot be read may hold notes.
+            return (try? files(in: archive))?.isEmpty != true
+        }
         for backup in all.dropFirst(count)
         where backup != archived && !live.contains(where: { $0.isInside(backup.url) }) {
             // Hidden first, as an unfinished one: what cannot be deleted now shows in no list, and the next backup

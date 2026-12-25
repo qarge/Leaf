@@ -105,8 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
-- - Restore All, Empty Trash and the actions on a stack said nothing when the trash, or a stack in it, could not be read;
-  now they say so instead of seeming to have worked.
+- - Restore All, Empty Trash and the actions on a stack said nothing when the trash, or a stack in it, could not be read; now they say so instead of seeming to have worked.
 - A save that fails is always told: after a failed save in a note's own window, a later one was only logged, even when saves had gone well in between.
 - A self-deleting note whose day or period holds a plus sign (`+026`), which Leaf never writes, is kept, like one with any other malformed date.
 - A picture without a name of its own is named by the date with the year first and a 24-hour time (`Image 2026-09-30 14.05`), as every other name Leaf makes. It was `09-30-2026 02.05`, the same for two in the morning and two in the afternoon.
@@ -120,7 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After a card over the gallery closes, the gallery has the keyboard again: its arrows and Return no longer wait for a click.
 - The archive switch, its question and the folder choices wait for a restore still running.
 - Restoring the oldest of the 30 backups kept deleted that backup before a note was read from it, because the backup made before the restore pushed it out. The backup made before a restore now leaves the chosen one alone, and no daily backup runs while the list of backups is open.
-- A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup, or make it fail; so could a note renamed only in letter case.- A backup no longer leaves the archive out without a word when its disk goes away while the notes are copied, and while that disk is away the newest backup that holds the archive is kept, however many are made meanwhile.
+- A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup, or make it fail; so could a note renamed only in letter case.
+- A backup no longer leaves the archive out without a word when its disk goes away while the notes are copied, and while that disk is away the newest backup that holds the archive is kept, however many are made meanwhile.
 - Deleting an old backup no longer unlocks a note that a tool for removing duplicates had linked to its copy, and a backup that could not be deleted whole is tried again.
 
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.

@@ -202,6 +202,7 @@ extension SheetController {
                     await store.discardSealedCopies(links.copies, of: current)
                     throw error
                 }
+                notesNotSaved.remove(written.id)
                 guard note?.id == written.id else { return sealed.originals }
                 note = written
                 if sealed.body != typed {
@@ -212,7 +213,7 @@ extension SheetController {
                 return sealed.originals
             }
         } catch {
-            reportSaveError(error, of: note?.id)
+            reportSaveError(error, of: start.id)
             originals = nil
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not

@@ -21,11 +21,12 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
 - **When** (revised 2026-10-06). "Back Up Now" always works. Daily backups are a setting, off by default
   (`dailyBackups`): when on, a backup is made whenever Leaf runs and the newest is older than a day. Before a backup
   the note being written is saved. The 30 newest backups are kept; older ones are deleted. The
-  newest backup that holds an `Archive/` stays beyond the 30: while the archive's disk is away, the backups made hold
-  none of its notes (2026-12-25). The backup made before a restore leaves the one about to be read alone (2026-12-24: it deleted the oldest one, also
-  when that was the one chosen), and no daily backup runs while the list of backups is open. That holds for this
-  one restore, in this Leaf: another Mac sharing the backups folder may still delete the backup, and so may the next
-  backup after a restore that failed partway.
+  newest backup with files in its `Archive/` stays beyond the 30: while the archive's disk is away, the backups made
+  hold none of its notes (2026-12-25). A disk whose mount point stays behind as an empty folder looks like an emptied
+  archive: that backup is made, without the archive's notes. The backup made before a restore leaves the one about to
+  be read alone (2026-12-24: it deleted the oldest one, also when that was the one chosen), and no daily backup runs
+  while the list of backups is open. That holds for this one restore, in this Leaf: another Mac sharing the backups
+  folder may still delete the backup, and so may the next backup after a restore that failed partway.
 - **What.** One plain folder per backup, `Leaf Backup YYYY-MM-DD HH.mm.ss`, readable in Finder without Leaf:
   - `Notes/`: the notes folder, subfolders included (the archive when it is inside, `attachments/`), without hidden
     files and the trash;

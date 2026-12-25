@@ -31,9 +31,10 @@ enum DateStamp {
     /// `2026-09-30T11:05:09Z`, as the `created` key holds a moment.
     static func moment(_ date: Date) -> String { date.formatted(.iso8601) }
 
-    /// The moment `text` holds, or nil for anything `moment(_:)` does not write.
+    /// The moment `text` holds, in `moment(_:)`'s form or a close one another app writes (an offset, fractions of a
+    /// second); nil when it is none.
     static func date(ofMoment text: String) -> Date? {
-        try? Date.ISO8601FormatStyle().parse(text)  // malformed, by hand or by another app: read as no date
+        try? Date.ISO8601FormatStyle().parse(text)  // no date: the note is treated as one without the key
     }
 
     private static func style(_ format: Date.FormatString, in timeZone: TimeZone) -> Date.VerbatimFormatStyle {

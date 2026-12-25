@@ -398,12 +398,18 @@ import os
     }
 
     /// With the archive's disk away, the backups made meanwhile hold none of it.
-    @Test func theNewestBackupWithAnArchiveStays() async throws {
+    /// A disk that is away leaves no folder, or its mount point as an empty one.
+    @Test(arguments: [false, true]) func theNewestBackupWithAnArchiveStays(leavingItsFolder: Bool) async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: outsideArchive)
         let start = Date(timeIntervalSince1970: 1_790_000_000)
         for day in 0..<4 {
-            if day == 2 { try FileManager.default.removeItem(at: outsideArchive) }
+            if day == 2 {
+                try FileManager.default.removeItem(at: outsideArchive)
+                if leavingItsFolder {
+                    try FileManager.default.createDirectory(at: outsideArchive, withIntermediateDirectories: true)
+                }
+            }
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
                 now: start.addingTimeInterval(Double(day) * 86_400))

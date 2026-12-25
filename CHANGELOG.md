@@ -68,11 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the places menu a notebook's pencil, now a pencil in a square, sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
 - New Notebook… in the places menu turns into a field for the name, like a notebook's rename. Return makes the notebook: its row flies up as a raised tile to its place in the list while the others make room, and New Notebook… is back below. The menu stays open and the gallery stays where it was; Esc or an empty name gives the button back. The card over the gallery is now only for moving a note.
 - The filter button's icon fills like ink spreading from its centre when a filter comes on, and drains back into it when it goes, its lines staying put.
-- Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
-- What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
+- Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts in Settings, or ⌘/), which lists the fixed keys beside them.
+- What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where You Left Off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
 - Gallery tiles are squares of one size, laid out from the top left; a wider sheet adds a column once there is room for it.
 - The main buttons (Restore, Create…) are raised in the accent colour, like the red ones; neither glows under the pointer.
-- A stack opened from the trash is plainer: its name and a close button, Select All at the top of its notes, where to put them back as two segments (Its notebook, All Notes), Delete Forever… and Restore N Notes.
+- A stack opened from the trash is plainer: its name and a close button, Select All at the top of its notes, where to put them back as two segments (Its Notebook, All Notes), Delete Forever… and Restore N Notes.
 - Choose… sits inside the font control, after Default, Rounded, Serif and Mono; once a family is chosen, that segment shows its name.
 - A colour filter in the gallery no longer bounces its button: the notes it hides fade and shrink away, and the others glide into place.
 - Red buttons such as Delete are shaded in red rather than grey, so they stay clean red and clearly press in.
@@ -124,6 +124,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup, or make it fail; so could a note renamed only in letter case.
 - A backup no longer leaves the archive out without a word when its disk goes away while the notes are copied, and while that disk is away the newest backup that holds the archive is kept, however many are made meanwhile.
 - Deleting an old backup no longer unlocks a note that a tool for removing duplicates had linked to its copy, and a backup that could not be deleted whole is tried again.
+- On a Mac set to a calendar other than the Gregorian one, reminders show on their day, and a self-deleting note set on another Mac no longer goes to the trash at once.
+- Replace in the find bar fills in a match an expression found by the text around it, such as `(?=…)`, and its groups, as Replace All does; it put in `$1` as typed.
+- In a note with Windows line breaks, a table row emptied in the middle goes whole instead of ending the table, and ⌘⌫ at a line's start takes the whole line break. Each ⌘⌫ there is one step to undo.
+- The font list says so when the folder of added fonts cannot be read, instead of showing none, and a font that could not be removed stays chosen and keeps drawing the text.
+- A table's header is bold in every typeface, New York, rounded and monospaced too.
+- Copying a second code block right after another no longer leaves Copied on the first.
+- Another accent, theme or font size keeps the place in a scrolled note.
+- Typing on a note's last line no longer makes the text jump or hides that line under the sheet's edge, as it did right after a table.
+- An import from Apple Notes that takes too long always ends and says so.
+- Welcome's folder choice waits for a restore still running.
+- In Russian, Quit in the leaf's menu is «Завершить», and a code block's Copy is «Скопировать», as the other menus say it.
+- An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. The import's message also counts the folders it could not open and the pictures it could not bring in, and stays when something was left out.
+- A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
+- A note linked by an id written in small letters is found.
+- Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since.
+- ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.
+- Show in Finder for a file that is gone, and a `leaf:` link Leaf cannot read, say so instead of doing nothing.
+- A backup, a restore or a font that failed is shown as an error, a failed restore no longer hides its message under the list of backups, and the message of a failed daily backup goes once one works again. An export that fails says why.
+- Buttons and switches that cannot be used look faded, and the empty trash names the days a note really waits there.
+- The menus over a note (More, the outline and a table's) come and go with the same short movement as every other menu.
+- A code block, a quote or a rule at a note's end no longer reaches over the empty line below it, and a wide table's scroll bar fades with the table in focus mode.
+- Choices and titles in Settings, the cards and the tour are capitalized alike, and a few words that differed say the same thing everywhere.
 
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
 - A plain picture Encrypt is about to remove is recorded with the sealed save, so a quit midway leaves it for the next try, and a save that fails records nothing and removes the sealed copies it made; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.

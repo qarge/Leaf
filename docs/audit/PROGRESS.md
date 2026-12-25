@@ -521,30 +521,26 @@
   - Next: those reviews; then the rest of 5.3, from one `DateStamp` (CV-14.4) and `NoteNaming.availableURL` for every
     free name (CV-14.3; `Attachments.stamp` still follows the Mac's calendar) to the shared coordination and listing
     helpers, NoteStore's file splits and its `try?` comments; then 5.4 to 5.7 and the end of phase 6.
-  - CHANGELOG and HISTORY do not name this session yet: the CRLF emptied-row fix, ⌘⌫, the stale "Copied" label, Replace
-    with lookaround, the fonts folder's errors, a font that could not be removed stays chosen, the table header, and the
-    two Russian words of 4dbaf66 (Quit «Завершить», Copy Code Block «Скопировать»).
 
-- Phase 6, session of 2026-12-25, on `cleanup/2026-12-24` (not pushed, not merged). Stopped by the usage limit inside
-  section 5.5.
-  - Done: the reviews above and their fixes; the rest of 5.3 and all of 5.4; of 5.5, MarkdownEngine's tests (9cb1b55).
-  - Reviewed in fresh subagents: everything up to 52b7cd4. The last review found that a picture held back because
-    `attachments` is a link was deleted once the folder it leads to was opened as the notes folder, and that a link put
-    in the folder's place during the walk was not seen: fixed in e7fac22, both tests failed first.
-  - **Waiting for a review** in a fresh subagent: 9cb1b55, e7fac22.
-  - Open from that review: after Encrypt in a linked `attachments` the alert says "Leaf tries again later", though such
-    a picture stays for as long as the folder is a link (`SheetController+Encryption.swift:474`); it needs a sentence of
-    its own in both languages.
-  - Next in 5.5: LeafCoreTests, where nothing is changed yet. Decided: `savedNote` on `NoteStore` and the Moscow
-    calendar in TestSupport.swift; `settle()` goes for a count of `TestClock`'s sleepers, and `TestClock.sleep` throws
-    when its task was cancelled before it began; the folder scan's test holds the store in `readFile` instead of timing
-    it; the seeded delay before CrashRecoveryTests kills the writer is input, not a wait, so CV-13.5 and
-    `check-design.sh` get that one exception first. Then EditorTests, 5.6, 5.7 and the end of phase 6.
-  - Checks at e7fac22: LeafCoreTests 417, lint clean, the package builds. MarkdownEngineTests 89 at 9cb1b55; two doc
-    comments of the engine changed since. Not run: the whole `swift test`, the app build since deef38e, the
-    translations check, any UI test of the changes of 2026-12-24 and 2026-12-25, the visual pass. Not installed.
-  - `fix/backups-2026-12-24` has one more commit (3666402). CHANGELOG still misses what the entry above lists, and
-    HISTORY both sessions.
+- Phase 6, sessions of 2026-12-25 and 2026-12-26, on `cleanup/2026-12-24` (not pushed, not merged).
+  - Done: the rest of the backlog, 5.3 to 5.7 (its end is 6cd6ca7), and the last review of each item. Held-back pictures
+    took most of the reviews: a picture another notes folder may show stays, and an entry follows its picture and its
+    notes folder wherever they go (be3f710 to e097142).
+  - Three drift checks by fresh agents after the backlog, one of the look and two of the code. The look's findings are
+    fixed or written into DESIGN_SYSTEM.md as they stand (b37a90c, 5fae553, 76a08b9). Of the code's, the bugs are fixed;
+    what is left are names, order and access, listed under "Open" below.
+  - Bugs found on the way, each with a test that failed first where a package test can hold it: imported pictures with a
+    space in the name never showed (d468063), exported numbered lists lost their numbers (ce0efc3), a note was not found
+    by an id in small letters (95ee7df), an import left folders and pictures out without a word (ee35d77), quick presses
+    of Back (43c0b31, a43cb69), ⌘W and ⌘Q in a note's window on another layout (4861033), failures shown as plain
+    messages (288251a, 24eaa5e), a code block's background over the empty last line (f669a3b).
+  - Accepted limits of the held-back list, all on the side of keeping a picture: an entry an earlier build wrote is
+    judged by its path; a copy made by a tool that does not keep dates waits; two disks that take turns under one path
+    with copies of the same notes share one entry; a picture renamed by hand in `attachments` stays; a disk that cannot
+    find a file by its number (exFAT, servers).
+  - Open: the names, member order, access and comments of the two code checks.
+  - Waiting for the owner: the merge of `fix/backups-2026-12-24` (82b0c2a to 3666402, already in this branch) and of
+    this branch into `main`, and the push; Automation Mode for the UI tests (it timed out on 2026-12-26 at 01:34).
 
 ## Audit of 2026-10-01
 

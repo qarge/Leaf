@@ -8,19 +8,21 @@ import MarkdownEngine
 /// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
 public enum Attachments {
+    /// The folder's name inside the notes folder.
     public static let folderName = "attachments"
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
     /// shows none, and sealing leaves none as it is (whole-note encryption design, 2026-12-06).
     public static let largestPicture = 200 * 1024 * 1024
 
+    /// The folder of pictures of `notesFolder`, whether it exists or not.
     public static func folder(in notesFolder: URL) -> URL {
         notesFolder.appending(path: folderName, directoryHint: .isDirectory)
     }
 
     /// Picks a free name in the attachments folder and claims it with an empty file at once, so the note can link
-    /// to it before the picture is written in the background (audit CP-10): a second paste is never handed the same name
-    /// (`NoteNaming.claim`). A picture without a name is named `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is
+    /// to it before the picture is written in the background (audit CP-10): a second paste is never handed the same
+    /// name (`NoteNaming.claim`). A picture without a name is named `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is
     /// relative to the notes folder, so moving it keeps the link.
     public static func reserve(
         preferredName: String, untitledPrefix: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
@@ -97,6 +99,7 @@ extension Attachments {
             })
     }
 
+    /// Whether `text` holds the file name `name`, in any spelling a link may give it.
     static func names(_ name: String, in text: String) -> Bool {
         spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
     }
@@ -117,8 +120,8 @@ extension Attachments {
                         ?? [])
             }
         let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
-        // A folder of pictures that is itself a link may hold those of other notes too: none of them is taken.
         let folder = folder(in: notesFolder)
+        // One that is itself a link, or cannot be looked at, may hold pictures of other notes too: none is taken.
         guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { return [] }
         let files = (try? folder.items(prefetching: [.isRegularFileKey])) ?? []  // not listed: none to take
         return files.filter { file in
@@ -228,7 +231,9 @@ extension Attachments {
     /// changed, which any write, move or change of its dates moves on and no program can set back (open item of
     /// 2026-12-08).
     struct FileStamp: Equatable {
+        /// The file's number on its disk; nil when it cannot be read.
         let number: UInt64?
+        /// When its attributes last changed; nil when it cannot be read.
         let changed: Date?
     }
 
@@ -278,7 +283,7 @@ extension Attachments {
     /// since the listing is one whose save finished, and a file that does not decode is no entry: it is never written
     /// back.
     private static func entryTexts(in journal: URL) -> [String]? {
-        guard let files = try? journal.items(options: []) else { return nil }
+        guard let files = try? journal.items(options: []) else { return nil }  // unknown: every picture stays
         var texts: [String] = []
         for file in files where file.pathExtension == "json" {
             let data: Data
@@ -289,6 +294,7 @@ extension Attachments {
             } catch {
                 return nil
             }
+            // No entry: recovery never writes it back.
             guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { continue }
             texts.append(entry.text)
         }
@@ -329,9 +335,9 @@ extension Attachments {
             preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }
 
-    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
-    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
-    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under
+    /// the name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it
+    /// back under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
     public static func writeSealed(
         _ bytes: Data, preferredName: String, untitledPrefix: String, fileExtension: String, with key: SymmetricKey,
         to reserved: URL, now: Date = Date()

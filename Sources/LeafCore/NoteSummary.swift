@@ -5,14 +5,21 @@ import Foundation
 
 /// What the gallery shows about a note, read from its file.
 public struct NoteSummary: Sendable, Equatable, Identifiable {
+    /// The file: one summary for each.
     public var id: URL { url }
+    /// The note's file.
     public let url: URL
     /// The note's own `id`, if its file has one.
     public let noteID: UUID?
+    /// What the gallery calls the note.
     public let title: String
+    /// The line under the title; empty when there is none to show.
     public let preview: String
+    /// When the note was made.
     public let created: Date
+    /// When its file last changed.
     public let modified: Date
+    /// Kept at the top of the gallery.
     public let isPinned: Bool
     /// The colour label, if the note has one Leaf knows.
     public let color: NoteColor?
@@ -25,6 +32,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     /// Sealed (ADR-0018): its title is the file's name, and nothing of its body shows or is searched.
     public let isEncrypted: Bool
 
+    /// A summary from its parts.
     public init(
         url: URL, noteID: UUID?, title: String, preview: String, created: Date, modified: Date, isPinned: Bool,
         color: NoteColor? = nil, deleteAfter: Int? = nil, deletes: Date? = nil, body: String = "",
@@ -75,6 +83,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         return line
     }
 
+    /// How a search compares: case, accents and width do not count.
     public static let matchOptions: String.CompareOptions = [
         .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
     ]

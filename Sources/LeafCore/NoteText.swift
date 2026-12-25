@@ -11,13 +11,16 @@ public struct NoteText: Sendable, Equatable {
     /// The frontmatter block including both `---` fences and the line break after the closing one,
     /// or an empty string when the file has none.
     public private(set) var frontmatter: String
+    /// The Markdown after the frontmatter.
     public var body: String
 
+    /// A text without frontmatter.
     public init(body: String) {
         frontmatter = ""
         self.body = body
     }
 
+    /// Splits a file's text into its frontmatter and its body.
     public init(parsing text: String) {
         let scalars = text.unicodeScalars
         let lines = scalars.split(separator: "\n", omittingEmptySubsequences: false)
@@ -88,6 +91,7 @@ public struct NoteText: Sendable, Equatable {
             }
     }
 
+    /// The frontmatter's lines between its fences.
     var innerLines: [String] {
         guard !frontmatter.isEmpty else { return [] }
         let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)

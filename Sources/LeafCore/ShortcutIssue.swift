@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+/// What is wrong with a shortcut.
 public enum ShortcutIssue: Equatable, Sendable {
     /// A global shortcut with no ⌘, ⌃ or ⌥ would take a plain key away from every app.
     case needsModifier

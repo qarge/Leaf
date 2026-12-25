@@ -10,10 +10,14 @@ import UniformTypeIdentifiers
 public enum Importer {
     /// A note from another app: Markdown and its dates.
     public struct Incoming: Sendable {
+        /// The note's text.
         public var markdown: String
+        /// When it was made; nil counts as now.
         public var created: Date?
+        /// When it was last changed; nil counts as now.
         public var modified: Date?
 
+        /// A note to import.
         public init(markdown: String, created: Date? = nil, modified: Date? = nil) {
             self.markdown = markdown
             self.created = created
@@ -21,8 +25,11 @@ public enum Importer {
         }
     }
 
+    /// What an import did.
     public struct Report: Sendable, Equatable {
+        /// The new notebook the notes are in.
         public var notebook: URL
+        /// How many notes came in.
         public var imported = 0
         /// Files left out: not UTF-8 text, or unreadable.
         public var skipped: [URL] = []
@@ -114,6 +121,7 @@ public enum Importer {
         return folders.map { names[$0] ?? $0.lastPathComponent }
     }
 
+    /// Whether `url` is a folder.
     public static func isFolder(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }
@@ -127,8 +135,9 @@ public enum Importer {
         var report = Report(
             notebook: try newNotebook(named: notebookName, untitledPrefix: untitledPrefix, in: notesFolder))
         for (file, root) in files {
+            // One that cannot be read is named to the person.
             guard let data = try? Data(contentsOf: file), let text = String(validating: data, as: UTF8.self) else {
-                report.skipped.append(file)  // named to the person
+                report.skipped.append(file)
                 continue
             }
             // Without them the note counts as made now.

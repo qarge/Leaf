@@ -55,6 +55,7 @@ public enum ExternalProgram {
     /// few threads, must not wait on that.
     private static func onItsOwnThread<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
         await withCheckedContinuation { continuation in
+            // Not the shared pool: `work` blocks.
             DispatchQueue.global().async { continuation.resume(returning: work()) }
         }
     }

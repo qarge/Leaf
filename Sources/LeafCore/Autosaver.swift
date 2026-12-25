@@ -8,6 +8,8 @@ import Foundation
 /// changes marked unsaved and is retried after `maxDelay`.
 @MainActor
 public final class Autosaver<C: Clock> where C.Duration == Duration {
+    /// Whether text waits to be saved. False as soon as a save takes the text, before it is on disk: `isIdle` tells
+    /// when nothing is left to do.
     public private(set) var hasUnsavedChanges = false {
         didSet {
             // While text is unsaved, macOS must ask the app before terminating it.
@@ -126,6 +128,7 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
 }
 
 extension Autosaver where C == ContinuousClock {
+    /// An autosaver that keeps real time.
     public convenience init(
         debounce: Duration = .milliseconds(300),
         maxDelay: Duration = .seconds(2),

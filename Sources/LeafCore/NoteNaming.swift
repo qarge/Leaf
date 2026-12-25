@@ -102,6 +102,7 @@ public enum NoteNaming {
         return !suffix.isEmpty && suffix.allSatisfy(\.isASCII) && suffix.allSatisfy(\.isNumber)
     }
 
+    /// `name` cut to at most `limit` bytes of UTF-8, for a disk's longest name.
     static func truncated(_ name: String, toBytes limit: Int) -> String {
         guard name.utf8.count > limit else { return name }
         var result = ""

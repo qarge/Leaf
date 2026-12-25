@@ -6,6 +6,7 @@ import Foundation
 /// The text new notes and daily notes start with, chosen in Settings. `{{date}}`, `{{weekday}}` and `{{time}}` are
 /// filled in when the note is made; everything else is kept as written.
 public enum NoteTemplate {
+    /// `template` with its placeholders filled in for `date`.
     public static func expand(
         _ template: String, at date: Date, locale: Locale = .current, timeZone: TimeZone = .current
     ) -> String {

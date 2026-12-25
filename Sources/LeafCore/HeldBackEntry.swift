@@ -9,6 +9,7 @@ import Foundation
 struct HeldBackEntry: Codable, Hashable {
     /// Absolute and standardized.
     var path: String
+    /// The file's number on its disk.
     var inode: UInt64
     /// The file's creation date, in seconds since 1970.
     var created: Double
@@ -27,7 +28,7 @@ struct HeldBackEntry: Codable, Hashable {
 
     /// Whether the file at `path` is still this one: false when it is gone, another, or cannot be looked at.
     func isFile(at path: String) -> Bool {
-        guard let now = try? Self.current(at: path) else { return false }
+        guard let now = try? Self.current(at: path) else { return false }  // not known: it stays
         return now.inode == inode && now.created == created
     }
 }

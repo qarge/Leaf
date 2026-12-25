@@ -8,16 +8,20 @@ import MarkdownEngine
 /// encryption design, 2026-12-06). Links are found as the Markdown engine reads them, so text in code blocks stays
 /// text, and only a link's source is replaced.
 public enum PictureSealing {
-    private struct Link {
-        var range: NSRange  // the source, in UTF-16 offsets of the body
+    /// A link of the note to a file, a picture or not.
+    private struct FileLink {
+        /// Where the source stands, in UTF-16 offsets of the body.
+        var range: NSRange
+        /// The address, as written.
         var source: String
+        /// `![…](…)` rather than `[…](…)`.
         var isPicture: Bool
     }
 
-    private static func links(in body: String) -> [Link] {
+    private static func links(in body: String) -> [FileLink] {
         let document = MarkdownDocument(body)
         let text = body as NSString
-        var found: [Link] = []
+        var found: [FileLink] = []
         for index in 0..<document.lineCount {
             let line = document.line(at: index)
             for span in document.spans(inLineAt: index) {
@@ -40,7 +44,7 @@ public enum PictureSealing {
                 let tail = NSRange(location: NSMaxRange(open), length: lineEnd - NSMaxRange(open))
                 let at = text.range(of: source, options: .literal, range: tail)
                 guard at.location != NSNotFound, !source.isEmpty else { continue }
-                found.append(Link(range: at, source: source, isPicture: isPicture))
+                found.append(FileLink(range: at, source: source, isPicture: isPicture))
             }
         }
         return found
@@ -67,8 +71,8 @@ public enum PictureSealing {
     /// The file `url` is, symlinks followed: two spellings of one file give one value.
     private static func resolved(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
 
-    /// Nil when it cannot be read: the picture then stays as it is.
     private static func size(of url: URL) -> Int? {
+        // Nil when it cannot be read: the picture then stays as it is.
         try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
     }
 
@@ -188,7 +192,8 @@ public enum PictureSealing {
                 }
                 let id = resolved(url)
                 if copies[id] == nil {
-                    // The copy is its size plus the prefix, nonce, tag, length and name; one over the cap is left plain.
+                    // The copy is its size plus the prefix, nonce, tag, length and name; one over the cap is left
+                    // plain.
                     let overhead = 8 + 12 + 16 + 2 + url.lastPathComponent.utf8.count
                     let fits = size(of: url).map { $0 + overhead <= largest } ?? false
                     let bytes = fits ? try Data(contentsOf: url) : Data()
@@ -247,7 +252,7 @@ public enum PictureSealing {
                     results[id] = .some(nil)
                     // One that cannot be read or opened keeps its sealed link.
                     if let length = size(of: url), length <= largest, let file = try? Data(contentsOf: url),
-                        let opened = try? SealedPicture.open(file, with: key),
+                        let opened = try? SealedPicture.open(file, with: key),  // as above
                         let dot = opened.name.lastIndex(of: "."), dot != opened.name.startIndex
                     {
                         let base = String(opened.name[..<dot])
@@ -283,9 +288,12 @@ public enum PictureSealing {
         return (replacing(edits, in: body), sealedCopies, written)
     }
 
+    /// Seals every picture in `attachments` that `body` links, up to `Attachments.largestPicture`.
     public static func sealLinks(in body: String, notesFolder: URL) throws -> SealedLinks {
         try sealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
     }
+
+    /// Writes back plain every sealed picture `body` links, up to `Attachments.largestPicture`.
     public static func unsealLinks(in body: String, notesFolder: URL) throws -> (
         body: String, sealedCopies: [URL], written: [URL]
     ) {

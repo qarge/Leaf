@@ -8,6 +8,7 @@ import Foundation
 /// A backup is a plain folder, `Leaf Backup YYYY-MM-DD HH.mm.ss`, holding `Notes/` (the notes folder without hidden
 /// files and the trash), `Archive/` (the archive, when it lies outside the notes folder) and `Backup.json`.
 public enum Backups {
+    /// Why a backup was made.
     public enum Reason: String, Codable, Sendable {
         case daily
         case manual
@@ -16,9 +17,13 @@ public enum Backups {
 
     /// A finished backup found in the backups folder.
     public struct Backup: Sendable, Equatable {
+        /// The backup's folder.
         public let url: URL
+        /// When it was made.
         public let created: Date
+        /// Why it was made.
         public let reason: Reason
+        /// How many notes it holds.
         public let noteCount: Int
     }
 
@@ -28,6 +33,7 @@ public enum Backups {
         public var restored = 0
         /// Files that differed: the current one went to the trash, the backed-up one took its place.
         public var replaced = 0
+        /// Files that are as the backup has them.
         public var unchanged = 0
     }
 
@@ -36,15 +42,23 @@ public enum Backups {
     /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it
     /// takes what it has, and a note gone at its turn fails it.
     private static let mostReadings = 5
+    /// How a backup's folder name begins; the date follows.
     static let namePrefix = "Leaf Backup "
+    /// The file that says what the backup is, written last.
     static let manifestName = "Backup.json"
+    /// The folder of the notes inside a backup.
     static let notesName = "Notes"
+    /// The folder of an archive that lies outside the notes folder.
     static let archiveName = "Archive"
 
     private struct Manifest: Codable {
+        /// The form of this file.
         var version = 1
+        /// When it was made.
         var created: Date
+        /// Why it was made.
         var reason: Reason
+        /// How many notes the backup holds.
         var notes: Int
     }
 
@@ -118,7 +132,7 @@ public enum Backups {
             .compactMap { folder in
                 // Without a manifest Leaf can read, it is not Leaf's to show or to delete.
                 guard let data = try? Data(contentsOf: folder.appending(path: manifestName)),
-                    let manifest = try? decoder.decode(Manifest.self, from: data)
+                    let manifest = try? decoder.decode(Manifest.self, from: data)  // as above
                 else { return nil }
                 return Backup(
                     url: folder, created: manifest.created, reason: manifest.reason, noteCount: manifest.notes)
@@ -151,8 +165,8 @@ public enum Backups {
         return true
     }
 
-    /// Nil when it is unknown: then no backup moves.
     private static func volume(_ url: URL) -> NSObject? {
+        // Unknown: then no backup moves.
         (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
     }
 
@@ -188,8 +202,8 @@ public enum Backups {
     /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders, once a day old. A
     /// younger one may still be written by another Leaf, on this Mac or on another sharing the folder (audit DS-14).
     private static func removeLeftovers(in backups: URL) {
-        // Not listed: they wait for the next backup.
         let items =
+            // Not listed: they wait for the next backup.
             (try? backups.items(prefetching: [.creationDateKey, .contentModificationDateKey], options: [])) ?? []
         for item in items where item.lastPathComponent.hasPrefix(".\(namePrefix)") && item.pathExtension == "partial" {
             // Shares that keep no creation date have a modification date (or neither: then it is old).
@@ -218,9 +232,9 @@ public enum Backups {
     private static func copyTree(_ source: URL, to destination: URL, into copies: inout Copies) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-        // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown, the
-        // names stay apart: two notes taken for one would leave one out.
         let tellsCaseApart =
+            // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown,
+            // the names stay apart: two notes taken for one would leave one out.
             (try? source.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames ?? true
         for (file, relative) in try files(in: source) {
@@ -284,9 +298,9 @@ public enum Backups {
 
     /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's
     /// Locked, the append-only flag and an access list. Where that fails, the rename after it does too, and says so. A
-    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's. Nor is a
-    /// file with another name (a tool that replaces duplicates makes a copy and its note one): all of this is the note's
-    /// too.
+    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's. Nor is
+    /// a file with another name (a tool that replaces duplicates makes a copy and its note one): all of this is the
+    /// note's too.
     private static func makeOrdinary(_ copy: URL) {
         var status = stat()
         guard lstat(copy.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR || status.st_nlink == 1 else { return }

@@ -8,7 +8,9 @@ import MarkdownEngine
 /// after its last edit in Leaf. The day is written in the note as `deletes: YYYY-MM-DD` and moved forward by each
 /// edit. Both keys are Leaf's own (`NoteStore.ownKeys`). Anything malformed means "keep the note".
 public enum SelfDelete {
+    /// The key of the days without an edit after which the note goes.
     public static let periodKey = "delete-after"
+    /// The key of the day it goes.
     public static let dateKey = "deletes"
 
     /// The longest period: anything longer was not chosen in Leaf.

@@ -7,6 +7,7 @@ import Foundation
 /// The key of an encrypted note and the header its block is written with. An unlocked note carries it, so every save
 /// seals the text again under the same header; it lives in memory only (ADR-0018, ADR-0019, ADR-0020).
 public struct NoteLock: Sendable, Equatable {
+    /// The key that seals the text: the note key, or a version 1 note's derived one.
     let key: SymmetricKey
     /// Every byte of the block before the nonce: written as it is by `seal`, and authenticated with the sealed text.
     let header: Data

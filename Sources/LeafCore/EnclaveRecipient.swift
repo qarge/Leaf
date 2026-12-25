@@ -6,8 +6,11 @@ import Foundation
 
 /// This Mac's Secure Enclave key, as a note encrypted for Touch ID names it: sealing needs only its public half.
 public struct EnclaveRecipient: Sendable {
+    /// 16 bytes naming this Mac.
     let macID: Data
+    /// The enclave key's public half.
     let publicKey: P256.KeyAgreement.PublicKey
+    /// The enclave key's `dataRepresentation`, which only this Mac's enclave can use.
     let keyBlob: Data
 
     /// Refuses a key the block's reader would skip (`NoteCipherError.unusableEnclaveKey`), so no note is sealed for it.

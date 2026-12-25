@@ -36,6 +36,7 @@ extension URL {
         }
     }
 
+    /// The whole path, links followed; for this file's comparisons alone.
     fileprivate var resolvedPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
 }
 

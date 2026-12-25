@@ -3,6 +3,7 @@
 
 import Foundation
 
+/// How the gallery orders its notes.
 public enum NoteSortOrder: String, CaseIterable, Sendable {
     case modified
     case created

@@ -7,11 +7,16 @@ import Foundation
 /// monospaced text, links, nested lists, tables and pictures. Anything else keeps its text and loses its tag.
 /// Pictures embedded as `data:` addresses go to `picture`, which returns the path to link, or nil to drop them.
 public enum HTMLToMarkdown {
+    /// What stands between `<` and `>`.
     struct Tag {
+        /// In lower case, without the slash.
         let name: String
+        /// `</name>`.
         let isClosing: Bool
+        /// The name and the attributes, as written.
         let source: Substring
 
+        /// Reads a tag from what is between its angle brackets.
         init(_ inside: Substring) {
             isClosing = inside.first == "/"
             let body = isClosing ? inside.dropFirst() : inside
@@ -38,26 +43,35 @@ public enum HTMLToMarkdown {
         }
     }
 
+    /// Puts the Markdown together, tag by tag.
     private struct Writer {
+        /// The Markdown so far.
         var output = ""
         /// Anything on the current line, a list marker included.
         var hasLineStarted = false
         /// Text on the current line, beyond a list marker or a heading's hashes.
         var hasLineText = false
+        /// The lists the text is inside, outermost first, with the items each has so far.
         var lists: [(isOrdered: Bool, count: Int)] = []
+        /// The addresses of the links that are open; nil for an `<a>` without one.
         var links: [String?] = []
+        /// Inside a table's cell, whose text stays on one line.
         var isInCell = false
+        /// The cells of the current row.
         var rowCells = 0
+        /// The finished rows of the current table: the delimiter row follows the first.
         var rowsInTable = 0
         /// How many of `<style>`, `<script>`, `<head>` and `<title>` the text is inside: it is not shown.
         var skipping = 0
 
+        /// The whole Markdown, without the empty lines at its end.
         mutating func finished() -> String {
             var text = output
             while text.hasSuffix("\n\n") { text.removeLast() }
             return text.hasSuffix("\n") ? String(text.dropLast()) : text
         }
 
+        /// Adds text to the current line; `isMarker` for a list's marker or a heading's hashes.
         mutating func emit(_ text: String, isMarker: Bool = false) {
             output += text
             hasLineStarted = true
@@ -69,6 +83,7 @@ public enum HTMLToMarkdown {
             if hasLineText { newline() }
         }
 
+        /// Ends the current line, if it has one; `isForced` for a `<br>`, which may leave an empty one.
         mutating func newline(isForced: Bool = false) {
             guard !isInCell else { return }  // a cell stays on its row
             guard isForced || hasLineStarted else { return }
@@ -77,6 +92,7 @@ public enum HTMLToMarkdown {
             hasLineText = false
         }
 
+        /// Adds the text between two tags, its line breaks as spaces.
         mutating func text(_ raw: String) {
             guard skipping == 0 else { return }
             let flat = raw.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
@@ -84,6 +100,7 @@ public enum HTMLToMarkdown {
             emit(flat)
         }
 
+        /// Adds what a tag stands for.
         mutating func tag(_ tag: Tag, picture: (Data, String) -> String?) {
             if ["style", "script", "head", "title"].contains(tag.name) {
                 skipping = max(0, skipping + (tag.isClosing ? -1 : 1))
@@ -166,6 +183,7 @@ public enum HTMLToMarkdown {
 
     // MARK: Converting
 
+    /// The Markdown of `html`.
     public static func convert(_ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil })
         -> String
     {

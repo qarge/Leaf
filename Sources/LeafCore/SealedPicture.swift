@@ -4,6 +4,7 @@
 import CryptoKit
 import Foundation
 
+/// Why a sealed picture does not open.
 public enum SealedPictureError: Error, Equatable, Sendable {
     /// The file is not one of ours: its prefix or version differs.
     case notSealed
@@ -16,13 +17,16 @@ public enum SealedPictureError: Error, Equatable, Sendable {
 /// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (whole-note
 /// encryption design, 2026-12-06).
 public enum SealedPicture {
+    /// The extension of a sealed picture's file.
     public static let fileExtension = "leafpic"
 
     private static let prefix = Data("LEAFPIC".utf8) + Data([1])
     private static let keyMarker = "#key="
 
+    /// A key for one picture.
     public static func newKey() -> SymmetricKey { SymmetricKey(size: .bits256) }
 
+    /// The sealed file for a picture's `bytes` and the name it had.
     public static func seal(_ bytes: Data, named name: String, with key: SymmetricKey) throws -> Data {
         guard key.bitCount == 256 else { throw CryptoKitError.incorrectKeySize }  // as `newKey` and a link make it
         let nameBytes = Data(name.utf8)
@@ -35,6 +39,7 @@ public enum SealedPicture {
         return prefix + combined
     }
 
+    /// The picture in a sealed file, with its name.
     public static func open(_ file: Data, with key: SymmetricKey) throws -> (name: String, bytes: Data) {
         guard file.starts(with: prefix) else { throw SealedPictureError.notSealed }
         // Any failure here is the one answer: this key does not open it.

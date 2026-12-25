@@ -18,27 +18,34 @@ public enum NoteCipher {
     static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
     /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
     public static let knownVersions: ClosedRange<UInt8> = 1...3
+    /// The block's first line.
     static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
+    /// The block's last line.
     static let end = "-----END LEAF ENCRYPTED NOTE-----"
     /// A version 1 header: version, rounds and salt.
     static let version1HeaderLength = 1 + 4 + 16
     /// A nonce and a tag.
     static let boxOverhead = 12 + 16
+    /// How many ways of opening a block may hold.
     static let openingsLimit: ClosedRange<UInt8> = 1...4
     /// A note key sealed with AES-GCM: nonce, 32 bytes, tag.
     static let sealedKeyLength = 12 + 32 + 16
+    /// Rounds, salt and the sealed note key.
     static let passwordOpeningLength = 4 + 16 + sealedKeyLength
     /// The fixed part of an enclave opening; its key blob follows, 1…1024 bytes.
     static let enclaveOpeningLength = 16 + 64 + 64 + sealedKeyLength
+    /// The bytes an enclave key's blob may have.
     static let keyBlobLimit = 1...1024
     /// The frontmatter key of the password's hint, one of Leaf's own.
     public static let hintKey = "password-hint"
 
+    /// A way of opening, as its byte in the header.
     enum Kind: UInt8 {
         case password = 1
         case enclave = 2
     }
 
+    /// One way of opening the note, as the header holds it.
     enum Opening: Equatable {
         case password(rounds: UInt32, salt: Data, sealedKey: Data)
         case enclave(EnclaveOpening)
@@ -46,11 +53,16 @@ public enum NoteCipher {
 
     /// A block taken apart: what `seal` wrote before the nonce, the openings it holds, and the sealed text.
     struct Block {
+        /// The header's first byte.
         let version: UInt8
+        /// Every byte before the nonce.
         let header: Data
+        /// The ways of opening it that this Leaf knows.
         let openings: [Opening]
+        /// The nonce, the sealed text and the tag.
         let box: Data
 
+        /// Whether a password opens it.
         var hasPassword: Bool {
             openings.contains { if case .password = $0 { true } else { false } }
         }
@@ -144,6 +156,7 @@ public enum NoteCipher {
         guard let block = parse(lock.header + Data(count: boxOverhead)) else { throw NoteCipherError.cannotOpen }
         var enclaves: [EnclaveRecipient] = []
         for case .enclave(let opening) in block.openings {
+            // A key that is none: the whole change fails, and the note keeps its lock.
             guard let publicKey = try? P256.KeyAgreement.PublicKey(rawRepresentation: opening.publicKey) else {
                 throw NoteCipherError.cannotOpen
             }
@@ -182,6 +195,7 @@ public enum NoteCipher {
         return text
     }
 
+    /// The block's text: `blob` in base 64 between its first and last line.
     static func armor(_ blob: Data) -> String {
         let lines = blob.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed])
         return "\(begin)\n\(lines)\n\(end)\n"
@@ -203,6 +217,7 @@ public enum NoteCipher {
         return blob
     }
 
+    /// The block taken apart; nil when `body` is not one this Leaf can read.
     static func block(of body: String) -> Block? { blob(of: body).flatMap(parse) }
 
     /// The block taken apart, or nil when it is damaged or of a version this Leaf does not know.
@@ -274,6 +289,7 @@ public enum NoteCipher {
 
     // MARK: Building a version 2 header
 
+    /// A lock whose header holds `key` sealed for `password` and for each of `enclaves`.
     static func lock(with key: SymmetricKey, password: String?, enclaves: [EnclaveRecipient], rounds: UInt32)
         -> NoteLock
     {
@@ -290,6 +306,7 @@ public enum NoteCipher {
         }
         for enclave in enclaves {
             let ephemeral = P256.KeyAgreement.PrivateKey()
+            // It cannot fail: the message says why.
             guard let secret = try? ephemeral.sharedSecretFromKeyAgreement(with: enclave.publicKey) else {
                 preconditionFailure("two valid P256 keys always agree")
             }
@@ -310,6 +327,7 @@ public enum NoteCipher {
 
     private static func sealKey(_ key: SymmetricKey, with wrapping: SymmetricKey, kind: Kind) -> Data {
         let bytes = key.withUnsafeBytes { Data($0) }
+        // It cannot fail: the message says why.
         guard let box = try? AES.GCM.seal(bytes, using: wrapping, authenticating: Data([2, kind.rawValue])),
             let combined = box.combined
         else { preconditionFailure("AES-GCM seals 32 bytes under a 32-byte key with a default nonce") }
@@ -350,10 +368,12 @@ public enum NoteCipher {
 }
 
 extension Data {
+    /// The big-endian number in the 4 bytes at `offset`, for `NoteCipher` alone.
     fileprivate func bigEndianUInt32(at offset: Int) -> UInt32 {
         self[(startIndex + offset)..<(startIndex + offset + 4)].reduce(0) { $0 << 8 | UInt32($1) }
     }
 
+    /// Adds `value` as 4 big-endian bytes, for `NoteCipher` alone.
     fileprivate mutating func append(bigEndian value: UInt32) {
         Swift.withUnsafeBytes(of: value.bigEndian) { append(contentsOf: $0) }
     }

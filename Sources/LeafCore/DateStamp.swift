@@ -4,8 +4,8 @@
 import Foundation
 
 /// The dates in Leaf's own text: the names of files and backups, a note's frontmatter, a daily note's title. Each form
-/// is the same on every Mac, in the Gregorian calendar and plain digits whatever its language and calendar are, so names
-/// sort by date and a date written on one Mac is read on another.
+/// is the same on every Mac, in the Gregorian calendar and plain digits whatever its language and calendar are, so
+/// names sort by date and a date written on one Mac is read on another.
 enum DateStamp {
     /// `2026-09-30`, in local time.
     static func day(_ date: Date, in timeZone: TimeZone = .current) -> String {

@@ -11,6 +11,8 @@ public struct EnclaveOpening: Sendable, Equatable {
     public let keyBlob: Data
     /// The ephemeral public key, raw: its agreement with the enclave key opens `sealedKey`.
     public let ephemeral: Data
+    /// The enclave key's public half, raw.
     let publicKey: Data
+    /// The note key, sealed.
     let sealedKey: Data
 }

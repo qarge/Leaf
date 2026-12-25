@@ -9,7 +9,10 @@ import Foundation
 public final class FolderWatcher: Sendable {
     /// `onChange` as an object, which the stream's C callback can be handed.
     private final class Handler: Sendable {
+        /// Told of the files that changed.
         let onChange: @Sendable ([URL]) -> Void
+
+        /// A handler for `onChange`.
         init(_ onChange: @escaping @Sendable ([URL]) -> Void) { self.onChange = onChange }
     }
 

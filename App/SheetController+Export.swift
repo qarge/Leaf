@@ -37,7 +37,7 @@ extension SheetController {
         }
     }
 
-    /// Edit → Copy as Rich Text: the note formatted, with the Markdown as the plain-text fallback.
+    /// Edit → Copy with Formatting: the note formatted, with the Markdown as the plain-text fallback.
     func copyAsRichText() {
         guard note?.isLocked != true else { return NSSound.beep() }
         let body = editor.text
@@ -90,7 +90,8 @@ private final class ExportFormatChooser: NSStackView {
         formats.action = #selector(choose)
         addView(NSTextField(labelWithString: String(localized: "Format:")), in: .center)
         addView(formats, in: .center)
-        edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        edgeInsets = NSEdgeInsets(
+            top: Look.Space.m, left: Look.Space.xxl, bottom: Look.Space.m, right: Look.Space.xxl)
     }
 
     required init(coder: NSCoder) { fatalError("not used") }

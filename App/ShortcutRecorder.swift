@@ -126,7 +126,7 @@ struct ShortcutRecorderRow: View {
     let onChange: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: Look.Space.m) {
             Text(title)
                 .accessibilityLabel(
                     keys == "—"

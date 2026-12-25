@@ -126,7 +126,7 @@ checks the catalog, `scripts/check-design.sh` the Services strings and the Apple
 | Token | Size | Weight | Design | For |
 |---|---|---|---|---|
 | `leafLargeTitle` | 30 | bold | rounded | Welcome's headlines |
-| `leafTitle` | 17 | semibold | rounded | question cards, empty states |
+| `leafTitle` | 17 | semibold | rounded | a screen's title, question cards, empty states |
 | `leafHeadline` | 15 | semibold | | panel cards, sections |
 | `leafBody` | 14 | regular | | rows, fields, buttons (semibold), text |
 | `leafCallout` | 13 | regular | | secondary text, bubbles, segments (semibold) |
@@ -140,7 +140,7 @@ checks the catalog, `scripts/check-design.sh` the Services strings and the Apple
   for `TextArea`).
 - Exceptions, each a named constant of its component: Welcome's hero symbols (40 bold, 42 semibold) and its subtitle;
   `SoftIconButton`'s symbol, 0.45 of the button's size; `IconTile`'s symbol, 0.5 of the tile's, and `RoundCheck`'s, 15
-  **(C)**; `KeyCombo`'s keys, drawn at the combo's size.
+  **(C)**; `KeyCombo`'s keys, drawn at the combo's size; "No Label"'s symbol, as large as the swatches beside it (14).
 - The editor's text has its own scale, from the font size the person chose (`EditorStyle`: base 15, headings × 1.6, 1.4,
   1.25, 1.1, 1.0, 0.95, code × 0.92 rounded, in blocks and inline alike).
 
@@ -161,6 +161,7 @@ coloured shadow) is a named constant of it (DS-1.5) **(C)**.
 | `Look.accentPaint` | a painted prominent button | the accent's two colours, shaded in a deeper tone of it |
 | `Look.dangerTop`, `dangerBottom`, `dangerShade` | a painted destructive button | RGB 0.95, 0.33, 0.32; 0.84, 0.19, 0.21; 0.45, 0.03, 0.07 |
 | `Look.warning` | warnings, a rule's mark | system orange |
+| `Look.pin` | the pin | system orange |
 | `Look.hover` | a row or plain button under the pointer | primary at 0.06 |
 | `Look.pressed` | the same while pressed | primary at 0.12 |
 | `Look.hairline` | the toolbar's rule, separators | primary at 0.1 |
@@ -289,6 +290,7 @@ curve (a change in place), it is ease out **(C)**.
   ease out); the sheet's slide (`quick`, through AppKit's ease out and ease in); a `MessageLine` (`quick`, a fade
   in and out, ease out) **(C)**.
 
+- Maximize the Sheet is the window's own resize, and AppKit times it.
 - Exceptions, constants of their own components: `InkSymbol` (out 0.18 ease in, in 0.26 ease out after 0.04, blur
   2.5; nothing else animates its frame **(C)**), and Welcome's backdrop, which is
   scenery, not motion of a control (its hue drift of 0.8 s, its blobs).
@@ -387,7 +389,8 @@ notebook picker and of the lists inside panel cards (fonts, backups) are `MenuRo
 
 **DS-3.5 Placing a menu.** A menu drops 6 points under its button (`Look.Space.s`). A button in the left half of its
 container opens the menu from its left edge, one in the right half from its right edge; a menu that would not fit moves
-in, never closer than 8 points (`Look.Space.m`) to the edge of the screen it is drawn over **(C)**. A menu that would
+in, never closer than 8 points (`Look.Space.m`) to the edge of the screen it is drawn over **(C)**
+(`DropdownMenus.x`). A menu that would
 not fit under its button goes above it, or beside it when neither fits (the table's menu); More and the outline hang 4
 points under the toolbar at the right **(C)**. A note's
 right-click menu opens at the pointer and moves up to fit instead of flipping above it (`GalleryView.lift`).
@@ -403,7 +406,10 @@ right-click menu opens at the pointer and moves up to fit instead of flipping ab
   goes to it; a right-click elsewhere closes it and goes on (so another note opens its menu); a scroll closes it and
   scrolls; a plain click beside it only closes it. Esc closes it.
 - Menus come and go with `Look.Motion.menuIn` and `menuOut`, each menu with its own identity, so a note's menu opened at
-  another note comes in anew.
+  another note comes in anew. One in an AppKit view of its own over the text (the table's, More, the outline) is a
+  `HostedMenu`, which moves the same way.
+- The outline is the exception to the clicks: it lists the text beside it, so a plain click there closes it and also
+  goes to the text, and a right-click or a scroll leaves it open.
 - State set for a menu goes with the menu: a right-click outlines its note while the menu is open, read from the menu
   (`ItemMenu.target`), and never touches the selection.
 
@@ -440,7 +446,8 @@ an optional header (an `IconTile`, small, and a `leafHeadline` title; Welcome's 
 line in `leafCaption` and `Look.muted`: in Settings, on the shortcut screen and in Welcome.
 
 **DS-3.9 A setting's row is a `SettingRow`:** the control beside the name while it fits, under it in a narrow sheet.
-Every row with a name and a control uses it, Welcome's look rows, the main shortcut's row and the templates included.
+Every row with a name and a control uses it, Welcome's look rows and the templates included. A shortcut's row, the main
+one's too, is a `ShortcutRecorderRow` (DS-3.10).
 
 **DS-3.10 Every shortcut recorder is a `ShortcutRecorder`:** KeyboardShortcuts' `RecorderCocoa` at 160 points (its
 SwiftUI view keeps to 130), the reset button inside it drawn like its ×, and a rule's words in an `InfoMark` beside it,
@@ -533,7 +540,8 @@ checkbox, the resize knob and the find highlights' opacities.
 
 **DS-3.24 The editor follows Leaf's accent:** the app hands the Settings accent to `EditorStyle`, and the ticked
 checkboxes, a picture's hover frame and tags are drawn in it. Links stay
-`linkColor`; code highlighting, callout kinds and find highlights stay system colours. The editor's look in DS-3.23 and
+`linkColor`; code highlighting, callout kinds, find highlights, a reminder's red and orange, the yellow
+of `==highlight==` and the chosen row of the completion panel stay system colours. The editor's look in DS-3.23 and
 DS-3.24 is the owner's choice of 2026-10-28, which narrows the earlier "redesign only the tables" (CLAUDE.md).
 
 **DS-3.25 Focus mode dims by one factor** **(C)**: text through its colour's alpha, decorations through the context's
@@ -570,20 +578,23 @@ English writes a range out ("A to Z").
 
 **DS-4.2 Full stops.** A message, a description and an empty state's line end with a full stop, sentence or not ("No
 fonts match.", "Wrong password.", "Press ⌘N to write one."). A title, a button, a label, a menu item and an empty
-state's title do not, sentence or not ("The trash is empty", "No notes yet"); nor do a segment, a setting's name and a
-placeholder **(C)**.
+state's title do not, sentence or not ("The trash is empty", "No notes yet"); nor do a segment, a setting's name, a placeholder
+**(C)** and a file panel's prompt of one sentence ("Choose a folder for your notes"); a prompt of two has both.
 
 **DS-4.3 Errors.** An error's title is "Leaf could not <verb> <object>" in English ("Leaf could not save the note") and
-«Не удалось <действие>» in Russian, with no subject: «Не удалось сохранить заметку».
+«Не удалось <действие>» in Russian, with no subject: «Не удалось сохранить заметку». A title that tells how things are,
+where no action of Leaf's failed, says that ("The file is not there", "Reminders cannot show").
 
 ### 4.2 Capitals
 
 **DS-4.4 Title Case** (Apple's HIG) for menu items, buttons, segment labels and the titles of screens, panel cards and
 `ScreenCard`s; **sentence case** for setting names, descriptions, placeholders, messages, an empty state's title and
-line, and a question card's title, which is a question ("Delete this note forever?"). A command's name is the same
-everywhere it appears, as the menu writes it: in the shortcut list, in Welcome and to VoiceOver ("New Note", not "New
-note"); a context menu may leave out the object it is about ("Delete" for "Delete Note"). Two strings
-never differ only in capitals.
+line, a Welcome step's title, what a fixed key does in the shortcut list ("Indent a list item"), and a question card's
+title, which is a question ("Delete this note forever?"); a card with a field to fill in has its command's name instead
+("Encrypt the Note", "Change Password"). A command's name is the same everywhere it appears, as the menu writes it: in
+the shortcut list, in Welcome and to VoiceOver ("New Note", not "New note"). A note's own menus (the right-click menu,
+More) and Leaf's menu in the menu bar say it in a word or two (the owner's request, 2026-10-06): "Delete" for "Delete
+Note", "Sticky Note", "Markdown Source", "Today", "Quit". Two strings never differ only in capitals.
 
 **DS-4.5 Ellipses.** One character, `…`. A command that needs more before it acts (a panel, a card, a form, a question)
 has one; a command that acts at once or only shows a screen has none. The ellipsis belongs to a menu item or a button,
@@ -591,11 +602,14 @@ not to the command's name in the shortcut list or an accessibility label **(C)**
 
 - So Search All Notes and All Shortcuts (they only show a screen) have none, Empty… and Restore… in the trash's menu
   (they ask) have one, and Delete Notebook, an accessibility label, has none, like Edit Notebook.
+- Settings… keeps its ellipsis, as in every Mac app. All Shortcuts is the button in Settings; the command it stands for
+  is Keyboard Shortcuts.
 
 ### 4.3 Russian forms
 
-**DS-4.6 A command is an infinitive** («Экспортировать…», «Найти в заметке…», «Импортировать»); the name of a submenu, a
-section or a setting is a noun («Экспорт», «Сортировка»); a request to the person (a panel's prompt, a placeholder, a
+**DS-4.6 A command is an infinitive** («Экспортировать…», «Найти в заметке…», «Импортировать»); the name of a submenu or
+a section is a noun («Экспорт заметки», «Напоминание»); a setting is a noun («Прозрачность») or, for a switch, what Leaf
+does while it is on («Показывать значок в Dock»); a request to the person (a panel's prompt, a placeholder, a
 Welcome step's title) is the imperative with «вы» («Выберите папку…», «Повторите пароль»). The Format menu's style names
 stay as they are («Жирный», «Курсив»).
 
@@ -616,14 +630,14 @@ stay as they are («Жирный», «Курсив»).
 | bring back from the archive **(C)** | Unarchive | Вернуть из архива |
 | bring back from a backup | Restore… | Восстановить… |
 | unlock an encrypted note | Unlock | Открыть |
-| quit Leaf | Quit Leaf, Quit Anyway | Завершить Leaf, Всё равно завершить |
+| quit Leaf | Quit Leaf (Quit in Leaf's own menu), Quit Anyway | Завершить Leaf, Всё равно завершить |
 | choose | Choose (Select All and Select None stay, as macOS says them) | Выбрать; Выбрать все, Снять все |
 | make something new **(C)** | New <thing> (New Note, New Notebook…) | Новая заметка, Новый блокнот… |
 | add something that exists **(C)** | Add <thing> (Add Font File…, Add Row Above) | Добавить <что> (Добавить файл шрифта…, Добавить строку выше) |
 | put into the text **(C)** | Insert <thing> (Insert Table) | Вставить <что> (Вставить таблицу) |
 | copy | Copy | Скопировать (also `code-block.copy`) |
 
-Not used: "Move to Trash" (say Delete), "Move Back" and "Put back" (say Restore or Unarchive), and "Unarchive" for the
+Not used as commands: "Move to Trash" (say Delete), "Move Back" and "Put back" (say Restore or Unarchive), and "Unarchive" for the
 trash.
 
 ### 4.5 Terms
@@ -644,7 +658,7 @@ trash.
 | the accent | accent color | цвет акцента | |
 | a ready text for new notes | template | шаблон | |
 | a pattern in find **(C)** | regular expression | выражение (регулярное выражение) | шаблон |
-| a key combination | shortcut | сочетание клавиш | |
+| a key combination | shortcut | сочетание клавиш; «сочетание» once it is clear | |
 | an emoji code | shortcode | код эмодзи | |
 | a backup | backup | резервная копия; «копия» only in a tight button | copy |
 | Apple's notes app | Apple Notes | «Заметки»; the notebook its import makes is plain Заметки, since the report quotes it (the owner's choice, 2026-12-15) | Заметки Apple |

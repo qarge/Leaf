@@ -65,6 +65,9 @@ struct ChoiceDropdown<Value: Hashable>: View {
 /// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that points up while the
 /// menu is open.
 struct DropdownLabel: View {
+    /// How much wider than its least width a long name makes it, in points.
+    private static let growth: CGFloat = 38
+
     /// The current choice's symbol.
     let systemImage: String
     /// The current choice's name.
@@ -80,7 +83,7 @@ struct DropdownLabel: View {
         // there showed one clipped letter.
         ViewThatFits(in: .horizontal) {
             Face(systemImage: systemImage, title: title, isOpen: isOpen)
-                .frame(minWidth: width, maxWidth: width + 38)
+                .frame(minWidth: width, maxWidth: width + Self.growth)
                 .fixedSize()
             Face(systemImage: systemImage, title: title, isOpen: isOpen).fixedSize()
             Face(systemImage: systemImage, title: nil, isOpen: isOpen).fixedSize()

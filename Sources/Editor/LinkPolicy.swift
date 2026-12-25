@@ -23,8 +23,9 @@ public enum LinkPolicy {
         return LinkScheme.safe.contains(scheme) ? .open(url) : .confirm(url)
     }
 
-    /// `leaf://open?…`, `leaf://search…`, `leaf://new…` or `leaf://append?…`, read as `LeafLink` reads them. A bare
-    /// `leaf://open` stays the name of a note.
+    /// `leaf://open?…`, `leaf://search…` or `leaf://new…`, read as `LeafLink` reads them. A bare `leaf://open` stays
+    /// the name of a note. `append` was removed on 2026-10-06: an old link with it is still a command, which Leaf
+    /// cannot read, and no note's name.
     static func leafCommand(_ written: String) -> LinkAction? {
         guard let parts = URLComponents(string: written), let url = parts.url, parts.path.allSatisfy({ $0 == "/" }),
             let host = parts.host?.lowercased(), ["open", "search", "new", "append"].contains(host),

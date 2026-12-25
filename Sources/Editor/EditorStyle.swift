@@ -29,7 +29,9 @@ public struct EditorStyle: Equatable {
     /// The font of plain text.
     var baseFont: NSFont { face(size: fontSize) }
     /// Code always stays monospaced, whatever the text face is.
-    var codeFont: NSFont { .monospacedSystemFont(ofSize: (fontSize * 0.92).rounded(), weight: .regular) }
+    var codeFont: NSFont {
+        .monospacedSystemFont(ofSize: (fontSize * EditorLook.codeScale).rounded(), weight: .regular)
+    }
 
     /// A heading's font, from the largest (level 1) to a little under the text (level 6).
     func headingFont(level: Int) -> NSFont {

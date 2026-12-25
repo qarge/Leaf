@@ -51,6 +51,9 @@ nonisolated enum EditorLook {
     /// The opacity of the highlight of the match in view.
     static let currentMatchOpacity: CGFloat = 0.55
 
+    /// Code's size as a share of its text's, rounded to a whole point, in blocks and inline alike.
+    static let codeScale: CGFloat = 0.92
+
     /// The copy label of a code block.
     static var copyLabelFont: NSFont { .systemFont(ofSize: 11, weight: .medium) }
     /// A suggestion in the completion panel.

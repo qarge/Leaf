@@ -10,8 +10,8 @@ public enum LinkAction: Equatable, Sendable {
     case open(URL)
     case revealInFinder(URL)
     case openNote(String)
-    /// A command of the `leaf:` scheme (`open`, `search`, `new`, `append`), carried out as from another app; the ones
-    /// that write a note ask first (audit ED-15).
+    /// A command of the `leaf:` scheme (`open`, `search`, `new`), carried out as from another app; the one that writes
+    /// a note asks first (audit ED-15).
     case leafCommand(URL, asksFirst: Bool)
     case confirm(URL)
 }

@@ -6,8 +6,6 @@ import SwiftUI
 /// A small mark on a note's tile or row, beside its label: the pin, the hourglass of a note that deletes itself, the
 /// lock of an encrypted one. Decorative, so VoiceOver skips it (DS-3.26).
 struct TileMark: View {
-    /// The pin's colour.
-    static let pinTint = Color.orange
     /// The mark's width, in points, so marks of different shapes take the same room.
     private static let width: CGFloat = 12
 

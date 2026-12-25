@@ -64,7 +64,7 @@ private struct FontSection: View {
         let families = model.families(source)
         if !families.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.xxs) {
-                Text(title).font(.leafCaption.weight(.semibold))
+                Text(title).font(.leafCaption)
                 if let detail { Text(detail).font(.leafCaption) }
             }
             .foregroundStyle(Look.faint)

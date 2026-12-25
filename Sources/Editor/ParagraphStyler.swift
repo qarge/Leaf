@@ -8,6 +8,8 @@ import MarkdownEngine
 struct ParagraphStyler {
     /// Too small to take any room, in points.
     private static let hiddenSize: CGFloat = 0.01
+    /// The room above a heading, as a share of the text's size.
+    private static let headingRoom: CGFloat = 0.5
 
     /// The fonts and metrics it builds with.
     let style: EditorStyle
@@ -49,7 +51,7 @@ struct ParagraphStyler {
         switch info.block {
         case .heading(let level):
             add([.font: style.headingFont(level: level)], whole)
-            spacingBefore = style.fontSize * 0.5
+            spacingBefore = style.fontSize * Self.headingRoom
         case .code, .fence:
             add([.font: style.codeFont], whole)
         case .table(let table):
@@ -101,7 +103,7 @@ struct ParagraphStyler {
                 add([.backgroundColor: NSColor.systemYellow.withAlphaComponent(EditorLook.highlightOpacity)], range)
             case .code:
                 replaceFonts(in: clamp(range), of: result) {
-                    .monospacedSystemFont(ofSize: $0.pointSize * 0.92, weight: .regular)
+                    .monospacedSystemFont(ofSize: ($0.pointSize * EditorLook.codeScale).rounded(), weight: .regular)
                 }
                 add([.backgroundColor: NSColor.quaternarySystemFill], range)
             case .link, .url, .wikiLink:

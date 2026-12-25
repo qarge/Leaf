@@ -34,7 +34,10 @@ struct SoftField<Field: View, Trailing: View>: View {
         let isBare = kind == .bare
         HStack(spacing: Look.Space.s) {
             if let systemImage {
-                Image(systemName: systemImage).foregroundStyle(Look.muted).accessibilityHidden(true)
+                Image(systemName: systemImage)
+                    .font(.leafIcon)
+                    .foregroundStyle(Look.muted)
+                    .accessibilityHidden(true)
             }
             field
                 .textFieldStyle(.plain)

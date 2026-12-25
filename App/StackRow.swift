@@ -18,7 +18,7 @@ struct StackRow: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Look.Radius.medium)
         HStack(spacing: Look.Space.m) {
-            Image(systemName: "folder.fill").foregroundStyle(Look.accent)
+            Image(systemName: "folder.fill").font(.leafIcon).foregroundStyle(Look.accent)
             Text(verbatim: stack.stack.name).font(.leafHeadline).lineLimit(1)
             Text("\(stack.notes.count) notes").font(.leafCallout).foregroundStyle(Look.muted)
             Spacer(minLength: Look.Space.m)

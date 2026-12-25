@@ -162,7 +162,7 @@ public final class MarkdownTextView: NSTextView {
     @objc public func toggleStrikethrough(_ sender: Any?) { editor?.toggleWrap("~~") }
     /// Format → Highlight.
     @objc public func toggleHighlight(_ sender: Any?) { editor?.toggleWrap("==") }
-    /// Format → Link.
+    /// Format → Add Link.
     @objc public func insertMarkdownLink(_ sender: Any?) { editor?.insertLink() }
     /// An empty table at the caret.
     @objc public func insertMarkdownTable(_ sender: Any?) { editor?.insertTable() }
@@ -272,7 +272,8 @@ public final class MarkdownTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    /// The right-click menu starts with Format, and inside a table with the table's commands before it.
+    /// The right-click menu starts with Format, with the table's commands before it inside a table, and Remind Me on a
+    /// checklist item.
     public override func menu(for event: NSEvent) -> NSMenu? {
         guard let menu = super.menu(for: event) else { return nil }
         guard isEditable else { return menu }

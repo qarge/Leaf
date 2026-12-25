@@ -26,6 +26,10 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     private static let ruleInset: CGFloat = 4
     /// The knob's distance from the picture's edges, in points.
     private static let knobInset: CGFloat = 3
+    /// How far past a picture's edges its hover frame may reach when it is cut at the text's, in points.
+    private static let hoverRoom: CGFloat = 2
+    /// A checkbox's tick, its points as shares of the box's side.
+    private static let tick = [CGPoint(x: 0.26, y: 0.52), CGPoint(x: 0.43, y: 0.70), CGPoint(x: 0.75, y: 0.32)]
 
     /// What to draw, resolved already.
     let decorations: Decorations
@@ -141,7 +145,9 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             context.saveGState()
             if let sideways = decorations.sideways {
                 context.clip(
-                    to: CGRect(x: point.x, y: frame.minY - 2, width: sideways.viewport, height: frame.height + 4))
+                    to: CGRect(
+                        x: point.x, y: frame.minY - Self.hoverRoom, width: sideways.viewport,
+                        height: frame.height + 2 * Self.hoverRoom))
             }
             context.saveGState()
             // The context is flipped: draw the image the right way up.
@@ -205,9 +211,10 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
                 context.setLineWidth(EditorLook.Stroke.mark)
                 context.setLineCap(.round)
                 context.setLineJoin(.round)
-                context.move(to: CGPoint(x: box.minX + box.width * 0.26, y: box.minY + box.height * 0.52))
-                context.addLine(to: CGPoint(x: box.minX + box.width * 0.43, y: box.minY + box.height * 0.70))
-                context.addLine(to: CGPoint(x: box.minX + box.width * 0.75, y: box.minY + box.height * 0.32))
+                context.addLines(
+                    between: Self.tick.map {
+                        CGPoint(x: box.minX + box.width * $0.x, y: box.minY + box.height * $0.y)
+                    })
                 context.strokePath()
             } else if let color = decorations.markerColor {
                 context.setStrokeColor(color)

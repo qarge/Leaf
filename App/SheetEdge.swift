@@ -11,7 +11,7 @@ enum SheetEdge: String {
 
     /// Where the sheet stands on screen, and where it slides from: just past the edge. It keeps its size, as far as
     /// the screen's working area allows, and is centred along the edge, a small margin in from it.
-    func frames(for size: NSSize, in area: NSRect, margin: CGFloat = 8) -> (shown: NSRect, hidden: NSRect) {
+    func frames(for size: NSSize, in area: NSRect, margin: CGFloat = Look.Space.m) -> (shown: NSRect, hidden: NSRect) {
         let width = min(size.width, area.width - 2 * margin)
         let height = min(size.height, area.height - 2 * margin)
         var shown = NSRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height)

@@ -17,6 +17,9 @@ final class FontChooserModel {
         case downloadable
     }
 
+    /// The size a family's name is written in, in points: `leafBody`'s.
+    private static let previewSize: CGFloat = 14
+
     /// The families of the font files added to Leaf.
     private(set) var added: [String] = []
     /// The families on this Mac.
@@ -144,7 +147,7 @@ final class FontChooserModel {
     func preview(_ family: String) -> Font {
         if let preview = previews[family] { return preview }
         var preview = Font.leafBody
-        if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 14) {
+        if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: Self.previewSize) {
             let face = font as CTFont
             let symbolic =
                 CTFontGetSymbolicTraits(face).rawValue & CTFontSymbolicTraits.traitClassMask.rawValue

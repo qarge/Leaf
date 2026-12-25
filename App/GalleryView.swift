@@ -104,6 +104,8 @@ struct GalleryView: View {
 
     /// The notes moving to their new places, coming and going, as the sort or the filter changes (DS-2.15).
     private static let reorder = Animation.snappy(duration: Look.Motion.slow)
+    /// How small a note gets as the filter takes it away.
+    private static let leavingScale = 0.85
 
     /// The notes, the choices and what each action does.
     @Bindable var model: GalleryModel
@@ -161,13 +163,12 @@ struct GalleryView: View {
                 }
             }
             .animation(.snappy(duration: Look.Motion.standard), value: model.source)
-            // Each card is modal for VoiceOver too: it reaches only the card, as the keyboard does.
             if let choice = model.stackChoice {
-                StackCard(model: model, choice: choice).accessibilityAddTraits(.isModal).zIndex(3)
+                StackCard(model: model, choice: choice).zIndex(3)
             }
             confirmationCard.zIndex(4)
             if let picker = model.notebookPicker {
-                NotebookPickerCard(model: model, note: picker.note).accessibilityAddTraits(.isModal).zIndex(4)
+                NotebookPickerCard(model: model, note: picker.note).zIndex(4)
             }
         }
         // A yes or no, not the width itself: state that changed with every point of a resize redrew the gallery.
@@ -318,7 +319,7 @@ struct GalleryView: View {
 
     /// How a note leaves or comes back as the filter changes: it fades and shrinks a little, while the others glide
     /// into their new places.
-    private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: 0.85)) }
+    private var filtered: AnyTransition { .opacity.combined(with: .scale(scale: Self.leavingScale)) }
 
     /// The outline, in the accent picked in Settings: around the note or stack whose right-click menu is open, or else
     /// around the selection once it was chosen with the arrows; nil for every other one. Read from the open menu, not
@@ -535,23 +536,18 @@ struct GalleryView: View {
         let size = menuEvents.menuSize
         if let itemMenu {
             let point = itemMenu.point
-            let x = point.x + size.width + 8 > itemMenu.room.width ? point.x - size.width : point.x
+            let x = point.x + size.width + Look.Space.m > itemMenu.room.width ? point.x - size.width : point.x
             let y = point.y - Self.lift(at: point.y, height: size.height, room: itemMenu.room.height)
             return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
         if let openMenu, let anchor = menuAnchors[openMenu] {
             return CGRect(
                 origin: CGPoint(
-                    x: Self.dropdownX(under: anchor, width: size.width, room: galleryWidth), y: anchor.maxY + 6),
+                    x: DropdownMenus.x(under: anchor, width: size.width, room: galleryWidth),
+                    y: anchor.maxY + Look.Space.s),
                 size: size)
         }
         return .zero
-    }
-
-    /// Where a menu dropping from a button starts: at the button's left edge, moved left as far as it must to stay
-    /// inside the gallery. In a narrow sheet the places menu ran past the right edge, its pencils with it.
-    nonisolated private static func dropdownX(under button: CGRect, width: CGFloat, room: CGFloat) -> CGFloat {
-        max(8, min(button.minX, room - width - 8))
     }
 
     /// The gallery's width, as AppKit last laid it out.
@@ -603,8 +599,10 @@ struct GalleryView: View {
                 } action: {
                     menuEvents.menuSize = $0
                 }
-                .alignmentGuide(.leading) { anchor.minX - Self.dropdownX(under: anchor, width: $0.width, room: room) }
-                .offset(x: anchor.minX, y: anchor.maxY + 6)
+                .alignmentGuide(.leading) {
+                    anchor.minX - DropdownMenus.x(under: anchor, width: $0.width, room: room)
+                }
+                .offset(x: anchor.minX, y: anchor.maxY + Look.Space.s)
                 // A frame the gallery's size places the menu by the guide above: moved left to stay inside.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -626,7 +624,7 @@ struct GalleryView: View {
                 } action: {
                     menuEvents.menuSize = $0
                 }
-                .alignmentGuide(.leading) { point.x + $0.width + 8 > room.width ? $0.width : 0 }
+                .alignmentGuide(.leading) { point.x + $0.width + Look.Space.m > room.width ? $0.width : 0 }
                 .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
                 .offset(x: point.x, y: point.y)
                 // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
@@ -639,7 +637,7 @@ struct GalleryView: View {
     /// How far a menu opened at `y` moves up: too low to fit, just enough to end at the bottom edge, as a Mac menu
     /// does, rather than opening above the pointer; never past the top.
     nonisolated private static func lift(at y: CGFloat, height: CGFloat, room: CGFloat) -> CGFloat {
-        max(0, min(y + height + 8 - room, y - 8))
+        max(0, min(y + height + Look.Space.m - room, y - Look.Space.m))
     }
 
     /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
@@ -896,7 +894,7 @@ private struct NoteTile: View {
             // The label and the pin together in the top left corner, on the title's first line.
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.s) {
                 LabelDot(color: note.color)
-                if note.isPinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                if note.isPinned { TileMark(systemImage: "pin.fill", tint: Look.pin) }
                 if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
                 if note.isEncrypted { TileMark(systemImage: "lock.fill") }
                 Text(highlighted(note.title, query)).font(.leafHeadline).lineLimit(2)
@@ -932,7 +930,7 @@ private struct NoteRow: View {
             if note.color != nil || note.isPinned || deletes != nil || note.isEncrypted {
                 HStack(spacing: Look.Space.s) {
                     LabelDot(color: note.color)
-                    if note.isPinned { TileMark(systemImage: "pin.fill", tint: TileMark.pinTint) }
+                    if note.isPinned { TileMark(systemImage: "pin.fill", tint: Look.pin) }
                     if deletes != nil { TileMark(systemImage: "hourglass") }  // while the note deletes itself
                     if note.isEncrypted { TileMark(systemImage: "lock.fill") }
                 }
@@ -1303,7 +1301,7 @@ private struct PlacesMenu: View {
     }
 }
 
-/// `text` with every word of `query` in the brand colour.
+/// `text` with every word of `query` in the accent.
 private func highlighted(_ text: String, _ query: String) -> AttributedString {
     var attributed = AttributedString(text)
     guard !query.isEmpty else { return attributed }

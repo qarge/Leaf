@@ -42,7 +42,7 @@ extension SettingRow {
 private struct SettingRowLayout: Layout {
     /// Between the name and the control side by side, and between them stacked.
     private let gap: CGFloat = 32
-    private let lineGap: CGFloat = 8
+    private let lineGap = Look.Space.m
     /// The least room the name keeps beside the control; a shorter name needs only its own width.
     private let minTitleWidth: CGFloat = 120
 

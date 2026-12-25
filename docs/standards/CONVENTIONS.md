@@ -122,7 +122,7 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
 
 - Do: `isOpen`, `hasUnsavedChanges`, `showsMarkdownSource`, `asksFirst`, `holdsKeyValuePairs`.
 - Don't: `pinned` → `isPinned`, `sheetShown` → `isSheetShown`, `busy` → `isWorking` (CV-3.2), `raised` → `isRaised`,
-  `dimmed` → `isDimmed`, `selectionShown` → `isSelectionShown`, `walkingHistory` → `isWalkingHistory`, `focusMode` →
+  `dimmed` → `isDimmed`, `selectionShown` → `isSelectionShown`, `focusMode` →
   `isFocusModeOn`, `NoteSummary.encrypted` → `isEncrypted`.
 
 **CV-3.2 One word per idea:** SwiftUI's word where it has one, otherwise the word in this table.

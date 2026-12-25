@@ -25,6 +25,8 @@ enum Look {
     static let danger = Color.red
     /// Warnings, a rule's mark.
     static let warning = Color.orange
+    /// The pin's colour.
+    static let pin = Color.orange
     /// A row or a plain button under the pointer.
     static let hover = Color.primary.opacity(0.06)
     /// A row or a plain button while it is pressed.

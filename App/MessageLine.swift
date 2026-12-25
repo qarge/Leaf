@@ -13,6 +13,9 @@ struct MessageLine: View {
         case error
     }
 
+    /// How it comes and goes.
+    private static let fade = AnyTransition.opacity.animation(.easeOut(duration: Look.Motion.quick))
+
     /// What the message is.
     let kind: Kind
     /// The words.
@@ -28,10 +31,7 @@ struct MessageLine: View {
         .font(.leafCaption)
         .foregroundStyle(color)
         .accessibilityElement(children: .combine)
-        .transition(
-            .asymmetric(
-                insertion: .opacity.animation(.easeOut(duration: Look.Motion.quick)),
-                removal: .opacity.animation(.easeOut(duration: Look.Motion.quick))))
+        .transition(Self.fade)
     }
 
     private var defaultImage: String {

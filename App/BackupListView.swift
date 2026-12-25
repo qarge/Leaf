@@ -80,7 +80,7 @@ private struct BackupRow: View {
         .accessibilityIdentifier("restoreBackupButton")
         .overlay(alignment: .trailing) {
             SoftIconButton(
-                systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.small, isBordered: false
+                systemImage: "finder", label: "Show in Finder", size: Look.IconButtonSize.small, isBordered: false
             ) {
                 model.onReveal(backup.url)
             }

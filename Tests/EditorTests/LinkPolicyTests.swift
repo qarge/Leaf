@@ -42,7 +42,7 @@ import Testing
     }
 
     /// The commands of the `leaf:` scheme do in a note what they do from another app; the ones that only look go at
-    /// once, the ones that write (`new`, `append`) ask first (the owner's choice, audit ED-15).
+    /// once, one that writes (`new`, and `append`, which is gone) asks first (the owner's choice, audit ED-15).
     @Test(arguments: [
         ("leaf://open?id=D6F3A1B2-0000-4000-8000-000000000001", false),
         ("leaf://open?title=Plans", false),

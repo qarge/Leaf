@@ -1406,7 +1406,7 @@ public actor NoteStore {
         for file in files {
             // Passed over, as above.
             guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
-                NoteText(parsing: string)[Self.idKey] == id.uuidString
+                NoteText(parsing: string)[Self.idKey].flatMap(UUID.init(uuidString:)) == id
             else { continue }
             return file
         }

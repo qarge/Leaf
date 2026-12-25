@@ -627,6 +627,15 @@ import os
         #expect(await store.url(forNoteID: note.id) == note.url)
     }
 
+    /// Another program may write the id in small letters: it is the same id.
+    @Test func aNoteIsFoundByAnIDInSmallLetters() async throws {
+        let id = UUID()
+        let url = folder.notes.appending(path: "Plans.md")
+        try Data("---\nid: \(id.uuidString.lowercased())\n---\n# Plans".utf8).write(to: url)
+
+        #expect(await store.url(forNoteID: id)?.lastPathComponent == "Plans.md")
+    }
+
     // MARK: Failures and recovery
 
     @Test func failedWriteKeepsJournalAndRecoveryRestoresText() async throws {

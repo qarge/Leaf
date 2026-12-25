@@ -7,6 +7,9 @@ import SwiftUI
 /// A hosting view that keeps the arrow cursor, even where it floats over the text view. Not generic: Xcode 26.6's
 /// optimizer crashed on the deinit of the generic form in Release builds for Intel (CI, 2026-10-01).
 final class ArrowCursorHostingView: NSHostingView<AnyView> {
+    /// False while the menu it holds fades out: a click goes to what is under it.
+    var takesClicks = true
+
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }
@@ -37,6 +40,7 @@ final class ArrowCursorHostingView: NSHostingView<AnyView> {
     /// SwiftUI hit-tests only its controls, so a click on an icon, a label or the padding of the panel would fall
     /// through to the text underneath and move the caret. The panel takes every click inside it.
     override func hitTest(_ point: NSPoint) -> NSView? {
+        guard takesClicks else { return nil }
         let hit = super.hitTest(point)
         guard hit == nil, let superview else { return hit }
         return bounds.contains(convert(point, from: superview)) ? self : nil

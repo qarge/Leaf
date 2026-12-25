@@ -30,7 +30,7 @@ final class TableControls {
     private weak var container: NSView?
     private let model = TableControlsModel()
     private lazy var button = ArrowCursorHostingView(rootView: AnyView(TableButton(model: model)))
-    private var menu: ArrowCursorHostingView?
+    private var menu: HostedMenu?
     private let events = MenuEvents()
     private let buttonAnchor = ViewAnchor()
     private let menuAnchor = ViewAnchor()
@@ -79,20 +79,20 @@ final class TableControls {
 
     private func open() {
         guard let container, let table = editor.tableAtCaret, button.superview != nil else { return }
-        let view = ArrowCursorHostingView(
-            rootView: AnyView(
-                TableMenu(table: table) { [weak self] action in
-                    // After the click is over: the menu's own view goes with it.
-                    DispatchQueue.main.async {
-                        self?.dismiss()
-                        self?.editor.perform(action)
-                    }
+        let menu = HostedMenu(
+            TableMenu(table: table) { [weak self] action in
+                // After the click is over: the menu's own view goes with it.
+                DispatchQueue.main.async {
+                    self?.dismiss()
+                    self?.editor.perform(action)
                 }
-                .padding(Self.shadowRoom)))
-        view.frame = frame(for: view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
-        container.addSubview(view)
-        menu = view
-        menuAnchor.view = view
+            }
+            .padding(Self.shadowRoom))
+        menu.view.frame = frame(
+            for: menu.view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
+        menu.show(in: container)
+        self.menu = menu
+        menuAnchor.view = menu.view
         model.isOpen = true
         events.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
@@ -104,7 +104,7 @@ final class TableControls {
     func dismiss() {
         guard model.isOpen else { return }
         events.stop()
-        menu?.removeFromSuperview()
+        menu?.hide()
         menu = nil
         model.isOpen = false
     }
@@ -112,27 +112,27 @@ final class TableControls {
     /// Room around the menu for its shadow.
     private static let shadowRoom: CGFloat = 16
 
-    /// Under the button, its right edge under the button's, as the table's right edge is; above it when there is no
-    /// room below; beside it, on its left, when there is room neither below nor above. Always inside the container.
+    /// Under the button, from its nearer edge (DS-3.5); above it when there is no room below; beside it, on its left,
+    /// when there is room neither below nor above. Always inside the container.
     private func frame(for size: CGSize, under button: CGRect, in container: NSView) -> CGRect {
         let room = Self.shadowRoom
-        let gap = Look.Space.xs
+        let gap = Look.Space.s
+        let edge = Look.Space.m
         let bounds = container.bounds
         let menu = CGSize(width: size.width - 2 * room, height: size.height - 2 * room)
         // From the top, whichever way the container counts.
         let buttonTop = container.isFlipped ? button.minY : bounds.height - button.maxY
         let buttonBottom = buttonTop + button.height
         var top = buttonBottom + gap
-        var right = button.maxX
-        if top + menu.height > bounds.height - gap {
-            if buttonTop - gap - menu.height >= gap {
+        var left = DropdownMenus.x(under: button, width: menu.width, room: bounds.width)
+        if top + menu.height > bounds.height - edge {
+            if buttonTop - gap - menu.height >= edge {
                 top = buttonTop - gap - menu.height
             } else {
-                top = min(max(gap, buttonTop), bounds.height - gap - menu.height)
-                right = button.minX - gap
+                top = min(max(edge, buttonTop), bounds.height - edge - menu.height)
+                left = min(max(edge, button.minX - gap - menu.width), bounds.width - edge - menu.width)
             }
         }
-        let left = min(max(gap, right - menu.width), bounds.width - gap - menu.width)
         let y = container.isFlipped ? top - room : bounds.height - top - menu.height - room
         return CGRect(x: left - room, y: y, width: size.width, height: size.height)
     }
@@ -174,7 +174,7 @@ private struct TableMenu: View {
                 table.row == 0
                     ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)")
         ) {
-            HStack {
+            HStack(spacing: Look.Space.m) {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
                 Spacer(minLength: Look.Space.xl)
                 SoftSegments(selection: $alignment, segments: alignments)

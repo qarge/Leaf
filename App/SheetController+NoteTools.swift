@@ -19,17 +19,18 @@ extension SheetController {
         noteInfo.headings = editor.headings
         noteInfo.isOutlineOpen = true
         // It hangs under the strip at the right (DS-3.5).
-        let size = outlineView.fittingSize
-        outlineView.frame = NSRect(
+        let view = outline.view
+        let size = view.fittingSize
+        view.frame = NSRect(
             x: container.bounds.width - size.width - Look.Space.m,
             y: container.bounds.height - Look.toolbarHeight - size.height - Look.Space.xs,
             width: size.width, height: size.height)
-        outlineView.autoresizingMask = [.minXMargin, .minYMargin]
-        container.addSubview(outlineView)
+        view.autoresizingMask = [.minXMargin, .minYMargin]
+        outline.show(in: container)
         // A click anywhere else closes it; the click still goes where it was aimed.
         outlineEvents.start { [weak self] event in
             guard let self, event.type == .leftMouseDown, event.windowNumber == panel.windowNumber else { return true }
-            let inOutline = outlineView.bounds.contains(outlineView.convert(event.locationInWindow, from: nil))
+            let inOutline = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
             if !inOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
             return true
         }
@@ -39,7 +40,7 @@ extension SheetController {
     func closeOutline() {
         guard noteInfo.isOutlineOpen else { return }
         noteInfo.isOutlineOpen = false
-        outlineView.removeFromSuperview()
+        outline.hide()
         outlineEvents.stop()
     }
 
@@ -90,29 +91,29 @@ extension SheetController {
         guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
         closeOutline()
         let room = Self.moreMenuShadowRoom
-        let view = ArrowCursorHostingView(
-            rootView: AnyView(
-                MenuPanel {
-                    ActionMenu(items: moreMenuItems()) { [weak self] in
-                        // After the click is over: the menu's own view goes with it.
-                        DispatchQueue.main.async { self?.closeMoreMenu() }
-                    }
+        let menu = HostedMenu(
+            MenuPanel {
+                ActionMenu(items: moreMenuItems()) { [weak self] in
+                    // After the click is over: the menu's own view goes with it.
+                    DispatchQueue.main.async { self?.closeMoreMenu() }
                 }
-                .padding(room)
-                .onGeometryChange(for: CGSize.self) {
-                    $0.size
-                } action: { [weak self] in
-                    self?.fitMoreMenu(to: $0)
-                }))
+            }
+            .padding(room)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: { [weak self] in
+                self?.fitMoreMenu(to: $0)
+            })
+        let view = menu.view
         // It hangs under the strip at the right, like the outline (DS-3.5); the view is larger by its shadow's room.
         let size = view.fittingSize
         let x = max(Look.Space.m - room, container.bounds.width - Look.Space.m + room - size.width)
         let top = container.bounds.height - Look.toolbarHeight - Look.Space.xs
         view.frame = NSRect(x: x, y: top + room - size.height, width: size.width, height: size.height)
         view.autoresizingMask = [.minXMargin, .minYMargin]
-        container.addSubview(view)
-        moreMenu = view
+        moreMenu = menu
         moreMenuAnchor.view = view
+        menu.show(in: container)
         toolbarModel.isMoreOpen = true
         moreMenuEvents.start(handlesEscape: true) { [weak self] event in
             guard let self else { return true }
@@ -124,7 +125,7 @@ extension SheetController {
 
     /// Keeps the More menu's view as large as its menu as choices unfold, its top right corner where it was.
     private func fitMoreMenu(to size: CGSize) {
-        guard let view = moreMenu, view.frame.size != size else { return }
+        guard let view = moreMenu?.view, view.frame.size != size else { return }
         view.frame = NSRect(
             x: view.frame.maxX - size.width, y: view.frame.maxY - size.height, width: size.width, height: size.height)
     }
@@ -133,7 +134,7 @@ extension SheetController {
     func closeMoreMenu() {
         guard toolbarModel.isMoreOpen else { return }
         moreMenuEvents.stop()
-        moreMenu?.removeFromSuperview()
+        moreMenu?.hide()
         moreMenu = nil
         toolbarModel.isMoreOpen = false
     }

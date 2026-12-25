@@ -87,7 +87,7 @@ final class SheetController: NSObject {
     /// The strip's state: its More menu and where its buttons are.
     let toolbarModel = EditorToolbarModel()
     /// The More menu while it is open, drawn over the note like the table's menu.
-    var moreMenu: NSView?
+    var moreMenu: HostedMenu?
     /// Where the More menu is, so its own clicks go on.
     let moreMenuAnchor = ViewAnchor()
     /// Clicks and Esc while the More menu is open.
@@ -97,7 +97,7 @@ final class SheetController: NSObject {
     /// The note's headings and length.
     let noteInfo = NoteInfoModel()
     /// The list of the note's headings, floating under the toolbar.
-    lazy var outlineView = ArrowCursorHostingView(rootView: AnyView(OutlineView(model: noteInfo)))
+    lazy var outline = HostedMenu(OutlineView(model: noteInfo))
     /// Clicks while the outline is open: one beside it closes it (CV-11.8).
     let outlineEvents = MenuEvents()
     /// The count of words waiting for typing to pause.
@@ -520,7 +520,7 @@ final class SheetController: NSObject {
         present(.shortcuts)
     }
 
-    /// Shows the first-launch tour instead of a note. "Start writing" closes it for good.
+    /// Shows the first-launch tour instead of a note. Start Writing closes it for good.
     func showWelcome() {
         present(.welcome)
     }

@@ -159,8 +159,8 @@ struct HeldBackEntry: Codable, Hashable {
 
     /// Whether it is another notes folder's own, which that folder's store judges: told without its disk, which may be
     /// a server that does not answer (review of 051c581).
-    func isOwn(ofAnotherThan identity: FolderIdentity?) -> Bool {
-        notesFolderIdentity != nil && notesFolderIdentity != identity && nameInOwnFolder != nil
+    func isOwn(ofAnotherThan folder: URL) -> Bool {
+        notesFolder != nil && notesFolder != folder.resolvingSymlinksInPath().path && nameInOwnFolder != nil
     }
 
     /// Whether it cannot be told where the notes folder it was held back in is.

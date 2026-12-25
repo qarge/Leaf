@@ -632,6 +632,23 @@ import os
         #expect(!exists(inner.appending(path: "attachments/a.png")))
     }
 
+    /// So does one in a notes folder made anew under the old path, as by hand from what was in it (automated review of
+    /// 30a51c2).
+    @Test func anOriginalInAFolderMadeAnewIsRemoved() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let attachments = Attachments.folder(in: folder.notes)
+        let aside = folder.url.appending(path: "Aside", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: attachments, to: aside)
+        try FileManager.default.removeItem(at: folder.notes)
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: aside, to: attachments)
+
+        #expect(await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(!exists(a))
+    }
+
     /// Pictures copied to another notes folder, with a link to them left in their place: the notes there still show the
     /// copy, with their folder renamed since or on a disk not there now (review of a8b90ff).
     @Test(arguments: [true, false]) func aPictureCopiedBehindALinkStays(isRenamed: Bool) async throws {

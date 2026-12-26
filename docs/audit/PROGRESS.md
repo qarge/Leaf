@@ -537,8 +537,16 @@
   - Accepted limits of the held-back list, all on the side of keeping a picture: an entry an earlier build wrote is
     judged by its path; a copy made by a tool that does not keep dates waits; two disks that take turns under one path
     with copies of the same notes share one entry; a picture renamed by hand in `attachments` stays; a disk that cannot
-    find a file by its number (exFAT, servers).
-  - Open: the names, member order, access and comments of the two code checks.
+    find a file by its number, or has no identifier (exFAT, servers).
+  - The names, member order, access and comments of the two code checks, on three branches by fresh agents and merged
+    here: Sources (105921c), Tests (30f8fb7), App and the UI tests (7949af2). Three more agents read the merges line by
+    line: no behaviour changed but what the commits name. What they and the look at the app found is fixed: the end of
+    an open code block (f10522c, e7033cd), a link to a title from before its marks were kept (9844698), Tab in the
+    Encrypt card and the find bar (8a853ea), an old error under the backups (486af81), and which copy of a held-back
+    picture is taken for it (c169b33, 5fd9bd4: only between two disks that both have an identifier).
+  - Left on purpose: `SpanKind.image` (Markdown's own word); errors with the system's own words where no caller tells
+    them apart (`SealedPicture.seal`, `PastedPicture.data()`); drawing numbers used once; `(any Error).self` in the
+    ten tests where a denied permission makes the error; the UI tests' repeated steps, until UI tests can run again.
   - Waiting for the owner: the merge of `fix/backups-2026-12-24` (82b0c2a to 3666402, already in this branch) and of
     this branch into `main`, and the push; Automation Mode for the UI tests (it timed out on 2026-12-26 at 01:34).
 

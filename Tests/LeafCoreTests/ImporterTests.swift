@@ -268,7 +268,7 @@ import Testing
         let source = root.appending(path: "Vault")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         try Data([9]).write(to: source.appending(path: "a.png"))
-        try Data("# Note\n![[a.png|300]] ![[Other note]] [[a.png]]".utf8)
+        try Data("# Note\n![[a.png|300]] ![[Other note]] [[a.png]] `![[a.png]]`\n```\n![[a.png]]\n```".utf8)
             .write(to: source.appending(path: "Note.md"))
 
         #expect(try Importer.importFolder(source, into: notes).lostPictures == 1)

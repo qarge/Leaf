@@ -138,7 +138,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. A link to a picture is read as the editor reads it, with parentheses in the name, in `<…>` or with a title in single quotes, and an example in a code block stays as it is. The import's message also counts Obsidian's embeds (`![[…]]`), the folders it could not open and the pictures it could not bring in, and stays when something was left out.
 - A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
 - A note linked by an id written in small letters is found.
-- A note's title and its preview in the gallery keep a lone `=`, `~` or `*`, as in `a = 5 * 3`; only Markdown's own marks go.
+- A note's title and its preview in the gallery keep a single `=` or `~`, and any mark that stands between spaces, as in `a = 5 * 3`.
 - Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since. Going back to a note Leaf never saved no longer cuts off Forward.
 - On macOS 15 the icons of Show in Finder and Move to… are drawn; those two came with macOS 26.
 - ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.

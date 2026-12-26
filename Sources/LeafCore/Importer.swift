@@ -235,8 +235,8 @@ public enum Importer {
     ) -> (text: String, lost: Int) {
         guard text.contains("![") else { return (text, 0) }
         // An embed (`![[a.png]]`) names a picture anywhere in Obsidian's vault, and shows none in Leaf.
-        var lost = text.matches(of: /!\[\[([^\]|\n]+)/).count { isPicture(URL(filePath: String($0.1))) }
         var note = NoteText(parsing: text)
+        var lost = PictureSealing.embeddedNames(in: note.body).count { isPicture(URL(filePath: $0)) }
         let body = PictureSealing.replacingPictureSources(in: note.body) { written in
             let path = written.removingPercentEncoding ?? written
             guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return nil }

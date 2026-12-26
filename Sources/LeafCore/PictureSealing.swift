@@ -245,6 +245,24 @@ public enum PictureSealing {
         return replacing(edits, in: body)
     }
 
+    /// The files and notes `body` embeds as Obsidian does, `![[name]]`, outside code.
+    static func embeddedNames(in body: String) -> [String] {
+        let document = MarkdownDocument(body)
+        return (0..<document.lineCount).flatMap { index -> [String] in
+            let line = document.line(at: index)
+            switch line.info.block {
+            case .code, .fence: return []
+            default: break
+            }
+            let code = document.spans(inLineAt: index).filter { $0.kind == .code }.map(\.range)
+            let text = (body as NSString).substring(with: line.range)
+            return text.matches(of: /!\[\[([^\]|]+)/).compactMap { embed in
+                let start = NSRange(embed.range, in: text).location
+                return code.contains { NSLocationInRange(start, $0) } ? nil : String(embed.1)
+            }
+        }
+    }
+
     private static func replacing(_ edits: [(range: NSRange, source: String)], in body: String) -> String {
         let text = NSMutableString(string: body)
         for edit in edits.sorted(by: { $0.range.location > $1.range.location }) {

@@ -559,6 +559,7 @@ struct SettingsView: View {
             }
             loginItemError = nil
         } catch {
+            Log.app.error("Could not change the login item: \(error.localizedDescription, privacy: .private)")
             loginItemError = String(localized: "Leaf could not change the login item: \(error.localizedDescription)")
         }
     }

@@ -42,7 +42,9 @@ extension SheetController {
         editor.pictureFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
-            if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {
+            let notRecovered = outcomes.count { if case .notRecovered = $0 { true } else { false } }
+            if notRecovered > 0 {
+                Log.storage.error("Could not recover \(notRecovered) entries of the recovery journal")
                 reportRecoveryError()
             } else if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
                 showRecoveryAlert()

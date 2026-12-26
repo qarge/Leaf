@@ -241,9 +241,9 @@ extension SheetController {
         return NoteCipher.version(of: NoteText(parsing: text).body)
     }
 
-    /// The key that opens the locked note; throws what the lock should say. Nil when Touch ID was cancelled, which changes
-    /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the
-    /// enclave.
+    /// The key that opens the locked note; throws what the lock should say, and answers nil when Touch ID was
+    /// cancelled, which changes nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a
+    /// version 2 note asks the enclave.
     private func key(opening locked: Note, typed: String?) async throws(LockError) -> NoteLock? {
         await Preferences.testingPause(.password)
         if let typed {

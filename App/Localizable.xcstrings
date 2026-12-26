@@ -2983,6 +2983,17 @@
         }
       }
     },
+    "Leaf could not make the backup folder: %@": {
+      "comment": "Show in Finder beside the backup folder; %@ is the reason, a sentence",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать папку для резервных копий: %@"
+          }
+        }
+      }
+    },
     "Leaf could not make the backup: %@": {
       "comment": "%@ is the reason, a sentence",
       "localizations": {

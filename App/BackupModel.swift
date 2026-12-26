@@ -91,7 +91,15 @@ final class BackupModel {
 
     /// Shows the folder in Finder, made first when no backup has been written there yet.
     func revealFolder() {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // only to show it
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            Log.backups.error("Could not make the backup folder: \(error.localizedDescription, privacy: .private)")
+            message = Message(
+                text: String(localized: "Leaf could not make the backup folder: \(error.localizedDescription)"),
+                isError: true)
+            return
+        }
         onReveal(folder)
     }
 
@@ -177,6 +185,7 @@ final class BackupModel {
                 reload()
                 message = Message(text: String(localized: "Backup made: \(Self.notes(backup.noteCount))."))
             } catch {
+                Log.backups.error("Could not make the backup: \(error.localizedDescription, privacy: .private)")
                 message = Message(
                     text: String(localized: "Leaf could not make the backup: \(error.localizedDescription)"),
                     isError: true)
@@ -203,6 +212,7 @@ final class BackupModel {
                 reload()
                 message = Message(text: Self.summary(of: report))
             } catch {
+                Log.backups.error("Could not restore the notes: \(error.localizedDescription, privacy: .private)")
                 message = Message(
                     text: String(localized: "Leaf could not restore the notes: \(error.localizedDescription)"),
                     isError: true)

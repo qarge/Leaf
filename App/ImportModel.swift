@@ -175,6 +175,7 @@ final class ImportModel {
             do {
                 try await work()
             } catch {
+                Log.storage.error("Could not import the notes: \(error.localizedDescription, privacy: .private)")
                 show(
                     Message(
                         text: String(localized: "Leaf could not import the notes: \(error.localizedDescription)"),

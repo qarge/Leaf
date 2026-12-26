@@ -112,6 +112,7 @@ final class FontChooserModel {
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         } catch {
             added = []
+            Log.app.error("Could not read the added fonts: \(error.localizedDescription, privacy: .private)")
             message = String(localized: "Leaf could not read the added fonts: \(error.localizedDescription)")
         }
         installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
@@ -138,6 +139,7 @@ final class FontChooserModel {
                     select(family)
                 }
             } catch {
+                Log.app.error("Could not download a font: \(error.localizedDescription, privacy: .private)")
                 message = String(
                     localized: "“\(family)” could not be downloaded. Check the internet connection and try again.")
             }
@@ -159,17 +161,19 @@ final class FontChooserModel {
                 Self.requested = (family, chosen)
                 select(family)
             }
+        } catch FontLibraryError.notAFont(let file) {
+            reportAddError(String(localized: "“\(file.lastPathComponent)” is not a font file."))
+        } catch FontLibraryError.refused(_, let reason) {
+            reportAddError(String(localized: "Leaf could not add the font: \(reason)"))
         } catch {
-            reload()  // the files before the one that failed are in
-            message =
-                switch error {
-                case FontLibraryError.notAFont(let file):
-                    String(localized: "“\(file.lastPathComponent)” is not a font file.")
-                case FontLibraryError.refused(_, let reason):
-                    String(localized: "Leaf could not add the font: \(reason)")
-                default: String(localized: "Leaf could not add the font: \(error.localizedDescription)")
-                }
+            reportAddError(String(localized: "Leaf could not add the font: \(error.localizedDescription)"))
         }
+    }
+
+    private func reportAddError(_ words: String) {
+        Log.app.error("Could not add a font: \(words, privacy: .private)")
+        reload()  // the files before the one that failed are in
+        message = words
     }
 
     /// Deletes the added font files of `family`.
@@ -178,6 +182,7 @@ final class FontChooserModel {
             try FontLibrary.remove(family: family, from: Preferences.fontsFolder)
             message = nil
         } catch {
+            Log.app.error("Could not remove a font: \(error.localizedDescription, privacy: .private)")
             message = String(localized: "Leaf could not remove the font: \(error.localizedDescription)")
         }
         reload()

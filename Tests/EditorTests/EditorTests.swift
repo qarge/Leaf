@@ -263,19 +263,45 @@ import Testing
     /// The empty line at the end of a note lies in the last paragraph's fragment, and a code block's background, a
     /// quote's bars or a rule reached over it.
     @Test(arguments: ["```\nx\n```", "> quote", "---"]) func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
-        let height = { (text: String) in
-            editor.load(text)
-            try editor.select(marked: "t‸ext")  // the caret's own line shows its marks as they are written
-            let layout = try #require(editor.textView.textLayoutManager)
-            var last: DecoratedLayoutFragment?
-            layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) {
-                last = $0 as? DecoratedLayoutFragment ?? last
-                return true
-            }
-            return try #require(last).markedHeight
+        let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
+        #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").markedHeight == alone)
+    }
+
+    /// While a code block is open, the empty last line is code too.
+    @Test(arguments: ["```", "```\nx"]) func anOpenCodeBlockIsMarkedToTheEmptyLastLine(paragraph: String) throws {
+        let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
+        let last = try lastDecorated(in: "text\n\n\(paragraph)\n")
+        #expect(last.markedHeight == last.layoutFragmentFrame.height && last.markedHeight > alone)
+    }
+
+    /// Deleting the last line leaves the paragraph above it as it was, with the empty line now in its fragment.
+    @Test(arguments: ["y", "```"]) func anOpenCodeBlockIsMarkedToAnEmptyLastLineLeftByADeletion(last: String) throws {
+        _ = try lastDecorated(in: "text\n\n```\nx\n\(last)")
+        for _ in last {
+            let end = editor.text.utf16.count
+            editor.textView.insertText("", replacementRange: NSRange(location: end - 1, length: 1))
         }
-        let alone = try height("text\n\n\(paragraph)")
-        #expect(try height("text\n\n\(paragraph)\n") == alone)
+        let fragment = try lastDecorated()
+        #expect(editor.text.hasSuffix("x\n") && fragment.textLineFragments.last?.characterRange.length == 0)
+        #expect(fragment.markedHeight == fragment.layoutFragmentFrame.height)
+    }
+
+    /// The last paragraph with something drawn around it, with the caret in the first line: the caret's own line shows
+    /// its marks as they are written.
+    private func lastDecorated(in text: String) throws -> DecoratedLayoutFragment {
+        editor.load(text)
+        try editor.select(marked: "t‸ext")
+        return try lastDecorated()
+    }
+
+    private func lastDecorated() throws -> DecoratedLayoutFragment {
+        let layout = try #require(editor.textView.textLayoutManager)
+        var last: DecoratedLayoutFragment?
+        layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) {
+            last = $0 as? DecoratedLayoutFragment ?? last
+            return true
+        }
+        return try #require(last)
     }
 
     // MARK: Tables

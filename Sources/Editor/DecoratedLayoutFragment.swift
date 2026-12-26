@@ -71,9 +71,11 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     }
 
     /// How far down what marks the paragraph reaches: a code block's background, a quote's bars, a rule. Not over the
-    /// empty line TextKit adds after a line break at the very end, which is no part of it.
+    /// empty line TextKit adds after a line break at the very end, which is no part of it unless a code block is open.
     var markedHeight: CGFloat {
-        guard textLineFragments.count > 1, textLineFragments.last?.characterRange.length == 0 else {
+        guard !decorations.coversEmptyLastLine, textLineFragments.count > 1,
+            textLineFragments.last?.characterRange.length == 0
+        else {
             return layoutFragmentFrame.height
         }
         return textLineFragments.dropLast().last?.typographicBounds.maxY ?? 0

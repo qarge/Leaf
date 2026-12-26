@@ -181,6 +181,10 @@ struct ParagraphStyler {
         var decorations = Decorations()
         let info = line.info
         if case .fence(_, isOpening: true) = info.block { decorations.copyLabel = copyLabel }
+        switch info.block {
+        case .code, .fence(_, isOpening: true): decorations.coversEmptyLastLine = info.quoteDepth == 0  // `>` ends it
+        default: break
+        }
         appearance.performAsCurrentDrawingAppearance {
             decorations.markerColor = NSColor.secondaryLabelColor.cgColor
             decorations.accentColor = style.accent.cgColor

@@ -17,7 +17,7 @@ import os
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
     }
 
-    // MARK: Unreadable files (audit DS-2)
+    // MARK: Files and journal entries that cannot be read (audit DS-2)
 
     /// A store whose reads of note files fail while `failing` is set.
     private func storeWithFlakyReads() -> (store: NoteStore, failing: OSAllocatedUnfairLock<Bool>) {
@@ -213,36 +213,6 @@ import os
         #expect(FileManager.default.fileExists(atPath: note.url.path))
     }
 
-    /// When an entry was parked and the note was typed in afterwards, the newer text wins the note and the parked one
-    /// is kept beside it, never the other way round (review RV-3).
-    @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
-        let (store, failing) = storeWithFlakyReads()
-        let note = try await store.savedNote("on disk")
-        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
-        try await store.writeJournal(.init(id: note.id, url: note.url, text: "older", base: base))
-        failing.withLock { $0 = true }
-        _ = try await store.recoverPendingSaves()  // parks "older"
-        try await store.writeJournal(.init(id: note.id, url: note.url, text: "newer", base: base))
-
-        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
-        #expect(try readString(note.url) == "newer", "\(outcomes)")
-        let copies = try folder.markdownFiles().filter { $0 != note.url }
-        #expect(copies.count == 1, "the older text is kept as a copy")
-        #expect(try copies.first.map { try readString($0) }?.contains("older") == true)
-    }
-
-    /// Review RV-3, continued: of several parked entries for one note, the newest wins the note; their names are
-    /// random, so their order must come from their dates.
-    @Test func theNewestOfSeveralParkedEntriesWins() async throws {
-        let note = try await store.savedNote("on disk")
-        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
-        try await park("newer", of: note, over: base, as: "B", secondsAgo: 10)  // "A" sorts first by name, but is older
-        try await park("older", of: note, over: base, as: "A", secondsAgo: 100)
-
-        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
-        #expect(try readString(note.url) == "newer")
-    }
-
     /// When a parked entry's date cannot be read, which entry is newest is unknown: none is taken by a guess, so an
     /// older text never wins the note. They wait for the next launch.
     @Test func parkedEntriesWithoutADateWaitForTheNextLaunch() async throws {
@@ -280,7 +250,7 @@ import os
         try folder.recovery.items(options: []).map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }
     }
 
-    // MARK: Basics
+    // MARK: Creating, opening and saving
 
     @Test func newNoteIsWrittenOnlyOnSave() async throws {
         var note = try await store.createNote(untitledPrefix: "Untitled")
@@ -602,6 +572,36 @@ import os
         #expect(outcomes == [.restored(note.url)])
         #expect(NoteText(parsing: try readString(note.url)).body == "typed while the folder was read-only")
         #expect(try folder.journalFiles().isEmpty)
+    }
+
+    /// When an entry was parked and the note was typed in afterwards, the newer text wins the note and the parked one
+    /// is kept beside it, never the other way round (review RV-3).
+    @Test func theNewestJournaledTextWinsOverAParkedOne() async throws {
+        let (store, failing) = storeWithFlakyReads()
+        let note = try await store.savedNote("on disk")
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "older", base: base))
+        failing.withLock { $0 = true }
+        _ = try await store.recoverPendingSaves()  // parks "older"
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: "newer", base: base))
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try readString(note.url) == "newer", "\(outcomes)")
+        let copies = try folder.markdownFiles().filter { $0 != note.url }
+        #expect(copies.count == 1, "the older text is kept as a copy")
+        #expect(try copies.first.map { try readString($0) }?.contains("older") == true)
+    }
+
+    /// Review RV-3, continued: of several parked entries for one note, the newest wins the note; their names are
+    /// random, so their order must come from their dates.
+    @Test func theNewestOfSeveralParkedEntriesWins() async throws {
+        let note = try await store.savedNote("on disk")
+        let base = SHA256.hash(data: try Data(contentsOf: note.url)).hex
+        try await park("newer", of: note, over: base, as: "B", secondsAgo: 10)  // "A" sorts first by name, but is older
+        try await park("older", of: note, over: base, as: "A", secondsAgo: 100)
+
+        _ = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(try readString(note.url) == "newer")
     }
 
     /// Audit DS-15 (the owner's choice): a notebook deleted or renamed outside Leaf while a note in it is open comes

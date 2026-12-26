@@ -24,6 +24,8 @@ private enum TestError: Error, Sendable { case saveFailed }
     let clock = TestClock()
     let counter = Counter()
 
+    // MARK: When the text is saved
+
     private func makeAutosaver() -> Autosaver<TestClock> {
         let counter = counter
         let autosaver = Autosaver(clock: clock) {

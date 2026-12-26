@@ -19,6 +19,8 @@ import Testing
             discardPicture: { try FileManager.default.removeItem(at: $0) })
     }
 
+    // MARK: A picture goes with the last note that links to it
+
     private func picture(_ name: String) throws -> URL { try folder.picture(name) }
     private func write(_ text: String, to path: String) throws -> URL { try folder.write(text, to: path) }
 
@@ -222,16 +224,6 @@ import Testing
         #expect(exists(photo))
     }
 
-    // MARK: Version 3 notes link no plain picture (ADR-0020)
-
-    /// A version 3 note carries `plain-links`, empty when it lists nothing, as this build writes it.
-    private func sealedNote(version: UInt8, at path: String) throws {
-        var lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
-        if version == 2 { lock = lock.asVersion2 }
-        let frontmatter = version == 3 ? "---\nplain-links:\n---\n" : ""
-        _ = try write(frontmatter + NoteCipher.seal("secret", with: lock), to: path)
-    }
-
     /// A place that is a link, pointed elsewhere while the walk reads, leads to a folder the walk did not read: every
     /// picture stays.
     @Test func aLinkPointedElsewhereDuringTheWalkKeepsEveryPicture() throws {
@@ -253,6 +245,16 @@ import Testing
             })
 
         #expect(named == nil)
+    }
+
+    // MARK: Version 3 notes link no plain picture (ADR-0020)
+
+    /// A version 3 note carries `plain-links`, empty when it lists nothing, as this build writes it.
+    private func sealedNote(version: UInt8, at path: String) throws {
+        var lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        if version == 2 { lock = lock.asVersion2 }
+        let frontmatter = version == 3 ? "---\nplain-links:\n---\n" : ""
+        _ = try write(frontmatter + NoteCipher.seal("secret", with: lock), to: path)
     }
 
     @Test func aVersion3NoteLinksNoPlainPicture() throws {

@@ -7,6 +7,8 @@ import Testing
 @testable import LeafCore
 
 @Suite struct NoteTextTests {
+    // MARK: The text comes back as it was
+
     @Test(arguments: [
         "",
         "Just a body",
@@ -105,6 +107,8 @@ import Testing
         #expect(text.frontmatter.isEmpty)
         #expect(text["id"] == nil)
     }
+
+    // MARK: Reading and setting values
 
     @Test func quotedValuesAreReadAndNestedLinesIgnored() {
         let text = NoteText(parsing: "---\ntitle: \"Quoted: value\"\nlist:\n  id: nested\n# id: comment\n---\n")

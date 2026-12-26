@@ -85,6 +85,8 @@ import Testing
 
     init() throws { folder = try TemporaryFolder() }
 
+    // MARK: The files that come in
+
     @Test func aFolderIsCopiedByteForByteIntoANewNotebookAndTheSourceStaysUntouched() throws {
         let source = root.appending(path: "Bear Export")
         try FileManager.default.createDirectory(at: source.appending(path: "Trip"), withIntermediateDirectories: true)
@@ -120,6 +122,63 @@ import Testing
         #expect(chosen.imported == 1, "only the chosen files")
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
     }
+
+    /// What chosen items bring in: each file once, the text files of a
+    /// chosen folder with that folder as where their pictures come from, the widest chosen folder when a file is in
+    /// two or is also chosen on its own, and a file chosen alone with its own folder, never one the items only share.
+    @Test func chosenItemsGiveEachFileTheWidestChosenFolder() throws {
+        let outer = root.appending(path: "P/A")
+        let inner = outer.appending(path: "B")
+        let alone = root.appending(path: "Q")
+        for folder in [inner, alone] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        for file in [outer.appending(path: "a.md"), inner.appending(path: "b.md"), alone.appending(path: "q.md")] {
+            try Data("# x".utf8).write(to: file)
+        }
+
+        let (files, unreadable) = try Importer.files(choosing: [
+            outer.appending(path: "a.md"), inner, outer, alone.appending(path: "q.md"),
+        ])
+
+        let roots = Dictionary(uniqueKeysWithValues: files.map { ($0.file.lastPathComponent, $0.root.path) })
+        #expect(files.count == 3, "each file once")
+        #expect(roots == ["a.md": outer.path, "b.md": outer.path, "q.md": alone.path])
+        #expect(unreadable.isEmpty)
+    }
+
+    /// A folder that cannot be listed is told of, never left out without a word: beside the files found elsewhere, or
+    /// as the error when there is none.
+    @Test func aFolderThatCannotBeListedIsNamed() throws {
+        let source = root.appending(path: "Export")
+        let locked = source.appending(path: "Locked", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("# x".utf8).write(to: source.appending(path: "a.md"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { restorePermissions(of: locked.path) }
+
+        let found = try Importer.files(choosing: [source])
+
+        #expect(found.files.map(\.file.lastPathComponent) == ["a.md"])
+        #expect(found.unreadable.map(\.lastPathComponent) == ["Locked"])
+        #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
+    }
+
+    @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
+        let created = Date(timeIntervalSince1970: 1_500_000_000)
+        let report = try Importer.importNotes(
+            [
+                .init(markdown: "Same", created: created), .init(markdown: "Same"),
+                .init(markdown: "Same\nother"),
+            ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
+        let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
+        #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
+        #expect(try readString(report.notebook.appending(path: "Same 3.md")) == "Same\nother")
+        let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
+        #expect(first.creationDate == created)
+    }
+
+    // MARK: The pictures that come in with them
 
     /// Only pictures inside the imported folder are copied: a folder beside it whose name merely starts the same way,
     /// or a link that leads out of it, stays where it is (audit SEC-7).
@@ -191,45 +250,21 @@ import Testing
             try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
     }
 
-    /// What chosen items bring in: each file once, the text files of a
-    /// chosen folder with that folder as where their pictures come from, the widest chosen folder when a file is in
-    /// two or is also chosen on its own, and a file chosen alone with its own folder, never one the items only share.
-    @Test func chosenItemsGiveEachFileTheWidestChosenFolder() throws {
-        let outer = root.appending(path: "P/A")
-        let inner = outer.appending(path: "B")
-        let alone = root.appending(path: "Q")
-        for folder in [inner, alone] {
+    /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
+    /// vault's `attachments` beside the folder of notes.
+    @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
+        let source = root.appending(path: "Vault")
+        for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
-        for file in [outer.appending(path: "a.md"), inner.appending(path: "b.md"), alone.appending(path: "q.md")] {
-            try Data("# x".utf8).write(to: file)
-        }
+        try Data([7]).write(to: source.appending(path: "attachments/photo.png"))
+        try Data("# Trip\n![p](../attachments/photo.png)".utf8).write(to: source.appending(path: "Notes/Trip.md"))
 
-        let (files, unreadable) = try Importer.files(choosing: [
-            outer.appending(path: "a.md"), inner, outer, alone.appending(path: "q.md"),
-        ])
+        let report = try Importer.importFolder(source, into: notes)
 
-        let roots = Dictionary(uniqueKeysWithValues: files.map { ($0.file.lastPathComponent, $0.root.path) })
-        #expect(files.count == 3, "each file once")
-        #expect(roots == ["a.md": outer.path, "b.md": outer.path, "q.md": alone.path])
-        #expect(unreadable.isEmpty)
-    }
-
-    /// A folder that cannot be listed is told of, never left out without a word: beside the files found elsewhere, or
-    /// as the error when there is none.
-    @Test func aFolderThatCannotBeListedIsNamed() throws {
-        let source = root.appending(path: "Export")
-        let locked = source.appending(path: "Locked", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        try Data("# x".utf8).write(to: source.appending(path: "a.md"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-        defer { restorePermissions(of: locked.path) }
-
-        let found = try Importer.files(choosing: [source])
-
-        #expect(found.files.map(\.file.lastPathComponent) == ["a.md"])
-        #expect(found.unreadable.map(\.lastPathComponent) == ["Locked"])
-        #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
+        let trip = try readString(report.notebook.appending(path: "Trip.md"))
+        #expect(trip == "# Trip\n![p](attachments/photo.png)")
+        #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
     }
 
     /// A picture's name may hold spaces, as one without a name does: the link is written so that Markdown reads it.
@@ -276,6 +311,8 @@ import Testing
         #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
     }
 
+    // MARK: Chosen folders told apart in the list
+
     /// Chosen folders of one name are listed apart: each by as much of its path's end as no
     /// other chosen folder shares, two called Notes in folders called 2024 too; a name nothing shares stays short.
     @Test func chosenFoldersOfOneNameAreListedApart() {
@@ -306,37 +343,6 @@ import Testing
             Importer.headings(of: files) == [
                 "p/Notes", "q/2024/Notes", "2024", "r/2024/Notes", "r/2024/Notes", "2024/Ideas",
             ])
-    }
-
-    /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
-    /// vault's `attachments` beside the folder of notes.
-    @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
-        let source = root.appending(path: "Vault")
-        for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data([7]).write(to: source.appending(path: "attachments/photo.png"))
-        try Data("# Trip\n![p](../attachments/photo.png)".utf8).write(to: source.appending(path: "Notes/Trip.md"))
-
-        let report = try Importer.importFolder(source, into: notes)
-
-        let trip = try readString(report.notebook.appending(path: "Trip.md"))
-        #expect(trip == "# Trip\n![p](attachments/photo.png)")
-        #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
-    }
-
-    @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
-        let created = Date(timeIntervalSince1970: 1_500_000_000)
-        let report = try Importer.importNotes(
-            [
-                .init(markdown: "Same", created: created), .init(markdown: "Same"),
-                .init(markdown: "Same\nother"),
-            ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
-        let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
-        #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
-        #expect(try readString(report.notebook.appending(path: "Same 3.md")) == "Same\nother")
-        let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
-        #expect(first.creationDate == created)
     }
 }
 

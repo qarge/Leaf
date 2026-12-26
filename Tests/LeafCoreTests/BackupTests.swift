@@ -17,6 +17,8 @@ import os
         folder = try TemporaryFolder()
     }
 
+    // MARK: The files a test writes and reads
+
     private func write(_ text: String, to relative: String, in base: URL? = nil) throws {
         let url = (base ?? folder.notes).appending(path: relative)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -157,60 +159,6 @@ import os
         try await Backups.make(notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
 
         #expect(try readString(other.appending(path: "Notes/One.md")) == "# being copied")
-    }
-
-    @Test func onlyTheNewestBackupsAreKept() async throws {
-        try write("# One", to: "One.md")
-        let start = Date(timeIntervalSince1970: 1_790_000_000)
-        for day in 0..<(Backups.kept + 3) {
-            try await Backups.make(
-                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
-        }
-        let kept = Backups.list(in: backups)
-        #expect(kept.count == Backups.kept)
-        #expect(kept.first?.created == start.addingTimeInterval(Double(Backups.kept + 2) * 86_400), "newest first")
-        #expect(kept.last?.created == start.addingTimeInterval(3 * 86_400), "the three oldest are gone")
-    }
-
-    @Test func aBackupHoldingTheNotesFolderIsNeverPruned() async throws {
-        try write("# One", to: "One.md")
-        let start = Date(timeIntervalSince1970: 1_790_000_000)
-        let old = try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual, now: start)
-        // The owner points Leaf at the old backup's notes to get them back by hand, and backups go on.
-        let live = old.url.appending(path: "Notes")
-        for day in 1...Backups.kept {
-            try await Backups.make(
-                notesFolder: live, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
-        }
-        #expect(try readString(live.appending(path: "One.md")) == "# One", "the notes in use are never deleted")
-        #expect(Backups.list(in: backups).count == Backups.kept + 1)
-    }
-
-    /// The backup made before a restore is one more than are kept: the one to go is never the one being restored.
-    @Test func theOldestBackupStaysWhileItIsBeingRestored() async throws {
-        try write("# Lost long ago", to: "Lost.md")
-        let start = Date(timeIntervalSince1970: 1_790_000_000)
-        let oldest = try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily, now: start)
-        try FileManager.default.removeItem(at: folder.notes.appending(path: "Lost.md"))
-        try write("# One", to: "One.md")
-        for day in 1..<Backups.kept {
-            try await Backups.make(
-                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
-        }
-
-        try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .beforeRestore,
-            now: start.addingTimeInterval(Double(Backups.kept) * 86_400), sparing: oldest)
-        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
-        let report = try await Backups.restore(oldest, into: store)
-
-        #expect(report.restored == 1)
-        #expect(try readString(folder.notes.appending(path: "Lost.md")) == "# Lost long ago")
     }
 
     /// Unarchive while a backup runs takes a note out of the archive, not read yet, into the notes, already read.
@@ -398,32 +346,6 @@ import os
         #expect(try contents(of: backup.url)["Archive/A.md"] == "# A")
     }
 
-    /// With the archive's disk away, the backups made meanwhile hold none of it. Such a disk leaves no folder, or its
-    /// mount point as an empty one.
-    @Test(arguments: [false, true])
-    func theNewestBackupWithAnArchiveStays(leavesItsFolder: Bool) async throws {
-        try write("# One", to: "One.md")
-        try write("# A", to: "A.md", in: outsideArchive)
-        let start = Date(timeIntervalSince1970: 1_790_000_000)
-        for day in 0..<4 {
-            if day == 2 {
-                try FileManager.default.removeItem(at: outsideArchive)
-                if leavesItsFolder {
-                    try FileManager.default.createDirectory(at: outsideArchive, withIntermediateDirectories: true)
-                }
-            }
-            try await Backups.make(
-                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
-        }
-
-        Backups.prune(in: backups, keeping: 1, sparing: [])
-
-        let left = Backups.list(in: backups)
-        #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * 86_400) })
-        #expect(try left.last.map { try contents(of: $0.url)["Archive/A.md"] } == "# A")
-    }
-
     /// Two notes on a disk that tells letter case apart, with the backups on one that does not.
     @Test func notesWhoseNamesDifferOnlyInCaseAreBothInTheBackup() async throws {
         let image = folder.url.appending(path: "Case.sparseimage").path
@@ -450,45 +372,6 @@ import os
 
         #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# Small", "# Large"]))
         #expect(backup.noteCount == 2)
-    }
-
-    /// A tool that replaces duplicates with hard links leaves a copy in a backup and the note itself one file, with one
-    /// set of flags.
-    @Test func deletingABackupLeavesALockedNoteLinkedToItsCopyLocked() async throws {
-        try write("# One", to: "One.md")
-        let note = folder.notes.appending(path: "One.md")
-        let backup = try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
-        let copy = backup.url.appending(path: "Notes/One.md")
-        try FileManager.default.removeItem(at: copy)
-        try FileManager.default.linkItem(at: note, to: copy)
-        #expect(chflags(note.path, UInt32(UF_IMMUTABLE)) == 0)
-        defer { chflags(note.path, 0) }
-
-        Backups.prune(in: backups, keeping: 0, sparing: [])
-
-        var status = stat()
-        #expect(lstat(note.path, &status) == 0 && status.st_flags & UInt32(UF_IMMUTABLE) != 0)
-        #expect(try readString(note) == "# One")
-    }
-
-    @Test func aBackupThatCannotBeDeletedWholeIsTriedAgain() async throws {
-        try write("# One", to: "Work/One.md")
-        let old = try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
-        let shut = old.url.appending(path: "Notes/Work").path
-        #expect(chmod(shut, 0o555) == 0)
-
-        Backups.prune(in: backups, keeping: 0, sparing: [])
-
-        let left = try #require(try FileManager.default.contentsOfDirectory(atPath: backups.path).first)
-        #expect(left.hasPrefix(".") && left.hasSuffix(".partial"), "no list shows it, and the next backup finds it")
-        let hidden = backups.appending(path: left)
-        #expect(chmod(hidden.appending(path: "Notes/Work").path, 0o755) == 0)
-        try FileManager.default.setAttributes([.creationDate: Date.distantPast], ofItemAtPath: hidden.path)
-        try await Backups.make(
-            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
-        #expect(!FileManager.default.fileExists(atPath: hidden.path))
     }
 
     /// Finder's Locked, the append-only flag and an access list go with a copy, and such a copy can be neither renamed
@@ -549,6 +432,129 @@ import os
         #expect(FileManager.default.fileExists(atPath: moved.path), "five readings")
         #expect(try Set(contents(of: backup.url).values).isSuperset(of: ["# First", "# Second"]))
     }
+
+    // MARK: Which backups are kept, and deleting the others
+
+    @Test func onlyTheNewestBackupsAreKept() async throws {
+        try write("# One", to: "One.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        for day in 0..<(Backups.kept + 3) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+        let kept = Backups.list(in: backups)
+        #expect(kept.count == Backups.kept)
+        #expect(kept.first?.created == start.addingTimeInterval(Double(Backups.kept + 2) * 86_400), "newest first")
+        #expect(kept.last?.created == start.addingTimeInterval(3 * 86_400), "the three oldest are gone")
+    }
+
+    @Test func aBackupHoldingTheNotesFolderIsNeverPruned() async throws {
+        try write("# One", to: "One.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let old = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual, now: start)
+        // The owner points Leaf at the old backup's notes to get them back by hand, and backups go on.
+        let live = old.url.appending(path: "Notes")
+        for day in 1...Backups.kept {
+            try await Backups.make(
+                notesFolder: live, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+        #expect(try readString(live.appending(path: "One.md")) == "# One", "the notes in use are never deleted")
+        #expect(Backups.list(in: backups).count == Backups.kept + 1)
+    }
+
+    /// The backup made before a restore is one more than are kept: the one to go is never the one being restored.
+    @Test func theOldestBackupStaysWhileItIsBeingRestored() async throws {
+        try write("# Lost long ago", to: "Lost.md")
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let oldest = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily, now: start)
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "Lost.md"))
+        try write("# One", to: "One.md")
+        for day in 1..<Backups.kept {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+
+        try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .beforeRestore,
+            now: start.addingTimeInterval(Double(Backups.kept) * 86_400), sparing: oldest)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
+        let report = try await Backups.restore(oldest, into: store)
+
+        #expect(report.restored == 1)
+        #expect(try readString(folder.notes.appending(path: "Lost.md")) == "# Lost long ago")
+    }
+
+    /// With the archive's disk away, the backups made meanwhile hold none of it. Such a disk leaves no folder, or its
+    /// mount point as an empty one.
+    @Test(arguments: [false, true])
+    func theNewestBackupWithAnArchiveStays(leavesItsFolder: Bool) async throws {
+        try write("# One", to: "One.md")
+        try write("# A", to: "A.md", in: outsideArchive)
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        for day in 0..<4 {
+            if day == 2 {
+                try FileManager.default.removeItem(at: outsideArchive)
+                if leavesItsFolder {
+                    try FileManager.default.createDirectory(at: outsideArchive, withIntermediateDirectories: true)
+                }
+            }
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
+                now: start.addingTimeInterval(Double(day) * 86_400))
+        }
+
+        Backups.prune(in: backups, keeping: 1, sparing: [])
+
+        let left = Backups.list(in: backups)
+        #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * 86_400) })
+        #expect(try left.last.map { try contents(of: $0.url)["Archive/A.md"] } == "# A")
+    }
+
+    /// A tool that replaces duplicates with hard links leaves a copy in a backup and the note itself one file, with one
+    /// set of flags.
+    @Test func deletingABackupLeavesALockedNoteLinkedToItsCopyLocked() async throws {
+        try write("# One", to: "One.md")
+        let note = folder.notes.appending(path: "One.md")
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        let copy = backup.url.appending(path: "Notes/One.md")
+        try FileManager.default.removeItem(at: copy)
+        try FileManager.default.linkItem(at: note, to: copy)
+        #expect(chflags(note.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(note.path, 0) }
+
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+
+        var status = stat()
+        #expect(lstat(note.path, &status) == 0 && status.st_flags & UInt32(UF_IMMUTABLE) != 0)
+        #expect(try readString(note) == "# One")
+    }
+
+    @Test func aBackupThatCannotBeDeletedWholeIsTriedAgain() async throws {
+        try write("# One", to: "Work/One.md")
+        let old = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        let shut = old.url.appending(path: "Notes/Work").path
+        #expect(chmod(shut, 0o555) == 0)
+
+        Backups.prune(in: backups, keeping: 0, sparing: [])
+
+        let left = try #require(try FileManager.default.contentsOfDirectory(atPath: backups.path).first)
+        #expect(left.hasPrefix(".") && left.hasSuffix(".partial"), "no list shows it, and the next backup finds it")
+        let hidden = backups.appending(path: left)
+        #expect(chmod(hidden.appending(path: "Notes/Work").path, 0o755) == 0)
+        try FileManager.default.setAttributes([.creationDate: Date.distantPast], ofItemAtPath: hidden.path)
+        try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        #expect(!FileManager.default.fileExists(atPath: hidden.path))
+    }
+
+    // MARK: Moving the backups to another folder
 
     /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {

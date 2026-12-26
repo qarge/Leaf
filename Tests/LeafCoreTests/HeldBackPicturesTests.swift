@@ -23,6 +23,8 @@ import os
             discardPicture: { try FileManager.default.removeItem(at: $0) })
     }
 
+    // MARK: The notes, the pictures and the stores a test makes
+
     private func picture(_ name: String) throws -> URL { try folder.picture(name) }
 
     @discardableResult
@@ -71,6 +73,8 @@ import os
         try #require(try HeldBackEntry.current(at: path, heldBackIn: isOlder ? nil : folder.notes))
     }
 
+    // MARK: Which originals are removed
+
     @Test func theListLiesBesideTheRecoveryFolder() {
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         #expect(store.heldBackList == folder.url.appending(path: "Held-back pictures.json"))
@@ -98,6 +102,8 @@ import os
         #expect(exists(a))
         #expect(try listed() == nil, "a picture another note shows is never on the list")
     }
+
+    // MARK: Folders of pictures shared through a link, and notes folders renamed or moved
 
     /// A folder of pictures that is a link may be shared with notes kept elsewhere, which the check never reads.
     @Test func anOriginalInASharedFolderOfPicturesStays() async throws {
@@ -775,6 +781,8 @@ import os
         #expect(exists(a))
     }
 
+    // MARK: What holds an original back, and what the list then says
+
     @Test func theOpenNotesTextKeepsAnOriginal() async throws {
         let a = try picture("a")
 
@@ -1043,6 +1051,33 @@ import os
         #expect(try listed() == nil, "and off the list once removed")
     }
 
+    /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
+    /// the other's entries.
+    @Test func twoStoresSharingTheListLoseNoEntry() async throws {
+        let other = try TemporaryFolder()
+        let stores = [store, openStore(folder: other.notes, recoveryFolder: other.recovery)]
+        var pictures: [(NoteStore, URL)] = []
+        for (index, notes) in [folder.notes, other.notes].enumerated() {
+            // Sealed without a list: it may name any picture, so each is held back and stays listed.
+            try NoteCipher.seal("", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+                .write(to: notes.appending(path: "Old.md"), atomically: true, encoding: .utf8)
+            for name in 0..<40 {
+                let url = try Attachments.save(Data([1]), preferredName: "\(name)", fileExtension: "png", in: notes).url
+                pictures.append((stores[index], url))
+            }
+        }
+
+        await withTaskGroup { group in
+            for (store, picture) in pictures {
+                group.addTask { _ = await store.removeOriginals([picture], keepingThoseNamedIn: { [] }) }
+            }
+        }
+
+        let held = try Set((listed() ?? []).map(\.path))
+        #expect(held.count == 80)
+        #expect(held == Set(pictures.map(\.1.standardizedFileURL.path)))
+    }
+
     // MARK: An original is removed only once it is on the list
 
     /// A store whose list lies in `folder`, a folder of its own.
@@ -1237,33 +1272,7 @@ import os
         #expect(exists(a))
     }
 
-    /// The walk reads every note and file: a save goes on meanwhile.
-    /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
-    /// the other's entries.
-    @Test func twoStoresSharingTheListLoseNoEntry() async throws {
-        let other = try TemporaryFolder()
-        let stores = [store, openStore(folder: other.notes, recoveryFolder: other.recovery)]
-        var pictures: [(NoteStore, URL)] = []
-        for (index, notes) in [folder.notes, other.notes].enumerated() {
-            // Sealed without a list: it may name any picture, so each is held back and stays listed.
-            try NoteCipher.seal("", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
-                .write(to: notes.appending(path: "Old.md"), atomically: true, encoding: .utf8)
-            for name in 0..<40 {
-                let url = try Attachments.save(Data([1]), preferredName: "\(name)", fileExtension: "png", in: notes).url
-                pictures.append((stores[index], url))
-            }
-        }
-
-        await withTaskGroup { group in
-            for (store, picture) in pictures {
-                group.addTask { _ = await store.removeOriginals([picture], keepingThoseNamedIn: { [] }) }
-            }
-        }
-
-        let held = try Set((listed() ?? []).map(\.path))
-        #expect(held.count == 80)
-        #expect(held == Set(pictures.map(\.1.standardizedFileURL.path)))
-    }
+    // MARK: The walk, and what changes meanwhile
 
     /// The open notes are read again after the walk, right before anything is removed: a link pasted meanwhile keeps
     /// the picture.
@@ -1279,6 +1288,7 @@ import os
         #expect(try listed() == nil, "named in an open note, it is that note’s picture now")
     }
 
+    /// The walk reads every note and file: a save goes on meanwhile.
     @Test func aSaveIsNotHeldUpByTheWalk() async throws {
         let a = try picture("a")
         let walking = OSAllocatedUnfairLock(initialState: false)
@@ -1635,6 +1645,13 @@ import os
         #expect(try marks(in: merged) == ["plain-links: b.png"])
     }
 
+    @Test func removingTheEncryptionDropsTheList() async throws {
+        let note = try await sealedNote("# Photo\n![](attachments/a.png)")
+        let plain = try await store.removeEncryption(note)
+        #expect(try marks(in: plain).isEmpty)
+        #expect(plain.text[PictureSealing.plainLinksKey] == nil)
+    }
+
     // MARK: Version 3 notes an older build wrote
 
     /// A version 3 file as builds before the `plain-links` list wrote it (no key), or with the `true` an early one
@@ -1737,6 +1754,45 @@ import os
         #expect(exists(a))
     }
 
+    /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
+    /// back, so it names nothing.
+    @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {
+        let a = try picture("a")
+        try journal(nil)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(try await store.recoverPendingSaves() == [], "recovery leaves it alone too")
+    }
+
+    @Test func aVersion3JournalEntryIsTrustedThroughItsList() async throws {
+        let a = try picture("a")
+        let b = try picture("b")
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        try journal("---\nplain-links: a.png\n---\n" + NoteCipher.seal("![](attachments/a.png)", with: lock))
+        try journal("---\nplain-links:\n---\n" + NoteCipher.seal("![](attachments/b.png)", with: lock))
+
+        let removal = await store.removeOriginals([a, b], keepingThoseNamedIn: { [] })
+
+        #expect(removal.namedElsewhere == [a])
+        #expect(removal.removed == [b], "a sealed entry with an empty list links no plain file")
+    }
+
+    @Test func aJournalThatCannotBeListedKeepsEveryOriginal() async throws {
+        let a = try picture("a")
+        try journal("# Gone")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.recovery.path)
+        defer { restorePermissions(of: folder.recovery.path) }
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal.heldBack == [a])
+        #expect(exists(a))
+    }
+
+    // MARK: The archive folders, the one in use and those used before
+
     /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may, and so may one
     /// Leaf cannot look at: a disk not mounted, or a folder Leaf may not search.
     @Test(arguments: [
@@ -1827,50 +1883,6 @@ import os
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
         #expect(removal == (kind == "gone" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
-    }
-
-    /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
-    /// back, so it names nothing.
-    @Test func aFileInTheJournalThatIsNoEntryNamesNothing() async throws {
-        let a = try picture("a")
-        try journal(nil)
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(removal == PictureRemoval(removed: [a]))
-        #expect(try await store.recoverPendingSaves() == [], "recovery leaves it alone too")
-    }
-
-    @Test func aVersion3JournalEntryIsTrustedThroughItsList() async throws {
-        let a = try picture("a")
-        let b = try picture("b")
-        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
-        try journal("---\nplain-links: a.png\n---\n" + NoteCipher.seal("![](attachments/a.png)", with: lock))
-        try journal("---\nplain-links:\n---\n" + NoteCipher.seal("![](attachments/b.png)", with: lock))
-
-        let removal = await store.removeOriginals([a, b], keepingThoseNamedIn: { [] })
-
-        #expect(removal.namedElsewhere == [a])
-        #expect(removal.removed == [b], "a sealed entry with an empty list links no plain file")
-    }
-
-    @Test func aJournalThatCannotBeListedKeepsEveryOriginal() async throws {
-        let a = try picture("a")
-        try journal("# Gone")
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.recovery.path)
-        defer { restorePermissions(of: folder.recovery.path) }
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(removal.heldBack == [a])
-        #expect(exists(a))
-    }
-
-    @Test func removingTheEncryptionDropsTheList() async throws {
-        let note = try await sealedNote("# Photo\n![](attachments/a.png)")
-        let plain = try await store.removeEncryption(note)
-        #expect(try marks(in: plain).isEmpty)
-        #expect(plain.text[PictureSealing.plainLinksKey] == nil)
     }
 
     // MARK: Pictures written back by a Remove Encryption that failed

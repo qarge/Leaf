@@ -8,10 +8,23 @@ import Testing
 @testable import LeafCore
 
 @Suite struct NoteCipherTests {
+    static let box = Data(repeating: 0, count: 12 + 5 + 16)
+    static let damagedBlocks: [Data] = {
+        let fiveOpenings: Data = (0..<5).reduce(Data()) { all, _ in all + passwordOpening(rounds: 1_000) }
+        let noOpening: Data = Data([2, 0]) + box
+        let moreThanFour: Data = Data([2, 5]) + fiveOpenings + box
+        let lengthPastTheEnd: Data = Data([2, 1, 1, 0xFF, 0xFF]) + box
+        let absurdRounds: Data = Data([2, 1]) + passwordOpening(rounds: 0xFFFF_FFFF) + box
+        let cutAfterOpenings: Data = Data([2, 1]) + passwordOpening(rounds: 1_000)
+        return [noOpening, moreThanFour, lengthPastTheEnd, absurdRounds, cutAfterOpenings]
+    }()
+
     /// Few rounds, so the suite stays quick; the real count is tested once.
     let lock = NoteCipher.newLock(password: "correct horse", rounds: 1_000)
     /// Stands in for this Mac's Secure Enclave key: the package tests cannot use the enclave.
     let mac = P256.KeyAgreement.PrivateKey()
+
+    // MARK: What the tests seal for
 
     var recipient: EnclaveRecipient {
         get throws {
@@ -19,6 +32,15 @@ import Testing
                 macID: Data(repeating: 7, count: 16), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
         }
     }
+
+    /// A password opening as it lies in a version 2 header, its salt and its sealed key all zeros.
+    static func passwordOpening(rounds: UInt32) -> Data {
+        var opening = Data([1, 0, 4 + 16 + 60])
+        withUnsafeBytes(of: rounds.bigEndian) { opening.append(contentsOf: $0) }
+        return opening + Data(repeating: 0, count: 16 + 60)
+    }
+
+    // MARK: The block
 
     @Test(arguments: [
         "", "# Title\nline", "emoji 🍃 and Кириллица\r\nCRLF\r\n", String(repeating: "long ", count: 5_000),
@@ -143,7 +165,7 @@ import Testing
         #expect(!NoteCipher.isSealed(NoteCipher.armor(blob)))
     }
 
-    // MARK: Ways of opening (version 2)
+    // MARK: Ways of opening, and the block of each version
 
     @Test func theEnclaveOpensANoteSealedForIt() throws {
         let sealed = try NoteCipher.seal("secret", with: NoteCipher.newLock(password: nil, enclaves: [try recipient]))
@@ -278,24 +300,6 @@ import Testing
         #expect(!NoteCipher.isDamaged(newer), "of a newer Leaf, not damaged")
         #expect(throws: NoteCipherError.cannotOpen) { try NoteCipher.lock(opening: newer, password: "pw") }
     }
-
-    static func passwordOpening(rounds: UInt32) -> Data {
-        var opening = Data([1, 0, 4 + 16 + 60])
-        withUnsafeBytes(of: rounds.bigEndian) { opening.append(contentsOf: $0) }
-        return opening + Data(repeating: 0, count: 16 + 60)
-    }
-
-    static let box = Data(repeating: 0, count: 12 + 5 + 16)
-
-    static let damagedBlocks: [Data] = {
-        let fiveOpenings: Data = (0..<5).reduce(Data()) { all, _ in all + passwordOpening(rounds: 1_000) }
-        let noOpening: Data = Data([2, 0]) + box
-        let moreThanFour: Data = Data([2, 5]) + fiveOpenings + box
-        let lengthPastTheEnd: Data = Data([2, 1, 1, 0xFF, 0xFF]) + box
-        let absurdRounds: Data = Data([2, 1]) + passwordOpening(rounds: 0xFFFF_FFFF) + box
-        let cutAfterOpenings: Data = Data([2, 1]) + passwordOpening(rounds: 1_000)
-        return [noOpening, moreThanFour, lengthPastTheEnd, absurdRounds, cutAfterOpenings]
-    }()
 
     /// A damaged or hostile block stays locked: it never crashes, and never derives a key for minutes. The lock says
     /// it is damaged: it has no way to open to offer.

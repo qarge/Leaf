@@ -81,6 +81,8 @@ func agreeing(with key: P256.KeyAgreement.PrivateKey) -> (EnclaveOpening) throws
     { opening in try key.sharedSecretFromKeyAgreement(with: .init(rawRepresentation: opening.ephemeral)) }
 }
 
+// MARK: A calendar that is the same on every Mac
+
 extension Calendar {
     /// The Gregorian calendar in Moscow, three hours ahead of UTC all year, so no test depends on the Mac's settings.
     static func moscow() throws -> Calendar {
@@ -173,12 +175,16 @@ func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async 
     return condition()
 }
 
+// MARK: Locks of an older version
+
 extension NoteLock {
     /// The same key and openings under a version 2 header, which seals the body alone.
     var asVersion2: NoteLock { NoteLock(key: key, header: Data([2]) + header.dropFirst()) }
 }
 
 // The app's words for what has no name, passed in by it (CV-12.5); the tests write the English ones.
+
+// MARK: Notes and notebooks
 
 extension NoteStore {
     /// A note with `body`, saved in `notebook` (the notes folder unless given) under its title.
@@ -200,6 +206,8 @@ extension NoteStore {
     }
 }
 
+// MARK: Pictures
+
 extension Attachments {
     /// A picture in the attachments folder, claimed and written as a paste does.
     @discardableResult
@@ -212,6 +220,8 @@ extension Attachments {
         return reserved
     }
 }
+
+// MARK: Imports
 
 extension Importer {
     /// Imports the text files of one chosen folder, or only `files` of them.

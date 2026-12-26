@@ -20,7 +20,7 @@ extension SheetController {
     /// Shows the note's headings under the outline button (⇧⌘O), or closes them.
     func toggleOutline() {
         guard !noteInfo.isOutlineOpen else { return closeOutline() }
-        present(.editor)
+        showMode(.editor)
         noteInfo.headings = editor.headings
         noteInfo.isOutlineOpen = true
         // It hangs under the strip at the right (DS-3.5).
@@ -221,7 +221,7 @@ extension SheetController {
             return
         }
         guard !find.isVisible else { return closeFind() }
-        present(.editor)
+        showMode(.editor)
         find.isVisible = true
         showFindBar()
         runFind(find.query)

@@ -258,7 +258,7 @@ extension SheetController {
             // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
-            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+            if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not archive the note"), error)
         }
@@ -319,7 +319,7 @@ extension SheetController {
             // Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
-            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+            if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not delete the note"), error)
         }

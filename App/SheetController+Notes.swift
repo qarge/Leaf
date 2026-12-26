@@ -84,7 +84,7 @@ extension SheetController {
         guard self.store === store else { return }
         reminders.start(with: summaries)
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
-            Task { await self?.handleExternalChanges(urls) }
+            Task { await self?.reloadForOutsideChanges(urls) }
         }
         backups.backUpIfDue()
         if backupTimer == nil {
@@ -139,7 +139,7 @@ extension SheetController {
             (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
             && !FileManager.default.fileExists(atPath: current.url.path)
         guard !isUntouched else {
-            present(.editor)
+            showMode(.editor)
             return true
         }
         await flush(renames: true)
@@ -192,7 +192,7 @@ extension SheetController {
         // A note is open in one place: in its own window, it is brought forward there.
         if let sticky = sticky(showing: url) { return sticky.show() }
         if url.isSameFile(as: note?.url) {
-            present(.editor)
+            showMode(.editor)
             if let range = selection(editor.text) { editor.select(range) }
             return
         }
@@ -204,7 +204,7 @@ extension SheetController {
     /// Reads a note into the sheet that the caller holds (`holdOpening`) and no editor shows.
     func readIntoSheet(_ url: URL, in store: NoteStore, selecting selection: (String) -> NSRange?) async {
         await flush(renames: true)
-        guard !hasUnsavedChanges else { return present(.editor) }
+        guard !hasUnsavedChanges else { return showMode(.editor) }
         do {
             let next = try await store.open(url)
             await Preferences.testingPause(.open)
@@ -259,7 +259,7 @@ extension SheetController {
         guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
         let previous = note
         display(next, selection: selection)
-        present(.editor)
+        showMode(.editor)
         guard let previous, previous.id != next.id else { return true }
         if previous.lock != nil {  // its plain text leaves the store too
             do {
@@ -333,7 +333,7 @@ extension SheetController {
         if isLocked { prepareLock(for: note) }
         showNoteContent()
         rememberCurrentNote()
-        refreshSuggestionSources()
+        reloadSuggestionSources()
     }
 
     /// The autosave: writes the editor's text to the note's file. A locked note is left alone.
@@ -368,7 +368,7 @@ extension SheetController {
         if text != merged { autosaver.noteChanged() }
     }
 
-    private func handleExternalChanges(_ urls: [URL]) async {
+    private func reloadForOutsideChanges(_ urls: [URL]) async {
         if let store {
             spotlight.reload(from: store)
             reminders.reload(from: store)
@@ -396,7 +396,7 @@ extension SheetController {
         }
         guard let reloaded else { return }
         // A pin, the lock or a save came while the file was read: what is in view is newer, so the file is read again.
-        guard self.note == current else { return await handleExternalChanges(urls) }
+        guard self.note == current else { return await reloadForOutsideChanges(urls) }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return
@@ -441,7 +441,7 @@ extension SheetController {
             return await open(today.url)
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
-        if note != nil, NoteNaming.title(of: editor.text) == title { return present(.editor) }
+        if note != nil, NoteNaming.title(of: editor.text) == title { return showMode(.editor) }
         await flush(renames: true)
         guard !hasUnsavedChanges, self.store === store else { return show() }
         do {
@@ -509,7 +509,7 @@ extension SheetController {
     // MARK: Carets and suggestions
 
     /// The note titles and tags offered while typing `[[` or `#`, gathered from the notes on disk.
-    private func refreshSuggestionSources() {
+    private func reloadSuggestionSources() {
         guard let store else { return }
         suggestionScan?.cancel()  // switching notes quickly must not stack scans, nor let an older one win
         suggestionScan = Task { [weak self] in

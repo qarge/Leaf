@@ -298,7 +298,7 @@ extension SheetController {
     /// a password the card asks for. Nothing is filled in from before.
     func encryptNote() async {
         guard let current = note, !current.isEncrypted else { return NSSound.beep() }
-        present(.editor)
+        showMode(.editor)
         switch Preferences.effectiveEncryptionMethod {
         case .touchID:
             guard Preferences.store.bool(forKey: Preferences.touchIDNoticeShown) else {
@@ -343,7 +343,7 @@ extension SheetController {
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed.
         let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: { openTexts })
-        showStaysReadable(sealed.links, removal, waiting: sealed.waiting)
+        showStaysReadableAlert(sealed.links, removal, waiting: sealed.waiting)
         return sealed.isInView
     }
 
@@ -433,7 +433,7 @@ extension SheetController {
     }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
-    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
+    private func showStaysReadableAlert(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
         var lines: [String] = []
         if waiting > 0 {
             lines.append(
@@ -631,7 +631,7 @@ extension SheetController {
 
     private func openEncryptCard(_ purpose: EncryptCardPurpose) {
         guard encryptCard == nil else { return }
-        present(.editor)
+        showMode(.editor)
         lockModel.cardPurpose = purpose
         lockModel.password = ""
         lockModel.verify = ""

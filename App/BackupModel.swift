@@ -180,7 +180,7 @@ final class BackupModel {
             do {
                 let report = try await onRestore(backup)
                 reload()
-                message = Message(text: Self.describe(report))
+                message = Message(text: Self.summary(of: report))
             } catch {
                 message = Message(
                     text: String(localized: "Leaf could not restore the notes: \(error.localizedDescription)"),
@@ -190,7 +190,7 @@ final class BackupModel {
     }
 
     /// What a restore did, in words: how many notes came back and how many were replaced.
-    static func describe(_ report: Backups.RestoreReport) -> String {
+    private static func summary(of report: Backups.RestoreReport) -> String {
         if report.restored == 0, report.replaced == 0 {
             return String(localized: "Nothing to restore: your notes already match that backup.")
         }

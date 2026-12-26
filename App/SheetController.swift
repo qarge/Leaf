@@ -360,14 +360,14 @@ final class SheetController: NSObject {
             [weak self] _ in
             MainActor.assumeIsolated {
                 _ = Task { await self?.trashSelfDeletedNotes() }
-                self?.refreshReminders()
+                self?.reloadReminders()
             }
         }
         observers = [(workspace, activation), (workspace, wake)]
         for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
             let clock = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                 [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshReminders() }
+                MainActor.assumeIsolated { self?.reloadReminders() }
             }
             observers.append((.default, clock))
         }
@@ -445,14 +445,14 @@ final class SheetController: NSObject {
 
     /// Shows the sheet: the note, or the first-launch tour until it is done.
     func show() {
-        present(Preferences.isWelcomeShown ? .editor : .welcome)
+        showMode(Preferences.isWelcomeShown ? .editor : .welcome)
     }
 
     /// Shows the sheet as it was when it was hidden. The gallery keeps what it showed (the trash, a notebook, a
     /// search) and catches up with changes made meanwhile.
     private func showLastPlace() {
-        guard mode == .gallery else { return present(mode) }
-        present(.gallery)
+        guard mode == .gallery else { return showMode(mode) }
+        showMode(.gallery)
         Task { [weak self] in await self?.reloadGallery() }
     }
 
@@ -540,7 +540,7 @@ final class SheetController: NSObject {
     /// all the notes even from a note in a notebook, as a search does.
     func toggleGallery(keepsPlace: Bool = true) async {
         if isSheetShown, mode == .gallery {
-            present(.editor)
+            showMode(.editor)
             return
         }
         // With the notes already known, the gallery shows at once and catches up after the save and the folder
@@ -558,7 +558,7 @@ final class SheetController: NSObject {
             rememberCaret()  // while the note is still the thing in view
             gallery.update(gallery.notes, selecting: note?.url)
             shownSelection = gallery.selection
-            present(.gallery)
+            showMode(.gallery)
         }
         await flush(renames: true)
         // A note chosen with the arrows while the list caught up stays chosen (review RV-10); otherwise the
@@ -570,7 +570,7 @@ final class SheetController: NSObject {
         // An opening that a later opening overtook leaves the showing to it, with its own place and notes; one the
         // person moved on from (Esc, a note, Settings) shows nothing. A place switch that is not an opening (a notebook
         // deleted, renamed) never stops one from showing.
-        if !showsAtOnce, opening == galleryOpenings { present(.gallery) }
+        if !showsAtOnce, opening == galleryOpenings { showMode(.gallery) }
     }
 
     /// Where the gallery opens: the notebook or the archive it showed, if the open note lives there (so Back from a
@@ -590,23 +590,23 @@ final class SheetController: NSObject {
     func toggleShortcuts() {
         if isSheetShown, mode == .shortcuts { return closeOverlay() }
         returnsToSettings = false
-        presentOverlay(.shortcuts)
+        showOverlay(.shortcuts)
     }
 
     /// The cheat sheet opened from Settings goes back to Settings.
     private func showShortcutsFromSettings() {
         returnsToSettings = true
-        present(.shortcuts)
+        showMode(.shortcuts)
     }
 
     /// Shows the first-launch tour instead of a note. Start Writing closes it for good.
     func showWelcome() {
-        present(.welcome)
+        showMode(.welcome)
     }
 
     private func finishWelcome() {
         Preferences.store.set(true, forKey: Preferences.welcomeShown)
-        present(.editor)
+        showMode(.editor)
     }
 
     /// SwiftUI makes Settings the first time they show, which took a noticeable moment on the first ⌘, after
@@ -619,7 +619,7 @@ final class SheetController: NSObject {
 
     /// Shows Settings in the sheet; Back returns to the editor or the gallery.
     func showSettings() {
-        presentOverlay(.settings)
+        showOverlay(.settings)
     }
 
     /// Gives the gallery's search field the keyboard.
@@ -642,7 +642,7 @@ final class SheetController: NSObject {
         gallery.query = query
     }
 
-    private func presentOverlay(_ overlay: Mode) {
+    private func showOverlay(_ overlay: Mode) {
         let isOverNote = !isSheetShown || mode == .editor
         if !isSheetShown {
             returnMode = .editor
@@ -656,13 +656,13 @@ final class SheetController: NSObject {
             settingsLeftNote = isOverNote
             returnMode = .gallery
         }
-        present(overlay)
+        showMode(overlay)
     }
 
     private func closeOverlay() {
         if mode == .shortcuts, returnsToSettings {
             returnsToSettings = false
-            return present(.settings)
+            return showMode(.settings)
         }
         if mode == .settings, settingsLeftNote {
             settingsLeftNote = false
@@ -671,7 +671,7 @@ final class SheetController: NSObject {
             return
         }
         let back = returnMode
-        guard back == .gallery else { return present(back) }
+        guard back == .gallery else { return showMode(back) }
         // Back to the gallery waits for its notes like any opening of it, and gives way as one does (`toggleGallery`):
         // hidden or taken elsewhere meanwhile, the sheet does not come back.
         galleryOpenings += 1
@@ -679,12 +679,12 @@ final class SheetController: NSObject {
         Task { [weak self] in
             await self?.reloadGallery()
             guard let self, opening == galleryOpenings else { return }
-            present(.gallery)
+            showMode(.gallery)
         }
     }
 
     /// Shows the sheet on `newMode`'s screen, sliding it in when it is hidden.
-    func present(_ newMode: Mode) {
+    func showMode(_ newMode: Mode) {
         if newMode != .gallery { galleryOpenings += 1 }  // an opening of the gallery still reading gives way
         let interval = signposter.beginInterval("ShowSheet")
         let isAppearing = !isSheetShown
@@ -731,7 +731,7 @@ final class SheetController: NSObject {
             panel.makeFirstResponder(welcomeView)
         }
         watchOutsideClicks()
-        if isAppearing, let failure = backups.failureToShow() { showBackupFailedAlert(failure) }
+        if isAppearing, let failure = backups.failureToShow() { reportBackupError(failure) }
         signposter.endInterval("ShowSheet", interval)
     }
 
@@ -891,7 +891,7 @@ final class SheetController: NSObject {
         for sticky in stickies { sticky.restyle(Preferences.editorStyle) }
     }
 
-    private func refreshReminders() {
+    private func reloadReminders() {
         if let store { reminders.reload(from: store) }
     }
 }

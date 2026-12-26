@@ -94,9 +94,8 @@ import Testing
     }
 
     /// What an expression looks at around its match counts when one match is replaced too, not only in Replace All.
-    @Test(arguments: ["(foo)(?=bar)", "(?<=x)(foo)", "\\B(foo)\\B"]) func oneMatchIsReplacedAsInReplaceAll(
-        _ query: String
-    ) {
+    @Test(arguments: ["(foo)(?=bar)", "(?<=x)(foo)", "\\B(foo)\\B"])
+    func oneMatchIsReplacedAsInReplaceAll(query: String) {
         let pattern = FindMatches.Pattern(query, isRegularExpression: true)
         let text = "xfoobar"
         let match = NSRange(location: 1, length: 3)
@@ -107,7 +106,7 @@ import Testing
 
     /// A group that never gives back (`++`, `(?>…)`) looks past the match's end before another branch takes it.
     @Test(arguments: [("(\\d++)(?!px)|(\\d)", "12px"), ("(?>(a+))(?=a)|(aa)", "aaac")])
-    func oneMatchFillsTheSameGroupsAsReplaceAll(_ query: String, _ text: String) throws {
+    func oneMatchFillsTheSameGroupsAsReplaceAll(query: String, text: String) throws {
         let pattern = FindMatches.Pattern(query, isRegularExpression: true)
         let match = try #require(pattern.ranges(in: text).first)
         let one = pattern.replacement("<$1|$2>", for: match, in: text)

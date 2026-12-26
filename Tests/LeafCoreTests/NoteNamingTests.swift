@@ -64,7 +64,7 @@ import Testing
         ("Held-back pictures (damaged).json", false, "Held-back pictures (damaged) 2.json"),
         ("Leaf Backup 2026-09-29 14.30.05", true, "Leaf Backup 2026-09-29 14.30.05 2"), ("LICENSE", false, "LICENSE 2"),
     ])
-    func aTakenNameIsNumberedBeforeItsExtension(_ name: String, isFolder: Bool, second: String) {
+    func aTakenNameIsNumberedBeforeItsExtension(name: String, isFolder: Bool, second: String) {
         #expect(NoteNaming.numbered(name, 1, isFolder: isFolder) == name)
         #expect(NoteNaming.numbered(name, 2, isFolder: isFolder) == second)
     }

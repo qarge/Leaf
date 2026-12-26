@@ -45,7 +45,7 @@ import Testing
     @Test(arguments: [
         "", "# Title\nline", "emoji 🍃 and Кириллица\r\nCRLF\r\n", String(repeating: "long ", count: 5_000),
     ])
-    func sealedTextOpensAsItWas(_ text: String) throws {
+    func sealedTextOpensAsItWas(text: String) throws {
         let sealed = try NoteCipher.seal(text, with: lock)
         #expect(NoteCipher.isSealed(sealed))
         #expect(!sealed.contains("Title") && !sealed.contains("emoji"))
@@ -126,7 +126,7 @@ import Testing
         "-----BEGIN LEAF ENCRYPTED NOTE-----\nnot base64!\n-----END LEAF ENCRYPTED NOTE-----\n",
         "-----BEGIN LEAF ENCRYPTED NOTE-----\n-----END LEAF ENCRYPTED NOTE-----\n",
     ])
-    func textThatIsNotABlockIsNotSealed(_ body: String) {
+    func textThatIsNotABlockIsNotSealed(body: String) {
         #expect(!NoteCipher.isSealed(body))
         #expect(throws: NoteCipherError.notSealed) { try NoteCipher.open(body, with: lock) }
     }
@@ -304,7 +304,7 @@ import Testing
     /// A damaged or hostile block stays locked: it never crashes, and never derives a key for minutes. The lock says
     /// it is damaged: it has no way to open to offer.
     @Test(arguments: damagedBlocks)
-    func aDamagedVersion2BlockStaysSealedAndNeverOpens(_ blob: Data) {
+    func aDamagedVersion2BlockStaysSealedAndNeverOpens(blob: Data) {
         let body = NoteCipher.armor(blob)
         #expect(NoteCipher.isSealed(body))
         #expect(NoteCipher.isDamaged(body))

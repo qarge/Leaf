@@ -69,7 +69,7 @@ import Testing
         "leaf://open?id=x&title=new&text=pwned", "leaf://search;new?text=pwned", "leaf://search/../new?text=pwned",
         "leaf://search/%2E%2E/new?text=pwned", "leaf://search%2Fnew?text=pwned", "leaf://%6Eew?text=pwned",
     ])
-    func aLinkThatDoesNotAskNeverWrites(_ destination: String) {
+    func aLinkThatDoesNotAskNeverWrites(destination: String) {
         guard case .leafCommand(let url, asksFirst: false) = action(destination) else { return }
         if case .newNote = LeafLink(url) { Issue.record("\(destination) starts a note without asking") }
     }

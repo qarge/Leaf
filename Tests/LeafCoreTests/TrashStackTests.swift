@@ -133,22 +133,20 @@ import Testing
     // MARK: Folders Leaf cannot trust
 
     /// Nothing was done, so none of them may answer as if it was.
-    @Test func aFolderThatCannotBeListedIsAnErrorNotAnEmptyOne() async throws {
+    @Test(arguments: [true, false])
+    func aFolderThatCannotBeListedIsAnErrorNotAnEmptyOne(isStack: Bool) async throws {
         let work = try await store.createNotebook(named: "Work")
         let note = try await store.moveToTrash(try await store.savedNote("# One", in: work).url)
         let stack = note.deletingLastPathComponent()
-        for locked in [stack, store.trashFolder] {
-            try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: locked.path)
-            await #expect(throws: CocoaError.self) { try await store.emptyTrash() }
-            await #expect(throws: CocoaError.self) { try await store.restoreAll(untitledPrefix: "Untitled") }
-            if locked == stack {
-                await #expect(throws: CocoaError.self) { try await store.deleteStack(stack) }
-                await #expect(throws: CocoaError.self) {
-                    try await store.restoreStack(stack, untitledPrefix: "Untitled")
-                }
-            }
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        let locked = isStack ? stack : store.trashFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: locked.path)
+        await #expect(throws: CocoaError.self) { try await store.emptyTrash() }
+        await #expect(throws: CocoaError.self) { try await store.restoreAll(untitledPrefix: "Untitled") }
+        if isStack {
+            await #expect(throws: CocoaError.self) { try await store.deleteStack(stack) }
+            await #expect(throws: CocoaError.self) { try await store.restoreStack(stack, untitledPrefix: "Untitled") }
         }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
         #expect(exists(note))
         #expect(try await store.emptyTrash() == 1)
         #expect(try await store.emptyTrash() == 0, "no trash, or an empty one, is no error")

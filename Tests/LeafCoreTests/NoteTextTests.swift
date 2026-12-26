@@ -21,7 +21,7 @@ import Testing
         "---\nid: 1\n---\n👨‍👩‍👧 Семья 🇺🇦 é\u{301}\n",
         "no trailing newline 🍃",
     ])
-    func parsingRoundTripsExactly(_ text: String) {
+    func parsingRoundTripsExactly(text: String) {
         #expect(NoteText(parsing: text).text == text)
         #expect(Data(NoteText(parsing: text).text.utf8) == Data(text.utf8))
     }
@@ -36,7 +36,7 @@ import Testing
         "---\n\nJust text\n\n---\nmore",
         "---\r\nIntro para\r\n---\r\nRest\r\n",
     ])
-    func textBetweenRulesIsBody(_ file: String) {
+    func textBetweenRulesIsBody(file: String) {
         let text = NoteText(parsing: file)
         #expect(text.frontmatter.isEmpty, "\(file.debugDescription) is text")
         #expect(text.body == file)
@@ -72,7 +72,7 @@ import Testing
         "\u{FEFF}---\nid: 1\n---\nBOM",
         "---\n---\nempty frontmatter",
     ])
-    func keyValueBlocksAreFrontmatterKeptByteForByte(_ file: String) {
+    func keyValueBlocksAreFrontmatterKeptByteForByte(file: String) {
         let text = NoteText(parsing: file)
         #expect(!text.frontmatter.isEmpty, "\(file.debugDescription) is frontmatter")
         #expect(Data(text.text.utf8) == Data(file.utf8))

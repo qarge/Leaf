@@ -602,8 +602,8 @@ import os
         #expect(try readString(note.url) == "newer")
     }
 
-    /// Audit DS-15: a notebook deleted or renamed outside Leaf while a note in it is open comes back with the note at
-    /// the next save, instead of every save failing (the owner's choice, 2026-10-01).
+    /// A notebook deleted or renamed outside Leaf while a note in it is open comes back with the note at the next save
+    /// (the owner's choice, 2026-10-01), instead of every save failing (audit DS-15).
     @Test func aSaveMakesTheNotesFolderAgainWhenItWasRemoved() async throws {
         let notebook = try await store.createNotebook(named: "Work")
         var note = try await store.savedNote("first", in: notebook)

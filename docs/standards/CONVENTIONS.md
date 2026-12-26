@@ -174,10 +174,10 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
   that is not a failure (`showNotificationsOffAlert`), and `showInFinder`, Finder's own command.
 - `load()` reads for the first time, `reload()` reads again; no `refresh()` for a read (`FontChooserModel.refresh()` →
   `reload()`).
-- A member without side effects is a noun phrase (`image(for:)`, `tableCaret(at:)`); a command is a verb phrase
+- A member without side effects is a noun phrase (`picture(for:width:requested:)`, `tableCaret(at:)`); a command is a verb phrase
   (`placeTableButton()`); `handle…(_:) -> Bool` returns whether it handled the event. `EditCommands` functions are pure
   but named for the key or command they answer (below).
-- A menu action is named as the menu shows the command (`showGallery(_:)`): its selector is also the menu item's
+- A menu action is named as the menu shows the command (`showGallery()`): its selector is also the menu item's
   accessibility identifier, which UI tests use, so menu actions are never renamed for style. The `SheetController`
   method it calls is named for what it does (`toggleGallery()`).
 - One name, one job: `carryOut(_:)` in `LeafIntents` and in `SheetController+Links` → `carryOutIntent(_:)` and
@@ -233,7 +233,7 @@ Checked by reading: a script cannot tell the two apart.
 stored properties may be `public var` (a caller changes only its own copy). A public struct that other modules make has
 an explicit `public init`; one they only read has none.
 
-- Do: `public private(set)` in `MarkdownEditor` (:18) and `Autosaver` (:11).
+- Do: `public private(set)` in `MarkdownEditor` and `Autosaver`.
 
 **CV-4.4 Helpers have one level.** The same helper is not written internal in one file and private in another.
 
@@ -711,7 +711,7 @@ method and helper of a UI test class that touches the app, `waitUntil`, `noteNam
 selection, nil as the "after" means the command does not handle that key. A test that drives the text view states its
 positions in the same notation **(C)**, not as `NSRange`s, `range(of:)` or hard-coded offsets.
 
-- Do: `EditCommandsTests.run` (:15).
+- Do: `EditCommandsTests.run`.
 - Don't: positions found with `range(of:)` (`TagTests.swift:278`) or hard-coded (`EditorTests.swift:407`).
 
 **CV-13.10 `@testable import`,** except in a test of the public API (`LeafLinkTests`, `LinkPolicyTests`).
@@ -747,6 +747,7 @@ For each task the code does in several places, one helper does it, and every pla
 | CV-14.23 | The note with a title | `SheetController.note(titled:in:)` | two searches in SheetController+Links |
 | CV-14.24 | Choosing the notes folder | `OpenPanel.chooseNotesFolder(from:)` | SettingsView, WelcomeView |
 | CV-14.25 | The editor's font | `EditorFontModel` | SettingsView's picker and the font chooser |
+| CV-14.26 | Tab between the fields of a card or a bar | `tabGoesRound(_:focus:)` beside `SoftField` | nothing: Tab stayed in its field |
 
 ## 15. Lint
 

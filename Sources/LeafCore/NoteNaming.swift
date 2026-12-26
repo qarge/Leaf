@@ -16,7 +16,7 @@ public enum NoteNaming {
     }
 
     /// The title as builds before 2026-12-26 made it, without any of these characters: links to the note completed then
-    /// still say it so.
+    /// still say it so. Empty for one of nothing else, such as `=`: those builds took the note's next line.
     public static func titleInOlderLinks(_ title: String) -> String {
         title.filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
     }

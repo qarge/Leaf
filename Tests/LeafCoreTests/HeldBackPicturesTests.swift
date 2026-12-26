@@ -1366,7 +1366,7 @@ import os
     }
 
     /// The walk reads every note and file: a save goes on meanwhile.
-    @Test func aSaveIsNotHeldUpByTheWalk() async throws {
+    @Test(.holdsAThread) func aSaveIsNotHeldUpByTheWalk() async throws {
         let a = try picture("a")
         let walking = OSAllocatedUnfairLock(initialState: false)
         let released = OSAllocatedUnfairLock(initialState: false)
@@ -1416,7 +1416,7 @@ import os
 
     /// A save that ends after the walk passed its note, and lets go of its editor before the open texts are read again:
     /// the picture waits for a later try.
-    @Test func aSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
+    @Test(.holdsAThread) func aSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
         let a = try picture("a")
         let store = store
         var other = try await store.createNote(untitledPrefix: "Untitled")
@@ -1454,7 +1454,7 @@ import os
 
     /// The same, saved by a store opened before the one that sweeps (the folder opened again while a sticky note still
     /// saves through the store it was opened with): every store of a recovery folder counts its journal.
-    @Test func anOlderStoresSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
+    @Test(.holdsAThread) func anOlderStoresSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
         let a = try picture("a")
         let older = store
         let store = openStore()

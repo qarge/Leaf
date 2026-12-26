@@ -175,6 +175,51 @@ func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async 
     return condition()
 }
 
+// MARK: Tests that hold a thread
+
+/// Lets the tests that carry it run one at a time, whichever suites they are in: each holds a thread of the shared
+/// pool, or the main one, until work that needs another thread is done. The pool has one thread for each core, and on a
+/// CI runner three such tests at once waited on each other for good (2026-12-26).
+struct HoldsAThread: TestTrait, TestScoping {
+    private static let turns = Turns()
+
+    func provideScope(
+        for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void
+    ) async throws {
+        await Self.turns.take()
+        do {
+            try await function()
+        } catch {
+            await Self.turns.pass()
+            throw error
+        }
+        await Self.turns.pass()
+    }
+
+    /// Whose turn it is; a test that waits for its own holds no thread.
+    private actor Turns {
+        private var isTaken = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func take() async {
+            guard isTaken else {
+                isTaken = true
+                return
+            }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func pass() {
+            if waiting.isEmpty { isTaken = false } else { waiting.removeFirst().resume() }
+        }
+    }
+}
+
+extension Trait where Self == HoldsAThread {
+    /// For a test that waits on a semaphore, or on a file presenter in this process.
+    static var holdsAThread: Self { Self() }
+}
+
 // MARK: Locks of an older version
 
 extension NoteLock {

@@ -162,7 +162,7 @@ import os
     }
 
     /// Unarchive while a backup runs takes a note out of the archive, not read yet, into the notes, already read.
-    @Test func aNoteMovedWhileTheBackupRunsIsInIt() async throws {
+    @Test(.holdsAThread) func aNoteMovedWhileTheBackupRunsIsInIt() async throws {
         try write("# One", to: "One.md")
         try write("# Old", to: "Old.md", in: outsideArchive)
         let from = outsideArchive.appending(path: "Old.md")
@@ -183,7 +183,7 @@ import os
     }
 
     /// With the archive inside the notes folder there is one list, and a note on it is gone when its turn comes.
-    @Test func aNoteArchivedBeforeItsTurnIsInTheBackup() async throws {
+    @Test(.holdsAThread) func aNoteArchivedBeforeItsTurnIsInTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# Two", to: "Two.md")
         let archive = folder.notes.appending(path: "Archive")
@@ -214,7 +214,7 @@ import os
         #expect(backup.noteCount == 2)
     }
 
-    @Test func aNoteRenamedToOtherLetterCaseMeanwhileDoesNotStopTheBackup() async throws {
+    @Test(.holdsAThread) func aNoteRenamedToOtherLetterCaseMeanwhileDoesNotStopTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# groceries", to: "groceries.md")
         let from = folder.notes.appending(path: "groceries.md")
@@ -233,7 +233,7 @@ import os
     }
 
     /// The note copied goes to the archive, and an older one comes out of it to the same place.
-    @Test func anotherNoteInACopiedOnesPlaceIsInTheBackupToo() async throws {
+    @Test(.holdsAThread) func anotherNoteInACopiedOnesPlaceIsInTheBackupToo() async throws {
         try write("# New", to: "Groceries.md")
         try write("# Old", to: "Groceries 2026-09-18.md", in: outsideArchive)
         let place = folder.notes.appending(path: "Groceries.md")
@@ -256,7 +256,7 @@ import os
     }
 
     /// An archive on a disk that goes away: the notes not copied yet are missing, not deleted.
-    @Test func anArchiveThatGoesAwayFailsTheBackup() async throws {
+    @Test(.holdsAThread) func anArchiveThatGoesAwayFailsTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: outsideArchive)
         try write("# B", to: "B.md", in: outsideArchive)
@@ -278,7 +278,7 @@ import os
     }
 
     /// The archive in the notes folder can be a link to another disk; once that goes away, the link leads nowhere.
-    @Test func aLinkedArchiveThatGoesAwayFailsTheBackup() async throws {
+    @Test(.holdsAThread) func aLinkedArchiveThatGoesAwayFailsTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: outsideArchive)
         let archive = folder.notes.appending(path: "Archive")
@@ -308,7 +308,7 @@ import os
     }
 
     /// The first reading is the longest, and the archive is copied last in it.
-    @Test(arguments: [false, true])
+    @Test(.holdsAThread, arguments: [false, true])
     func anArchiveThatGoesAwayDuringTheFirstReadingFailsTheBackup(isLinked: Bool) async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: outsideArchive)
@@ -328,7 +328,7 @@ import os
         #expect(Backups.list(in: backups).isEmpty)
     }
 
-    @Test func aLinkedArchiveWhoseDiskComesBackMeanwhileIsInTheBackup() async throws {
+    @Test(.holdsAThread) func aLinkedArchiveWhoseDiskComesBackMeanwhileIsInTheBackup() async throws {
         try write("# One", to: "One.md")
         try write("# A", to: "A.md", in: folder.url.appending(path: "Unmounted"))
         let archive = folder.notes.appending(path: "Archive")
@@ -401,7 +401,7 @@ import os
 
     /// Saves keep every reading changing, and in the last one a note leaves its place to another and lands where the
     /// backup has looked already.
-    @Test(arguments: [".md", ".markdown"])
+    @Test(.holdsAThread, arguments: [".md", ".markdown"])
     func aNoteReplacedInTheLastReadingStaysInTheBackup(ending: String) async throws {
         try write("# Busy", to: "Busy.md")
         let name = String(repeating: "a", count: 255 - ending.count) + ending  // no room for a longer one

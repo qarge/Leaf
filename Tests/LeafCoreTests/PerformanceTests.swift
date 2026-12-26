@@ -10,7 +10,7 @@ import Testing
 /// and the real numbers are printed (as in MarkdownEngineTests).
 @Suite struct PerformanceTests {
     /// The `plain-links` list is made on every write of an encrypted note: read where the text points into the folder,
-    /// never by searching the text for each file, which took seconds for a long note and a folder of a thousand
+    /// never by searching the text for each file, which takes seconds for a long note and a folder of a thousand
     /// pictures.
     @Test func listingPlainLinksStaysQuickWithAThousandPictures() throws {
         let folder = try TemporaryFolder()

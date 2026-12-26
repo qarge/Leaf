@@ -260,8 +260,8 @@ import Testing
 
     // MARK: Marks behind a paragraph
 
-    /// The empty line at the end of a note lies in the last paragraph's fragment, and a code block's background, a
-    /// quote's bars or a rule reached over it.
+    /// The empty line at the end of a note lies in the last paragraph's fragment, but a code block's background, a
+    /// quote's bars or a rule never reaches over it.
     @Test(arguments: ["```\nx\n```", "> quote", "---"]) func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
         let height = { (text: String) in
             editor.load(text)
@@ -280,7 +280,8 @@ import Testing
 
     // MARK: Tables
 
-    /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics used to trap.
+    /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics traps before
+    /// macOS 27.
     @Test(arguments: [8, 11, 15]) func aTableOfOneEmptyColumnIsDrawn(fontSize: CGFloat) throws {
         editor.style.fontSize = fontSize
         editor.load("| |\n|-|\n| |\n\nend")

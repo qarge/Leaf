@@ -556,7 +556,7 @@ import os
 
     // MARK: Moving the backups to another folder
 
-    /// 2026-10-06: backups moved from a folder the owner chose to Application Support, once, as a rename.
+    /// The backups move as a rename, and the folder they leave goes when only Finder's `.DS_Store` is left in it.
     @Test func backupsMoveToTheNewFolderAndTheEmptiedOneGoes() async throws {
         try write("# One", to: "One.md")
         let start = Date(timeIntervalSince1970: 1_790_000_000)

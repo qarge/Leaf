@@ -43,9 +43,9 @@ import Testing
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
-    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment,
-    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
-    /// the subscript and the blank check now do too.
+    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment, and `pinned:true` is
+    /// text, so its block is no frontmatter and pins nothing. The sealing, the subscript and the blank check all read
+    /// keys so.
     @Test func aKeyIsReadByOneRule() {
         let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
         #expect(text["color"] == "teal")

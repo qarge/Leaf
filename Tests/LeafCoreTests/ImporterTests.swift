@@ -250,8 +250,8 @@ import Testing
             try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
     }
 
-    /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
-    /// vault's `attachments` beside the folder of notes.
+    /// Review RV-18: a picture anywhere in the imported folder comes in, such as an Obsidian vault's `attachments`
+    /// beside the folder of notes (the owner's choice, 2026-10-01).
     @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
         let source = root.appending(path: "Vault")
         for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {

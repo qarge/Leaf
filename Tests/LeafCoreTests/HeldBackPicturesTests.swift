@@ -1837,8 +1837,8 @@ import os
         #expect(exists(a))
     }
 
-    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: walked as the
-    /// link, it was no folder, and every picture was held back for good.
+    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: the link
+    /// itself is no folder, and walking it would hold every picture back for good.
     @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
         let a = try picture("a")
         let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)

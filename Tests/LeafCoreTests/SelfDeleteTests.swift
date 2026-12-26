@@ -82,7 +82,7 @@ import Testing
     }
 
     /// The day is written in Gregorian digits, whatever calendar the Mac is set to: read by another calendar, a day a
-    /// month away was centuries ago, and the note went to the trash at once.
+    /// month away would be centuries ago, and the note would go to the trash at once.
     @Test func theDayIsTheSameInEveryCalendar() throws {
         var buddhist = Calendar(identifier: .buddhist)
         buddhist.timeZone = calendar.timeZone

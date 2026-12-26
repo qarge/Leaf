@@ -139,7 +139,7 @@ import Testing
         #expect(NoteCipher.isSealed(sealed.replacingOccurrences(of: "\n", with: "\r\n")), "CRLF from another app")
     }
 
-    /// A block sealed by the code of ADR-0018 (commit 0e3a09e), kept as it was written: the version 1 tests above seal
+    /// A block sealed by the code of ADR-0018 (commit 0e3a09e), kept as it was written: the other version 1 tests seal
     /// with today's `version1Lock`, which would share a mistake with the reader.
     @Test func aVersion1BlockFromTheFirstEncryptedNotesStillOpens() throws {
         let sealed = """
@@ -193,8 +193,8 @@ import Testing
         #expect(NoteCipher.version(of: sealed) == 3)
     }
 
-    /// A block with Touch ID openings of several Macs (another Mac's first) opens through this Mac's, wherever it is:
-    /// the reader looked at the first only, so the lock said the note opens elsewhere, and Touch ID failed on it.
+    /// A block with Touch ID openings of several Macs (another Mac's first) opens through this Mac's, wherever it is,
+    /// and the lock offers Touch ID.
     @Test func thisMacsTouchIDOpeningOpensWhereverItIsInTheBlock() throws {
         let otherMac = Data(repeating: 9, count: 16)
         let elsewhere = try EnclaveRecipient(
@@ -208,7 +208,7 @@ import Testing
         let sealed = try NoteCipher.seal("secret", with: NoteLock(key: key, header: Data([2, 2]) + first + second))
 
         #expect(NoteCipher.enclaveOpenings(of: sealed).map(\.macID) == [otherMac, Data(repeating: 7, count: 16)])
-        // This Mac's enclave fails on another Mac's key, which ended the search: that opening is never handed to it.
+        // This Mac's enclave fails on another Mac's key, which would end the search: it is never handed one.
         let opened = try NoteCipher.lock(opening: sealed, on: Data(repeating: 7, count: 16)) { opening in
             guard opening.macID != otherMac else { throw CocoaError(.featureUnsupported) }
             return try agreeing(with: mac)(opening)
@@ -222,8 +222,8 @@ import Testing
         #expect(NoteCipher.opensWithTouchID(onlyElsewhere, on: nil))
     }
 
-    /// Change Password seals the new note key for every Mac's Touch ID opening: it kept the last one only, so a note
-    /// sealed for this Mac and then another lost this Mac's.
+    /// Change Password seals the new note key for every Mac's Touch ID opening, not the last one only: a note sealed
+    /// for this Mac and then another keeps this Mac's.
     @Test func changingThePasswordKeepsEveryMacsTouchID() throws {
         let otherKey = P256.KeyAgreement.PrivateKey()
         let otherMac = Data(repeating: 9, count: 16)

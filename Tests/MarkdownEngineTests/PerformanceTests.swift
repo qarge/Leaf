@@ -75,8 +75,8 @@ import Testing
         }
     }
 
-    /// Backtick runs of every length, `` ` `` then ``` `` ``` and so on, none of them closed: each searched the rest of
-    /// the line for its closing run, about n·√n in all.
+    /// Backtick runs of every length, `` ` `` then ``` `` ``` and so on, none of them closed: searching the rest of the
+    /// line for each one's closing run would take about n·√n in all.
     @Test func backtickRunsOfEveryLengthAreReadInLinearTime() {
         expectLinear("backtick runs of every length", from: 4_000, to: 64_000) { length in
             var text = ""

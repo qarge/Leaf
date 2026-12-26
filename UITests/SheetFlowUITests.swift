@@ -983,7 +983,8 @@ final class SheetFlowUITests: XCTestCase {
         let archive = notes.appending(path: "Archive")
         try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
         try Data("# Old\n".utf8).write(to: archive.appending(path: "Old 2026-01-01.md"))
-        let app = launchLeaf(arguments: ["-testingCountDelay", "6"])
+        // Longer than a CI runner needs to scroll to the Size field below: at 6 seconds the question came first.
+        let app = launchLeaf(arguments: ["-testingCountDelay", "20"])
         _ = showSheet(in: app)
         chooseFromStatusMenu("gallery", in: app)
         app.typeKey(",", modifierFlags: .command)  // Settings
@@ -997,11 +998,11 @@ final class SheetFlowUITests: XCTestCase {
         }
         XCTAssertTrue(archiveSwitch.isHittable && template.isHittable, "the Storage and Templates cards show")
 
-        archiveSwitch.click()  // off: the archived note is counted first, for 6 seconds
+        archiveSwitch.click()  // off: the archived note is counted first
         template.click()
         template.typeText("Idea")
         let leave = app.buttons["leaveArchivedButton"]
-        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask what becomes of the archived note")
+        XCTAssertTrue(leave.waitForExistence(timeout: 30), "Settings ask what becomes of the archived note")
         app.typeText("zz")
         app.typeKey(.escape, modifierFlags: [])  // the question's Cancel: the archive stays on
 
@@ -1012,13 +1013,13 @@ final class SheetFlowUITests: XCTestCase {
         let size = app.textFields["fontSizeField"]
         archiveSwitch.click()  // counted again, while the Writing card scrolls into view
         settings.scroll(byDeltaX: 0, deltaY: 5000)  // to the top at once: each scroll takes a second of the count
-        for _ in 0..<5 where !size.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
+        for _ in 0..<10 where !size.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
         XCTAssertTrue(size.isHittable, "the Size field shows")
         let sizeBefore = size.value as? String
         size.click()
         size.typeKey("a", modifierFlags: .command)
         size.typeText("1")  // of 16
-        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask again")
+        XCTAssertTrue(leave.waitForExistence(timeout: 30), "Settings ask again")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(leave.waitForNonExistence(timeout: 5))
         XCTAssertEqual(size.value as? String, sizeBefore, "the size stays as it was")

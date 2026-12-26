@@ -13,6 +13,7 @@ enum AppleNotes {
         let folder: String
         /// Its name in Apple Notes: the first line.
         let title: String
+        /// Its text, as HTML.
         let body: String
         /// Milliseconds since 1970.
         let created: Double

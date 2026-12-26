@@ -27,8 +27,8 @@ extension View {
     }
 }
 
-/// The soft UI's raised state (DESIGN_SYSTEM.md DS-2.10), drawn by this view only: `softSurface` and `SoftButtonStyle`
-/// take it.
+/// The soft UI's raised state (DESIGN_SYSTEM.md DS-2.10), drawn by this view only: `softSurface`, `SoftButtonStyle` and
+/// the parts a control draws itself (a knob, a stack's cards) take it.
 struct RaisedFill<S: InsettableShape>: View {
     /// The surface's shape.
     let shape: S
@@ -45,8 +45,8 @@ struct RaisedFill<S: InsettableShape>: View {
     }
 }
 
-/// The soft UI's inset state (DS-2.10), drawn by this view only: a track, a field, a pressed button. `softInset` and
-/// `SoftButtonStyle` take it.
+/// The soft UI's inset state (DS-2.10), drawn by this view only: a track, a field, a pressed button. `softInset`,
+/// `SoftButtonStyle` and `SoftField` take it.
 struct InsetFill<S: InsettableShape>: View {
     /// The surface's shape.
     let shape: S

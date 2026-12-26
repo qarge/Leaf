@@ -4,9 +4,9 @@
 import AppKit
 import XCTest
 
-/// Main flow: show the sheet → type → Esc hides and saves → relaunch → the text is still there.
-/// The sheet is opened from the menu bar item: XCUITest cannot reliably press a global Carbon hotkey,
-/// and the menu item calls the same action.
+/// Leaf's flows as a person goes through them, from typing in the sheet to the gallery, the settings and encryption,
+/// each in a testing run with its own folders. The sheet is opened from the menu bar item: XCUITest cannot reliably
+/// press a global Carbon hotkey, and the menu item calls the same action.
 final class SheetFlowUITests: XCTestCase {
     /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
     private static let sealedForBothWays = [

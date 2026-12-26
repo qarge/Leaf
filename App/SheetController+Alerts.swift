@@ -69,8 +69,7 @@ extension SheetController {
         presentAlert(alert)
     }
 
-    /// macOS refused Leaf's notifications: an ad-hoc build gets no prompt, only a switch in System Settings. Said once
-    /// per run, the first time reminders need them.
+    /// Says that macOS keeps Leaf's reminders from showing, and where to allow them (`ReminderClock.onNotAllowed`).
     func showNotificationsOffAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Reminders cannot show")

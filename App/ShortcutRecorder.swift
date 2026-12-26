@@ -110,9 +110,7 @@ struct ShortcutRecorder: View {
     }
 }
 
-/// A shortcut that can be changed: what it does, the recorder, and beside it what the rules say about the one it
-/// has (audit AP-7). One set before the rules existed is never removed behind the user's back: it is flagged, with
-/// a way back to the default, and the recorder beside it takes a new one.
+/// A row for a shortcut that can be changed: what it does, then its `ShortcutRecorder`.
 struct ShortcutRecorderRow: View {
     /// The action whose shortcut it is.
     let name: KeyboardShortcuts.Name

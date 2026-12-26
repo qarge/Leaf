@@ -27,6 +27,7 @@ struct MarkedText {
         }
     }
 
+    /// `text` with `selection` marked in it: a caret when it is empty.
     static func marking(_ selection: NSRange, in text: String) -> String {
         let text = text as NSString
         let selected = text.substring(with: selection)
@@ -40,6 +41,7 @@ extension MarkdownEditor {
     /// The text with its caret or its selection marked.
     var marked: String { MarkedText.marking(textView.selectedRange(), in: text) }
 
+    /// Loads a note with its caret or its selection where `marked` has it.
     func load(marked: String) {
         let marked = MarkedText(marked)
         load(marked.text, selection: marked.selection)
@@ -76,6 +78,7 @@ func makeEditor(size: NSSize = NSSize(width: 500, height: 400)) -> (MarkdownEdit
     return (editor, makeWindow(size: size, showing: editor.scrollView))
 }
 
+/// A window with `view` as its content, never shown.
 func makeWindow(size: NSSize, showing view: NSView) -> NSWindow {
     _ = NSApplication.shared
     let window = NSWindow(
@@ -162,6 +165,7 @@ func redPicture(width: Int, height: Int) throws -> NSBitmapImageRep {
     return NSBitmapImageRep(cgImage: try #require(context.makeImage()))
 }
 
+/// The PNG file of a red picture.
 func redPNG(width: Int = 80, height: Int = 40) throws -> Data {
     try #require(try redPicture(width: width, height: height).representation(using: .png, properties: [:]))
 }

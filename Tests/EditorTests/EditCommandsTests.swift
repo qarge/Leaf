@@ -38,6 +38,7 @@ import Testing
 
     // MARK: Running a command
 
+    /// The text after `command`, marked like `input`; nil when the command does not handle the key there.
     static func run(_ input: String, _ command: Command) -> String? {
         let before = MarkedText(input)
         let text = before.text as NSString

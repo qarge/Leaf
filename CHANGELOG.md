@@ -139,6 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
 - A note linked by an id written in small letters is found.
 - A note's title and its preview in the gallery keep a single `=` or `~`, and any mark that stands between spaces, as in `a = 5 * 3`. A `[[link]]` written with such a title before still finds its note.
+- Tab and ⇧Tab move between the fields of the Encrypt and Change Password cards, and between Find and Replace with. They stayed in the same field.
 - Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since. Going back to a note Leaf never saved no longer cuts off Forward.
 - On macOS 15 the icons of Show in Finder and Move to… are drawn; those two came with macOS 26.
 - ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.

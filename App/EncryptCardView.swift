@@ -82,6 +82,7 @@ struct EncryptCardView: View {
                     .accessibilityIdentifier("encryptHintField")
             }
         }
+        .tabGoesRound([.password, .verify, .hint], focus: $focus)
     }
 
     private func encrypt() {

@@ -107,6 +107,7 @@ struct FindBarView: View {
         .onChange(of: model.query) { model.onQuery(model.query) }
         .onAppear { DispatchQueue.main.async { focus = .query } }  // once the field is there (CV-11.6)
         .onChange(of: model.focusRequest) { focus = .query }
+        .tabGoesRound(model.isReplacing ? [.query, .replacement] : [.query], focus: $focus)
         .onExitCommand(perform: model.onDismiss)
     }
 

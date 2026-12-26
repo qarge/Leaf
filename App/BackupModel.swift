@@ -17,6 +17,8 @@ final class BackupModel {
         var isError = false
         /// It is about the daily backup, so the next one that works takes it away.
         var isDaily = false
+        /// The folder could not be made for Show in Finder, so the next one that works takes it away.
+        var isAboutFolder = false
     }
 
     /// A folder chosen in Settings, or empty for Leaf's own.
@@ -97,10 +99,10 @@ final class BackupModel {
             Log.backups.error("Could not make the backup folder: \(error.localizedDescription, privacy: .private)")
             message = Message(
                 text: String(localized: "Leaf could not make the backup folder: \(error.localizedDescription)"),
-                isError: true)
+                isError: true, isAboutFolder: true)
             return
         }
-        if message?.isError == true { message = nil }  // such as this folder's own, from the last try
+        if message?.isAboutFolder == true { message = nil }
         onReveal(folder)
     }
 

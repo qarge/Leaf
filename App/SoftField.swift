@@ -69,7 +69,11 @@ extension View {
     /// stays where it is; one of the window's own would lead from a card into the note under it.
     func tabGoesRound<Field: Hashable>(_ fields: [Field], focus: FocusState<Field?>.Binding) -> some View {
         onKeyPress(keys: [.tab, "\u{19}"], phases: .down) { press in  // ⇧Tab comes as a character of its own
-            guard let field = focus.wrappedValue, let index = fields.firstIndex(of: field) else { return .ignored }
+            // ⌥Tab types a tab, and Tab is the input method's while it composes.
+            guard press.modifiers.isDisjoint(with: [.command, .option, .control]),
+                (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() != true,
+                let field = focus.wrappedValue, let index = fields.firstIndex(of: field)
+            else { return .ignored }
             let step = press.modifiers.contains(.shift) ? -1 : 1
             focus.wrappedValue = fields[(index + step + fields.count) % fields.count]
             return .handled

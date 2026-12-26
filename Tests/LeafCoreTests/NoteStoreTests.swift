@@ -404,7 +404,8 @@ import os
         typedMeanwhile.body = "typed during the reload"
         try await store.save(typedMeanwhile)
         #expect(try folder.markdownFiles().count == 2)
-        try FileManager.default.removeItem(at: try folder.markdownFiles().first { $0 != note.url }!)
+        let conflictCopy = try #require(try folder.markdownFiles().first { $0 != note.url })
+        try FileManager.default.removeItem(at: conflictCopy)
 
         // After a reload the next save is not treated as a conflict.
         var edited = reloaded

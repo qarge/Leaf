@@ -268,7 +268,8 @@ import Testing
     }
 
     /// While a code block is open, the empty last line is code too.
-    @Test(arguments: ["```", "```\nx"]) func anOpenCodeBlockIsMarkedToTheEmptyLastLine(paragraph: String) throws {
+    @Test(arguments: ["```", "```\nx", "```\n> x"])
+    func anOpenCodeBlockIsMarkedToTheEmptyLastLine(paragraph: String) throws {
         let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
         let last = try lastDecorated(in: "text\n\n\(paragraph)\n")
         #expect(last.markedHeight == last.layoutFragmentFrame.height && last.markedHeight > alone)

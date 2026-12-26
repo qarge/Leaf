@@ -100,6 +100,7 @@ final class BackupModel {
                 isError: true)
             return
         }
+        if message?.isError == true { message = nil }  // such as this folder's own, from the last try
         onReveal(folder)
     }
 

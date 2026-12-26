@@ -6,6 +6,73 @@ import Foundation
 /// An original on the held-back list, which every notes folder served by one recovery folder shares: where it is, and
 /// which file it is, so a file that later takes its name is never taken for it (ADR-0020).
 struct HeldBackEntry: Codable, Hashable {
+    /// Where the notes folder it was held back in has its pictures now.
+    private enum Pictures: Equatable {
+        /// In its own `attachments`, or nowhere, deleted with the notes or moved out of the folder with them: no other
+        /// notes folder's picture is shown there.
+        case own
+        /// In the folder its `attachments` leads to.
+        case shared(URL)
+        /// Not known: the notes folder, or what its `attachments` leads to, is on a disk not there now or cannot be
+        /// looked at. Or its notes showed pictures through a link, and it is deleted or has no `attachments` now: the
+        /// link may have moved on with them.
+        case unknown
+    }
+
+    /// Which folder a notes folder is, whatever its name and place: its number on its disk, its creation date and the
+    /// disk.
+    struct FolderIdentity: Codable, Hashable {
+        private var inode: UInt64
+        private var created: Double
+        /// The disk's own identifier; nil when it has none, as a server's.
+        var disk: String?
+
+        /// The folder at `url`, links followed; nil when it is not there, or cannot be looked at.
+        init?(at url: URL) {
+            let url = url.resolvingSymlinksInPath()
+            // One that cannot be looked at is not known.
+            guard let now = try? HeldBackEntry.current(at: url.path) else { return nil }
+            (inode, created, disk) = (now.inode, now.created, Self.disk(of: url))
+        }
+
+        /// Where the folder is now: at `url`, or wherever it was renamed or moved to on its disk; nil when it was
+        /// deleted. Throws when that cannot be told, as when its disk is not there.
+        func place(lastSeenAt url: URL) throws -> URL? {
+            if Self(at: url) == self { return url }
+            guard let disk, Self.disk(of: Self.nearest(to: url)) == disk else { throw CocoaError(.fileReadUnknown) }
+            guard let path = try Self.path(ofNumber: inode, onDiskOf: url) else { return nil }
+            let place = URL(filePath: path, directoryHint: .isDirectory)
+            return Self(at: place) == self ? place : nil
+        }
+
+        /// Where the file or folder with the number `inode` is on the disk `url` lies on, or would; nil when no such
+        /// one is there. Throws when the disk does not tell.
+        static func path(ofNumber inode: UInt64, onDiskOf url: URL) throws -> String? {
+            var disk = statfs()
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            let isDiskKnown = statfs(nearest(to: url).path, &disk) == 0
+            guard isDiskKnown, fsgetpath(&path, path.count, &disk.f_fsid, inode) > 0 else {
+                if isDiskKnown, errno == ENOENT { return nil }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            return String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+        }
+
+        /// `url`, or the nearest folder above it that is there.
+        private static func nearest(to url: URL) -> URL {
+            var place = url
+            while !FileManager.default.fileExists(atPath: place.path), place.pathComponents.count > 1 {
+                place.deleteLastPathComponent()
+            }
+            return place
+        }
+
+        private static func disk(of url: URL) -> String? {
+            // Not known, as one with no identifier: nothing is concluded from it.
+            try? url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
+        }
+    }
+
     /// Absolute, its links followed; one an earlier build wrote is standardized only.
     var path: String
     /// The file's number on its disk.
@@ -18,6 +85,8 @@ struct HeldBackEntry: Codable, Hashable {
     var notesFolder: String?
     /// Which folder that is, so it is known again when it is renamed or moved; nil as above.
     var notesFolderIdentity: FolderIdentity?
+
+    // MARK: Which file it is
 
     /// The file at `path` as it is now, a link itself and never its target; nil when nothing is there.
     static func current(at path: String, heldBackIn notesFolder: URL? = nil) throws -> HeldBackEntry? {
@@ -63,6 +132,8 @@ struct HeldBackEntry: Codable, Hashable {
         return isSameFile(as: now)
     }
 
+    // MARK: The notes folder it was held back in
+
     /// Whether the notes of the folder it was held back in may show `picture`, which lies in another notes folder: by
     /// where that folder and its `attachments` are now, not by where the picture lay then. By its
     /// name, since another program may have saved it again, or by the file, since it may be renamed.
@@ -80,19 +151,6 @@ struct HeldBackEntry: Codable, Hashable {
     /// Whether the notes of the folder it was held back in may show a picture of another notes folder. Only its own
     /// check may tell, and it never does while that is so: the entry stays listed.
     var isPossiblyShared: Bool { pictures != .own }
-
-    /// Where the notes folder it was held back in has its pictures now.
-    private enum Pictures: Equatable {
-        /// In its own `attachments`, or nowhere, deleted with the notes or moved out of the folder with them: no other
-        /// notes folder's picture is shown there.
-        case own
-        /// In the folder its `attachments` leads to.
-        case shared(URL)
-        /// Not known: the notes folder, or what its `attachments` leads to, is on a disk not there now or cannot be
-        /// looked at. Or its notes showed pictures through a link, and it is deleted or has no `attachments` now: the
-        /// link may have moved on with them.
-        case unknown
-    }
 
     private var pictures: Pictures {
         guard heldBackIn != nil else { return .own }
@@ -198,61 +256,5 @@ struct HeldBackEntry: Codable, Hashable {
             place = above
         }
         return nil
-    }
-}
-
-extension HeldBackEntry {
-    /// Which folder a notes folder is, whatever its name and place: its number on its disk, its creation date and the
-    /// disk.
-    struct FolderIdentity: Codable, Hashable {
-        private var inode: UInt64
-        private var created: Double
-        /// The disk's own identifier; nil when it has none, as a server's.
-        var disk: String?
-
-        /// The folder at `url`, links followed; nil when it is not there, or cannot be looked at.
-        init?(at url: URL) {
-            let url = url.resolvingSymlinksInPath()
-            // One that cannot be looked at is not known.
-            guard let now = try? HeldBackEntry.current(at: url.path) else { return nil }
-            (inode, created, disk) = (now.inode, now.created, Self.disk(of: url))
-        }
-
-        /// Where the folder is now: at `url`, or wherever it was renamed or moved to on its disk; nil when it was
-        /// deleted. Throws when that cannot be told, as when its disk is not there.
-        func place(lastSeenAt url: URL) throws -> URL? {
-            if Self(at: url) == self { return url }
-            guard let disk, Self.disk(of: Self.nearest(to: url)) == disk else { throw CocoaError(.fileReadUnknown) }
-            guard let path = try Self.path(ofNumber: inode, onDiskOf: url) else { return nil }
-            let place = URL(filePath: path, directoryHint: .isDirectory)
-            return Self(at: place) == self ? place : nil
-        }
-
-        /// Where the file or folder with the number `inode` is on the disk `url` lies on, or would; nil when no such
-        /// one is there. Throws when the disk does not tell.
-        static func path(ofNumber inode: UInt64, onDiskOf url: URL) throws -> String? {
-            var disk = statfs()
-            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            let isDiskKnown = statfs(nearest(to: url).path, &disk) == 0
-            guard isDiskKnown, fsgetpath(&path, path.count, &disk.f_fsid, inode) > 0 else {
-                if isDiskKnown, errno == ENOENT { return nil }
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
-            return String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
-        }
-
-        /// `url`, or the nearest folder above it that is there.
-        private static func nearest(to url: URL) -> URL {
-            var place = url
-            while !FileManager.default.fileExists(atPath: place.path), place.pathComponents.count > 1 {
-                place.deleteLastPathComponent()
-            }
-            return place
-        }
-
-        private static func disk(of url: URL) -> String? {
-            // Not known, as one with no identifier: nothing is concluded from it.
-            try? url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
-        }
     }
 }

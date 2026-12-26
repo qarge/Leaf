@@ -8,9 +8,6 @@ import Foundation
 /// is ended, so a program that stops answering never leaves the caller waiting for good. A program it started in turn
 /// is not ended, and is waited for while it keeps the output open.
 public enum ExternalProgram {
-    /// How long a program asked to end has, before it is ended without being asked.
-    private static let grace: Duration = .seconds(2)
-
     /// What a program left when it ended.
     public struct Output: Sendable {
         /// Its exit status, 0 when all went well.
@@ -20,6 +17,9 @@ public enum ExternalProgram {
         /// What it wrote to its standard error.
         public let errors: Data
     }
+
+    /// How long a program asked to end has, before it is ended without being asked.
+    private static let grace: Duration = .seconds(2)
 
     /// Runs `executable` with `arguments` and waits for its end.
     /// - Throws: `ExternalProgramError.timedOut` when `timeout` ran out first, or why it could not be started.

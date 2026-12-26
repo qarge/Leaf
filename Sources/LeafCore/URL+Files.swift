@@ -3,6 +3,8 @@
 
 import Foundation
 
+// MARK: One file or folder
+
 extension URL {
     /// Whether both name one file or one folder, however their paths are spelled: through a link, as `/var` for
     /// `/private/var`, or in other letter case where the disk makes no difference (a path that exists is resolved to
@@ -39,6 +41,8 @@ extension URL {
     /// The whole path, links followed; for this file's comparisons alone.
     fileprivate var resolvedPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
 }
+
+// MARK: Several files
 
 extension Sequence<URL> {
     /// Whether one of them names `file` (`isSameFile`). Resolves its path once, for a burst of thousands of changes.

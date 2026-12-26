@@ -12,33 +12,6 @@ import Foundation
 /// HKDF). Version 1 (ADR-0018), still opened: a key derived from the password seals the body. In every version the
 /// whole header is authenticated with the text.
 public enum NoteCipher {
-    /// The PBKDF2 rounds of a new password opening.
-    public static let defaultRounds: UInt32 = 600_000
-    /// More rounds than a damaged or hostile file could ask for without keeping Leaf busy for minutes.
-    static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
-    /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
-    public static let knownVersions: ClosedRange<UInt8> = 1...3
-    /// The block's first line.
-    static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
-    /// The block's last line.
-    static let end = "-----END LEAF ENCRYPTED NOTE-----"
-    /// A version 1 header: version, rounds and salt.
-    static let version1HeaderLength = 1 + 4 + 16
-    /// A nonce and a tag.
-    static let boxOverhead = 12 + 16
-    /// How many ways of opening a block may hold.
-    static let openingsLimit: ClosedRange<UInt8> = 1...4
-    /// A note key sealed with AES-GCM: nonce, 32 bytes, tag.
-    static let sealedKeyLength = 12 + 32 + 16
-    /// Rounds, salt and the sealed note key.
-    static let passwordOpeningLength = 4 + 16 + sealedKeyLength
-    /// The fixed part of an enclave opening; its key blob follows, 1…1024 bytes.
-    static let enclaveOpeningLength = 16 + 64 + 64 + sealedKeyLength
-    /// The bytes an enclave key's blob may have.
-    static let keyBlobLimit = 1...1024
-    /// The frontmatter key of the password's hint, one of Leaf's own.
-    public static let hintKey = "password-hint"
-
     /// A way of opening, as its byte in the header.
     enum Kind: UInt8 {
         case password = 1
@@ -67,6 +40,33 @@ public enum NoteCipher {
             openings.contains { if case .password = $0 { true } else { false } }
         }
     }
+
+    /// The PBKDF2 rounds of a new password opening.
+    public static let defaultRounds: UInt32 = 600_000
+    /// More rounds than a damaged or hostile file could ask for without keeping Leaf busy for minutes.
+    static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
+    /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
+    public static let knownVersions: ClosedRange<UInt8> = 1...3
+    /// The block's first line.
+    static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
+    /// The block's last line.
+    static let end = "-----END LEAF ENCRYPTED NOTE-----"
+    /// A version 1 header: version, rounds and salt.
+    static let version1HeaderLength = 1 + 4 + 16
+    /// A nonce and a tag.
+    static let boxOverhead = 12 + 16
+    /// How many ways of opening a block may hold.
+    static let openingsLimit: ClosedRange<UInt8> = 1...4
+    /// A note key sealed with AES-GCM: nonce, 32 bytes, tag.
+    static let sealedKeyLength = 12 + 32 + 16
+    /// Rounds, salt and the sealed note key.
+    static let passwordOpeningLength = 4 + 16 + sealedKeyLength
+    /// The fixed part of an enclave opening; its key blob follows, 1…1024 bytes.
+    static let enclaveOpeningLength = 16 + 64 + 64 + sealedKeyLength
+    /// The bytes an enclave key's blob may have.
+    static let keyBlobLimit = 1...1024
+    /// The frontmatter key of the password's hint, one of Leaf's own.
+    public static let hintKey = "password-hint"
 
     // MARK: Reading a body
 
@@ -287,7 +287,7 @@ public enum NoteCipher {
         return lock
     }
 
-    // MARK: Building a version 2 header
+    // MARK: Building the header
 
     /// A lock whose header holds `key` sealed for `password` and for each of `enclaves`.
     static func lock(with key: SymmetricKey, password: String?, enclaves: [EnclaveRecipient], rounds: UInt32)

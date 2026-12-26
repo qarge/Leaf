@@ -75,6 +75,15 @@ public enum Attachments {
 // MARK: Which notes link to a picture
 
 extension Attachments {
+    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
+    /// changed, which any write, move or change of its dates moves on and no program can set back.
+    struct FileStamp: Equatable {
+        /// The file's number on its disk; nil when it cannot be read.
+        let number: UInt64?
+        /// When its attributes last changed; nil when it cannot be read.
+        let changed: Date?
+    }
+
     /// The characters a link's path keeps as they are when Leaf writes it: a path's, less the parentheses, which ended
     /// a Markdown link early (audit ED-14).
     static let linkCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
@@ -250,15 +259,6 @@ extension Attachments {
                     && given.map { $0.resolvingSymlinksInPath() } == places)
         else { return nil }
         return Set(pictures).subtracting(unnamed)
-    }
-
-    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
-    /// changed, which any write, move or change of its dates moves on and no program can set back.
-    struct FileStamp: Equatable {
-        /// The file's number on its disk; nil when it cannot be read.
-        let number: UInt64?
-        /// When its attributes last changed; nil when it cannot be read.
-        let changed: Date?
     }
 
     /// The stamp of every file `stillNamed` may read under `places`, by path, a large one it passes by too; nil when a

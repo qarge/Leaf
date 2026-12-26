@@ -5,6 +5,11 @@ import Foundation
 
 /// What the gallery shows about a note, read from its file.
 public struct NoteSummary: Sendable, Equatable, Identifiable {
+    /// How a search compares: case, accents and width do not count.
+    public static let matchOptions: String.CompareOptions = [
+        .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
+    ]
+
     /// The file: one summary for each.
     public var id: URL { url }
     /// The note's file.
@@ -52,6 +57,25 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.isEncrypted = isEncrypted
     }
 
+    /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
+    init(url: URL, text: NoteText, fileCreated: Date, fileModified: Date) {
+        var text = text
+        let isEncrypted = NoteCipher.isSealed(text.body)
+        if isEncrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
+        let title = NoteNaming.title(of: text.body)
+        self.init(
+            url: url,
+            noteID: text[NoteStore.idKey].flatMap(UUID.init(uuidString:)),
+            title: title ?? url.deletingPathExtension().lastPathComponent,
+            preview: Self.preview(of: text.body, skipsTitle: title != nil),
+            created: text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
+            modified: fileModified,
+            isPinned: text[NoteStore.pinnedKey] == "true",
+            color: text[NoteStore.colorKey].flatMap(NoteColor.init(rawValue:)),
+            deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
+            body: text.body, isEncrypted: isEncrypted)
+    }
+
     /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
     /// line off. Without a query, or when only the title matches, the note's usual preview.
     public func preview(matching query: String) -> String? {
@@ -83,35 +107,11 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         return line
     }
 
-    /// How a search compares: case, accents and width do not count.
-    public static let matchOptions: String.CompareOptions = [
-        .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
-    ]
-
     /// Whether every word of `query` is in the title or the body, ignoring case and accents.
     public func matches(_ query: String) -> Bool {
         query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
             [title, body].contains { $0.range(of: word, options: Self.matchOptions) != nil }
         }
-    }
-
-    /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
-    init(url: URL, text: NoteText, fileCreated: Date, fileModified: Date) {
-        var text = text
-        let isEncrypted = NoteCipher.isSealed(text.body)
-        if isEncrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
-        let title = NoteNaming.title(of: text.body)
-        self.init(
-            url: url,
-            noteID: text[NoteStore.idKey].flatMap(UUID.init(uuidString:)),
-            title: title ?? url.deletingPathExtension().lastPathComponent,
-            preview: Self.preview(of: text.body, skipsTitle: title != nil),
-            created: text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
-            modified: fileModified,
-            isPinned: text[NoteStore.pinnedKey] == "true",
-            color: text[NoteStore.colorKey].flatMap(NoteColor.init(rawValue:)),
-            deleteAfter: SelfDelete.period(of: text), deletes: SelfDelete.date(of: text),
-            body: text.body, isEncrypted: isEncrypted)
     }
 
     /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.

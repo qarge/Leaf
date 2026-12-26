@@ -35,6 +35,24 @@ extension NoteText {
         return note
     }
 
+    /// The note with its body opened. Version 3 puts the inner frontmatter lines after the plain ones.
+    public func opened(with lock: NoteLock) throws -> NoteText {
+        let plain = try NoteCipher.open(body, with: lock)
+        var note = self
+        guard NoteCipher.version(of: body) == 3 else {
+            note.body = plain
+            return note
+        }
+        let inner = NoteText(parsing: plain)
+        let innerFences = inner.fences ?? ("---\n", "---\n")
+        let (opening, closing) = fences ?? innerFences
+        note.body = inner.body
+        note.setFrontmatterLines(
+            (innerLines + inner.innerLines).map { $0 + "\n" },
+            opening: opening, closing: closing)
+        return note
+    }
+
     /// The frontmatter lines a version 3 block leaves plain, those of `keys`, and those it seals; each keeps its own
     /// line break. A continuation travels with the key line above it, past comments and blanks.
     private func frontmatterLines(keepingPlain keys: Set<String>) -> (plain: [String], inside: [String]) {
@@ -53,24 +71,6 @@ extension NoteText {
             }
         }
         return (plain, inside)
-    }
-
-    /// The note with its body opened. Version 3 puts the inner frontmatter lines after the plain ones.
-    public func opened(with lock: NoteLock) throws -> NoteText {
-        let plain = try NoteCipher.open(body, with: lock)
-        var note = self
-        guard NoteCipher.version(of: body) == 3 else {
-            note.body = plain
-            return note
-        }
-        let inner = NoteText(parsing: plain)
-        let innerFences = inner.fences ?? ("---\n", "---\n")
-        let (opening, closing) = fences ?? innerFences
-        note.body = inner.body
-        note.setFrontmatterLines(
-            (innerLines + inner.innerLines).map { $0 + "\n" },
-            opening: opening, closing: closing)
-        return note
     }
 
     private static func withoutReturn(_ line: String) -> String {

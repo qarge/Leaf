@@ -71,12 +71,14 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
                 height: layoutFragmentFrame.height + above + EditorLook.sidewaysRoom))
     }
 
-    /// How far down what marks the paragraph reaches: a code block's background, a quote's bars, a rule. Not over the
-    /// empty line TextKit adds after a line break at the very end, which is no part of it unless a code block is open.
+    /// How far down the paragraph's background reaches: as far as its other marks, or over the empty last line too when
+    /// code is open there.
+    var backgroundHeight: CGFloat { decorations.coversEmptyLastLine ? layoutFragmentFrame.height : markedHeight }
+
+    /// How far down what marks the paragraph reaches: a quote's bars, a rule. Not over the empty line TextKit adds
+    /// after a line break at the very end, which is no part of it.
     var markedHeight: CGFloat {
-        guard !decorations.coversEmptyLastLine, textLineFragments.count > 1,
-            textLineFragments.last?.characterRange.length == 0
-        else {
+        guard textLineFragments.count > 1, textLineFragments.last?.characterRange.length == 0 else {
             return layoutFragmentFrame.height
         }
         return textLineFragments.dropLast().last?.typographicBounds.maxY ?? 0
@@ -122,7 +124,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let background = decorations.background {
             context.setFillColor(background)
-            context.fill(full)
+            context.fill(CGRect(origin: full.origin, size: CGSize(width: full.width, height: backgroundHeight)))
         }
         if decorations.quoteBars > 0, let color = decorations.barColor {
             context.setFillColor(color)

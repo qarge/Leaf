@@ -58,8 +58,8 @@ struct Decorations: Sendable, Equatable {
 
     /// The tint across the text's width: code, a callout, a table row showing its Markdown.
     var background: CGColor?
-    /// The empty line TextKit adds after a line break at the very end, when there is one, belongs to the block too: a
-    /// code block still open there.
+    /// The background goes on over the empty line TextKit adds after a line break at the very end: a code block is
+    /// still open there. A callout's does not: that line is outside it.
     var coversEmptyLastLine = false
     /// How many bars stand left of the text: one per quote level, a single one for a callout at any level.
     var quoteBars = 0

@@ -260,19 +260,27 @@ import Testing
 
     // MARK: Marks behind a paragraph
 
-    /// The empty line at the end of a note lies in the last paragraph's fragment, but a code block's background, a
-    /// quote's bars or a rule never reaches over it.
-    @Test(arguments: ["```\nx\n```", "> quote", "---"]) func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
+    /// The empty line at the end of a note lies in the last paragraph's fragment, but a quote's bars or a rule never
+    /// reaches over it, also in code that is open.
+    @Test(arguments: ["> quote", "---", "```\n> x", "> ```\n> x"])
+    func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
         let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
         #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").markedHeight == alone)
+    }
+
+    /// Nor does the background of a closed code block or of a callout.
+    @Test(arguments: ["```\nx\n```", "> [!note]\n> x", "> [!note]\n> ```\n> x"])
+    func aBackgroundEndsAboveTheEmptyLastLine(paragraph: String) throws {
+        let alone = try lastDecorated(in: "text\n\n\(paragraph)").backgroundHeight
+        #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").backgroundHeight == alone)
     }
 
     /// While a code block is open, the empty last line is code too.
     @Test(arguments: ["```", "```\nx", "```\n> x"])
     func anOpenCodeBlockIsMarkedToTheEmptyLastLine(paragraph: String) throws {
-        let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
+        let alone = try lastDecorated(in: "text\n\n\(paragraph)").backgroundHeight
         let last = try lastDecorated(in: "text\n\n\(paragraph)\n")
-        #expect(last.markedHeight == last.layoutFragmentFrame.height && last.markedHeight > alone)
+        #expect(last.backgroundHeight == last.layoutFragmentFrame.height && last.backgroundHeight > alone)
     }
 
     /// Deleting the last line leaves the paragraph above it as it was, with the empty line now in its fragment.
@@ -284,7 +292,7 @@ import Testing
         }
         let fragment = try lastDecorated()
         #expect(editor.text.hasSuffix("x\n") && fragment.textLineFragments.last?.characterRange.length == 0)
-        #expect(fragment.markedHeight == fragment.layoutFragmentFrame.height)
+        #expect(fragment.backgroundHeight == fragment.layoutFragmentFrame.height)
     }
 
     /// The last paragraph with something drawn around it, with the caret in the first line: the caret's own line shows

@@ -182,7 +182,7 @@ struct ParagraphStyler {
         let info = line.info
         if case .fence(_, isOpening: true) = info.block { decorations.copyLabel = copyLabel }
         switch info.block {
-        case .code, .fence(_, isOpening: true): decorations.coversEmptyLastLine = true
+        case .code, .fence(_, isOpening: true): decorations.coversEmptyLastLine = info.callout == nil
         default: break
         }
         appearance.performAsCurrentDrawingAppearance {

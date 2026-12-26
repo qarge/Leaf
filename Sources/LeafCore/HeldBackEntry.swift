@@ -134,12 +134,16 @@ struct HeldBackEntry: Codable, Hashable {
             if isFile(at: real) { entry.path = real }
         }
         let name = nameInOwnFolder ?? URL(filePath: path).lastPathComponent
-        let place = attachments.appending(path: name).path
+        let place = attachments.appending(path: name)
         // This folder is asked first: the other one's disk may be a server that does not answer.
-        guard isFile(at: place), !FileManager.default.fileExists(atPath: entry.path),
+        guard isFile(at: place.path),
+            !FileManager.default.fileExists(atPath: entry.path)
+                // Or its old path leads here, through a link or in other letters.
+                || URL(filePath: entry.path).deletingLastPathComponent()
+                    .isSameFile(as: place.deletingLastPathComponent()),
             !Attachments.mayBeShared(in: folder), isNamed || isLeft(for: folder)
         else { return entry }
-        (entry.path, entry.notesFolder, entry.notesFolderIdentity) = (place, folder.path, identity)
+        (entry.path, entry.notesFolder, entry.notesFolderIdentity) = (place.path, folder.path, identity)
         return entry
     }
 
@@ -155,9 +159,13 @@ struct HeldBackEntry: Codable, Hashable {
     }
 
     /// Whether it is another notes folder's own, which that folder's store judges: told without its disk, which may be
-    /// a server that does not answer.
+    /// a server that does not answer. A folder made anew under its path is another one too, until `following` has
+    /// found that the first one left the picture to it.
     func isOwn(ofAnotherThan folder: URL) -> Bool {
-        notesFolder != nil && notesFolder != folder.resolvingSymlinksInPath().path && nameInOwnFolder != nil
+        guard let notesFolder, nameInOwnFolder != nil else { return false }
+        guard notesFolder == folder.resolvingSymlinksInPath().path else { return true }
+        guard let notesFolderIdentity, let identity = FolderIdentity(at: folder) else { return false }
+        return identity != notesFolderIdentity
     }
 
     /// Whether it cannot be told where the notes folder it was held back in is.

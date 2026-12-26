@@ -643,6 +643,43 @@ import os
         #expect(!exists(a))
     }
 
+    /// A folder made anew under the old path is another one while the old one still holds a note that may name the
+    /// picture: brought over later, that note shows it again.
+    @Test func aPictureOfNotesLeftInTheRenamedFolderStays() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let old = folder.url.appending(path: "Notes old", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: folder.notes, to: old)
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: Attachments.folder(in: old), to: Attachments.folder(in: folder.notes))
+
+        #expect(await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(exists(a))
+        #expect(try listed()?.count == 1)
+    }
+
+    /// The notes moved into another folder take their originals along also when a link to it, or a folder of the same
+    /// name in other letters, stands at the old path.
+    @Test(arguments: ["New", "NOTES"]) func anOriginalMovedFromUnderAPathStillInUseIsRemoved(name: String) async throws
+    {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        let aside = folder.url.appending(path: "Aside", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: Attachments.folder(in: folder.notes), to: aside)
+        try FileManager.default.removeItem(at: folder.notes)
+        let new = folder.url.appending(path: name, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: aside, to: Attachments.folder(in: new))
+        if name == "New" { try FileManager.default.createSymbolicLink(at: folder.notes, withDestinationURL: new) }
+        let next = NoteStore(folder: new, recoveryFolder: folder.recovery, heldBackList: list)
+
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
+        #expect(!exists(a))
+        #expect(try listed() == nil)
+    }
+
     /// Pictures copied to another notes folder, with a link to them left in their place: the notes there still show the
     /// copy, with their folder renamed since or on a disk not there now.
     @Test(arguments: [true, false]) func aPictureCopiedBehindALinkStays(isRenamed: Bool) async throws {

@@ -246,10 +246,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tiles.count == 1 })
 
         tiles.firstMatch.rightClick()
-        let move = app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Move to…")
-        )
-        .firstMatch
+        let move = menuItem("Move to…", in: app)
         XCTAssertTrue(move.waitForExistence(timeout: 5), "the note's menu opens")
         move.click()
         let name = app.textFields["notebookNameField"]
@@ -296,8 +293,7 @@ final class SheetFlowUITests: XCTestCase {
 
         // A new notebook, named in the menu, which stays open with it in its place; and a note written in it.
         app.buttons["sourceButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "New Notebook…"))
-            .firstMatch.click()
+        menuItem("New Notebook…", in: app).click()
         let name = app.textFields["newNotebookField"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "New Notebook… turns into a field")
         name.typeText("Work\r")
@@ -338,9 +334,7 @@ final class SheetFlowUITests: XCTestCase {
 
         // Moving a note into the notebook.
         tiles.matching(NSPredicate(format: "label == %@", "Plan B")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Move to…")
-        ).firstMatch.click()
+        menuItem("Move to…", in: app).click()
         let work = app.buttons.matching(identifier: "notebookDestination").matching(
             NSPredicate(format: "label CONTAINS %@", "Work")
         ).firstMatch
@@ -419,7 +413,7 @@ final class SheetFlowUITests: XCTestCase {
         let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
         let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        let pin = menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch
+        let pin = menuItem("Pin", in: app)
 
         first.rightClick()
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "the first note's menu opens")
@@ -467,7 +461,7 @@ final class SheetFlowUITests: XCTestCase {
 
         first.rightClick()
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        menuItem("Pin", in: app).click()
         XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertFalse(first.isSelected, "an action takes it too")
 
@@ -507,7 +501,7 @@ final class SheetFlowUITests: XCTestCase {
             waitUntil(timeout: 5) { menuItems.firstMatch.exists }, "the menu does not come back with the gallery")
 
         tiles.firstMatch.rightClick()
-        menuItems.matching(NSPredicate(format: "label == %@", "Move to…")).firstMatch.click()
+        menuItem("Move to…", in: app).click()
         let destinations = app.buttons.matching(identifier: "notebookDestination")
         XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
         leaveAndComeBack()
@@ -547,13 +541,10 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
         // The sheet's own menu, not a system one: its rows are buttons.
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        func menuItem(_ title: String) -> XCUIElement {
-            menuItems.matching(NSPredicate(format: "label == %@", title)).firstMatch
-        }
         let keep = tiles.matching(NSPredicate(format: "label == %@", "Keep me")).firstMatch
         keep.rightClick()
-        XCTAssertTrue(menuItem("Pin").waitForExistence(timeout: 5), "a right-click opens the note's menu")
-        menuItem("Pin").click()
+        XCTAssertTrue(menuItem("Pin", in: app).waitForExistence(timeout: 5), "a right-click opens the note's menu")
+        menuItem("Pin", in: app).click()
         let keepFile = notes.appending(path: "Keep me.md")
         XCTAssertTrue(
             waitUntil { savedText(of: keepFile).contains("pinned: true") },
@@ -563,7 +554,7 @@ final class SheetFlowUITests: XCTestCase {
         let oldPlan = tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch
         _ = settled { oldPlan.frame }  // the pinned note glides to the front
         oldPlan.rightClick()
-        menuItem("Delete").click()
+        menuItem("Delete", in: app).click()
         let trash = notes.appending(path: ".trash")
         XCTAssertTrue(
             waitUntil { names(in: trash) == ["Old plan.md"] }, "the note waits in the trash")
@@ -573,8 +564,8 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons["Trash"].click()
         XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
         tiles.firstMatch.rightClick()
-        XCTAssertTrue(menuItem("Restore").waitForExistence(timeout: 5), "the trash offers its own actions")
-        XCTAssertTrue(menuItem("Delete Forever…").exists)
+        XCTAssertTrue(menuItem("Restore", in: app).waitForExistence(timeout: 5), "the trash offers its own actions")
+        XCTAssertTrue(menuItem("Delete Forever…", in: app).exists)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "Esc closes the menu")
         XCTAssertTrue(tiles.firstMatch.exists, "and leaves the sheet open")
@@ -770,9 +761,7 @@ final class SheetFlowUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
 
         app.buttons["moreButton"].click()
-        let archive = app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Archive")
-        ).firstMatch
+        let archive = menuItem("Archive", in: app)
         XCTAssertTrue(archive.waitForExistence(timeout: 5), "the More menu offers the archive")
         archive.click()
         let archiveFolder = notes.appending(path: "Archive")
@@ -795,11 +784,10 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Scratch\nline")
         app.buttons["moreButton"].click()
-        let items = app.buttons.matching(identifier: "noteMenuItem")
-        let item = items.matching(NSPredicate(format: "label == %@", "Delete When Unused")).firstMatch
+        let item = menuItem("Delete When Unused", in: app)
         XCTAssertTrue(item.waitForExistence(timeout: 5), "the More menu offers it")
         item.click()
-        let week = items.matching(NSPredicate(format: "label == %@", "After a Week")).firstMatch
+        let week = menuItem("After a Week", in: app)
         XCTAssertTrue(week.waitForExistence(timeout: 5), "its choices unfold under it")
         week.click()
         XCTAssertTrue(
@@ -1370,9 +1358,7 @@ final class SheetFlowUITests: XCTestCase {
         let ok = app.sheets.firstMatch.buttons["OK"]
         XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
         ok.click()
-        let stickyNote = app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Sticky Note")
-        ).firstMatch
+        let stickyNote = menuItem("Sticky Note", in: app)
 
         app.buttons["moreButton"].click()
         stickyNote.click()
@@ -1440,10 +1426,7 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Sticky Note")
-        )
-        .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
         sticky.typeText(" note")
@@ -1515,8 +1498,7 @@ final class SheetFlowUITests: XCTestCase {
         try onDisk.replacingOccurrences(of: "\none", with: "\none (outside)").write(
             to: file, atomically: true, encoding: .utf8)
         first.rightClick()
-        let pin = app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Pin"))
-            .firstMatch
+        let pin = menuItem("Pin", in: app)
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.click()
 
@@ -1549,8 +1531,7 @@ final class SheetFlowUITests: XCTestCase {
 
         windowed.click()  // it opens into the sheet, slowly
         windowed.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 15), "it opens in its own window")
         XCTAssertFalse(
@@ -1574,8 +1555,7 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
 
@@ -1599,8 +1579,7 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
 
@@ -1642,7 +1621,7 @@ final class SheetFlowUITests: XCTestCase {
         tile.rightClick()
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        menuItem("Pin", in: app).click()
         tile.click()  // opens it while the pin is written
 
         XCTAssertTrue(
@@ -1677,7 +1656,7 @@ final class SheetFlowUITests: XCTestCase {
         tile.rightClick()
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        menuItem("Pin", in: app).click()
         XCTAssertTrue(waitUntil { notesText().contains("pinned: true") }, "pinned: \(notesText())")
         tile.click()
 
@@ -1723,8 +1702,7 @@ final class SheetFlowUITests: XCTestCase {
 
         shared.click()  // it opens into the sheet, slowly
         shared.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         XCTAssertTrue(
             waitUntil(timeout: 7) { editor.exists && ["", "Shared\none"].contains(editor.value as? String) },
             "the sheet has shown the note; a window's read of it is still to come")
@@ -1764,8 +1742,7 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
         app.buttons["moreButton"].click()
-        let encrypt = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Encrypt…")).firstMatch
+        let encrypt = menuItem("Encrypt…", in: app)
         XCTAssertTrue(encrypt.waitForExistence(timeout: 5), "the More menu offers it")
         encrypt.click()
         let password = app.secureTextFields["encryptPasswordField"]
@@ -1916,17 +1893,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingPasswordDelay", "8"])
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1")
-        app.buttons["encryptButton"].click()
+        encryptNote(in: app)
         XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
 
         editor.typeKey(.escape, modifierFlags: [])
@@ -1953,8 +1920,7 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
         app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
+        menuItem("Encrypt…", in: app).click()
         let password = app.secureTextFields["encryptPasswordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in from before")
@@ -1993,28 +1959,19 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
+        let password = encryptNote(in: app)
         XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
 
         app.buttons["moreButton"].click()
-        let change = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch
+        let change = menuItem("Change Password…", in: app)
         XCTAssertTrue(change.waitForExistence(timeout: 5), "the More menu offers it for a note with a password")
         change.click()
         XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for the new password")
         XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in")
         password.click()
         password.typeText("pw2")
+        let verify = app.secureTextFields["encryptVerifyField"]
         verify.click()
         verify.typeText("pw2")
         let hint = app.textFields["encryptHintField"]
@@ -2050,25 +2007,16 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingPasswordDelay", "4"])
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
+        let password = encryptNote(in: app)
         XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
 
         app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch.click()
+        menuItem("Change Password…", in: app).click()
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         password.click()
         password.typeText("pw2")
+        let verify = app.secureTextFields["encryptVerifyField"]
         verify.click()
         verify.typeText("pw2")
         let before = notesText()
@@ -2238,8 +2186,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil { holdsOneSealedCopy() })
         app.buttons["moreButton"].click()
-        let remove = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Remove Encryption")).firstMatch
+        let remove = menuItem("Remove Encryption", in: app)
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "the More menu offers it")
         remove.click()
     }
@@ -2406,16 +2353,7 @@ final class SheetFlowUITests: XCTestCase {
         tile.click()
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Photo\n") == true }, "Photo opens")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
+        encryptNote(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
         let title = NSPredicate(
@@ -2536,16 +2474,7 @@ final class SheetFlowUITests: XCTestCase {
             editor.typeKey(.downArrow, modifierFlags: .command)
             editor.typeText(typed)
         }
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
+        let password = encryptNote(in: app)
         XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") }, "the note is sealed")
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
         return editor
@@ -2627,6 +2556,29 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     private func hasKeyboard(_ element: XCUIElement) -> Bool {
         element.value(forKey: "hasKeyboardFocus") as? Bool == true
+    }
+
+    /// The item with these words in the menu that is open: a note's, the places' or More.
+    @MainActor
+    private func menuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    /// Chooses Encrypt… in More and gives the note in view the password "pw1", confirmed with Return.
+    /// - Returns: the card's password field, gone once the card closes.
+    @MainActor
+    @discardableResult
+    private func encryptNote(in app: XCUIApplication) -> XCUIElement {
+        app.buttons["moreButton"].click()
+        menuItem("Encrypt…", in: app).click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        return password
     }
 
     // MARK: Files and dates

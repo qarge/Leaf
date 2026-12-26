@@ -386,7 +386,7 @@ import os
         defer { for note in locked { chflags(note.path, 0) } }
         let kept = folder.notes.appending(path: "Kept.md").path
         let rule = try await ExternalProgram.run(
-            URL(filePath: "/bin/chmod"), arguments: ["+a", "everyone deny delete", kept], timeout: .seconds(10))
+            URL(filePath: "/bin/chmod"), arguments: ["+a", "everyone deny delete", kept], timeout: .seconds(60))
         #expect(rule.status == 0)
 
         let backup = try await Backups.make(

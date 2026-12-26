@@ -195,8 +195,12 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.upArrow, modifierFlags: .command)
         chooseFromStatusMenu("gallery", in: app)
         tiles.matching(NSPredicate(format: "label == %@", "Beta note")).firstMatch.click()
+        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Beta note" }, "the other note opens")
         chooseFromStatusMenu("gallery", in: app)
         alpha.click()
+        XCTAssertTrue(
+            waitUntil { editor.exists && (editor.value as? String)?.hasPrefix("Alpha note") == true },
+            "the first note opens again")
         editor.typeText("X")
         XCTAssertTrue(
             waitUntil { (app.textViews["noteEditor"].value as? String)?.hasPrefix("XAlpha note") == true },

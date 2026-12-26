@@ -105,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
-- The import from Apple Notes could, rarely, wait for good when the program that reads them ended just as it had handed them over.
+- The import from Apple Notes could, rarely, wait for good for a program that had already ended.
 - Encrypting a note no longer deletes the originals of its pictures when the `attachments` folder is a link to another folder, which notes kept elsewhere may use too, nor later, when that other notes folder is opened, or a note there is encrypted or deleted forever, however the note's link to the picture is written. Encrypt says so, instead of promising to try again.
 - Empty Trash and Delete Forever no longer delete files outside the notes folder when `.trash` there is a link to another folder.
 - Restore All, Empty Trash and the actions on a stack said nothing when the trash, or a stack in it, could not be read; now they say so instead of seeming to have worked.

@@ -6,7 +6,7 @@ import Foundation
 /// Another program run to its end, such as `osascript` reading Apple Notes (audit PERF-2): what it wrote is read from
 /// both its output and its errors at once, so neither pipe fills up and stalls it, and one that runs past its time
 /// is ended, so a program that stops answering never leaves the caller waiting for good. A program it started in turn
-/// is not ended, and is waited for while it keeps the output open.
+/// is asked to end with it, never made to, and is waited for while it keeps the output open.
 public enum ExternalProgram {
     /// What a program left when it ended.
     public struct Output: Sendable {
@@ -33,7 +33,7 @@ public enum ExternalProgram {
         let errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
-        // Signalled at the program's end. `waitUntilExit()` can miss one that comes as it is called, and wait for good.
+        // Signalled at the program's end. `waitUntilExit()`, called on another thread than `run()`, can wait for good.
         let ended = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in ended.signal() }
         try process.run()

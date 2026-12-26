@@ -179,7 +179,7 @@ func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async 
 
 /// Lets the tests that carry it run one at a time, whichever suites they are in: each holds a thread of the shared
 /// pool, or the main one, until work that needs another thread is done. The pool has one thread for each core, and on a
-/// CI runner three such tests at once waited on each other for good (2026-12-26).
+/// CI runner three such tests at once held every thread and never went on (2026-12-26).
 struct HoldsAThread: TestTrait, TestScoping {
     private static let turns = Turns()
 

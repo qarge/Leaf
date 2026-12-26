@@ -389,12 +389,10 @@ import Testing
         #expect(result.errors.count == 200_000 && result.errors.prefix(2) == Data("e\n".utf8))
     }
 
-    /// The end is not missed when it comes right after the output is closed: waiting for it went on for good about once
-    /// in forty times.
-    @Test func aProgramThatClosesItsOutputBeforeItEndsIsNotWaitedForForGood() async throws {
+    /// Many in a row: with `waitUntilExit()`, one of the first forty was waited for for good.
+    @Test func theEndOfAProgramIsNeverMissed() async throws {
         for _ in 0..<200 {
-            let result = try await ExternalProgram.run(
-                shell, arguments: ["-c", "exec >&- 2>&-; exit 3"], timeout: .seconds(60))
+            let result = try await ExternalProgram.run(shell, arguments: ["-c", "exit 3"], timeout: .seconds(60))
             #expect(result.status == 3)
         }
     }

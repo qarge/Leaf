@@ -214,8 +214,8 @@ public final class MarkdownEditor: NSObject {
     private var sidewaysOffsets: [Int: CGFloat] = [:]
     /// The text's width the tables and pictures on screen were drawn for.
     private var drawnViewport: CGFloat = 0
-    /// The token of the observer that follows the view's size.
-    private var frameObserver: (any NSObjectProtocol)?
+    /// The token of the observer that follows the view's size. Only `init` and `deinit` touch it.
+    private nonisolated(unsafe) var frameObserver: (any NSObjectProtocol)?
 
     public override init() {
         scrollView = MarkdownTextView.scrollableTextView()
@@ -249,7 +249,8 @@ public final class MarkdownEditor: NSObject {
         textView.editor = self
     }
 
-    isolated deinit {
+    // Not `isolated`: built with Xcode 26, that one stops the program when the last reference goes off the main thread.
+    deinit {
         if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) }
     }
 

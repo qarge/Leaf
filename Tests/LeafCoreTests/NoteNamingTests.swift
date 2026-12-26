@@ -23,6 +23,11 @@ import Testing
         #expect(NoteNaming.title(of: body) == title)
     }
 
+    @Test(arguments: [("a = 5 * 3", "a  5  3"), ("~/Notes", "/Notes"), ("Shopping list", "Shopping list"), ("*", "")])
+    func anOlderLinkSaysTheTitleWithoutMarks(title: String, older: String) {
+        #expect(NoteNaming.titleInOlderLinks(title) == older)
+    }
+
     @Test func emptyBodyHasNoTitle() {
         #expect(NoteNaming.title(of: "") == nil)
         #expect(NoteNaming.title(of: "\n  \n# \n- ") == nil)

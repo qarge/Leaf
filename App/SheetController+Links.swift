@@ -130,9 +130,14 @@ extension SheetController {
         }
     }
 
-    /// The first note with that title, whatever its case.
+    /// The first note with that title, whatever its case, or else the first one that had it in an earlier build.
     private static func note(titled title: String, in store: NoteStore) async -> NoteSummary? {
-        await store.allSummaries().first { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
+        let notes = await store.allSummaries()
+        func isWanted(_ candidate: String) -> Bool {
+            candidate.localizedCaseInsensitiveCompare(title) == .orderedSame
+        }
+        return notes.first { isWanted($0.title) }
+            ?? notes.first { isWanted(NoteNaming.titleInOlderLinks($0.title)) }
     }
 
     private func followLink(_ link: LeafLink) async {

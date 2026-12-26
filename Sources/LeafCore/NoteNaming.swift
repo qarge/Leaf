@@ -15,6 +15,12 @@ public enum NoteNaming {
         body.split(whereSeparator: \.isNewline).lazy.map(plainTitle).first { !$0.isEmpty }
     }
 
+    /// The title as builds before 2026-12-26 made it, without any of these characters: links to the note completed then
+    /// still say it so.
+    public static func titleInOlderLinks(_ title: String) -> String {
+        title.filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
+    }
+
     /// A line of Markdown in plain words: without the markers it begins with (headings, list items, checkboxes, quotes)
     /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text.
     static func plainTitle(_ line: some StringProtocol) -> String {

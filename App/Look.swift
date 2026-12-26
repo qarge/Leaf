@@ -298,8 +298,6 @@ extension Font {
     static let leafCallout = Font.system(size: 13)
     /// Small print, menu headers, messages, dates.
     static let leafCaption = Font.system(size: 11.5, weight: .medium)
-    /// The smallest labels.
-    static let leafFootnote = Font.system(size: 11)
     /// Icons in rows, menus and dropdowns.
     static let leafIcon = Font.system(size: 13, weight: .semibold)
     /// Checks, chevrons and other small marks.

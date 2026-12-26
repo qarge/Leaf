@@ -3,31 +3,6 @@
 
 import SwiftUI
 
-/// What the card over a note is for.
-enum EncryptCardPurpose: Equatable {
-    /// The first Touch ID encryption on this Mac: says the note opens only here.
-    case touchIDNotice
-    /// The note's own password, twice, and its hint; Touch ID opens it too when `addsTouchID`.
-    case newPassword(addsTouchID: Bool)
-    /// A new password for an unlocked note.
-    case changePassword
-}
-
-/// Why a note did not open, or its new password cannot be used.
-enum LockError: Error, Sendable {
-    /// The typed password does not open the note.
-    case wrongPassword
-    /// Touch ID gave the password an earlier Leaf kept, and it is not this version 1 note's.
-    case keptDoesNotOpen
-    /// Touch ID answered, and this Mac's enclave did not open the note.
-    case touchIDCannotOpen
-    /// The note key opened, and the encrypted text did not: changed after it was sealed. The lock says the note is
-    /// damaged (`LockModel.isDamaged`), never that the password is wrong.
-    case damaged
-    /// The new password and its repeat differ.
-    case mismatch
-}
-
 /// The state of an encrypted note's lock and of the card that encrypts a note (ADR-0018, ADR-0019). The lock shows only
 /// the ways the note opens.
 @Observable

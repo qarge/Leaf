@@ -139,7 +139,7 @@ extension SheetController {
     }
 
     /// What the note's menus hold, in words: the archive (while it is on), its own window, a formatted copy, export,
-    /// the ways of showing it, and the trash.
+    /// encryption and its password, Delete When Unused, the ways of showing it, and the trash.
     private func moreMenuItems() -> [ActionMenu.Item] {
         var items: [ActionMenu.Item] = []
         if Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) {
@@ -187,8 +187,8 @@ extension SheetController {
                 days: note.flatMap { SelfDelete.period(of: $0.text) },
                 deletes: note.flatMap { SelfDelete.date(of: $0.text) }
             ) { [weak self] days in
-                guard let self, let url = note?.url else { return }
-                Task { await self.setSelfDelete(of: url, after: days) }
+                guard let url = self?.note?.url else { return }
+                Task { await self?.setSelfDelete(of: url, after: days) }
             },
             .init(
                 title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", startsGroup: true,

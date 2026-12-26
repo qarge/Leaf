@@ -217,8 +217,8 @@ extension SheetController {
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts and again before anything is removed. Those held back earlier get
-        // their next try also when nothing was written.
+        // it starts and again before anything is removed. Those held back earlier get their next try also when nothing
+        // was written. It holds the controller until the walk is done: without the open texts nothing may be removed.
         Task {
             if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })

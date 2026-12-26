@@ -840,10 +840,7 @@ final class SheetController: NSObject {
 
     /// Centres the sheet on the screen the pointer is on, keeping its size.
     private func centerOnPointerScreen() {
-        let pointer = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main
-        else { return }
-        let area = screen.visibleFrame
+        guard let area = pointerScreenArea else { return }
         var frame = panel.frame
         frame.origin = NSPoint(x: area.midX - frame.width / 2, y: area.midY - frame.height / 2)
         panel.setFrame(frame, display: false)

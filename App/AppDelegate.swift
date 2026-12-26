@@ -384,11 +384,8 @@ final class AppDelegate: NSObject {
         add(String(localized: "Today’s Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
         fileMenu.addItem(.separator())
         let selfDeleteMenu = NSMenu(title: String(localized: "Delete When Unused"))
-        for (title, days) in [
-            (String(localized: "Never"), 0), (String(localized: "After a Day"), 1),
-            (String(localized: "After a Week"), 7), (String(localized: "After a Month"), 30),
-        ] {
-            add(title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = days
+        for choice in SelfDelete.choices {
+            add(choice.title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = choice.days ?? 0
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)

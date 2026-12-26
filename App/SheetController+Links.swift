@@ -114,10 +114,7 @@ extension SheetController {
         guard let store else { return }
         let wanted = name.trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return }
-        let existing = await store.allSummaries().first {
-            $0.title.localizedCaseInsensitiveCompare(wanted) == .orderedSame
-        }
-        if let existing { return await open(existing.url) }
+        if let existing = await Self.note(titled: wanted, in: store) { return await open(existing.url) }
         await flush(renames: true)
         guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
         do {
@@ -133,14 +130,20 @@ extension SheetController {
         }
     }
 
+    /// The first note with that title, whatever its case.
+    private static func note(titled title: String, in store: NoteStore) async -> NoteSummary? {
+        await store.allSummaries().first { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
+    }
+
     private func followLink(_ link: LeafLink) async {
         guard let store else { return }
         switch link {
         case .openNote(let title):
-            let wanted = await store.allSummaries().first {
-                $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame
+            if let wanted = await Self.note(titled: title, in: store) {
+                await open(wanted.url)
+            } else {
+                await searchGallery(for: title)
             }
-            if let wanted { await open(wanted.url) } else { await searchGallery(for: title) }
         case .openNoteID(let id):
             guard let url = await store.url(forNoteID: id) else { return reportMissingNote() }
             await open(url)

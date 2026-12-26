@@ -533,11 +533,7 @@ struct SettingsView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard
-            let url = OpenPanel.chooseFolder(
-                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
-            url.path != notesFolderPath
-        else { return }
+        guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }

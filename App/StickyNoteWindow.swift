@@ -229,17 +229,7 @@ final class StickyNoteWindow: NSObject {
 
     /// A save merged in an edit made elsewhere: show it, keeping whatever was typed while the save ran.
     private func showMerged(_ saved: Note, sent: Note) async {
-        let current = editor.text
-        guard
-            let text = current == sent.body
-                ? saved.body : TextMerge.merge(base: sent.body, ours: current, theirs: saved.body)
-        else {
-            await store.setBase(sent)  // the next save keeps the file as a conflict copy
-            return
-        }
-        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
-        editor.load(text, selection: NSRange(location: caret, length: 0))
-        if text != saved.body { autosaver.noteChanged() }
+        await editor.showMerged(saved, sent: sent, in: store, autosaver: autosaver)
     }
 
     // MARK: Changes made elsewhere

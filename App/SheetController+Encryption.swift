@@ -10,7 +10,8 @@ import os
 /// Encrypted notes in the sheet (ADR-0018, ADR-0019): the lock in the editor's place, unlocking with Touch ID or the
 /// note's password, locking again when the sheet hides, and encrypting a note or taking its encryption away.
 extension SheetController {
-    /// How many older notes an alert names; the rest are counted, since a folder of them made it taller than the screen.
+    /// How many older notes an alert names; the rest are counted, since a folder of them made it taller than the
+    /// screen.
     private static let namedNotes = 3
 
     /// What stands under the strip in the editor's mode: the note, or its lock while it is locked.

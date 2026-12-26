@@ -16,6 +16,13 @@ enum OpenPanel {
         }.first
     }
 
+    /// Asks for another notes folder, starting at the one in use at `path`: the folder chosen, or nil when it is that
+    /// one.
+    static func chooseNotesFolder(from path: String) -> URL? {
+        let url = chooseFolder(String(localized: "Choose a folder for your notes"), from: path)
+        return url?.path == path ? nil : url
+    }
+
     /// Asks for files of `types`, and folders too when `includesFolders`: those chosen, or none.
     static func chooseFiles(_ message: String, of types: [UTType], includesFolders: Bool = false) -> [URL] {
         run(message) { panel in

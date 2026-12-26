@@ -314,13 +314,12 @@ extension ActionMenu.Item {
     /// Delete When Unused, its choices unfolding under it (the owner's choice, 2026-10-15): never, or after a day,
     /// a week or a month without an edit. `deletes` is the day the note goes, shown under the name.
     static func deleteWhenUnused(days: Int?, deletes: Date?, onChoose: @escaping (Int?) -> Void) -> Self {
-        let choices: [(days: Int?, title: LocalizedStringKey)] = [
-            (nil, "Never"), (1, "After a Day"), (7, "After a Week"), (30, "After a Month"),
-        ]
-        return .init(
+        .init(
             title: "Delete When Unused", systemImage: "hourglass",
-            unfolds: choices.map { choice in
-                .init(title: choice.title, systemImage: nil, isChecked: choice.days == days) { onChoose(choice.days) }
+            unfolds: SelfDelete.choices.map { choice in
+                .init(title: Text(verbatim: choice.title), systemImage: nil, isChecked: choice.days == days) {
+                    onChoose(choice.days)
+                }
             },
             detail: deletes.map { Text("Goes to the trash on \($0, format: .dateTime.day().month(.wide))") })
     }

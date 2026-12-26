@@ -46,7 +46,7 @@ enum Look {
 
     // Soft UI: matte controls the colour of the surface, lit from the top left.
     /// The soft surface's lit top.
-    static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
+    private static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
     /// The soft surface's bottom, and the floor of a pressed-in track or field.
     static let softBottom = dynamic(
         light: NSColor(red: 0.90, green: 0.915, blue: 0.935, alpha: 1), dark: NSColor(white: 0.18, alpha: 1))

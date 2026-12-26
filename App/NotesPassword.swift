@@ -28,7 +28,7 @@ enum NotesPassword {
     static var isKept: Bool { kept != nil }
 
     /// Removes the kept password.
-    static func forget() {
+    private static func forget() {
         Preferences.store.removeObject(forKey: Preferences.notesPassword)
     }
 

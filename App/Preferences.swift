@@ -39,7 +39,7 @@ enum Preferences {
     /// The archive folder chosen in Settings, as a path; empty for `Archive` in the notes folder.
     static let archiveFolderPath = "archiveFolderPath"
     /// The archive folders chosen in Settings before the one in use, as paths: their notes stay where they are.
-    static let pastArchiveFolderPaths = "pastArchiveFolderPaths"
+    private static let pastArchiveFolderPaths = "pastArchiveFolderPaths"
     /// Whether the archive is used at all (on by default). Off, every place, command and setting for it goes; notes
     /// already archived stay in their folder.
     static let archiveEnabled = "archiveEnabled"
@@ -133,7 +133,7 @@ enum Preferences {
     /// domain, where the shortcuts are kept.
     static let oldGlobalShortcutsDropped = "oldGlobalShortcutsDropped"
     /// Set once the settings of the placeholder bundle ID were carried over (`migrateFromPlaceholderBundleID`).
-    static let defaultsMigrated = "defaultsMigrated"
+    private static let defaultsMigrated = "defaultsMigrated"
 
     // MARK: Defaults
 
@@ -191,7 +191,7 @@ enum Preferences {
     // MARK: Where they are kept
 
     /// The defaults domain of a testing run, so it never touches the owner's values.
-    static let testingDomain = "io.github.qarge.Leaf.testing"
+    private static let testingDomain = "io.github.qarge.Leaf.testing"
     /// Where Leaf keeps its settings, the last note, carets and gallery choices: the standard domain, or
     /// `testingDomain` in a testing run. The notes folder is the exception: it is read from the standard domain, where
     /// launch arguments land.

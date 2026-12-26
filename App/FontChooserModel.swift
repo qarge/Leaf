@@ -36,7 +36,7 @@ final class FontChooserModel {
     /// Narrows every section to the families whose names contain it.
     var query = ""
     /// What went wrong last, shown under the list.
-    var message: String?
+    private(set) var message: String?
     @ObservationIgnored private var previews: [String: Font] = [:]
     /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
     /// (CV-11.5). Read again at every reload, so a download that ends later sees a Font segment chosen since.

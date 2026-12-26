@@ -44,7 +44,7 @@ private struct Ink: ViewModifier {
 
 extension AnyTransition {
     /// The old icon soaks away quickly while the new one comes up from the same blur, a moment later and a little
-    /// slower, so for a breath the one is drawn over into the other.
+    /// slower, so for a breath the one is drawn over into the other. Not private: `InkSymbol`, in this file, uses it.
     fileprivate static var ink: AnyTransition {
         let ink = AnyTransition.modifier(active: Ink(isSoaked: true), identity: Ink(isSoaked: false))
         return .asymmetric(

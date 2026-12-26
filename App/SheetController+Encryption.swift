@@ -328,7 +328,7 @@ extension SheetController {
     /// enclave; then removes the plain originals for good and says what stays readable (ADR-0020). Answers whether the
     /// note in view was sealed.
     @discardableResult
-    func encrypt(with password: String?, hint: String?, usesTouchID: Bool) async -> Bool {
+    private func encrypt(with password: String?, hint: String?, usesTouchID: Bool) async -> Bool {
         guard let store, let start = note, !start.isEncrypted, password != nil || usesTouchID, !lockModel.isWorking
         else {
             return false
@@ -524,7 +524,7 @@ extension SheetController {
     /// Seals the unlocked note in view for a new password, with a new note key, so the old password opens only copies
     /// made before (ADR-0019); every Touch ID opening it has is sealed again without a touch. Typing waits meanwhile,
     /// as in `encrypt`. The sheet hiding meanwhile does not drop it: the note locks once it is written.
-    func changePassword(to password: String, hint: String?) async {
+    private func changePassword(to password: String, hint: String?) async {
         guard let store, let start = note, let old = start.lock, old.hasPassword, !lockModel.isWorking else { return }
         lockModel.isWorking = true
         isChangingPassword = true

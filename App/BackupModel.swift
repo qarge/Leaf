@@ -20,7 +20,7 @@ final class BackupModel {
     }
 
     /// A folder chosen in Settings, or empty for Leaf's own.
-    var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
+    private(set) var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
             Preferences.store.set(folderPath, forKey: Preferences.backupFolderPath)
             dailyFailure = nil  // it was about the folder before
@@ -34,7 +34,7 @@ final class BackupModel {
     /// A restore is under way: it opens the notes folder anew when it ends, also after its list has closed.
     private(set) var isRestoring = false
     /// The outcome of the last action, good or bad, shown under the backup rows.
-    var message: Message?
+    private(set) var message: Message?
     /// The list of backups shows over Settings.
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
@@ -62,6 +62,27 @@ final class BackupModel {
 
     /// Where the backups go: the folder chosen, or Leaf's own.
     var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
+
+    /// Keeps the backups in `url` from now on, unless it lies in one of `noteFolders`: backups would copy themselves.
+    func useFolder(_ url: URL, outside noteFolders: [URL]) {
+        if noteFolders.contains(where: { url.isInside($0) }) {
+            message = Message(
+                text: String(
+                    localized:
+                        "That folder is inside your notes. Choose one outside them, or backups would copy themselves."),
+                isError: true)
+            return
+        }
+        message = nil
+        folderPath = url.path
+        backUpIfDue()  // only when daily backups are on
+    }
+
+    /// Goes back to Leaf's own folder.
+    func useDefaultFolder() {
+        message = nil
+        folderPath = ""
+    }
 
     /// Reads the list of backups again.
     func reload() {

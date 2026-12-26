@@ -14,7 +14,7 @@ enum NoteEnclave {
     /// This Mac's identifier in Touch ID openings: its hardware UUID, hashed, so a note's file never shows it. It stays
     /// as long as the logic board, and with it the Secure Enclave, does; wiped settings do not change it. Nil when
     /// the system does not say.
-    nonisolated static let macID: Data? = {
+    nonisolated private static let macID: Data? = {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
         defer { IOObjectRelease(service) }
         guard service != 0,

@@ -11,7 +11,7 @@ import os
 /// The tools over a note: the outline and its length, the More menu and find in the note.
 extension SheetController {
     /// How long typing pauses before the words are counted.
-    static let statsPause = Duration.milliseconds(400)
+    private static let statsPause = Duration.milliseconds(400)
     /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
     private static let moreMenuShadowRoom: CGFloat = 16
 

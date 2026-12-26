@@ -614,7 +614,7 @@ private enum MenuImage {
 extension NSImage {
     /// Settings' icon: a hex nut, a regular hexagon with rounded corners round a circle, in strokes as thick as an SF
     /// Symbol's at the menu's size, a plainer mark than the gear (the owner's choice, 2026-10-14). A template, so menus
-    /// tint it.
+    /// tint it. Not private: `AppDelegate`, in this file, uses it.
     fileprivate static let settingsNut: NSImage = {
         let image = NSImage(size: NSSize(width: MenuImage.nutSide, height: MenuImage.nutSide), flipped: false) { rect in
             let center = NSPoint(x: rect.midX, y: rect.midY)
@@ -647,7 +647,8 @@ extension NSImage {
 // MARK: Symbols in the status menu
 
 extension NSMenuItem {
-    /// Puts the item's image before its title as text: the status menu does not draw item images.
+    /// Puts the item's image before its title as text: the status menu does not draw item images. Not
+    /// private: `AppDelegate`, in this file, calls it.
     fileprivate func showImageInTitle() {
         guard let image else { return }
         let symbol = image.withSymbolConfiguration(.init(pointSize: MenuImage.symbolSize, weight: .regular)) ?? image

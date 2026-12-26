@@ -195,7 +195,7 @@ final class SheetController: NSObject {
     var sourceSwitches = 0
     /// Bumped by each opening of the gallery that waits for a place's notes, and by anything that takes the sheet
     /// elsewhere meanwhile (hiding it, another screen): the opening shows the gallery only if nothing came after it.
-    var galleryOpenings = 0
+    private var galleryOpenings = 0
     /// A slide out is under way; showing again turns it round.
     private var isSlidingOut = false
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.

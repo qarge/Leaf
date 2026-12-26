@@ -440,8 +440,7 @@ struct SettingsView: View {
                             size: Look.IconButtonSize.medium,
                             isBordered: false
                         ) {
-                            backups.message = nil
-                            backups.folderPath = ""
+                            backups.useDefaultFolder()
                         }
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
@@ -491,17 +490,7 @@ struct SettingsView: View {
             let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
-        if url.isInside(URL(filePath: notesFolderPath)) || url.isInside(archiveFolder) {
-            backups.message = BackupModel.Message(
-                text: String(
-                    localized:
-                        "That folder is inside your notes. Choose one outside them, or backups would copy themselves."),
-                isError: true)
-            return
-        }
-        backups.message = nil
-        backups.folderPath = url.path
-        backups.backUpIfDue()  // only when daily backups are on
+        backups.useFolder(url, outside: [URL(filePath: notesFolderPath), archiveFolder])
     }
 
     // MARK: Shortcuts

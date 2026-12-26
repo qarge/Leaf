@@ -252,7 +252,8 @@ struct WelcomeView: View {
 }
 
 extension EnvironmentValues {
-    /// Whether Welcome's pages show their pictures: off on a sheet too short for them.
+    /// Whether Welcome's pages show their pictures: off on a sheet too short for them. Not private: the
+    /// views of this file use it.
     @Entry fileprivate var showsWelcomeArt = true
 }
 

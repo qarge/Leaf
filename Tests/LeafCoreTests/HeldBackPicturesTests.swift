@@ -435,14 +435,15 @@ import os
 
     /// The notes folder on another disk under the same path, as on a new Mac: its own entries never stand in the way of
     /// its own removals.
-    @Test(arguments: [true, false]) func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn(isRetried: Bool) async throws {
+    @Test(arguments: [true, false], [true, false])
+    func anEntryOfTheSameFolderOnAnotherDiskIsItsOwn(isRetried: Bool, isCloned: Bool) async throws {
         let a = try picture("a")
         let older = try olderNote(at: "Old.md")
         _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
         try FileManager.default.removeItem(at: older)
         var entry = try #require(try listed()?.first)
         entry.notesFolderIdentity?.disk = UUID().uuidString
-        entry.inode += 1  // a copy has a number of its own
+        if !isCloned { entry.inode += 1 }  // a copy has a number of its own, unless the whole disk was copied
         try JSONEncoder().encode([entry]).write(to: list)
 
         let removal =
@@ -669,8 +670,9 @@ import os
         #expect(try listed()?.count == 1)
     }
 
-    /// The same on a disk that has no identifier, such as a server's: where the first folder went is not known there.
-    @Test func aPictureOfNotesLeftOnADiskWithNoIdentifierStays() async throws {
+    /// The same on a disk that has no identifier, such as a server's, with the pictures moved or copied: where the
+    /// first folder went is not known there.
+    @Test(arguments: [true, false]) func aPictureOfNotesLeftOnADiskWithNoIdentifierStays(isMoved: Bool) async throws {
         let a = try picture("a")
         try olderNote(at: "Old.md")
         _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
@@ -680,7 +682,12 @@ import os
         let old = folder.url.appending(path: "Notes old", directoryHint: .isDirectory)
         try FileManager.default.moveItem(at: folder.notes, to: old)
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: Attachments.folder(in: old), to: Attachments.folder(in: folder.notes))
+        let (from, to) = (Attachments.folder(in: old), Attachments.folder(in: folder.notes))
+        if isMoved {
+            try FileManager.default.moveItem(at: from, to: to)
+        } else {
+            try FileManager.default.copyItem(at: from, to: to)
+        }
 
         #expect(await openStore().retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
         #expect(exists(a))

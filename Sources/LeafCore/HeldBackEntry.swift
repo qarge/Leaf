@@ -177,15 +177,15 @@ struct HeldBackEntry: Codable, Hashable {
         if identity == notesFolderIdentity, folder.path != notesFolder {
             entry.notesFolder = folder.path
             if let nameInOwnFolder { entry.path = attachments.appending(path: nameInOwnFolder).path }
-        } else if folder.path == notesFolder, nameInOwnFolder != nil, isNotesFolderUnknown,
+        } else if folder.path == notesFolder, nameInOwnFolder != nil,
+            // Without both identifiers this may be the first one's own disk, and its notes may still show the picture.
+            let disk = notesFolderIdentity?.disk, let thisDisk = identity.disk, disk != thisDisk,
             // Not read, it is not known yet, and the entry waits.
-            let copy = try? Self.current(at: path), copy.inode != inode, copy.created == created,
-            copy.changed == changed
+            let copy = try? Self.current(at: path), copy.created == created, copy.changed == changed
         {
             // Copied to another disk under its path, as to a new Mac: the copy there is known by its dates; one saved
-            // again since is another file, and a copy that did not keep them waits. The very file held back is no copy:
-            // it was moved here, and the notes it came from may still show it. The folder and the picture are taken
-            // together: by its old number alone the picture would count as deleted.
+            // again since is another file, and a copy that did not keep them waits. The folder and the picture are
+            // taken together: by its old number alone the picture would count as deleted.
             (entry.notesFolderIdentity, entry.inode) = (identity, copy.inode)
         }
         let isNamed = identity == entry.notesFolderIdentity
@@ -228,16 +228,6 @@ struct HeldBackEntry: Codable, Hashable {
         guard let notesFolderIdentity, let identity = FolderIdentity(at: folder), identity != notesFolderIdentity
         else { return false }
         do { return try notesFolderNow != nil } catch { return true }  // not known: it waits
-    }
-
-    /// Whether it cannot be told where the notes folder it was held back in is.
-    private var isNotesFolderUnknown: Bool {
-        do {
-            _ = try notesFolderNow
-            return false
-        } catch {
-            return true
-        }
     }
 
     /// Where the notes folder it was held back in is now; nil when it was deleted. Throws when that cannot be told.

@@ -122,9 +122,9 @@ public final class MarkdownTextView: NSTextView {
     }
 
     public override func mouseMoved(with event: NSEvent) {
-        let onText = pointerIsOnText(event)
-        editor?.pointerMoved(to: onText ? convert(event.locationInWindow, from: nil) : nil)
-        guard onText else { return }
+        let isOnText = pointerIsOnText(event)
+        editor?.pointerMoved(to: isOnText ? convert(event.locationInWindow, from: nil) : nil)
+        guard isOnText else { return }
         if showsResizeCursor(event) { return }
         super.mouseMoved(with: event)
     }
@@ -230,10 +230,10 @@ public final class MarkdownTextView: NSTextView {
             }
             return table.available.contains(action)
         case #selector(performReminder(_:)):
-            guard isEditable, let menuItem = item as? NSMenuItem, let has = editor?.hasReminderAtCaret else {
+            guard isEditable, let menuItem = item as? NSMenuItem, let hasReminder = editor?.hasReminderAtCaret else {
                 return false
             }
-            guard menuItem.tag >= 0 else { return has }
+            guard menuItem.tag >= 0 else { return hasReminder }
             let applies = ReminderPreset(rawValue: menuItem.tag)?.time(from: Date()) != nil
             menuItem.isHidden = !applies  // This Evening, from 18:00 on
             return applies

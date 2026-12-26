@@ -177,7 +177,7 @@ import Testing
     /// Deletes the selection as the text view would, then takes out the row that leaves blank.
     private static let emptyRow: Command = { text, document, selection in
         guard
-            let start = EditCommands.tableRowEmptied(
+            let start = EditCommands.emptiedTableRowQuery(
                 byReplacing: selection, with: "", text: text, document: document)
         else { return nil }
         let left = text.replacingCharacters(in: selection, with: "")

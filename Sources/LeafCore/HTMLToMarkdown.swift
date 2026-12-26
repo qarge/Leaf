@@ -210,15 +210,15 @@ public enum HTMLToMarkdown {
         guard text.contains("&") else { return text }
         var result = ""
         var rest = Substring(text)
-        while let amp = rest.firstIndex(of: "&") {
-            result += rest[..<amp]
-            let tail = rest[amp...]
-            guard let semi = tail.prefix(12).firstIndex(of: ";") else {
+        while let ampersand = rest.firstIndex(of: "&") {
+            result += rest[..<ampersand]
+            let tail = rest[ampersand...]
+            guard let semicolon = tail.prefix(12).firstIndex(of: ";") else {
                 result += "&"
-                rest = rest[rest.index(after: amp)...]
+                rest = rest[rest.index(after: ampersand)...]
                 continue
             }
-            let name = tail[tail.index(after: tail.startIndex)..<semi]
+            let name = tail[tail.index(after: tail.startIndex)..<semicolon]
             let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
             var decoded: String? = named[String(name)]
             if decoded == nil, name.hasPrefix("#") {
@@ -229,10 +229,10 @@ public enum HTMLToMarkdown {
             }
             if let decoded {
                 result += decoded
-                rest = rest[rest.index(after: semi)...]
+                rest = rest[rest.index(after: semicolon)...]
             } else {
                 result += "&"
-                rest = rest[rest.index(after: amp)...]
+                rest = rest[rest.index(after: ampersand)...]
             }
         }
         return result + rest

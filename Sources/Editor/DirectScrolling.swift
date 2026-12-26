@@ -29,14 +29,14 @@ public enum DirectScrolling {
     /// wrap.
     public static func handle(_ event: NSEvent, at locationInWindow: NSPoint, in window: NSWindow) -> Bool {
         guard event.type == .scrollWheel else { return false }
-        let inGesture = !event.phase.isEmpty || !event.momentumPhase.isEmpty
+        let isInGesture = !event.phase.isEmpty || !event.momentumPhase.isEmpty
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
             gestureTarget = nil
             sidewaysTarget = nil
             isGestureDirectionChosen = false
         }
-        if !inGesture || !isGestureDirectionChosen, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
-            isGestureDirectionChosen = inGesture
+        if !isInGesture || !isGestureDirectionChosen, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
+            isGestureDirectionChosen = isInGesture
             sidewaysTarget =
                 abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
                 ? sidewaysBlock(at: locationInWindow, in: window) : nil
@@ -45,17 +45,17 @@ public enum DirectScrolling {
             var delta = event.scrollingDeltaX
             if !event.hasPreciseScrollingDeltas { delta *= lineStep }
             sideways.view.editor?.scrollSideways(block: sideways.block, by: delta)
-            if !inGesture || event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+            if !isInGesture || event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
                 sidewaysTarget = nil
             }
             return true
         }
         let target: NSScrollView?
-        if inGesture, let locked = gestureTarget, locked.window === window {
+        if isInGesture, let locked = gestureTarget, locked.window === window {
             target = locked
         } else {
             target = scrollView(at: locationInWindow, in: window)
-            if inGesture { gestureTarget = target }
+            if isInGesture { gestureTarget = target }
         }
         if let target, let range = travel(of: target) { scroll(target, by: event, within: range) }
         if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) { gestureTarget = nil }

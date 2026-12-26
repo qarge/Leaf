@@ -17,7 +17,7 @@ struct Suggestion: Equatable, Sendable {
     /// The row's text.
     let label: String
     /// What it types.
-    let insert: String
+    let replacement: String
 
     /// What starts with the typed text, sorted by `areInOrder` when there is one, then what only contains it, in the
     /// order found; `limit` at most.

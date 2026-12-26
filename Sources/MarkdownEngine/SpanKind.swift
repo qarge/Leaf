@@ -16,8 +16,8 @@ public enum SpanKind: Hashable, Sendable {
     case code
     /// Link text; the destination is not part of the span.
     case link(destination: String)
-    /// Image alt text. `width` is the size closing it, `![alt|300](file)`, in points, as Obsidian writes it; the
-    /// `|300` is a syntax span of its own.
+    /// A picture's alt text (`image` is Markdown's own word). `width` is the size closing it, `![alt|300](file)`, in
+    /// points, as Obsidian writes it; the `|300` is a syntax span of its own.
     case image(source: String, width: Int? = nil)
     /// An autolink (`<https://…>`) or a bare URL, shown as is and clickable.
     case url(String)

@@ -215,10 +215,10 @@ enum EditCommands {
         let before = run(of: character, in: text, endingAt: selection.location)
         let after = run(of: character, in: text, startingAt: NSMaxRange(selection))
         // A single "*" is italic only when the surrounding runs are odd: "**x**" is bold, "***x***" is both.
-        let wrapped = length == 1 ? before % 2 == 1 && after % 2 == 1 : before >= length && after >= length
+        let isWrapped = length == 1 ? before % 2 == 1 && after % 2 == 1 : before >= length && after >= length
         let selected = text.substring(with: selection)
 
-        if wrapped {
+        if isWrapped {
             return TextEdit(
                 range: NSRange(location: selection.location - length, length: selection.length + 2 * length),
                 replacement: selected,
@@ -453,7 +453,7 @@ enum EditCommands {
     }
 
     /// The column of the cell the caret is in, when it is in a table.
-    static func tableColumn(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
+    static func tableColumnQuery(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
         let line = document.line(containing: selection.location)
         guard case .table(let info) = line.info.block else { return nil }
         return min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
@@ -514,7 +514,7 @@ enum EditCommands {
 
     /// The start of the table row an edit is about to leave blank, between two other rows. A blank line ends a table,
     /// so the rows under it turned into plain text (the owner's report, 2026-10-06). Nil for any other edit.
-    static func tableRowEmptied(
+    static func emptiedTableRowQuery(
         byReplacing range: NSRange, with replacement: String, text: NSString, document: MarkdownDocument
     ) -> Int? {
         let line = document.line(containing: range.location)
@@ -557,10 +557,10 @@ enum EditCommands {
     ) -> TextEdit? {
         let line = document.line(at: index)
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: \.kind.isImage) else { return nil }
-        var size = NSRange(location: line.range.location + NSMaxRange(image.range), length: 0)
-        if case .image(_, .some) = image.kind,
-            let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(image.range) })
+        guard let picture = spans.first(where: \.kind.isImage) else { return nil }
+        var size = NSRange(location: line.range.location + NSMaxRange(picture.range), length: 0)
+        if case .image(_, .some) = picture.kind,
+            let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(picture.range) })
         {
             size.length = old.range.length
         }

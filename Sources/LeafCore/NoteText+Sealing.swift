@@ -17,8 +17,8 @@ extension NoteText {
         let (plain, inside) = frontmatterLines(keepingPlain: keys)
         let (opening, closing) = fences ?? ("---\n", "---\n")
         // The BOM goes with the opening fence: plain while the plain block stays, else inside.
-        let bom = opening.hasPrefix("\u{FEFF}")
-        let innerOpening = bom && !plain.isEmpty ? String(opening.dropFirst()) : opening
+        let hasBOM = opening.hasPrefix("\u{FEFF}")
+        let innerOpening = hasBOM && !plain.isEmpty ? String(opening.dropFirst()) : opening
         var note = self
         note.body = try NoteCipher.seal(innerOpening + inside.joined() + closing + body, with: lock)
         note.setFrontmatterLines(plain, opening: opening, closing: closing)

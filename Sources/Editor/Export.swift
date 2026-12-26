@@ -56,7 +56,7 @@ public enum Export {
         ]
         // No web pictures: the import would download them on the main thread (audit ED-6). Stored ones come inside the
         // page as `data:` addresses, so the import reads no file and a sealed picture is never written plain.
-        let page = MarkdownDocument(body).htmlPage(title: title, showsWebImages: false) {
+        let page = MarkdownDocument(body).htmlPage(title: title, showsWebPictures: false) {
             dataAddress(of: $0, in: baseURL)
         }
         return try NSAttributedString(data: Data(page.utf8), options: options, documentAttributes: nil)

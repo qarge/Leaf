@@ -73,11 +73,11 @@ public struct NoteText: Sendable, Equatable {
             guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0].unicodeScalars[...]) })
             else { return }
             let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key == key }
-            let cr = lines[0].hasSuffix("\r") ? "\r" : ""
+            let lineEnding = lines[0].hasSuffix("\r") ? "\r" : ""
             switch (existing, newValue) {
-            case (let index?, let value?): lines[index] = line(value) + cr
+            case (let index?, let value?): lines[index] = line(value) + lineEnding
             case (let index?, nil): lines.remove(at: index)
-            case (nil, let value?): lines.insert(line(value) + cr, at: closing)
+            case (nil, let value?): lines.insert(line(value) + lineEnding, at: closing)
             case (nil, nil): return
             }
             frontmatter = lines.joined(separator: "\n")

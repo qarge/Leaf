@@ -62,7 +62,7 @@ import Testing
     /// them (audit ED-6).
     @Test func webPicturesCanBeLeftOutAsLinks() {
         let note = "![logo](https://example.com/logo.png)\n\n![local](attachments/a.png)"
-        let offline = MarkdownDocument(note).htmlPage(title: "t", showsWebImages: false)
+        let offline = MarkdownDocument(note).htmlPage(title: "t", showsWebPictures: false)
         #expect(!offline.contains("<img src=\"https:"), "\(offline)")
         #expect(offline.contains("<a href=\"https://example.com/logo.png\">logo</a>"))
         #expect(offline.contains("<img src=\"attachments/a.png\""), "pictures beside the notes stay")

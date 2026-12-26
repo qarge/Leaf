@@ -70,17 +70,16 @@ public final class MarkdownEditor: NSObject {
     public var onTextChange: (() -> Void)?
     /// Follows a ⌘-clicked link, a `leaf:` link or a `[[wiki link]]`, as `LinkPolicy` decided. The app shows files
     /// in Finder, asks before other schemes and opens notes; alone, the editor opens only web and mail links.
-    public var openLink: (LinkAction) -> Void = { action in
+    public var onOpenLink: (LinkAction) -> Void = { action in
         if case .open(let url) = action { NSWorkspace.shared.open(url) }
     }
     /// A ⌘-clicked `#tag`: the app searches the gallery for it.
-    public var openTag: (String) -> Void = { _ in }
+    public var onOpenTag: (String) -> Void = { _ in }
     /// Claims a place for a pasted or dropped picture and answers at once with the path to write in the note,
     /// relative to the notes folder. The app writes the picture in the background and calls `pictureSaved(at:)`
     /// when it is there (audit CP-10). Returning `nil` leaves the paste to the text view.
-    public var storeImage: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? = {
-        _, _, _ in nil
-    }
+    public var onStorePicture: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? =
+        { _, _, _ in nil }
 
     /// Fonts and sizes. Setting it restyles the text that is already loaded.
     public var style = EditorStyle() {
@@ -693,11 +692,11 @@ public final class MarkdownEditor: NSObject {
         let line = document.line(at: index)
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: \.kind.isImage),
-            case .image(let source, let width) = image.kind
+        guard let picture = spans.first(where: \.kind.isImage),
+            case .image(let source, let width) = picture.kind
         else { return nil }
         // Everything outside the picture's markup has to be blank for the picture to take the line.
-        let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }
+        let markup = spans.filter { $0.kind == .syntax || $0.range == picture.range }
         let covered = markup.reduce(into: IndexSet()) {
             $0.insert(integersIn: $1.range.lowerBound..<$1.range.upperBound)
         }
@@ -722,7 +721,7 @@ public final class MarkdownEditor: NSObject {
     /// is no picture on it, so the text view pastes as usual.
     func insertPicture(from pasteboard: NSPasteboard) -> Bool {
         guard textView.isEditable, let found = Self.picture(on: pasteboard),
-            let path = storeImage(found.picture, found.name, found.fileExtension)
+            let path = onStorePicture(found.picture, found.name, found.fileExtension)
         else { return false }
         return run {
             EditCommands.insertPicture(named: found.name, at: Self.markdownPath(path), selection: $1)
@@ -945,7 +944,8 @@ public final class MarkdownEditor: NSObject {
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block,
             let table = document.tableLines(around: index),
-            let column = EditCommands.tableColumn(text: storage.mutableString, document: document, selection: selection)
+            let column = EditCommands.tableColumnQuery(
+                text: storage.mutableString, document: document, selection: selection)
         else { return nil }
         let available = Set(
             TableAction.all.filter {
@@ -1178,15 +1178,15 @@ public final class MarkdownEditor: NSObject {
 
         if modifiers.contains(.command) {
             if let action = link(in: spans, near: offset) {
-                openLink(action)
+                onOpenLink(action)
                 return true
             }
             switch kind(in: spans, near: offset) {
             case .wikiLink(let name):
-                openLink(.openNote(name))
+                onOpenLink(.openNote(name))
                 return true
             case .tag(let name):
-                openTag(name)
+                onOpenTag(name)
                 return true
             default:
                 break
@@ -1199,12 +1199,12 @@ public final class MarkdownEditor: NSObject {
         guard !isRevealed(line), let box = spans.first(where: \.kind.isTaskMarker) else { return false }
         let boxRange = NSRange(location: line.range.location + box.range.location, length: box.range.length)
         let origin = textView.textContainerOrigin
-        let hit =
+        let isHit =
             containerRect(of: boxRange).map {
                 $0.offsetBy(dx: origin.x, dy: origin.y)
                     .insetBy(dx: -Self.checkboxReach, dy: -Self.checkboxReach).contains(point)
             } ?? false
-        guard hit else { return false }
+        guard isHit else { return false }
         toggleTask(inLineAt: line.index)
         return true
     }
@@ -1268,11 +1268,13 @@ public final class MarkdownEditor: NSObject {
         let text = storage.mutableString
         if completesShortcodes, let found = EditCommands.shortcodeQuery(text: text, document: document, caret: caret) {
             let entries = EmojiShortcodes.suggestions(for: found.query)
-            return (found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", insert: $0.emoji) })
+            return (
+                found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", replacement: $0.emoji) }
+            )
         }
         if let found = EditCommands.wikiLinkQuery(text: text, document: document, caret: caret) {
             let titles = Self.names(matching: found.query, in: noteTitles)
-            return (found.range, titles.map { Suggestion(label: $0, insert: "[[\($0)]]") })
+            return (found.range, titles.map { Suggestion(label: $0, replacement: "[[\($0)]]") })
         }
         if let found = EditCommands.tagQuery(text: text, document: document, caret: caret) {
             // Only the tags the app gathered: scanning the whole note on every keystroke would be too slow.
@@ -1283,7 +1285,8 @@ public final class MarkdownEditor: NSObject {
             }
             let names = Self.names(matching: found.query, in: knownTags)
             return (
-                found.range, names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", insert: "#\($0)") }
+                found.range,
+                names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", replacement: "#\($0)") }
             )
         }
         return nil
@@ -1330,7 +1333,7 @@ public final class MarkdownEditor: NSObject {
     private func accept(_ suggestion: Suggestion) {
         guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.completing(range, with: suggestion.insert) }
+        _ = run { _, _ in EditCommands.completing(range, with: suggestion.replacement) }
     }
 
     /// Turns the shortcode a typed colon just closed into its emoji.
@@ -1477,7 +1480,7 @@ extension MarkdownEditor: NSTextViewDelegate {
     ) -> Bool {
         emptiedTableRow = nil
         guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
-        emptiedTableRow = EditCommands.tableRowEmptied(
+        emptiedTableRow = EditCommands.emptiedTableRowQuery(
             byReplacing: range, with: text, text: storage.mutableString, document: document)
         return true
     }

@@ -117,9 +117,9 @@ struct ParagraphStyler {
             case .image:
                 // The picture is drawn under the line, so its markup steps aside, as other markup does.
                 add(showsPicture ? hidden : [.foregroundColor: NSColor.secondaryLabelColor], range)
-            case .listMarker(let ordered):
+            case .listMarker(let isOrdered):
                 let isTask = info.listItem?.isChecked != nil
-                if ordered {
+                if isOrdered {
                     add([.foregroundColor: NSColor.secondaryLabelColor], range)
                 } else {
                     add([.foregroundColor: isRevealed || isTask ? NSColor.tertiaryLabelColor : NSColor.clear], range)

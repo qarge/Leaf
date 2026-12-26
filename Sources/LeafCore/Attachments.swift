@@ -5,7 +5,7 @@ import CryptoKit
 import Foundation
 import MarkdownEngine
 
-/// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
+/// Files that belong to a note — pictures so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
 public enum Attachments {
     /// The folder's name inside the notes folder.

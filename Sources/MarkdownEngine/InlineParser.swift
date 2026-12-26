@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and images,
+/// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and pictures,
 /// and emphasis via the CommonMark delimiter-run algorithm (`*`, `_`), plus `~~strikethrough~~`,
 /// `==highlight==` (exactly two characters), `#tags` and `[[wiki links]]`.
 /// Inline syntax never spans a line break (documented deviation).
@@ -31,7 +31,7 @@ enum InlineParser {
         /// Where it is; for a picture, where its `!` is.
         let start: Int
         /// A `![`, rather than a `[`.
-        let isImage: Bool
+        let isPicture: Bool
         /// How many delimiters came before it: emphasis inside the link pairs only the later ones.
         let delimiterBottom: Int
     }
@@ -153,7 +153,7 @@ enum InlineParser {
                 i += run
 
             case ascii("!") where i + 1 < end && c[i + 1] == ascii("["):
-                push(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isPicture: true, delimiterBottom: delimiters.count))
                 i += 2
 
             case ascii("[") where i + 1 < end && c[i + 1] == ascii("["):
@@ -164,12 +164,12 @@ enum InlineParser {
                     spans.append(Span(.syntax, NSRange(location: close, length: 2)))
                     i = close + 2
                 } else {
-                    push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                    push(Bracket(start: i, isPicture: false, delimiterBottom: delimiters.count))
                     i += 1
                 }
 
             case ascii("["):
-                push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isPicture: false, delimiterBottom: delimiters.count))
                 i += 1
 
             case ascii("#"):
@@ -182,27 +182,27 @@ enum InlineParser {
                 }
 
             case ascii("]"):
-                guard let opener = brackets.popLast(), opener.isImage || brackets.count >= inactiveBelow,
+                guard let opener = brackets.popLast(), opener.isPicture || brackets.count >= inactiveBelow,
                     let destination = inlineDestination(c, from: i + 1, end: end, titles: &titles)
                 else {
                     i += 1
                     continue
                 }
-                let openerLength = opener.isImage ? 2 : 1
+                let openerLength = opener.isPicture ? 2 : 1
                 var textRange = NSRange(location: opener.start + openerLength, length: i - opener.start - openerLength)
-                let size = opener.isImage ? imageSize(c, closing: textRange) : nil
+                let size = opener.isPicture ? pictureSize(c, closing: textRange) : nil
                 if let size { textRange.length = size.start - textRange.location }
                 spans.append(Span(.syntax, NSRange(location: opener.start, length: openerLength)))
                 spans.append(
                     Span(
-                        opener.isImage
+                        opener.isPicture
                             ? .image(source: destination.url, width: size?.width)
                             : .link(destination: destination.url),
                         textRange))
                 if let size { spans.append(Span(.syntax, NSRange(location: size.start, length: i - size.start))) }
                 spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
                 processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
-                if !opener.isImage { inactiveBelow = brackets.count }
+                if !opener.isPicture { inactiveBelow = brackets.count }
                 i = destination.end
 
             case ascii("h"), ascii("w"):
@@ -391,9 +391,9 @@ enum InlineParser {
         return (String(decoding: c[urlStart..<urlEnd], as: UTF16.self), i + 1)
     }
 
-    /// `|300` or `|300x200` closing an image's alt text, a picture's size as Obsidian writes it: where the `|` is,
-    /// and the width in points. The height is left out: a picture keeps its own proportions.
-    private static func imageSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
+    /// `|300` or `|300x200` closing a picture's alt text, its size as Obsidian writes it: where the `|` is, and the
+    /// width in points. The height is left out: a picture keeps its own proportions.
+    private static func pictureSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
         var i = NSMaxRange(alt)
         // Read backwards, at most five digits.
         func number() -> Int? {

@@ -61,15 +61,15 @@ extension SheetController {
         func isLockInView() -> Bool {
             isSheetShown && self.store === store && note?.id == locked.id && note?.isLocked == true
         }
-        guard let outcome = await key(opening: locked, typed: typed) else { return }  // Touch ID cancelled
-        let key: NoteLock
-        switch outcome {
-        case .success(let opened): key = opened
-        case .failure(let problem):
+        let opened: NoteLock?
+        do throws(LockError) {
+            opened = try await key(opening: locked, typed: typed)
+        } catch {
             // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock.
-            if isLockInView(), problem != .damaged || note?.body == locked.body { lockModel.showProblem(problem) }
+            if isLockInView(), error != .damaged || note?.body == locked.body { lockModel.showProblem(error) }
             return
         }
+        guard let key = opened else { return }  // Touch ID cancelled
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
         guard isLockInView(), var current = note else { return }
         do {
@@ -241,19 +241,19 @@ extension SheetController {
         return NoteCipher.version(of: NoteText(parsing: text).body)
     }
 
-    /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
+    /// The key that opens the locked note; throws what the lock should say. Nil when Touch ID was cancelled, which changes
     /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the
     /// enclave.
-    private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockError>? {
+    private func key(opening locked: Note, typed: String?) async throws(LockError) -> NoteLock? {
         await Preferences.testingPause(.password)
         if let typed {
             do {
-                return .success(try await Self.key(opening: locked.body, password: typed))
+                return try await Self.key(opening: locked.body, password: typed)
             } catch NoteCipherError.damaged {
-                return .failure(.damaged)
+                throw .damaged
             } catch {
                 // Any other failure: this password does not open the block. The lock says so; nothing is written.
-                return .failure(.wrongPassword)
+                throw .wrongPassword
             }
         }
         let reason = String(localized: "unlock “\(lockModel.title)”")
@@ -261,20 +261,21 @@ extension SheetController {
             guard let kept = await NotesPassword.password(reason: reason) else { return nil }
             // Whatever the reason, nothing changes: the lock says that this password does not open the note.
             guard let key = try? await Self.key(opening: locked.body, password: kept) else {
-                return .failure(.keptDoesNotOpen)
+                throw .keptDoesNotOpen
             }
-            return .success(key)
+            return key
         }
-        switch await NoteEnclave.lock(opening: locked.body, reason: reason) {
-        case .success(let key): return .success(key)
-        case .failure(NoteCipherError.damaged): return .failure(.damaged)
-        case .failure(let error as LAError):
+        do {
+            return try await NoteEnclave.lock(opening: locked.body, reason: reason)
+        } catch NoteCipherError.damaged {
+            throw .damaged
+        } catch let error as LAError {
             Log.encryption.info("Could not open the note by Touch ID: \(error.code.rawValue, privacy: .private)")
             return nil
-        case .failure(let error):
+        } catch {
             Log.encryption.error(
                 "Could not open the note by Touch ID: \(error.localizedDescription, privacy: .private)")
-            return .failure(.touchIDCannotOpen)
+            throw .touchIDCannotOpen
         }
     }
 

@@ -42,7 +42,7 @@ enum NoteEnclave {
         guard let macID,
             let access = SecAccessControlCreateWithFlags(
                 nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)
-        else { throw CocoaError(.featureUnsupported) }
+        else { throw SheetError.enclaveUnavailable }
         let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
         return try EnclaveRecipient(macID: macID, publicKey: key.publicKey, keyBlob: key.dataRepresentation)
     }
@@ -52,19 +52,16 @@ enum NoteEnclave {
     static func canOpen(_ body: String) -> Bool { isAvailable && NoteCipher.opensWithTouchID(body, on: macID) }
 
     /// The note's lock through its Touch ID opening, once Touch ID or the Mac's password allows it. `reason` ends the
-    /// system's sentence "Leaf is trying to …". A cancel fails with an `LAError`. Blocks while the system asks, so it
+    /// system's sentence "Leaf is trying to …". A cancel throws an `LAError`. Blocks while the system asks, so it
     /// runs off the main thread.
-    @concurrent nonisolated static func lock(opening body: String, reason: String) async -> Result<NoteLock, any Error>
-    {
-        Result {
-            let context = LAContext()
-            context.localizedReason = reason
-            return try NoteCipher.lock(opening: body, on: macID) { opening in
-                let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-                    dataRepresentation: opening.keyBlob, authenticationContext: context)
-                return try key.sharedSecretFromKeyAgreement(
-                    with: P256.KeyAgreement.PublicKey(rawRepresentation: opening.ephemeral))
-            }
+    @concurrent nonisolated static func lock(opening body: String, reason: String) async throws -> NoteLock {
+        let context = LAContext()
+        context.localizedReason = reason
+        return try NoteCipher.lock(opening: body, on: macID) { opening in
+            let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
+                dataRepresentation: opening.keyBlob, authenticationContext: context)
+            return try key.sharedSecretFromKeyAgreement(
+                with: P256.KeyAgreement.PublicKey(rawRepresentation: opening.ephemeral))
         }
     }
 }

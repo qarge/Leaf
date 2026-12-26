@@ -37,13 +37,13 @@ enum NotesPassword {
     /// (restored from another Mac) is forgotten: it can never open anything here.
     static func password(reason: String) async -> String? {
         guard let kept else { return nil }
-        switch await open(kept, reason: reason) {
-        case .success(let password): return password
-        case .failure(let error as LAError):
+        do {
+            return try await open(kept, reason: reason)
+        } catch let error as LAError {
             Log.encryption.info(
                 "Could not get the kept password by Touch ID: \(error.code.rawValue, privacy: .private)")
             return nil
-        case .failure(let error):
+        } catch {
             Log.encryption.error("Could not open the kept password: \(error.localizedDescription, privacy: .private)")
             forget()
             return nil
@@ -59,18 +59,16 @@ enum NotesPassword {
     }
 
     /// Blocks while the system asks, so it runs off the main thread.
-    @concurrent nonisolated private static func open(_ kept: Kept, reason: String) async -> Result<String, any Error> {
-        Result {
-            let context = LAContext()
-            context.localizedReason = reason
-            let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-                dataRepresentation: kept.key, authenticationContext: context)
-            let secret = try key.sharedSecretFromKeyAgreement(
-                with: P256.KeyAgreement.PublicKey(rawRepresentation: kept.ephemeral))
-            let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: kept.box), using: boxKey(secret))
-            guard let password = String(validating: plain, as: UTF8.self) else { throw NotesPasswordError.notText }
-            return password
-        }
+    @concurrent nonisolated private static func open(_ kept: Kept, reason: String) async throws -> String {
+        let context = LAContext()
+        context.localizedReason = reason
+        let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
+            dataRepresentation: kept.key, authenticationContext: context)
+        let secret = try key.sharedSecretFromKeyAgreement(
+            with: P256.KeyAgreement.PublicKey(rawRepresentation: kept.ephemeral))
+        let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: kept.box), using: boxKey(secret))
+        guard let password = String(validating: plain, as: UTF8.self) else { throw NotesPasswordError.notText }
+        return password
     }
 
     nonisolated private static func boxKey(_ secret: SharedSecret) -> SymmetricKey {

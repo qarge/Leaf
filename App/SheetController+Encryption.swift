@@ -485,9 +485,14 @@ extension SheetController {
                     $0.deletingPathExtension().lastPathComponent
                 }
                 let more = removal.olderNotes.count - named.count
+                let names = named.formatted(.list(type: .and, width: .narrow))
                 let titles =
-                    named.formatted(.list(type: .and, width: .narrow))
-                    + (more > 0 ? String(localized: " and \(more) more", comment: "After three note titles") : "")
+                    more > 0
+                    ? String(
+                        localized: "\(names) and \(more) more",
+                        comment:
+                            "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”"
+                    ) : names
                 lines.append(
                     String(
                         localized: """

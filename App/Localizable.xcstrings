@@ -6497,19 +6497,55 @@
         }
       }
     },
-    " and %lld more": {
-      "comment": "After three note titles",
+    "%@ and %lld more": {
+      "comment": "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " and %lld more"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld more"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld more"
+                }
+              }
+            }
           }
         },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " и ещё %lld"
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметки"
+                }
+              }
+            }
           }
         }
       }

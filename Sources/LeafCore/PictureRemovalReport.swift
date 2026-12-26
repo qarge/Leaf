@@ -4,7 +4,7 @@
 import Foundation
 
 /// What became of the plain originals of sealed pictures (ADR-0020).
-public struct PictureRemoval: Sendable, Equatable {
+public struct PictureRemovalReport: Sendable, Equatable {
     /// Deleted for good.
     public var removed: [URL] = []
     /// Another note or file names them: they stay.

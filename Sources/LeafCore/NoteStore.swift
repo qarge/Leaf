@@ -681,7 +681,7 @@ public actor NoteStore {
     public func removeOriginals(
         _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
         remembers: Bool = true
-    ) async -> PictureRemoval {
+    ) async -> PictureRemovalReport {
         // Each original as it is before the check: only that file is removed. Remembered, every one is on the list
         // before any is removed, so a quit midway leaves a record the next retry finishes; afterwards the list keeps
         // only those still held back. One that cannot be looked at now only stays in place, and so
@@ -749,7 +749,7 @@ public actor NoteStore {
     /// The entries of `held` that leave the list after the check that gave `removal`: removed, named by another note
     /// (its picture now), or not a file to remove at all. One held back through a link stays listed: it tells the notes
     /// folder the picture lies in that notes it does not read may show it.
-    private func checked(_ held: [HeldBackEntry], against removal: PictureRemoval) -> Set<HeldBackEntry> {
+    private func checked(_ held: [HeldBackEntry], against removal: PictureRemovalReport) -> Set<HeldBackEntry> {
         let stillHeld = Set((removal.shared + removal.heldBack).map(HeldBackEntry.path))
         return Set(
             held.filter {
@@ -761,10 +761,10 @@ public actor NoteStore {
     /// removes what now passes. Called whenever a note is upgraded, deleted forever or leaves the folder (ADR-0020).
     @discardableResult
     public func retryHeldBack(keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String]) async
-        -> PictureRemoval
+        -> PictureRemovalReport
     {
         let read = try? Self.listChange.withLockUnchecked { try heldBackEntries() }  // unreadable: it waits
-        guard let listed = read else { return PictureRemoval() }
+        guard let listed = read else { return PictureRemovalReport() }
         let attachments = Attachments.folder(in: folder)
         var settled: Set<HeldBackEntry> = []
         var same: [HeldBackEntry] = []
@@ -837,12 +837,12 @@ public actor NoteStore {
     private func sweep(
         _ originals: [URL], keepingThoseNamedIn openTexts: @MainActor @Sendable () -> [String],
         heldAs entries: [HeldBackEntry]
-    ) async -> PictureRemoval {
+    ) async -> PictureRemovalReport {
         let held = Dictionary(
             entries.map { (HeldBackEntry.path(of: URL(filePath: $0.path)), $0) },
             uniquingKeysWith: { first, _ in first })
         let texts = await openTexts()
-        var removal = PictureRemoval()
+        var removal = PictureRemovalReport()
         var seen: Set<String> = []
         var unnamed: [URL] = []
         for original in originals where isOriginal(original) && seen.insert(HeldBackEntry.path(of: original)).inserted {

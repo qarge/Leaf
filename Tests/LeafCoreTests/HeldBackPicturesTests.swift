@@ -70,7 +70,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(removal == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
         #expect(!exists(store.trashFolder), "deleted for good, not moved to any trash")
         #expect(try listed() == nil)
@@ -82,7 +82,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
         #expect(try listed() == nil, "a picture another note shows is never on the list")
     }
@@ -97,7 +97,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(shared: [a]))
+        #expect(removal == PictureRemovalReport(shared: [a]))
         #expect(exists(a))
     }
 
@@ -117,7 +117,7 @@ import os
 
         let removal = await next.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(shared: [a.standardizedFileURL]))
+        #expect(removal == PictureRemovalReport(shared: [a.standardizedFileURL]))
         #expect(exists(a))
         #expect(try listed()?.count == 1, "it stays listed")
     }
@@ -188,7 +188,7 @@ import os
         _ = await store.removeOriginals([linked], keepingThoseNamedIn: { [] })
         let next = store(of: other)
 
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         let note = other.notes.appending(path: ".trash/Plain.md")
         try FileManager.default.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
         try "![](attachments/a.png)".write(to: note, atomically: true, encoding: .utf8)
@@ -228,7 +228,7 @@ import os
 
         let removal = await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [real]))
+        #expect(removal == PictureRemovalReport(removed: [real]))
         #expect(!exists(real))
     }
 
@@ -239,8 +239,8 @@ import os
         let entry = try #require(try HeldBackEntry.current(at: a.path, heldBackIn: URL(filePath: "/Volumes")))
         try JSONEncoder().encode([entry]).write(to: list)
 
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [a]))
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [a]))
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [a]))
         #expect(exists(a))
         #expect(try listed()?.contains(entry) == true)
     }
@@ -256,7 +256,7 @@ import os
 
         _ = await next.retryHeldBack(keepingThoseNamedIn: { [] })
         #expect(try listed()?.count == 1, "it stays listed")
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -288,7 +288,7 @@ import os
             ? await next.retryHeldBack(keepingThoseNamedIn: { [] })
             : await next.removeOriginals([moved], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [moved]))
+        #expect(removal == PictureRemovalReport(removed: [moved]))
         #expect(!exists(moved))
         if isRetried { #expect(try listed() == nil) }
     }
@@ -301,11 +301,11 @@ import os
         let attachments = folder.notes.appending(path: Attachments.folderName)
         try FileManager.default.createSymbolicLink(at: attachments, withDestinationURL: pictures)
         let a = attachments.appending(path: "a.png")
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [a]))
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [a]))
         try FileManager.default.removeItem(at: attachments)
         try FileManager.default.moveItem(at: pictures, to: attachments)
 
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
         #expect(try listed() == nil)
     }
@@ -325,7 +325,7 @@ import os
         let next = store(of: other)
 
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.isEmpty)
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -348,7 +348,7 @@ import os
         if isSavedAgain { try Data("png, edited".utf8).write(to: real, options: .atomic) }
         let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
 
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -364,7 +364,7 @@ import os
             at: linked.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.linkItem(at: a, to: linked)
 
-        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
         #expect(exists(linked))
         #expect(try listed()?.count == 1, "the first folder's entry waits for its own check")
     }
@@ -416,7 +416,7 @@ import os
         try FileManager.default.moveItem(
             at: Attachments.folder(in: folder.notes), to: Attachments.folder(in: other.notes))
 
-        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(await store(of: other).retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
         #expect(exists(other.notes.appending(path: "attachments/a.png")))
         #expect(try listed()?.count == 1)
     }
@@ -518,7 +518,7 @@ import os
         _ = await next.retryHeldBack(keepingThoseNamedIn: { [] })
         try Data("png".utf8).write(to: real)
 
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -540,7 +540,7 @@ import os
 
         let removal = await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(shared: [real]))
+        #expect(removal == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -559,10 +559,10 @@ import os
 
         #expect(
             await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
-                == PictureRemoval(removed: [real]))
+                == PictureRemovalReport(removed: [real]))
         #expect(
             await store(of: third).removeOriginals([copied], keepingThoseNamedIn: { [] })
-                == PictureRemoval(shared: [copied]))
+                == PictureRemovalReport(shared: [copied]))
         #expect(!exists(real) && exists(copied))
     }
 
@@ -667,7 +667,7 @@ import os
 
         let removal = await store(of: other).removeOriginals([copy], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(shared: [copy]))
+        #expect(removal == PictureRemovalReport(shared: [copy]))
         #expect(exists(copy))
     }
 
@@ -687,7 +687,7 @@ import os
         try Data("png, edited".utf8).write(to: real, options: .atomic)
         let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
 
-        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [real]))
+        #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -721,7 +721,7 @@ import os
 
         let removal = await store(of: other).removeOriginals([real], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(shared: [real]))
+        #expect(removal == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
     }
 
@@ -735,7 +735,9 @@ import os
         let next = store(of: other)
         _ = await next.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(await next.removeOriginals([renamed], keepingThoseNamedIn: { [] }) == PictureRemoval(shared: [renamed]))
+        #expect(
+            await next.removeOriginals([renamed], keepingThoseNamedIn: { [] })
+                == PictureRemovalReport(shared: [renamed]))
         #expect(exists(renamed))
     }
 
@@ -749,7 +751,7 @@ import os
         let a = try Attachments.save(Data("png".utf8), preferredName: "a", fileExtension: "png", in: notes).url
         let store = NoteStore(folder: notes, recoveryFolder: folder.recovery, heldBackList: list)
 
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
     }
 
@@ -770,7 +772,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
     }
 
@@ -779,7 +781,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { ["![](attachments/a.png)"] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -798,7 +800,7 @@ import os
         try await store.deleteForever(older)
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retry == PictureRemoval(removed: [a]))
+        #expect(retry == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
         #expect(try listed() == nil, "an empty list is no file")
     }
@@ -825,7 +827,7 @@ import os
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retry == PictureRemoval(namedElsewhere: [a]))
+        #expect(retry == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
         #expect(try listed() == nil)
     }
@@ -851,7 +853,7 @@ import os
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retry == PictureRemoval())
+        #expect(retry == PictureRemovalReport())
         #expect(exists(a))
         #expect(try listed() == nil)
         if isMalformed {
@@ -897,7 +899,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
         #expect(try listed() == [entry(a.standardizedFileURL.path)])
     }
@@ -911,7 +913,7 @@ import os
 
         let removal = await store.removeOriginals([picture], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [picture]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [picture]))
         #expect(exists(picture))
     }
 
@@ -927,7 +929,7 @@ import os
 
         let removal = await store.removeOriginals([picture], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [picture]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [picture]))
         #expect(exists(picture))
     }
 
@@ -965,7 +967,7 @@ import os
         let retried = await other.retryHeldBack(keepingThoseNamedIn: { [] })
         let ours = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retried == PictureRemoval())
+        #expect(retried == PictureRemovalReport())
         #expect(exists(theirs), "the other folder's picture was never held back")
         #expect(ours.removed.map(\.lastPathComponent) == ["a.png"], "the entry stayed for its own folder")
         #expect(!exists(a))
@@ -981,7 +983,7 @@ import os
 
         let retry = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retry == PictureRemoval())
+        #expect(retry == PictureRemovalReport())
         #expect(try Data(contentsOf: a) == Data("someone else's".utf8))
         #expect(!exists(list), "the original is gone: its entry leaves the list")
     }
@@ -1002,7 +1004,7 @@ import os
 
         let retry = await replacing.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(retry == PictureRemoval())
+        #expect(retry == PictureRemovalReport())
         #expect(try Data(contentsOf: a) == Data("someone else's".utf8))
         #expect(!exists(list), "the original is gone: its entry leaves the list")
     }
@@ -1020,7 +1022,7 @@ import os
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
         let reached = await store.retryHeldBack(keepingThoseNamedIn: { [] })
 
-        #expect(unreachable == PictureRemoval())
+        #expect(unreachable == PictureRemovalReport())
         #expect(reached.removed.map(\.lastPathComponent) == ["b.png"], "the entry waited until it could be reached")
         #expect(!exists(b))
     }
@@ -1072,7 +1074,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(unrecorded: [a]))
+        #expect(removal == PictureRemovalReport(unrecorded: [a]))
         #expect(exists(a), "not on the list, so not removed")
         #expect(!exists(list))
     }
@@ -1086,7 +1088,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(removal == PictureRemovalReport(removed: [a]))
         let aside = try FileManager.default.contentsOfDirectory(at: folder.url, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("Held back (damaged") }
         #expect(try aside.map { try Data(contentsOf: $0) } == [damaged])
@@ -1100,7 +1102,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(unrecorded: [a]))
+        #expect(removal == PictureRemovalReport(unrecorded: [a]))
         #expect(exists(a))
         var isFolder: ObjCBool = false
         #expect(FileManager.default.fileExists(atPath: list.path, isDirectory: &isFolder) && isFolder.boolValue)
@@ -1152,7 +1154,7 @@ import os
             beforeRemovingOriginal: { _ in
                 listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) }  // nil is refused below
             })
-        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         let atRemoval = try #require(listedAtRemoval.withLock { $0 })
         #expect(
             try JSONDecoder().decode([HeldBackEntry].self, from: atRemoval).map(\.path) == [a.standardizedFileURL.path])
@@ -1197,7 +1199,7 @@ import os
         #expect(try listed() == nil)
         // The person deletes the link; a retry then has nothing to act on.
         try "# Photo".write(to: note.url, atomically: true, encoding: .utf8)
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval())
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
         #expect(exists(a))
     }
 
@@ -1213,7 +1215,7 @@ import os
 
         #expect(outcomes == [.restored(note.url)])
         #expect(try listed() == [entry(a.standardizedFileURL.path)])
-        #expect(await nextLaunch.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(await nextLaunch.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
     }
 
     /// A quit between the sealed write and the list's: the entry is found already saved, and its originals listed.
@@ -1311,7 +1313,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [pasted.withLock { $0 }] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
         #expect(try listed() == nil, "named in an open note, it is that note’s picture now")
     }
@@ -1338,7 +1340,7 @@ import os
 
         #expect(!released.withLock { $0 }, "the save did not wait for the walk")
         release.signal()
-        #expect(await sweep.value == PictureRemoval(heldBack: [a]), "a note saved during the walk: a later try")
+        #expect(await sweep.value == PictureRemovalReport(heldBack: [a]), "a note saved during the walk: a later try")
     }
 
     /// A note written or moved in while the folders are read may link a picture after the walk passed it: the picture
@@ -1363,10 +1365,10 @@ import os
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
         #expect(exists(other))
-        #expect(removal == PictureRemoval(heldBack: [a]))
+        #expect(removal == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
         #expect(try listed()?.map(\.path) == [a.standardizedFileURL.path])
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(removed: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
     }
 
@@ -1402,9 +1404,9 @@ import os
         _ = try await store.save(other)
         saved.signal()
 
-        #expect(await sweep.value == PictureRemoval(heldBack: [a]))
+        #expect(await sweep.value == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1442,7 +1444,7 @@ import os
         _ = try await older.save(other)
         saved.signal()
 
-        #expect(await sweep.value == PictureRemoval(heldBack: [a]))
+        #expect(await sweep.value == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
     }
 
@@ -1461,9 +1463,9 @@ import os
         note = try await store.save(note)
         _ = try await store.archive(note)
 
-        #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(heldBack: [a]))
+        #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1488,10 +1490,10 @@ import os
                 }
             })
 
-        #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(heldBack: [a]))
+        #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
         let store = try #require(newer.withLock { $0 })
-        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(await store.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1511,7 +1513,7 @@ import os
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
         #expect(exists(finder) && exists(pasted))
-        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(removal == PictureRemovalReport(removed: [a]))
     }
 
     // MARK: A version 3 note lists the plain files it still links
@@ -1635,7 +1637,7 @@ import os
 
         let removal = await store.removeOriginals([b, odd], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [b], namedElsewhere: [odd]))
+        #expect(removal == PictureRemovalReport(removed: [b], namedElsewhere: [odd]))
     }
 
     @Test(arguments: zip(["[dl](attachments/doc.pdf)", "![](attachments/missing.png)"], ["doc.pdf", "missing.png"]))
@@ -1780,7 +1782,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1836,7 +1838,9 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == (kind == "not made yet" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
+        #expect(
+            removal
+                == (kind == "not made yet" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
     }
 
     /// Notes archived before the archive folder changed stay where they were: their links keep a picture.
@@ -1852,7 +1856,8 @@ import os
             heldBackList: list, readFile: { try Data(contentsOf: $0) },
             discardPicture: { try FileManager.default.removeItem(at: $0) })
 
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemoval(namedElsewhere: [a]))
+        #expect(
+            await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1871,7 +1876,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(namedElsewhere: [a]))
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
         #expect(exists(a))
     }
 
@@ -1907,7 +1912,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == (kind == "gone" ? PictureRemoval(removed: [a]) : PictureRemoval(heldBack: [a])))
+        #expect(removal == (kind == "gone" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
     }
 
     /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
@@ -1918,7 +1923,7 @@ import os
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
-        #expect(removal == PictureRemoval(removed: [a]))
+        #expect(removal == PictureRemovalReport(removed: [a]))
         #expect(try await store.recoverPendingSaves() == [], "recovery leaves it alone too")
     }
 

@@ -669,6 +669,37 @@ import os
         #expect(try listed()?.count == 1)
     }
 
+    /// The same on a disk that has no identifier, such as a server's: where the first folder went is not known there.
+    @Test func aPictureOfNotesLeftOnADiskWithNoIdentifierStays() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        var entry = try #require(try listed()?.first)
+        entry.notesFolderIdentity?.disk = nil
+        try JSONEncoder().encode([entry]).write(to: list)
+        let old = folder.url.appending(path: "Notes old", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: folder.notes, to: old)
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: Attachments.folder(in: old), to: Attachments.folder(in: folder.notes))
+
+        #expect(await openStore().retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
+        #expect(exists(a))
+        #expect(try listed()?.count == 1)
+    }
+
+    /// The notes folder deleted with its pictures and made anew under its path: no other store judges the entry of the
+    /// first one, so this one lets it go.
+    @Test func anEntryOfADeletedNotesFolderLeavesTheListWithItsPicture() async throws {
+        let a = try picture("a")
+        try olderNote(at: "Old.md")
+        _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        try FileManager.default.removeItem(at: folder.notes)
+        try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
+
+        #expect(await openStore().retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport())
+        #expect(try listed() == nil)
+    }
+
     /// The notes moved into another folder take their originals along also when a link to it, or a folder of the same
     /// name in other letters, stands at the old path.
     @Test(arguments: ["New", "NOTES"]) func anOriginalMovedFromUnderAPathStillInUseIsRemoved(name: String) async throws

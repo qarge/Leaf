@@ -179,11 +179,13 @@ struct HeldBackEntry: Codable, Hashable {
             if let nameInOwnFolder { entry.path = attachments.appending(path: nameInOwnFolder).path }
         } else if folder.path == notesFolder, nameInOwnFolder != nil, isNotesFolderUnknown,
             // Not read, it is not known yet, and the entry waits.
-            let copy = try? Self.current(at: path), copy.created == created, copy.changed == changed
+            let copy = try? Self.current(at: path), copy.inode != inode, copy.created == created,
+            copy.changed == changed
         {
             // Copied to another disk under its path, as to a new Mac: the copy there is known by its dates; one saved
-            // again since is another file, and a copy that did not keep them waits. The folder and
-            // the picture are taken together: by its old number alone the picture would count as deleted.
+            // again since is another file, and a copy that did not keep them waits. The very file held back is no copy:
+            // it was moved here, and the notes it came from may still show it. The folder and the picture are taken
+            // together: by its old number alone the picture would count as deleted.
             (entry.notesFolderIdentity, entry.inode) = (identity, copy.inode)
         }
         let isNamed = identity == entry.notesFolderIdentity
@@ -219,12 +221,13 @@ struct HeldBackEntry: Codable, Hashable {
 
     /// Whether it is another notes folder's own, which that folder's store judges: told without its disk, which may be
     /// a server that does not answer. A folder made anew under its path is another one too, until `following` has
-    /// found that the first one left the picture to it.
+    /// found that the first one left the picture to it, or the first one is deleted: no store judges its entries then.
     func isOwn(ofAnotherThan folder: URL) -> Bool {
         guard let notesFolder, nameInOwnFolder != nil else { return false }
         guard notesFolder == folder.resolvingSymlinksInPath().path else { return true }
-        guard let notesFolderIdentity, let identity = FolderIdentity(at: folder) else { return false }
-        return identity != notesFolderIdentity
+        guard let notesFolderIdentity, let identity = FolderIdentity(at: folder), identity != notesFolderIdentity
+        else { return false }
+        do { return try notesFolderNow != nil } catch { return true }  // not known: it waits
     }
 
     /// Whether it cannot be told where the notes folder it was held back in is.

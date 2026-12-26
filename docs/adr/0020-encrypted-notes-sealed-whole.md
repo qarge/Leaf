@@ -85,7 +85,7 @@ or program on the Mac. The owner decided (2026-12-06):
   the current store's `attachments`, removes one only if the file is still the one remembered, and drops it only when
   that file is on its disk no more: one moved with its notes is taken over by the folder it lies in now, once the first
   one holds nothing that may name it, the new folder itself left out when it lies inside; one copied to another disk
-  under its path is known there by both of its dates (2026-12-26).
+  under its path is known there by both of its dates, when both disks have an identifier (2026-12-26).
 - **Sweeps off the typing path.** The removal and the retry read `openTexts` (the sheet's text and every open
   window's), and the walk over the notes runs off the store actor. Unlock, switch and hide (`finishSealing`) and Change
   Password's retry run the sweep in an unawaited task; Encrypt awaits it to build its message, and Remove Encryption

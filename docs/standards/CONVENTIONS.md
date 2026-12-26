@@ -174,7 +174,7 @@ a property never renames its key, and a Codable one keeps it through `CodingKeys
   that is not a failure (`showNotificationsOffAlert`), and `showInFinder`, Finder's own command.
 - `load()` reads for the first time, `reload()` reads again; no `refresh()` for a read (`FontChooserModel.refresh()` →
   `reload()`).
-- A member without side effects is a noun phrase (`picture(for:width:requested:)`, `tableCaret(at:)`); a command is a verb phrase
+- A member without side effects is a noun phrase (`pictureURL(for:in:)`, `tableCaret(at:)`); a command is a verb phrase
   (`placeTableButton()`); `handle…(_:) -> Bool` returns whether it handled the event. `EditCommands` functions are pure
   but named for the key or command they answer (below).
 - A menu action is named as the menu shows the command (`showGallery()`): its selector is also the menu item's

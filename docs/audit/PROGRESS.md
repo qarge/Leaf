@@ -505,7 +505,7 @@
     7aa53cc (KeyboardShortcuts pinned by its commit). Reviewed in a fresh subagent
     (`/code-review high` on pull request #4, 2026-12-14): no findings.
 
-- Phase 6, session of 2026-12-24, on `cleanup/2026-12-24` (not pushed, not merged). Stopped by the usage limit inside
+- Phase 6, session of 2026-12-24, on `cleanup/2026-12-24`. Stopped by the usage limit inside
   section 5.3.
   - Done: sections 3.5, 3.6, 3.7, 4, 5.1 and 5.2 of the backlog. Of 5.3: `Sendable` error enums, `ExternalProgram`,
     `FolderWatcher` and `TextMerge` (c11da40), and a bug found on the way (76442ed: on a Mac set to another calendar
@@ -522,7 +522,7 @@
     free name (CV-14.3; `Attachments.stamp` still follows the Mac's calendar) to the shared coordination and listing
     helpers, NoteStore's file splits and its `try?` comments; then 5.4 to 5.7 and the end of phase 6.
 
-- Phase 6, sessions of 2026-12-25 and 2026-12-26, on `cleanup/2026-12-24` (not pushed, not merged).
+- Phase 6, sessions of 2026-12-25 and 2026-12-26, on `cleanup/2026-12-24`.
   - Done: the rest of the backlog, 5.3 to 5.7 (its end is 6cd6ca7), and the last review of each item. Held-back pictures
     took most of the reviews: a picture another notes folder may show stays, and an entry follows its picture and its
     notes folder wherever they go (be3f710 to e097142).
@@ -555,8 +555,8 @@
     since `NSApp.isActive` is true while a panel of Leaf's has the keyboard. Fixed (f641490) and checked in a Debug copy.
   - Checks: `swift test` 91/466/185, the release performance tests, lint, headers, translations (550, all in Russian),
     `check-design.sh` 0 findings, a build without warnings.
-  - Waiting for the owner: the merge of `fix/backups-2026-12-24` (82b0c2a to 3666402, already in this branch) and of
-    this branch into `main`, and the push.
+  - Merged into `main` and pushed (2026-12-26, the owner's permission), with `fix/backups-2026-12-24` (82b0c2a to
+    3666402) in it.
 
 ## Audit of 2026-10-01
 

@@ -32,7 +32,7 @@ import os
         failing.withLock { $0 = true }  // …that cannot be read right now
 
         note.body = "mine, edited"
-        await #expect(throws: (any Error).self) { try await store.save(note) }
+        await #expect(throws: CocoaError(.fileReadUnknown)) { try await store.save(note) }
         #expect(try readString(note.url) == "theirs", "the version we never saw is kept")
         let journal = try Data(contentsOf: await store.journalURL(for: note.id))
         #expect(String(decoding: journal, as: UTF8.self).contains("mine, edited"), "and our text is in the journal")
@@ -74,7 +74,7 @@ import os
         #expect(try readString(other) == "other text")
 
         stuck.body = "typed after launch"
-        await #expect(throws: (any Error).self) { try await store.save(stuck) }  // journals the new text
+        await #expect(throws: CocoaError(.fileReadUnknown)) { try await store.save(stuck) }  // journals the new text
         let texts = try journaledTexts()
         #expect(texts.contains { $0.contains("journaled") }, "the unrecovered text is not written over")
         #expect(texts.contains { $0.contains("typed after launch") })
@@ -204,12 +204,9 @@ import os
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
         defer { restorePermissions(of: entry.path) }
 
-        do {
-            _ = try await store.archive(note)
-            Issue.record("the note moved")
-        } catch {
-            #expect(error.localizedDescription.contains(entry.path), "\(error.localizedDescription)")
-        }
+        let error = await #expect(throws: NoteStoreError.self) { try await store.archive(note) }
+        let message = try #require(error?.localizedDescription)
+        #expect(message.contains(entry.path), "\(message)")
         #expect(FileManager.default.fileExists(atPath: note.url.path))
     }
 
@@ -228,7 +225,7 @@ import os
                 if url.lastPathComponent.hasSuffix("-B.json") { throw CocoaError(.fileReadUnknown) }
                 return try NoteStore.modificationDate(url)
             })
-        await #expect(throws: (any Error).self) { try await relaunched.recoverPendingSaves() }
+        await #expect(throws: CocoaError(.fileReadUnknown)) { try await relaunched.recoverPendingSaves() }
         #expect(try Data(contentsOf: note.url) == before, "no text won the note on a guess")
         #expect(try folder.journalFiles().count == 2, "both entries wait")
     }

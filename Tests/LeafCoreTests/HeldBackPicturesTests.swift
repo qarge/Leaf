@@ -1193,7 +1193,7 @@ import os
         var sealing = note
         sealing.body = sealed.body
         failing.withLock { $0 = true }
-        await #expect(throws: (any Error).self) {
+        await #expect(throws: CocoaError(.fileReadUnknown)) {
             try await store.encrypt(
                 sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
         }
@@ -1257,7 +1257,7 @@ import os
         var sealing = note
         sealing.body = sealed.body
         failing.withLock { $0 = true }
-        await #expect(throws: (any Error).self) {
+        await #expect(throws: CocoaError(.fileReadUnknown)) {
             try await store.encrypt(
                 sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
         }

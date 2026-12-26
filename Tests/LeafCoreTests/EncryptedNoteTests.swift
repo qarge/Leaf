@@ -82,7 +82,7 @@ import Testing
             readFile: { _ in throw CocoaError(.fileReadUnknown) })
         var opened = try await failing.unlock(try await failing.open(note.url), with: lock)
         opened.body = "# Diary\nsecond secret"
-        await #expect(throws: (any Error).self) { try await failing.save(opened) }
+        await #expect(throws: CocoaError(.fileReadUnknown)) { try await failing.save(opened) }
         let journal = try #require(try folder.journalFiles().first)
         let entry = try readString(journal)
         #expect(!entry.contains("secret"))

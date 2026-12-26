@@ -93,5 +93,10 @@ import Testing
         let copy = NoteNaming.conflictURL(for: url, date: created)
         #expect(copy.lastPathComponent.hasPrefix("Note (conflict "))
         #expect(copy.pathExtension == "md")
+        #expect(!exists(copy))
+
+        try Data("an earlier copy".utf8).write(to: copy)
+        let next = NoteNaming.conflictURL(for: url, date: created)
+        #expect(next != copy && !exists(next), "the same minute again: \(next.lastPathComponent)")
     }
 }

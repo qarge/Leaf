@@ -45,9 +45,7 @@ import Testing
         note = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
         note.body += "\nOne more line."
         let unlocked = note
-        let start = ContinuousClock.now
-        note = try await store.save(unlocked)
-        let took = ContinuousClock.now - start
+        let took = try await ContinuousClock().measure { note = try await store.save(unlocked) }
         print("save of an unlocked 2,000-line encrypted note, 20 of 1,000 pictures linked: \(took)")
         #expect(
             NoteText(parsing: try readString(note.url))[PictureSealing.plainLinksKey]?.split(separator: " ").count == 20

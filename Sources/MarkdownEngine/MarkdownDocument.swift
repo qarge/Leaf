@@ -35,6 +35,9 @@ public final class MarkdownDocument {
         var spans: [Span]?
     }
 
+    /// U+2029, which ends a line as a line feed does.
+    private static let paragraphSeparator: UInt16 = 0x2029
+
     private let text: NSMutableString
     private var records: [Record] = []
 
@@ -160,24 +163,20 @@ public final class MarkdownDocument {
         var end = start
         while end < text.length {
             let unit = text.character(at: end)
-            if unit == 0x0A || unit == 0x0D || unit == 0x2029 { break }
+            if unit == ascii("\n") || unit == ascii("\r") || unit == Self.paragraphSeparator { break }
             end += 1
         }
-        var buffer = [UInt16](repeating: 0, count: end - start)
-        buffer.withUnsafeMutableBufferPointer { pointer in
-            if let base = pointer.baseAddress {
-                text.getCharacters(base, range: NSRange(location: start, length: end - start))
-            }
-        }
-        return buffer
+        return characters(in: NSRange(location: start, length: end - start))
     }
 
     private func characters(of record: Record) -> [UInt16] {
-        var buffer = [UInt16](repeating: 0, count: record.length)
+        characters(in: NSRange(location: record.start, length: record.length))
+    }
+
+    private func characters(in range: NSRange) -> [UInt16] {
+        var buffer = [UInt16](repeating: 0, count: range.length)
         buffer.withUnsafeMutableBufferPointer { pointer in
-            if let base = pointer.baseAddress {
-                text.getCharacters(base, range: NSRange(location: record.start, length: record.length))
-            }
+            if let base = pointer.baseAddress { text.getCharacters(base, range: range) }
         }
         return buffer
     }
@@ -190,10 +189,10 @@ public final class MarkdownDocument {
         while i < window.upperBound {
             let unit = text.character(at: i)
             var separator = 0
-            if unit == 0x0A || unit == 0x2029 {
+            if unit == ascii("\n") || unit == Self.paragraphSeparator {
                 separator = 1
-            } else if unit == 0x0D {
-                separator = i + 1 < text.length && text.character(at: i + 1) == 0x0A ? 2 : 1
+            } else if unit == ascii("\r") {
+                separator = i + 1 < text.length && text.character(at: i + 1) == ascii("\n") ? 2 : 1
             }
             if separator > 0 {
                 lines.append((lineStart, i - lineStart, separator))

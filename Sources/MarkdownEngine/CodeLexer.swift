@@ -406,8 +406,7 @@ enum CodeLexer {
     }
 
     private static func nextNonSpace(_ c: [UInt16], from start: Int, end: Int) -> UInt16? {
-        var i = start
-        while i < end, isSpaceOrTab(c[i]) { i += 1 }
+        let i = skipSpaces(c, from: start, end: end)
         return i < end ? c[i] : nil
     }
 

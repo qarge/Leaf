@@ -433,7 +433,7 @@ enum InlineParser {
             return nil
         }
         while i < end, c[i] != ascii(">") {
-            if c[i] <= 0x20 || c[i] == ascii("<") { return nil }
+            if c[i] <= ascii(" ") || c[i] == ascii("<") { return nil }
             i += 1
         }
         return i < end ? i : nil
@@ -452,7 +452,7 @@ enum InlineParser {
             return nil
         }
         var end = start + prefix.count
-        while end < range.upperBound, c[end] > 0x20, c[end] != ascii("<") { end += 1 }
+        while end < range.upperBound, c[end] > ascii(" "), c[end] != ascii("<") { end += 1 }
         // Trailing punctuation and unbalanced closing parentheses are not part of the URL. The parentheses are counted
         // once: counted again for each one trimmed, a URL ending in many took quadratic time (audit PERF-1).
         var unbalanced = c[start..<end].reduce(0) { $0 + ($1 == ascii(")") ? 1 : $1 == ascii("(") ? -1 : 0) }
@@ -486,17 +486,11 @@ enum InlineParser {
         return i - start
     }
 
-    private static func skipSpaces(_ c: [UInt16], from start: Int, end: Int) -> Int {
-        var i = start
-        while i < end, isSpaceOrTab(c[i]) { i += 1 }
-        return i
-    }
-
     private static func hasPrefix(_ c: [UInt16], _ prefix: [UInt16], at start: Int, end: Int) -> Bool {
         guard start + prefix.count <= end else { return false }
         for (offset, unit) in prefix.enumerated() {
             let character = c[start + offset]
-            let lowered = isASCIICapital(character) ? character + 0x20 : character
+            let lowered = isASCIICapital(character) ? character + (ascii("a") - ascii("A")) : character
             if lowered != unit { return false }
         }
         return true

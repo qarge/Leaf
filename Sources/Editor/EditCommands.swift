@@ -99,7 +99,7 @@ enum EditCommands {
         let caret = selection.location - line.range.location
         let lineText = text.substring(with: line.range) as NSString
         let spans = document.spans(inLineAt: line.index)
-        let quoteEnd = spans.filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }.max() ?? 0
+        let quoteEnd = quoteEnd(of: spans)
 
         func insert(_ string: String) -> TextEdit {
             TextEdit(
@@ -169,10 +169,7 @@ enum EditCommands {
                 cursor = end
                 continue
             }
-            let quoteEnd =
-                document.spans(inLineAt: line.index).filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }
-                .max() ?? 0
-            let at = lineStart + quoteEnd
+            let at = lineStart + quoteEnd(of: document.spans(inLineAt: line.index))
             result += text.substring(with: NSRange(location: cursor, length: at - cursor))
             if outdents {
                 let removed = removableIndentation(text, at: at, lineEnd: NSMaxRange(line.range))
@@ -306,8 +303,10 @@ enum EditCommands {
                 continue
             }
             let colon = index - 1
-            guard colon == line.range.location || [0x20, 0x09, 0x28, 0x3E].contains(text.character(at: colon - 1))
-            else { return nil }
+            if colon > line.range.location {
+                let before = text.character(at: colon - 1)
+                guard isSpaceOrTab(before) || before == 0x28 || before == 0x3E else { return nil }  // ( or >
+            }
             return isInCode(document: document, line: line, offset: colon - line.range.location) ? nil : colon
         }
         return nil
@@ -698,7 +697,12 @@ enum EditCommands {
             selection: NSRange(location: 0, length: 0))
     }
 
-    // MARK: Spaces and runs
+    // MARK: Quote markers, spaces and runs
+
+    /// Where the `>` markers that begin a line end, in the line; 0 without any.
+    private static func quoteEnd(of spans: [Span]) -> Int {
+        spans.filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }.max() ?? 0
+    }
 
     private static func isSpaceOrTab(_ unit: unichar) -> Bool { unit == 0x20 || unit == 0x09 }
 

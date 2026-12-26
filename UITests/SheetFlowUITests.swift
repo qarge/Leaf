@@ -503,14 +503,15 @@ final class SheetFlowUITests: XCTestCase {
         tiles.firstMatch.rightClick()
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5), "the note's menu opens")
         leaveAndComeBack()
-        XCTAssertFalse(menuItems.firstMatch.exists, "the menu does not come back with the gallery")
+        XCTAssertFalse(
+            waitUntil(timeout: 5) { menuItems.firstMatch.exists }, "the menu does not come back with the gallery")
 
         tiles.firstMatch.rightClick()
         menuItems.matching(NSPredicate(format: "label == %@", "Move to…")).firstMatch.click()
         let destinations = app.buttons.matching(identifier: "notebookDestination")
         XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
         leaveAndComeBack()
-        XCTAssertFalse(destinations.firstMatch.exists, "nor does the card")
+        XCTAssertFalse(waitUntil(timeout: 5) { destinations.firstMatch.exists }, "nor does the card")
         app.terminate()
     }
 
@@ -557,7 +558,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil { savedText(of: keepFile).contains("pinned: true") },
             "the note is pinned")
-        XCTAssertFalse(menuItems.firstMatch.exists, "choosing closes the menu")
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "choosing closes the menu")
 
         let oldPlan = tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch
         _ = settled { oldPlan.frame }  // the pinned note glides to the front
@@ -621,7 +622,7 @@ final class SheetFlowUITests: XCTestCase {
         let expected = "4\u{00A0}words · 19\u{00A0}characters · 1\u{00A0}min\u{00A0}read"
         XCTAssertTrue(waitUntil { stats.value as? String == expected }, "\(stats.value ?? "")")
         headings.element(boundBy: 0).click()
-        XCTAssertTrue(waitUntil { headings.count == 0 }, "a click jumps and closes the outline")
+        XCTAssertTrue(headings.firstMatch.waitForNonExistence(timeout: 10), "a click jumps and closes the outline")
         editor.typeText("Title: ")
         XCTAssertTrue(
             waitUntil { (editor.value as? String)?.hasPrefix("Title: # One") == true }, "the caret went to the heading")
@@ -2385,7 +2386,7 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
         let unlocked = unlock(in: app)
-        XCTAssertFalse(app.sheets.firstMatch.exists, "nothing is said")
+        XCTAssertFalse(waitUntil(timeout: 5) { app.sheets.firstMatch.exists }, "nothing is said")
         XCTAssertEqual(unlocked.value as? String, "Photo\nno pictures yet\n![](attachments/teal.png)")
         XCTAssertEqual(attachmentNames(), ["teal.png"], "no sealed copy is left")
         app.terminate()

@@ -135,17 +135,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An import from Apple Notes that takes too long always ends and says so.
 - Welcome's folder choice waits for a restore still running.
 - In Russian, Quit in the leaf's menu is «Завершить», and a code block's Copy is «Скопировать», as the other menus say it.
-- An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. The import's message also counts the folders it could not open and the pictures it could not bring in, and stays when something was left out.
+- An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. A link to a picture is read as the editor reads it, with parentheses in the name, in `<…>` or with a title in single quotes, and an example in a code block stays as it is. The import's message also counts Obsidian's embeds (`![[…]]`), the folders it could not open and the pictures it could not bring in, and stays when something was left out.
 - A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
 - A note linked by an id written in small letters is found.
 - A note's title and its preview in the gallery keep a lone `=`, `~` or `*`, as in `a = 5 * 3`; only Markdown's own marks go.
-- Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since.
+- Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since. Going back to a note Leaf never saved no longer cuts off Forward.
+- On macOS 15 the icons of Show in Finder and Move to… are drawn; those two came with macOS 26.
 - ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.
 - Show in Finder for a file that is gone, and a `leaf:` link Leaf cannot read, say so instead of doing nothing.
 - A backup, a restore or a font that failed is shown as an error, a failed restore no longer hides its message under the list of backups, and the message of a failed daily backup goes once one works again. An export that fails says why.
 - Buttons and switches that cannot be used look faded, and the empty trash names the days a note really waits there.
 - The menus over a note (More, the outline and a table's) come and go with the same short movement as every other menu.
-- A code block, a quote or a rule at a note's end no longer reaches over the empty line below it, and a wide table's scroll bar fades with the table in focus mode.
+- A closed code block, a quote or a rule at a note's end no longer reaches over the empty line below it, and a wide table's scroll bar fades with the table in focus mode.
 - Choices and titles in Settings, the cards and the tour are capitalized alike, and a few words that differed say the same thing everywhere.
 
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.

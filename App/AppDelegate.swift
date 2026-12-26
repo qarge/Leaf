@@ -195,7 +195,8 @@ final class AppDelegate: NSObject {
     /// note is saved and the sheet hides, and Leaf keeps running (audit AP-3). Leaf quits from
     /// its menu bar icon (Quit Leaf), or with ⌘Q while Leaf itself is the active app.
     @objc private func quitOrHideSheet(_ sender: Any?) {
-        if !NSApp.isActive, sheet.isSheetShown {
+        // `NSApp.isActive` is true too while the sheet has the keyboard over another app.
+        if !NSRunningApplication.current.isActive, sheet.isSheetShown {
             sheet.hide()
         } else {
             NSApp.terminate(sender)

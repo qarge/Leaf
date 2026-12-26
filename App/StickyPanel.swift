@@ -14,7 +14,8 @@ final class StickyPanel: SheetPanel {
         // With ⌘ the Russian layout types Latin letters; without modifiers, as `charactersIgnoringModifiers` gives
         // them, it types Cyrillic ones, and ⌘Q went on to quit Leaf.
         let key = event.characters?.lowercased()
-        if keys == .command, key == "w" || (key == "q" && !NSApp.isActive) {
+        // `NSApp.isActive` is true too while this window has the keyboard over another app.
+        if keys == .command, key == "w" || (key == "q" && !NSRunningApplication.current.isActive) {
             onDismiss()
             return true
         }

@@ -185,7 +185,7 @@ public final class MarkdownTextView: NSTextView {
     }
 
     /// Opens the system Emoji & Symbols viewer for this text view. The viewer inserts into the active app, so the
-    /// app is activated for the moment; the sheet hides the app again when it closes.
+    /// app is activated first.
     @objc public func showEmojiPicker(_ sender: Any?) {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)

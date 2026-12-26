@@ -28,6 +28,7 @@ public enum Export {
         ).write(to: url, options: .atomic, originalContentsURL: nil)
     }
 
+    /// The note as a file in `format`.
     /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF and HTML carry them inside;
     ///   RTF drops them (`write` makes RTFD for a note with pictures, and copied rich text includes RTFD).
     public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {

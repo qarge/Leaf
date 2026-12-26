@@ -27,6 +27,7 @@ public enum SealedPicture {
 
     /// The sealed file for a picture's `bytes` and the name it had.
     public static func seal(_ bytes: Data, named name: String, with key: SymmetricKey) throws -> Data {
+        // Both throw the system's own error, whose words the person reads: no caller tells them apart.
         guard key.bitCount == 256 else { throw CryptoKitError.incorrectKeySize }  // as `newKey` and a link make it
         let nameBytes = Data(name.utf8)
         guard nameBytes.count <= 255 else { throw CocoaError(.fileWriteInvalidFileName) }

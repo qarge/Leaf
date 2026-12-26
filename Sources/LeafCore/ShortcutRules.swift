@@ -4,6 +4,7 @@
 /// The owner's rules for shortcuts (audit AP-7). System conflicts are found by the app, which can
 /// ask macOS; everything else is decided here.
 public enum ShortcutRules {
+    /// What is wrong with `combo` as a shortcut of `scope`; empty when nothing is.
     /// - Parameter others: every other Leaf action's title and keys. A list, not keyed by title: a global action and an
     ///   in-sheet one can share a title ("Show Gallery"), and keyed by it, one hid the other.
     public static func issues(

@@ -504,6 +504,7 @@ public final class MarkdownEditor: NSObject {
         invalidateDisplay(fullRange)
     }
 
+    /// Selects the current match, scrolls to it and draws the matches again.
     /// - Parameter redrawing: the ranges whose look changed; the whole text when the matches themselves changed.
     private func showCurrentMatch(redrawing: [NSRange]? = nil) {
         if let index = currentMatch, matches.indices.contains(index) {

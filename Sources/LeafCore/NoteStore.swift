@@ -1614,7 +1614,7 @@ public actor NoteStore {
 
     private func coordinatedRead(_ url: URL) throws -> Data {
         var coordinationError: NSError?
-        var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
+        var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))  // until the coordinator answers
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { url in
             result = Result { try Data(contentsOf: url) }
         }

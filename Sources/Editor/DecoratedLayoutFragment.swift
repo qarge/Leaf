@@ -35,6 +35,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     let decorations: Decorations
     private let quoteIndent: CGFloat
 
+    /// A fragment that draws `decorations` with its text.
     /// - Parameter quoteIndent: how far each level of a quote moves the text in, so its bars stand in that room.
     init(textElement: NSTextElement, range: NSTextRange?, decorations: Decorations, quoteIndent: CGFloat) {
         self.decorations = decorations

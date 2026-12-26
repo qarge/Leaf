@@ -83,7 +83,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         return matchingLine(for: query) ?? (preview.isEmpty ? nil : preview)
     }
 
-    /// Where `query` first appears in the text, and a line around it, when the preview does not show the match.
+    /// The first place in the text where any word of `query` stands, in a line around it; nil when none does.
     private func matchingLine(for query: String, limit: Int = 140) -> String? {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let body = self.body as NSString

@@ -17,7 +17,7 @@ public enum PastedPicture: Sendable, Equatable {
         case .bytes(let data): return data
         case .tiff(let data):
             guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else {
-                throw CocoaError(.fileReadCorruptFile)
+                throw CocoaError(.fileReadCorruptFile)  // AppKit gives no reason; the person reads the system's words
             }
             return png
         }

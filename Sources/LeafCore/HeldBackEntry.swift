@@ -39,6 +39,7 @@ struct HeldBackEntry: Codable, Hashable {
         /// deleted. Throws when that cannot be told, as when its disk is not there.
         func place(lastSeenAt url: URL) throws -> URL? {
             if Self(at: url) == self { return url }
+            // The system's error, as `path(ofNumber:onDiskOf:)` throws: every caller asks only whether one came.
             guard let disk, Self.disk(of: Self.nearest(to: url)) == disk else { throw CocoaError(.fileReadUnknown) }
             guard let path = try Self.path(ofNumber: inode, onDiskOf: url) else { return nil }
             let place = URL(filePath: path, directoryHint: .isDirectory)

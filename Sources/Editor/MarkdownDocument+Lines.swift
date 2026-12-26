@@ -6,6 +6,7 @@ import MarkdownEngine
 
 // MARK: One line
 
+/// A line together with its line break.
 extension MarkdownDocument.Line {
     /// The line's characters and its line break, if it has one.
     var rangeWithBreak: NSRange { NSRange(location: range.location, length: range.length + separatorLength) }

@@ -22,7 +22,7 @@ public struct NoteLock: Sendable, Equatable {
 
     /// The same key and openings written as version 3, which seals the whole note; nil for version 1, which has no
     /// note key to carry over (ADR-0020).
-    public var sealingWhole: NoteLock? {
+    var sealingWhole: NoteLock? {
         switch version {
         case 3: self
         case 2: NoteLock(key: key, header: Data([3]) + header.dropFirst())

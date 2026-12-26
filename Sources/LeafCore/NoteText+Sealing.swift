@@ -27,7 +27,7 @@ extension NoteText {
 
     /// The note in the order a version 3 block opens to (`opened`): the lines of `keys` first, then the rest. A note
     /// sealed whole is kept in that order once written, so a version read from disk merges over the same lines.
-    public func inOpenedOrder(keepingPlain keys: Set<String>) -> NoteText {
+    func inOpenedOrder(keepingPlain keys: Set<String>) -> NoteText {
         guard let (opening, closing) = fences else { return self }
         let (plain, inside) = frontmatterLines(keepingPlain: keys)
         var note = self

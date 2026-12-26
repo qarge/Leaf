@@ -93,7 +93,7 @@ public enum Importer {
     /// What each folder is listed under, keyed by its standardized URL: as much of its path's end as no other folder's
     /// shares, and at least `least[folder]` components, so two chosen folders called Notes read `Bear/Notes` and
     /// `Obsidian/Notes`, and a name nothing shares stays alone.
-    public static func shortNames(of folders: [URL], atLeast least: [URL: Int] = [:]) -> [URL: String] {
+    static func shortNames(of folders: [URL], atLeast least: [URL: Int] = [:]) -> [URL: String] {
         let paths = Dictionary(
             folders.map { ($0.standardizedFileURL, Array($0.standardizedFileURL.pathComponents.dropFirst())) },
             uniquingKeysWith: { first, _ in first })

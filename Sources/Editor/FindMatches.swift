@@ -7,18 +7,18 @@ import Foundation
 /// A query can also be a regular expression, and then `$1` in a replacement stands for a captured group.
 public enum FindMatches {
     /// The compiled query, kept so replacements can use the same expression.
-    public struct Pattern: Sendable {
+    struct Pattern: Sendable {
         /// The query as typed.
-        public let query: String
+        let query: String
         /// The query compiled; nil for plain text and for an expression that does not compile (`isBroken`).
-        public let regularExpression: NSRegularExpression?
+        let regularExpression: NSRegularExpression?
         /// Whether the query was meant as a regular expression but could not be understood.
-        public let isBroken: Bool
+        let isBroken: Bool
         /// Nothing is searched for.
-        public var isEmpty: Bool { query.isEmpty }
+        var isEmpty: Bool { query.isEmpty }
 
         /// A pattern that finds nothing when a regular expression does not compile.
-        public init(_ query: String, isRegularExpression: Bool) {
+        init(_ query: String, isRegularExpression: Bool) {
             self.query = query
             let isExpression = isRegularExpression && !query.isEmpty
             // One that does not compile is shown as such (`isBroken`).
@@ -28,7 +28,7 @@ public enum FindMatches {
         }
 
         /// Every match in `text`, in order; an expression's empty matches (from `a*`, `^`) are left out.
-        public func ranges(in text: String) -> [NSRange] {
+        func ranges(in text: String) -> [NSRange] {
             guard !isBroken else { return [] }
             guard let regularExpression else { return FindMatches.ranges(of: query, in: text) }
             let text = text as NSString
@@ -40,7 +40,7 @@ public enum FindMatches {
         }
 
         /// What `replacement` becomes for the match at `range`: the text itself, or the template filled in.
-        public func replacement(_ replacement: String, for range: NSRange, in text: String) -> String {
+        func replacement(_ replacement: String, for range: NSRange, in text: String) -> String {
             guard let regularExpression else { return replacement }
             // Found again in the whole text, as Replace All finds it: searched for in its own range alone, it could
             // fill other groups (`(?=…)`, `\b`, `a++` look past its end).
@@ -51,7 +51,7 @@ public enum FindMatches {
         }
 
         /// The whole text with every match replaced.
-        public func replacingAll(_ replacement: String, in text: String) -> String {
+        func replacingAll(_ replacement: String, in text: String) -> String {
             let result = NSMutableString(string: text)
             if let regularExpression {
                 // The same matches Find counts: empty ones are skipped, as in `ranges(in:)`.

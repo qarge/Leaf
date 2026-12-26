@@ -44,9 +44,9 @@ public final class MarkdownEditor: NSObject {
     private static let copiedLabelDuration = Duration.seconds(1.5)
     /// The narrowest a picture can be dragged to, in points. A picture that asks for no width is fitted to no less
     /// either, however narrow the text.
-    static let smallestPicture: CGFloat = 40
+    private static let smallestPicture: CGFloat = 40
     /// The widest a picture can be dragged to, in points.
-    static let widestPicture: CGFloat = 4_000
+    private static let widestPicture: CGFloat = 4_000
     /// The height a picture that asks for no width is kept to, in points: about what a sheet shows at once.
     private static let tallestFittedPicture: CGFloat = 520
     /// The longer side a picture is decoded to, in pixels: enough for a wide window on a Retina screen.
@@ -126,7 +126,7 @@ public final class MarkdownEditor: NSObject {
     /// Every match of the current find query.
     private(set) var matches: [NSRange] = []
     /// The place in `matches` of the one shown.
-    private(set) var currentMatch: Int?
+    private var currentMatch: Int?
     private var pattern = FindMatches.Pattern("", isRegularExpression: false)
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
@@ -735,7 +735,7 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
-    static func markdownPath(_ path: String) -> String {
+    private static func markdownPath(_ path: String) -> String {
         Attachments.linkPath(path)
     }
 
@@ -991,7 +991,7 @@ public final class MarkdownEditor: NSObject {
     // MARK: Tasks and reminders
 
     /// Ticks or unticks the checkbox of a task line as an undoable edit.
-    public func toggleTask(inLineAt index: Int) {
+    func toggleTask(inLineAt index: Int) {
         guard
             let edit = EditCommands.toggleTask(
                 inLineAt: index, document: document, selection: textView.selectedRange())
@@ -1007,7 +1007,7 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// For Remind Me: whether the unticked checklist item at the caret has a reminder; nil outside such an item.
-    public var hasReminderAtCaret: Bool? {
+    var hasReminderAtCaret: Bool? {
         guard storage.length > 0, textView.selectedRanges.count == 1 else { return nil }
         let spans = document.spans(inLineAt: document.lineIndex(containing: clamped(textView.selectedRange()).location))
         guard spans.contains(where: \.kind.isUntickedTask) else { return nil }
@@ -1017,7 +1017,7 @@ public final class MarkdownEditor: NSObject {
     // MARK: Wide blocks and the width of the view
 
     /// The room the text leaves for a table or a picture: the container less its line padding.
-    var viewportWidth: CGFloat {
+    private var viewportWidth: CGFloat {
         guard let container = textView.textContainer else { return 400 }
         return container.size.width - container.lineFragmentPadding * 2
     }
@@ -1126,7 +1126,7 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// Format → Table: a small table where the caret is.
-    public func insertTable() {
+    func insertTable() {
         _ = run { EditCommands.insertTable(text: $0, selection: $1) }
     }
 
@@ -1365,7 +1365,7 @@ public final class MarkdownEditor: NSObject {
 
     /// The opening fence of the code block the caret is in, its fences included; nil outside one. The copy button
     /// is drawn inside the text, so this is how the keyboard and VoiceOver reach it (audit A11Y-5).
-    public var codeBlockAtCaret: Int? {
+    var codeBlockAtCaret: Int? {
         guard document.lineCount > 0 else { return nil }
         var index = document.lineIndex(containing: clamped(textView.selectedRange().location))
         while index >= 0 {
@@ -1380,7 +1380,7 @@ public final class MarkdownEditor: NSObject {
 
     /// Copies the code block the caret is in, as its button does. Answers whether there was one.
     @discardableResult
-    public func copyCodeBlockAtCaret() -> Bool {
+    func copyCodeBlockAtCaret() -> Bool {
         guard let fence = codeBlockAtCaret else { return false }
         copyCodeBlock(openingFenceAt: fence)
         return true

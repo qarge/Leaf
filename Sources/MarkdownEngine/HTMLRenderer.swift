@@ -31,7 +31,7 @@ extension MarkdownDocument {
     }
 
     /// The note's markup without the page around it, for the pasteboard and for RTF and PDF.
-    public var htmlBody: String { HTMLRenderer.body(of: self) }
+    var htmlBody: String { HTMLRenderer.body(of: self) }
 }
 
 /// Markdown to HTML. Blocks come from the line facts, inline markup from the spans of each line, so the export
@@ -319,7 +319,7 @@ enum HTMLRenderer {
     private static func isWeb(_ source: String) -> Bool { scheme(of: source).map { $0 != "file" } ?? false }
 
     /// Whether a destination may stay in the page; one without a scheme is a relative path and stays.
-    static func isAllowed(_ destination: String) -> Bool {
+    private static func isAllowed(_ destination: String) -> Bool {
         scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 

@@ -84,7 +84,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     }
 
     /// Where `query` first appears in the text, and a line around it, when the preview does not show the match.
-    public func matchingLine(for query: String, limit: Int = 140) -> String? {
+    private func matchingLine(for query: String, limit: Int = 140) -> String? {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let body = self.body as NSString
         let found = words.compactMap { word -> NSRange? in

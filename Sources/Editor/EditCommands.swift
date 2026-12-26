@@ -79,7 +79,7 @@ enum EditCommands {
     }
 
     /// One level of list indentation. A tab is 4 columns, enough to nest under `- ` and `10. ` alike.
-    static let indentUnit = "\t"
+    private static let indentUnit = "\t"
 
     // MARK: Return
 

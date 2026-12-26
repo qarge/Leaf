@@ -5,7 +5,7 @@ import CryptoKit
 import Foundation
 
 /// Why a sealed picture does not open.
-public enum SealedPictureError: Error, Equatable, Sendable {
+enum SealedPictureError: Error, Equatable, Sendable {
     /// The file is not one of ours: its prefix or version differs.
     case notSealed
     /// The key does not open it, or it was changed.

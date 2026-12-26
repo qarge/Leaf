@@ -73,7 +73,7 @@ final class CompletionPanel: NSPanel {
     }
 
     /// The list's width, in points.
-    static let width: CGFloat = 260
+    private static let width: CGFloat = 260
     /// Around the rows, in points: the panel's corners stay concentric with theirs (DS-2.3).
     private static let inset = EditorLook.Radius.medium - EditorLook.Radius.small
     /// Between the text and the panel, in points.
@@ -89,7 +89,7 @@ final class CompletionPanel: NSPanel {
     /// The suggestions listed, in order.
     private(set) var entries: [Suggestion] = []
     /// The place in `entries` of the selected one.
-    private(set) var selectedIndex = 0
+    private var selectedIndex = 0
     /// Called with the suggestion a click takes.
     var onPick: ((Suggestion) -> Void)?
 

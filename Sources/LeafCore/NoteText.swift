@@ -86,7 +86,7 @@ public struct NoteText: Sendable, Equatable {
 
     /// True when the body is only whitespace and every frontmatter line is blank or one of `keys`.
     /// Such a note holds nothing a person wrote, so it can be deleted without losing anything.
-    public func isBlank(allowingKeys keys: Set<String>) -> Bool {
+    func isBlank(allowingKeys keys: Set<String>) -> Bool {
         body.allSatisfy(\.isWhitespace)
             && innerLines.allSatisfy { line in
                 line.allSatisfy(\.isWhitespace) || Self.keyValue(line).map { keys.contains($0.key) } == true

@@ -50,7 +50,7 @@ public enum Export {
 
     /// The note as styled text, for the pasteboard and for PDF and RTF.
     /// - Parameter baseURL: the note's folder, so pictures stored next to the notes are found.
-    public static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
+    static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
         let options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
             .documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue,
         ]
@@ -95,7 +95,7 @@ public enum Export {
 
     /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
     /// a picture from the web, a missing or oversized file, or a file that is not a picture.
-    static func dataAddress(of source: String, in folder: URL?) -> String? {
+    private static func dataAddress(of source: String, in folder: URL?) -> String? {
         guard let (data, mime) = storedPicture(source, in: folder) else { return nil }
         return "data:\(mime);base64,\(data.base64EncodedString())"
     }

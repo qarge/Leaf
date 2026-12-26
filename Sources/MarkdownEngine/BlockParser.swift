@@ -150,7 +150,7 @@ enum BlockParser {
     // MARK: Tables
 
     /// The delimiter row below the header: `|---|:--:|`, at least one dash per column. Returns the alignments.
-    static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
+    private static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
         var i = skip(c, from: 0, where: isSpaceOrTab)
         guard i < c.count else { return nil }
         if c[i] == ascii("|") { i += 1 }
@@ -197,7 +197,7 @@ enum BlockParser {
     }
 
     /// The trimmed content of every cell of a row. A leading and a trailing pipe are optional; `\\|` is text.
-    static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
+    private static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
         var cells: [NSRange] = []
         var i = skip(c, from: start, where: isSpaceOrTab)
         if i < c.count, c[i] == ascii("|") { i += 1 }

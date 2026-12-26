@@ -12,7 +12,7 @@ import AppKit
 /// so everything it draws is captured, already resolved, in `decorations`.
 nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     /// The room above and below a picture, half on each side, in points.
-    static let pictureSpacing: CGFloat = 8
+    private static let pictureSpacing: CGFloat = 8
     /// The corner of a picture that resizes it, as a square around the corner, in points.
     static let handleSide: CGFloat = 18
     /// The scroll bar's thickness and its shortest length, and the gap above it, in points.

@@ -6,7 +6,7 @@ import Foundation
 /// How note titles map to file names.
 public enum NoteNaming {
     /// APFS allows 255 UTF-8 bytes per name. Keep room for ".md" and a " 999" collision suffix.
-    static let maxBaseNameBytes = 255 - 3 - 4
+    private static let maxBaseNameBytes = 255 - 3 - 4
 
     /// The note title: the body's first line that says something, in plain words.
     public static func title(of body: String) -> String? {
@@ -77,7 +77,7 @@ public enum NoteNaming {
     }
 
     /// A free name for a conflict copy of `url`: `"<name> (conflict YYYY-MM-DD HH.mm).md"`.
-    public static func conflictURL(for url: URL, date: Date) -> URL {
+    static func conflictURL(for url: URL, date: Date) -> URL {
         let suffix = " (conflict \(DateStamp.minute(date)))"
         let base = truncated(
             url.deletingPathExtension().lastPathComponent, toBytes: maxBaseNameBytes - suffix.utf8.count)

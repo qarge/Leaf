@@ -330,7 +330,7 @@ extension Attachments {
     /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (ADR-0020), and only
     /// with the list as this build writes it. Its plain frontmatter is still read for names: the sealed block is base64
     /// and names nothing.
-    static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
+    private static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
         let note = NoteText(parsing: text)
         guard NoteCipher.isSealed(note.body) else { return true }
         return trustsVersion3 && listsItsPlainLinks(note)

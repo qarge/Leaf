@@ -39,7 +39,7 @@ public actor NoteStore {
     }
 
     /// Frontmatter keys Leaf writes itself, those of a feature beside its code.
-    public static let ownKeys: Set<String> = [
+    static let ownKeys: Set<String> = [
         idKey, createdKey, pinnedKey, colorKey, archivedKey, SelfDelete.periodKey, SelfDelete.dateKey,
         NoteCipher.hintKey, PictureSealing.plainLinksKey,
     ]
@@ -52,11 +52,11 @@ public actor NoteStore {
     /// The colour label (`NoteColor`).
     static let colorKey = "color"
     /// Written by earlier builds; the archive is a folder.
-    static let archivedKey = "archived"
+    private static let archivedKey = "archived"
 
     /// The extended attribute that records when a note went into the trash. The file's own dates are left alone,
     /// so a note put back keeps its modification date.
-    static let trashStampAttribute = "io.github.qarge.Leaf.trashed"
+    private static let trashStampAttribute = "io.github.qarge.Leaf.trashed"
 
     private static let trashDateKeys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
 
@@ -1146,7 +1146,7 @@ public actor NoteStore {
     }
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
-    static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) throws -> [URL] {
+    private static func noteFiles(in folder: URL, prefetching keys: [URLResourceKey] = []) throws -> [URL] {
         try folder.items(prefetching: keys + [.isRegularFileKey]).filter {
             $0.pathExtension.lowercased() == "md"
                 // One that cannot be looked at is left out, and stays as it is.
@@ -1352,7 +1352,7 @@ public actor NoteStore {
     }
 
     /// The notes folder or one of its notebooks: the places whose notes are named after their titles.
-    nonisolated func holdsNotesByTitle(_ folder: URL) -> Bool {
+    private nonisolated func holdsNotesByTitle(_ folder: URL) -> Bool {
         folder.isSameFile(as: self.folder) || notebooks().contains { $0.isSameFile(as: folder) }
     }
 

@@ -66,13 +66,13 @@ public enum Backups {
     /// takes what it has, and a note gone at its turn fails it.
     private static let mostReadings = 5
     /// How a backup's folder name begins; the date follows.
-    static let namePrefix = "Leaf Backup "
+    private static let namePrefix = "Leaf Backup "
     /// The file that says what the backup is, written last.
-    static let manifestName = "Backup.json"
+    private static let manifestName = "Backup.json"
     /// The folder of the notes inside a backup.
-    static let notesName = "Notes"
+    private static let notesName = "Notes"
     /// The folder of an archive that lies outside the notes folder.
-    static let archiveName = "Archive"
+    private static let archiveName = "Archive"
 
     // MARK: Making backups
 

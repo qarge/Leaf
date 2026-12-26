@@ -7,6 +7,8 @@ import Testing
 @testable import LeafCore
 
 @Suite struct NoteTextTests {
+    // MARK: The text comes back as it was
+
     @Test(arguments: [
         "",
         "Just a body",
@@ -19,7 +21,7 @@ import Testing
         "---\nid: 1\n---\n👨‍👩‍👧 Семья 🇺🇦 é\u{301}\n",
         "no trailing newline 🍃",
     ])
-    func parsingRoundTripsExactly(_ text: String) {
+    func parsingRoundTripsExactly(text: String) {
         #expect(NoteText(parsing: text).text == text)
         #expect(Data(NoteText(parsing: text).text.utf8) == Data(text.utf8))
     }
@@ -34,16 +36,16 @@ import Testing
         "---\n\nJust text\n\n---\nmore",
         "---\r\nIntro para\r\n---\r\nRest\r\n",
     ])
-    func textBetweenRulesIsBody(_ file: String) {
+    func textBetweenRulesIsBody(file: String) {
         let text = NoteText(parsing: file)
         #expect(text.frontmatter.isEmpty, "\(file.debugDescription) is text")
         #expect(text.body == file)
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
-    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment,
-    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
-    /// the subscript and the blank check now do too.
+    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment, and `pinned:true` is
+    /// text, so its block is no frontmatter and pins nothing. The sealing, the subscript and the blank check all read
+    /// keys so.
     @Test func aKeyIsReadByOneRule() {
         let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
         #expect(text["color"] == "teal")
@@ -70,7 +72,7 @@ import Testing
         "\u{FEFF}---\nid: 1\n---\nBOM",
         "---\n---\nempty frontmatter",
     ])
-    func keyValueBlocksAreFrontmatterKeptByteForByte(_ file: String) {
+    func keyValueBlocksAreFrontmatterKeptByteForByte(file: String) {
         let text = NoteText(parsing: file)
         #expect(!text.frontmatter.isEmpty, "\(file.debugDescription) is frontmatter")
         #expect(Data(text.text.utf8) == Data(file.utf8))
@@ -105,6 +107,8 @@ import Testing
         #expect(text.frontmatter.isEmpty)
         #expect(text["id"] == nil)
     }
+
+    // MARK: Reading and setting values
 
     @Test func quotedValuesAreReadAndNestedLinesIgnored() {
         let text = NoteText(parsing: "---\ntitle: \"Quoted: value\"\nlist:\n  id: nested\n# id: comment\n---\n")

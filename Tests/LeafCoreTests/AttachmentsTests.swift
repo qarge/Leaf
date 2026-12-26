@@ -61,7 +61,7 @@ import Testing
         let folder = try TemporaryFolder()
         try FileManager.default.createDirectory(
             at: Attachments.folder(in: folder.notes).appending(path: "x.png"), withIntermediateDirectories: true)
-        #expect(throws: (any Error).self) {
+        #expect(throws: CocoaError(.fileWriteInvalidFileName)) {
             try Attachments.save(Data("x".utf8), preferredName: "x", fileExtension: fileExtension, in: folder.notes)
         }
         #expect(!FileManager.default.fileExists(atPath: folder.url.appending(path: "escaped").path))

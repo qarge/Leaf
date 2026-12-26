@@ -27,6 +27,7 @@ struct MarkedText {
         }
     }
 
+    /// `text` with `selection` marked in it: a caret when it is empty.
     static func marking(_ selection: NSRange, in text: String) -> String {
         let text = text as NSString
         let selected = text.substring(with: selection)
@@ -34,10 +35,13 @@ struct MarkedText {
     }
 }
 
+// MARK: The editor by its marked text
+
 extension MarkdownEditor {
     /// The text with its caret or its selection marked.
     var marked: String { MarkedText.marking(textView.selectedRange(), in: text) }
 
+    /// Loads a note with its caret or its selection where `marked` has it.
     func load(marked: String) {
         let marked = MarkedText(marked)
         load(marked.text, selection: marked.selection)
@@ -74,6 +78,7 @@ func makeEditor(size: NSSize = NSSize(width: 500, height: 400)) -> (MarkdownEdit
     return (editor, makeWindow(size: size, showing: editor.scrollView))
 }
 
+/// A window with `view` as its content, never shown.
 func makeWindow(size: NSSize, showing view: NSView) -> NSWindow {
     _ = NSApplication.shared
     let window = NSWindow(
@@ -82,6 +87,25 @@ func makeWindow(size: NSSize, showing view: NSView) -> NSWindow {
     window.contentView = view
     return window
 }
+
+/// Closes the undo group, as the end of each key press does: the run loop turns once.
+func endUndoGroup() {
+    RunLoop.current.run(until: Date())
+}
+
+/// Polls `condition` until it holds, letting other tasks run in between, for `timeout` counted in polls a
+/// millisecond apart. Time the main actor spends on other suites does not count: on a busy runner they held it for
+/// seconds, a deadline on the clock ran out while the awaited save still waited for its turn, and CI failed
+/// (2026-09-21 to 2026-10-01).
+func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+    for _ in 0..<Int(timeout / .milliseconds(1)) {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(1))  // cut short only when the test itself is cancelled
+    }
+    return condition()
+}
+
+// MARK: What is typed and what is shown
 
 extension MarkdownEditor {
     /// Types `text` one character at a time, as the keys do.
@@ -106,23 +130,6 @@ extension MarkdownEditor {
         return line.attribute(key, at: location - document.line(at: index).range.location, effectiveRange: nil)
             as? Value
     }
-}
-
-/// Closes the undo group, as the end of each key press does: the run loop turns once.
-func endUndoGroup() {
-    RunLoop.current.run(until: Date())
-}
-
-/// Polls `condition` until it holds, letting other tasks run in between, for `timeout` counted in polls a
-/// millisecond apart. Time the main actor spends on other suites does not count: on a busy runner they held it for
-/// seconds, a deadline on the clock ran out while the awaited save still waited for its turn, and CI failed
-/// (2026-09-21 to 2026-10-01).
-func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
-    for _ in 0..<Int(timeout / .milliseconds(1)) {
-        if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(1))  // cut short only when the test itself is cancelled
-    }
-    return condition()
 }
 
 // MARK: Fixtures
@@ -158,6 +165,7 @@ func redPicture(width: Int, height: Int) throws -> NSBitmapImageRep {
     return NSBitmapImageRep(cgImage: try #require(context.makeImage()))
 }
 
+/// The PNG file of a red picture.
 func redPNG(width: Int = 80, height: Int = 40) throws -> Data {
     try #require(try redPicture(width: width, height: height).representation(using: .png, properties: [:]))
 }
@@ -166,6 +174,8 @@ func redPNG(width: Int = 80, height: Int = 40) throws -> Data {
 func makePasteboard() -> NSPasteboard {
     NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
 }
+
+// MARK: A calendar that is the same on every Mac
 
 extension Calendar {
     /// The Gregorian calendar in Moscow, three hours ahead of UTC all year, so no test depends on the Mac's settings.

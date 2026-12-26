@@ -143,6 +143,9 @@ import Testing
     private static let newline: EditCommandsTests.Command = {
         EditCommands.tableRow(text: $0, document: $1, selection: $2)
     }
+    private static let insertTable: EditCommandsTests.Command = { text, _, selection in
+        EditCommands.insertTable(text: text, selection: selection)
+    }
 
     // MARK: Tab and Return
 
@@ -216,8 +219,8 @@ import Testing
         #expect(EditCommandsTests.run("plain text‸", split) == nil, "outside a table ⇧Return is left alone")
     }
 
-    /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: from there
-    /// Return went to the first column and Tab chose the same cell again.
+    /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: Return goes
+    /// down its column, and Tab to the next cell.
     @Test func anEmptyCellKnowsItsColumn() {
         #expect(
             EditCommandsTests.run("| a | b | c |\n| --- | --- | --- |\n| 1 | ‸ | 3 |\n| 4 | 5 | 6 |", Self.newline)
@@ -231,10 +234,6 @@ import Testing
     }
 
     // MARK: A new table
-
-    private static let insertTable: EditCommandsTests.Command = { text, _, selection in
-        EditCommands.insertTable(text: text, selection: selection)
-    }
 
     /// It starts a line of its own and ends it (audit ED-14).
     @Test(arguments: [
@@ -284,7 +283,7 @@ import Testing
     }
 
     /// A click in a grid row goes into the cell under the pointer, an empty one too: AppKit's nearest character to
-    /// any point of an empty middle cell was in the next cell, across a hidden pipe (the owner's report, 2026-10-06).
+    /// any point of an empty middle cell is in the next cell, across a hidden pipe (the owner's report, 2026-10-06).
     @Test(arguments: [0.1, 0.5, 0.9]) func aClickInATableRowLandsInTheCellUnderThePointer(across: CGFloat) throws {
         let (editor, window) = makeEditor()
         defer { window.close() }
@@ -324,8 +323,8 @@ import Testing
         #expect(editor.tableAtCaret?.column == 0)
     }
 
-    /// A row emptied in the middle of a table goes, line break and all: left blank, it ended the table there and the
-    /// rows under it became plain text (the owner's report, 2026-10-06). One Undo brings the row back.
+    /// A row emptied in the middle of a table goes, line break and all: left blank, it would end the table there and
+    /// make the rows under it plain text (the owner's report, 2026-10-06). One Undo brings the row back.
     @Test func emptyingARowInTheMiddleRemovesItAndKeepsTheTableWhole() {
         let (editor, window) = makeEditor()
         defer { window.close() }

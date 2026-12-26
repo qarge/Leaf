@@ -16,10 +16,12 @@ func styled(_ line: String) -> [Pair] {
     spans(line).filter { $0.kind != .syntax }
 }
 
+/// What the parser says of one line of `text`.
 func info(_ text: String, line: Int = 0) -> LineInfo {
     MarkdownDocument(text).line(at: line).info
 }
 
+/// A span's kind and the text it covers.
 struct Pair: Equatable, CustomStringConvertible {
     let kind: SpanKind
     let text: String

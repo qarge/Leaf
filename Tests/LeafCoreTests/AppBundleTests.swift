@@ -33,6 +33,6 @@ import Testing
         #expect(!AppBundle.isBackgroundOnly(at: try app([:])))
         #expect(!AppBundle.isBackgroundOnly(at: try app(["LSBackgroundOnly": false])))
         #expect(!AppBundle.isBackgroundOnly(at: try app(["LSUIElement": true])), "a menu bar app may show a window")
-        #expect(!AppBundle.isBackgroundOnly(at: URL(filePath: "/nowhere/Gone.app")), "unknown: as before")
+        #expect(!AppBundle.isBackgroundOnly(at: URL(filePath: "/nowhere/Gone.app")), "a bundle that cannot be read")
     }
 }

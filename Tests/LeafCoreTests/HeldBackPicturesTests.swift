@@ -23,27 +23,41 @@ import os
             discardPicture: { try FileManager.default.removeItem(at: $0) })
     }
 
-    private func picture(_ name: String) throws -> URL {
-        try Attachments.save(Data("png".utf8), preferredName: name, fileExtension: "png", in: folder.notes).url
-    }
+    // MARK: The notes, the pictures and the stores a test makes
+
+    private func picture(_ name: String) throws -> URL { try folder.picture(name) }
 
     @discardableResult
-    private func write(_ text: String, to path: String) throws -> URL {
-        let url = folder.notes.appending(path: path)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
+    private func write(_ text: String, to path: String) throws -> URL { try folder.write(text, to: path) }
 
     /// A version 2 note: its links cannot be read, so it may name any plain picture.
     @discardableResult
     private func olderNote(at path: String) throws -> URL {
-        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
-        let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+        let version2 = NoteCipher.newLock(password: "pw", rounds: 1_000).asVersion2
         return try write(try NoteCipher.seal("![](attachments/a.png)", with: version2), to: path)
     }
 
-    private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+    /// A version 3 note, unlocked in memory, saved with `body`.
+    private func sealedNote(_ body: String) async throws -> Note {
+        try await store.encrypt(
+            try await store.savedNote(body), with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
+    }
+
+    /// A store with this suite's list, opened now, for this suite's notes and recovery folders unless given others. Of
+    /// the stores of one recovery folder only the newest removes originals. What it would send to the Trash is removed.
+    private func openStore(
+        folder notesFolder: URL? = nil, recoveryFolder: URL? = nil, archiveFolder: URL? = nil,
+        pastArchives: [URL] = [], heldBackList: URL? = nil,
+        readFile: @escaping @Sendable (URL) throws -> Data = { try Data(contentsOf: $0) },
+        beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in },
+        lookingForLinks: @escaping @Sendable () -> Void = {}
+    ) -> NoteStore {
+        NoteStore(
+            folder: notesFolder ?? folder.notes, recoveryFolder: recoveryFolder ?? folder.recovery,
+            archiveFolder: archiveFolder, pastArchives: pastArchives, heldBackList: heldBackList ?? list,
+            readFile: readFile, discardPicture: { try FileManager.default.removeItem(at: $0) },
+            beforeRemovingOriginal: beforeRemovingOriginal, lookingForLinks: lookingForLinks)
+    }
 
     /// What the list holds, or nil when there is no list.
     private func listed() throws -> [HeldBackEntry]? {
@@ -58,6 +72,8 @@ import os
     private func entry(_ path: String, isOlder: Bool = false) throws -> HeldBackEntry {
         try #require(try HeldBackEntry.current(at: path, heldBackIn: isOlder ? nil : folder.notes))
     }
+
+    // MARK: Which originals are removed
 
     @Test func theListLiesBesideTheRecoveryFolder() {
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
@@ -87,6 +103,8 @@ import os
         #expect(try listed() == nil, "a picture another note shows is never on the list")
     }
 
+    // MARK: Folders of pictures shared through a link, and notes folders renamed or moved
+
     /// A folder of pictures that is a link may be shared with notes kept elsewhere, which the check never reads.
     @Test func anOriginalInASharedFolderOfPicturesStays() async throws {
         let shared = folder.url.appending(path: "Shared pictures", directoryHint: .isDirectory)
@@ -113,7 +131,7 @@ import os
         let a = try picture("a")
         try write("![](attachments/a.png)", to: "Plain.md")
         try JSONEncoder().encode([try entry(a.standardizedFileURL.path, isOlder: true)]).write(to: list)
-        let next = NoteStore(folder: other.notes, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = store(of: other)
 
         let removal = await next.retryHeldBack(keepingThoseNamedIn: { [] })
 
@@ -125,9 +143,7 @@ import os
     /// Another notes folder, whose real folder of pictures this one's `attachments` is a link to, with a picture.
     private func folderSharingItsPictures() throws -> (folder: TemporaryFolder, picture: URL) {
         let other = try TemporaryFolder()
-        let picture = try Attachments.save(
-            Data("png".utf8), preferredName: "a", fileExtension: "png", in: other.notes
-        ).url
+        let picture = try other.picture("a")
         try FileManager.default.createSymbolicLink(
             at: folder.notes.appending(path: Attachments.folderName),
             withDestinationURL: Attachments.folder(in: other.notes))
@@ -135,11 +151,7 @@ import os
     }
 
     /// A store of another notes folder that shares this one's list, opened now: the newest one removes originals.
-    private func store(of other: TemporaryFolder) -> NoteStore {
-        NoteStore(
-            folder: other.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-    }
+    private func store(of other: TemporaryFolder) -> NoteStore { openStore(folder: other.notes) }
 
     /// A note may write a picture's path in full, or in other letter case: the link it was held back through is known
     /// all the same.
@@ -281,7 +293,7 @@ import os
         try FileManager.default.moveItem(at: folder.notes, to: renamed)
         try FileManager.default.removeItem(at: renamed.appending(path: "Old.md"))
         let moved = renamed.appending(path: "attachments/a.png")
-        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = openStore(folder: renamed)
 
         let removal =
             isRetried
@@ -346,7 +358,7 @@ import os
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: Attachments.folder(in: renamed))
         let real = Attachments.folder(in: renamed).appending(path: name)
         if isSavedAgain { try Data("png, edited".utf8).write(to: real, options: .atomic) }
-        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = openStore(folder: renamed)
 
         #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
@@ -382,7 +394,7 @@ import os
         _ = await store(of: folder).retryHeldBack(keepingThoseNamedIn: { [] })
         #expect(try listed()?.count == 1, "the picture is still on the disk")
         try FileManager.default.removeItem(at: renamed.appending(path: "Old.md"))
-        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = openStore(folder: renamed)
 
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
         #expect(try listed() == nil)
@@ -533,7 +545,7 @@ import os
         try FileManager.default.moveItem(at: folder.notes, to: renamed)
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
         if isRetriedThere {
-            let there = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+            let there = openStore(folder: renamed)
             _ = await there.retryHeldBack(keepingThoseNamedIn: { [] })
             #expect(try listed()?.map(\.notesFolder) == [renamed.resolvingSymlinksInPath().path])
         }
@@ -576,7 +588,7 @@ import os
         let renamed = folder.url.appending(path: "Renamed", directoryHint: .isDirectory)
         try FileManager.default.moveItem(at: folder.notes, to: renamed)
         try FileManager.default.removeItem(at: renamed.appending(path: "Old.md"))
-        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = openStore(folder: renamed)
 
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
         #expect(!exists(renamed.appending(path: "attachments/Sub/b.png")))
@@ -619,9 +631,7 @@ import os
         try FileManager.default.moveItem(at: Attachments.folder(in: folder.notes), to: Attachments.folder(in: inner))
         try FileManager.default.removeItem(at: folder.notes.appending(path: "Old.md"))
         try Data("# Plain".utf8).write(to: inner.appending(path: "Plain.md"))
-        let next = NoteStore(
-            folder: inner, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let next = openStore(folder: inner)
 
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }).removed.count == 1)
         #expect(!exists(inner.appending(path: "attachments/a.png")))
@@ -722,7 +732,7 @@ import os
         try FileManager.default.moveItem(at: folder.notes, to: folder.url.appending(path: "Moved"))
         let real = Attachments.folder(in: renamed).appending(path: "a.png")
         try Data("png, edited".utf8).write(to: real, options: .atomic)
-        let next = NoteStore(folder: renamed, recoveryFolder: folder.recovery, heldBackList: list)
+        let next = openStore(folder: renamed)
 
         #expect(await next.removeOriginals([real], keepingThoseNamedIn: { [] }) == PictureRemovalReport(shared: [real]))
         #expect(exists(real))
@@ -786,7 +796,7 @@ import os
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: disk)
         let notes = link.appending(path: "Notes", directoryHint: .isDirectory)
         let a = try Attachments.save(Data("png".utf8), preferredName: "a", fileExtension: "png", in: notes).url
-        let store = NoteStore(folder: notes, recoveryFolder: folder.recovery, heldBackList: list)
+        let store = openStore(folder: notes)
 
         #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         #expect(!exists(a))
@@ -797,21 +807,20 @@ import os
         let a = try picture("a")
         let attachments = Attachments.folder(in: folder.notes)
         let moved = folder.url.appending(path: "Moved pictures", directoryHint: .isDirectory)
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            beforeRemovingOriginal: { _ in
-                // One that fails shows below: the picture is then removed.
-                try? FileManager.default.moveItem(at: attachments, to: moved)
-                // The same.
-                try? FileManager.default.createSymbolicLink(at: attachments, withDestinationURL: moved)
-            })
+        let store = openStore(beforeRemovingOriginal: { _ in
+            // One that fails shows below: the picture is then removed.
+            try? FileManager.default.moveItem(at: attachments, to: moved)
+            // The same.
+            try? FileManager.default.createSymbolicLink(at: attachments, withDestinationURL: moved)
+        })
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
         #expect(removal == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
     }
+
+    // MARK: What holds an original back, and what the list then says
 
     @Test func theOpenNotesTextKeepsAnOriginal() async throws {
         let a = try picture("a")
@@ -997,9 +1006,7 @@ import os
             .url
         // Its own recovery folder: a store opened after this one for the same folder would hold this one's retries
         // back.
-        let other = NoteStore(
-            folder: otherFolder, recoveryFolder: folder.url.appending(path: "Other recovery"), heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let other = openStore(folder: otherFolder, recoveryFolder: folder.url.appending(path: "Other recovery"))
 
         let retried = await other.retryHeldBack(keepingThoseNamedIn: { [] })
         let ours = await store.retryHeldBack(keepingThoseNamedIn: { [] })
@@ -1031,13 +1038,10 @@ import os
         let older = try olderNote(at: "Old.md")
         _ = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
         try FileManager.default.removeItem(at: older)
-        let replacing = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            beforeRemovingOriginal: { url in
-                try? FileManager.default.removeItem(at: url)  // what fails here shows in the checks below
-                try? Data("someone else's".utf8).write(to: url)  // the same
-            })
+        let replacing = openStore(beforeRemovingOriginal: { url in
+            try? FileManager.default.removeItem(at: url)  // what fails here shows in the checks below
+            try? Data("someone else's".utf8).write(to: url)  // the same
+        })
 
         let retry = await replacing.retryHeldBack(keepingThoseNamedIn: { [] })
 
@@ -1073,14 +1077,11 @@ import os
         let expected = try Set([a, b].map { try entry($0.standardizedFileURL.path) })
         let seen = OSAllocatedUnfairLock<[Set<HeldBackEntry>]>(initialState: [])
         let list = self.list
-        let watching = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            beforeRemovingOriginal: { _ in
-                // A list that cannot be read counts as empty, which the check below refuses.
-                let entries = (try? JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))) ?? []
-                seen.withLock { $0.append(Set(entries)) }
-            })
+        let watching = openStore(beforeRemovingOriginal: { _ in
+            // A list that cannot be read counts as empty, which the check below refuses.
+            let entries = (try? JSONDecoder().decode([HeldBackEntry].self, from: Data(contentsOf: list))) ?? []
+            seen.withLock { $0.append(Set(entries)) }
+        })
 
         let removal = await watching.removeOriginals([a, b], keepingThoseNamedIn: { [] })
 
@@ -1089,16 +1090,40 @@ import os
         #expect(try listed() == nil, "and off the list once removed")
     }
 
+    /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
+    /// the other's entries.
+    @Test func twoStoresSharingTheListLoseNoEntry() async throws {
+        let other = try TemporaryFolder()
+        let stores = [store, openStore(folder: other.notes, recoveryFolder: other.recovery)]
+        var pictures: [(NoteStore, URL)] = []
+        for (index, notes) in [folder.notes, other.notes].enumerated() {
+            // Sealed without a list: it may name any picture, so each is held back and stays listed.
+            try NoteCipher.seal("", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
+                .write(to: notes.appending(path: "Old.md"), atomically: true, encoding: .utf8)
+            for name in 0..<40 {
+                let url = try Attachments.save(Data([1]), preferredName: "\(name)", fileExtension: "png", in: notes).url
+                pictures.append((stores[index], url))
+            }
+        }
+
+        await withTaskGroup { group in
+            for (store, picture) in pictures {
+                group.addTask { _ = await store.removeOriginals([picture], keepingThoseNamedIn: { [] }) }
+            }
+        }
+
+        let held = try Set((listed() ?? []).map(\.path))
+        #expect(held.count == 80)
+        #expect(held == Set(pictures.map(\.1.standardizedFileURL.path)))
+    }
+
     // MARK: An original is removed only once it is on the list
 
     /// A store whose list lies in `folder`, a folder of its own.
     private func store(listIn folder: URL) throws -> (store: NoteStore, list: URL) {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let list = folder.appending(path: "Held back.json")
-        let store = NoteStore(
-            folder: self.folder.notes, recoveryFolder: self.folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-        return (store, list)
+        return (openStore(heldBackList: list), list)
     }
 
     /// Not on the list, an original is never removed, and nothing would try again: it is said as unrecorded.
@@ -1150,9 +1175,7 @@ import os
         let a = try picture("a")
         let readOnly = folder.url.appending(path: "Read only")
         let (store, list) = try store(listIn: readOnly)
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Photo\n![](attachments/a.png)"
-        note = try await store.save(note)
+        var note = try await store.savedNote("# Photo\n![](attachments/a.png)")
         let before = try Data(contentsOf: note.url)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
         defer { restorePermissions(of: readOnly.path) }
@@ -1171,9 +1194,7 @@ import os
     /// a quit before the removal leaves them on the list, and the next retry finishes.
     @Test func originalsListedWithTheSealedSaveOutliveAQuit() async throws {
         let a = try picture("a")
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Photo\n![](attachments/a.png)"
-        note = try await store.save(note)
+        var note = try await store.savedNote("# Photo\n![](attachments/a.png)")
         let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
         #expect(sealed.originals == [a])
 
@@ -1185,12 +1206,9 @@ import os
 
         let list = self.list
         let listedAtRemoval = OSAllocatedUnfairLock<Data?>(initialState: nil)
-        let next = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            beforeRemovingOriginal: { _ in
-                listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) }  // nil is refused below
-            })
+        let next = openStore(beforeRemovingOriginal: { _ in
+            listedAtRemoval.withLock { $0 = try? Data(contentsOf: list) }  // nil is refused below
+        })
         #expect(await next.retryHeldBack(keepingThoseNamedIn: { [] }) == PictureRemovalReport(removed: [a]))
         let atRemoval = try #require(listedAtRemoval.withLock { $0 })
         #expect(
@@ -1201,28 +1219,20 @@ import os
 
     /// A store whose reads of note files fail while `failing` is set, so a save stops after its journal entry.
     private func storeFailingReads() -> (store: NoteStore, failing: OSAllocatedUnfairLock<Bool>) {
-        let failing = OSAllocatedUnfairLock(initialState: false)
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { url in
-                if failing.withLock({ $0 }) { throw CocoaError(.fileReadUnknown) }
-                return try Data(contentsOf: url)
-            }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-        return (store, failing)
+        let (read, failing) = flakyReader()
+        return (openStore(readFile: read), failing)
     }
 
     /// A plain note linking `a.png`, saved by `store`, and a sealed save of it that fails after its journal entry: the
     /// person may then delete the link, so nothing is listed.
     private func failedSealedSave(of a: URL) async throws -> Note {
         let (store, failing) = storeFailingReads()
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Photo\n![](attachments/a.png)"
-        note = try await store.save(note)
+        let note = try await store.savedNote("# Photo\n![](attachments/a.png)")
         let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
         var sealing = note
         sealing.body = sealed.body
         failing.withLock { $0 = true }
-        await #expect(throws: (any Error).self) {
+        await #expect(throws: CocoaError(.fileReadUnknown)) {
             try await store.encrypt(
                 sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
         }
@@ -1244,9 +1254,7 @@ import os
     @Test func recoveryListsTheOriginalsOfTheSaveItWritesBack() async throws {
         let a = try picture("a")
         let note = try await failedSealedSave(of: a)
-        let nextLaunch = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let nextLaunch = openStore()
 
         let outcomes = try await nextLaunch.recoverPendingSaves()
 
@@ -1283,14 +1291,12 @@ import os
     @Test func theCopiesOfAFailedSealedSaveWaitForItsJournalEntry() async throws {
         let a = try picture("a")
         let (store, failing) = storeFailingReads()
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Photo\n![](attachments/a.png)"
-        note = try await store.save(note)
+        var note = try await store.savedNote("# Photo\n![](attachments/a.png)")
         let sealed = try PictureSealing.sealLinks(in: note.body, notesFolder: folder.notes)
         var sealing = note
         sealing.body = sealed.body
         failing.withLock { $0 = true }
-        await #expect(throws: (any Error).self) {
+        await #expect(throws: CocoaError(.fileReadUnknown)) {
             try await store.encrypt(
                 sealing, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil, holdingBack: [a])
         }
@@ -1305,48 +1311,14 @@ import os
         #expect(exists(a))
     }
 
-    /// The walk reads every note and file: a save goes on meanwhile.
-    /// One list, and a store for each notes folder, as when the folder changes during a sweep: neither writes over
-    /// the other's entries.
-    @Test func twoStoresSharingTheListLoseNoEntry() async throws {
-        let other = try TemporaryFolder()
-        let stores = [
-            store,
-            NoteStore(
-                folder: other.notes, recoveryFolder: other.recovery, heldBackList: list,
-                readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) }),
-        ]
-        var pictures: [(NoteStore, URL)] = []
-        for (index, notes) in [folder.notes, other.notes].enumerated() {
-            // Sealed without a list: it may name any picture, so each is held back and stays listed.
-            try NoteCipher.seal("", with: NoteCipher.newLock(password: "pw", rounds: 1_000))
-                .write(to: notes.appending(path: "Old.md"), atomically: true, encoding: .utf8)
-            for name in 0..<40 {
-                let url = try Attachments.save(Data([1]), preferredName: "\(name)", fileExtension: "png", in: notes).url
-                pictures.append((stores[index], url))
-            }
-        }
-
-        await withTaskGroup { group in
-            for (store, picture) in pictures {
-                group.addTask { _ = await store.removeOriginals([picture], keepingThoseNamedIn: { [] }) }
-            }
-        }
-
-        let held = try Set((listed() ?? []).map(\.path))
-        #expect(held.count == 80)
-        #expect(held == Set(pictures.map(\.1.standardizedFileURL.path)))
-    }
+    // MARK: The walk, and what changes meanwhile
 
     /// The open notes are read again after the walk, right before anything is removed: a link pasted meanwhile keeps
     /// the picture.
     @Test func aLinkPastedDuringTheWalkKeepsThePicture() async throws {
         let a = try picture("a")
         let pasted = OSAllocatedUnfairLock(initialState: "")
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            lookingForLinks: { pasted.withLock { $0 = "![](attachments/a.png)" } })
+        let store = openStore(lookingForLinks: { pasted.withLock { $0 = "![](attachments/a.png)" } })
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [pasted.withLock { $0 }] })
 
@@ -1355,19 +1327,17 @@ import os
         #expect(try listed() == nil, "named in an open note, it is that note’s picture now")
     }
 
+    /// The walk reads every note and file: a save goes on meanwhile.
     @Test func aSaveIsNotHeldUpByTheWalk() async throws {
         let a = try picture("a")
         let walking = OSAllocatedUnfairLock(initialState: false)
         let released = OSAllocatedUnfairLock(initialState: false)
         let release = DispatchSemaphore(value: 0)
-        let slow = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            lookingForLinks: {
-                walking.withLock { $0 = true }
-                _ = release.wait(timeout: .now() + 60)
-                released.withLock { $0 = true }
-            })
+        let slow = openStore(lookingForLinks: {
+            walking.withLock { $0 = true }
+            _ = release.wait(timeout: .now() + 60)
+            released.withLock { $0 = true }
+        })
         var note = try await slow.createNote(untitledPrefix: "Untitled")
         let sweep = Task { await slow.removeOriginals([a], keepingThoseNamedIn: { [] }) }
         try #require(await eventually { walking.withLock { $0 } }, "the walk began")
@@ -1386,18 +1356,15 @@ import os
         let a = try picture("a")
         let other = folder.notes.appending(path: "Other.md")
         let first = OSAllocatedUnfairLock(initialState: true)
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            lookingForLinks: {
-                guard
-                    first.withLock({ isFirst in
-                        defer { isFirst = false }
-                        return isFirst
-                    })
-                else { return }
-                _ = FileManager.default.createFile(atPath: other.path, contents: Data("saved during the walk".utf8))
-            })
+        let store = openStore(lookingForLinks: {
+            guard
+                first.withLock({ isFirst in
+                    defer { isFirst = false }
+                    return isFirst
+                })
+            else { return }
+            _ = FileManager.default.createFile(atPath: other.path, contents: Data("saved during the walk".utf8))
+        })
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -1452,9 +1419,7 @@ import os
     @Test func anOlderStoresSaveEndingAfterTheWalkHoldsThePictureBack() async throws {
         let a = try picture("a")
         let older = store
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let store = openStore()
         var other = try await older.createNote(untitledPrefix: "Untitled")
         other.body = "![](attachments/a.png)"
         let reads = OSAllocatedUnfairLock(initialState: 0)
@@ -1491,14 +1456,8 @@ import os
     @Test func anOlderStoreHoldsThePicturesBack() async throws {
         let a = try picture("a")
         let older = store
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery,
-            archiveFolder: folder.url.appending(path: "Elsewhere", directoryHint: .isDirectory), heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "![](attachments/a.png)"
-        note = try await store.save(note)
-        _ = try await store.archive(note)
+        let store = openStore(archiveFolder: folder.url.appending(path: "Elsewhere", directoryHint: .isDirectory))
+        _ = try await store.archive(try await store.savedNote("![](attachments/a.png)"))
 
         #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
@@ -1515,17 +1474,13 @@ import os
         try "![](attachments/a.png)".write(
             to: elsewhere.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
         let newer = OSAllocatedUnfairLock<NoteStore?>(initialState: nil)
-        let older = NoteStore(
-            folder: notes, recoveryFolder: recovery, heldBackList: list, readFile: { try Data(contentsOf: $0) },
-            discardPicture: { try FileManager.default.removeItem(at: $0) },
-            lookingForLinks: {
-                newer.withLock { store in
-                    store =
-                        store
-                        ?? NoteStore(
-                            folder: notes, recoveryFolder: recovery, archiveFolder: elsewhere, heldBackList: list)
-                }
-            })
+        let older = openStore(lookingForLinks: {
+            newer.withLock { store in
+                store =
+                    store
+                    ?? NoteStore(folder: notes, recoveryFolder: recovery, archiveFolder: elsewhere, heldBackList: list)
+            }
+        })
 
         #expect(await older.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(heldBack: [a]))
         #expect(exists(a))
@@ -1539,13 +1494,10 @@ import os
         let a = try picture("a")
         let finder = folder.notes.appending(path: ".DS_Store")
         let pasted = Attachments.folder(in: folder.notes).appending(path: "b.png")
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) },
-            lookingForLinks: {
-                _ = FileManager.default.createFile(atPath: finder.path, contents: Data("view".utf8))
-                _ = FileManager.default.createFile(atPath: pasted.path, contents: Data("png".utf8))
-            })
+        let store = openStore(lookingForLinks: {
+            _ = FileManager.default.createFile(atPath: finder.path, contents: Data("view".utf8))
+            _ = FileManager.default.createFile(atPath: pasted.path, contents: Data("png".utf8))
+        })
 
         let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
 
@@ -1555,17 +1507,9 @@ import os
 
     // MARK: A version 3 note lists the plain files it still links
 
-    /// A version 3 note, unlocked in memory, saved with `body`.
-    private func sealedNote(_ body: String) async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = body
-        note = try await store.save(note)
-        return try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
-    }
-
     /// The `plain-links` lines of the note's file, which are plain.
     private func marks(in note: Note) throws -> [String] {
-        try String(contentsOf: note.url, encoding: .utf8).split(separator: "\n").map(String.init)
+        try readString(note.url).split(separator: "\n").map(String.init)
             .filter { $0.hasPrefix(PictureSealing.plainLinksKey + ":") }
     }
 
@@ -1728,9 +1672,7 @@ import os
     @Test func aMergedNoteListsWhatItLinks() async throws {
         var note = try await sealedNote("# Photo\n![](attachments/a.png)\nmiddle\nend")
         let key = try #require(note.lock)
-        let other = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"), heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
+        let other = openStore(recoveryFolder: folder.url.appending(path: "other"))
         var theirs = try await other.unlock(try await other.open(note.url), with: key)
         theirs.body += "\n![](attachments/b.png)"
         _ = try await other.save(theirs)
@@ -1740,6 +1682,13 @@ import os
 
         #expect(merged.body == "# Photo\nmiddle\nend\n![](attachments/b.png)")
         #expect(try marks(in: merged) == ["plain-links: b.png"])
+    }
+
+    @Test func removingTheEncryptionDropsTheList() async throws {
+        let note = try await sealedNote("# Photo\n![](attachments/a.png)")
+        let plain = try await store.removeEncryption(note)
+        #expect(try marks(in: plain).isEmpty)
+        #expect(plain.text[PictureSealing.plainLinksKey] == nil)
     }
 
     // MARK: Version 3 notes an older build wrote
@@ -1834,8 +1783,7 @@ import os
                 FileManager.default.contentsOfDirectory(at: folder.recovery, includingPropertiesForKeys: nil).first)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: entry.path)
         case "version 2":
-            let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
-            try journal(try NoteCipher.seal("![](attachments/a.png)", with: version2))
+            try journal(try NoteCipher.seal("![](attachments/a.png)", with: lock.asVersion2))
         default: try journal(try NoteCipher.seal("![](attachments/a.png)", with: lock))
         }
 
@@ -1843,113 +1791,6 @@ import os
 
         #expect(removal.heldBack == [a])
         #expect(exists(a))
-    }
-
-    /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may, and so may one
-    /// Leaf cannot look at: a disk not mounted, or a folder Leaf may not search.
-    @Test(arguments: [
-        "not made yet", "on a disk not there", "linked to a disk not there", "in a folder Leaf cannot search",
-        "a disk not mounted",
-    ])
-    func anArchiveNotMadeYetHoldsNothing(kind: String) async throws {
-        let a = try picture("a")
-        let disk = folder.url.appending(path: "Disk")
-        if kind != "on a disk not there" {
-            try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
-        }
-        if kind == "linked to a disk not there" {
-            try FileManager.default.createSymbolicLink(
-                at: disk.appending(path: "Archive"), withDestinationURL: URL(filePath: "/Volumes/Not There/Archive"))
-        }
-        var archive = disk.appending(path: "Archive")
-        if kind == "in a folder Leaf cannot search" {
-            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: disk.path)
-        }
-        defer { restorePermissions(of: disk.path) }
-        if kind == "a disk not mounted" { archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)") }
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: archive,
-            heldBackList: list, readFile: { try Data(contentsOf: $0) },
-            discardPicture: { try FileManager.default.removeItem(at: $0) })
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(
-            removal
-                == (kind == "not made yet" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
-    }
-
-    /// Notes archived before the archive folder changed stay where they were: their links keep a picture.
-    @Test func aNoteInAnArchiveUsedBeforeKeepsItsPicture() async throws {
-        let a = try picture("a")
-        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
-        try "![](attachments/a.png)".write(to: before.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery,
-            archiveFolder: folder.url.appending(path: "Archive now", directoryHint: .isDirectory),
-            pastArchives: [before],
-            heldBackList: list, readFile: { try Data(contentsOf: $0) },
-            discardPicture: { try FileManager.default.removeItem(at: $0) })
-
-        #expect(
-            await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
-        #expect(exists(a))
-    }
-
-    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: walked as the
-    /// link, it was no folder, and every picture was held back for good.
-    @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
-        let a = try picture("a")
-        let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
-        try "![](attachments/a.png)".write(to: real.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
-        let link = folder.url.appending(path: "Archive link")
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: link, heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
-        #expect(exists(a))
-    }
-
-    /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
-    /// Encrypt names it.
-    @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {
-        let a = try picture("a")
-        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
-        _ = try olderNote(at: "../Archive before/Old.md")
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before], heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(removal.heldBack == [a])
-        #expect(
-            removal.olderNotes.map { $0.resolvingSymlinksInPath() }
-                == [before.appending(path: "Old.md").resolvingSymlinksInPath()])
-    }
-
-    /// An archive used before follows the rules of the one in use: gone from a folder that is there, it holds nothing;
-    /// on a disk not mounted, it may hold notes.
-    @Test(arguments: ["gone", "on a disk not mounted"])
-    func anArchiveUsedBeforeFollowsTheArchiveRules(kind: String) async throws {
-        let a = try picture("a")
-        let before =
-            kind == "gone"
-            ? folder.url.appending(path: "Archive before") : URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)")
-        let store = NoteStore(
-            folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [before], heldBackList: list,
-            readFile: { try Data(contentsOf: $0) }, discardPicture: { try FileManager.default.removeItem(at: $0) })
-
-        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
-
-        #expect(removal == (kind == "gone" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
     }
 
     /// A file in the journal that does not decode is no entry of Leaf's: recovery leaves it alone and never writes it
@@ -1989,24 +1830,107 @@ import os
         #expect(exists(a))
     }
 
-    @Test func removingTheEncryptionDropsTheList() async throws {
-        let note = try await sealedNote("# Photo\n![](attachments/a.png)")
-        let plain = try await store.removeEncryption(note)
-        #expect(try marks(in: plain).isEmpty)
-        #expect(plain.text[PictureSealing.plainLinksKey] == nil)
+    // MARK: The archive folders, the one in use and those used before
+
+    /// An archive folder chosen but not made yet holds no note; one on a disk that is not there now may, and so may one
+    /// Leaf cannot look at: a disk not mounted, or a folder Leaf may not search.
+    @Test(arguments: [
+        "not made yet", "on a disk not there", "linked to a disk not there", "in a folder Leaf cannot search",
+        "a disk not mounted",
+    ])
+    func anArchiveNotMadeYetHoldsNothing(kind: String) async throws {
+        let a = try picture("a")
+        let disk = folder.url.appending(path: "Disk")
+        if kind != "on a disk not there" {
+            try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
+        }
+        if kind == "linked to a disk not there" {
+            try FileManager.default.createSymbolicLink(
+                at: disk.appending(path: "Archive"), withDestinationURL: URL(filePath: "/Volumes/Not There/Archive"))
+        }
+        var archive = disk.appending(path: "Archive")
+        if kind == "in a folder Leaf cannot search" {
+            try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: disk.path)
+        }
+        defer { restorePermissions(of: disk.path) }
+        if kind == "a disk not mounted" { archive = URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)") }
+        let store = openStore(archiveFolder: archive)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(
+            removal
+                == (kind == "not made yet" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
+    }
+
+    /// Notes archived before the archive folder changed stay where they were: their links keep a picture.
+    @Test func aNoteInAnArchiveUsedBeforeKeepsItsPicture() async throws {
+        let a = try picture("a")
+        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: before, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: before.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let store = openStore(
+            archiveFolder: folder.url.appending(path: "Archive now", directoryHint: .isDirectory),
+            pastArchives: [before])
+
+        #expect(
+            await store.removeOriginals([a], keepingThoseNamedIn: { [] }) == PictureRemovalReport(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    /// An archive folder that is a link to a folder is read through the link, as the store lists notes: the link
+    /// itself is no folder, and walking it would hold every picture back for good.
+    @Test func aNoteInAnArchiveReachedThroughALinkKeepsItsPicture() async throws {
+        let a = try picture("a")
+        let real = folder.url.appending(path: "Archive real", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try "![](attachments/a.png)".write(to: real.appending(path: "Archived.md"), atomically: true, encoding: .utf8)
+        let link = folder.url.appending(path: "Archive link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let store = openStore(archiveFolder: link)
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == PictureRemovalReport(namedElsewhere: [a]))
+        #expect(exists(a))
+    }
+
+    /// An older encrypted note in an archive used before holds the originals back like one in the archive in use, and
+    /// Encrypt names it.
+    @Test func anOlderEncryptedNoteInAnArchiveUsedBeforeIsNamed() async throws {
+        let a = try picture("a")
+        let before = folder.url.appending(path: "Archive before", directoryHint: .isDirectory)
+        _ = try olderNote(at: "../Archive before/Old.md")
+        let store = openStore(pastArchives: [before])
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal.heldBack == [a])
+        #expect(
+            removal.olderNotes.map { $0.resolvingSymlinksInPath() }
+                == [before.appending(path: "Old.md").resolvingSymlinksInPath()])
+    }
+
+    /// An archive used before follows the rules of the one in use: gone from a folder that is there, it holds nothing;
+    /// on a disk not mounted, it may hold notes.
+    @Test(arguments: ["gone", "on a disk not mounted"])
+    func anArchiveUsedBeforeFollowsTheArchiveRules(kind: String) async throws {
+        let a = try picture("a")
+        let before =
+            kind == "gone"
+            ? folder.url.appending(path: "Archive before") : URL(filePath: "/Volumes/Leaf Test \(UUID().uuidString)")
+        let store = openStore(pastArchives: [before])
+
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+
+        #expect(removal == (kind == "gone" ? PictureRemovalReport(removed: [a]) : PictureRemovalReport(heldBack: [a])))
     }
 
     // MARK: Pictures written back by a Remove Encryption that failed
 
-    private func sealedNote() async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Photo"
-        note = try await store.save(note)
-        return try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
-    }
-
     @Test func picturesWrittenBackForANoteStillSealedAreRemovedForGood() async throws {
-        let note = try await sealedNote()
+        let note = try await sealedNote("# Photo")
         let a = try picture("a")
 
         #expect(await store.removeWrittenBack([a], of: note) == [], "none kept")
@@ -2017,7 +1941,7 @@ import os
     /// The note's plain text waits in the journal, and the next launch puts it back: it links them by name.
     @Test(arguments: ["", "-unrecovered-0D5F7E2A-4B8C-4A39-9E61-5C2B7D1F3A40"])
     func aJournalEntryOfTheNoteKeepsThem(suffix: String) async throws {
-        let note = try await sealedNote()
+        let note = try await sealedNote("# Photo")
         let a = try picture("a")
         try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: folder.recovery.appending(path: "\(note.id.uuidString)\(suffix).json"))
@@ -2028,7 +1952,7 @@ import os
 
     /// An entry that cannot be read may be the note's, whatever its name: recovery reads the id it holds.
     @Test func aJournalEntryThatCannotBeReadKeepsThem() async throws {
-        let note = try await sealedNote()
+        let note = try await sealedNote("# Photo")
         let a = try picture("a")
         try FileManager.default.createDirectory(at: folder.recovery, withIntermediateDirectories: true)
         let entry = folder.recovery.appending(path: "\(UUID().uuidString).json")
@@ -2044,7 +1968,7 @@ import os
 
     /// The note is read through file coordination, as iCloud would leave it: a presenter that has it plain saves first.
     @Test func aNoteAnotherAppHoldsPlainKeepsThem() async throws {
-        let note = try await sealedNote()
+        let note = try await sealedNote("# Photo")
         let a = try picture("a")
         let other = UnsavedPlainText(at: note.url, text: "# Photo\n![](attachments/a.png)\n")
         NSFileCoordinator.addFilePresenter(other)
@@ -2055,7 +1979,7 @@ import os
     }
 
     @Test func aPlainNoteOnDiskKeepsThem() async throws {
-        let note = try await sealedNote()
+        let note = try await sealedNote("# Photo")
         let a = try picture("a")
         try "# Photo\n![](attachments/a.png)\n".write(to: note.url, atomically: true, encoding: .utf8)
 

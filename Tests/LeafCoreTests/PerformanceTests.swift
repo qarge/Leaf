@@ -10,7 +10,7 @@ import Testing
 /// and the real numbers are printed (as in MarkdownEngineTests).
 @Suite struct PerformanceTests {
     /// The `plain-links` list is made on every write of an encrypted note: read where the text points into the folder,
-    /// never by searching the text for each file, which took seconds for a long note and a folder of a thousand
+    /// never by searching the text for each file, which takes seconds for a long note and a folder of a thousand
     /// pictures.
     @Test func listingPlainLinksStaysQuickWithAThousandPictures() throws {
         let folder = try TemporaryFolder()
@@ -45,9 +45,7 @@ import Testing
         note = try await store.encrypt(note, with: NoteCipher.newLock(password: "pw", rounds: 1_000), hint: nil)
         note.body += "\nOne more line."
         let unlocked = note
-        let start = ContinuousClock.now
-        note = try await store.save(unlocked)
-        let took = ContinuousClock.now - start
+        let took = try await ContinuousClock().measure { note = try await store.save(unlocked) }
         print("save of an unlocked 2,000-line encrypted note, 20 of 1,000 pictures linked: \(took)")
         #expect(
             NoteText(parsing: try readString(note.url))[PictureSealing.plainLinksKey]?.split(separator: " ").count == 20

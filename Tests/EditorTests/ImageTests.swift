@@ -304,7 +304,7 @@ import Testing
     }
 
     /// Return at the end of a picture's markup: the new line, and the caret on it, come under the picture, not over
-    /// it (the owner's report, 2026-10-06: TextKit put the empty last line straight under the hidden markup).
+    /// it (the owner's report, 2026-10-06). TextKit puts the empty last line straight under the hidden markup.
     @Test func returnAfterAPictureLeavesTheCaretUnderIt() async throws {
         try redPNG(width: 400, height: 200).write(to: folder.url.appending(path: "pic.png"))
         editor.load(marked: "![](pic.png)‸")

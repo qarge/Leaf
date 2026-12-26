@@ -58,7 +58,8 @@ import Testing
         #expect(pdf.count > 1_000)
     }
 
-    /// A picture on the web must not stall PDF or rich-text export: it waited a minute, then failed (audit ED-6).
+    /// A picture on the web must not stall PDF or rich-text export: waiting for one takes a minute, then fails
+    /// (audit ED-6).
     @Test func webPicturesDoNotStallRichTextOrPDF() throws {
         let body = "# Note\n\n![remote](http://10.255.255.1/never.png)\n\nafter"
         var text: NSAttributedString?
@@ -176,7 +177,7 @@ import Testing
     }
 
     /// A picture taller than a page is one line no page can hold: AppKit moves the cut back to the line's top, and the
-    /// pages never advanced. It is cut through, as the print machinery does.
+    /// pages would never advance. It is cut through, as the print machinery does.
     @Test func aLineTallerThanAPageEnds() throws {
         try redPNG(width: 100, height: 3000).write(to: folder.attachments.appending(path: "tall.png"))
 
@@ -188,8 +189,8 @@ import Testing
         #expect(document.string?.contains("Below") == true, "the text after the picture is drawn")
     }
 
-    /// Each page holds only the lines it shows: a page drew a whole paragraph and hid what fell outside it, so a search
-    /// in Preview found a page's neighbouring lines on it.
+    /// Each page holds only the lines it shows: with a whole paragraph drawn and what falls outside the page hidden, a
+    /// search in Preview would find a page's neighbouring lines on it.
     @Test(arguments: [" ", "\n\n"]) func eachWordIsOnOnePage(apart space: String) throws {
         let words = (1...1500).map { String(format: "w%04d", $0) }
         let data = try Export.data(.pdf, body: words.joined(separator: space), title: "t")

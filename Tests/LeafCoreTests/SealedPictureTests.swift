@@ -24,7 +24,9 @@ import Testing
     /// file made with it.
     @Test func onlyA256BitKeySealsOrOpens() throws {
         let short = SymmetricKey(size: .bits128)
-        #expect(throws: (any Error).self) { try SealedPicture.seal(png, named: "a.png", with: short) }
+        #expect(throws: CryptoKitError.incorrectKeySize) {
+            try SealedPicture.seal(png, named: "a.png", with: short)
+        }
         let prefix = Data("LEAFPIC".utf8) + Data([1])
         let plain = Data([0, 5]) + Data("a.png".utf8) + png
         let made = try #require(try AES.GCM.seal(plain, using: short, authenticating: prefix).combined)
@@ -104,7 +106,7 @@ import Testing
         for url in unsealed.written { #expect(try Data(contentsOf: url) == png) }
     }
 
-    @Test func linkPathEncodesAsTheEditorDid() {
+    @Test func aLinkPathIsEncodedExceptForItsKey() {
         #expect(Attachments.linkPath("attachments/a (1).png") == "attachments/a%20%281%29.png")
         #expect(Attachments.linkPath("attachments/photo#1.png") == "attachments/photo%231.png")
         let link = SealedPicture.link(to: "attachments/abc.leafpic", key: SealedPicture.newKey())

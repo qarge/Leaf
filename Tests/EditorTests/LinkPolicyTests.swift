@@ -42,7 +42,8 @@ import Testing
     }
 
     /// The commands of the `leaf:` scheme do in a note what they do from another app; the ones that only look go at
-    /// once, one that writes (`new`, and `append`, which is gone) asks first (audit ED-15).
+    /// once, and `new`, which writes, asks first (audit ED-15). So does `append`, which Leaf cannot read: it is still a
+    /// command, never a note's name.
     @Test(arguments: [
         ("leaf://open?id=D6F3A1B2-0000-4000-8000-000000000001", false),
         ("leaf://open?title=Plans", false),
@@ -69,7 +70,7 @@ import Testing
         "leaf://open?id=x&title=new&text=pwned", "leaf://search;new?text=pwned", "leaf://search/../new?text=pwned",
         "leaf://search/%2E%2E/new?text=pwned", "leaf://search%2Fnew?text=pwned", "leaf://%6Eew?text=pwned",
     ])
-    func aLinkThatDoesNotAskNeverWrites(_ destination: String) {
+    func aLinkThatDoesNotAskNeverWrites(destination: String) {
         guard case .leafCommand(let url, asksFirst: false) = action(destination) else { return }
         if case .newNote = LeafLink(url) { Issue.record("\(destination) starts a note without asking") }
     }

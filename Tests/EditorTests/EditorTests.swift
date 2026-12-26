@@ -15,7 +15,7 @@ import Testing
         (editor, window) = makeEditor(size: NSSize(width: 600, height: 800))
     }
 
-    // MARK: Helpers
+    // MARK: Reading the shown text
 
     private func font(at piece: String) throws -> NSFont {
         try #require(try editor.shown(.font, at: piece))
@@ -260,8 +260,8 @@ import Testing
 
     // MARK: Marks behind a paragraph
 
-    /// The empty line at the end of a note lies in the last paragraph's fragment, and a code block's background, a
-    /// quote's bars or a rule reached over it.
+    /// The empty line at the end of a note lies in the last paragraph's fragment, but a code block's background, a
+    /// quote's bars or a rule never reaches over it.
     @Test(arguments: ["```\nx\n```", "> quote", "---"]) func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
         let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
         #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").markedHeight == alone)
@@ -307,7 +307,8 @@ import Testing
 
     // MARK: Tables
 
-    /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics used to trap.
+    /// An empty column at a small font is narrower than the outline's two corners, on which Core Graphics traps before
+    /// macOS 27.
     @Test(arguments: [8, 11, 15]) func aTableOfOneEmptyColumnIsDrawn(fontSize: CGFloat) throws {
         editor.style.fontSize = fontSize
         editor.load("| |\n|-|\n| |\n\nend")
@@ -379,8 +380,8 @@ import Testing
         defer { window.close() }
         let filler = (0..<150).map { "Line \($0)" }.joined(separator: "\n")
         editor.load(filler + "\n# Far heading\n" + filler)
-        let heading = try #require(editor.headings.last)
-        let caret = NSRange(location: heading.location, length: 0)
+        let caret = try editor.range(marked: "‸# Far heading")
+        #expect(editor.headings.last?.location == caret.location)
         editor.selectAtTop(caret)
         let rect = try #require(editor.containerRect(of: caret))
         let top = rect.minY + editor.textView.textContainerInset.height
@@ -467,18 +468,17 @@ import Testing
     }
 }
 
+/// The copy button is drawn inside the text, so the keyboard (Edit → Copy Code Block) and VoiceOver (an action of the
+/// text) copy the code block the caret is in (audit A11Y-5).
 @Suite struct CodeBlockCopyTests {
+    private static let block = "Intro\n```sh\nls -la\necho done\n```\nAfter"
+
     private let editor: MarkdownEditor
     private let window: NSWindow
 
     init() {
         (editor, window) = makeEditor()
     }
-
-    // The copy button is drawn inside the text, so the keyboard (Edit → Copy Code Block) and VoiceOver (an action of
-    // the text) copy the code block the caret is in (audit A11Y-5).
-
-    private static let block = "Intro\n```sh\nls -la\necho done\n```\nAfter"
 
     private var actions: [String] { (editor.textView.accessibilityCustomActions() ?? []).map(\.name) }
 

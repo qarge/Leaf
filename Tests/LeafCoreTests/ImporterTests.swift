@@ -85,6 +85,8 @@ import Testing
 
     init() throws { folder = try TemporaryFolder() }
 
+    // MARK: The files that come in
+
     @Test func aFolderIsCopiedByteForByteIntoANewNotebookAndTheSourceStaysUntouched() throws {
         let source = root.appending(path: "Bear Export")
         try FileManager.default.createDirectory(at: source.appending(path: "Trip"), withIntermediateDirectories: true)
@@ -110,7 +112,7 @@ import Testing
         let odd2 = report.notebook.appending(path: "Odd 🌿.md")
         #expect(try Data(contentsOf: odd2) == Data(odd.utf8))
         #expect(try odd2.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate == old)
-        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
+        let trip = try readString(report.notebook.appending(path: "Trip.md"))
         #expect(trip == "# Trip\n![view](attachments/view%201.png \"t\") ![web](https://x.org/a.png)")
         #expect(try Data(contentsOf: notes.appending(path: "attachments/view 1.png")) == Data([9, 9]))
         #expect(try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted() == before)
@@ -119,76 +121,6 @@ import Testing
         let chosen = try Importer.importFolder(source, files: [source.appending(path: "Odd.md")], into: notes)
         #expect(chosen.imported == 1, "only the chosen files")
         #expect(try FileManager.default.contentsOfDirectory(atPath: chosen.notebook.path) == ["Odd 🌿.md"])
-    }
-
-    /// Only pictures inside the imported folder are copied: a folder beside it whose name merely starts the same way,
-    /// or a link that leads out of it, stays where it is (audit SEC-7).
-    @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
-        let source = root.appending(path: "Export")
-        for folder in [source, notes, root.appending(path: "Export-private")] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data([1]).write(to: root.appending(path: "Export-private/key.png"))
-        try Data([2]).write(to: root.appending(path: "outside.png"))
-        try FileManager.default.createSymbolicLink(
-            at: source.appending(path: "link.png"), withDestinationURL: root.appending(path: "outside.png"))
-        let text = "# Note\n![a](../Export-private/key.png) ![b](link.png)"
-        try Data(text.utf8).write(to: source.appending(path: "Note.md"))
-
-        let report = try Importer.importFolder(source, into: notes)
-
-        #expect(try String(contentsOf: report.notebook.appending(path: "Note.md"), encoding: .utf8) == text)
-        #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
-    }
-
-    /// A link to a file that is no picture copies nothing, even from inside the imported folder: a key or a document
-    /// beside a chosen note stays where it is.
-    @Test func onlyPictureFilesComeIn() throws {
-        let source = root.appending(path: "Export")
-        for folder in [source, notes] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data([1]).write(to: source.appending(path: "id_ed25519"))
-        try Data([2]).write(to: source.appending(path: "statement.pdf"))
-        try Data([3]).write(to: source.appending(path: "view.JPG"))
-        try Data("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](view.JPG)".utf8).write(
-            to: source.appending(path: "N.md"))
-
-        let report = try Importer.importFolder(source, into: notes)
-
-        let imported = try String(contentsOf: report.notebook.appending(path: "N.md"), encoding: .utf8)
-        #expect(imported.hasPrefix("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](attachments/view"))
-        let attachments = try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path)
-        #expect(attachments.count == 1 && attachments[0].hasSuffix(".JPG"), "the picture alone")
-    }
-
-    /// Files chosen on their own: each takes pictures from its own folder
-    /// only, never from a folder the files merely share, and the notebook has the name given.
-    @Test func chosenFilesTakePicturesFromTheirOwnFolders() throws {
-        let downloads = root.appending(path: "Downloads")
-        let documents = root.appending(path: "Documents")
-        for folder in [downloads, documents, notes] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data([1]).write(to: root.appending(path: "shared.png"))
-        try Data([2]).write(to: downloads.appending(path: "beside.png"))
-        let readme = downloads.appending(path: "readme.md")
-        let plan = documents.appending(path: "plan.md")
-        try Data("# Readme\n![a](../shared.png) ![b](beside.png)".utf8).write(to: readme)
-        try Data("# Plan\n![c](../Downloads/beside.png)".utf8).write(to: plan)
-
-        let report = try Importer.importFiles(
-            [(readme, downloads), (plan, documents)], notebookName: "Downloads", into: notes, untitledPrefix: "Untitled"
-        )
-
-        #expect(report.notebook.lastPathComponent == "Downloads")
-        #expect(report.imported == 2)
-        let readmeText = try String(contentsOf: report.notebook.appending(path: "Readme.md"), encoding: .utf8)
-        #expect(readmeText.hasPrefix("# Readme\n![a](../shared.png) ![b](attachments/beside"), "beside it, not above")
-        let planText = try String(contentsOf: report.notebook.appending(path: "Plan.md"), encoding: .utf8)
-        #expect(planText == "# Plan\n![c](../Downloads/beside.png)", "not from a folder beside its own")
-        #expect(
-            try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
     }
 
     /// What chosen items bring in: each file once, the text files of a
@@ -230,6 +162,109 @@ import Testing
         #expect(found.files.map(\.file.lastPathComponent) == ["a.md"])
         #expect(found.unreadable.map(\.lastPathComponent) == ["Locked"])
         #expect(throws: CocoaError.self) { try Importer.files(choosing: [locked]) }
+    }
+
+    @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
+        let created = Date(timeIntervalSince1970: 1_500_000_000)
+        let report = try Importer.importNotes(
+            [
+                .init(markdown: "Same", created: created), .init(markdown: "Same"),
+                .init(markdown: "Same\nother"),
+            ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
+        let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
+        #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
+        #expect(try readString(report.notebook.appending(path: "Same 3.md")) == "Same\nother")
+        let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
+        #expect(first.creationDate == created)
+    }
+
+    // MARK: The pictures that come in with them
+
+    /// Only pictures inside the imported folder are copied: a folder beside it whose name merely starts the same way,
+    /// or a link that leads out of it, stays where it is (audit SEC-7).
+    @Test func picturesOutsideTheImportedFolderAreLeftAlone() throws {
+        let source = root.appending(path: "Export")
+        for folder in [source, notes, root.appending(path: "Export-private")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: root.appending(path: "Export-private/key.png"))
+        try Data([2]).write(to: root.appending(path: "outside.png"))
+        try FileManager.default.createSymbolicLink(
+            at: source.appending(path: "link.png"), withDestinationURL: root.appending(path: "outside.png"))
+        let text = "# Note\n![a](../Export-private/key.png) ![b](link.png)"
+        try Data(text.utf8).write(to: source.appending(path: "Note.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
+        #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
+    }
+
+    /// A link to a file that is no picture copies nothing, even from inside the imported folder: a key or a document
+    /// beside a chosen note stays where it is.
+    @Test func onlyPictureFilesComeIn() throws {
+        let source = root.appending(path: "Export")
+        for folder in [source, notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: source.appending(path: "id_ed25519"))
+        try Data([2]).write(to: source.appending(path: "statement.pdf"))
+        try Data([3]).write(to: source.appending(path: "view.JPG"))
+        try Data("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](view.JPG)".utf8).write(
+            to: source.appending(path: "N.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        let imported = try readString(report.notebook.appending(path: "N.md"))
+        #expect(imported.hasPrefix("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](attachments/view"))
+        let attachments = try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path)
+        #expect(attachments.count == 1 && attachments[0].hasSuffix(".JPG"), "the picture alone")
+    }
+
+    /// Files chosen on their own: each takes pictures from its own folder
+    /// only, never from a folder the files merely share, and the notebook has the name given.
+    @Test func chosenFilesTakePicturesFromTheirOwnFolders() throws {
+        let downloads = root.appending(path: "Downloads")
+        let documents = root.appending(path: "Documents")
+        for folder in [downloads, documents, notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([1]).write(to: root.appending(path: "shared.png"))
+        try Data([2]).write(to: downloads.appending(path: "beside.png"))
+        let readme = downloads.appending(path: "readme.md")
+        let plan = documents.appending(path: "plan.md")
+        try Data("# Readme\n![a](../shared.png) ![b](beside.png)".utf8).write(to: readme)
+        try Data("# Plan\n![c](../Downloads/beside.png)".utf8).write(to: plan)
+
+        let report = try Importer.importFiles(
+            [(readme, downloads), (plan, documents)], notebookName: "Downloads", into: notes, untitledPrefix: "Untitled"
+        )
+
+        #expect(report.notebook.lastPathComponent == "Downloads")
+        #expect(report.imported == 2)
+        let readmeText = try readString(report.notebook.appending(path: "Readme.md"))
+        #expect(readmeText.hasPrefix("# Readme\n![a](../shared.png) ![b](attachments/beside"), "beside it, not above")
+        let planText = try readString(report.notebook.appending(path: "Plan.md"))
+        #expect(planText == "# Plan\n![c](../Downloads/beside.png)", "not from a folder beside its own")
+        #expect(
+            try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
+    }
+
+    /// A picture anywhere in the imported folder comes in (review RV-18), such as an Obsidian vault's `attachments`
+    /// beside the folder of notes (the owner's choice, 2026-10-01).
+    @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
+        let source = root.appending(path: "Vault")
+        for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data([7]).write(to: source.appending(path: "attachments/photo.png"))
+        try Data("# Trip\n![p](../attachments/photo.png)".utf8).write(to: source.appending(path: "Notes/Trip.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        let trip = try readString(report.notebook.appending(path: "Trip.md"))
+        #expect(trip == "# Trip\n![p](attachments/photo.png)")
+        #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
     }
 
     /// A picture's name may hold spaces, as one without a name does: the link is written so that Markdown reads it.
@@ -307,6 +342,8 @@ import Testing
         #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
     }
 
+    // MARK: Chosen folders told apart in the list
+
     /// Chosen folders of one name are listed apart: each by as much of its path's end as no
     /// other chosen folder shares, two called Notes in folders called 2024 too; a name nothing shares stays short.
     @Test func chosenFoldersOfOneNameAreListedApart() {
@@ -337,37 +374,6 @@ import Testing
             Importer.headings(of: files) == [
                 "p/Notes", "q/2024/Notes", "2024", "r/2024/Notes", "r/2024/Notes", "2024/Ideas",
             ])
-    }
-
-    /// Review RV-18 (the owner's choice): a picture anywhere in the imported folder comes in, such as an Obsidian
-    /// vault's `attachments` beside the folder of notes.
-    @Test func picturesElsewhereInTheImportedFolderComeIn() throws {
-        let source = root.appending(path: "Vault")
-        for folder in [source.appending(path: "Notes"), source.appending(path: "attachments"), notes] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data([7]).write(to: source.appending(path: "attachments/photo.png"))
-        try Data("# Trip\n![p](../attachments/photo.png)".utf8).write(to: source.appending(path: "Notes/Trip.md"))
-
-        let report = try Importer.importFolder(source, into: notes)
-
-        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
-        #expect(trip == "# Trip\n![p](attachments/photo.png)")
-        #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
-    }
-
-    @Test func notesFromAnotherAppNeverTakeAnExistingName() throws {
-        let created = Date(timeIntervalSince1970: 1_500_000_000)
-        let report = try Importer.importNotes(
-            [
-                .init(markdown: "Same", created: created), .init(markdown: "Same"),
-                .init(markdown: "Same\nother"),
-            ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
-        let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
-        #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
-        #expect(try String(contentsOf: report.notebook.appending(path: "Same 3.md"), encoding: .utf8) == "Same\nother")
-        let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
-        #expect(first.creationDate == created)
     }
 }
 

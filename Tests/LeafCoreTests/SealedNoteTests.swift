@@ -9,7 +9,7 @@ import Testing
 @Suite struct SealedNoteTests {
     let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
     let keys = NoteStore.ownKeys
-    var version2: NoteLock { NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()) }
+    var version2: NoteLock { lock.asVersion2 }
 
     @Test func theWholeNoteIsSealedBesideLeafsOwnKeys() throws {
         let note = NoteText(parsing: "---\nid: X\ntags: secret\npinned: true\n# mine\n---\nBody\n")

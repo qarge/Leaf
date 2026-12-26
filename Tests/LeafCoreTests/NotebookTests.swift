@@ -29,8 +29,8 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
-    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: the listing
-    /// did not follow a link at the folder's own place, and showed nothing.
+    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: listed by the
+    /// link's own path, a folder shows nothing.
     @Test func aNotesFolderThatIsALinkListsItsNotes() async throws {
         let work = try await store.createNotebook(named: "Work")
         _ = try await store.savedNote("# Here")
@@ -120,7 +120,7 @@ import Testing
         #expect(name(note.url.deletingLastPathComponent()) == "Job-2026", "the store knows the new place")
         note.body = "# Plans\nsea and sun"
         note = try await store.save(note)
-        #expect(try String(contentsOf: renamed.appending(path: "Plans.md"), encoding: .utf8).contains("sun"))
+        #expect(try readString(renamed.appending(path: "Plans.md")).contains("sun"))
         await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(store.trashFolder, to: "X") }
     }
 

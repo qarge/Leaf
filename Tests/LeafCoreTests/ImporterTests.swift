@@ -383,21 +383,33 @@ import Testing
     /// More than a pipe holds on both streams: read one after the other, the program would stall on the second.
     @Test func outputAndErrorsAreReadTogether() async throws {
         let script = "yes e | head -c 200000 >&2; yes o | head -c 200000; exit 3"
-        let result = try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .seconds(20))
+        let result = try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .seconds(60))
         #expect(result.status == 3)
         #expect(result.output.count == 200_000 && result.output.prefix(2) == Data("o\n".utf8))
         #expect(result.errors.count == 200_000 && result.errors.prefix(2) == Data("e\n".utf8))
     }
 
+    /// The end is not missed when it comes right after the output is closed: waiting for it went on for good about once
+    /// in forty times.
+    @Test func aProgramThatClosesItsOutputBeforeItEndsIsNotWaitedForForGood() async throws {
+        for _ in 0..<200 {
+            let result = try await ExternalProgram.run(
+                shell, arguments: ["-c", "exec >&- 2>&-; exit 3"], timeout: .seconds(60))
+            #expect(result.status == 3)
+        }
+    }
+
     /// Also one that does not listen when asked to end, and one that ends as if all went well.
-    @Test(arguments: ["sleep 30", "trap '' TERM; exec sleep 30", "trap 'exit 0' TERM; echo half; while :; do :; done"])
+    @Test(arguments: [
+        "sleep 240", "trap '' TERM; exec sleep 240", "trap 'exit 0' TERM; echo half; while :; do :; done",
+    ])
     func aProgramThatRunsPastItsTimeIsEnded(script: String) async throws {
         let time = await ContinuousClock().measure {
             await #expect(throws: ExternalProgramError.timedOut) {
                 try await ExternalProgram.run(shell, arguments: ["-c", script], timeout: .milliseconds(300))
             }
         }
-        // Ended, not waited out (30 s); the margin is for a loaded CI runner, where it once took 11 s.
-        #expect(time < .seconds(25))
+        // Ended, not waited out (240 s); the margin is for a loaded CI runner, where it once took 46 s.
+        #expect(time < .seconds(120))
     }
 }

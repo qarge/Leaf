@@ -33,6 +33,9 @@ public enum ExternalProgram {
         let errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
+        // Signalled at the program's end. `waitUntilExit()` can miss one that comes as it is called, and wait for good.
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         try process.run()
         let deadline = Task {
             do { try await Task.sleep(for: timeout) } catch { return false }  // cancelled: it ended in time
@@ -45,7 +48,7 @@ public enum ExternalProgram {
         async let written = onItsOwnThread { output.fileHandleForReading.readDataToEndOfFile() }
         async let complaints = onItsOwnThread { errors.fileHandleForReading.readDataToEndOfFile() }
         let result = await (written, complaints)
-        await onItsOwnThread { process.waitUntilExit() }
+        await onItsOwnThread { ended.wait() }
         deadline.cancel()
         if await deadline.value { throw ExternalProgramError.timedOut }
         return Output(status: process.terminationStatus, output: result.0, errors: result.1)

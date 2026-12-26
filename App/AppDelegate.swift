@@ -228,8 +228,8 @@ final class AppDelegate: NSObject {
             (String(localized: "Show Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
             (String(localized: "Today"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"),
         ] {
-            let (title, symbol, action, name, identifier) = command
-            let entry = add(title, symbol, action, name, to: menu)
+            let (title, systemImage, action, name, identifier) = command
+            let entry = add(title, systemImage, action, name, to: menu)
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
         }
         menu.addItem(.separator())
@@ -248,10 +248,10 @@ final class AppDelegate: NSObject {
     /// nil for commands the text view answers through the responder chain.
     @discardableResult
     private func add(
-        _ title: String, _ symbol: String?, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
+        _ title: String, _ systemImage: String?, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
         goesToResponder: Bool = false
     ) -> NSMenuItem {
-        let item = add(title, symbol, action, key: "", to: menu)
+        let item = add(title, systemImage, action, key: "", to: menu)
         item.target = goesToResponder ? nil : self
         item.setShortcut(for: name)
         return item
@@ -260,12 +260,12 @@ final class AppDelegate: NSObject {
     /// A menu item with an SF Symbol (nil for an image of Leaf's own, set after) and a fixed key equivalent (or none),
     /// aimed at the app delegate.
     @discardableResult
-    private func add(_ title: String, _ symbol: String?, _ action: Selector?, key: String, to menu: NSMenu)
+    private func add(_ title: String, _ systemImage: String?, _ action: Selector?, key: String, to menu: NSMenu)
         -> NSMenuItem
     {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
         item.target = self
-        item.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        item.image = systemImage.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         return item
     }
 
@@ -273,7 +273,7 @@ final class AppDelegate: NSObject {
     /// formatting is there for the mouse too. The text view answers them through the responder chain.
     private func makeFormatMenu() -> NSMenu {
         let formatMenu = NSMenu(title: String(localized: "Format"))
-        for (title, symbol, action, name) in [
+        for (title, systemImage, action, name) in [
             (
                 String(localized: "Bold"), "bold", #selector(MarkdownTextView.toggleBold(_:)),
                 KeyboardShortcuts.Name.formatBold
@@ -294,7 +294,7 @@ final class AppDelegate: NSObject {
                 .formatTable
             ),
         ] {
-            add(title, symbol, action, name, to: formatMenu, goesToResponder: true)
+            add(title, systemImage, action, name, to: formatMenu, goesToResponder: true)
         }
         return formatMenu
     }
@@ -309,11 +309,11 @@ final class AppDelegate: NSObject {
 
         // Standard editing commands go to the text view through the responder chain.
         let editMenu = NSMenu(title: String(localized: "Edit"))
-        for (title, symbol, action, key) in [
+        for (title, systemImage, action, key) in [
             (String(localized: "Undo"), "arrow.uturn.backward", Selector(("undo:")), "z"),
             (String(localized: "Redo"), "arrow.uturn.forward", Selector(("redo:")), "Z"),
         ] {
-            add(title, symbol, action, key: key, to: editMenu).target = nil
+            add(title, systemImage, action, key: key, to: editMenu).target = nil
         }
         editMenu.addItem(.separator())
         add(String(localized: "Cut"), "scissors", #selector(NSText.cut(_:)), key: "x", to: editMenu).target = nil
@@ -366,7 +366,7 @@ final class AppDelegate: NSObject {
             #selector(toggleTypewriterMode), .typewriterMode, to: viewMenu)
 
         let fileMenu = NSMenu(title: String(localized: "File"))
-        for (title, symbol, action, name) in [
+        for (title, systemImage, action, name) in [
             (
                 String(localized: "New Note"), "square.and.pencil", #selector(newNote),
                 KeyboardShortcuts.Name.sheetNewNote
@@ -375,7 +375,7 @@ final class AppDelegate: NSObject {
             (String(localized: "Search All Notes"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
             (String(localized: "Move Note to Archive"), "archivebox", #selector(archiveNote), .sheetArchive),
         ] {
-            add(title, symbol, action, name, to: fileMenu)
+            add(title, systemImage, action, name, to: fileMenu)
         }
         add(
             String(localized: "Open as Sticky Note"), "note.text", #selector(openInWindow),
@@ -396,13 +396,13 @@ final class AppDelegate: NSObject {
         add(String(localized: "Delete Note"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
-        for (title, symbol, tag) in [
+        for (title, systemImage, tag) in [
             (String(localized: "Markdown File…"), "doc.plaintext", ExportFormat.markdown),
             (String(localized: "Web Page (HTML)…"), "globe", .html),
             (String(localized: "PDF Document…"), "doc.text.image", .pdf),
             (String(localized: "Rich Text (RTF)…"), "doc.richtext", .richText),
         ] {
-            add(title, symbol, #selector(exportNote), key: "", to: exportMenu).representedObject = tag.rawValue
+            add(title, systemImage, #selector(exportNote), key: "", to: exportMenu).representedObject = tag.rawValue
         }
         let export = add(String(localized: "Export Note"), "square.and.arrow.up", nil, key: "", to: fileMenu)
         export.submenu = exportMenu

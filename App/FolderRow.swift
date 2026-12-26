@@ -41,13 +41,13 @@ struct FolderRow: View {
     /// What VoiceOver calls Choose…: what a press does (DS-3.26).
     let chooseName: LocalizedStringKey
     /// Asks for another folder.
-    let choose: () -> Void
+    let onChoose: () -> Void
 
     var body: some View {
         SettingRow(title, detail: detail) {
             HStack(spacing: Look.Space.m) {
                 PathLabel(path, maxWidth: Self.pathMaxWidth)
-                SoftTextButton(title: "Choose…", action: choose).accessibilityLabel(chooseName)
+                SoftTextButton(title: "Choose…", action: onChoose).accessibilityLabel(chooseName)
             }
         }
     }

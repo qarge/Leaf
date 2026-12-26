@@ -45,7 +45,7 @@ struct GalleryView: View {
         let opening = UUID()
         let items: [ActionMenu.Item]
         /// A note's colour label, chosen above the actions.
-        var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
+        var colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)?
         let point: CGPoint
         let room: CGSize
     }
@@ -386,7 +386,7 @@ struct GalleryView: View {
     private var emptyState: some View {
         // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
         let hasNotes = !model.notes.isEmpty || !model.stacks.isEmpty
-        let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
+        let (systemImage, colors, title, detail): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
             switch model.source {
             case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
             case .notebook:
@@ -403,8 +403,8 @@ struct GalleryView: View {
                 )
             }
         return EmptyState(
-            systemImage: icon, colors: colors, title: Text(hasNotes ? "No matching notes" : title),
-            detail: hasNotes ? nil : Text(hint))
+            systemImage: systemImage, colors: colors, title: Text(hasNotes ? "No matching notes" : title),
+            detail: hasNotes ? nil : Text(detail))
     }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
@@ -616,7 +616,7 @@ struct GalleryView: View {
     private var rightClickMenu: some View {
         if let menu = itemMenu {
             let (point, room) = (menu.point, menu.room)
-            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu) }
+            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, onDismiss: closeMenu) }
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
                 } action: {
@@ -641,7 +641,7 @@ struct GalleryView: View {
     /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
     private func openItemMenu(
         at windowPoint: CGPoint, for url: URL, actions: [ActionMenu.Item],
-        colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
+        colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)? = nil
     ) {
         guard let view = anchor.view else { return }
         openMenu = nil
@@ -1066,7 +1066,7 @@ private struct PlacesMenu: View {
     /// At least as wide as the button it drops from.
     let minWidth: CGFloat
 
-    let dismiss: () -> Void
+    let onDismiss: () -> Void
 
     /// A rename ended: the keyboard goes back to the gallery.
     let onDone: () -> Void
@@ -1197,7 +1197,7 @@ private struct PlacesMenu: View {
             model: model, source: source, isLit: accessoryHovered == source,
             isFlying: notebook != nil && notebook == made, showsTrashActions: showsTrashActions,
             onChoose: {
-                dismiss()
+                onDismiss()
                 model.onSourceChange(source)
             },
             onHoverButton: { accessoryHovered = $0 ? source : nil }, onEdit: startRename,
@@ -1209,12 +1209,12 @@ private struct PlacesMenu: View {
     private var trashActions: some View {
         HStack(spacing: Look.Space.m) {
             SoftTextButton(title: "trash-menu.restore") {
-                dismiss()
+                onDismiss()
                 model.confirmation = .restoreAll
             }
             .accessibilityIdentifier("restoreAllButton")
             SoftTextButton(title: "Empty…") {
-                dismiss()
+                onDismiss()
                 model.confirmation = .emptyTrash
             }
             .accessibilityIdentifier("emptyTrashButton")
@@ -1397,15 +1397,16 @@ private struct NotebookIconGrid: View {
             columns: Array(repeating: GridItem(.flexible(minimum: button), spacing: Look.Space.xxs), count: columns),
             spacing: Look.Space.xs
         ) {
-            ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
+            ForEach(GalleryModel.notebookSymbols, id: \.systemImage) { choice in
                 // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
                 // selected for VoiceOver.
                 SoftIconButton(
-                    systemImage: choice.symbol, label: choice.label, size: Look.IconButtonSize.medium,
-                    isBordered: false, tint: choice.symbol == current ? Look.accent : Look.muted,
-                    staysPressed: choice.symbol == current
+                    systemImage: choice.systemImage, label: choice.label, size: Look.IconButtonSize.medium,
+                    isBordered: false, tint: choice.systemImage == current ? Look.accent : Look.muted,
+                    staysPressed: choice.systemImage == current
                 ) {
-                    model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
+                    model.notebookIcons[notebook.lastPathComponent] =
+                        choice.systemImage == "folder" ? nil : choice.systemImage
                 }
                 .accessibilityIdentifier("notebookIconButton")
             }

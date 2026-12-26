@@ -80,7 +80,7 @@ private struct ShortcutGroup: Identifiable {
     /// Shortcuts that can be changed, named as the shortcut lists name them.
     var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
     /// Keys that stay as they are.
-    var fixed: [(keys: String, what: LocalizedStringKey)] = []
+    var fixed: [(keys: String, title: LocalizedStringKey)] = []
     var id: String { systemImage }
 }
 
@@ -101,7 +101,7 @@ private struct ShortcutCard: View {
             }
             ForEach(Array(group.fixed.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: Look.Space.m) {
-                    Text(item.what)
+                    Text(item.title)
                     Spacer(minLength: Look.Space.m)
                     KeyCombo(shortcut: item.keys)
                 }

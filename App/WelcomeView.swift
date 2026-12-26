@@ -177,7 +177,7 @@ struct WelcomeView: View {
                         ForEach(Self.insideKeys, id: \.key) { item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
-                                Text(item.what)
+                                Text(item.title)
                             }
                         }
                     }
@@ -191,7 +191,7 @@ struct WelcomeView: View {
                     FolderRow(
                         title: "Notes", path: notesFolderPath,
                         detail: "Pick a folder in iCloud Drive to have them on every Mac.",
-                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                        chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
                     )
                     // A restore started in Settings opens its folder anew as it ends, over one chosen meanwhile.
                     .disabled(backups.isRestoring)
@@ -200,7 +200,7 @@ struct WelcomeView: View {
         }
     }
 
-    private static var insideKeys: [(key: String, what: LocalizedStringKey)] {
+    private static var insideKeys: [(key: String, title: LocalizedStringKey)] {
         [
             (KeyboardShortcuts.Name.sheetNewNote.label, "New Note"),
             (KeyboardShortcuts.Name.sheetGallery.label, "Show Gallery"),

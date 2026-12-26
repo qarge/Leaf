@@ -41,19 +41,19 @@ struct ColorLabelRow: View {
     /// The label the note has.
     let current: NoteColor?
     /// Gives the note a label, or (nil) takes it away.
-    let choose: (NoteColor?) -> Void
+    let onChoose: (NoteColor?) -> Void
 
     var body: some View {
         HStack(spacing: Look.Space.s) {
             ForEach(NoteColor.allCases, id: \.self) { color in
                 Swatch(title: color.label, isSelected: current == color) {
-                    choose(current == color ? nil : color)
+                    onChoose(current == color ? nil : color)
                 } content: {
                     Circle().fill(color.swatch).frame(width: Self.side, height: Self.side)
                 }
             }
             Swatch(title: "No Label", isSelected: false) {
-                choose(nil)
+                onChoose(nil)
             } content: {
                 Image(systemName: "circle.slash").font(.system(size: Self.side)).foregroundStyle(Look.muted)
             }

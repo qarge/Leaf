@@ -190,7 +190,7 @@ struct SettingsView: View {
                         FolderRow(
                             title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                            chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
                         )
                         // A new folder opens a new store, and the notes still moving out of the archive would stay in
                         // the old one, out of sight: folder choices and Restore wait for the move. They wait for a
@@ -207,7 +207,7 @@ struct SettingsView: View {
                                 title: "Archive folder",
                                 path: archiveFolder.path,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder
+                                chooseName: "Choose Archive Folder", onChoose: chooseArchiveFolder
                             )
                             .disabled(archive.isUnarchiving || backups.isRestoring)
                         }

@@ -66,7 +66,7 @@ final class GalleryModel {
     }
 
     /// The icons a notebook can have, each with its name for VoiceOver.
-    static let notebookSymbols: [(symbol: String, label: LocalizedStringKey)] = [
+    static let notebookSymbols: [(systemImage: String, label: LocalizedStringKey)] = [
         ("folder", "Folder"), ("book.closed", "Book"), ("bookmark", "Bookmark"), ("briefcase", "Work"),
         ("house", "Home"), ("person", "Person"), ("heart", "Heart"), ("star", "Star"), ("flag", "Flag"),
         ("lightbulb", "Idea"), ("graduationcap", "Study"), ("paintpalette", "Art"), ("music.note", "Music"),

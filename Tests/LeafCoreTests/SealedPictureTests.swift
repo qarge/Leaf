@@ -104,7 +104,7 @@ import Testing
         for url in unsealed.written { #expect(try Data(contentsOf: url) == png) }
     }
 
-    @Test func linkPathEncodesAsTheEditorDid() {
+    @Test func aLinkPathIsEncodedExceptForItsKey() {
         #expect(Attachments.linkPath("attachments/a (1).png") == "attachments/a%20%281%29.png")
         #expect(Attachments.linkPath("attachments/photo#1.png") == "attachments/photo%231.png")
         let link = SealedPicture.link(to: "attachments/abc.leafpic", key: SealedPicture.newKey())

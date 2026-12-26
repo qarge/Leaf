@@ -49,18 +49,17 @@ import Testing
     /// After an edit, only matches that appeared, went away or were touched by it need redrawing; those that only moved
     /// with the text keep their look (review RV-4).
     @Test func onlyMatchesTheEditChangedNeedRedrawing() {
-        let r = { NSRange(location: $0, length: $1) }
-        let old = [r(0, 3), r(10, 3), r(20, 3)]
-        #expect(
-            FindMatches.changedRanges(old: old, new: [r(0, 3), r(12, 3), r(22, 3)], replaced: r(5, 0), delta: 2)
-                .isEmpty, "typing between matches moves them, nothing more")
-        #expect(
-            FindMatches.changedRanges(
-                old: old, new: [r(0, 3), r(10, 3), r(20, 3), r(30, 3)], replaced: r(30, 0), delta: 3)
-                == [r(30, 3)], "a new match is drawn")
-        #expect(
-            FindMatches.changedRanges(old: old, new: [r(0, 3), r(19, 3)], replaced: r(10, 1), delta: -1)
-                == [r(10, 2)], "one broken by the edit is redrawn where its text now is")
+        let range = { NSRange(location: $0, length: $1) }
+        let old = [range(0, 3), range(10, 3), range(20, 3)]
+        let typedBetween = FindMatches.changedRanges(
+            old: old, new: [range(0, 3), range(12, 3), range(22, 3)], replaced: range(5, 0), delta: 2)
+        #expect(typedBetween.isEmpty, "typing between matches moves them, nothing more")
+        let typedAfter = FindMatches.changedRanges(
+            old: old, new: [range(0, 3), range(10, 3), range(20, 3), range(30, 3)], replaced: range(30, 0), delta: 3)
+        #expect(typedAfter == [range(30, 3)], "a new match is drawn")
+        let broken = FindMatches.changedRanges(
+            old: old, new: [range(0, 3), range(19, 3)], replaced: range(10, 1), delta: -1)
+        #expect(broken == [range(10, 2)], "one broken by the edit is redrawn where its text now is")
     }
 
     /// A paragraph looks up its matches by binary search instead of walking all of them (audit CP-8).
@@ -187,7 +186,7 @@ import Testing
         #expect(["tiger cat cat", "cat tiger cat", "cat cat tiger"].contains(editor.text))
     }
 
-    @Test func replacingOneMatchAndThenAllOfThem() {
+    @Test func oneMatchIsReplacedAndThenAllOfThem() {
         editor.load(marked: "‸one two\nTWO three two")
         #expect(editor.find("two") == 3)
 

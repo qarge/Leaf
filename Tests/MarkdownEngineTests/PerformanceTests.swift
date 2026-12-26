@@ -43,13 +43,13 @@ import Testing
             _ = changed
         }
         typing.sort()
-        let p95 = typing[typing.count * 95 / 100]
+        let percentile95 = typing[typing.count * 95 / 100]
         let slowest = try #require(typing.last)
         print(
-            "MarkdownEngine, 10,000 lines: parse \(open), keystroke p95 \(p95), max \(slowest), open fence at top \(fence)"
+            "MarkdownEngine, 10,000 lines: parse \(open), keystroke p95 \(percentile95), max \(slowest), open fence at top \(fence)"
         )
         #expect(open < .seconds(2))
-        #expect(p95 < .milliseconds(10))
+        #expect(percentile95 < .milliseconds(10))
         #expect(fence < .seconds(2))
     }
 

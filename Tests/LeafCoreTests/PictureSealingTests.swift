@@ -9,8 +9,8 @@ import Testing
 
 /// Sealing and unsealing a note's picture links (ADR-0020).
 @Suite struct PictureSealingTests {
-    let a = Data([1, 2, 3, 4, 5])
-    let b = Data([9, 8, 7])
+    let first = Data([1, 2, 3, 4, 5])
+    let second = Data([9, 8, 7])
 
     let folder: TemporaryFolder
     var notes: URL { folder.notes }
@@ -63,8 +63,8 @@ import Testing
     /// A picture iCloud has evicted shows as `.name.icloud` until it comes down: still a file the text points at, and
     /// listed.
     @Test func anEvictedPictureIsStillPointedAt() throws {
-        _ = try put(a, ".b.png.icloud", in: notes)
-        _ = try put(a, ".x.leafpic.icloud", in: notes)
+        _ = try put(first, ".b.png.icloud", in: notes)
+        _ = try put(first, ".x.leafpic.icloud", in: notes)
         let text = "<img src=\"attachments/b.png\"> <img src=\"attachments/x.leafpic\">"
         #expect(try PictureSealing.namesPointedAt(in: text, notesFolder: notes) == ["b.png"])
     }
@@ -84,8 +84,8 @@ import Testing
     // MARK: Sealing
 
     @Test func eachFileIsSealedOnce() throws {
-        let aURL = try put(a, "a.png", in: notes)
-        let bURL = try put(b, "b.png", in: notes)
+        let firstURL = try put(first, "a.png", in: notes)
+        let secondURL = try put(second, "b.png", in: notes)
         _ = try put(Data("pdf".utf8), "doc.pdf", in: notes)
         let body = """
             ![](attachments/a.png) ![x](attachments/a.png)
@@ -102,7 +102,7 @@ import Testing
         #expect(sealed.body.contains("[doc](attachments/doc.pdf)"))
         let links = sources(sealed.body).filter { $0.contains(".leafpic#key=") }
         #expect(links.count == 3)
-        let expected = [aURL: a, bURL: b]
+        let expected = [firstURL: first, secondURL: second]
         for (original, bytes) in expected {
             #expect(try Data(contentsOf: original) == bytes)
         }
@@ -113,16 +113,16 @@ import Testing
             let file = try Data(contentsOf: notes.appending(path: parts.path))
             opened.append(try SealedPicture.open(file, with: #require(parts.key)).bytes)
         }
-        #expect(opened == [a, a, b])
+        #expect(opened == [first, first, second])
         #expect(links[0] == links[1])
     }
 
     @Test func sealingNeverTouchesAnOriginal() throws {
-        let aURL = try put(a, "a.png", in: notes)
-        let bURL = try put(b, "b.png", in: notes)
+        let firstURL = try put(first, "a.png", in: notes)
+        let secondURL = try put(second, "b.png", in: notes)
         _ = try PictureSealing.sealLinks(in: "![](attachments/a.png) ![](attachments/b.png)", notesFolder: notes)
-        #expect(try Data(contentsOf: aURL) == a)
-        #expect(try Data(contentsOf: bURL) == b)
+        #expect(try Data(contentsOf: firstURL) == first)
+        #expect(try Data(contentsOf: secondURL) == second)
     }
 
     @Test func anEmptyClaimIsNotSealed() throws {
@@ -137,7 +137,7 @@ import Testing
     }
 
     @Test func aLinkInACodeBlockStaysText() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let body = "```\n![](attachments/a.png)\n```\n"
         let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
         #expect(sealed.body == body)
@@ -145,7 +145,7 @@ import Testing
     }
 
     @Test func widthAndAltAreKept() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let sealed = try PictureSealing.sealLinks(in: "![Cat|300](attachments/a.png)", notesFolder: notes)
         let pattern = #/^!\[Cat\|300\]\(attachments/[A-Za-z0-9]{10}\.leafpic#key=[A-Za-z0-9_-]{43}\)$/#
         #expect(sealed.body.wholeMatch(of: pattern) != nil)
@@ -154,8 +154,8 @@ import Testing
     /// A copy that fails takes the copies made before it away, and the body is not rewritten: nothing half-sealed, and
     /// no sealed file that no link opens.
     @Test func aCopyThatFailsTakesTheOthersAway() throws {
-        _ = try put(a, "a.png", in: notes)
-        let unreadable = try put(b, "b.png", in: notes).path
+        _ = try put(first, "a.png", in: notes)
+        let unreadable = try put(second, "b.png", in: notes).path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable)
         defer { restorePermissions(of: unreadable) }
         #expect(throws: (any Error).self) {
@@ -167,7 +167,7 @@ import Testing
     /// Every destination is found where it is written, escaped or in `<…>`; an empty one names nothing that stays
     /// readable.
     @Test func everyDestinationIsFoundAsWritten() throws {
-        _ = try put(a, "a (1).png", in: notes)
+        _ = try put(first, "a (1).png", in: notes)
         let body = "![](<attachments/a (1).png>) ![](attachments/a%20\\(1\\).png) ![]()"
         let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
         #expect(sources(sealed.body).filter { $0.contains(".leafpic#key=") }.count == 1)
@@ -176,7 +176,7 @@ import Testing
     }
 
     @Test func aFileAPlainLinkStillNamesIsNotAnOriginal() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let body = "![](attachments/a.png) [dl](attachments/a.png)"
         let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
         #expect(sealed.originals.isEmpty)
@@ -186,7 +186,7 @@ import Testing
     }
 
     @Test func aSymlinkSpellingOfThatFileCountsToo() throws {
-        let original = try put(a, "a.png", in: notes)
+        let original = try put(first, "a.png", in: notes)
         try FileManager.default.createSymbolicLink(
             at: Attachments.folder(in: notes).appending(path: "sym.png"), withDestinationURL: original)
         let body = "![](attachments/a.png) [dl](attachments/sym.png)"
@@ -196,7 +196,7 @@ import Testing
     }
 
     @Test func aPictureTooLargeToShowStaysPlain() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let body = "![](attachments/a.png)"
         let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: 5)
         #expect(sealed.body == body)
@@ -211,17 +211,17 @@ import Testing
     }
 
     @Test func aSealedCopyOneByteOverTheCapStaysPlain() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let body = "![](attachments/a.png)"
         let overhead = 8 + 12 + 16 + 2 + "a.png".utf8.count
-        let over = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: a.count + overhead - 1)
+        let over = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: first.count + overhead - 1)
         #expect(over.body == body)
         #expect(over.originals.isEmpty)
-        let fits = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: a.count + overhead)
+        let fits = try PictureSealing.sealLinks(in: body, notesFolder: notes, largest: first.count + overhead)
         #expect(fits.originals.count == 1)
         // the copy is exactly at the cap
         let copy = try #require(try sealedFiles(in: notes).first)
-        #expect(try Data(contentsOf: copy).count == a.count + overhead)
+        #expect(try Data(contentsOf: copy).count == first.count + overhead)
     }
 
     @Test func aSymlinkedPictureStaysPlain() throws {
@@ -240,7 +240,7 @@ import Testing
         #expect(uncapped.originals.isEmpty)
         // a symlinked sealed file is not unsealed
         let key = SealedPicture.newKey()
-        let file = try put(try SealedPicture.seal(a, named: "a.png", with: key), "r.leafpic", in: notes)
+        let file = try put(try SealedPicture.seal(first, named: "a.png", with: key), "r.leafpic", in: notes)
         try FileManager.default.createSymbolicLink(
             at: Attachments.folder(in: notes).appending(path: "s.leafpic"), withDestinationURL: file)
         let link = "![](\(SealedPicture.link(to: "attachments/s.leafpic", key: key)))"
@@ -250,7 +250,7 @@ import Testing
     }
 
     @Test func aSymlinkLeftPlainKeepsItsTargetOutOfTheOriginals() throws {
-        let big = try put(a, "big.png", in: notes)
+        let big = try put(first, "big.png", in: notes)
         try FileManager.default.createSymbolicLink(
             at: Attachments.folder(in: notes).appending(path: "sym.png"), withDestinationURL: big)
         let sealed = try PictureSealing.sealLinks(
@@ -263,24 +263,24 @@ import Testing
     // MARK: Unsealing
 
     @Test func oddNamesRoundTrip() throws {
-        let original = try put(a, "Фото 1.png", in: notes)
+        let original = try put(first, "Фото 1.png", in: notes)
         let link = "![](attachments/%D0%A4%D0%BE%D1%82%D0%BE%201.png)"
         let sealed = try PictureSealing.sealLinks(in: link, notesFolder: notes)
         #expect(sealed.originals.count == 1)
         try FileManager.default.removeItem(at: original)
         let back = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
         #expect(back.body == link)
-        #expect(try Data(contentsOf: original) == a)
+        #expect(try Data(contentsOf: original) == first)
         #expect(back.sealedCopies.count == 1)
         // with the name taken meanwhile, the next free one is written and linked
         let again = try PictureSealing.unsealLinks(in: sealed.body, notesFolder: notes)
         #expect(again.body == "![](attachments/%D0%A4%D0%BE%D1%82%D0%BE%201%202.png)")
-        #expect(try Data(contentsOf: Attachments.folder(in: notes).appending(path: "Фото 1 2.png")) == a)
-        #expect(try Data(contentsOf: original) == a)
+        #expect(try Data(contentsOf: Attachments.folder(in: notes).appending(path: "Фото 1 2.png")) == first)
+        #expect(try Data(contentsOf: original) == first)
     }
 
     @Test func twoLinksToOneSealedFileUnsealOnce() throws {
-        let original = try put(a, "a.png", in: notes)
+        let original = try put(first, "a.png", in: notes)
         let sealed = try PictureSealing.sealLinks(
             in: "![](attachments/a.png) ![](attachments/a.png)", notesFolder: notes)
         try FileManager.default.removeItem(at: original)
@@ -295,7 +295,7 @@ import Testing
     }
 
     @Test func aSealedFileThatDoesNotOpenKeepsItsLink() throws {
-        _ = try put(a, "a.png", in: notes)
+        _ = try put(first, "a.png", in: notes)
         let sealed = try PictureSealing.sealLinks(in: "![](attachments/a.png)", notesFolder: notes)
         let wrongKey = SealedPicture.parts(of: sources(sealed.body)[0]).path
         let body = "![](\(SealedPicture.link(to: wrongKey, key: SealedPicture.newKey())))"
@@ -303,7 +303,7 @@ import Testing
         #expect(back.body == body)
         #expect(back.sealedCopies.isEmpty)
         // not sealed at all, and missing
-        _ = try put(a, "x.leafpic", in: notes)
+        _ = try put(first, "x.leafpic", in: notes)
         let notSealed = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())))"
         #expect(try PictureSealing.unsealLinks(in: notSealed, notesFolder: notes).body == notSealed)
         let missing = "![](\(SealedPicture.link(to: "attachments/none.leafpic", key: SealedPicture.newKey())))"
@@ -312,7 +312,7 @@ import Testing
 
     @Test func aCraftedNameCannotLeaveTheFolder() throws {
         let key = SealedPicture.newKey()
-        let file = try SealedPicture.seal(a, named: "../../evil.png", with: key)
+        let file = try SealedPicture.seal(first, named: "../../evil.png", with: key)
         _ = try put(file, "x.leafpic", in: notes)
         let body = "![](\(SealedPicture.link(to: "attachments/x.leafpic", key: key)))"
         let back = try PictureSealing.unsealLinks(in: body, notesFolder: notes)
@@ -320,11 +320,11 @@ import Testing
         let written = notes.appending(path: path)
         #expect(written.isInside(Attachments.folder(in: notes)))
         #expect(written.pathExtension == "png")
-        #expect(try Data(contentsOf: written) == a)
+        #expect(try Data(contentsOf: written) == first)
         #expect(
             !FileManager.default.fileExists(atPath: notes.deletingLastPathComponent().appending(path: "evil.png").path))
         // a name without an extension is refused: the link stays
-        let bare = try SealedPicture.seal(a, named: "noextension", with: key)
+        let bare = try SealedPicture.seal(first, named: "noextension", with: key)
         _ = try put(bare, "y.leafpic", in: notes)
         let bareBody = "![](\(SealedPicture.link(to: "attachments/y.leafpic", key: key)))"
         #expect(try PictureSealing.unsealLinks(in: bareBody, notesFolder: notes).body == bareBody)
@@ -334,8 +334,8 @@ import Testing
     /// encrypted with every picture; only a name Leaf makes no file with keeps its sealed link.
     @Test func aPlainFileThatCannotBeMadeStopsTheUnsealing() throws {
         let key = SealedPicture.newKey()
-        _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
-        _ = try put(try SealedPicture.seal(a, named: "odd.j-g", with: key), "y.leafpic", in: notes)
+        _ = try put(try SealedPicture.seal(first, named: "photo.jpg", with: key), "x.leafpic", in: notes)
+        _ = try put(try SealedPicture.seal(first, named: "odd.j-g", with: key), "y.leafpic", in: notes)
         let odd = "![](\(SealedPicture.link(to: "attachments/y.leafpic", key: key)))"
         #expect(try PictureSealing.unsealLinks(in: odd, notesFolder: notes).body == odd)
 
@@ -350,7 +350,7 @@ import Testing
     /// sealed, it would name a file no key opens once the note is plain.
     @Test func aPlainLinkToASealedPictureIsUnsealedToo() throws {
         let key = SealedPicture.newKey()
-        _ = try put(try SealedPicture.seal(a, named: "photo.jpg", with: key), "x.leafpic", in: notes)
+        _ = try put(try SealedPicture.seal(first, named: "photo.jpg", with: key), "x.leafpic", in: notes)
         let link = SealedPicture.link(to: "attachments/x.leafpic", key: key)
         let unsealed = try PictureSealing.unsealLinks(in: "![](\(link)) [photo](\(link))", notesFolder: notes)
         #expect(unsealed.body == "![](attachments/photo.jpg) [photo](attachments/photo.jpg)")

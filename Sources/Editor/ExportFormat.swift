@@ -21,7 +21,7 @@ public enum ExportFormat: String, CaseIterable, Sendable {
     }
 
     /// Rich text with pictures is an RTFD package: RTF cannot carry them.
-    public func fileExtension(withPictures pictures: Bool) -> String {
-        self == .richText && pictures ? "rtfd" : fileExtension
+    public func fileExtension(withPictures hasPictures: Bool) -> String {
+        self == .richText && hasPictures ? "rtfd" : fileExtension
     }
 }

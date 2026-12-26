@@ -37,20 +37,6 @@ public enum Backups {
         public var unchanged = 0
     }
 
-    /// How many backups are kept; the oldest go first.
-    public static let kept = 30
-    /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it
-    /// takes what it has, and a note gone at its turn fails it.
-    private static let mostReadings = 5
-    /// How a backup's folder name begins; the date follows.
-    static let namePrefix = "Leaf Backup "
-    /// The file that says what the backup is, written last.
-    static let manifestName = "Backup.json"
-    /// The folder of the notes inside a backup.
-    static let notesName = "Notes"
-    /// The folder of an archive that lies outside the notes folder.
-    static let archiveName = "Archive"
-
     private struct Manifest: Codable {
         /// The form of this file.
         var version = 1
@@ -61,6 +47,32 @@ public enum Backups {
         /// How many notes the backup holds.
         var notes: Int
     }
+
+    /// The files one backup has copied so far.
+    private struct Copies {
+        /// Each file's copy and the number of the file it was made from, by its place in the backup.
+        var files: [String: (copy: URL, number: UInt64?)] = [:]
+        /// The notes (`.md` files) among them.
+        var notes = 0
+        /// A file was copied, or one listed was gone, since this was last false.
+        var hasChanged = false
+        /// Whether a listed file that is gone waits for the next reading; the last one fails instead.
+        var allowsMoves = true
+    }
+
+    /// How many backups are kept; the oldest go first.
+    public static let kept = 30
+    /// How often a backup reads the folders at most, while notes in them keep moving or being saved. After that it
+    /// takes what it has, and a note gone at its turn fails it.
+    private static let mostReadings = 5
+    /// How a backup's folder name begins; the date follows.
+    private static let namePrefix = "Leaf Backup "
+    /// The file that says what the backup is, written last.
+    private static let manifestName = "Backup.json"
+    /// The folder of the notes inside a backup.
+    private static let notesName = "Notes"
+    /// The folder of an archive that lies outside the notes folder.
+    private static let archiveName = "Archive"
 
     // MARK: Making backups
 
@@ -119,6 +131,106 @@ public enum Backups {
             throw error
         }
     }
+
+    /// Copies every regular file under `source` (hidden files and folders, such as the trash, left out) into
+    /// `destination`, keeping the folder structure. A file already in `copies` stays as it was copied, unless another
+    /// file has its place now (a save puts one there, and so can a move): that one is copied over it.
+    private static func copyTree(_ source: URL, to destination: URL, into copies: inout Copies) throws {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        let tellsCaseApart =
+            // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown,
+            // the names stay apart: two notes taken for one would leave one out.
+            (try? source.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
+            .volumeSupportsCaseSensitiveNames ?? true
+        for (file, relative) in try files(in: source) {
+            let target = destination.appending(path: relative)
+            let place = tellsCaseApart ? target.path : target.path.lowercased()
+            // Asked before the copy: a file put in its place meanwhile is copied at the next reading. Unknown, it is
+            // copied, or, copied before, taken as gone until the last reading.
+            let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? UInt64
+            let earlier = copies.files[place]
+            if let earlier, let number, earlier.number == number { continue }
+            // Renamed to other case on a disk that tells case apart, with the backups on one that does not.
+            if earlier == nil, let number, fileManager.fileExists(atPath: target.path),
+                copies.files.contains(where: {
+                    $0.value.number == number && $0.key.lowercased() == place.lowercased()
+                })
+            {
+                continue
+            }
+            copies.hasChanged = true
+            if earlier != nil, number == nil, copies.allowsMoves { continue }  // gone since it was listed
+            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let fresh = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString)")
+            do {
+                try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: fresh) }  // a clone on APFS
+            } catch  where copies.allowsMoves && !fileManager.fileExists(atPath: file.path) {
+                try? fileManager.removeItem(at: fresh)  // half made, if at all
+                continue  // moved or deleted since it was listed: the next reading finds it where it is
+            }
+            makeOrdinary(fresh)
+            if let earlier, copies.allowsMoves {
+                try fileManager.removeItem(at: earlier.copy)  // Leaf's own, in the unfinished backup
+            } else if let earlier {
+                // No reading follows to find the replaced note where it went: both stay.
+                try fileManager.moveItem(at: earlier.copy, to: spareURL(for: earlier.copy))
+            }
+            // Names that differ only in case on a disk that tells it apart are one name in backups on one that does
+            // not.
+            let copy = fileManager.fileExists(atPath: target.path) ? spareURL(for: target) : target
+            try fileManager.moveItem(at: fresh, to: copy)
+            copies.files[place] = (copy, number)
+            if earlier == nil || !copies.allowsMoves, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
+        }
+    }
+
+    /// A place beside `url` that no other file has, for a copy whose own name is taken.
+    private static func spareURL(for url: URL) -> URL {
+        let suffix = " \(UUID().uuidString)"
+        let room = NoteNaming.longestName - suffix.utf8.count - url.pathExtension.utf8.count - 1  // and the dot
+        let base = NoteNaming.truncated(url.deletingPathExtension().lastPathComponent, toBytes: room)
+        return url.deletingLastPathComponent().appending(path: base + suffix).appendingPathExtension(url.pathExtension)
+    }
+
+    /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's
+    /// Locked, the append-only flag and an access list. Where that fails, the rename after it does too, and says so. A
+    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's. Nor is
+    /// a file with another name (a tool that replaces duplicates makes a copy and its note one): all of this is the
+    /// note's too.
+    private static func makeOrdinary(_ copy: URL) {
+        var status = stat()
+        guard lstat(copy.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR || status.st_nlink == 1 else { return }
+        if status.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 {
+            lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND))
+        }
+        guard let none = acl_init(0) else { return }
+        acl_set_link_np(copy.path, ACL_TYPE_EXTENDED, none)
+        acl_free(UnsafeMutableRawPointer(none))
+    }
+
+    /// Where a backup named `name` is while it is not whole: being made, or being deleted.
+    private static func hiddenURL(for name: String, in backups: URL) -> URL {
+        backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
+    }
+
+    /// Names the finished backup `name`, or `name 2`, `name 3`… when that is taken: a rename never goes over a folder
+    /// that is there, so another run at the same second gets a name of its own.
+    private static func moveToFreeName(_ partial: URL, named name: String, in folder: URL) throws -> URL {
+        var number = 1
+        while true {
+            let target = folder.appending(
+                path: NoteNaming.numbered(name, number, isFolder: true), directoryHint: .isDirectory)
+            do {
+                try FileManager.default.moveItem(at: partial, to: target)
+                return target
+            } catch CocoaError.fileWriteFileExists {
+                number += 1
+            }
+        }
+    }
+
+    // MARK: Listing, moving and deleting backups
 
     /// The finished backups in `backups`, newest first. Only folders Leaf made count: named `Leaf Backup …` and
     /// holding a readable `Backup.json`.
@@ -198,11 +310,6 @@ public enum Backups {
         }
     }
 
-    /// Where a backup named `name` is while it is not whole: being made, or being deleted.
-    private static func hiddenURL(for name: String, in backups: URL) -> URL {
-        backups.appending(path: ".\(name) \(UUID().uuidString).partial", directoryHint: .isDirectory)
-    }
-
     /// Unfinished backups left by a crash or a failed copy: Leaf's own hidden `.partial` folders, once a day old. A
     /// younger one may still be written by another Leaf, on this Mac or on another sharing the folder (audit DS-14).
     private static func removeLeftovers(in backups: URL) {
@@ -218,79 +325,6 @@ public enum Backups {
         }
     }
 
-    /// The files one backup has copied so far.
-    private struct Copies {
-        /// Each file's copy and the number of the file it was made from, by its place in the backup.
-        var files: [String: (copy: URL, number: UInt64?)] = [:]
-        /// The notes (`.md` files) among them.
-        var notes = 0
-        /// A file was copied, or one listed was gone, since this was last false.
-        var hasChanged = false
-        /// Whether a listed file that is gone waits for the next reading; the last one fails instead.
-        var allowsMoves = true
-    }
-
-    /// Copies every regular file under `source` (hidden files and folders, such as the trash, left out) into
-    /// `destination`, keeping the folder structure. A file already in `copies` stays as it was copied, unless another
-    /// file has its place now (a save puts one there, and so can a move): that one is copied over it.
-    private static func copyTree(_ source: URL, to destination: URL, into copies: inout Copies) throws {
-        let fileManager = FileManager.default
-        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-        let tellsCaseApart =
-            // Where letter case makes no difference, a note renamed to other case is the one already copied. Unknown,
-            // the names stay apart: two notes taken for one would leave one out.
-            (try? source.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
-            .volumeSupportsCaseSensitiveNames ?? true
-        for (file, relative) in try files(in: source) {
-            let target = destination.appending(path: relative)
-            let place = tellsCaseApart ? target.path : target.path.lowercased()
-            // Asked before the copy: a file put in its place meanwhile is copied at the next reading. Unknown, it is
-            // copied, or, copied before, taken as gone until the last reading.
-            let number = (try? fileManager.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? UInt64
-            let earlier = copies.files[place]
-            if let earlier, let number, earlier.number == number { continue }
-            // Renamed to other case on a disk that tells case apart, with the backups on one that does not.
-            if earlier == nil, let number, fileManager.fileExists(atPath: target.path),
-                copies.files.contains(where: {
-                    $0.value.number == number && $0.key.lowercased() == place.lowercased()
-                })
-            {
-                continue
-            }
-            copies.hasChanged = true
-            if earlier != nil, number == nil, copies.allowsMoves { continue }  // gone since it was listed
-            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let fresh = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString)")
-            do {
-                try coordinated(reading: file) { try fileManager.copyItem(at: $0, to: fresh) }  // a clone on APFS
-            } catch  where copies.allowsMoves && !fileManager.fileExists(atPath: file.path) {
-                try? fileManager.removeItem(at: fresh)  // half made, if at all
-                continue  // moved or deleted since it was listed: the next reading finds it where it is
-            }
-            makeOrdinary(fresh)
-            if let earlier, copies.allowsMoves {
-                try fileManager.removeItem(at: earlier.copy)  // Leaf's own, in the unfinished backup
-            } else if let earlier {
-                // No reading follows to find the replaced note where it went: both stay.
-                try fileManager.moveItem(at: earlier.copy, to: spareURL(for: earlier.copy))
-            }
-            // Names that differ only in case on a disk that tells it apart are one name in backups on one that does
-            // not.
-            let copy = fileManager.fileExists(atPath: target.path) ? spareURL(for: target) : target
-            try fileManager.moveItem(at: fresh, to: copy)
-            copies.files[place] = (copy, number)
-            if earlier == nil || !copies.allowsMoves, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
-        }
-    }
-
-    /// A place beside `url` that no other file has, for a copy whose own name is taken.
-    private static func spareURL(for url: URL) -> URL {
-        let suffix = " \(UUID().uuidString)"
-        let room = 255 - suffix.utf8.count - url.pathExtension.utf8.count - 1  // a disk allows 255 bytes per name
-        let base = NoteNaming.truncated(url.deletingPathExtension().lastPathComponent, toBytes: room)
-        return url.deletingLastPathComponent().appending(path: base + suffix).appendingPathExtension(url.pathExtension)
-    }
-
     /// Deletes a hidden backup (`hiddenURL`), unfinished or no longer kept. One made by an earlier Leaf can hold locked
     /// copies, which would stop the deletion halfway.
     private static func remove(_ folder: URL) {
@@ -298,22 +332,6 @@ public enum Backups {
         makeOrdinary(folder)
         while let file = files?.nextObject() as? URL { makeOrdinary(file) }
         try? FileManager.default.removeItem(at: folder)  // what stays is tried again at the next backup
-    }
-
-    /// Takes off what came along with a copy and would keep it from being renamed or, in time, deleted: Finder's
-    /// Locked, the append-only flag and an access list. Where that fails, the rename after it does too, and says so. A
-    /// link that took the file's place is copied as a link and never followed: what it points at is not Leaf's. Nor is
-    /// a file with another name (a tool that replaces duplicates makes a copy and its note one): all of this is the
-    /// note's too.
-    private static func makeOrdinary(_ copy: URL) {
-        var status = stat()
-        guard lstat(copy.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR || status.st_nlink == 1 else { return }
-        if status.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 {
-            lchflags(copy.path, status.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND))
-        }
-        guard let none = acl_init(0) else { return }
-        acl_set_link_np(copy.path, ACL_TYPE_EXTENDED, none)
-        acl_free(UnsafeMutableRawPointer(none))
     }
 
     // MARK: Restoring
@@ -359,7 +377,7 @@ public enum Backups {
         return data
     }
 
-    // MARK: Helpers
+    // MARK: Reading the folders
 
     /// Regular files under `folder`, hidden ones skipped, with their paths relative to it. Throws when a file or a
     /// folder under it cannot be read (`BackupError.unreadable` for a folder): a backup or a restore never leaves one
@@ -393,21 +411,5 @@ public enum Backups {
             do { try body(url) } catch { bodyError = error }
         }
         if let error = coordinationError ?? bodyError { throw error }
-    }
-
-    /// Names the finished backup `name`, or `name 2`, `name 3`… when that is taken: a rename never goes over a folder
-    /// that is there, so another run at the same second gets a name of its own.
-    private static func moveToFreeName(_ partial: URL, named name: String, in folder: URL) throws -> URL {
-        var number = 1
-        while true {
-            let target = folder.appending(
-                path: NoteNaming.numbered(name, number, isFolder: true), directoryHint: .isDirectory)
-            do {
-                try FileManager.default.moveItem(at: partial, to: target)
-                return target
-            } catch CocoaError.fileWriteFileExists {
-                number += 1
-            }
-        }
     }
 }

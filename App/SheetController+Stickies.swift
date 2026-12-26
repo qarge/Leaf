@@ -79,9 +79,9 @@ extension SheetController {
             sticky.onSaved = { [weak self] saved in self?.notesNotSaved.remove(saved.id) }
             sticky.onError = { [weak self, weak sticky] error in self?.reportSaveError(error, of: sticky?.note.id) }
             sticky.onOpenInSheet = { [weak self] sticky in Task { await self?.moveToSheet(sticky) } }
-            sticky.editor.openLink = { [weak self] action in self?.follow(action) }
-            sticky.editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
-            sticky.editor.storeImage = { [weak self, weak sticky] picture, name, fileExtension in
+            sticky.editor.onOpenLink = { [weak self] action in self?.follow(action) }
+            sticky.editor.onOpenTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
+            sticky.editor.onStorePicture = { [weak self, weak sticky] picture, name, fileExtension in
                 guard let sticky else { return nil }
                 return self?.storeImage(picture, preferredName: name, fileExtension: fileExtension, into: sticky.editor)
             }

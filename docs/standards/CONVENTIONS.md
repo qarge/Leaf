@@ -100,7 +100,7 @@ and a member sits under the heading that names it.
 
 - Do: `// MARK: Tables`, `// MARK: Resizing pictures` and `// MARK: Code blocks` in `MarkdownEditor`.
 - Don't: no MARK in `GalleryView.swift` (1716 lines); `fontChoices` under "Backups" (`SettingsView.swift:479`); the
-  "Emphasis" MARK above `imageSize` (`InlineParser.swift:195`).
+  "Emphasis" MARK above a picture's size in `InlineParser.swift`.
 
 **CV-2.3 A role the type plays for another type is its own extension,** headed by a MARK with the protocol's name: a
 delegate, a data source, `NSMenuItemValidation`. A protocol that says what the type is or what its values are (`View`,

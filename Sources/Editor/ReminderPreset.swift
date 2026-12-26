@@ -10,6 +10,8 @@ public enum ReminderPreset: Int, CaseIterable, Sendable {
 
     /// When the evening starts, for This Evening.
     private static let eveningHour = 18
+    /// Monday, as `DateComponents` counts the days of a week: Sunday is 1.
+    private static let monday = 2
 
     /// When the reminder is for, seen from `now`; nil when the preset does not apply (This Evening from 18:00 on).
     public func time(from now: Date, calendar: Calendar = .current) -> ReminderTime? {
@@ -27,7 +29,7 @@ public enum ReminderPreset: Int, CaseIterable, Sendable {
             case .nextMonday:
                 calendar.nextDate(
                     after: tomorrow.addingTimeInterval(-1),
-                    matching: DateComponents(hour: ReminderSyntax.defaultHour, minute: 0, weekday: 2),
+                    matching: DateComponents(hour: ReminderSyntax.defaultHour, minute: 0, weekday: Self.monday),
                     matchingPolicy: .nextTime)
             }
         return date.map { ReminderTime($0, calendar: calendar) }

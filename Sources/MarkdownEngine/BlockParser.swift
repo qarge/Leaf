@@ -8,6 +8,8 @@ import Foundation
 /// CommonMark): setext headings, indented code blocks, HTML blocks, link reference definitions, lazy
 /// continuation of quotes into fences.
 enum BlockParser {
+    // MARK: Parsing a line
+
     /// Parses one line. `c` is its UTF-16 units, here and in the helpers; `state` is what the line above handed on.
     /// `nextLine` gives the characters of the line below, which only a table header needs: a line is a header
     /// only when a delimiter row (`|---|`) follows it. It is read lazily, so other lines never pay for it.
@@ -148,7 +150,7 @@ enum BlockParser {
     // MARK: Tables
 
     /// The delimiter row below the header: `|---|:--:|`, at least one dash per column. Returns the alignments.
-    static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
+    private static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
         var i = skip(c, from: 0, where: isSpaceOrTab)
         guard i < c.count else { return nil }
         if c[i] == ascii("|") { i += 1 }
@@ -195,7 +197,7 @@ enum BlockParser {
     }
 
     /// The trimmed content of every cell of a row. A leading and a trailing pipe are optional; `\\|` is text.
-    static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
+    private static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
         var cells: [NSRange] = []
         var i = skip(c, from: start, where: isSpaceOrTab)
         if i < c.count, c[i] == ascii("|") { i += 1 }
@@ -319,7 +321,7 @@ enum BlockParser {
             indent: indentColumns, marker: marker, number: number, isChecked: isChecked, contentStart: contentStart)
     }
 
-    // MARK: Character helpers
+    // MARK: Reading characters
 
     /// The first index from `start` on whose unit does not pass, at most `max` further.
     private static func skip(_ c: [UInt16], from start: Int, max: Int = .max, where predicate: (UInt16) -> Bool) -> Int

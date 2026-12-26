@@ -7,8 +7,87 @@ import MarkdownEngine
 /// Markdown-aware editing commands, as pure functions of the text, its parse and the selection.
 /// A `nil` result means "not applicable here": the text view does its default thing.
 enum EditCommands {
+    /// A table line split at its pipes: the spaces before it and every cell as written, spaces and all. An escaped
+    /// pipe (`\|`) stays in its cell, as the parser reads it. Written back, the line has a pipe at both ends, so a
+    /// cell added first or last, empty, is still a cell.
+    private struct TableLine {
+        var indentation = ""
+        var cells: [String] = []
+        /// Where each cell starts in the line as it was read.
+        private var starts: [Int] = []
+
+        init(_ line: String) {
+            let units = Array(line.utf16)
+            func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
+            var i = 0
+            while i < units.count, isSpaceOrTab(units[i]) { i += 1 }
+            indentation = text(0..<i)
+            if i < units.count, units[i] == 0x7C { i += 1 }
+            var start = i
+            var isEscaped = false
+            while i < units.count {
+                if isEscaped {
+                    isEscaped = false
+                } else if units[i] == 0x5C {
+                    isEscaped = true
+                } else if units[i] == 0x7C {
+                    cells.append(text(start..<i))
+                    starts.append(start)
+                    start = i + 1
+                }
+                i += 1
+            }
+            let rest = text(start..<units.count)
+            if !rest.utf16.allSatisfy(isSpaceOrTab) || cells.isEmpty {
+                cells.append(rest)
+                starts.append(start)
+            }
+        }
+
+        var text: String { indentation + "|" + cells.joined(separator: "|") + "|" }
+
+        /// The cell a position in the line falls in: the last one starting at or before it.
+        func cellIndex(at offset: Int) -> Int {
+            starts.lastIndex { $0 <= offset } ?? 0
+        }
+
+        /// Where the caret goes in a cell: before its text, or after the first space of an empty one.
+        func contentStart(of index: Int) -> Int {
+            guard index < cells.count else { return (text as NSString).length - 1 }
+            let cell = cells[index]
+            let spaces = cell.utf16.prefix(while: isSpaceOrTab).count
+            return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
+        }
+
+        func inserting(_ cell: String, at index: Int) -> String {
+            var line = self
+            line.cells.insert(cell, at: min(index, cells.count))
+            return line.text
+        }
+
+        func removing(at index: Int) -> String {
+            var line = self
+            if index < cells.count { line.cells.remove(at: index) }
+            return line.text
+        }
+
+        func replacing(at index: Int, with cell: String) -> String {
+            var line = self
+            if index < cells.count { line.cells[index] = cell }
+            return line.text
+        }
+    }
+
     /// One level of list indentation. A tab is 4 columns, enough to nest under `- ` and `10. ` alike.
-    static let indentUnit = "\t"
+    private static let indentUnit = "\t"
+    /// The most spaces one level of indentation takes away.
+    private static let indentSpaces = 4
+    /// The fewest characters after a colon that ask for emoji.
+    private static let shortestShortcodeQuery = 2
+    /// The most characters looked back over for the colon of a shortcode.
+    private static let longestShortcode = 40
+    /// The most characters looked back over for the brackets of a wiki link.
+    private static let longestWikiLinkQuery = 120
 
     // MARK: Return
 
@@ -20,7 +99,7 @@ enum EditCommands {
         let caret = selection.location - line.range.location
         let lineText = text.substring(with: line.range) as NSString
         let spans = document.spans(inLineAt: line.index)
-        let quoteEnd = spans.filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }.max() ?? 0
+        let quoteEnd = quoteEnd(of: spans)
 
         func insert(_ string: String) -> TextEdit {
             TextEdit(
@@ -90,10 +169,7 @@ enum EditCommands {
                 cursor = end
                 continue
             }
-            let quoteEnd =
-                document.spans(inLineAt: line.index).filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }
-                .max() ?? 0
-            let at = lineStart + quoteEnd
+            let at = lineStart + quoteEnd(of: document.spans(inLineAt: line.index))
             result += text.substring(with: NSRange(location: cursor, length: at - cursor))
             if outdents {
                 let removed = removableIndentation(text, at: at, lineEnd: NSMaxRange(line.range))
@@ -144,10 +220,10 @@ enum EditCommands {
         let before = run(of: character, in: text, endingAt: selection.location)
         let after = run(of: character, in: text, startingAt: NSMaxRange(selection))
         // A single "*" is italic only when the surrounding runs are odd: "**x**" is bold, "***x***" is both.
-        let wrapped = length == 1 ? before % 2 == 1 && after % 2 == 1 : before >= length && after >= length
+        let isWrapped = length == 1 ? before % 2 == 1 && after % 2 == 1 : before >= length && after >= length
         let selected = text.substring(with: selection)
 
-        if wrapped {
+        if isWrapped {
             return TextEdit(
                 range: NSRange(location: selection.location - length, length: selection.length + 2 * length),
                 replacement: selected,
@@ -189,7 +265,9 @@ enum EditCommands {
         guard let start = shortcodeStart(text: text, document: document, end: caret) else { return nil }
         let range = NSRange(location: start, length: caret - start)
         let query = text.substring(with: NSRange(location: start + 1, length: caret - start - 1))
-        guard (query as NSString).length >= 2, query.contains(where: \.isLetter) else { return nil }
+        guard (query as NSString).length >= shortestShortcodeQuery, query.contains(where: \.isLetter) else {
+            return nil
+        }
         return (range, query)
     }
 
@@ -220,13 +298,15 @@ enum EditCommands {
                 let isNameCharacter =
                     (0x61...0x7A).contains(unit) || (0x41...0x5A).contains(unit)
                     || (0x30...0x39).contains(unit) || unit == 0x5F || unit == 0x2B || unit == 0x2D
-                guard isNameCharacter, end - index < 40 else { return nil }
+                guard isNameCharacter, end - index < longestShortcode else { return nil }
                 index -= 1
                 continue
             }
             let colon = index - 1
-            guard colon == line.range.location || [0x20, 0x09, 0x28, 0x3E].contains(text.character(at: colon - 1))
-            else { return nil }
+            if colon > line.range.location {
+                let before = text.character(at: colon - 1)
+                guard isSpaceOrTab(before) || before == 0x28 || before == 0x3E else { return nil }  // ( or >
+            }
             return isInCode(document: document, line: line, offset: colon - line.range.location) ? nil : colon
         }
         return nil
@@ -382,7 +462,7 @@ enum EditCommands {
     }
 
     /// The column of the cell the caret is in, when it is in a table.
-    static func tableColumn(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
+    static func tableColumnQuery(text: NSString, document: MarkdownDocument, selection: NSRange) -> Int? {
         let line = document.line(containing: selection.location)
         guard case .table(let info) = line.info.block else { return nil }
         return min(cellIndex(at: selection, in: line, of: text), info.columns - 1)
@@ -395,77 +475,6 @@ enum EditCommands {
         case .left: ":---"
         case .center: ":---:"
         case .right: "---:"
-        }
-    }
-
-    /// A table line split at its pipes: the spaces before it and every cell as written, spaces and all. An escaped
-    /// pipe (`\|`) stays in its cell, as the parser reads it. Written back, the line has a pipe at both ends, so a
-    /// cell added first or last, empty, is still a cell.
-    private struct TableLine {
-        var indentation = ""
-        var cells: [String] = []
-        /// Where each cell starts in the line as it was read.
-        private var starts: [Int] = []
-
-        init(_ line: String) {
-            let units = Array(line.utf16)
-            func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
-            var i = 0
-            while i < units.count, isSpaceOrTab(units[i]) { i += 1 }
-            indentation = text(0..<i)
-            if i < units.count, units[i] == 0x7C { i += 1 }
-            var start = i
-            var isEscaped = false
-            while i < units.count {
-                if isEscaped {
-                    isEscaped = false
-                } else if units[i] == 0x5C {
-                    isEscaped = true
-                } else if units[i] == 0x7C {
-                    cells.append(text(start..<i))
-                    starts.append(start)
-                    start = i + 1
-                }
-                i += 1
-            }
-            let rest = text(start..<units.count)
-            if !rest.utf16.allSatisfy(isSpaceOrTab) || cells.isEmpty {
-                cells.append(rest)
-                starts.append(start)
-            }
-        }
-
-        var text: String { indentation + "|" + cells.joined(separator: "|") + "|" }
-
-        /// The cell a position in the line falls in: the last one starting at or before it.
-        func cellIndex(at offset: Int) -> Int {
-            starts.lastIndex { $0 <= offset } ?? 0
-        }
-
-        /// Where the caret goes in a cell: before its text, or after the first space of an empty one.
-        func contentStart(of index: Int) -> Int {
-            guard index < cells.count else { return (text as NSString).length - 1 }
-            let cell = cells[index]
-            let spaces = cell.utf16.prefix(while: isSpaceOrTab).count
-            return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
-        }
-
-        func inserting(_ cell: String, at index: Int) -> String {
-            var line = self
-            line.cells.insert(cell, at: min(index, cells.count))
-            return line.text
-        }
-
-        func removing(at index: Int) -> String {
-            var line = self
-            if index < cells.count { line.cells.remove(at: index) }
-            return line.text
-        }
-
-        func replacing(at index: Int, with cell: String) -> String {
-            var line = self
-            if index < cells.count { line.cells[index] = cell }
-            return line.text
         }
     }
 
@@ -514,7 +523,7 @@ enum EditCommands {
 
     /// The start of the table row an edit is about to leave blank, between two other rows. A blank line ends a table,
     /// so the rows under it turned into plain text (the owner's report, 2026-10-06). Nil for any other edit.
-    static func tableRowEmptied(
+    static func emptiedTableRowQuery(
         byReplacing range: NSRange, with replacement: String, text: NSString, document: MarkdownDocument
     ) -> Int? {
         let line = document.line(containing: range.location)
@@ -557,10 +566,10 @@ enum EditCommands {
     ) -> TextEdit? {
         let line = document.line(at: index)
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: \.kind.isImage) else { return nil }
-        var size = NSRange(location: line.range.location + NSMaxRange(image.range), length: 0)
-        if case .image(_, .some) = image.kind,
-            let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(image.range) })
+        guard let picture = spans.first(where: \.kind.isImage) else { return nil }
+        var size = NSRange(location: line.range.location + NSMaxRange(picture.range), length: 0)
+        if case .image(_, .some) = picture.kind,
+            let old = spans.first(where: { $0.kind == .syntax && $0.range.location == NSMaxRange(picture.range) })
         {
             size.length = old.range.length
         }
@@ -581,7 +590,7 @@ enum EditCommands {
     )? {
         let line = document.line(containing: caret)
         var index = caret
-        while index - 2 >= line.range.location, caret - index < 120 {
+        while index - 2 >= line.range.location, caret - index < longestWikiLinkQuery {
             let unit = text.character(at: index - 1)
             if unit == 0x5B, text.character(at: index - 2) == 0x5B {  // [[
                 guard !isInCode(document: document, line: line, offset: index - 2 - line.range.location) else {
@@ -688,7 +697,12 @@ enum EditCommands {
             selection: NSRange(location: 0, length: 0))
     }
 
-    // MARK: Helpers
+    // MARK: Quote markers, spaces and runs
+
+    /// Where the `>` markers that begin a line end, in the line; 0 without any.
+    private static func quoteEnd(of spans: [Span]) -> Int {
+        spans.filter { $0.kind == .quoteMarker }.map { NSMaxRange($0.range) }.max() ?? 0
+    }
 
     private static func isSpaceOrTab(_ unit: unichar) -> Bool { unit == 0x20 || unit == 0x09 }
 
@@ -698,12 +712,14 @@ enum EditCommands {
         return index
     }
 
-    /// One tab, or up to 4 spaces, at `position`.
+    /// One tab, or up to `indentSpaces` spaces, at `position`.
     private static func removableIndentation(_ text: NSString, at position: Int, lineEnd: Int) -> Int {
         guard position < lineEnd else { return 0 }
         if text.character(at: position) == 0x09 { return 1 }
         var count = 0
-        while count < 4, position + count < lineEnd, text.character(at: position + count) == 0x20 { count += 1 }
+        while count < indentSpaces, position + count < lineEnd, text.character(at: position + count) == 0x20 {
+            count += 1
+        }
         return count
     }
 

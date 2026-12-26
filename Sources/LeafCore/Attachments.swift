@@ -5,7 +5,7 @@ import CryptoKit
 import Foundation
 import MarkdownEngine
 
-/// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
+/// Files that belong to a note — pictures so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
 public enum Attachments {
     /// The folder's name inside the notes folder.
@@ -14,6 +14,10 @@ public enum Attachments {
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
     /// shows none, and sealing leaves none as it is (ADR-0020).
     public static let largestPicture = 200 * 1024 * 1024
+    /// How many characters of a picture's name are kept.
+    private static let nameLength = 80
+    /// How many letters and digits the random name of a sealed picture has.
+    private static let sealedNameLength = 10
 
     /// The folder of pictures of `notesFolder`, whether it exists or not.
     public static func folder(in notesFolder: URL) -> URL {
@@ -67,14 +71,23 @@ public enum Attachments {
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
         if name.isEmpty { name = "\(untitledPrefix) \(DateStamp.minute(now))" }
-        // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
-        return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
+        // In bytes too (an emoji can take 18), with 16 left for " 2" and the extension.
+        return NoteNaming.truncated(String(name.prefix(nameLength)), toBytes: NoteNaming.longestName - 16)
     }
 }
 
 // MARK: Which notes link to a picture
 
 extension Attachments {
+    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
+    /// changed, which any write, move or change of its dates moves on and no program can set back.
+    struct FileStamp: Equatable {
+        /// The file's number on its disk; nil when it cannot be read.
+        let number: UInt64?
+        /// When its attributes last changed; nil when it cannot be read.
+        let changed: Date?
+    }
+
     /// The characters a link's path keeps as they are when Leaf writes it: a path's, less the parentheses, which ended
     /// a Markdown link early (audit ED-14).
     static let linkCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
@@ -252,15 +265,6 @@ extension Attachments {
         return Set(pictures).subtracting(unnamed)
     }
 
-    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
-    /// changed, which any write, move or change of its dates moves on and no program can set back.
-    struct FileStamp: Equatable {
-        /// The file's number on its disk; nil when it cannot be read.
-        let number: UInt64?
-        /// When its attributes last changed; nil when it cannot be read.
-        let changed: Date?
-    }
-
     /// The stamp of every file `stillNamed` may read under `places`, by path, a large one it passes by too; nil when a
     /// folder cannot be read or iCloud has a file to bring down. Two equal answers mean no such file was written,
     /// replaced, added or moved in between.
@@ -330,7 +334,7 @@ extension Attachments {
     /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (ADR-0020), and only
     /// with the list as this build writes it. Its plain frontmatter is still read for names: the sealed block is base64
     /// and names nothing.
-    static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
+    private static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
         let note = NoteText(parsing: text)
         guard NoteCipher.isSealed(note.body) else { return true }
         return trustsVersion3 && listsItsPlainLinks(note)
@@ -351,10 +355,10 @@ extension Attachments {
 // MARK: Pictures of encrypted notes
 
 extension Attachments {
-    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
+    /// `reserve` under a random name of ASCII letters and digits, with `SealedPicture.fileExtension`.
     public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
         let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-        let name = String((0..<10).map { _ in letters[Int.random(in: letters.indices)] })
+        let name = String((0..<sealedNameLength).map { _ in letters[Int.random(in: letters.indices)] })
         return try reserve(
             preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }

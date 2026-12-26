@@ -6,12 +6,12 @@ import Foundation
 extension MarkdownDocument {
     /// The note as a standalone HTML page: the same document the editor shows, with a small stylesheet.
     /// - Parameters:
-    ///   - showsWebImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes
+    ///   - showsWebPictures: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes
     ///     PDF and rich text, downloads pictures on the main thread and can block for a minute.
     ///   - pictureAddress: the address to put in place of a picture's source, such as a `data:` address that carries
     ///     the picture inside the page; `nil` keeps the source as written.
     public func htmlPage(
-        title: String, showsWebImages: Bool = true, pictureAddress: @escaping (String) -> String? = { _ in nil }
+        title: String, showsWebPictures: Bool = true, pictureAddress: @escaping (String) -> String? = { _ in nil }
     ) -> String {
         """
         <!DOCTYPE html>
@@ -25,13 +25,13 @@ extension MarkdownDocument {
         </style>
         </head>
         <body>
-        \(HTMLRenderer.body(of: self, pictures: HTMLRenderer.Pictures(showsWeb: showsWebImages, address: pictureAddress)))</body>
+        \(HTMLRenderer.body(of: self, pictures: HTMLRenderer.Pictures(showsWeb: showsWebPictures, address: pictureAddress)))</body>
         </html>
         """
     }
 
     /// The note's markup without the page around it, for the pasteboard and for RTF and PDF.
-    public var htmlBody: String { HTMLRenderer.body(of: self) }
+    var htmlBody: String { HTMLRenderer.body(of: self) }
 }
 
 /// Markdown to HTML. Blocks come from the line facts, inline markup from the spans of each line, so the export
@@ -319,7 +319,7 @@ enum HTMLRenderer {
     private static func isWeb(_ source: String) -> Bool { scheme(of: source).map { $0 != "file" } ?? false }
 
     /// Whether a destination may stay in the page; one without a scheme is a relative path and stays.
-    static func isAllowed(_ destination: String) -> Bool {
+    private static func isAllowed(_ destination: String) -> Bool {
         scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 

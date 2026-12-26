@@ -9,12 +9,12 @@ import MarkdownEngine
 /// edit. Both keys are Leaf's own (`NoteStore.ownKeys`). Anything malformed means "keep the note".
 public enum SelfDelete {
     /// The key of the days without an edit after which the note goes.
-    public static let periodKey = "delete-after"
+    static let periodKey = "delete-after"
     /// The key of the day it goes.
-    public static let dateKey = "deletes"
+    static let dateKey = "deletes"
 
     /// The longest period: anything longer was not chosen in Leaf.
-    static let longestPeriod = 36_500
+    private static let longestPeriod = 36_500
 
     /// The period in whole days, or nil when the note does not delete itself.
     public static func period(of text: NoteText) -> Int? {
@@ -31,7 +31,7 @@ public enum SelfDelete {
     }
 
     /// The text after an edit made `today`: its day moves to `today` plus its period. Unchanged without a period.
-    public static func renewed(_ text: NoteText, today: Date, calendar: Calendar = .current) -> NoteText {
+    static func renewed(_ text: NoteText, today: Date, calendar: Calendar = .current) -> NoteText {
         guard let days = period(of: text) else { return text }
         var text = text
         text[dateKey] = string(of: today, plus: days, calendar: calendar)

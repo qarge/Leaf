@@ -4,10 +4,15 @@
 import Foundation
 import MarkdownEngine
 
+// MARK: One line
+
+/// A line together with its line break.
 extension MarkdownDocument.Line {
     /// The line's characters and its line break, if it has one.
     var rangeWithBreak: NSRange { NSRange(location: range.location, length: range.length + separatorLength) }
 }
+
+// MARK: The lines of a document
 
 /// Lines by a place in the text, and the lines of a table.
 extension MarkdownDocument {

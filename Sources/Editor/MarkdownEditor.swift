@@ -42,11 +42,13 @@ public final class MarkdownEditor: NSObject {
     private static let copyLabelReach = CGSize(width: 6, height: 4)
     /// How long a code block's button says "Copied".
     private static let copiedLabelDuration = Duration.seconds(1.5)
+    /// The width a table or a picture is given while the text view has no container, in points.
+    private static let widthWithoutContainer: CGFloat = 400
     /// The narrowest a picture can be dragged to, in points. A picture that asks for no width is fitted to no less
     /// either, however narrow the text.
-    static let smallestPicture: CGFloat = 40
+    private static let smallestPicture: CGFloat = 40
     /// The widest a picture can be dragged to, in points.
-    static let widestPicture: CGFloat = 4_000
+    private static let widestPicture: CGFloat = 4_000
     /// The height a picture that asks for no width is kept to, in points: about what a sheet shows at once.
     private static let tallestFittedPicture: CGFloat = 520
     /// The longer side a picture is decoded to, in pixels: enough for a wide window on a Retina screen.
@@ -70,17 +72,16 @@ public final class MarkdownEditor: NSObject {
     public var onTextChange: (() -> Void)?
     /// Follows a ⌘-clicked link, a `leaf:` link or a `[[wiki link]]`, as `LinkPolicy` decided. The app shows files
     /// in Finder, asks before other schemes and opens notes; alone, the editor opens only web and mail links.
-    public var openLink: (LinkAction) -> Void = { action in
+    public var onOpenLink: (LinkAction) -> Void = { action in
         if case .open(let url) = action { NSWorkspace.shared.open(url) }
     }
     /// A ⌘-clicked `#tag`: the app searches the gallery for it.
-    public var openTag: (String) -> Void = { _ in }
+    public var onOpenTag: (String) -> Void = { _ in }
     /// Claims a place for a pasted or dropped picture and answers at once with the path to write in the note,
     /// relative to the notes folder. The app writes the picture in the background and calls `pictureSaved(at:)`
     /// when it is there (audit CP-10). Returning `nil` leaves the paste to the text view.
-    public var storeImage: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? = {
-        _, _, _ in nil
-    }
+    public var onStorePicture: (_ picture: PastedPicture, _ preferredName: String, _ fileExtension: String) -> String? =
+        { _, _, _ in nil }
 
     /// Fonts and sizes. Setting it restyles the text that is already loaded.
     public var style = EditorStyle() {
@@ -127,7 +128,7 @@ public final class MarkdownEditor: NSObject {
     /// Every match of the current find query.
     private(set) var matches: [NSRange] = []
     /// The place in `matches` of the one shown.
-    private(set) var currentMatch: Int?
+    private var currentMatch: Int?
     private var pattern = FindMatches.Pattern("", isRegularExpression: false)
 
     /// Whether `:shortcode` suggestions show and complete shortcodes turn into emoji.
@@ -505,6 +506,7 @@ public final class MarkdownEditor: NSObject {
         invalidateDisplay(fullRange)
     }
 
+    /// Selects the current match, scrolls to it and draws the matches again.
     /// - Parameter redrawing: the ranges whose look changed; the whole text when the matches themselves changed.
     private func showCurrentMatch(redrawing: [NSRange]? = nil) {
         if let index = currentMatch, matches.indices.contains(index) {
@@ -571,7 +573,7 @@ public final class MarkdownEditor: NSObject {
         let clip = scrollView.contentView
         let wanted = middle + textView.textContainerOrigin.y - clip.bounds.height / 2
         let y = min(max(wanted, travel.lowerBound), travel.upperBound)
-        guard abs(y - clip.bounds.origin.y) > 0.5 else { return }
+        guard abs(y - clip.bounds.origin.y) > EditorLook.tolerance else { return }
         clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
         scrollView.reflectScrolledClipView(clip)
     }
@@ -693,11 +695,11 @@ public final class MarkdownEditor: NSObject {
         let line = document.line(at: index)
         guard case .paragraph = line.info.block, line.info.listItem == nil else { return nil }
         let spans = document.spans(inLineAt: index)
-        guard let image = spans.first(where: \.kind.isImage),
-            case .image(let source, let width) = image.kind
+        guard let picture = spans.first(where: \.kind.isImage),
+            case .image(let source, let width) = picture.kind
         else { return nil }
         // Everything outside the picture's markup has to be blank for the picture to take the line.
-        let markup = spans.filter { $0.kind == .syntax || $0.range == image.range }
+        let markup = spans.filter { $0.kind == .syntax || $0.range == picture.range }
         let covered = markup.reduce(into: IndexSet()) {
             $0.insert(integersIn: $1.range.lowerBound..<$1.range.upperBound)
         }
@@ -722,7 +724,7 @@ public final class MarkdownEditor: NSObject {
     /// is no picture on it, so the text view pastes as usual.
     func insertPicture(from pasteboard: NSPasteboard) -> Bool {
         guard textView.isEditable, let found = Self.picture(on: pasteboard),
-            let path = storeImage(found.picture, found.name, found.fileExtension)
+            let path = onStorePicture(found.picture, found.name, found.fileExtension)
         else { return false }
         return run {
             EditCommands.insertPicture(named: found.name, at: Self.markdownPath(path), selection: $1)
@@ -736,7 +738,7 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// A relative path as it is written in the note: percent-encoded, parentheses included (audit ED-14).
-    static func markdownPath(_ path: String) -> String {
+    private static func markdownPath(_ path: String) -> String {
         Attachments.linkPath(path)
     }
 
@@ -904,6 +906,38 @@ public final class MarkdownEditor: NSObject {
         textView.setSelectedRange(edit.selection)
     }
 
+    /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
+    /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
+    /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
+    /// pipe, in the cell beside it (the owner's report, 2026-10-06). Inside the cell, the nearest character within
+    /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
+    func tableCaret(at point: NSPoint) -> Int? {
+        guard !showsMarkdownSource, storage.length > 0 else { return nil }
+        let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
+        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
+        let columns = tableColumns(inLineAt: line.index)
+        guard !columns.isEmpty else { return nil }
+        let shift = sidewaysShift(at: point)
+        let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
+        var edge: CGFloat = 0
+        let column =
+            columns.indices.first { index in
+                edge += columns[index]
+                return x < edge
+            } ?? columns.count - 1
+        let start = line.range.location
+        guard column < info.cells.count else { return NSMaxRange(line.range) }  // a row short of cells: its end
+        let cell = info.cells[column]
+        if cell.length > 0 {
+            let nearest = textView.characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y))
+            return min(max(nearest, start + cell.location), start + NSMaxRange(cell))
+        }
+        let text = storage.mutableString
+        var pipe = start + cell.location - 1
+        while pipe >= start, text.character(at: pipe) != 0x7C { pipe -= 1 }
+        return pipe + 1 + min(1, start + cell.location - pipe - 1)
+    }
+
     // MARK: The table at the caret
 
     /// The table the caret is in, or nil outside one.
@@ -913,7 +947,8 @@ public final class MarkdownEditor: NSObject {
         let index = document.lineIndex(containing: selection.location)
         guard case .table(let info) = document.line(at: index).info.block,
             let table = document.tableLines(around: index),
-            let column = EditCommands.tableColumn(text: storage.mutableString, document: document, selection: selection)
+            let column = EditCommands.tableColumnQuery(
+                text: storage.mutableString, document: document, selection: selection)
         else { return nil }
         let available = Set(
             TableAction.all.filter {
@@ -959,7 +994,7 @@ public final class MarkdownEditor: NSObject {
     // MARK: Tasks and reminders
 
     /// Ticks or unticks the checkbox of a task line as an undoable edit.
-    public func toggleTask(inLineAt index: Int) {
+    func toggleTask(inLineAt index: Int) {
         guard
             let edit = EditCommands.toggleTask(
                 inLineAt: index, document: document, selection: textView.selectedRange())
@@ -975,24 +1010,24 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// For Remind Me: whether the unticked checklist item at the caret has a reminder; nil outside such an item.
-    public var hasReminderAtCaret: Bool? {
+    var hasReminderAtCaret: Bool? {
         guard storage.length > 0, textView.selectedRanges.count == 1 else { return nil }
         let spans = document.spans(inLineAt: document.lineIndex(containing: clamped(textView.selectedRange()).location))
         guard spans.contains(where: \.kind.isUntickedTask) else { return nil }
         return spans.contains(where: \.kind.isReminder)
     }
 
-    // MARK: Sideways
+    // MARK: Wide blocks and the width of the view
 
     /// The room the text leaves for a table or a picture: the container less its line padding.
-    var viewportWidth: CGFloat {
-        guard let container = textView.textContainer else { return 400 }
+    private var viewportWidth: CGFloat {
+        guard let container = textView.textContainer else { return Self.widthWithoutContainer }
         return container.size.width - container.lineFragmentPadding * 2
     }
 
     private func sideways(key: Int, contentWidth: CGFloat, showsBar: Bool) -> Decorations.Sideways? {
         let viewport = viewportWidth
-        guard contentWidth > viewport + 0.5 else { return nil }
+        guard contentWidth > viewport + EditorLook.tolerance else { return nil }
         let offset = min(max(0, sidewaysOffsets[key] ?? 0), contentWidth - viewport)
         return .init(offset: offset, contentWidth: contentWidth, viewport: viewport, showsBar: showsBar)
     }
@@ -1015,7 +1050,9 @@ public final class MarkdownEditor: NSObject {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let index = textView.characterIndexForInsertion(at: point)
         let line = document.lineIndex(containing: clamped(index))
-        guard let block = sidewaysExtent(inLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
+        guard let block = sidewaysExtent(inLineAt: line), block.width > viewportWidth + EditorLook.tolerance else {
+            return nil
+        }
         return block.key
     }
 
@@ -1042,38 +1079,6 @@ public final class MarkdownEditor: NSObject {
         return sideways(
             key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?
             .offset ?? 0
-    }
-
-    /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
-    /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
-    /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
-    /// pipe, in the cell beside it (the owner's report, 2026-10-06). Inside the cell, the nearest character within
-    /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
-    func tableCaret(at point: NSPoint) -> Int? {
-        guard !showsMarkdownSource, storage.length > 0 else { return nil }
-        let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
-        let columns = tableColumns(inLineAt: line.index)
-        guard !columns.isEmpty else { return nil }
-        let shift = sidewaysShift(at: point)
-        let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
-        var edge: CGFloat = 0
-        let column =
-            columns.indices.first { index in
-                edge += columns[index]
-                return x < edge
-            } ?? columns.count - 1
-        let start = line.range.location
-        guard column < info.cells.count else { return NSMaxRange(line.range) }  // a row short of cells: its end
-        let cell = info.cells[column]
-        if cell.length > 0 {
-            let nearest = textView.characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y))
-            return min(max(nearest, start + cell.location), start + NSMaxRange(cell))
-        }
-        let text = storage.mutableString
-        var pipe = start + cell.location - 1
-        while pipe >= start, text.character(at: pipe) != 0x7C { pipe -= 1 }
-        return pipe + 1 + min(1, start + cell.location - pipe - 1)
     }
 
     /// Tables and pictures are drawn for the text's width: after a resize, they are drawn again.
@@ -1126,7 +1131,7 @@ public final class MarkdownEditor: NSObject {
     }
 
     /// Format → Table: a small table where the caret is.
-    public func insertTable() {
+    func insertTable() {
         _ = run { EditCommands.insertTable(text: $0, selection: $1) }
     }
 
@@ -1178,15 +1183,15 @@ public final class MarkdownEditor: NSObject {
 
         if modifiers.contains(.command) {
             if let action = link(in: spans, near: offset) {
-                openLink(action)
+                onOpenLink(action)
                 return true
             }
             switch kind(in: spans, near: offset) {
             case .wikiLink(let name):
-                openLink(.openNote(name))
+                onOpenLink(.openNote(name))
                 return true
             case .tag(let name):
-                openTag(name)
+                onOpenTag(name)
                 return true
             default:
                 break
@@ -1199,12 +1204,12 @@ public final class MarkdownEditor: NSObject {
         guard !isRevealed(line), let box = spans.first(where: \.kind.isTaskMarker) else { return false }
         let boxRange = NSRange(location: line.range.location + box.range.location, length: box.range.length)
         let origin = textView.textContainerOrigin
-        let hit =
+        let isHit =
             containerRect(of: boxRange).map {
                 $0.offsetBy(dx: origin.x, dy: origin.y)
                     .insetBy(dx: -Self.checkboxReach, dy: -Self.checkboxReach).contains(point)
             } ?? false
-        guard hit else { return false }
+        guard isHit else { return false }
         toggleTask(inLineAt: line.index)
         return true
     }
@@ -1268,11 +1273,13 @@ public final class MarkdownEditor: NSObject {
         let text = storage.mutableString
         if completesShortcodes, let found = EditCommands.shortcodeQuery(text: text, document: document, caret: caret) {
             let entries = EmojiShortcodes.suggestions(for: found.query)
-            return (found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", insert: $0.emoji) })
+            return (
+                found.range, entries.map { Suggestion(label: "\($0.emoji)  :\($0.shortcode):", replacement: $0.emoji) }
+            )
         }
         if let found = EditCommands.wikiLinkQuery(text: text, document: document, caret: caret) {
             let titles = Self.names(matching: found.query, in: noteTitles)
-            return (found.range, titles.map { Suggestion(label: $0, insert: "[[\($0)]]") })
+            return (found.range, titles.map { Suggestion(label: $0, replacement: "[[\($0)]]") })
         }
         if let found = EditCommands.tagQuery(text: text, document: document, caret: caret) {
             // Only the tags the app gathered: scanning the whole note on every keystroke would be too slow.
@@ -1283,7 +1290,8 @@ public final class MarkdownEditor: NSObject {
             }
             let names = Self.names(matching: found.query, in: knownTags)
             return (
-                found.range, names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", insert: "#\($0)") }
+                found.range,
+                names.filter { $0 != found.query }.map { Suggestion(label: "#\($0)", replacement: "#\($0)") }
             )
         }
         return nil
@@ -1330,7 +1338,7 @@ public final class MarkdownEditor: NSObject {
     private func accept(_ suggestion: Suggestion) {
         guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.completing(range, with: suggestion.insert) }
+        _ = run { _, _ in EditCommands.completing(range, with: suggestion.replacement) }
     }
 
     /// Turns the shortcode a typed colon just closed into its emoji.
@@ -1362,7 +1370,7 @@ public final class MarkdownEditor: NSObject {
 
     /// The opening fence of the code block the caret is in, its fences included; nil outside one. The copy button
     /// is drawn inside the text, so this is how the keyboard and VoiceOver reach it (audit A11Y-5).
-    public var codeBlockAtCaret: Int? {
+    var codeBlockAtCaret: Int? {
         guard document.lineCount > 0 else { return nil }
         var index = document.lineIndex(containing: clamped(textView.selectedRange().location))
         while index >= 0 {
@@ -1377,7 +1385,7 @@ public final class MarkdownEditor: NSObject {
 
     /// Copies the code block the caret is in, as its button does. Answers whether there was one.
     @discardableResult
-    public func copyCodeBlockAtCaret() -> Bool {
+    func copyCodeBlockAtCaret() -> Bool {
         guard let fence = codeBlockAtCaret else { return false }
         copyCodeBlock(openingFenceAt: fence)
         return true
@@ -1477,7 +1485,7 @@ extension MarkdownEditor: NSTextViewDelegate {
     ) -> Bool {
         emptiedTableRow = nil
         guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
-        emptiedTableRow = EditCommands.tableRowEmptied(
+        emptiedTableRow = EditCommands.emptiedTableRowQuery(
             byReplacing: range, with: text, text: storage.mutableString, document: document)
         return true
     }

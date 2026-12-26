@@ -433,7 +433,7 @@ extension SheetController {
     }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
-    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
+    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemovalReport, waiting: Int) {
         var lines: [String] = []
         if waiting > 0 {
             lines.append(

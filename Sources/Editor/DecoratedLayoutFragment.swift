@@ -12,7 +12,7 @@ import AppKit
 /// so everything it draws is captured, already resolved, in `decorations`.
 nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     /// The room above and below a picture, half on each side, in points.
-    static let pictureSpacing: CGFloat = 8
+    private static let pictureSpacing: CGFloat = 8
     /// The corner of a picture that resizes it, as a square around the corner, in points.
     static let handleSide: CGFloat = 18
     /// The scroll bar's thickness and its shortest length, and the gap above it, in points.
@@ -35,6 +35,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     let decorations: Decorations
     private let quoteIndent: CGFloat
 
+    /// A fragment that draws `decorations` with its text.
     /// - Parameter quoteIndent: how far each level of a quote moves the text in, so its bars stand in that room.
     init(textElement: NSTextElement, range: NSTextRange?, decorations: Decorations, quoteIndent: CGFloat) {
         self.decorations = decorations
@@ -95,7 +96,8 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
 
     /// The room a picture takes under its line, its bar included when it is wider than the text.
     static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
-        picture.size.height + pictureSpacing + (picture.size.width > viewport + 0.5 ? EditorLook.sidewaysRoom : 0)
+        picture.size.height + pictureSpacing
+            + (picture.size.width > viewport + EditorLook.tolerance ? EditorLook.sidewaysRoom : 0)
     }
 
     /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.

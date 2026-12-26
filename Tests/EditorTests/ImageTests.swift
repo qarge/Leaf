@@ -218,7 +218,7 @@ import Testing
         let file = folder.url.appending(path: "a]b (1).png")
         try redPNG().write(to: file)
         editor.load("")
-        editor.storeImage = { _, name, fileExtension in "attachments/\(name).\(fileExtension)" }
+        editor.onStorePicture = { _, name, fileExtension in "attachments/\(name).\(fileExtension)" }
         let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
@@ -233,7 +233,7 @@ import Testing
     @Test func aPastedImageIsStoredAndItsMarkdownWritten() throws {
         editor.load(marked: "note ‸")
         var stored: (name: String, fileExtension: String, picture: PastedPicture)?
-        editor.storeImage = { picture, name, fileExtension in
+        editor.onStorePicture = { picture, name, fileExtension in
             stored = (name, fileExtension, picture)
             return "attachments/Shot 2.png"
         }

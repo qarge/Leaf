@@ -26,6 +26,8 @@ nonisolated enum EditorLook {
         static let mark: CGFloat = 1.5
     }
 
+    /// Sizes and places closer than this count as the same, in points: rounding sets them apart.
+    static let tolerance: CGFloat = 0.5
     /// The room under a block that scrolls sideways, a table or a picture, for its bar, in points.
     static let sidewaysRoom: CGFloat = 10
     /// That bar.

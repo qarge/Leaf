@@ -333,11 +333,11 @@ final class SheetController: NSObject {
         }
         find.onStep = { [weak self] step in self?.stepFind(step) }
         find.onDismiss = { [weak self] in self?.closeFind() }
-        editor.openLink = { [weak self] action in self?.follow(action) }
-        editor.storeImage = { [weak self] data, name, fileExtension in
+        editor.onOpenLink = { [weak self] action in self?.follow(action) }
+        editor.onStorePicture = { [weak self] data, name, fileExtension in
             self?.storeImage(data, preferredName: name, fileExtension: fileExtension)
         }
-        editor.openTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
+        editor.onOpenTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
         panel.delegate = self
         let workspace = NSWorkspace.shared.notificationCenter
         let activation = workspace.addObserver(

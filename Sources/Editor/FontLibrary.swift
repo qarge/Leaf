@@ -10,6 +10,8 @@ import os
 /// and font files the user adds. Leaf keeps added files in a folder of its own and registers them for its own
 /// process only, so they never change what other apps see.
 public enum FontLibrary {
+    // MARK: Installed and downloadable families
+
     /// Families this process can draw with, sorted, without the hidden system ones.
     public static func installedFamilies() -> [String] {
         sorted(NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") })
@@ -34,17 +36,17 @@ public enum FontLibrary {
     {
         let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: family] as CFDictionary)
         let deadline = ContinuousClock.now + timeout
-        let state = OSAllocatedUnfairLock(initialState: (failure: (any Error)?.none, finished: false))
+        let state = OSAllocatedUnfairLock(initialState: (failure: (any Error)?.none, isFinished: false))
         // The system reports no percentages for most fonts (only "stalled"), so the app shows a spinner.
         let isFound: Bool = try await withCheckedThrowingContinuation { continuation in
             @Sendable func finish(_ result: Result<Bool, any Error>) {
-                let first = state.withLock { state in
-                    defer { state.finished = true }
-                    return !state.finished
+                let isFirst = state.withLock { state in
+                    defer { state.isFinished = true }
+                    return !state.isFinished
                 }
-                if first { continuation.resume(with: result) }
+                if isFirst { continuation.resume(with: result) }
             }
-            let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(
+            let hasStarted = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(
                 [descriptor] as CFArray, Set([kCTFontFamilyNameAttribute as String]) as CFSet
             ) { phase, info in
                 let info = info as NSDictionary
@@ -58,9 +60,9 @@ public enum FontLibrary {
                 default:
                     if ContinuousClock.now > deadline { finish(.failure(FontLibraryError.notAvailable(family))) }
                 }
-                return !state.withLock { $0.finished }  // false cancels the download once it has given up
+                return !state.withLock { $0.isFinished }  // false cancels the download once it has given up
             }
-            if !started { finish(.failure(FontLibraryError.notAvailable(family))) }
+            if !hasStarted { finish(.failure(FontLibraryError.notAvailable(family))) }
         }
         guard isFound else { throw FontLibraryError.notAvailable(family) }
     }
@@ -105,8 +107,8 @@ public enum FontLibrary {
         guard !urls.isEmpty else { return }
         await withCheckedContinuation { continuation in
             // One batch posts one change notification, so the editor restyles once.
-            CTFontManagerRegisterFontURLs(urls as CFArray, .process, true) { _, done in
-                if done { continuation.resume() }
+            CTFontManagerRegisterFontURLs(urls as CFArray, .process, true) { _, isDone in
+                if isDone { continuation.resume() }
                 return true
             }
         }
@@ -128,7 +130,7 @@ public enum FontLibrary {
         }
     }
 
-    // MARK: Helpers
+    // MARK: Font files and families
 
     /// The families CoreText finds in a file, sorted; none when it is not a font.
     nonisolated static func families(in file: URL) -> [String] {

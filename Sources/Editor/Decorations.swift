@@ -6,38 +6,6 @@ import CoreGraphics
 /// What a layout fragment draws around its text. Colors are resolved for the view's appearance when the
 /// fragment is created, because TextKit 2 may draw fragments off the main thread.
 struct Decorations: Sendable, Equatable {
-    /// The tint across the text's width: code, a callout, a table row showing its Markdown.
-    var background: CGColor?
-    /// The empty line TextKit adds after a line break at the very end, when there is one, belongs to the block too: a
-    /// code block still open there.
-    var coversEmptyLastLine = false
-    /// How many bars stand left of the text: one per quote level, a single one for a callout at any level.
-    var quoteBars = 0
-    /// The colour of those bars.
-    var barColor: CGColor?
-    /// The character of the line the list bullet is drawn at.
-    var bulletOffset: Int?
-    /// The checkbox of a task.
-    var checkbox: Checkbox?
-    /// The colour of a horizontal rule, when the line is one.
-    var horizontalRule: CGColor?
-    /// The colour of bullets, empty checkboxes and the copy label.
-    var markerColor: CGColor?
-    /// The colour of ticked checkboxes and of a picture's hover frame.
-    var accentColor: CGColor?
-    /// "Copy" / "Copied", drawn at the right of an opening code fence.
-    var copyLabel: String?
-    /// A picture drawn under the line of an `![alt](file)` that stands on its own.
-    var picture: Picture?
-    /// Focus mode: the line is not the one being written, so what is drawn around it fades like its text.
-    var isDimmed = false
-    /// A table row drawn in a grid of cells, off the caret line.
-    var table: TableGrid?
-    /// A table or a picture wider than the text, scrolled sideways.
-    var sideways: Sideways?
-    /// The picture is under the pointer: its outline and the corner that resizes it show.
-    var isPictureHovered = false
-
     /// A row of a table drawn in its grid. Each row draws the line above it; the header closes the grid at the top
     /// with round corners, the last row at the bottom.
     struct TableGrid: Sendable, Equatable {
@@ -87,6 +55,38 @@ struct Decorations: Sendable, Equatable {
         /// Whether it is ticked.
         var isChecked: Bool
     }
+
+    /// The tint across the text's width: code, a callout, a table row showing its Markdown.
+    var background: CGColor?
+    /// The empty line TextKit adds after a line break at the very end, when there is one, belongs to the block too: a
+    /// code block still open there.
+    var coversEmptyLastLine = false
+    /// How many bars stand left of the text: one per quote level, a single one for a callout at any level.
+    var quoteBars = 0
+    /// The colour of those bars.
+    var barColor: CGColor?
+    /// The character of the line the list bullet is drawn at.
+    var bulletOffset: Int?
+    /// The checkbox of a task.
+    var checkbox: Checkbox?
+    /// The colour of a horizontal rule, when the line is one.
+    var horizontalRule: CGColor?
+    /// The colour of bullets, empty checkboxes and the copy label.
+    var markerColor: CGColor?
+    /// The colour of ticked checkboxes and of a picture's hover frame.
+    var accentColor: CGColor?
+    /// "Copy" / "Copied", drawn at the right of an opening code fence.
+    var copyLabel: String?
+    /// A picture drawn under the line of an `![alt](file)` that stands on its own.
+    var picture: Picture?
+    /// Focus mode: the line is not the one being written, so what is drawn around it fades like its text.
+    var isDimmed = false
+    /// A table row drawn in a grid of cells, off the caret line.
+    var table: TableGrid?
+    /// A table or a picture wider than the text, scrolled sideways.
+    var sideways: Sideways?
+    /// The picture is under the pointer: its outline and the corner that resizes it show.
+    var isPictureHovered = false
 
     /// Nothing to draw around the text: a plain paragraph needs no fragment of its own.
     var isEmpty: Bool {

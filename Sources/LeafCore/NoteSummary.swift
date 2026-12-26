@@ -5,6 +5,16 @@ import Foundation
 
 /// What the gallery shows about a note, read from its file.
 public struct NoteSummary: Sendable, Equatable, Identifiable {
+    /// How a search compares: case, accents and width do not count.
+    public static let matchOptions: String.CompareOptions = [
+        .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
+    ]
+    /// The most characters of the usual preview.
+    private static let previewLength = 200
+    /// The most characters of a line around a match, and how many of them may stand before it.
+    private static let matchLineLength = 140
+    private static let lengthBeforeMatch = 40
+
     /// The file: one summary for each.
     public var id: URL { url }
     /// The note's file.
@@ -52,49 +62,6 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         self.isEncrypted = isEncrypted
     }
 
-    /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
-    /// line off. Without a query, or when only the title matches, the note's usual preview.
-    public func preview(matching query: String) -> String? {
-        guard !query.isEmpty else { return preview.isEmpty ? nil : preview }
-        return matchingLine(for: query) ?? (preview.isEmpty ? nil : preview)
-    }
-
-    /// Where `query` first appears in the text, and a line around it, when the preview does not show the match.
-    public func matchingLine(for query: String, limit: Int = 140) -> String? {
-        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let body = self.body as NSString
-        let found = words.compactMap { word -> NSRange? in
-            let range = body.range(of: word, options: Self.matchOptions)
-            return range.location == NSNotFound ? nil : range
-        }
-        guard let first = found.min(by: { $0.location < $1.location }) else { return nil }
-        let paragraph = body.paragraphRange(for: first)
-        var start = max(paragraph.location, first.location - 40)
-        if start > paragraph.location {
-            let space = body.rangeOfCharacter(
-                from: .whitespacesAndNewlines, range: NSRange(location: start, length: first.location - start))
-            if space.location != NSNotFound { start = NSMaxRange(space) }
-        }
-        let end = min(NSMaxRange(paragraph), start + limit)
-        let window = body.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: end - start))
-        var line = body.substring(with: window).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
-        if window.location > paragraph.location { line = "…" + line }
-        if NSMaxRange(window) < NSMaxRange(paragraph) { line += "…" }
-        return line
-    }
-
-    /// How a search compares: case, accents and width do not count.
-    public static let matchOptions: String.CompareOptions = [
-        .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
-    ]
-
-    /// Whether every word of `query` is in the title or the body, ignoring case and accents.
-    public func matches(_ query: String) -> Bool {
-        query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
-            [title, body].contains { $0.range(of: word, options: Self.matchOptions) != nil }
-        }
-    }
-
     /// A summary of a note file's text; dates come from the frontmatter or, failing that, from the file.
     init(url: URL, text: NoteText, fileCreated: Date, fileModified: Date) {
         var text = text
@@ -114,8 +81,47 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             body: text.body, isEncrypted: isEncrypted)
     }
 
-    /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.
-    static func preview(of body: String, skipsTitle: Bool, limit: Int = 200) -> String {
+    /// What to show under the title: a window around the match, so it stays visible however the gallery cuts the
+    /// line off. Without a query, or when only the title matches, the note's usual preview.
+    public func preview(matching query: String) -> String? {
+        guard !query.isEmpty else { return preview.isEmpty ? nil : preview }
+        return matchingLine(for: query) ?? (preview.isEmpty ? nil : preview)
+    }
+
+    /// The first place in the text where any word of `query` stands, in a line around it; nil when none does.
+    private func matchingLine(for query: String) -> String? {
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let body = self.body as NSString
+        let found = words.compactMap { word -> NSRange? in
+            let range = body.range(of: word, options: Self.matchOptions)
+            return range.location == NSNotFound ? nil : range
+        }
+        guard let first = found.min(by: { $0.location < $1.location }) else { return nil }
+        let paragraph = body.paragraphRange(for: first)
+        var start = max(paragraph.location, first.location - Self.lengthBeforeMatch)
+        if start > paragraph.location {
+            let space = body.rangeOfCharacter(
+                from: .whitespacesAndNewlines, range: NSRange(location: start, length: first.location - start))
+            if space.location != NSNotFound { start = NSMaxRange(space) }
+        }
+        let end = min(NSMaxRange(paragraph), start + Self.matchLineLength)
+        let window = body.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: end - start))
+        var line = body.substring(with: window).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+        if window.location > paragraph.location { line = "…" + line }
+        if NSMaxRange(window) < NSMaxRange(paragraph) { line += "…" }
+        return line
+    }
+
+    /// Whether every word of `query` is in the title or the body, ignoring case and accents.
+    public func matches(_ query: String) -> Bool {
+        query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
+            [title, body].contains { $0.range(of: word, options: Self.matchOptions) != nil }
+        }
+    }
+
+    /// The text after the title line, with block and emphasis markers removed and lines joined, up to
+    /// `previewLength`.
+    static func preview(of body: String, skipsTitle: Bool) -> String {
         var lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         if skipsTitle, let first = lines.firstIndex(where: { !$0.isEmpty }) { lines.removeSubrange(...first) }
         var words: [String] = []
@@ -125,9 +131,9 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             guard !plain.isEmpty else { continue }
             words.append(plain)
             length += plain.count + 1
-            if length >= limit { break }
+            if length >= previewLength { break }
         }
         let joined = words.joined(separator: " ")
-        return joined.count > limit ? String(joined.prefix(limit - 1)) + "…" : joined
+        return joined.count > previewLength ? String(joined.prefix(previewLength - 1)) + "…" : joined
     }
 }

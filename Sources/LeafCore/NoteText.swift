@@ -38,6 +38,8 @@ public struct NoteText: Sendable, Equatable {
         body = String(scalars[split...])
     }
 
+    // MARK: The text and its keys
+
     /// The full file contents.
     public var text: String {
         // Compare scalars: "\r\n" is a single Character, so `hasSuffix("\n")` would miss it.
@@ -71,11 +73,11 @@ public struct NoteText: Sendable, Equatable {
             guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0].unicodeScalars[...]) })
             else { return }
             let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key == key }
-            let cr = lines[0].hasSuffix("\r") ? "\r" : ""
+            let lineEnding = lines[0].hasSuffix("\r") ? "\r" : ""
             switch (existing, newValue) {
-            case (let index?, let value?): lines[index] = line(value) + cr
+            case (let index?, let value?): lines[index] = line(value) + lineEnding
             case (let index?, nil): lines.remove(at: index)
-            case (nil, let value?): lines.insert(line(value) + cr, at: closing)
+            case (nil, let value?): lines.insert(line(value) + lineEnding, at: closing)
             case (nil, nil): return
             }
             frontmatter = lines.joined(separator: "\n")
@@ -84,12 +86,26 @@ public struct NoteText: Sendable, Equatable {
 
     /// True when the body is only whitespace and every frontmatter line is blank or one of `keys`.
     /// Such a note holds nothing a person wrote, so it can be deleted without losing anything.
-    public func isBlank(allowingKeys keys: Set<String>) -> Bool {
+    func isBlank(allowingKeys keys: Set<String>) -> Bool {
         body.allSatisfy(\.isWhitespace)
             && innerLines.allSatisfy { line in
                 line.allSatisfy(\.isWhitespace) || Self.keyValue(line).map { keys.contains($0.key) } == true
             }
     }
+
+    // MARK: Lines
+
+    /// A blank line or a `#` comment: it belongs to no key.
+    static func isSkippable(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") }
+
+    /// An indented or `- ` line, which belongs to the key line above it.
+    static func isContinuation(_ line: String) -> Bool {
+        line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- ")
+    }
+
+    /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil:
+    /// YAML's rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses.
+    static func keyName(of line: String) -> String? { keyAndValue(of: line)?.key }
 
     /// The frontmatter's lines between its fences.
     var innerLines: [String] {
@@ -101,6 +117,14 @@ public struct NoteText: Sendable, Equatable {
     /// The frontmatter made of `lines` (each with its own line break) between the fences, or none without lines.
     mutating func setFrontmatterLines(_ lines: [String], opening: String, closing: String) {
         frontmatter = lines.isEmpty ? "" : opening + lines.joined() + closing
+    }
+
+    /// The first and closing fence lines with their line breaks (the first with its BOM), or nil without frontmatter.
+    var fences: (opening: String, closing: String)? {
+        guard !frontmatter.isEmpty else { return nil }
+        let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0]) }) else { return nil }
+        return (String(lines[0]) + "\n", String(lines[closing]) + (closing < lines.count - 1 ? "\n" : ""))
     }
 
     /// Whether the lines between the fences are frontmatter: `key: value` lines (the colon followed by a space or
@@ -121,18 +145,6 @@ public struct NoteText: Sendable, Equatable {
         return true
     }
 
-    /// A blank line or a `#` comment: it belongs to no key.
-    static func isSkippable(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") }
-
-    /// An indented or `- ` line, which belongs to the key line above it.
-    static func isContinuation(_ line: String) -> Bool {
-        line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- ")
-    }
-
-    /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil:
-    /// YAML's rule, so `a:b` is text and a `#` line a comment. The one rule every reader of a key uses.
-    static func keyName(of line: String) -> String? { keyAndValue(of: line)?.key }
-
     /// The key and what follows its colon.
     private static func keyAndValue(of line: String) -> (key: String, value: Substring)? {
         var rest = Substring(line)
@@ -151,14 +163,6 @@ public struct NoteText: Sendable, Equatable {
         }
         let afterColon = rest.dropFirst()
         return afterColon.isEmpty || afterColon.first?.isWhitespace == true ? (String(name), afterColon) : nil
-    }
-
-    /// The first and closing fence lines with their line breaks (the first with its BOM), or nil without frontmatter.
-    var fences: (opening: String, closing: String)? {
-        guard !frontmatter.isEmpty else { return nil }
-        let lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
-        guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0]) }) else { return nil }
-        return (String(lines[0]) + "\n", String(lines[closing]) + (closing < lines.count - 1 ? "\n" : ""))
     }
 
     private static func isFence(_ line: Substring.UnicodeScalarView, allowsBOM: Bool = false) -> Bool {

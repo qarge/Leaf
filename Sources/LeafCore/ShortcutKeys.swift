@@ -5,10 +5,6 @@
 public struct ShortcutKeys: Hashable, Sendable {
     /// The keys held with it.
     public struct Modifiers: OptionSet, Hashable, Sendable {
-        /// One bit for each key.
-        public let rawValue: Int
-        /// The modifiers of these bits.
-        public init(rawValue: Int) { self.rawValue = rawValue }
         /// ⌘
         public static let command = Self(rawValue: 1 << 0)
         /// ⌃
@@ -17,6 +13,12 @@ public struct ShortcutKeys: Hashable, Sendable {
         public static let option = Self(rawValue: 1 << 2)
         /// ⇧
         public static let shift = Self(rawValue: 1 << 3)
+
+        /// One bit for each key.
+        public let rawValue: Int
+
+        /// The modifiers of these bits.
+        public init(rawValue: Int) { self.rawValue = rawValue }
     }
 
     /// The Carbon key code.

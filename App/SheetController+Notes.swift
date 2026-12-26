@@ -565,7 +565,7 @@ extension SheetController {
 
     // MARK: Pictures
 
-    /// The editors' `storeImage`: the pasted or dropped picture's link, or nil, which leaves the paste to the text
+    /// The editors' `onStorePicture`: the pasted or dropped picture's link, or nil, which leaves the paste to the text
     /// view, when there is no notes folder or its place could not be claimed; that failure is reported.
     func storeImage(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor? = nil

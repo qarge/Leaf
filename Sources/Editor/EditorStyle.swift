@@ -8,6 +8,14 @@ import MarkdownEngine
 public struct EditorStyle: Equatable {
     /// The extra room between a table and the line above it, in points.
     private static let roomAboveTable: CGFloat = 4
+    /// The sizes of the headings of level 1 to 6, as shares of the text's.
+    private static let headingScales: [CGFloat] = [1.6, 1.4, 1.25, 1.1, 1.0, 0.95]
+    /// The room in a table's cell above and below its text, and left and right of it, as shares of the text's size.
+    private static let cellPaddingShare: CGFloat = 0.35
+    private static let cellInsetShare: CGFloat = 0.7
+    /// The weights a family is asked for, on `NSFontManager`'s scale of 0 to 15.
+    private static let regularWeight = 5
+    private static let boldWeight = 9
 
     /// The face of the text; code stays monospaced.
     public var font = EditorFont.system
@@ -35,8 +43,7 @@ public struct EditorStyle: Equatable {
 
     /// A heading's font, from the largest (level 1) to a little under the text (level 6).
     func headingFont(level: Int) -> NSFont {
-        let scale: [CGFloat] = [1.6, 1.4, 1.25, 1.1, 1.0, 0.95]
-        return face(size: (fontSize * scale[level - 1]).rounded(), bold: true)
+        face(size: (fontSize * Self.headingScales[level - 1]).rounded(), bold: true)
     }
 
     /// The text face at a size. A family without a bold member keeps its regular one, so headings match the text;
@@ -45,8 +52,9 @@ public struct EditorStyle: Equatable {
         if case .family(let name) = font {
             let fonts = NSFontManager.shared
             let face =
-                (isBold ? fonts.font(withFamily: name, traits: .boldFontMask, weight: 9, size: size) : nil)
-                ?? fonts.font(withFamily: name, traits: [], weight: 5, size: size)
+                (isBold
+                    ? fonts.font(withFamily: name, traits: .boldFontMask, weight: Self.boldWeight, size: size) : nil)
+                ?? fonts.font(withFamily: name, traits: [], weight: Self.regularWeight, size: size)
             if let face { return face }
         }
         return Self.font(font.design, size: size, weight: isBold ? .bold : .regular)
@@ -68,9 +76,9 @@ public struct EditorStyle: Equatable {
     }
 
     /// Room above and below the text of a table cell, inside its lines.
-    var tableCellPadding: CGFloat { (fontSize * 0.35).rounded() }
+    var tableCellPadding: CGFloat { (fontSize * Self.cellPaddingShare).rounded() }
     /// Room left and right of the text of a table cell.
-    var tableCellInset: CGFloat { (fontSize * 0.7).rounded() }
+    var tableCellInset: CGFloat { (fontSize * Self.cellInsetShare).rounded() }
 
     /// A table row drawn in its grid: on one line however wide, as the table scrolls sideways instead of wrapping,
     /// with the cell's room above and below. The delimiter row takes no room: the line under the header stands for

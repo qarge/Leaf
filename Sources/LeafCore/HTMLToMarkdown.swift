@@ -173,9 +173,12 @@ public enum HTMLToMarkdown {
         }
     }
 
+    /// How many characters a `;` is looked for in, from the `&` on: the longest entity read, `&#x10FFFF;`, has 10.
+    private static let longestEntity = 12
+
     /// Picture formats a `data:` address may hold, with their file extensions. The type becomes a file's name, so
     /// nothing else is taken: never a path, nor a file the Finder would run (`.terminal`, `.fileloc`).
-    static let pictureExtensions = [
+    private static let pictureExtensions = [
         "png": "png", "jpeg": "jpg", "jpg": "jpg", "gif": "gif", "heic": "heic", "heif": "heif", "tiff": "tiff",
         "webp": "webp", "bmp": "bmp",
     ]
@@ -206,19 +209,19 @@ public enum HTMLToMarkdown {
     }
 
     /// `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references.
-    static func decodeEntities(_ text: String) -> String {
+    private static func decodeEntities(_ text: String) -> String {
         guard text.contains("&") else { return text }
         var result = ""
         var rest = Substring(text)
-        while let amp = rest.firstIndex(of: "&") {
-            result += rest[..<amp]
-            let tail = rest[amp...]
-            guard let semi = tail.prefix(12).firstIndex(of: ";") else {
+        while let ampersand = rest.firstIndex(of: "&") {
+            result += rest[..<ampersand]
+            let tail = rest[ampersand...]
+            guard let semicolon = tail.prefix(longestEntity).firstIndex(of: ";") else {
                 result += "&"
-                rest = rest[rest.index(after: amp)...]
+                rest = rest[rest.index(after: ampersand)...]
                 continue
             }
-            let name = tail[tail.index(after: tail.startIndex)..<semi]
+            let name = tail[tail.index(after: tail.startIndex)..<semicolon]
             let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
             var decoded: String? = named[String(name)]
             if decoded == nil, name.hasPrefix("#") {
@@ -229,10 +232,10 @@ public enum HTMLToMarkdown {
             }
             if let decoded {
                 result += decoded
-                rest = rest[rest.index(after: semi)...]
+                rest = rest[rest.index(after: semicolon)...]
             } else {
                 result += "&"
-                rest = rest[rest.index(after: amp)...]
+                rest = rest[rest.index(after: ampersand)...]
             }
         }
         return result + rest
@@ -241,7 +244,7 @@ public enum HTMLToMarkdown {
     // MARK: Pictures
 
     /// The bytes and a file extension of a base64 `data:image/…` address.
-    static func dataURL(_ source: String) -> (Data, String)? {
+    private static func dataURL(_ source: String) -> (Data, String)? {
         let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }.lowercased()
         guard source.hasPrefix("data:image/"), let fileExtension = pictureExtensions[type],
             let comma = source.firstIndex(of: ","), source[..<comma].hasSuffix(";base64"),

@@ -42,23 +42,7 @@ public enum Importer {
     /// The extensions of the files an import copies.
     public static let textExtensions: Set<String> = ["md", "markdown", "txt"]
 
-    /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
-    /// notes already there.
-    static func newNotebook(named name: String, untitledPrefix: String, in notesFolder: URL) throws -> URL {
-        let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
-        let stem = (base as NSString).deletingPathExtension
-        var number = 1
-        while true {
-            let candidate = notesFolder.appending(
-                path: NoteNaming.numbered(stem, number, isFolder: true), directoryHint: .isDirectory)
-            do {
-                try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: false)
-                return candidate
-            } catch CocoaError.fileWriteFileExists {
-                number += 1
-            }
-        }
-    }
+    // MARK: Choosing files
 
     /// Every Markdown or text file in `source` and its subfolders, hidden ones left out and links not followed, in a
     /// stable order, and the folders that could not be listed, each with why.
@@ -109,7 +93,7 @@ public enum Importer {
     /// What each folder is listed under, keyed by its standardized URL: as much of its path's end as no other folder's
     /// shares, and at least `least[folder]` components, so two chosen folders called Notes read `Bear/Notes` and
     /// `Obsidian/Notes`, and a name nothing shares stays alone.
-    public static func shortNames(of folders: [URL], atLeast least: [URL: Int] = [:]) -> [URL: String] {
+    static func shortNames(of folders: [URL], atLeast least: [URL: Int] = [:]) -> [URL: String] {
         let paths = Dictionary(
             folders.map { ($0.standardizedFileURL, Array($0.standardizedFileURL.pathComponents.dropFirst())) },
             uniquingKeysWith: { first, _ in first })
@@ -148,6 +132,8 @@ public enum Importer {
     public static func isFolder(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true  // unreadable: a file, left out later
     }
+
+    // MARK: Importing
 
     /// Copies text files into a new notebook, byte for byte but for links to local pictures, which are copied into
     /// `attachments` and linked there, each file's only from inside its `root`: the folder chosen, or the folder of a
@@ -190,6 +176,39 @@ public enum Importer {
         return report
     }
 
+    /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
+    /// notes already there.
+    static func newNotebook(named name: String, untitledPrefix: String, in notesFolder: URL) throws -> URL {
+        let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
+        let stem = (base as NSString).deletingPathExtension
+        var number = 1
+        while true {
+            let candidate = notesFolder.appending(
+                path: NoteNaming.numbered(stem, number, isFolder: true), directoryHint: .isDirectory)
+            do {
+                try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: false)
+                return candidate
+            } catch CocoaError.fileWriteFileExists {
+                number += 1
+            }
+        }
+    }
+
+    /// One note as a new file named after its title, with the note's own dates.
+    static func write(_ note: Incoming, into notebook: URL, untitledPrefix: String) throws {
+        let created = note.created ?? Date()
+        let name = NoteNaming.fileName(
+            title: NoteNaming.title(of: NoteText(parsing: note.markdown).body), created: created,
+            untitledPrefix: untitledPrefix)
+        let url = try NoteNaming.claim(name, in: notebook).url
+        try NoteStore.safeWrite(Data(note.markdown.utf8), to: url)
+        var dates: [FileAttributeKey: Any] = [.creationDate: created]
+        if let modified = note.modified { dates[.modificationDate] = modified }
+        try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)  // the text is in, dated today
+    }
+
+    // MARK: Pictures
+
     /// A picture for a note being imported, saved in `attachments`: under `untitledPrefix` and the time when the other
     /// app gives it no name.
     /// - Returns: the path, as a link writes it.
@@ -205,19 +224,6 @@ public enum Importer {
             throw error
         }
         return Attachments.linkPath(reserved.relativePath)
-    }
-
-    /// One note as a new file named after its title, with the note's own dates.
-    static func write(_ note: Incoming, into notebook: URL, untitledPrefix: String) throws {
-        let created = note.created ?? Date()
-        let name = NoteNaming.fileName(
-            title: NoteNaming.title(of: NoteText(parsing: note.markdown).body), created: created,
-            untitledPrefix: untitledPrefix)
-        let url = try NoteNaming.claim(name, in: notebook).url
-        try NoteStore.safeWrite(Data(note.markdown.utf8), to: url)
-        var dates: [FileAttributeKey: Any] = [.creationDate: created]
-        if let modified = note.modified { dates[.modificationDate] = modified }
-        try? FileManager.default.setAttributes(dates, ofItemAtPath: url.path)  // the text is in, dated today
     }
 
     /// `![alt](path)` links to picture files in the imported folder (`root`), relative to the note's own `folder`,

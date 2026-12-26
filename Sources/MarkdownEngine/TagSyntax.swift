@@ -8,7 +8,7 @@ public enum TagSyntax {
     /// What a tag name may be made of: anything but whitespace, punctuation and symbols, plus `_`, `-` and `/`,
     /// so Cyrillic works as well as ASCII.
     public static func isNameCharacter(_ unit: UInt16) -> Bool {
-        guard let scalar = Unicode.Scalar(unit) else { return true }  // an unpaired surrogate half: kept as before
+        guard let scalar = Unicode.Scalar(unit) else { return true }  // an unpaired surrogate half stays in the name
         return isName(scalar)
     }
 

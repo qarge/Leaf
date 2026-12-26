@@ -14,6 +14,8 @@ public enum Export {
     /// The highest a page may end, as a share of its height, so that no line is cut in two.
     private static let shortestPage: CGFloat = 0.8
 
+    // MARK: Writing a file
+
     /// Writes the note to `url`. Rich text goes as an RTFD package, pictures and all, when `url` ends in `.rtfd`.
     public static func write(_ format: ExportFormat, body: String, title: String, baseURL: URL?, to url: URL) throws {
         guard format == .richText, url.pathExtension.lowercased() == "rtfd" else {
@@ -26,6 +28,7 @@ public enum Export {
         ).write(to: url, options: .atomic, originalContentsURL: nil)
     }
 
+    /// The note as a file in `format`.
     /// - Parameter baseURL: the notes folder, so pictures stored there are found. PDF and HTML carry them inside;
     ///   RTF drops them (`write` makes RTFD for a note with pictures, and copied rich text includes RTFD).
     public static func data(_ format: ExportFormat, body: String, title: String, baseURL: URL? = nil) throws -> Data {
@@ -48,55 +51,16 @@ public enum Export {
 
     /// The note as styled text, for the pasteboard and for PDF and RTF.
     /// - Parameter baseURL: the note's folder, so pictures stored next to the notes are found.
-    public static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
+    static func attributedText(body: String, title: String, baseURL: URL? = nil) throws -> NSAttributedString {
         let options: [NSAttributedString.DocumentReadingOptionKey: Any] = [
             .documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue,
         ]
         // No web pictures: the import would download them on the main thread (audit ED-6). Stored ones come inside the
         // page as `data:` addresses, so the import reads no file and a sealed picture is never written plain.
-        let page = MarkdownDocument(body).htmlPage(title: title, showsWebImages: false) {
+        let page = MarkdownDocument(body).htmlPage(title: title, showsWebPictures: false) {
             dataAddress(of: $0, in: baseURL)
         }
         return try NSAttributedString(data: Data(page.utf8), options: options, documentAttributes: nil)
-    }
-
-    /// Whether the note shows a picture stored on this Mac, so rich text has to be RTFD to carry it.
-    public static func hasStoredPictures(body: String, baseURL: URL?) -> Bool {
-        let document = MarkdownDocument(body)
-        return (0..<document.lineCount).contains { line in
-            document.spans(inLineAt: line).contains {
-                guard case .image(let source, _) = $0.kind else { return false }
-                return isStoredPicture(source, in: baseURL)
-            }
-        }
-    }
-
-    /// `storedPicture` without reading a byte, for the main thread: a plain file by its type and size, a sealed one by
-    /// its link's key and size (an evicted iCloud file is not downloaded, a sealed one not decrypted).
-    private static func isStoredPicture(_ source: String, in folder: URL?) -> Bool {
-        guard let url = MarkdownEditor.pictureURL(for: source, in: folder), MarkdownEditor.isReadablePicture(url)
-        else { return false }
-        if url.pathExtension.lowercased() == SealedPicture.fileExtension {
-            return SealedPicture.parts(of: source).key != nil
-        }
-        return UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
-    }
-
-    /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
-    /// a picture from the web, a missing or oversized file, or a file that is not a picture.
-    static func dataAddress(of source: String, in folder: URL?) -> String? {
-        guard let (data, mime) = storedPicture(source, in: folder) else { return nil }
-        return "data:\(mime);base64,\(data.base64EncodedString())"
-    }
-
-    /// The bytes and media type when `source` names a picture stored on this Mac, no larger than the editor shows;
-    /// read through the editor's own reader, which opens sealed pictures (ADR-0020).
-    private static func storedPicture(_ source: String, in folder: URL?) -> (data: Data, mime: String)? {
-        guard let (data, name) = MarkdownEditor.pictureData(for: source, in: folder),
-            let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image),
-            let mime = type.preferredMIMEType
-        else { return nil }
-        return (data, mime)
     }
 
     /// Copies the note to the pasteboard as rich text, pictures included (RTFD), with the Markdown as the plain-text
@@ -116,6 +80,49 @@ public enum Export {
         pasteboard.setString(body, forType: .string)
         for (type, data) in rich { pasteboard.setData(data, forType: type) }
     }
+
+    // MARK: Stored pictures
+
+    /// Whether the note shows a picture stored on this Mac, so rich text has to be RTFD to carry it.
+    public static func hasStoredPictures(body: String, baseURL: URL?) -> Bool {
+        let document = MarkdownDocument(body)
+        return (0..<document.lineCount).contains { line in
+            document.spans(inLineAt: line).contains {
+                guard case .image(let source, _) = $0.kind else { return false }
+                return isStoredPicture(source, in: baseURL)
+            }
+        }
+    }
+
+    /// A picture stored on this Mac as a `data:` address, so the page carries it. `nil` leaves the source as written:
+    /// a picture from the web, a missing or oversized file, or a file that is not a picture.
+    private static func dataAddress(of source: String, in folder: URL?) -> String? {
+        guard let (data, mime) = storedPicture(source, in: folder) else { return nil }
+        return "data:\(mime);base64,\(data.base64EncodedString())"
+    }
+
+    /// `storedPicture` without reading a byte, for the main thread: a plain file by its type and size, a sealed one by
+    /// its link's key and size (an evicted iCloud file is not downloaded, a sealed one not decrypted).
+    private static func isStoredPicture(_ source: String, in folder: URL?) -> Bool {
+        guard let url = MarkdownEditor.pictureURL(for: source, in: folder), MarkdownEditor.isReadablePicture(url)
+        else { return false }
+        if url.pathExtension.lowercased() == SealedPicture.fileExtension {
+            return SealedPicture.parts(of: source).key != nil
+        }
+        return UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
+    }
+
+    /// The bytes and media type when `source` names a picture stored on this Mac, no larger than the editor shows;
+    /// read through the editor's own reader, which opens sealed pictures (ADR-0020).
+    private static func storedPicture(_ source: String, in folder: URL?) -> (data: Data, mime: String)? {
+        guard let (data, name) = MarkdownEditor.pictureData(for: source, in: folder),
+            let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image),
+            let mime = type.preferredMIMEType
+        else { return nil }
+        return (data, mime)
+    }
+
+    // MARK: PDF pages
 
     /// Laid out on paper in memory, one slice of the text view per page: a PDF print operation into memory makes one
     /// page of its rectangle, and the print job that paginates writes a file, which a picture must never be put in

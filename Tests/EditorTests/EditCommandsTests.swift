@@ -11,21 +11,39 @@ import Testing
 @Suite struct EditCommandsTests {
     typealias Command = (NSString, MarkdownDocument, NSRange) -> TextEdit?
 
+    private static let newline: Command = { EditCommands.newline(text: $0, document: $1, selection: $2) }
+    private static let indent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: false) }
+    private static let outdent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: true) }
+    private static let link: Command = { text, _, selection in EditCommands.insertLink(text: text, selection: selection)
+    }
+    private static let deleteToLineStart: Command = { EditCommands.deleteToLineStart(document: $1, selection: $2) }
+    /// Deletes the selection as the text view would, then takes out the row that leaves blank.
+    private static let emptyRow: Command = { text, document, selection in
+        guard
+            let start = EditCommands.tableRowEmptied(
+                byReplacing: selection, with: "", text: text, document: document)
+        else { return nil }
+        let left = text.replacingCharacters(in: selection, with: "")
+        guard
+            let edit = EditCommands.removeEmptiedTableRow(
+                at: start, text: left as NSString, document: MarkdownDocument(left))
+        else { return nil }
+        // Both edits as one, for the text before them.
+        let range = NSRange(location: edit.range.location, length: edit.range.length + selection.length)
+        return TextEdit(range: range, replacement: "", selection: edit.selection)
+    }
+    private static let toggleTask: Command = {
+        EditCommands.toggleTask(inLineAt: 0, document: $1, selection: $2)
+    }
+
+    // MARK: Running a command
+
     static func run(_ input: String, _ command: Command) -> String? {
         let before = MarkedText(input)
         let text = before.text as NSString
         guard let edit = command(text, MarkdownDocument(before.text), before.selection) else { return nil }
         return MarkedText.marking(
             edit.selection, in: text.replacingCharacters(in: edit.range, with: edit.replacement))
-    }
-
-    private static let newline: Command = { EditCommands.newline(text: $0, document: $1, selection: $2) }
-    private static let indent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: false) }
-    private static let outdent: Command = { EditCommands.indent(text: $0, document: $1, selection: $2, outdents: true) }
-    private static func wrap(_ marker: String) -> Command {
-        { text, _, selection in EditCommands.toggleWrap(marker, text: text, selection: selection) }
-    }
-    private static let link: Command = { text, _, selection in EditCommands.insertLink(text: text, selection: selection)
     }
 
     // MARK: Return
@@ -102,6 +120,10 @@ import Testing
 
     // MARK: Inline formatting
 
+    private static func wrap(_ marker: String) -> Command {
+        { text, _, selection in EditCommands.toggleWrap(marker, text: text, selection: selection) }
+    }
+
     @Test func boldWrapsAndUnwraps() {
         #expect(Self.run("a «word» b", Self.wrap("**")) == "a **«word»** b")
         #expect(Self.run("a **«word»** b", Self.wrap("**")) == "a «word» b")
@@ -155,8 +177,6 @@ import Testing
 
     // MARK: ⌘⌫
 
-    private static let deleteToLineStart: Command = { EditCommands.deleteToLineStart(document: $1, selection: $2) }
-
     @Test(arguments: [
         ("one\n‸", "one‸"),
         ("one\n‸two", "one‸two"),
@@ -173,22 +193,6 @@ import Testing
     }
 
     // MARK: Emptied table rows
-
-    /// Deletes the selection as the text view would, then takes out the row that leaves blank.
-    private static let emptyRow: Command = { text, document, selection in
-        guard
-            let start = EditCommands.tableRowEmptied(
-                byReplacing: selection, with: "", text: text, document: document)
-        else { return nil }
-        let left = text.replacingCharacters(in: selection, with: "")
-        guard
-            let edit = EditCommands.removeEmptiedTableRow(
-                at: start, text: left as NSString, document: MarkdownDocument(left))
-        else { return nil }
-        // Both edits as one, for the text before them.
-        let range = NSRange(location: edit.range.location, length: edit.range.length + selection.length)
-        return TextEdit(range: range, replacement: "", selection: edit.selection)
-    }
 
     @Test(arguments: [
         ("| a |\n|---|\n| 1 |\n«| 2 |»\n| 3 |", "| a |\n|---|\n| 1 |‸\n| 3 |"),
@@ -218,10 +222,6 @@ import Testing
     }
 
     // MARK: Tasks and reminders
-
-    private static let toggleTask: Command = {
-        EditCommands.toggleTask(inLineAt: 0, document: $1, selection: $2)
-    }
 
     @Test(arguments: [
         ("- [ ] task‸", "- [x] task‸"),

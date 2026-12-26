@@ -34,6 +34,8 @@ struct MarkedText {
     }
 }
 
+// MARK: The editor by its marked text
+
 extension MarkdownEditor {
     /// The text with its caret or its selection marked.
     var marked: String { MarkedText.marking(textView.selectedRange(), in: text) }
@@ -83,6 +85,25 @@ func makeWindow(size: NSSize, showing view: NSView) -> NSWindow {
     return window
 }
 
+/// Closes the undo group, as the end of each key press does: the run loop turns once.
+func endUndoGroup() {
+    RunLoop.current.run(until: Date())
+}
+
+/// Polls `condition` until it holds, letting other tasks run in between, for `timeout` counted in polls a
+/// millisecond apart. Time the main actor spends on other suites does not count: on a busy runner they held it for
+/// seconds, a deadline on the clock ran out while the awaited save still waited for its turn, and CI failed
+/// (2026-09-21 to 2026-10-01).
+func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+    for _ in 0..<Int(timeout / .milliseconds(1)) {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(1))  // cut short only when the test itself is cancelled
+    }
+    return condition()
+}
+
+// MARK: What is typed and what is shown
+
 extension MarkdownEditor {
     /// Types `text` one character at a time, as the keys do.
     func type(_ text: String) {
@@ -106,23 +127,6 @@ extension MarkdownEditor {
         return line.attribute(key, at: location - document.line(at: index).range.location, effectiveRange: nil)
             as? Value
     }
-}
-
-/// Closes the undo group, as the end of each key press does: the run loop turns once.
-func endUndoGroup() {
-    RunLoop.current.run(until: Date())
-}
-
-/// Polls `condition` until it holds, letting other tasks run in between, for `timeout` counted in polls a
-/// millisecond apart. Time the main actor spends on other suites does not count: on a busy runner they held it for
-/// seconds, a deadline on the clock ran out while the awaited save still waited for its turn, and CI failed
-/// (2026-09-21 to 2026-10-01).
-func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
-    for _ in 0..<Int(timeout / .milliseconds(1)) {
-        if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(1))  // cut short only when the test itself is cancelled
-    }
-    return condition()
 }
 
 // MARK: Fixtures
@@ -166,6 +170,8 @@ func redPNG(width: Int = 80, height: Int = 40) throws -> Data {
 func makePasteboard() -> NSPasteboard {
     NSPasteboard(name: NSPasteboard.Name("LeafTests-\(UUID().uuidString)"))
 }
+
+// MARK: A calendar that is the same on every Mac
 
 extension Calendar {
     /// The Gregorian calendar in Moscow, three hours ahead of UTC all year, so no test depends on the Mac's settings.

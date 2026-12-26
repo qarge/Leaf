@@ -143,6 +143,9 @@ import Testing
     private static let newline: EditCommandsTests.Command = {
         EditCommands.tableRow(text: $0, document: $1, selection: $2)
     }
+    private static let insertTable: EditCommandsTests.Command = { text, _, selection in
+        EditCommands.insertTable(text: text, selection: selection)
+    }
 
     // MARK: Tab and Return
 
@@ -231,10 +234,6 @@ import Testing
     }
 
     // MARK: A new table
-
-    private static let insertTable: EditCommandsTests.Command = { text, _, selection in
-        EditCommands.insertTable(text: text, selection: selection)
-    }
 
     /// It starts a line of its own and ends it (audit ED-14).
     @Test(arguments: [

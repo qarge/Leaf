@@ -15,7 +15,7 @@ import Testing
         (editor, window) = makeEditor(size: NSSize(width: 600, height: 800))
     }
 
-    // MARK: Helpers
+    // MARK: Reading the shown text
 
     private func font(at piece: String) throws -> NSFont {
         try #require(try editor.shown(.font, at: piece))
@@ -440,18 +440,17 @@ import Testing
     }
 }
 
+/// The copy button is drawn inside the text, so the keyboard (Edit → Copy Code Block) and VoiceOver (an action of the
+/// text) copy the code block the caret is in (audit A11Y-5).
 @Suite struct CodeBlockCopyTests {
+    private static let block = "Intro\n```sh\nls -la\necho done\n```\nAfter"
+
     private let editor: MarkdownEditor
     private let window: NSWindow
 
     init() {
         (editor, window) = makeEditor()
     }
-
-    // The copy button is drawn inside the text, so the keyboard (Edit → Copy Code Block) and VoiceOver (an action of
-    // the text) copy the code block the caret is in (audit A11Y-5).
-
-    private static let block = "Intro\n```sh\nls -la\necho done\n```\nAfter"
 
     private var actions: [String] { (editor.textView.accessibilityCustomActions() ?? []).map(\.name) }
 

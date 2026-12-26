@@ -8,6 +8,16 @@ import Testing
 @testable import Editor
 
 @Suite struct EmojiTests {
+    private static let query: EditCommandsTests.Command = { text, document, selection in
+        guard let found = EditCommands.shortcodeQuery(text: text, document: document, caret: selection.location) else {
+            return nil
+        }
+        return TextEdit(range: found.range, replacement: "<\(found.query)>", selection: NSRange(location: 0, length: 0))
+    }
+    private static let completed: EditCommandsTests.Command = {
+        EditCommands.completedShortcode(text: $0, document: $1, caret: $2.location)
+    }
+
     // MARK: Data
 
     @Test func shortcodesResolve() {
@@ -31,16 +41,6 @@ import Testing
     }
 
     // MARK: Commands
-
-    private static let query: EditCommandsTests.Command = { text, document, selection in
-        guard let found = EditCommands.shortcodeQuery(text: text, document: document, caret: selection.location) else {
-            return nil
-        }
-        return TextEdit(range: found.range, replacement: "<\(found.query)>", selection: NSRange(location: 0, length: 0))
-    }
-    private static let completed: EditCommandsTests.Command = {
-        EditCommands.completedShortcode(text: $0, document: $1, caret: $2.location)
-    }
 
     @Test(arguments: [
         ("I :hea‸", "‸I <hea>"),

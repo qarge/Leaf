@@ -26,9 +26,6 @@ final class TableControls {
         (.deleteTable, "Delete Table", "trash"),
     ]
 
-    /// Room around the menu for its shadow.
-    private static let shadowRoom: CGFloat = 16
-
     private let editor: MarkdownEditor
     private weak var container: NSView?
     private let model = TableControlsModel()
@@ -99,7 +96,7 @@ final class TableControls {
                     self?.editor.perform(action)
                 }
             }
-            .padding(Self.shadowRoom))
+            .padding(HostedMenu.shadowRoom))
         menu.view.frame = frame(
             for: menu.view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
         menu.show(in: container)
@@ -115,7 +112,7 @@ final class TableControls {
     /// Under the button, from its nearer edge (DS-3.5); above it when there is no room below; beside it, on its left,
     /// when there is room neither below nor above. Always inside the container.
     private func frame(for size: CGSize, under button: CGRect, in container: NSView) -> CGRect {
-        let room = Self.shadowRoom
+        let room = HostedMenu.shadowRoom
         let gap = Look.Space.s
         let edge = Look.Space.m
         let bounds = container.bounds

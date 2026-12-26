@@ -19,6 +19,8 @@ final class FontChooserModel {
 
     /// The size a family's name is written in, in points: `leafBody`'s.
     private static let previewSize: CGFloat = 14
+    /// `NSFontManager`'s weight of a regular face, from 0 to 15.
+    private static let regularWeight = 5
     /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
     /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
     /// Font segment chosen meanwhile forgets it (`segmentChoice`), also when a later one goes back to the setting it
@@ -91,7 +93,9 @@ final class FontChooserModel {
     func preview(_ family: String) -> Font {
         if let preview = previews[family] { return preview }
         var preview = Font.leafBody
-        if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: Self.previewSize) {
+        if let font = NSFontManager.shared.font(
+            withFamily: family, traits: [], weight: Self.regularWeight, size: Self.previewSize)
+        {
             let face = font as CTFont
             let isSymbolic =
                 CTFontGetSymbolicTraits(face).rawValue & CTFontSymbolicTraits.traitClassMask.rawValue

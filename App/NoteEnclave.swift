@@ -21,6 +21,7 @@ enum NoteEnclave {
             let uuid = IORegistryEntryCreateCFProperty(service, "IOPlatformUUID" as CFString, kCFAllocatorDefault, 0)?
                 .takeRetainedValue() as? String
         else { return nil }
+        // The block keeps 16 bytes for it (`EnclaveRecipient`).
         return Data(SHA256.hash(data: Data("Leaf Mac \(uuid)".utf8)).prefix(16))
     }()
 

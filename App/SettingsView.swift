@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsView: View {
     /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
     private static let backupPathMaxWidth: CGFloat = 150
+    /// The note's font sizes, in points.
+    private static let fontSizes: ClosedRange<Double> = 8...96
 
     /// Back to the screen Settings came from.
     let onBack: () -> Void
@@ -112,13 +114,14 @@ struct SettingsView: View {
                     ScreenCard(Text("Writing"), systemImage: "textformat", colors: Look.Tile.writing) {
                         SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                         SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
-                            NumberField(value: $fontSize, range: 8...96, label: "Size")
+                            NumberField(value: $fontSize, range: Self.fontSizes, label: "Size")
                         }
                         SettingRow("Line spacing") {
                             SoftSegments(
                                 selection: $lineSpacing,
                                 segments: [
-                                    .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
+                                    .init(value: 0.1, label: "Compact"),
+                                    .init(value: Preferences.defaultLineSpacing, label: "Normal"),
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
@@ -215,7 +218,8 @@ struct SettingsView: View {
                             SoftSegments(
                                 selection: $trashDays,
                                 segments: [
-                                    .init(value: 7, label: "7 Days"), .init(value: 30, label: "30 Days"),
+                                    .init(value: 7, label: "7 Days"),
+                                    .init(value: Preferences.defaultTrashDays, label: "30 Days"),
                                     .init(value: 90, label: "90 Days"), .init(value: 0, label: "Never"),
                                 ])
                         }

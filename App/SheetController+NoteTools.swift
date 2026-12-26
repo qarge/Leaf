@@ -12,8 +12,6 @@ import os
 extension SheetController {
     /// How long typing pauses before the words are counted.
     private static let statsPause = Duration.milliseconds(400)
-    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
-    private static let moreMenuShadowRoom: CGFloat = 16
 
     // MARK: Outline and length
 
@@ -89,7 +87,7 @@ extension SheetController {
     private func openMoreMenu() {
         guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
         closeOutline()
-        let room = Self.moreMenuShadowRoom
+        let room = HostedMenu.shadowRoom
         let menu = HostedMenu(
             MenuPanel {
                 ActionMenu(items: moreMenuItems()) { [weak self] in

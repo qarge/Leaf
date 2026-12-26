@@ -71,6 +71,7 @@ enum NotesPassword {
         return password
     }
 
+    /// 32 bytes, an AES-256 key.
     nonisolated private static func boxKey(_ secret: SharedSecret) -> SymmetricKey {
         secret.hkdfDerivedSymmetricKey(
             using: SHA256.self, salt: Data(), sharedInfo: Data("Leaf notes password".utf8), outputByteCount: 32)

@@ -13,6 +13,8 @@ struct StackTile: View {
     private static let secondTurn = Angle.degrees(-3)
     /// How far the second card is moved, in points.
     private static let secondShift = CGSize(width: -3, height: 4)
+    /// How many of its notes it names, the newest first.
+    private static let namedNotes = 3
 
     /// The notebook's notes in the trash.
     let stack: GalleryModel.Stack
@@ -28,7 +30,7 @@ struct StackTile: View {
             }
             Text("\(stack.notes.count) notes").font(.leafCaption).foregroundStyle(Look.muted)
             VStack(alignment: .leading, spacing: Look.Space.xxs) {
-                ForEach(stack.notes.sorted { $0.modified > $1.modified }.prefix(3)) { note in
+                ForEach(stack.notes.sorted { $0.modified > $1.modified }.prefix(Self.namedNotes)) { note in
                     Text(verbatim: note.title).font(.leafCallout).foregroundStyle(Look.muted).lineLimit(1)
                 }
             }

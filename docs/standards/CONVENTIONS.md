@@ -253,7 +253,7 @@ and its `@Test` functions need no access word: nothing else can reach them in an
 - `Bool` when the answer is whether it acted, not whether it failed: `deleteIfBlank` returns whether it deleted and
   throws when it could not.
 - `Result` only where a callback cannot throw **(C)**.
-- Don't: an optional that hides an I/O failure (`storeImage` in SheetController+Notes returns nil for a failed write).
+- Don't: an optional that hides an I/O failure (`storePicture` in SheetController+Notes returns nil for a failed write).
 
 **CV-5.2 Error types.** An error is an `enum …Error: Error, Sendable` at the top level of its module; one the user can
 see also conforms to `LocalizedError`. A system error passes through unchanged and never stands for a case of Leaf's
@@ -742,6 +742,11 @@ For each task the code does in several places, one helper does it, and every pla
 | CV-14.18 | A mark on a tile (pin, lock, hourglass) | one `TileMark(systemImage:)` | `PinMark`, `LockMark`, `HourglassMark` |
 | CV-14.19 | A click outside, Esc | `MenuEvents`, `.onExitCommand` (CV-11.7, CV-11.8) | six monitors, key code 53 |
 | CV-14.20 | Listing a folder | one throwing helper per module (`URL.items(prefetching:options:)` in LeafCore) | `try? contentsOfDirectory ?? []` eight times beside enumerators |
+| CV-14.21 | Showing a save's merge | `MarkdownEditor.showMerged(_:sent:in:autosaver:)` in the app | the copies in SheetController+Notes and StickyNoteWindow |
+| CV-14.22 | The periods of Delete When Unused | `SelfDelete.choices` in the app | the lists in AppDelegate and Menus |
+| CV-14.23 | The note with a title | `SheetController.note(titled:in:)` | two searches in SheetController+Links |
+| CV-14.24 | Choosing the notes folder | `OpenPanel.chooseNotesFolder(from:)` | SettingsView, WelcomeView |
+| CV-14.25 | The editor's font | `EditorFontModel` | SettingsView's picker and the font chooser |
 
 ## 15. Lint
 

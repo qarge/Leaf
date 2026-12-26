@@ -83,7 +83,8 @@ extension SheetController {
             sticky.editor.onOpenTag = { [weak self] name in Task { await self?.searchGallery(for: "#" + name) } }
             sticky.editor.onStorePicture = { [weak self, weak sticky] picture, name, fileExtension in
                 guard let sticky else { return nil }
-                return self?.storePicture(picture, preferredName: name, fileExtension: fileExtension, into: sticky.editor)
+                return self?.storePicture(
+                    picture, preferredName: name, fileExtension: fileExtension, into: sticky.editor)
             }
             stickies.append(sticky)
             applyAppearance(to: sticky)

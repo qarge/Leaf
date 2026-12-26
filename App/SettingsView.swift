@@ -428,7 +428,7 @@ struct SettingsView: View {
                 HStack(spacing: Look.Space.s) {
                     FolderRow.PathLabel(backups.folder.path, maxWidth: Self.backupPathMaxWidth)
                     SoftIconButton(
-                        systemImage: "finder", label: "Show in Finder", size: Look.IconButtonSize.medium,
+                        systemImage: Look.Symbol.finder, label: "Show in Finder", size: Look.IconButtonSize.medium,
                         isBordered: false
                     ) {
                         backups.revealFolder()

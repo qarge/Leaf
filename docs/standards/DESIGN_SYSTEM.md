@@ -522,9 +522,10 @@ UI test can catch a blank control by its pixels (`hasInk`).
 
 **DS-3.21 Icons the owner chose,** kept when a component changes: a notebook's rename button is `square.and.pencil` (a
 pencil in a circle was tried; the owner chose the square), and the bin that replaces it while renaming sits centre on
-centre with it; Show in Finder is `finder`, Move to Notebook… `arrow.forward.folder`. In a menu (the menu bar's, the
-sheet's or the gallery's), Settings is Leaf's own hex nut (`NSImage.settingsNut`), not the gear. The rule is about
-menus only: outside them a gear may stay, such as the icon of Settings → General's card (the owner's choice,
+centre with it; Show in Finder is `finder`, Move to Notebook… `arrow.forward.folder`. Both came with macOS 26: a
+symbol newer than macOS 15 draws nothing there, so it is a `Look.Symbol` with an older one for it. In a menu (the menu
+bar's, the sheet's or the gallery's), Settings is Leaf's own hex nut (`NSImage.settingsNut`), not the gear. The rule is
+about menus only: outside them a gear may stay, such as the icon of Settings → General's card (the owner's choice,
 2026-10-30).
 
 **DS-3.22 The menu bar's menus** are AppKit's. The status menu hides `NSMenuItem.image`, so `showImageInTitle` puts each

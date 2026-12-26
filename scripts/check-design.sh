@@ -10,7 +10,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 /usr/bin/python3 - <<'PY'
-import json, re, subprocess
+import json, plistlib, re, subprocess
 from pathlib import Path
 
 listed = subprocess.run(
@@ -531,6 +531,18 @@ for number, raw in enumerate(Path("project.yml").read_text().split("\n"), 1):
                          for p in Path("App").glob("**/ru.lproj/InfoPlist.strings"))
         if not translated:
             report("project.yml", number, "DS-1.7", f"{usage.group(1)} has no Russian translation", usage.group(2))
+
+# DS-3.21: a symbol newer than the oldest macOS Leaf runs on draws nothing there. The system lists when each one came.
+SYMBOLS = Path("/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist")
+if SYMBOLS.exists():
+    symbols = plistlib.loads(SYMBOLS.read_bytes())
+    newer = {name for name, year in symbols["symbols"].items()
+             if [int(n) for n in symbols["year_to_release"][year]["macOS"].split(".")] > [15, 0]}
+    for path, lines in FILES.items():
+        if not look(path): continue
+        for line in lines:
+            for name in newer.intersection(text.strip('"') for text in STRING.findall(line.code)):
+                report(path, line.number, "DS-3.21", "a symbol macOS 15 does not have; use a Look.Symbol", name)
 
 findings = sorted(set(findings))
 for path, number, rule_id, message, text in findings:

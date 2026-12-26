@@ -250,6 +250,13 @@ extension Look {
         static let small: CGFloat = 22
     }
 
+    /// SF Symbols newer than macOS 15, each with an older one for the systems without it: it would draw nothing there.
+    enum Symbol {
+        static let finder = if #available(macOS 26, *) { "finder" } else { "folder" }
+        static let moveToNotebook =
+            if #available(macOS 26, *) { "arrow.forward.folder" } else { "arrowshape.turn.up.right" }
+    }
+
     /// Icon tiles (DS-2.18), in points.
     enum TileSize {
         /// A card's header, a panel's title.

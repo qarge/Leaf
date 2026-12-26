@@ -671,7 +671,9 @@ struct GalleryView: View {
             model.selection = note.url
             model.openSelection()
         }
-        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: "finder") { model.onShowInFinder(note) }
+        let finder = ActionMenu.Item(title: "Show in Finder", systemImage: Look.Symbol.finder) {
+            model.onShowInFinder(note)
+        }
         let trash = ActionMenu.Item(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) {
             model.onTrash(note)
         }
@@ -688,7 +690,7 @@ struct GalleryView: View {
                 note.isPinned
                     ? .init(title: "Unpin", systemImage: "pin.slash") { model.onTogglePin(note) }
                     : .init(title: "Pin", systemImage: "pin") { model.onTogglePin(note) },
-                .init(title: "Move to…", systemImage: "arrow.forward.folder") {
+                .init(title: "Move to…", systemImage: Look.Symbol.moveToNotebook) {
                     model.notebookPicker = .init(note: note)
                 },
                 .deleteWhenUnused(days: note.deleteAfter, deletes: note.deletes) { model.onSetSelfDelete(note, $0) },

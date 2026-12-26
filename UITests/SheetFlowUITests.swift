@@ -638,12 +638,14 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey("f", modifierFlags: .command)
         let field = app.textFields["findField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("two")
+        field.typeText("one")
         app.buttons["replaceToggleButton"].click()
         let replacement = app.textFields["replaceField"]
         XCTAssertTrue(replacement.waitForExistence(timeout: 5), "the replace row appears")
         replacement.click()
         replacement.typeText("2")
+        replacement.typeKey(.tab, modifierFlags: [])
+        field.typeText("two")  // over what was there, which Tab selected
         app.buttons["replaceAllButton"].click()
         XCTAssertTrue(waitUntil { editor.value as? String == "one 2\n2 three" }, "\(editor.value ?? "")")
         app.terminate()
@@ -1958,12 +1960,10 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in from before")
         password.click()
         password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1")
-        let hint = app.textFields["encryptHintField"]
-        hint.click()
-        hint.typeText("first pet")
+        password.typeKey(.tab, modifierFlags: [])  // Tab goes from field to field, never to the note under the card
+        app.secureTextFields["encryptVerifyField"].typeText("pw1")
+        app.typeKey(.tab, modifierFlags: [])
+        app.textFields["encryptHintField"].typeText("first pet")
         app.buttons["encryptButton"].click()
         XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
 

@@ -123,7 +123,8 @@ final class SheetController: NSObject {
     private var returnMode = Mode.editor
     /// Settings were opened over a note, so Back goes to the gallery the way ⌘O does.
     private var settingsLeftNote = false
-    private var shortcutsFromSettings = false
+    /// The cheat sheet was opened from Settings, so Back goes there.
+    private var returnsToSettings = false
     private var outsideClickMonitor: Any?
     /// The sheet's size before the maximize shortcut, to restore on the next press.
     private var frameBeforeMaximize: NSRect?
@@ -200,7 +201,7 @@ final class SheetController: NSObject {
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
     private var slideOuts = 0
     /// The notes are in Spotlight, as `applyAppearanceSettings` last found the setting.
-    private var spotlightWasOn = Preferences.isOn(
+    private var showsInSpotlight = Preferences.isOn(
         Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
     /// The block observers' tokens, each with its centre, removed when the controller goes (CV-7.5).
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
@@ -546,14 +547,14 @@ final class SheetController: NSObject {
         // scan, instead of making the shortcut wait for both (audit CP-4). The first time, it waits, so it never
         // flashes empty or shows the archive's notes under "Notes".
         let source = keepsPlace ? galleryPlaceOfOpenNote() : .notes
-        let showAtOnce = gallery.source == source && !gallery.notes.isEmpty
+        let showsAtOnce = gallery.source == source && !gallery.notes.isEmpty
         sourceSwitches += 1  // and a switch still reading its notes does not land after this
         galleryOpenings += 1
         let opening = galleryOpenings
         gallery.isSearching = false
         gallery.query = ""
         var shownSelection: URL?
-        if showAtOnce {
+        if showsAtOnce {
             rememberCaret()  // while the note is still the thing in view
             gallery.update(gallery.notes, selecting: note?.url)
             shownSelection = gallery.selection
@@ -562,14 +563,14 @@ final class SheetController: NSObject {
         await flush(renames: true)
         // A note chosen with the arrows while the list caught up stays chosen (review RV-10); otherwise the
         // selection follows the open note, which the rename may have given a new file name.
-        let userMoved = showAtOnce && gallery.selection != shownSelection
+        let hasUserMoved = showsAtOnce && gallery.selection != shownSelection
         // Another place comes in only with its notes, in one step, so it never stands empty or under the last
         // place's notes while they are read.
-        await reloadGallery(selecting: userMoved ? nil : note?.url, showing: showAtOnce ? nil : source)
+        await reloadGallery(selecting: hasUserMoved ? nil : note?.url, showing: showsAtOnce ? nil : source)
         // An opening that a later opening overtook leaves the showing to it, with its own place and notes; one the
         // person moved on from (Esc, a note, Settings) shows nothing. A place switch that is not an opening (a notebook
         // deleted, renamed) never stops one from showing.
-        if !showAtOnce, opening == galleryOpenings { present(.gallery) }
+        if !showsAtOnce, opening == galleryOpenings { present(.gallery) }
     }
 
     /// Where the gallery opens: the notebook or the archive it showed, if the open note lives there (so Back from a
@@ -588,13 +589,13 @@ final class SheetController: NSObject {
     /// Shows the keyboard cheat sheet (⌘/), or goes back if it is already showing.
     func toggleShortcuts() {
         if isSheetShown, mode == .shortcuts { return closeOverlay() }
-        shortcutsFromSettings = false
+        returnsToSettings = false
         presentOverlay(.shortcuts)
     }
 
     /// The cheat sheet opened from Settings goes back to Settings.
     private func showShortcutsFromSettings() {
-        shortcutsFromSettings = true
+        returnsToSettings = true
         present(.shortcuts)
     }
 
@@ -642,7 +643,7 @@ final class SheetController: NSObject {
     }
 
     private func presentOverlay(_ overlay: Mode) {
-        let fromNote = !isSheetShown || mode == .editor
+        let isOverNote = !isSheetShown || mode == .editor
         if !isSheetShown {
             returnMode = .editor
         } else if mode == .editor || mode == .gallery {
@@ -652,15 +653,15 @@ final class SheetController: NSObject {
         // Settings belong to the gallery, where their button is: Back leads there, even when they were opened
         // from a note through the menu bar or ⌘,.
         if overlay == .settings, mode != .settings, mode != .shortcuts {
-            settingsLeftNote = fromNote
+            settingsLeftNote = isOverNote
             returnMode = .gallery
         }
         present(overlay)
     }
 
     private func closeOverlay() {
-        if mode == .shortcuts, shortcutsFromSettings {
-            shortcutsFromSettings = false
+        if mode == .shortcuts, returnsToSettings {
+            returnsToSettings = false
             return present(.settings)
         }
         if mode == .settings, settingsLeftNote {
@@ -686,7 +687,7 @@ final class SheetController: NSObject {
     func present(_ newMode: Mode) {
         if newMode != .gallery { galleryOpenings += 1 }  // an opening of the gallery still reading gives way
         let interval = signposter.beginInterval("ShowSheet")
-        let opening = !isSheetShown
+        let isAppearing = !isSheetShown
         if mode != newMode {
             if newMode != .editor {
                 closeFind(returnsFocus: false)
@@ -730,7 +731,7 @@ final class SheetController: NSObject {
             panel.makeFirstResponder(welcomeView)
         }
         watchOutsideClicks()
-        if opening, let failure = backups.failureToShow() { showBackupFailedAlert(failure) }
+        if isAppearing, let failure = backups.failureToShow() { showBackupFailedAlert(failure) }
         signposter.endInterval("ShowSheet", interval)
     }
 
@@ -874,10 +875,10 @@ final class SheetController: NSObject {
         {
             Task { [weak self] in await self?.reloadGallery(showing: .notes) }
         }
-        let inSpotlight = Preferences.isOn(
+        let isOn = Preferences.isOn(
             Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
-        if inSpotlight != spotlightWasOn, let store {
-            spotlightWasOn = inSpotlight
+        if isOn != showsInSpotlight, let store {
+            showsInSpotlight = isOn
             spotlight.reload(from: store)  // adds the notes, or takes them out
         }
     }

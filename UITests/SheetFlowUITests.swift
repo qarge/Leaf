@@ -1398,10 +1398,10 @@ final class SheetFlowUITests: XCTestCase {
         let backups = folder.appending(path: "backups")
         let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
         // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
-        let tried = { FileManager.default.fileExists(atPath: backups.path) }
+        let isTried = { FileManager.default.fileExists(atPath: backups.path) }
 
         var app = launchLeaf(arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "the daily backup is tried as the notes folder opens")
+        XCTAssertTrue(waitUntil(isTried), "the daily backup is tried as the notes folder opens")
         _ = showSheet(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the sheet says the backup failed")
@@ -1412,7 +1412,7 @@ final class SheetFlowUITests: XCTestCase {
 
         try FileManager.default.removeItem(at: backups)
         app = launchLeaf(resetsSettings: false, arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "and fails again at the next launch")
+        XCTAssertTrue(waitUntil(isTried), "and fails again at the next launch")
         _ = showSheet(in: app)
         XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "not again the same day")
         // Opened again seconds later, when the failure has surely come in: still nothing.
@@ -1735,14 +1735,14 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil(timeout: 25) { showsTheEdit(sticky) || showsTheEdit(editor) },
             "the note shows, with the edit made elsewhere")
-        let inWindow = showsTheEdit(sticky)
-        let shown = inWindow ? sticky : editor
+        let isInWindow = showsTheEdit(sticky)
+        let shown = isInWindow ? sticky : editor
         shown.typeKey(.downArrow, modifierFlags: .command)
         shown.typeText("\ntwo")
         XCTAssertTrue(
             waitUntil { savedText(of: file).hasSuffix("one (outside)\ntwo") },
             "the edit made elsewhere stays: \(notesText())")
-        if inWindow {  // the sheet hides as the window comes forward: it is brought back to look
+        if isInWindow {  // the sheet hides as the window comes forward: it is brought back to look
             if !editor.exists { chooseFromStatusMenu("toggleSheet", in: app) }
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             XCTAssertFalse(
@@ -2748,7 +2748,7 @@ final class SheetFlowUITests: XCTestCase {
             image = cropped
         }
         var pixels = [UInt8](repeating: 0, count: image.width * image.height)
-        let drawn = pixels.withUnsafeMutableBytes { buffer in
+        let isDrawn = pixels.withUnsafeMutableBytes { buffer in
             guard
                 let context = CGContext(
                     data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
@@ -2758,7 +2758,7 @@ final class SheetFlowUITests: XCTestCase {
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             return true
         }
-        guard drawn else { return false }
+        guard isDrawn else { return false }
         let median = Int(pixels.sorted()[pixels.count / 2])
         return pixels.count { abs(Int($0) - median) > 60 } > 30
     }

@@ -20,11 +20,11 @@ extension SheetController {
         // The note's own naming rules give a file name safe on every disk; only the extension differs.
         let name = NoteNaming.fileName(
             title: title, created: note?.created ?? Date(), untitledPrefix: String(localized: "Untitled"))
-        let pictures = Export.hasStoredPictures(body: body, baseURL: store?.folder)
-        let chooser = format == nil ? ExportFormatChooser(panel: save, pictures: pictures) : nil
+        let hasPictures = Export.hasStoredPictures(body: body, baseURL: store?.folder)
+        let chooser = format == nil ? ExportFormatChooser(panel: save, hasPictures: hasPictures) : nil
         save.accessoryView = chooser
         save.nameFieldStringValue =
-            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension(withPictures: pictures))"
+            "\((name as NSString).deletingPathExtension).\((format ?? .markdown).fileExtension(withPictures: hasPictures))"
         save.canCreateDirectories = true
         save.message = String(localized: "Where to save the note")
         NSApp.activate()  // the sheet never activates Leaf, and a modal panel needs it
@@ -70,11 +70,11 @@ private final class ExportFormatChooser: NSStackView {
     private(set) var format = ExportFormat.markdown
     private let formats = NSPopUpButton()
     private weak var panel: NSSavePanel?
-    private let pictures: Bool
+    private let hasPictures: Bool
 
-    init(panel: NSSavePanel, pictures: Bool) {
+    init(panel: NSSavePanel, hasPictures: Bool) {
         self.panel = panel
-        self.pictures = pictures
+        self.hasPictures = hasPictures
         super.init(frame: .zero)
         for format in ExportFormat.allCases {
             let title =
@@ -100,6 +100,6 @@ private final class ExportFormatChooser: NSStackView {
         format = ExportFormat.allCases[formats.indexOfSelectedItem]
         guard let panel else { return }
         let name = (panel.nameFieldStringValue as NSString).deletingPathExtension
-        panel.nameFieldStringValue = "\(name).\(format.fileExtension(withPictures: pictures))"
+        panel.nameFieldStringValue = "\(name).\(format.fileExtension(withPictures: hasPictures))"
     }
 }

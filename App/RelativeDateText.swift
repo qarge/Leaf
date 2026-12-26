@@ -32,8 +32,8 @@ struct RelativeDateText: View {
         guard now.timeIntervalSince(date) >= relativeFor else {
             return date.formatted(.relative(presentation: .named))
         }
-        let sameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
-        return sameYear
+        let isSameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
+        return isSameYear
             ? date.formatted(.dateTime.day().month(.abbreviated))
             : date.formatted(.dateTime.day().month(.abbreviated).year())
     }

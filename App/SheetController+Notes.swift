@@ -135,10 +135,10 @@ extension SheetController {
     func newNote() async -> Bool {
         guard let store, let current = note else { return false }
         // Nothing typed yet and no file: the note is reused, template and all.
-        let untouched =
+        let isUntouched =
             (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
             && !FileManager.default.fileExists(atPath: current.url.path)
-        guard !untouched else {
+        guard !isUntouched else {
             present(.editor)
             return true
         }
@@ -324,13 +324,13 @@ extension SheetController {
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
-        let locked = note.isLocked
-        editor.load(locked ? "" : note.body, selection: locked ? nil : selection ?? savedCaret(for: note.id))
+        let isLocked = note.isLocked
+        editor.load(isLocked ? "" : note.body, selection: isLocked ? nil : selection ?? savedCaret(for: note.id))
         closeOutline()
         scheduleStats(after: .zero)
-        editor.textView.isEditable = !locked
+        editor.textView.isEditable = !isLocked
         lockModel.password = ""
-        if locked { prepareLock(for: note) }
+        if isLocked { prepareLock(for: note) }
         showNoteContent()
         rememberCurrentNote()
         refreshSuggestionSources()

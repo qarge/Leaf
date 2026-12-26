@@ -13,7 +13,7 @@ struct ImportChooserView: View {
     var body: some View {
         if let choice = model.choice {
             let count = choice.chosen.count
-            let everything = count == choice.candidates.count
+            let isAllChosen = count == choice.candidates.count
             OverlayCard(
                 kind: .panel, systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing,
                 title: Text("Choose What to Import"), onCancel: dismiss
@@ -51,8 +51,8 @@ struct ImportChooserView: View {
                     }
                 }
             } actions: {
-                SoftTextButton(title: everything ? "Select None" : "Select All") {
-                    model.choice?.chosen = everything ? [] : Set(choice.candidates.map(\.id))
+                SoftTextButton(title: isAllChosen ? "Select None" : "Select All") {
+                    model.choice?.chosen = isAllChosen ? [] : Set(choice.candidates.map(\.id))
                 }
                 SoftTextButton(title: "Import \(count) Notes", isProminent: true, action: model.importChosen)
                     .keyboardShortcut(.defaultAction)

@@ -35,8 +35,8 @@ extension SheetController {
         // A click anywhere else closes it; the click still goes where it was aimed.
         outlineEvents.start { [weak self] event in
             guard let self, event.type == .leftMouseDown, event.windowNumber == panel.windowNumber else { return true }
-            let inOutline = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
-            if !inOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
+            let isInOutline = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
+            if !isInOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
             return true
         }
     }
@@ -148,12 +148,12 @@ extension SheetController {
                     Task { await self?.archiveNote() }
                 })
         }
-        let focus = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
-        let typewriter = Preferences.isOn(
+        let isFocusOn = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        let isTypewriterOn = Preferences.isOn(
             Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
         // An encrypted note never goes to its own window; a locked one has no text to copy, export or decrypt.
-        let encrypted = note?.isEncrypted == true
-        if !encrypted {
+        let isEncrypted = note?.isEncrypted == true
+        if !isEncrypted {
             items.append(
                 .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
                     Task { await self?.openCurrentNoteInWindow() }
@@ -167,7 +167,7 @@ extension SheetController {
                 .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
                     DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
                 },
-                encrypted
+                isEncrypted
                     ? .init(title: "Remove Encryption", systemImage: "lock.open") { [weak self] in
                         Task { await self?.removeEncryption() }
                     }
@@ -195,14 +195,14 @@ extension SheetController {
                 isChecked: editor.showsMarkdownSource
             ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
             // Settings, like View → Focus Mode: Settings show them too, and they last.
-            .init(title: "Focus Mode", systemImage: "scope", isChecked: focus) {
-                Preferences.store.set(!focus, forKey: Preferences.focusMode)
+            .init(title: "Focus Mode", systemImage: "scope", isChecked: isFocusOn) {
+                Preferences.store.set(!isFocusOn, forKey: Preferences.focusMode)
             },
             .init(
                 title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward",
-                isChecked: typewriter
+                isChecked: isTypewriterOn
             ) {
-                Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
+                Preferences.store.set(!isTypewriterOn, forKey: Preferences.typewriterMode)
             },
             .init(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) { [weak self] in
                 Task { await self?.trashNote() }

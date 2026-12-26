@@ -49,9 +49,9 @@ extension SheetController {
         await waitWhileOpening(summary.url)  // one reader at a time (`holdOpening`): then it is found where it shows
         if let sticky = sticky(showing: summary.url) { return sticky.show() }
         if summary.url.isSameFile(as: note?.url) {
-            let wasGallery = mode == .gallery
+            let isFromGallery = mode == .gallery
             await openCurrentNoteInWindow()
-            if wasGallery { await toggleGallery() }
+            if isFromGallery { await toggleGallery() }
             return
         }
         await openInWindow(summary.url, frame: nil)
@@ -116,9 +116,9 @@ extension SheetController {
                 !url.isSameFile(as: note?.url)
             else { continue }
             let frame = entry["frame"].map(NSRectFromString)
-            let visible =
+            let isVisible =
                 frame.map { frame in NSScreen.screens.contains { $0.visibleFrame.intersects(frame) } } ?? false
-            await openInWindow(url, frame: visible ? frame : nil)
+            await openInWindow(url, frame: isVisible ? frame : nil)
         }
         rememberStickies()
     }
@@ -141,12 +141,12 @@ extension SheetController {
         // window saves moves the hold to the new place before the window lets go.
         var release = holdOpening(sticky.note.url)
         defer { release() }
-        let closed = await sticky.dismiss(handingOver: { [weak self] url in
+        let hasClosed = await sticky.dismiss(handingOver: { [weak self] url in
             guard let self else { return }
             release()
             release = holdOpening(url)
         }).value
-        guard closed, self.store === store else { return }  // `onClosed` took it out of `stickies`
+        guard hasClosed, self.store === store else { return }  // `onClosed` took it out of `stickies`
         await readIntoSheet(sticky.note.url, in: store, selecting: { _ in nil })
     }
 

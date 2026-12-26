@@ -93,12 +93,12 @@ final class FontChooserModel {
         var preview = Font.leafBody
         if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: Self.previewSize) {
             let face = font as CTFont
-            let symbolic =
+            let isSymbolic =
                 CTFontGetSymbolicTraits(face).rawValue & CTFontSymbolicTraits.traitClassMask.rawValue
                 == CTFontStylisticClass.symbolicClass.rawValue
             let characters = Array(family.utf16)
             var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-            if !symbolic, CTFontGetGlyphsForCharacters(face, characters, &glyphs, characters.count) {
+            if !isSymbolic, CTFontGetGlyphsForCharacters(face, characters, &glyphs, characters.count) {
                 preview = Font(face)
             }
         }

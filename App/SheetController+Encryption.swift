@@ -158,13 +158,13 @@ extension SheetController {
                 // The common case, at every switch and hide: nothing plain, a version 3 file and a current
                 // `plain-links`, so nothing is written. An older build's note (no list, or `true`) is written once,
                 // so the sweep can trust its list.
-                var mustWrite = newLock != nil || isOlder || links.body != typed
-                if !mustWrite {
+                var shouldWrite = newLock != nil || isOlder || links.body != typed
+                if !shouldWrite {
                     var sealed = current
                     sealed.body = links.body
-                    mustWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
+                    shouldWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
                 }
-                guard mustWrite else { return nil }
+                guard shouldWrite else { return nil }
                 guard self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed else {
                     // Only the text not written linked them, and their keys go with it.
                     await store.discardSealedCopies(links.copies, of: current)
@@ -191,11 +191,11 @@ extension SheetController {
                     sealed.body = typed
                     sealed.originals = []
                     current.body = typed
-                    var stillMustWrite = newLock != nil || isOlder
-                    if !stillMustWrite {
-                        stillMustWrite = !(await Self.plainLinksAreCurrent(current, notesFolder: store.folder))
+                    var shouldStillWrite = newLock != nil || isOlder
+                    if !shouldStillWrite {
+                        shouldStillWrite = !(await Self.plainLinksAreCurrent(current, notesFolder: store.folder))
                     }
-                    guard stillMustWrite else { return nil }
+                    guard shouldStillWrite else { return nil }
                     written = try await write(current, holdingBack: [])
                 } catch {
                     await store.discardSealedCopies(links.copies, of: current)

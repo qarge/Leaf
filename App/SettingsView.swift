@@ -244,8 +244,8 @@ struct SettingsView: View {
                         }
                         SettingRow("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
                             SoftToggle(isOn: $showsDockIcon, label: "Show icon in Dock")
-                                .onChange(of: showsDockIcon) { _, show in
-                                    NSApp.setActivationPolicy(show ? .regular : .accessory)
+                                .onChange(of: showsDockIcon) { _, showsIcon in
+                                    NSApp.setActivationPolicy(showsIcon ? .regular : .accessory)
                                 }
                         }
                     }

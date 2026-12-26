@@ -73,10 +73,10 @@ struct ShortcutRecorder: View {
     /// the row, the words came and went while a shortcut was being recorded, and everything below jumped (the owner's
     /// report, 2026-10-02); the mark keeps its place when there is nothing to say.
     private var issueMark: some View {
-        let blocking = issues.contains(where: \.blocks)
+        let isBlocking = issues.contains(where: \.blocks)
         return InfoMark(
-            title: Text(title), systemImage: blocking ? "exclamationmark.triangle.fill" : "info.circle",
-            tint: blocking ? AnyShapeStyle(Look.warning) : AnyShapeStyle(Look.muted),
+            title: Text(title), systemImage: isBlocking ? "exclamationmark.triangle.fill" : "info.circle",
+            tint: isBlocking ? AnyShapeStyle(Look.warning) : AnyShapeStyle(Look.muted),
             words: issues.sorted { $0.blocks && !$1.blocks }.map(\.message).joined(separator: "\n")
         )
         .opacity(issues.isEmpty ? 0 : 1)

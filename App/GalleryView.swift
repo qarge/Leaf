@@ -129,10 +129,8 @@ struct GalleryView: View {
     @State private var menuEvents = MenuEvents()
 
     /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
-    /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
-    /// went from the strip into the places menu (the owner's request, 2026-10-14): measured only once they were in
-    /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
-    @State private var extrasBelow = false
+    /// Squeezed in, it lost its text and pushed the buttons past the edge.
+    @State private var isSearchBelow = false
 
     @FocusState private var isFocused: Bool
 
@@ -145,7 +143,7 @@ struct GalleryView: View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 toolbar
-                if extrasBelow, model.isSearching {
+                if isSearchBelow, model.isSearching {
                     GallerySearchField(model: model, maxWidth: .infinity)
                         .padding(.horizontal, Self.spacing)
                         .padding(.top, Look.Space.m)
@@ -175,7 +173,7 @@ struct GalleryView: View {
         .onGeometryChange(for: Bool.self) {
             $0.size.width < needed
         } action: {
-            extrasBelow = $0
+            isSearchBelow = $0
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
@@ -242,8 +240,8 @@ struct GalleryView: View {
                 model.onDismiss()
             }
         }
-        .onChange(of: isMenuOpen) { _, open in
-            if open { menuEvents.start(decide) } else { menuEvents.stop() }
+        .onChange(of: isMenuOpen) { _, isOpen in
+            if isOpen { menuEvents.start(decide) } else { menuEvents.stop() }
         }
         .onDisappear {
             closeOverlays()
@@ -336,11 +334,11 @@ struct GalleryView: View {
     /// A note's tile or row as a gallery item: its click, its menu and what VoiceOver hears.
     private func item<Tile: View>(_ note: NoteSummary, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
         let actions = actions(for: note)
-        let labels = model.source != .trash && model.source != .archive
+        let hasLabels = model.source != .trash && model.source != .archive
         let onMenu = { (windowPoint: CGPoint) in
             openItemMenu(
                 at: windowPoint, for: note.url, actions: actions,
-                colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
+                colorLabel: hasLabels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
         return GalleryItem(
             url: note.url, model: model, actions: actions,
@@ -387,7 +385,7 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
-        let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
+        let hasNotes = !model.notes.isEmpty || !model.stacks.isEmpty
         let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
             switch model.source {
             case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
@@ -405,8 +403,8 @@ struct GalleryView: View {
                 )
             }
         return EmptyState(
-            systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),
-            detail: hidden ? nil : Text(hint))
+            systemImage: icon, colors: colors, title: Text(hasNotes ? "No matching notes" : title),
+            detail: hasNotes ? nil : Text(hint))
     }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
@@ -445,7 +443,7 @@ struct GalleryView: View {
             .accessibilityIdentifier("sortButton")
             filterButton
             sourceButton
-            if model.isSearching, !extrasBelow {
+            if model.isSearching, !isSearchBelow {
                 GallerySearchField(model: model)
             }
             Spacer()
@@ -725,10 +723,10 @@ struct GalleryView: View {
     private var confirmationCard: some View {
         if let confirmation = model.confirmation {
             let asked = question(confirmation)
-            let restoring = asked.restores
+            let restores = asked.restores
             OverlayCard(
-                kind: .question, systemImage: restoring ? "arrow.uturn.backward" : "trash.fill",
-                colors: restoring ? Look.Tile.accent : Look.Tile.trash, title: asked.title, detail: asked.detail,
+                kind: .question, systemImage: restores ? "arrow.uturn.backward" : "trash.fill",
+                colors: restores ? Look.Tile.accent : Look.Tile.trash, title: asked.title, detail: asked.detail,
                 onCancel: dismissConfirmation
             ) {
                 if case .deleteNotebook = confirmation {
@@ -744,15 +742,15 @@ struct GalleryView: View {
                 }
             } actions: {
                 SoftTextButton(
-                    title: restoring ? "Restore All" : "Delete", isProminent: restoring,
-                    role: restoring ? nil : .destructive
+                    title: restores ? "Restore All" : "Delete", isProminent: restores,
+                    role: restores ? nil : .destructive
                 ) {
                     model.confirmation = nil
                     asked.action()
                 }
                 // Return only for what can be undone: Restore All, never a deletion (DS-3.7).
-                .keyboardShortcut(restoring ? .defaultAction : nil)
-                .accessibilityIdentifier(restoring ? "confirmRestoreButton" : "confirmDeleteButton")
+                .keyboardShortcut(restores ? .defaultAction : nil)
+                .accessibilityIdentifier(restores ? "confirmRestoreButton" : "confirmDeleteButton")
             }
         }
     }

@@ -543,9 +543,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
             return sheet.note != nil
         case #selector(toggleEncryption):
-            let unlocked = sheet.note?.lock != nil
-            menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
-            menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
+            let isUnlocked = sheet.note?.lock != nil
+            menuItem.title = isUnlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
+            menuItem.image = NSImage(systemSymbolName: isUnlocked ? "lock.open" : "lock", accessibilityDescription: nil)
             return sheet.note.map { !$0.isLocked } ?? false
         case #selector(changePassword):
             menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password

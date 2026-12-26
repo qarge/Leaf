@@ -253,7 +253,7 @@ extension SheetController {
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         switchesAsked += 1
-        if next.id != historyTarget { switchesOutsideHistory += 1 }
+        if !next.url.isSameFile(as: historyTarget) { switchesOutsideHistory += 1 }
         let asked = switchesAsked
         if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
         guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
@@ -320,7 +320,7 @@ extension SheetController {
 
     /// Shows `note` with `selection`, or with the caret where it was last left.
     func display(_ note: Note, selection: NSRange? = nil) {
-        if note.id != historyTarget { record(note.id) }
+        if !note.url.isSameFile(as: historyTarget) { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
@@ -492,10 +492,13 @@ extension SheetController {
                 history[index] == id
             else { return }
             if let url {
-                historyTarget = id
+                historyTarget = url
                 defer { historyTarget = nil }
                 await open(url)
-                if note?.id == id { historyIndex = index }
+                if let note, note.url.isSameFile(as: url), history.indices.contains(index) {
+                    history[index] = note.id
+                    historyIndex = index
+                }
                 return
             }
             history.remove(at: index)

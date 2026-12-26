@@ -164,8 +164,9 @@ final class SheetController: NSObject {
     var history: [UUID] = []
     /// The place in `history` of the note in view; -1 before the first.
     var historyIndex = -1
-    /// The note ⌘[ or ⌘] is opening, so it is not recorded as a new one.
-    var historyTarget: UUID?
+    /// The file ⌘[ or ⌘] is opening, so its note is not recorded as a new one. Not the note's id: a file without one
+    /// gets a new one at every open.
+    var historyTarget: URL?
     /// How many switches anything but ⌘[ and ⌘] asked for: one since the press is where the person is now.
     var switchesOutsideHistory = 0
     /// The last ⌘[ or ⌘]: the next one waits for it.

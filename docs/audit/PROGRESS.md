@@ -546,9 +546,17 @@
     picture is taken for it (c169b33, 5fd9bd4: only between two disks that both have an identifier).
   - Left on purpose: `SpanKind.image` (Markdown's own word); errors with the system's own words where no caller tells
     them apart (`SealedPicture.seal`, `PastedPicture.data()`); drawing numbers used once; `(any Error).self` in the
-    ten tests where a denied permission makes the error; the UI tests' repeated steps, until UI tests can run again.
+    ten tests where a denied permission makes the error.
+  - The UI tests, once Automation Mode was allowed: the whole suite, 83 of 83 (one failed while the Mac was under load
+    and passed in three runs alone). Their repeated steps are one helper each now (`menuItem(_:in:)`,
+    `encryptNote(in:)`, b644f4a), and the 38 tests that use them pass: 17 of them failed first under a system password
+    dialog a reviewer's `lldb` had left over the sheet, so a review agent never runs a debugger.
+  - Found with them: ⌘Q over another app quit Leaf instead of hiding the sheet or closing a note's window (AP-3, AP-10),
+    since `NSApp.isActive` is true while a panel of Leaf's has the keyboard. Fixed (f641490) and checked in a Debug copy.
+  - Checks: `swift test` 91/466/185, the release performance tests, lint, headers, translations (550, all in Russian),
+    `check-design.sh` 0 findings, a build without warnings.
   - Waiting for the owner: the merge of `fix/backups-2026-12-24` (82b0c2a to 3666402, already in this branch) and of
-    this branch into `main`, and the push; Automation Mode for the UI tests (it timed out on 2026-12-26 at 01:34).
+    this branch into `main`, and the push.
 
 ## Audit of 2026-10-01
 

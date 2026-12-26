@@ -143,6 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since. Going back to a note Leaf never saved no longer cuts off Forward.
 - On macOS 15 the icons of Show in Finder and Move to… are drawn; those two came with macOS 26.
 - ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.
+- ⌘Q over another app hides the sheet, or closes a note's own window, again: it quit Leaf.
 - Show in Finder for a file that is gone, and a `leaf:` link Leaf cannot read, say so instead of doing nothing.
 - A backup, a restore or a font that failed is shown as an error, a failed restore no longer hides its message under the list of backups, and the message of a failed daily backup goes once one works again. An export that fails says why.
 - Buttons and switches that cannot be used look faded, and the empty trash names the days a note really waits there.

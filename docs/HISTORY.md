@@ -217,4 +217,5 @@ Moved verbatim from CLAUDE.md's Status section on 2026-12-01 (the owner's choice
   - Backup tests that move a file as it is read (`MovesOnRead`) held all three threads of the runner and never went on: the tests that hold a thread run one at a time (c7c875c, `.holdsAThread`), and the step ends after 15 minutes (1e64ce3).
   - Behind the hang, a crash: `MarkdownEditor`'s `isolated deinit` stops a program built with Xcode 26 when the last reference goes off the main thread, as it did in the tests; it is a plain one now (9f5e546).
   - The review found an older fault: `ExternalProgram.run` could miss a program's end and wait for good, past its time limit too. It awaits the termination handler now, with a test that hung before.
-  - The tests that time keystrokes went over their limits beside the others on the runner's three cores: CI runs them by themselves, with the same limits.
+  - The tests that time keystrokes went over their limits beside the others on the runner's three cores: CI runs them by themselves, with the same limits. A UI test that waits for the question over Settings got the time a slow machine needs (8089d11).
+  - Checked on GitHub (macOS 26, Xcode 26.6), on the diagnostic branch: 743 package tests, 83 of 83 UI tests, the universal Release build.

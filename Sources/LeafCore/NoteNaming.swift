@@ -14,13 +14,18 @@ public enum NoteNaming {
     }
 
     /// A line of Markdown in plain words: without the markers it begins with (headings, list items, checkboxes, quotes)
-    /// and the characters of inline emphasis.
+    /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text.
     static func plainTitle(_ line: some StringProtocol) -> String {
         var text = line[...].drop(while: \.isWhitespace)
         for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
             while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
         }
-        return String(text).filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
+        let line = String(text)
+        return line.replacing(/[*`]+|~{2,}|={2,}/) { marker in
+            let before = line[..<marker.range.lowerBound].last
+            let after = line[marker.range.upperBound...].first
+            return before?.isWhitespace == true && after?.isWhitespace == true ? marker.output : ""
+        }.trimmingCharacters(in: .whitespaces)
     }
 
     /// A safe file name (with the `.md` extension) for a note title. Untitled notes are named

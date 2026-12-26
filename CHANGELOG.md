@@ -138,6 +138,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. The import's message also counts the folders it could not open and the pictures it could not bring in, and stays when something was left out.
 - A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
 - A note linked by an id written in small letters is found.
+- A note's title and its preview in the gallery keep a lone `=`, `~` or `*`, as in `a = 5 * 3`; only Markdown's own marks go.
 - Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since.
 - ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.
 - Show in Finder for a file that is gone, and a `leaf:` link Leaf cannot read, say so instead of doing nothing.

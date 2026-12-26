@@ -16,6 +16,8 @@ import Testing
         ("> Quote ==highlight==", "Quote highlight"),
         ("Список покупок 🛒", "Список покупок 🛒"),
         ("snake_case_name", "snake_case_name"),
+        ("let a = 5 * 3", "let a = 5 * 3"), ("~/Notes is ~~old~~ ==new==", "~/Notes is old new"),
+        ("===\nTitle", "Title"),
     ])
     func titleStripsMarkdown(body: String, title: String) {
         #expect(NoteNaming.title(of: body) == title)

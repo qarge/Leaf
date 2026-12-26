@@ -5,18 +5,18 @@ import SwiftUI
 
 /// A pressed-in track with a round knob, dragged or clicked to set a value.
 struct SoftSlider: View {
+    /// Its width in a setting's row, in points.
+    static let rowWidth: CGFloat = 150
+    /// The knob's side and the track's height, in points.
+    private static let knob: CGFloat = 18
+    private static let trackHeight: CGFloat = 8
+
     /// The value the knob stands at.
     @Binding var value: Double
     /// The least and the most it can be.
     var range: ClosedRange<Double> = 0...1
     /// What the value is, for VoiceOver.
     let label: LocalizedStringKey
-
-    /// Its width in a setting's row, in points.
-    static let rowWidth: CGFloat = 150
-    /// The knob's side and the track's height, in points.
-    private static let knob: CGFloat = 18
-    private static let trackHeight: CGFloat = 8
 
     var body: some View {
         let knob = Self.knob

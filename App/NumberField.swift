@@ -6,6 +6,9 @@ import SwiftUI
 /// A small number field with − and + on either side, for a value such as the text size. The text can be cleared and
 /// anything typed into it; it settles into the range when you press Return or click away (`settle` otherwise).
 struct NumberField: View {
+    /// The number's width between the buttons, in points.
+    private static let fieldWidth: CGFloat = 40
+
     /// The number, changed once it settles.
     @Binding var value: Double
     /// The least and the most it can be.
@@ -15,9 +18,6 @@ struct NumberField: View {
     @State private var text = ""
     @State private var clicks = MenuEvents()
     @FocusState private var isEditing: Bool
-
-    /// The number's width between the buttons, in points.
-    private static let fieldWidth: CGFloat = 40
 
     var body: some View {
         HStack(spacing: Look.Space.xxs) {

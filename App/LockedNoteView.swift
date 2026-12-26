@@ -6,12 +6,12 @@ import SwiftUI
 /// What the sheet shows in the editor's place while the note is locked: its title and only the ways it opens, Touch ID
 /// first; the password field when the note has a password and Touch ID cannot open it, or when asked for (ADR-0019).
 struct LockedNoteView: View {
+    /// The password's field and its button, at most.
+    private static let passwordWidth: CGFloat = 320
+
     /// The ways the note opens and what the last try came to.
     @Bindable var model: LockModel
     @FocusState private var isFocused: Bool
-
-    /// The password's field and its button, at most.
-    private static let passwordWidth: CGFloat = 320
 
     /// A sheet shorter than the lock (it can be 200 points high) scrolls it, so the field is never cut off. One scroll
     /// view at any height, centring the lock when it fits: two faces of `ViewThatFits` made the field anew as the sheet

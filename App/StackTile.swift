@@ -5,11 +5,6 @@ import SwiftUI
 
 /// A stack in the trash (ADR-0014): the notebook's notes as a pile of cards, the top one naming the notebook.
 struct StackTile: View {
-    /// The notebook's notes in the trash.
-    let stack: GalleryModel.Stack
-    /// The chosen stack's outline; none for the others.
-    let outline: LinearGradient?
-
     /// How far the first card under the top one is turned.
     private static let firstTurn = Angle.degrees(4)
     /// How far the first card is moved, in points.
@@ -18,6 +13,11 @@ struct StackTile: View {
     private static let secondTurn = Angle.degrees(-3)
     /// How far the second card is moved, in points.
     private static let secondShift = CGSize(width: -3, height: 4)
+
+    /// The notebook's notes in the trash.
+    let stack: GalleryModel.Stack
+    /// The chosen stack's outline; none for the others.
+    let outline: LinearGradient?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Look.Radius.large)

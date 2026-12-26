@@ -9,6 +9,7 @@ import SwiftUI
 final class ArrowCursorHostingView: NSHostingView<AnyView> {
     /// False while the menu it holds fades out: a click goes to what is under it.
     var takesClicks = true
+    private var arrowArea: NSTrackingArea?
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
@@ -18,8 +19,6 @@ final class ArrowCursorHostingView: NSHostingView<AnyView> {
     override func cursorUpdate(with event: NSEvent) {
         NSCursor.arrow.set()
     }
-
-    private var arrowArea: NSTrackingArea?
 
     /// Replaces only its own area: SwiftUI's hover tracking lives in areas this view also owns, and removing those
     /// left buttons without hover highlights until something (a scroll) made SwiftUI add them again.

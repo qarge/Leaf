@@ -24,14 +24,6 @@ enum NotesPassword {
         let box: Data
     }
 
-    private static var kept: Kept? {
-        guard !Preferences.isTestingRun, let entry = Preferences.store.dictionary(forKey: Preferences.notesPassword),
-            let key = entry["key"] as? Data, let ephemeral = entry["ephemeral"] as? Data,
-            let box = entry["box"] as? Data
-        else { return nil }
-        return Kept(key: key, ephemeral: ephemeral, box: box)
-    }
-
     /// A password is kept, so Touch ID (or the Mac's password) gives it.
     static var isKept: Bool { kept != nil }
 
@@ -56,6 +48,14 @@ enum NotesPassword {
             forget()
             return nil
         }
+    }
+
+    private static var kept: Kept? {
+        guard !Preferences.isTestingRun, let entry = Preferences.store.dictionary(forKey: Preferences.notesPassword),
+            let key = entry["key"] as? Data, let ephemeral = entry["ephemeral"] as? Data,
+            let box = entry["box"] as? Data
+        else { return nil }
+        return Kept(key: key, ephemeral: ephemeral, box: box)
     }
 
     /// Blocks while the system asks, so it runs off the main thread.

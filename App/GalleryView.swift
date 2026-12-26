@@ -958,10 +958,10 @@ private struct NoteRow: View {
 
 /// A note's colour label, as a small dot before its title; nothing when it has none.
 private struct LabelDot: View {
-    let color: NoteColor?
-
     /// The dot's side, in points.
     private static let side: CGFloat = 9
+
+    let color: NoteColor?
 
     var body: some View {
         if let color {
@@ -975,6 +975,20 @@ private struct LabelDot: View {
 
 /// Moves a note into a notebook or out of it, or into a new notebook, in a card over the gallery.
 private struct NotebookPickerCard: View {
+    /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
+    private struct Destination: View {
+        let title: Text
+        let systemImage: String
+        let isSelected: Bool
+        let action: () -> Void
+
+        var body: some View {
+            MenuRow(title: title, systemImage: systemImage, isSelected: isSelected, action: action)
+                .disabled(isSelected)
+                .accessibilityIdentifier("notebookDestination")
+        }
+    }
+
     let model: GalleryModel
     let note: NoteSummary
     @State private var name = ""
@@ -1010,20 +1024,6 @@ private struct NotebookPickerCard: View {
             }
         }
         .onExitCommand(perform: dismiss)
-    }
-
-    /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
-    private struct Destination: View {
-        let title: Text
-        let systemImage: String
-        let isSelected: Bool
-        let action: () -> Void
-
-        var body: some View {
-            MenuRow(title: title, systemImage: systemImage, isSelected: isSelected, action: action)
-                .disabled(isSelected)
-                .accessibilityIdentifier("notebookDestination")
-        }
     }
 
     /// Moves the note into `notebook`, or out of any (nil), as the card closes.
@@ -1323,6 +1323,9 @@ private func highlighted(_ text: String, _ query: String) -> AttributedString {
 /// the right end of its row, inside the row's highlight (the owner's choice, 2026-10-01), and the trash's button in
 /// the same place.
 private struct PlaceRow: View {
+    /// The room the row keeps at its end for its button, in points.
+    private static let buttonRoom: CGFloat = 14
+
     let model: GalleryModel
     let source: GalleryModel.Source
     /// The pointer is on the row's button: the row stays lit around it.
@@ -1337,12 +1340,6 @@ private struct PlaceRow: View {
     /// A notebook's pencil was pressed.
     let onEdit: (URL) -> Void
     let onToggleTrashActions: () -> Void
-
-    /// The room the row keeps at its end for its button, in points.
-    private static let buttonRoom: CGFloat = 14
-
-    private var notebook: URL? { if case .notebook(let url) = source { url } else { nil } }
-    private var hasButton: Bool { notebook != nil || source == .trash }
 
     var body: some View {
         MenuRow(
@@ -1377,18 +1374,21 @@ private struct PlaceRow: View {
             }
         }
     }
+
+    private var notebook: URL? { if case .notebook(let url) = source { url } else { nil } }
+    private var hasButton: Bool { notebook != nil || source == .trash }
 }
 
 /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one. They spread over
 /// the row's whole width from its left edge, seven to a row (four even rows) or fewer where the menu is narrower.
 private struct NotebookIconGrid: View {
+    /// The most icons in a row: seven, so the 28 icons make four even rows.
+    private static let columns = 7
+
     let model: GalleryModel
     let notebook: URL
     /// The menu's rows' width; nil until measured.
     let rowWidth: CGFloat?
-
-    /// The most icons in a row: seven, so the 28 icons make four even rows.
-    private static let columns = 7
 
     var body: some View {
         let current = model.systemImage(for: .notebook(notebook))
@@ -1421,6 +1421,11 @@ private struct NotebookIconGrid: View {
 /// A row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
 /// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
 private struct NameField: View {
+    /// Between the icon and the field, in points.
+    private static let gap = Look.Space.s
+    /// The field at its narrowest, in points: what the narrowest menu leaves it.
+    private static let minWidth: CGFloat = 100
+
     @Binding var text: String
     let systemImage: String
     let isSelected: Bool
@@ -1428,11 +1433,6 @@ private struct NameField: View {
     let isFocused: FocusState<Bool>.Binding
     let onSubmit: () -> Void
     let onCancel: () -> Void
-
-    /// Between the icon and the field, in points.
-    private static let gap = Look.Space.s
-    /// The field at its narrowest, in points: what the narrowest menu leaves it.
-    private static let minWidth: CGFloat = 100
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -1468,12 +1468,12 @@ private struct NameField: View {
 
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.
 private struct GallerySearchField: View {
+    /// The field's width in the strip, in points.
+    private static let stripWidth: CGFloat = 240
+
     @Bindable var model: GalleryModel
     /// `stripWidth` in the strip; the whole width in the row under it.
     var maxWidth = Self.stripWidth
-
-    /// The field's width in the strip, in points.
-    private static let stripWidth: CGFloat = 240
     @FocusState private var isFocused: Bool
 
     var body: some View {

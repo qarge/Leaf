@@ -53,12 +53,25 @@ final class BackupModel {
     /// Shows a folder in Finder, and the sheet steps aside as it does for other apps.
     @ObservationIgnored var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
-    /// Where the backups go: the folder chosen, or Leaf's own.
-    var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
-
     /// Hands the backups over from an old default folder, once.
     init() {
         moveToDefaultFolderOnce()
+    }
+
+    // MARK: The folder
+
+    /// Where the backups go: the folder chosen, or Leaf's own.
+    var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
+
+    /// Reads the list of backups again.
+    func reload() {
+        backups = Backups.list(in: folder)
+    }
+
+    /// Shows the folder in Finder, made first when no backup has been written there yet.
+    func revealFolder() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // only to show it
+        onReveal(folder)
     }
 
     /// Until 2026-10-06 backups went only into a folder the owner chose, often in Documents. Now Leaf has its own, in
@@ -76,16 +89,7 @@ final class BackupModel {
         store.set("", forKey: Preferences.backupFolderPath)  // didSet does not run in init
     }
 
-    /// Reads the list of backups again.
-    func reload() {
-        backups = Backups.list(in: folder)
-    }
-
-    /// Shows the folder in Finder, made first when no backup has been written there yet.
-    func revealFolder() {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // only to show it
-        onReveal(folder)
-    }
+    // MARK: Backing up
 
     /// Makes the daily backup, when it is on and the newest one is a day old or there is none, quietly unless it
     /// fails.

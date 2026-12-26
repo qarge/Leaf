@@ -114,14 +114,14 @@ private struct ShortcutCard: View {
 /// next one instead of a gap (a grid would align every row to its tallest card). One layout rather than a stack per
 /// column: when a resize changes the number of columns, the cards move but keep their views and recorders.
 private struct CardColumns: Layout {
-    let minColumnWidth: CGFloat
-    let maxColumns: Int
-    let spacing: CGFloat
-
     struct Cache {
         var width: CGFloat = -1
         var frames: [CGRect] = []
     }
+
+    let minColumnWidth: CGFloat
+    let maxColumns: Int
+    let spacing: CGFloat
 
     func makeCache(subviews: Subviews) -> Cache { Cache() }
 

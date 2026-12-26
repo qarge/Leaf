@@ -7,25 +7,11 @@ import SwiftUI
 /// the matte surface (icon buttons, capsules); without it only the pointer highlight shows, for rows in menus.
 /// `staysPressed` keeps it pressed in, e.g. while the menu it opened is showing. Disabled, it is dimmed (DS-2.5).
 struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
-    /// The surface's shape, which is also what takes the click.
-    let shape: S
-    /// Draws the matte surface; without it only the pointer highlight shows.
-    var isRaised = true
-    /// Keeps the button pressed in, as while the menu it opened shows.
-    var staysPressed = false
-    /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
-    /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
-    var paint: (top: Color, bottom: Color, shade: Color)?
-    /// Lit as under the pointer while the pointer is on a button laid over this one, such as a menu row's pencil.
-    var isLit = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        Surface(
-            configuration: configuration, shape: shape, isRaised: isRaised, staysPressed: staysPressed, paint: paint,
-            isLit: isLit)
-    }
-
     private struct Surface: View {
+        /// How much brighter a matte control gets under the pointer, as SwiftUI's brightness change (DS-3.1).
+        private static var hoverBrightness: Double { 0.012 }
+
+        @Environment(\.isEnabled) private var isEnabled
         let configuration: Configuration
         let shape: S
         let isRaised: Bool
@@ -33,12 +19,6 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         let paint: (top: Color, bottom: Color, shade: Color)?
         let isLit: Bool
         @State private var isHovered = false
-        @Environment(\.isEnabled) private var isEnabled
-        /// Under the pointer, or lit as if it were.
-        private var looksHovered: Bool { isHovered || isLit }
-
-        /// How much brighter a matte control gets under the pointer, as SwiftUI's brightness change (DS-3.1).
-        private static var hoverBrightness: Double { 0.012 }
 
         var body: some View {
             let isDown = configuration.isPressed || staysPressed
@@ -64,16 +44,15 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
                 .animation(Look.Motion.press, value: configuration.isPressed)
                 .onHover { isHovered = $0 }
         }
+
+        /// Under the pointer, or lit as if it were.
+        private var looksHovered: Bool { isHovered || isLit }
     }
 
     /// A painted surface, part of this style (DS-2.10). Raised, the colour is lit from the top with a glossy edge and
     /// casts a shadow of its own hue. Pressed in, the light turns round: a darker top shaded from inside, the lit edge
     /// at the bottom, no shadow outside.
     private struct PaintedFill: View {
-        let shape: S
-        let paint: (top: Color, bottom: Color, shade: Color)
-        let isDown: Bool
-
         /// Raised: the shadow in the paint's shade, as its opacity, its blur radius and its drop, in points.
         private static var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) { (0.35, 3, 2) }
         /// Raised: the glossy edge's white at the top, fading to nothing by the middle.
@@ -84,6 +63,10 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
         private static var innerShade: (opacity: Double, radius: CGFloat, y: CGFloat) { (0.75, 3.5, 2.5) }
         /// Pressed in: the lit edge at the bottom, its blur radius and its rise, in points.
         private static var innerLight: (color: Color, radius: CGFloat, y: CGFloat) { (.white.opacity(0.22), 1, -1) }
+
+        let shape: S
+        let paint: (top: Color, bottom: Color, shade: Color)
+        let isDown: Bool
 
         var body: some View {
             if isDown {
@@ -111,24 +94,30 @@ struct SoftButtonStyle<S: InsettableShape>: ButtonStyle {
             }
         }
     }
+
+    /// The surface's shape, which is also what takes the click.
+    let shape: S
+    /// Draws the matte surface; without it only the pointer highlight shows.
+    var isRaised = true
+    /// Keeps the button pressed in, as while the menu it opened shows.
+    var staysPressed = false
+    /// A coloured raised surface in place of the matte one, e.g. red for Delete or the accent for a prominent
+    /// button, with its own colour for the shadows. It presses in like the others, but keeps still under the pointer.
+    var paint: (top: Color, bottom: Color, shade: Color)?
+    /// Lit as under the pointer while the pointer is on a button laid over this one, such as a menu row's pencil.
+    var isLit = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(
+            configuration: configuration, shape: shape, isRaised: isRaised, staysPressed: staysPressed, paint: paint,
+            isLit: isLit)
+    }
 }
 
 /// A note in the gallery answering like a soft button: it lifts a little under the pointer, and a click presses it
 /// in, smaller, with its edges shaded from inside, before it opens.
 struct PressInStyle: ButtonStyle {
-    /// The corner of the tile or row that is pressed, in points.
-    let cornerRadius: CGFloat
-
-    func makeBody(configuration: Configuration) -> some View {
-        Pressable(configuration: configuration, shape: RoundedRectangle(cornerRadius: cornerRadius))
-    }
-
     private struct Pressable: View {
-        let configuration: Configuration
-        let shape: RoundedRectangle
-        @State private var isHovered = false
-        @State private var width = GalleryView.tileSide
-
         /// How much wider a note grows under the pointer, in points, so a wide row of the list lifts no more than a
         /// tile of the grid (1.2% of a 160-point tile; as a share of a row's width, the row grew three times as much).
         private static let hoverGrowth: CGFloat = 2
@@ -143,6 +132,11 @@ struct PressInStyle: ButtonStyle {
         private static let rimBlur: CGFloat = 6
         /// How far the rim is moved down and right, in points.
         private static let rimOffset = CGSize(width: 1.5, height: 2.5)
+
+        let configuration: Configuration
+        let shape: RoundedRectangle
+        @State private var isHovered = false
+        @State private var width = GalleryView.tileSide
 
         var body: some View {
             let isPressed = configuration.isPressed
@@ -168,5 +162,12 @@ struct PressInStyle: ButtonStyle {
                 .animation(Look.Motion.hover, value: isHovered)
                 .onHover { isHovered = $0 }
         }
+    }
+
+    /// The corner of the tile or row that is pressed, in points.
+    let cornerRadius: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        Pressable(configuration: configuration, shape: RoundedRectangle(cornerRadius: cornerRadius))
     }
 }

@@ -6,6 +6,31 @@ import SwiftUI
 
 /// A row of colour labels, the chosen one ringed, and a crossed-out one that takes the label away.
 struct ColorLabelRow: View {
+    /// One swatch: lit under the pointer, ringed while chosen.
+    private struct Swatch<Content: View>: View {
+        let title: LocalizedStringKey
+        let isSelected: Bool
+        let action: () -> Void
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            Button(action: action) {
+                content
+                    .padding(Look.Space.xs)
+                    .overlay {
+                        if isSelected {
+                            Circle().strokeBorder(ColorLabelRow.ringTone, lineWidth: Look.Stroke.mark)
+                        }
+                    }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
+            .help(Text(title))
+            .accessibilityLabel(Text(title))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+    }
+
     /// A swatch's side, in points; the crossed-out one's symbol is drawn at the same size.
     private static let side: CGFloat = 14
     /// The chosen swatch's ring (DS-2.5).
@@ -33,31 +58,6 @@ struct ColorLabelRow: View {
                 Image(systemName: "circle.slash").font(.system(size: Self.side)).foregroundStyle(Look.muted)
             }
             .opacity(current == nil ? Self.noLabelTone : 1)
-        }
-    }
-
-    /// One swatch: lit under the pointer, ringed while chosen.
-    private struct Swatch<Content: View>: View {
-        let title: LocalizedStringKey
-        let isSelected: Bool
-        let action: () -> Void
-        @ViewBuilder let content: Content
-
-        var body: some View {
-            Button(action: action) {
-                content
-                    .padding(Look.Space.xs)
-                    .overlay {
-                        if isSelected {
-                            Circle().strokeBorder(ColorLabelRow.ringTone, lineWidth: Look.Stroke.mark)
-                        }
-                    }
-                    .contentShape(Circle())
-            }
-            .buttonStyle(SoftButtonStyle(shape: Circle(), isRaised: false))
-            .help(Text(title))
-            .accessibilityLabel(Text(title))
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
     }
 }

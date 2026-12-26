@@ -408,22 +408,6 @@ final class ViewAnchor {
 /// The one click-through AppKit view (CV-11.11): every click goes on to what is under it, except a right-click or a
 /// Control-click when it has `onSecondaryClick`, which it answers itself (a note's or a stack's menu).
 struct AnchorView: NSViewRepresentable {
-    /// Takes the view it finds.
-    let anchor: ViewAnchor
-    /// A right-click or Control-click on it, at this window position.
-    var onSecondaryClick: ((CGPoint) -> Void)?
-
-    func makeNSView(context: Context) -> NSView {
-        let view = PassThroughView()
-        anchor.view = view
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        anchor.view = view
-        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
-    }
-
     private final class PassThroughView: NSView {
         var onSecondaryClick: ((CGPoint) -> Void)?
 
@@ -438,5 +422,21 @@ struct AnchorView: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
         override func mouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
+    }
+
+    /// Takes the view it finds.
+    let anchor: ViewAnchor
+    /// A right-click or Control-click on it, at this window position.
+    var onSecondaryClick: ((CGPoint) -> Void)?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = PassThroughView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
+        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
     }
 }

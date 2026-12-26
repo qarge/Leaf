@@ -19,6 +19,11 @@ final class FontChooserModel {
 
     /// The size a family's name is written in, in points: `leafBody`'s.
     private static let previewSize: CGFloat = 14
+    /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
+    /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
+    /// Font segment chosen meanwhile forgets it (`segmentChoice`), also when a later one goes back to the setting it
+    /// replaced. Shared, so a closed chooser's download never wins over a later choice.
+    private static var requested: (family: String, replacing: String?)?
 
     /// The families of the font files added to Leaf.
     private(set) var added: [String] = []
@@ -32,11 +37,12 @@ final class FontChooserModel {
     var query = ""
     /// What went wrong last, shown under the list.
     var message: String?
-    /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
-    /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
-    /// Font segment chosen meanwhile forgets it (`segmentChoice`), also when a later one goes back to the setting it
-    /// replaced. Shared, so a closed chooser's download never wins over a later choice.
-    private static var requested: (family: String, replacing: String?)?
+    @ObservationIgnored private var previews: [String: Font] = [:]
+    /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
+    /// (CV-11.5). Read again at every reload, so a download that ends later sees a Font segment chosen since.
+    private(set) var chosen = FontChooserModel.storedChoice
+
+    // MARK: The setting
 
     /// The `editorFont` setting as the Font segments choose it: a face chosen there wins over a family still
     /// downloading, which no longer becomes the choice when it ends.
@@ -48,13 +54,15 @@ final class FontChooserModel {
                 setting.wrappedValue = $0
             })
     }
-    @ObservationIgnored private var previews: [String: Font] = [:]
-
-    /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
-    /// (CV-11.5). Read again at every reload, so a download that ends later sees a Font segment chosen since.
-    private(set) var chosen = FontChooserModel.storedChoice
 
     private static var storedChoice: String? { Preferences.store.string(forKey: Preferences.editorFont) }
+
+    private func select(_ family: String) {
+        Preferences.store.set(family, forKey: Preferences.editorFont)
+        chosen = family
+    }
+
+    // MARK: The list
 
     /// Reads what there is; the ones to download come a moment later.
     func load() async {
@@ -77,6 +85,40 @@ final class FontChooserModel {
     var matchesNothing: Bool {
         !query.isEmpty && [Source.added, .installed, .downloadable].allSatisfy { families($0).isEmpty }
     }
+
+    /// The family's own face for its name, unless the face cannot spell it: symbol fonts, scripts without Latin
+    /// letters.
+    func preview(_ family: String) -> Font {
+        if let preview = previews[family] { return preview }
+        var preview = Font.leafBody
+        if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: Self.previewSize) {
+            let face = font as CTFont
+            let symbolic =
+                CTFontGetSymbolicTraits(face).rawValue & CTFontSymbolicTraits.traitClassMask.rawValue
+                == CTFontStylisticClass.symbolicClass.rawValue
+            let characters = Array(family.utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+            if !symbolic, CTFontGetGlyphsForCharacters(face, characters, &glyphs, characters.count) {
+                preview = Font(face)
+            }
+        }
+        previews[family] = preview
+        return preview
+    }
+
+    private func reload() {
+        do {
+            added = try FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        } catch {
+            added = []
+            message = String(localized: "Leaf could not read the added fonts: \(error.localizedDescription)")
+        }
+        installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
+        chosen = Self.storedChoice
+    }
+
+    // MARK: Choosing
 
     /// Uses the family at once, or once the system has downloaded it.
     func choose(_ family: String) {
@@ -101,6 +143,8 @@ final class FontChooserModel {
             }
         }
     }
+
+    // MARK: Added files
 
     /// Asks for font files, keeps a copy of each and uses the first family in them, by name.
     func addFiles() {
@@ -140,42 +184,5 @@ final class FontChooserModel {
         // The Mac may have the same family, or a file could not be deleted; only one that is gone gives way to the
         // default face.
         if chosen == family, !installed.contains(family), !added.contains(family) { select(EditorFont.system.rawValue) }
-    }
-
-    /// The family's own face for its name, unless the face cannot spell it: symbol fonts, scripts without Latin
-    /// letters.
-    func preview(_ family: String) -> Font {
-        if let preview = previews[family] { return preview }
-        var preview = Font.leafBody
-        if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: Self.previewSize) {
-            let face = font as CTFont
-            let symbolic =
-                CTFontGetSymbolicTraits(face).rawValue & CTFontSymbolicTraits.traitClassMask.rawValue
-                == CTFontStylisticClass.symbolicClass.rawValue
-            let characters = Array(family.utf16)
-            var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-            if !symbolic, CTFontGetGlyphsForCharacters(face, characters, &glyphs, characters.count) {
-                preview = Font(face)
-            }
-        }
-        previews[family] = preview
-        return preview
-    }
-
-    private func reload() {
-        do {
-            added = try FontLibrary.addedFonts(in: Preferences.fontsFolder).keys
-                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        } catch {
-            added = []
-            message = String(localized: "Leaf could not read the added fonts: \(error.localizedDescription)")
-        }
-        installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
-        chosen = Self.storedChoice
-    }
-
-    private func select(_ family: String) {
-        Preferences.store.set(family, forKey: Preferences.editorFont)
-        chosen = family
     }
 }

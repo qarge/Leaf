@@ -9,6 +9,39 @@ import SwiftUI
 /// and beside it what the rules say about the shortcut it has (audit AP-7). One set before the rules existed is never
 /// removed behind the user's back: it is flagged, with a way back to the default, and the recorder takes a new one.
 struct ShortcutRecorder: View {
+    /// KeyboardShortcuts' recorder at `ShortcutRecorder.width`.
+    private struct Recorder: NSViewRepresentable {
+        final class Coordinator {
+            var onChange: () -> Void = {}
+        }
+
+        /// The action whose shortcut it is.
+        let name: KeyboardShortcuts.Name
+        /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
+        let title: LocalizedStringResource
+        let onChange: () -> Void
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
+            let coordinator = context.coordinator
+            return KeyboardShortcuts.RecorderCocoa(for: name) { _ in coordinator.onChange() }
+        }
+
+        func updateNSView(_ recorder: KeyboardShortcuts.RecorderCocoa, context: Context) {
+            context.coordinator.onChange = onChange
+            recorder.shortcutName = name
+            recorder.validateShortcut = name.validation
+            recorder.setAccessibilityLabel(String(localized: title))
+        }
+
+        func sizeThatFits(
+            _ proposal: ProposedViewSize, nsView recorder: KeyboardShortcuts.RecorderCocoa, context: Context
+        ) -> CGSize? {
+            CGSize(width: ShortcutRecorder.width, height: recorder.intrinsicContentSize.height)
+        }
+    }
+
     /// The recorder's width, in points: 30 wider than the 130 KeyboardShortcuts' SwiftUI view keeps to, so the
     /// shortcut, centred, stays clear of the reset button laid inside it.
     private static let width: CGFloat = 160
@@ -73,39 +106,6 @@ struct ShortcutRecorder: View {
             .help(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
             .accessibilityLabel(Text("Use the default, \(name.initialShortcut?.description ?? "—")"))
             .accessibilityIdentifier("resetShortcut-\(name.rawValue)")
-        }
-    }
-
-    /// KeyboardShortcuts' recorder at `ShortcutRecorder.width`.
-    private struct Recorder: NSViewRepresentable {
-        /// The action whose shortcut it is.
-        let name: KeyboardShortcuts.Name
-        /// What VoiceOver calls the recorder: on its own it was a nameless "Record Shortcut" field.
-        let title: LocalizedStringResource
-        let onChange: () -> Void
-
-        final class Coordinator {
-            var onChange: () -> Void = {}
-        }
-
-        func makeCoordinator() -> Coordinator { Coordinator() }
-
-        func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
-            let coordinator = context.coordinator
-            return KeyboardShortcuts.RecorderCocoa(for: name) { _ in coordinator.onChange() }
-        }
-
-        func updateNSView(_ recorder: KeyboardShortcuts.RecorderCocoa, context: Context) {
-            context.coordinator.onChange = onChange
-            recorder.shortcutName = name
-            recorder.validateShortcut = name.validation
-            recorder.setAccessibilityLabel(String(localized: title))
-        }
-
-        func sizeThatFits(
-            _ proposal: ProposedViewSize, nsView recorder: KeyboardShortcuts.RecorderCocoa, context: Context
-        ) -> CGSize? {
-            CGSize(width: ShortcutRecorder.width, height: recorder.intrinsicContentSize.height)
         }
     }
 }

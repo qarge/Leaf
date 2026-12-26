@@ -65,6 +65,28 @@ struct ChoiceDropdown<Value: Hashable>: View {
 /// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that points up while the
 /// menu is open.
 struct DropdownLabel: View {
+    /// One face: the icon, the name unless it is nil, and the chevron.
+    private struct Face: View {
+        let systemImage: String
+        let title: Text?
+        let isOpen: Bool
+
+        var body: some View {
+            HStack(spacing: Look.Space.m) {
+                InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
+                    .font(.leafIcon)
+                    .foregroundStyle(Look.accent)
+                    .frame(width: Look.rowIcon.width)
+                if let title { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
+                Spacer(minLength: Look.Space.xs)
+                // Redrawn in ink, never turned: icons do not move (DS-2.16).
+                InkSymbol(isOpen ? "chevron.up" : "chevron.down").font(.leafMark).foregroundStyle(Look.muted)
+            }
+            .padding(.horizontal, Look.Space.xl)
+            .frame(minHeight: Look.controlHeight)
+        }
+    }
+
     /// How much wider than its least width a long name makes it, in points.
     private static let growth: CGFloat = 38
 
@@ -89,28 +111,6 @@ struct DropdownLabel: View {
             Face(systemImage: systemImage, title: nil, isOpen: isOpen).fixedSize()
         }
         .contentShape(Capsule())
-    }
-
-    /// One face: the icon, the name unless it is nil, and the chevron.
-    private struct Face: View {
-        let systemImage: String
-        let title: Text?
-        let isOpen: Bool
-
-        var body: some View {
-            HStack(spacing: Look.Space.m) {
-                InkSymbol(systemImage)  // a new choice's icon is redrawn in ink as its name morphs into the new one
-                    .font(.leafIcon)
-                    .foregroundStyle(Look.accent)
-                    .frame(width: Look.rowIcon.width)
-                if let title { title.font(.leafBody.weight(.semibold)).lineLimit(1).contentTransition(.interpolate) }
-                Spacer(minLength: Look.Space.xs)
-                // Redrawn in ink, never turned: icons do not move (DS-2.16).
-                InkSymbol(isOpen ? "chevron.up" : "chevron.down").font(.leafMark).foregroundStyle(Look.muted)
-            }
-            .padding(.horizontal, Look.Space.xl)
-            .frame(minHeight: Look.controlHeight)
-        }
     }
 }
 

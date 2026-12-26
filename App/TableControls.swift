@@ -26,6 +26,9 @@ final class TableControls {
         (.deleteTable, "Delete Table", "trash"),
     ]
 
+    /// Room around the menu for its shadow.
+    private static let shadowRoom: CGFloat = 16
+
     private let editor: MarkdownEditor
     private weak var container: NSView?
     private let model = TableControlsModel()
@@ -73,6 +76,15 @@ final class TableControls {
         return item
     }
 
+    /// Closes the menu; nothing when it is closed.
+    func dismiss() {
+        guard model.isOpen else { return }
+        events.stop()
+        menu?.hide()
+        menu = nil
+        model.isOpen = false
+    }
+
     private func toggle() {
         model.isOpen ? dismiss() : open()
     }
@@ -99,18 +111,6 @@ final class TableControls {
             return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.dismiss() }
         }
     }
-
-    /// Closes the menu; nothing when it is closed.
-    func dismiss() {
-        guard model.isOpen else { return }
-        events.stop()
-        menu?.hide()
-        menu = nil
-        model.isOpen = false
-    }
-
-    /// Room around the menu for its shadow.
-    private static let shadowRoom: CGFloat = 16
 
     /// Under the button, from its nearer edge (DS-3.5); above it when there is no room below; beside it, on its left,
     /// when there is room neither below nor above. Always inside the container.

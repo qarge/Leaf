@@ -44,7 +44,12 @@ jobs:
 
       - name: Package tests (including the SIGKILL crash test)
         timeout-minutes: 15 # they take one or two; a hang once used up the job's 45
-        run: swift test
+        run: swift test --skip PerformanceTests
+
+      # They time single keystrokes: beside the other tests, on three cores, they measured the runner's load.
+      - name: Performance tests, by themselves
+        timeout-minutes: 5
+        run: swift test --filter PerformanceTests --no-parallel
 
       - name: Generate Xcode project
         # A pinned XcodeGen with a checked archive, so a new release cannot change the project under us.

@@ -61,7 +61,7 @@ import Testing
     /// an old note would make it look trashed long ago. The trash date is stamped on the file (audit DS-7).
     @Test func theTrashDateIsStampedWhenANoteIsTrashed() async throws {
         let note = try await store.savedNote("an old note")
-        let old = Date(timeIntervalSinceNow: -40 * 86_400)
+        let old = Date(timeIntervalSinceNow: -40 * .day)
         try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: note.url.path)
         let start = Date(timeIntervalSinceNow: -1)
         let trashed = try await store.moveToTrash(note.url)
@@ -74,7 +74,7 @@ import Testing
             "files trashed before stay as they were")
         let modified = try FileManager.default.attributesOfItem(atPath: trashed.path)[.modificationDate] as? Date
         #expect(modified.map { abs($0.timeIntervalSince(old)) < 1 } == true, "the note's own date is untouched")
-        #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400)) == 0)
+        #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * .day)) == 0)
     }
 
     /// A note in another encoding has no title Leaf can read, but it must still come out of the trash (and the

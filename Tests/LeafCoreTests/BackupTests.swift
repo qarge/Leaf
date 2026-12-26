@@ -126,7 +126,7 @@ import os
         let leftover = backups.appending(path: ".Leaf Backup 2026-09-01 10.00.00.partial")
         try write("# half", to: "Notes/One.md", in: leftover)
         try FileManager.default.setAttributes(
-            [.creationDate: Date(timeIntervalSinceNow: -2 * 86_400)], ofItemAtPath: leftover.path)
+            [.creationDate: Date(timeIntervalSinceNow: -2 * .day)], ofItemAtPath: leftover.path)
         let foreign = backups.appending(path: "Leaf Backup by hand")  // no manifest: not Leaf's
         try write("mine", to: "note.md", in: foreign)
         #expect(Backups.list(in: backups).isEmpty)
@@ -441,12 +441,12 @@ import os
         for day in 0..<(Backups.kept + 3) {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
+                now: start.addingTimeInterval(Double(day) * .day))
         }
         let kept = Backups.list(in: backups)
         #expect(kept.count == Backups.kept)
-        #expect(kept.first?.created == start.addingTimeInterval(Double(Backups.kept + 2) * 86_400), "newest first")
-        #expect(kept.last?.created == start.addingTimeInterval(3 * 86_400), "the three oldest are gone")
+        #expect(kept.first?.created == start.addingTimeInterval(Double(Backups.kept + 2) * .day), "newest first")
+        #expect(kept.last?.created == start.addingTimeInterval(3 * .day), "the three oldest are gone")
     }
 
     @Test func aBackupHoldingTheNotesFolderIsNeverPruned() async throws {
@@ -459,7 +459,7 @@ import os
         for day in 1...Backups.kept {
             try await Backups.make(
                 notesFolder: live, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
+                now: start.addingTimeInterval(Double(day) * .day))
         }
         #expect(try readString(live.appending(path: "One.md")) == "# One", "the notes in use are never deleted")
         #expect(Backups.list(in: backups).count == Backups.kept + 1)
@@ -476,12 +476,12 @@ import os
         for day in 1..<Backups.kept {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
+                now: start.addingTimeInterval(Double(day) * .day))
         }
 
         try await Backups.make(
             notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .beforeRestore,
-            now: start.addingTimeInterval(Double(Backups.kept) * 86_400), sparing: oldest)
+            now: start.addingTimeInterval(Double(Backups.kept) * .day), sparing: oldest)
         let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: outsideArchive)
         let report = try await Backups.restore(oldest, into: store)
 
@@ -505,13 +505,13 @@ import os
             }
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
+                now: start.addingTimeInterval(Double(day) * .day))
         }
 
         Backups.prune(in: backups, keeping: 1, sparing: [])
 
         let left = Backups.list(in: backups)
-        #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * 86_400) })
+        #expect(left.map(\.created) == [3, 1].map { start.addingTimeInterval($0 * .day) })
         #expect(try left.last.map { try contents(of: $0.url)["Archive/A.md"] } == "# A")
     }
 
@@ -563,7 +563,7 @@ import os
         for day in 0..<2 {
             try await Backups.make(
                 notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .daily,
-                now: start.addingTimeInterval(Double(day) * 86_400))
+                now: start.addingTimeInterval(Double(day) * .day))
         }
         try Data().write(to: backups.appending(path: ".DS_Store"))
         let moved = folder.url.appending(path: "Application Support/Leaf/Backups")

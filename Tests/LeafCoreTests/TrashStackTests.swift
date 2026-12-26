@@ -46,7 +46,7 @@ import Testing
         let home = try await store.createNotebook(named: "Home")
         let old = try await store.moveToTrash(try await store.savedNote("# Old", in: home).url)
         _ = try await store.moveToTrash(try await store.savedNote("# New", in: work).url)
-        NoteStore.stampTrashDate(on: old, now: Date(timeIntervalSinceNow: -86_400))
+        NoteStore.stampTrashDate(on: old, now: Date(timeIntervalSinceNow: -.day))
         #expect(store.trashStacks().map { name($0.url) } == ["Work", "Home"])
     }
 

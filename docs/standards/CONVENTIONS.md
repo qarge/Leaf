@@ -685,9 +685,9 @@ would take to show: `XCTAssertFalse(waitUntil(timeout: 5) { … })`.
   test's input, not a wait for something to happen.
 - A check that something did *not* happen first waits through `eventually` for a sign that the code it watches has run
   (for the autosaver, the count of the `TestClock`'s sleepers), so it cannot pass before that code ran **(C)**.
-- A LeafCore test that holds a thread until another one has done its work (a semaphore, a file presenter in this
-  process) carries `.holdsAThread`, so such tests run one at a time: on a CI runner's three cores they once waited on
-  each other for good.
+- A LeafCore test that holds a thread of the shared pool, or the main one, until another one has done its work (a
+  semaphore, a file presenter in this process) carries `.holdsAThread`, so such tests run one at a time: on a CI
+  runner's three cores they once waited on each other for good. One that holds only a store's own queue needs no turn.
 - Don't: a `settle()` that sleeps, a loop of 100 × 20 ms, `Thread.sleep(forTimeInterval: 1)` before a check.
 
 **CV-13.6 Helpers and fixtures.** A helper more than one file uses lives in the module's `TestSupport.swift`: the saved

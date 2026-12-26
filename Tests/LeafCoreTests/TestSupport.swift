@@ -216,7 +216,8 @@ struct HoldsAThread: TestTrait, TestScoping {
 }
 
 extension Trait where Self == HoldsAThread {
-    /// For a test that waits on a semaphore, or on a file presenter in this process.
+    /// For a test that holds a thread of the shared pool, or the main one, while it waits on a semaphore or on a file
+    /// presenter in this process. One that holds only a store's own queue needs no turn.
     static var holdsAThread: Self { Self() }
 }
 

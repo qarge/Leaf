@@ -43,6 +43,7 @@ jobs:
         run: swift format lint --strict --recursive Sources Tests App UITests Package.swift
 
       - name: Package tests (including the SIGKILL crash test)
+        timeout-minutes: 15 # they take one or two; a hang once used up the job's 45
         run: swift test
 
       - name: Generate Xcode project

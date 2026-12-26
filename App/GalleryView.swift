@@ -162,11 +162,11 @@ struct GalleryView: View {
             }
             .animation(.snappy(duration: Look.Motion.standard), value: model.source)
             if let choice = model.stackChoice {
-                StackCard(model: model, choice: choice).zIndex(3)
+                StackCardView(model: model, choice: choice).zIndex(3)
             }
             confirmationCard.zIndex(4)
             if let picker = model.notebookPicker {
-                NotebookPickerCard(model: model, note: picker.note).zIndex(4)
+                NotebookPickerView(model: model, note: picker.note).zIndex(4)
             }
         }
         // A yes or no, not the width itself: state that changed with every point of a resize redrew the gallery.
@@ -972,7 +972,7 @@ private struct LabelDot: View {
 }
 
 /// Moves a note into a notebook or out of it, or into a new notebook, in a card over the gallery.
-private struct NotebookPickerCard: View {
+private struct NotebookPickerView: View {
     /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
     private struct Destination: View {
         let title: Text

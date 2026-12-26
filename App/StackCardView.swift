@@ -5,7 +5,7 @@ import LeafCore
 import SwiftUI
 
 /// A stack opened from the trash: which of its notes go back, and where, or which go for good.
-struct StackCard: View {
+struct StackCardView: View {
     /// The most notes a list shows without scrolling, and a longer one's height, in points: about as many.
     private static let shownNotes = 8
     private static let listHeight: CGFloat = 240

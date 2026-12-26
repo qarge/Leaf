@@ -353,8 +353,8 @@ import Testing
         defer { window.close() }
         let filler = (0..<150).map { "Line \($0)" }.joined(separator: "\n")
         editor.load(filler + "\n# Far heading\n" + filler)
-        let heading = try #require(editor.headings.last)
-        let caret = NSRange(location: heading.location, length: 0)
+        let caret = try editor.range(marked: "‸# Far heading")
+        #expect(editor.headings.last?.location == caret.location)
         editor.selectAtTop(caret)
         let rect = try #require(editor.containerRect(of: caret))
         let top = rect.minY + editor.textView.textContainerInset.height

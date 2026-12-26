@@ -8,7 +8,7 @@ import Testing
 
 @Suite struct IncrementalTests {
     /// Everything observable about a document, for comparing an incremental parse with a fresh one.
-    static func snapshot(_ document: MarkdownDocument) -> [String] {
+    private static func snapshot(_ document: MarkdownDocument) -> [String] {
         (0..<document.lineCount).map { index in
             let line = document.line(at: index)
             return "\(line.range) +\(line.separatorLength) \(line.info) \(document.spans(inLineAt: index))"
@@ -18,17 +18,17 @@ import Testing
     @Test(arguments: ["", "a", "a\n", "a\nb", "a\r\nb\rc\u{2029}d\n", "\n\n", "\r\n", "x\u{2028}y"])
     func linesMatchTextKitParagraphs(text: String) {
         let document = MarkdownDocument(text)
-        let ns = text as NSString
+        let nsString = text as NSString
         var expected: [NSRange] = []
-        ns.enumerateSubstrings(
-            in: NSRange(location: 0, length: ns.length), options: [.byParagraphs, .substringNotRequired]
+        nsString.enumerateSubstrings(
+            in: NSRange(location: 0, length: nsString.length), options: [.byParagraphs, .substringNotRequired]
         ) {
             _, range, _, _ in expected.append(range)
         }
-        let ends = expected.last.map { NSMaxRange($0) < ns.length } ?? true
-        if ends || ns.length == 0 { expected.append(NSRange(location: ns.length, length: 0)) }
+        let endsWithBreak = expected.last.map { NSMaxRange($0) < nsString.length } ?? true
+        if endsWithBreak || nsString.length == 0 { expected.append(NSRange(location: nsString.length, length: 0)) }
         #expect((0..<document.lineCount).map { document.line(at: $0).range } == expected)
-        #expect(document.lineIndex(containing: ns.length) == document.lineCount - 1)
+        #expect(document.lineIndex(containing: nsString.length) == document.lineCount - 1)
     }
 
     @Test func openingAFenceReparsesTheRestAndClosingItStops() {
@@ -45,7 +45,7 @@ import Testing
         #expect(Self.snapshot(document) == Self.snapshot(MarkdownDocument(document.string)))
     }
 
-    @Test func insertingBetweenCarriageReturnAndLineFeed() {
+    @Test func insertingBetweenCarriageReturnAndLineFeedSplitsTheBreak() {
         let document = MarkdownDocument("a\r\nb")
         document.replaceCharacters(in: NSRange(location: 2, length: 0), with: "# x")
         #expect(document.string == "a\r# x\nb")
@@ -72,20 +72,21 @@ import Testing
             "`", "#if", "--", "| a | b |", "|---|---|", "| 1 | 2 |", "|", ":--", "--:", " | ",
             "(@2026-10-16 15:00)", "(@",
         ]
-        var text = (0..<30).map { _ in pieces.randomElement(using: &random)! }.joined()
+        var text = (0..<30).map { _ in pieces[Int.random(in: pieces.indices, using: &random)] }.joined()
         let document = MarkdownDocument(text)
         for step in 0..<500 {
-            let ns = text as NSString
-            let location = Int.random(in: 0...ns.length, using: &random)
-            let length = Int.random(in: 0...min(6, ns.length - location), using: &random)
+            let nsString = text as NSString
+            let location = Int.random(in: 0...nsString.length, using: &random)
+            let longest = min(6, nsString.length - location)
+            let length = Int.random(in: 0...longest, using: &random)
             let replacement = (0..<Int.random(in: 0...3, using: &random)).map { _ in
-                pieces.randomElement(using: &random)!
+                pieces[Int.random(in: pieces.indices, using: &random)]
             }
             .joined()
             // Never split a surrogate pair: TextKit does not either.
-            let range = ns.rangeOfComposedCharacterSequences(for: NSRange(location: location, length: length))
+            let range = nsString.rangeOfComposedCharacterSequences(for: NSRange(location: location, length: length))
             let before = text
-            text = ns.replacingCharacters(in: range, with: replacement)
+            text = nsString.replacingCharacters(in: range, with: replacement)
             document.replaceCharacters(in: range, with: replacement)
             #expect(document.string == text)
             do {

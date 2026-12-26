@@ -41,25 +41,32 @@ final class GalleryModel {
 
     /// A notebook's notes in the trash, shown as one stack (ADR-0014).
     struct Stack: Identifiable {
+        /// The notebook's folder in the trash.
         let stack: TrashStack
+        /// Its notes.
         let notes: [NoteSummary]
+        /// The folder, so a stack stays the same one as its notes change.
         var id: URL { stack.url }
     }
 
     /// A stack opened to choose which of its notes go back, and where.
     struct StackChoice {
+        /// The stack that was opened.
         let stack: Stack
+        /// The notes with a check, by file.
         var chosen: Set<URL>
         /// Back into the notebook they came from, or into All Notes.
         var returnsToNotebook = true
     }
 
+    /// The card that moves a note into a notebook.
     struct NotebookPicker {
+        /// The note to move.
         let note: NoteSummary
     }
 
     /// The icons a notebook can have, each with its name for VoiceOver.
-    static let notebookSymbols: [(symbol: String, label: LocalizedStringKey)] = [
+    static let notebookSymbols: [(systemImage: String, label: LocalizedStringKey)] = [
         ("folder", "Folder"), ("book.closed", "Book"), ("bookmark", "Bookmark"), ("briefcase", "Work"),
         ("house", "Home"), ("person", "Person"), ("heart", "Heart"), ("star", "Star"), ("flag", "Flag"),
         ("lightbulb", "Idea"), ("graduationcap", "Study"), ("paintpalette", "Art"), ("music.note", "Music"),
@@ -69,6 +76,7 @@ final class GalleryModel {
         ("globe", "World"), ("gift", "Gift"), ("cross.case", "Health"),
     ]
 
+    /// The notes of the place in view; in the trash, those in no stack.
     var notes: [NoteSummary] = [] {
         didSet { resort() }
     }
@@ -78,8 +86,10 @@ final class GalleryModel {
         didSet { resort() }
     }
 
+    /// The stack's card, while it is open.
     var stackChoice: StackChoice?
 
+    /// The place in view.
     var source = Source.notes {
         didSet { if source != .trash { stacks = [] } }
     }
@@ -93,10 +103,12 @@ final class GalleryModel {
         didSet { Preferences.store.set(notebookIcons, forKey: Preferences.notebookIcons) }
     }
 
+    /// Which of the place's notes stay in view.
     var filter = Filter.all {
         didSet { resort() }
     }
 
+    /// The question asked, while its card is open.
     var confirmation: Confirmation?
 
     /// Choosing a notebook to move a note to, or naming a new one for it.
@@ -107,10 +119,12 @@ final class GalleryModel {
         didSet { resort() }
     }
 
+    /// What is searched for.
     var query = "" {
         didSet { resort() }
     }
 
+    /// Bumped each time the search is asked for, so its field takes the keyboard again.
     var searchFocusRequest = 0
 
     /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
@@ -121,8 +135,10 @@ final class GalleryModel {
     /// (`GalleryView.outline`).
     var isSelectionShown = false
 
+    /// The order of the notes, kept in the settings.
     var sortOrder =
-        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
+        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "")
+        ?? Preferences.defaultGallerySortOrder
     {
         didSet {
             Preferences.store.set(sortOrder.rawValue, forKey: Preferences.gallerySortOrder)
@@ -130,7 +146,11 @@ final class GalleryModel {
         }
     }
 
-    var layout = LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
+    /// Tiles or rows, kept in the settings.
+    var layout =
+        LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "")
+        ?? Preferences.defaultGalleryLayout
+    {
         didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
     }
 
@@ -151,43 +171,58 @@ final class GalleryModel {
     /// The stacks as shown: those holding a note the search and the filter let through.
     private(set) var shownStacks: [Stack] = []
 
+    /// Shows a note in the sheet.
     @ObservationIgnored var onOpen: (NoteSummary) -> Void = { _ in }
 
+    /// Pins a note, or takes its pin away.
     @ObservationIgnored var onTogglePin: (NoteSummary) -> Void = { _ in }
 
     /// Pins the note into its own small window beside the sheet.
     @ObservationIgnored var onOpenInWindow: (NoteSummary) -> Void = { _ in }
 
+    /// Hides the sheet.
     @ObservationIgnored var onDismiss: () -> Void = {}
 
+    /// Starts a new note.
     @ObservationIgnored var onNewNote: () -> Void = {}
 
+    /// Shows a note's file in Finder.
     @ObservationIgnored var onShowInFinder: (NoteSummary) -> Void = { _ in }
 
     /// Asks for another place's notes; `source` changes once they are read.
     @ObservationIgnored var onSourceChange: (Source) -> Void = { _ in }
 
+    /// Moves a note into the archive.
     @ObservationIgnored var onArchive: (NoteSummary) -> Void = { _ in }
 
+    /// Moves a note from the archive back to the notes.
     @ObservationIgnored var onUnarchive: (NoteSummary) -> Void = { _ in }
 
+    /// Moves a note to the trash.
     @ObservationIgnored var onTrash: (NoteSummary) -> Void = { _ in }
 
     /// Puts notes back from the trash: a stack's into their notebook (true) or into All Notes.
     @ObservationIgnored var onRestoreNotes: ([NoteSummary], Bool) -> Void = { _, _ in }
 
+    /// Puts a whole stack back as its notebook.
     @ObservationIgnored var onRestoreStack: (TrashStack) -> Void = { _ in }
 
+    /// Puts everything in the trash back.
     @ObservationIgnored var onRestoreAll: () -> Void = {}
 
+    /// Deletes notes in the trash for good.
     @ObservationIgnored var onDeleteForever: ([NoteSummary]) -> Void = { _ in }
 
+    /// Deletes a stack and its notes for good.
     @ObservationIgnored var onDeleteStack: (TrashStack) -> Void = { _ in }
 
+    /// Deletes everything in the trash for good.
     @ObservationIgnored var onEmptyTrash: () -> Void = {}
 
+    /// Gives a note a colour label, or (nil) takes it away.
     @ObservationIgnored var onSetColor: (NoteSummary, NoteColor?) -> Void = { _, _ in }
 
+    /// Sets after how many days without an edit a note goes to the trash; nil, never.
     @ObservationIgnored var onSetSelfDelete: (NoteSummary, Int?) -> Void = { _, _ in }
 
     /// Moves a note into a notebook, or out of one (nil).
@@ -197,6 +232,7 @@ final class GalleryModel {
     /// notebooks has it.
     @ObservationIgnored var onCreateNotebook: (String, NoteSummary?) async -> Void = { _, _ in }
 
+    /// Gives a notebook another name.
     @ObservationIgnored var onRenameNotebook: (URL, String) -> Void = { _, _ in }
 
     /// Deletes a notebook, keeping its notes in All Notes (true) or sending them to the trash.
@@ -240,7 +276,7 @@ final class GalleryModel {
         if isSearching, !query.isEmpty, !note.matches(query) { return false }
         return switch filter {
         case .all: true
-        case .pinned: note.pinned
+        case .pinned: note.isPinned
         case .color(let color): note.color == color
         }
     }
@@ -283,8 +319,10 @@ final class GalleryModel {
         selection = items[min(max(index + step, 0), items.count - 1)]
     }
 
+    /// The note at `selection`, if it is a note and in view.
     var selectedNote: NoteSummary? { sortedNotes.first { $0.url == selection } }
 
+    /// The stack at `selection`, if it is a stack and in view.
     var selectedStack: Stack? { shownStacks.first { $0.id == selection } }
 
     /// Opens the selected note, or the selected stack's card. Notes in the trash are only looked at; Restore makes
@@ -320,6 +358,7 @@ final class GalleryModel {
 }
 
 extension GalleryModel.Source {
+    /// The place's symbol; a notebook can have one of its own (`notebookIcons`).
     var systemImage: String {
         switch self {
         case .notes: "tray.full"

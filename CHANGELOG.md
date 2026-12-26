@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Settings → Import → Markdown or text files takes files as well as folders: choose one or more `.md` or text files, folders of them, or both, and pick the notes to bring in. A file's pictures come only from what was chosen (the folder it was chosen in, or its own folder), and only picture files come in.
 - Encrypted notes are sealed whole. Besides the text, a note's own frontmatter lines and its pictures are now sealed: a picture dropped or pasted into an encrypted note is never written to disk as it is, and Encrypt seals the pictures the note already shows and removes their plain files when no other note shows them. Only the title (the file name) and Leaf's own keys stay readable. A version 2 note, or a version 1 note unlocked with its own typed password, is sealed whole the first time it is unlocked, with nothing asked; a version 1 note opened through the kept password stays as it was. After Encrypt, Leaf says how many pictures stay readable and why; plain originals that older encrypted notes hold back are removed once those notes are unlocked or deleted forever. Remove Encryption brings the pictures back as plain files under their own names. Copies from an encrypted note are marked as concealed, so Maccy and other clipboard managers keep no history of them. A picture's link in an encrypted note now carries its key, so its raw line is long.
 - Welcome's last page shows the notes folder with Choose…, as Settings does, and its look page offers what Settings does: the theme, the accent colour and the five font choices.
 - Encrypted notes. Encrypt… in a note's More menu (or File → Encrypt Note…) seals its text in the file (AES-256-GCM, with a key of its own). By default Touch ID (or the Mac's password) opens it, on this Mac only, and Encrypt asks nothing after a one-time word saying so. Settings → Encrypted Notes can choose a password instead, or both: then each note gets its own password, typed twice, with an optional hint that shows only after a wrong try, and Change Password… in the More menu gives it a new one. The note stays open while the sheet is up and locks again when it hides; the lock shows only the ways that note opens. Only the title stays readable, nothing of the text reaches search, Spotlight or the gallery's preview, and a lost password, or a Touch ID note on an erased Mac, cannot be recovered. Remove Encryption writes the note in plain text again. Encrypted notes do not open in their own windows, and reminders inside them do not fire.
@@ -33,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A small button inside every shortcut's recorder, drawn like its × and left of it (in its place while there is no shortcut), puts back the shortcut Leaf comes with (shown in its tooltip). It shows only while the shortcut is another one, and it replaces the Use Default button under a refused shortcut.
 
 ### Changed
+- A command has one name wherever it shows, as its menu writes it: Show Gallery (was All Notes), Search All Notes, Delete Note (was Move Note to Trash), Find in Note, Today’s Note and the rest. A button ends in an ellipsis only when it asks for something first. The Russian words follow one list: the trash and the archive say «Вернуть», a backup says «Восстановить», and an error starts with «Не удалось». macOS asks in Russian, too, before Leaf reads Apple Notes.
+- A pasted picture without a name, a picture from Apple Notes and a notebook whose name leaves nothing for a file are named in the app's language ("Картинка 2026-12-24 01.10"); pictures from Apple Notes carry the date instead of "Imported".
+- Tags, ticked checkboxes and the outline of a picture under the pointer are drawn in the accent colour picked in Settings; tables and the list of suggestions have rounder corners.
+- Settings are drawn with the shared look of the cleanup: each part is one kind of card, the templates are rows like the other settings, and the archive question, the backups list and the import's list are cards over dimmed Settings, whose Return and Esc answer the card on top. The Fonts list is a panel of menu rows: each family in its own face, a check beside the one in use, Remove from Leaf beside an added font and a cloud beside one Apple offers. The Keyboard Shortcuts screen's cards are drawn like Settings'.
 - Welcome's Back is painted like Next, Skip is plain text on a clear top row, the step dots stay in the middle whatever buttons stand beside them, and the tour is always opaque.
 - A setting's control that would be taller beside its name goes under it, as in a narrow sheet.
 - The sheet slides in and out faster, in 0.15 s each way.
@@ -63,11 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the places menu a notebook's pencil, now a pencil in a square, sits inside its row, where the check was, and the row stays lit around it; the menu has no checks, since the chosen place's icon is lit.
 - New Notebook… in the places menu turns into a field for the name, like a notebook's rename. Return makes the notebook: its row flies up as a raised tile to its place in the list while the others make room, and New Notebook… is back below. The menu stays open and the gallery stays where it was; Esc or an empty name gives the button back. The card over the gallery is now only for moving a note.
 - The filter button's icon fills like ink spreading from its centre when a filter comes on, and drains back into it when it goes, its lines staying put.
-- Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts… in Settings, or ⌘/), which lists the fixed keys beside them.
-- What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where you left off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
+- Settings keep only the main shortcut and what it opens; every other shortcut is changed on the Keyboard Shortcuts screen (All Shortcuts in Settings, or ⌘/), which lists the fixed keys beside them.
+- What the main shortcut opens is chosen from a menu that drops from a capsule, like the gallery's places. A new choice, Where You Left Off, brings back the note, the gallery (with the trash, the archive or a notebook in view), Settings or the shortcuts, whichever was showing when the sheet was hidden.
 - Gallery tiles are squares of one size, laid out from the top left; a wider sheet adds a column once there is room for it.
 - The main buttons (Restore, Create…) are raised in the accent colour, like the red ones; neither glows under the pointer.
-- A stack opened from the trash is plainer: its name and a close button, Select All at the top of its notes, where to put them back as two segments (Its notebook, All Notes), Delete Forever… and Restore N Notes.
+- A stack opened from the trash is plainer: its name and a close button, Select All at the top of its notes, where to put them back as two segments (Its Notebook, All Notes), Delete Forever… and Restore N Notes.
 - Choose… sits inside the font control, after Default, Rounded, Serif and Mono; once a family is chosen, that segment shows its name.
 - A colour filter in the gallery no longer bounces its button: the notes it hides fade and shrink away, and the others glide into place.
 - Red buttons such as Delete are shaded in red rather than grey, so they stay clean red and clearly press in.
@@ -100,6 +105,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- Encrypting a note no longer deletes the originals of its pictures when the `attachments` folder is a link to another folder, which notes kept elsewhere may use too, nor later, when that other notes folder is opened, or a note there is encrypted or deleted forever, however the note's link to the picture is written. Encrypt says so, instead of promising to try again.
+- Empty Trash and Delete Forever no longer delete files outside the notes folder when `.trash` there is a link to another folder.
+- Restore All, Empty Trash and the actions on a stack said nothing when the trash, or a stack in it, could not be read; now they say so instead of seeming to have worked.
+- A save that fails is always told: after a failed save in a note's own window, a later one was only logged, even when saves had gone well in between.
+- A self-deleting note whose day or period holds a plus sign (`+026`), which Leaf never writes, is kept, like one with any other malformed date.
+- A picture without a name of its own is named by the date with the year first and a 24-hour time (`Image 2026-09-30 14.05`), as every other name Leaf makes. It was `09-30-2026 02.05`, the same for two in the morning and two in the afternoon.
+- The import's list of notes found waits while another card is open over Settings, instead of coming over it while that card still answered Return and Esc. A menu, a bubble or the tag suggestions left open when a card comes over them close, instead of taking Esc and the next click under the dimming.
+- In the Fonts list a click on a font's download cloud chooses it, and a font still downloading no longer replaces one chosen later, from another list or with the Font segments.
+- While Unarchive Them moves the archived notes back, the notes and archive folders' Choose… and Restore… wait: a folder chosen meanwhile left the rest of the notes in the old archive, out of sight. Back from Settings while the archive's notes were being counted no longer asks "Turn off the archive?" the next time Settings open.
+- Typing in a template, or recording a shortcut, when the import's list or the archive's question comes over Settings no longer goes on under the card, and Esc answers the card.
+- A sticky note's table menu left open no longer takes the sheet's first Esc or click.
+- In the import's list, a folder inside a chosen folder no longer shares a heading with another chosen folder of the same name.
+- A size half typed when something else takes the keyboard is dropped rather than set to 8, and a size typed as "nan" puts the current one back.
+- After a card over the gallery closes, the gallery has the keyboard again: its arrows and Return no longer wait for a click.
+- The archive switch, its question and the folder choices wait for a restore still running.
+- Restoring the oldest of the 30 backups kept deleted that backup before a note was read from it, because the backup made before the restore pushed it out. The backup made before a restore now leaves the chosen one alone, and no daily backup runs while the list of backups is open.
+- A note moved out of the archive, or between notebooks, while a backup ran could be missing from that backup, or make it fail; so could a note renamed only in letter case.
+- A backup no longer leaves the archive out without a word when its disk goes away while the notes are copied, and while that disk is away the newest backup that holds the archive is kept, however many are made meanwhile.
+- Deleting an old backup no longer unlocks a note that a tool for removing duplicates had linked to its copy, and a backup that could not be deleted whole is tried again.
+- On a Mac set to a calendar other than the Gregorian one, reminders show on their day, and a self-deleting note set on another Mac no longer goes to the trash at once.
+- Replace in the find bar fills in a match an expression found by the text around it, such as `(?=…)`, and its groups, as Replace All does; it put in `$1` as typed.
+- In a note with Windows line breaks, a table row emptied in the middle goes whole instead of ending the table, and ⌘⌫ at a line's start takes the whole line break. Each ⌘⌫ there is one step to undo.
+- The font list says so when the folder of added fonts cannot be read, instead of showing none, and a font that could not be removed stays chosen and keeps drawing the text.
+- A table's header is bold in every typeface, New York, rounded and monospaced too.
+- Copying a second code block right after another no longer leaves Copied on the first.
+- Another accent, theme or font size keeps the place in a scrolled note.
+- Typing on a note's last line no longer makes the text jump or hides that line under the sheet's edge, as it did right after a table.
+- An import from Apple Notes that takes too long always ends and says so.
+- Welcome's folder choice waits for a restore still running.
+- In Russian, Quit in the leaf's menu is «Завершить», and a code block's Copy is «Скопировать», as the other menus say it.
+- An imported picture shows whatever its name: one with a space in it, as every picture from Apple Notes has, came in as plain text. A link to a picture is read as the editor reads it, with parentheses in the name, in `<…>` or with a title in single quotes, and an example in a code block stays as it is. The import's message also counts Obsidian's embeds (`![[…]]`), the folders it could not open and the pictures it could not bring in, and stays when something was left out.
+- A numbered list that starts at another number, or goes on after a paragraph, keeps its numbers in an export.
+- A note linked by an id written in small letters is found.
+- A note's title and its preview in the gallery keep a single `=` or `~`, and any mark that stands between spaces, as in `a = 5 * 3`. A `[[link]]` written with such a title before still finds its note.
+- Tab and ⇧Tab move between the fields of the Encrypt and Change Password cards, and between Find and Replace with. They stayed in the same field.
+- Back and Forward pressed quickly go one after another, and a press never takes you off a note you opened since. Going back to a note Leaf never saved no longer cuts off Forward.
+- On macOS 15 the icons of Show in Finder and Move to… are drawn; those two came with macOS 26.
+- ⌘W and ⌘Q work in a note's own window on every keyboard layout, the Russian one included.
+- ⌘Q over another app hides the sheet, or closes a note's own window, again: it quit Leaf.
+- Show in Finder for a file that is gone, and a `leaf:` link Leaf cannot read, say so instead of doing nothing.
+- A backup, a restore or a font that failed is shown as an error, a failed restore no longer hides its message under the list of backups, and the message of a failed daily backup goes once one works again. An export that fails says why.
+- Buttons and switches that cannot be used look faded, and the empty trash names the days a note really waits there.
+- The menus over a note (More, the outline and a table's) come and go with the same short movement as every other menu.
+- A closed code block, a quote or a rule at a note's end no longer reaches over the empty line below it, and a wide table's scroll bar fades with the table in focus mode.
+- Choices and titles in Settings, the cards and the tour are capitalized alike, and a few words that differed say the same thing everywhere.
+
 - Encrypting a note no longer removes a plain picture that an encrypted note from an earlier build of whole-note encryption may still show: such a note keeps every picture until its next unlock writes it again.
 - A plain picture Encrypt is about to remove is recorded with the sealed save, so a quit midway leaves it for the next try, and a save that fails records nothing and removes the sealed copies it made; when the record cannot be written or read, nothing is removed. A picture linked only by text Leaf still has to recover after a crash is kept.
 - While Leaf's record of pictures to remove cannot be written, Encrypt still seals the note, says its pictures stay unencrypted for now, and seals them when the note next locks or opens; a damaged record is set aside and a new one started instead of keeping every later picture plain.

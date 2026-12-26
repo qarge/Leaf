@@ -10,16 +10,16 @@ import Testing
     // MARK: Headings
 
     @Test(arguments: [("# One", 1), ("## Two", 2), ("###### Six", 6), ("   ### Indented", 3), ("#", 1), ("## ", 2)])
-    func headings(text: String, level: Int) {
+    func aHeadingHasTheLevelOfItsMarker(text: String, level: Int) {
         #expect(info(text).block == .heading(level: level))
     }
 
     @Test(arguments: ["#hashtag", "####### seven", "    # four spaces", "\\# escaped"])
-    func notHeadings(text: String) {
+    func aMalformedMarkerIsNotAHeading(text: String) {
         #expect(info(text).block == .paragraph)
     }
 
-    @Test func headingMarkersAndClosingSequence() {
+    @Test func headingMarkersAndTheClosingSequenceAreSyntax() {
         #expect(
             spans("## Title ##") == [
                 Pair(.syntax, "## "), Pair(.heading(level: 2), "Title"), Pair(.syntax, " ##"),
@@ -34,19 +34,19 @@ import Testing
     // MARK: Thematic breaks
 
     @Test(arguments: ["---", "***", "___", "- - -", " *  *  * ", "-----"])
-    func thematicBreaks(text: String) {
+    func threeOrMoreMarksAreAThematicBreak(text: String) {
         #expect(info(text).block == .thematicBreak)
         #expect(spans(text) == [Pair(.thematicBreak, text)])
     }
 
     @Test(arguments: ["--", "-*-", "--- a", "***bold***"])
-    func notThematicBreaks(text: String) {
+    func fewerOrMixedMarksAreNotAThematicBreak(text: String) {
         #expect(info(text).block != .thematicBreak)
     }
 
     // MARK: Fenced code
 
-    @Test func fencedCodeBlock() {
+    @Test func aFencedCodeBlockHasItsLanguageAndNoMarkdown() {
         let document = MarkdownDocument("```swift\nlet a = **1**\n```\nafter")
         #expect(document.line(at: 0).info.block == .fence(language: "swift", isOpening: true))
         #expect(document.line(at: 1).info.block == .code(language: "swift"))
@@ -75,7 +75,7 @@ import Testing
         #expect(info("~~~ a`b").block == .fence(language: "a`b", isOpening: true))
     }
 
-    @Test func fenceInsideListItemIndentation() {
+    @Test func aFenceMayBeIndentedInAListItem() {
         let document = MarkdownDocument("- step\n  ```sh\n  ls\n  ```")
         #expect(document.line(at: 1).info.block == .fence(language: "sh", isOpening: true))
         #expect(document.line(at: 2).info.block == .code(language: "sh"))
@@ -84,12 +84,12 @@ import Testing
 
     // MARK: Lists
 
-    @Test func bulletAndOrderedItems() throws {
+    @Test func bulletAndOrderedItemsHaveTheirMarkers() throws {
         let bullet = try #require(info("- item").listItem)
         #expect(bullet.marker == "-")
         #expect(bullet.number == nil)
         #expect(bullet.contentStart == 2)
-        #expect(bullet.checked == nil)
+        #expect(bullet.isChecked == nil)
 
         let ordered = try #require(info("12) twelve").listItem)
         #expect(ordered.marker == "12)")
@@ -98,22 +98,23 @@ import Testing
         #expect(ordered.contentStart == 4)
     }
 
-    @Test func nestedIndentationInColumns() {
+    @Test func nestedIndentationIsCountedInColumns() {
         #expect(info("    * deep").listItem?.indent == 4)
         #expect(info("\t+ tab").listItem?.indent == 4)
         #expect(info("  \t- mixed").listItem?.indent == 4)
     }
 
-    @Test func tasks() {
-        #expect(info("- [ ] todo").listItem?.checked == false)
-        #expect(info("* [x] done").listItem?.checked == true)
-        #expect(info("1. [X] done").listItem?.checked == true)
-        #expect(info("- [ ]").listItem?.checked == false)
-        #expect(info("- [y] not a task").listItem?.checked == nil)
-        #expect(info("- [ ]not a task").listItem?.checked == nil)
+    @Test func aCheckboxMakesAnItemATask() {
+        #expect(info("- [ ] todo").listItem?.isChecked == false)
+        #expect(info("* [x] done").listItem?.isChecked == true)
+        #expect(info("1. [X] done").listItem?.isChecked == true)
+        #expect(info("- [ ]").listItem?.isChecked == false)
+        #expect(info("- [y] not a task").listItem?.isChecked == nil)
+        #expect(info("- [ ]not a task").listItem?.isChecked == nil)
         #expect(
             spans("- [x] Done **now**") == [
-                Pair(.listMarker(ordered: false), "-"), Pair(.taskMarker(checked: true), "[x]"), Pair(.syntax, "**"),
+                Pair(.listMarker(isOrdered: false), "-"), Pair(.taskMarker(isChecked: true), "[x]"),
+                Pair(.syntax, "**"),
                 Pair(.strong, "now"), Pair(.syntax, "**"),
             ])
     }
@@ -125,7 +126,7 @@ import Testing
     }
 
     @Test(arguments: ["-item", "*emphasis*", "1.5 million", "1234567890. too long", "+1 vote"])
-    func notListItems(text: String) {
+    func aMalformedMarkerIsNotAListItem(text: String) {
         #expect(info(text).listItem == nil)
     }
 
@@ -137,13 +138,13 @@ import Testing
         #expect(info(">>tight").quoteDepth == 2)
         #expect(
             spans("> - [ ] task").prefix(3) == [
-                Pair(.quoteMarker, "> "), Pair(.listMarker(ordered: false), "-"),
-                Pair(.taskMarker(checked: false), "[ ]"),
+                Pair(.quoteMarker, "> "), Pair(.listMarker(isOrdered: false), "-"),
+                Pair(.taskMarker(isChecked: false), "[ ]"),
             ])
         #expect(info(">").block == .blank)
     }
 
-    @Test func calloutHeaderAndBody() {
+    @Test func aCalloutGoesOnToTheEndOfItsQuote() {
         let document = MarkdownDocument("> [!WARNING]- Careful **now**\n> body\n>\n> more\n\n> plain quote")
         #expect(document.line(at: 0).info.callout == "warning")
         #expect(
@@ -159,13 +160,13 @@ import Testing
     }
 
     @Test(arguments: ["[!note] not quoted", "> [!] empty", "> [!note]x"])
-    func notCallouts(text: String) {
+    func aMalformedHeaderIsNotACallout(text: String) {
         #expect(info(text).callout == nil)
     }
 
     // MARK: Lines
 
-    @Test func blankAndParagraphLines() {
+    @Test func aLineOfSpacesIsBlankAndTextIsAParagraph() {
         #expect(info("").block == .blank)
         #expect(info(" \t ").block == .blank)
         #expect(info("text").block == .paragraph)

@@ -8,6 +8,8 @@ import Foundation
 /// changes marked unsaved and is retried after `maxDelay`.
 @MainActor
 public final class Autosaver<C: Clock> where C.Duration == Duration {
+    /// Whether text waits to be saved. False as soon as a save takes the text, before it is on disk: `isIdle` tells
+    /// when nothing is left to do.
     public private(set) var hasUnsavedChanges = false {
         didSet {
             // While text is unsaved, macOS must ask the app before terminating it.
@@ -41,6 +43,7 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
     private var maxDelayTask: Task<Void, Never>?
     private var inFlight: Task<Void, any Error>?
 
+    /// An autosaver that keeps time by `clock`.
     /// - Parameter save: reads the current text when called and writes it; called at most once at a time.
     public init(
         debounce: Duration = .milliseconds(300),
@@ -91,10 +94,10 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
 
     private func scheduleSave(after delay: Duration) -> Task<Void, Never> {
         let deadline = clock.now.advanced(by: delay)  // fixed now, not when the task starts running
-        return Task { [clock] in
+        return Task { [clock] in  // `self` held strongly: text that waits is saved, whoever lets go
             do { try await clock.sleep(until: deadline, tolerance: nil) } catch { return }
             guard !Task.isCancelled else { return }
-            try? await self.saveNow()
+            try? await self.saveNow()  // it tells `onError` itself, and tries again
         }
     }
 
@@ -106,8 +109,8 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         hasUnsavedChanges = false
         let previous = inFlight
         savesWaiting += 1
-        let task = Task { @MainActor [save] in
-            _ = try? await previous?.value
+        let task = Task { @MainActor [save] in  // `self` held strongly: a save asked for is made, whoever lets go
+            _ = try? await previous?.value  // reported by its own `saveNow`
             self.savesWaiting -= 1  // it reads the text now
             try await save()
         }
@@ -126,6 +129,7 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
 }
 
 extension Autosaver where C == ContinuousClock {
+    /// An autosaver that keeps real time.
     public convenience init(
         debounce: Duration = .milliseconds(300),
         maxDelay: Duration = .seconds(2),

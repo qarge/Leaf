@@ -5,78 +5,6 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 
-/// The key of an encrypted note and the header its block is written with. An unlocked note carries it, so every save
-/// seals the text again under the same header; it lives in memory only (ADR-0018, ADR-0019, ADR-0020).
-public struct NoteLock: Sendable, Equatable {
-    let key: SymmetricKey
-    /// Every byte of the block before the nonce: written as it is by `seal`, and authenticated with the sealed text.
-    let header: Data
-
-    /// The note opens with a password: it has a password opening, or is a version 1 note, which is one password.
-    public var hasPassword: Bool {
-        NoteCipher.parse(header + Data(count: NoteCipher.boxOverhead))?.hasPassword ?? false
-    }
-
-    /// The header's version byte.
-    public var version: UInt8 { header.first ?? 0 }
-
-    /// The same key and openings written as version 3, which seals the whole note; nil for version 1, which has no
-    /// note key to carry over (whole-note encryption design, 2026-12-06).
-    public var sealingWhole: NoteLock? {
-        switch version {
-        case 3: self
-        case 2: NoteLock(key: key, header: Data([3]) + header.dropFirst())
-        default: nil
-        }
-    }
-}
-
-/// This Mac's Secure Enclave key, as a note encrypted for Touch ID names it: sealing needs only its public half.
-public struct EnclaveRecipient: Sendable {
-    let macID: Data
-    let publicKey: P256.KeyAgreement.PublicKey
-    let keyBlob: Data
-
-    /// Refuses a key the block's reader would skip (`NoteCipherError.unusableEnclaveKey`), so no note is sealed for it.
-    /// - Parameters:
-    ///   - macID: 16 bytes naming this Mac, so a lock can tell without a touch whether this Mac opens it.
-    ///   - publicKey: The enclave key's public half.
-    ///   - keyBlob: The enclave key's `dataRepresentation`, which only this Mac's enclave can use; 1…1,024 bytes.
-    public init(macID: Data, publicKey: P256.KeyAgreement.PublicKey, keyBlob: Data) throws {
-        guard macID.count == 16, NoteCipher.keyBlobLimit.contains(keyBlob.count) else {
-            throw NoteCipherError.unusableEnclaveKey
-        }
-        self.macID = macID
-        self.publicKey = publicKey
-        self.keyBlob = keyBlob
-    }
-}
-
-/// A note's Touch ID opening: its note key sealed for a Secure Enclave key, through an ephemeral key's agreement.
-public struct EnclaveOpening: Sendable, Equatable {
-    /// The Mac the opening was made on.
-    public let macID: Data
-    /// The enclave key's `dataRepresentation`.
-    public let keyBlob: Data
-    /// The ephemeral public key, raw: its agreement with the enclave key opens `sealedKey`.
-    public let ephemeral: Data
-    let publicKey: Data
-    let sealedKey: Data
-}
-
-/// What an encrypted note's block cannot do.
-public enum NoteCipherError: Error, Equatable {
-    /// The text is not one sealed block.
-    case notSealed
-    /// A key that opens the block's note key, over a sealed text that does not open: changed after it was sealed.
-    case damaged
-    /// A wrong password, another note's key, another Mac's enclave, a block that was changed, or one of a newer Leaf.
-    case cannotOpen
-    /// An enclave key the block's reader would skip (a blob over 1,024 bytes, an identifier not of 16 bytes): a note
-    /// sealed for it alone could never open.
-    case unusableEnclaveKey
-}
-
 /// Seals a note's text into one armored block and opens it again. Version 3 (ADR-0020) is what is written now:
 /// version 2's layout, whose sealed text is the whole document, the person's own frontmatter lines and then the body.
 /// Version 2 (ADR-0019): a random note key seals the body with AES-256-GCM, and the header carries that key sealed once
@@ -84,33 +12,13 @@ public enum NoteCipherError: Error, Equatable {
 /// HKDF). Version 1 (ADR-0018), still opened: a key derived from the password seals the body. In every version the
 /// whole header is authenticated with the text.
 public enum NoteCipher {
-    /// The PBKDF2 rounds of a new password opening.
-    public static let defaultRounds: UInt32 = 600_000
-    /// More rounds than a damaged or hostile file could ask for without keeping Leaf busy for minutes.
-    static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
-    /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
-    public static let knownVersions: ClosedRange<UInt8> = 1...3
-    static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
-    static let end = "-----END LEAF ENCRYPTED NOTE-----"
-    /// A version 1 header: version, rounds and salt.
-    static let version1HeaderLength = 1 + 4 + 16
-    /// A nonce and a tag.
-    static let boxOverhead = 12 + 16
-    static let openingsLimit: ClosedRange<UInt8> = 1...4
-    /// A note key sealed with AES-GCM: nonce, 32 bytes, tag.
-    static let sealedKeyLength = 12 + 32 + 16
-    static let passwordOpeningLength = 4 + 16 + sealedKeyLength
-    /// The fixed part of an enclave opening; its key blob follows, 1…1024 bytes.
-    static let enclaveOpeningLength = 16 + 64 + 64 + sealedKeyLength
-    static let keyBlobLimit = 1...1024
-    /// The frontmatter key of the password's hint, one of Leaf's own.
-    public static let hintKey = "password-hint"
-
+    /// A way of opening, as its byte in the header.
     enum Kind: UInt8 {
         case password = 1
         case enclave = 2
     }
 
+    /// One way of opening the note, as the header holds it.
     enum Opening: Equatable {
         case password(rounds: UInt32, salt: Data, sealedKey: Data)
         case enclave(EnclaveOpening)
@@ -118,15 +26,52 @@ public enum NoteCipher {
 
     /// A block taken apart: what `seal` wrote before the nonce, the openings it holds, and the sealed text.
     struct Block {
+        /// The header's first byte.
         let version: UInt8
+        /// Every byte before the nonce.
         let header: Data
+        /// The ways of opening it that this Leaf knows.
         let openings: [Opening]
+        /// The nonce, the sealed text and the tag.
         let box: Data
 
+        /// Whether a password opens it.
         var hasPassword: Bool {
             openings.contains { if case .password = $0 { true } else { false } }
         }
     }
+
+    /// The PBKDF2 rounds of a new password opening.
+    public static let defaultRounds: UInt32 = 600_000
+    /// More rounds than a damaged or hostile file could ask for without keeping Leaf busy for minutes.
+    private static let roundsLimit: ClosedRange<UInt32> = 1...10_000_000
+    /// The block versions this Leaf opens; a block of another version is a newer Leaf's, and stays locked.
+    public static let knownVersions: ClosedRange<UInt8> = 1...3
+    /// The block's first line.
+    static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
+    /// The block's last line.
+    static let end = "-----END LEAF ENCRYPTED NOTE-----"
+    /// The bytes of a note key and of the keys that seal it (AES-256).
+    private static let keyLength = 32
+    /// The bytes of a password's salt.
+    private static let saltLength = 16
+    /// A version 1 header: version, rounds and salt.
+    private static let version1HeaderLength = 1 + 4 + saltLength
+    /// A nonce and a tag.
+    static let boxOverhead = 12 + 16
+    /// How many ways of opening a block may hold.
+    private static let openingsLimit: ClosedRange<UInt8> = 1...4
+    /// A note key sealed with AES-GCM: nonce, key, tag.
+    private static let sealedKeyLength = keyLength + boxOverhead
+    /// Rounds, salt and the sealed note key.
+    private static let passwordOpeningLength = 4 + saltLength + sealedKeyLength
+    /// The fixed part of an enclave opening: the Mac's identifier, the enclave key's and the ephemeral key's public
+    /// halves, and the sealed note key. The enclave key's blob follows.
+    private static let enclaveOpeningLength = EnclaveRecipient.macIDLength + 64 + 64 + sealedKeyLength
+    /// The bytes an enclave key's blob may have.
+    static let keyBlobLimit = 1...1024
+    /// The frontmatter key of the password's hint, one of Leaf's own.
+    public static let hintKey = "password-hint"
 
     // MARK: Reading a body
 
@@ -175,16 +120,17 @@ public enum NoteCipher {
     /// the password opens the note key but the body does not open.
     public static func lock(opening body: String, password: String) throws -> NoteLock {
         let block = try parsedBlock(of: body)
-        var keyOpened = false
+        var hasOpenedKey = false
         for case .password(let rounds, let salt, let sealedKey) in block.openings {
             let derived = derive(password, salt: salt, rounds: rounds)
             // Version 1 has no note key: the derived key seals the body itself, so a wrong one cannot be told apart.
+            // A password that does not open this opening may open the next.
             guard let key = block.version == 1 ? derived : try? openKey(sealedKey, with: derived, kind: .password)
             else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
-            keyOpened = block.version != 1
+            hasOpenedKey = block.version != 1
         }
-        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
+        throw hasOpenedKey ? NoteCipherError.damaged : NoteCipherError.cannotOpen
     }
 
     /// The lock that opens `body` through its Touch ID opening for `thisMac` (any, when nil): `agreeing` gives the
@@ -195,14 +141,15 @@ public enum NoteCipher {
         opening body: String, on thisMac: Data?, agreeing: (EnclaveOpening) throws -> SharedSecret
     ) throws -> NoteLock {
         let block = try parsedBlock(of: body)
-        var keyOpened = false
+        var hasOpenedKey = false
         for case .enclave(let opening) in block.openings where isFor(thisMac, opening) {
             let secret = try agreeing(opening)  // outside `try?`: a cancel is thrown, not taken for a failing key
+            // An opening this enclave does not open is passed over: the next may be its own.
             guard let key = try? openKey(opening.sealedKey, with: enclaveKey(secret), kind: .enclave) else { continue }
             if let lock = checked(NoteLock(key: key, header: block.header), opening: block) { return lock }
-            keyOpened = true
+            hasOpenedKey = true
         }
-        throw keyOpened ? NoteCipherError.damaged : NoteCipherError.cannotOpen
+        throw hasOpenedKey ? NoteCipherError.damaged : NoteCipherError.cannotOpen
     }
 
     /// The lock for a new password: a new note key, so the old password opens only blocks sealed before. Every Touch
@@ -214,6 +161,7 @@ public enum NoteCipher {
         guard let block = parse(lock.header + Data(count: boxOverhead)) else { throw NoteCipherError.cannotOpen }
         var enclaves: [EnclaveRecipient] = []
         for case .enclave(let opening) in block.openings {
+            // A key that is none: the whole change fails, and the note keeps its lock.
             guard let publicKey = try? P256.KeyAgreement.PublicKey(rawRepresentation: opening.publicKey) else {
                 throw NoteCipherError.cannotOpen
             }
@@ -224,7 +172,7 @@ public enum NoteCipher {
 
     /// A version 1 lock, as ADR-0018 made them: only the tests make one now, to check those notes still open.
     static func version1Lock(password: String, rounds: UInt32) -> NoteLock {
-        let salt = randomBytes(16)
+        let salt = randomBytes(saltLength)
         var header = Data([1])
         header.append(bigEndian: rounds)
         return NoteLock(key: derive(password, salt: salt, rounds: rounds), header: header + salt)
@@ -244,13 +192,15 @@ public enum NoteCipher {
     /// The text sealed in `body`, opened with the lock's key.
     public static func open(_ body: String, with lock: NoteLock) throws -> String {
         let block = try parsedBlock(of: body)
-        guard let box = try? AES.GCM.SealedBox(combined: block.box),
+        guard let box = try? AES.GCM.SealedBox(combined: block.box),  // too short
+            // Another key, or changed.
             let plain = try? AES.GCM.open(box, using: lock.key, authenticating: block.header),
             let text = String(validating: plain, as: UTF8.self)
         else { throw NoteCipherError.cannotOpen }
         return text
     }
 
+    /// The block's text: `blob` in base 64 between its first and last line.
     static func armor(_ blob: Data) -> String {
         let lines = blob.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed])
         return "\(begin)\n\(lines)\n\(end)\n"
@@ -272,6 +222,7 @@ public enum NoteCipher {
         return blob
     }
 
+    /// The block taken apart; nil when `body` is not one this Leaf can read.
     static func block(of body: String) -> Block? { blob(of: body).flatMap(parse) }
 
     /// The block taken apart, or nil when it is damaged or of a version this Leaf does not know.
@@ -290,6 +241,7 @@ public enum NoteCipher {
             guard blob.count >= 2, openingsLimit.contains(blob[1]) else { return nil }
             var index = 2
             var openings: [Opening] = []
+            // Each opening: its kind, its length in two bytes, then that many bytes.
             for _ in 0..<blob[1] {
                 guard index + 3 <= blob.count else { return nil }
                 let length = Int(blob[index + 1]) << 8 | Int(blob[index + 2])
@@ -313,9 +265,11 @@ public enum NoteCipher {
         case .password:
             let rounds = payload.count == passwordOpeningLength ? payload.bigEndianUInt32(at: 0) : 0
             guard roundsLimit.contains(rounds) else { return nil }
+            // In the format's order, as `passwordOpeningLength` adds it up.
             return .password(rounds: rounds, salt: payload.subdata(in: 4..<20), sealedKey: payload.subdata(in: 20..<80))
         case .enclave:
             guard keyBlobLimit.contains(payload.count - enclaveOpeningLength) else { return nil }
+            // At the places `enclaveOpeningLength` adds up.
             return .enclave(
                 EnclaveOpening(
                     macID: payload.subdata(in: 0..<16),
@@ -335,14 +289,15 @@ public enum NoteCipher {
 
     /// `lock` when it opens the block's body: a note key from a damaged opening does not.
     private static func checked(_ lock: NoteLock, opening block: Block) -> NoteLock? {
-        guard let box = try? AES.GCM.SealedBox(combined: block.box),
+        guard let box = try? AES.GCM.SealedBox(combined: block.box),  // too short
             (try? AES.GCM.open(box, using: lock.key, authenticating: block.header)) != nil
         else { return nil }
         return lock
     }
 
-    // MARK: Building a version 2 header
+    // MARK: Building the header
 
+    /// A lock whose header holds `key` sealed for `password` and for each of `enclaves`.
     static func lock(with key: SymmetricKey, password: String?, enclaves: [EnclaveRecipient], rounds: UInt32)
         -> NoteLock
     {
@@ -351,7 +306,7 @@ public enum NoteCipher {
             (password == nil ? 0 : 1) + enclaves.count <= Int(openingsLimit.upperBound), "at most four openings")
         var openings: [(Kind, Data)] = []
         if let password {
-            let salt = randomBytes(16)
+            let salt = randomBytes(saltLength)
             var payload = Data()
             payload.append(bigEndian: rounds)
             payload += salt + sealKey(key, with: derive(password, salt: salt, rounds: rounds), kind: .password)
@@ -359,6 +314,7 @@ public enum NoteCipher {
         }
         for enclave in enclaves {
             let ephemeral = P256.KeyAgreement.PrivateKey()
+            // It cannot fail: the message says why.
             guard let secret = try? ephemeral.sharedSecretFromKeyAgreement(with: enclave.publicKey) else {
                 preconditionFailure("two valid P256 keys always agree")
             }
@@ -367,7 +323,7 @@ public enum NoteCipher {
                 + sealKey(key, with: enclaveKey(secret), kind: .enclave) + enclave.keyBlob
             openings.append((.enclave, payload))
         }
-        var header = Data([3, UInt8(openings.count)])  // version 3 seals the whole note (design 2026-12-06)
+        var header = Data([3, UInt8(openings.count)])  // version 3 seals the whole note (ADR-0020)
         for (kind, payload) in openings {
             header.append(kind.rawValue)
             header.append(UInt8(payload.count >> 8))
@@ -379,6 +335,7 @@ public enum NoteCipher {
 
     private static func sealKey(_ key: SymmetricKey, with wrapping: SymmetricKey, kind: Kind) -> Data {
         let bytes = key.withUnsafeBytes { Data($0) }
+        // It cannot fail: the message says why.
         guard let box = try? AES.GCM.seal(bytes, using: wrapping, authenticating: Data([2, kind.rawValue])),
             let combined = box.combined
         else { preconditionFailure("AES-GCM seals 32 bytes under a 32-byte key with a default nonce") }
@@ -392,7 +349,7 @@ public enum NoteCipher {
 
     private static func enclaveKey(_ secret: SharedSecret) -> SymmetricKey {
         secret.hkdfDerivedSymmetricKey(
-            using: SHA256.self, salt: Data(), sharedInfo: Data("Leaf note key".utf8), outputByteCount: 32)
+            using: SHA256.self, salt: Data(), sharedInfo: Data("Leaf note key".utf8), outputByteCount: keyLength)
     }
 
     private static func randomBytes(_ count: Int) -> Data {
@@ -402,7 +359,7 @@ public enum NoteCipher {
     /// PBKDF2-HMAC-SHA256 of the password in NFC, so the same password typed on another keyboard gives the same key.
     private static func derive(_ password: String, salt: Data, rounds: UInt32) -> SymmetricKey {
         let password = Array(password.precomposedStringWithCanonicalMapping.utf8)
-        var key = [UInt8](repeating: 0, count: 32)
+        var key = [UInt8](repeating: 0, count: keyLength)
         let status = password.withUnsafeBufferPointer { password in
             password.withMemoryRebound(to: CChar.self) { password in
                 salt.withUnsafeBytes { salt in
@@ -419,10 +376,12 @@ public enum NoteCipher {
 }
 
 extension Data {
+    /// The big-endian number in the 4 bytes at `offset`, for `NoteCipher` alone.
     fileprivate func bigEndianUInt32(at offset: Int) -> UInt32 {
         self[(startIndex + offset)..<(startIndex + offset + 4)].reduce(0) { $0 << 8 | UInt32($1) }
     }
 
+    /// Adds `value` as 4 big-endian bytes, for `NoteCipher` alone.
     fileprivate mutating func append(bigEndian value: UInt32) {
         Swift.withUnsafeBytes(of: value.bigEndian) { append(contentsOf: $0) }
     }

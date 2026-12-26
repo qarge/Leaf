@@ -7,10 +7,13 @@ import SwiftUI
 /// write one."). A search or a filter that hides everything says so in the title, with no line. An empty list inside a
 /// panel is not one: it is one `Look.muted` line, centred.
 struct EmptyState: View {
+    /// The icon tile's symbol.
     let systemImage: String
     /// The icon tile's colours, one of `Look.Tile`.
     let colors: [Color]
+    /// What is empty.
     let title: Text
+    /// What to do about it; none after a search or a filter.
     var detail: Text?
 
     var body: some View {

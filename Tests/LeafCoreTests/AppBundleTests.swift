@@ -6,11 +6,15 @@ import Testing
 
 @testable import LeafCore
 
-/// Whether the app that opens a link comes to the front, from its own Info.plist (PROGRESS item 26).
+/// Whether the app that opens a link comes to the front, from its own Info.plist.
 @Suite struct AppBundleTests {
+    let folder: TemporaryFolder
+
+    init() throws { folder = try TemporaryFolder() }
+
     /// An app bundle with only an Info.plist, in a folder of its own.
     private func app(_ info: [String: Any]) throws -> URL {
-        let app = FileManager.default.temporaryDirectory.appending(path: "AppBundleTests-\(UUID().uuidString)/Fake.app")
+        let app = folder.url.appending(path: "\(UUID().uuidString)/Fake.app")
         let contents = app.appending(path: "Contents")
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         let plist = try PropertyListSerialization.data(
@@ -29,6 +33,6 @@ import Testing
         #expect(!AppBundle.isBackgroundOnly(at: try app([:])))
         #expect(!AppBundle.isBackgroundOnly(at: try app(["LSBackgroundOnly": false])))
         #expect(!AppBundle.isBackgroundOnly(at: try app(["LSUIElement": true])), "a menu bar app may show a window")
-        #expect(!AppBundle.isBackgroundOnly(at: URL(filePath: "/nowhere/Gone.app")), "unknown: as before")
+        #expect(!AppBundle.isBackgroundOnly(at: URL(filePath: "/nowhere/Gone.app")), "a bundle that cannot be read")
     }
 }

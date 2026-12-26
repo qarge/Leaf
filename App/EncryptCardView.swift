@@ -6,20 +6,19 @@ import SwiftUI
 /// The card over a note that encrypts it (ADR-0019): the first time with Touch ID, a word that the note opens only on
 /// this Mac; with a password, the note's own password twice and its hint, and that nothing recovers a lost one.
 struct EncryptCardView: View {
-    @Bindable var model: LockModel
     private enum Field { case password, verify, hint }
-    @FocusState private var focus: Field?
 
-    private var asksPassword: Bool { model.cardPurpose != .touchIDNotice }
-    private var isChanging: Bool { model.cardPurpose == .changePassword }
+    /// The card's fields and what its buttons do.
+    @Bindable var model: LockModel
+    @FocusState private var focus: Field?
 
     var body: some View {
         OverlayCard(
             kind: .question, systemImage: isChanging ? "key.fill" : "lock.fill", colors: Look.Tile.accent,
-            title: isChanging ? Text("Change the password") : Text("Encrypt the note"), detail: detail,
+            title: isChanging ? Text("Change Password") : Text("Encrypt the Note"), detail: detail,
             onCancel: model.onCancelEncrypting
         ) {
-            if model.cardPurpose == .newPassword(alsoTouchID: true) {
+            if model.cardPurpose == .newPassword(addsTouchID: true) {
                 (model.usesTouchID
                     ? Text("Touch ID also opens it on this Mac.") : Text("Your Mac’s password also opens it here."))
                     .font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
@@ -30,7 +29,7 @@ struct EncryptCardView: View {
                     .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
             if model.problem == .mismatch {
-                MessageLine(kind: .error, text: Text("The passwords don’t match."))
+                MessageLine(kind: .error, text: Text("The passwords do not match."))
             }
         } actions: {
             SoftTextButton(title: isChanging ? "Change Password" : "Encrypt", isProminent: true, action: encrypt)
@@ -41,6 +40,9 @@ struct EncryptCardView: View {
         .onExitCommand { model.onCancelEncrypting() }
         .onAppear { DispatchQueue.main.async { focus = asksPassword ? .password : nil } }  // once it is there (CV-11.6)
     }
+
+    private var asksPassword: Bool { model.cardPurpose != .touchIDNotice }
+    private var isChanging: Bool { model.cardPurpose == .changePassword }
 
     private var detail: Text {
         switch model.cardPurpose {
@@ -80,6 +82,7 @@ struct EncryptCardView: View {
                     .accessibilityIdentifier("encryptHintField")
             }
         }
+        .tabGoesRound([.password, .verify, .hint], focus: $focus)
     }
 
     private func encrypt() {

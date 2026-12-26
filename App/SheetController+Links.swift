@@ -17,18 +17,18 @@ extension SheetController {
         case .open(let url):
             openElsewhere(url)
         case .revealInFinder(let url):
-            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-                let alert = NSAlert()
-                alert.alertStyle = .informational
-                alert.messageText = String(localized: "The file is not there")
-                alert.informativeText = url.path(percentEncoded: false)
-                return presentAlert(alert)
-            }
             showInFinder(url)
         case .openNote(let name):
             Task { [weak self] in await self?.openWikiLink(name) }
         case .leafCommand(let url, let asksFirst):
-            guard let link = LeafLink(url) else { return NSSound.beep() }
+            guard let link = LeafLink(url) else {
+                Log.sheet.error("Could not read a leaf: link")
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Leaf cannot read this link")
+                alert.informativeText = url.absoluteString
+                return presentAlert(alert)
+            }
             guard asksFirst else {
                 Task { [weak self] in await self?.perform(link) }
                 return
@@ -36,7 +36,7 @@ extension SheetController {
             // Starting a note writes, so it asks first, like other schemes (audit ED-15).
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = String(localized: "Start a note with this link's text?")
+            alert.messageText = String(localized: "Start a note with this link’s text?")
             alert.informativeText = url.absoluteString
             alert.addButton(withTitle: String(localized: "Cancel"))  // first: the default, taken by Return
             alert.addButton(withTitle: String(localized: "Follow Link")).keyEquivalent = ""
@@ -61,30 +61,6 @@ extension SheetController {
         }
     }
 
-    /// A ⌘-clicked `[[wiki link]]`: the note with that title, or a new note under that name.
-    private func openWikiLink(_ name: String) async {
-        guard let store else { return }
-        let wanted = name.trimmingCharacters(in: .whitespaces)
-        guard !wanted.isEmpty else { return }
-        let existing = await store.allSummaries().first {
-            $0.title.localizedCaseInsensitiveCompare(wanted) == .orderedSame
-        }
-        if let existing { return await open(existing.url) }
-        await flush(renaming: true)
-        guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
-        do {
-            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
-            fresh.body = "# \(wanted)\n\n"
-            guard
-                await switchTo(
-                    fresh, in: store, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
-            else { return }
-            autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
-        } catch {
-            reportError(String(localized: "Leaf could not create the note"), error)
-        }
-    }
-
     /// Carries out a `leaf:` link or a Shortcuts action, after the ones before it. Text goes in through the editor,
     /// like pasting, so it is journaled and saved like typing.
     func perform(_ link: LeafLink) async {
@@ -96,24 +72,6 @@ extension SheetController {
         }
         linkInProgress = current
         await current.value
-    }
-
-    private func followLink(_ link: LeafLink) async {
-        guard let store else { return }
-        switch link {
-        case .openNote(let title):
-            let wanted = await store.allSummaries().first {
-                $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame
-            }
-            if let wanted { await open(wanted.url) } else { await searchGallery(for: title) }
-        case .openNoteID(let id):
-            guard let url = await store.url(forNoteID: id) else { return reportMissingNote() }
-            await open(url)
-        case .newNote(let text):
-            if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
-        case .search(let query):
-            await searchGallery(for: query)
-        }
     }
 
     /// A click on a reminder's notification: the sheet shows its note with the item's line chosen. The note is found
@@ -144,10 +102,61 @@ extension SheetController {
             return pendingLinks.append { [weak self] in await self?.openFromSpotlight(path) }
         }
         let url = URL(filePath: path)
+        // By the path alone: the index keys each note by the path the store lists it at (`SpotlightIndex`).
         guard await store.allSummaries().contains(where: { $0.url.path == url.path }) else {
             return reportMissingNote()
         }
         await open(url)
+    }
+
+    /// A ⌘-clicked `[[wiki link]]`: the note with that title, or a new note under that name.
+    private func openWikiLink(_ name: String) async {
+        guard let store else { return }
+        let wanted = name.trimmingCharacters(in: .whitespaces)
+        guard !wanted.isEmpty else { return }
+        if let existing = await Self.note(titled: wanted, in: store) { return await open(existing.url) }
+        await flush(renames: true)
+        guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
+        do {
+            var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
+            fresh.body = "# \(wanted)\n\n"
+            guard
+                await switchTo(
+                    fresh, in: store, selection: NSRange(location: (fresh.body as NSString).length, length: 0))
+            else { return }
+            autosaver.noteChanged()  // the text came from the link, not from typing, so nothing marked it unsaved
+        } catch {
+            reportError(String(localized: "Leaf could not create the note"), error)
+        }
+    }
+
+    /// The first note with that title, whatever its case, or else the first one that had it in an earlier build.
+    private static func note(titled title: String, in store: NoteStore) async -> NoteSummary? {
+        let notes = await store.allSummaries()
+        func isWanted(_ candidate: String) -> Bool {
+            candidate.localizedCaseInsensitiveCompare(title) == .orderedSame
+        }
+        return notes.first { isWanted($0.title) }
+            ?? notes.first { isWanted(NoteNaming.titleInOlderLinks($0.title)) }
+    }
+
+    private func followLink(_ link: LeafLink) async {
+        guard let store else { return }
+        switch link {
+        case .openNote(let title):
+            if let wanted = await Self.note(titled: title, in: store) {
+                await open(wanted.url)
+            } else {
+                await searchGallery(for: title)
+            }
+        case .openNoteID(let id):
+            guard let url = await store.url(forNoteID: id) else { return reportMissingNote() }
+            await open(url)
+        case .newNote(let text):
+            if text.isEmpty { await newNote() } else { await captureNewNote(copy: Self.pasteboard(holding: text)) }
+        case .search(let query):
+            await searchGallery(for: query)
+        }
     }
 
     /// A link, a reminder or a Spotlight result named a note the notes folder no longer holds (CV-6.1).

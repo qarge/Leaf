@@ -15,13 +15,6 @@ import Testing
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
     }
 
-    private func savedNote(_ body: String, in notebook: URL? = nil) async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled", in: notebook)
-        note.body = body
-        note = try await store.save(note)
-        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
-    }
-
     private func name(_ url: URL) -> String { url.resolvingSymlinksInPath().lastPathComponent }
 
     @Test func notebooksAreTheFoldersInTheNotesFolderButNotItsOwn() async throws {
@@ -36,12 +29,12 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
-    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: the listing
-    /// did not follow a link at the folder's own place, and showed nothing.
+    /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: listed by the
+    /// link's own path, a folder shows nothing.
     @Test func aNotesFolderThatIsALinkListsItsNotes() async throws {
         let work = try await store.createNotebook(named: "Work")
-        _ = try await savedNote("# Here")
-        _ = try await savedNote("# There", in: work)
+        _ = try await store.savedNote("# Here")
+        _ = try await store.savedNote("# There", in: work)
         let link = folder.url.appending(path: "Link to notes")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.notes)
         let linked = NoteStore(folder: link, recoveryFolder: folder.recovery)
@@ -81,7 +74,7 @@ import Testing
     }
 
     @Test func aNoteMovesIntoANotebookAndBackByteForByte() async throws {
-        let note = try await savedNote("# Plans\nsea")
+        let note = try await store.savedNote("# Plans\nsea")
         let before = try Data(contentsOf: note.url)
         let work = try await store.createNotebook(named: "Work")
 
@@ -94,7 +87,7 @@ import Testing
         #expect(await store.url(forNoteID: note.id).map(name) == "Plans.md", "found by its id in the notebook")
         #expect(await name(store.current(note).url.deletingLastPathComponent()) == "Work", "the store knows the move")
 
-        _ = try await savedNote("# Plans\nanother")  // the name is taken in the notes folder now
+        _ = try await store.savedNote("# Plans\nanother")  // the name is taken in the notes folder now
         let back = try await store.move(moved, toNotebook: nil)
         #expect(name(back) == "Plans 2.md")
         #expect(try Data(contentsOf: back) == before)
@@ -103,7 +96,7 @@ import Testing
 
     @Test func aNoteInANotebookIsCreatedThereAndNamedAfterItsTitle() async throws {
         let work = try await store.createNotebook(named: "Work")
-        var note = try await savedNote("# Draft", in: work)
+        var note = try await store.savedNote("# Draft", in: work)
         #expect(name(note.url) == "Draft.md")
         #expect(name(note.url.deletingLastPathComponent()) == "Work")
         note.body = "# Final report"
@@ -115,7 +108,7 @@ import Testing
 
     @Test func aRenamedNotebookTakesItsNotesAndTheOpenNoteFollows() async throws {
         let work = try await store.createNotebook(named: "Work")
-        var note = try await savedNote("# Plans\nsea", in: work)
+        var note = try await store.savedNote("# Plans\nsea", in: work)
         _ = try await store.createNotebook(named: "Home")
         await #expect(throws: CocoaError.self) { try await store.renameNotebook(work, to: "Home") }
 
@@ -127,13 +120,13 @@ import Testing
         #expect(name(note.url.deletingLastPathComponent()) == "Job-2026", "the store knows the new place")
         note.body = "# Plans\nsea and sun"
         note = try await store.save(note)
-        #expect(try String(contentsOf: renamed.appending(path: "Plans.md"), encoding: .utf8).contains("sun"))
+        #expect(try readString(renamed.appending(path: "Plans.md")).contains("sun"))
         await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(store.trashFolder, to: "X") }
     }
 
     @Test func aNotebookCanBeRenamedByLetterCaseAlone() async throws {
         let work = try await store.createNotebook(named: "Work")
-        var note = try await savedNote("# Plans", in: work)
+        var note = try await store.savedNote("# Plans", in: work)
         let renamed = try await store.renameNotebook(work, to: "work")
         #expect(name(renamed) == "work")
         #expect(store.notebooks().map(name) == ["work"], "the folder itself is spelled the new way")
@@ -144,20 +137,20 @@ import Testing
 
     @Test func aDeletedNotebookSendsItsNotesToTheTrash() async throws {
         let work = try await store.createNotebook(named: "Work")
-        _ = try await savedNote("# One", in: work)
-        _ = try await savedNote("# Two", in: work)
-        #expect(try await store.deleteNotebook(work, keepingNotes: false))
+        _ = try await store.savedNote("# One", in: work)
+        _ = try await store.savedNote("# Two", in: work)
+        #expect(try await store.deleteNotebook(work, keepsNotes: false))
         #expect(!FileManager.default.fileExists(atPath: work.path))
         let stack = store.trashFolder.appending(path: "Work")
         #expect(await store.summaries(in: stack).map(\.title).sorted() == ["One", "Two"])
 
         let home = try await store.createNotebook(named: "Home")
-        _ = try await savedNote("# Three", in: home)
+        _ = try await store.savedNote("# Three", in: home)
         try Data("keep".utf8).write(to: home.appending(path: "photo.jpg"))
         #expect(
-            try await store.deleteNotebook(home, keepingNotes: false) == false, "a folder holding other files stays")
+            try await store.deleteNotebook(home, keepsNotes: false) == false, "a folder holding other files stays")
         #expect(FileManager.default.fileExists(atPath: home.appending(path: "photo.jpg").path))
         #expect(await store.summaries(in: home).isEmpty)
-        await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepingNotes: true) }
+        await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepsNotes: true) }
     }
 }

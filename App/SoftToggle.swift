@@ -10,7 +10,9 @@ struct SoftToggle: View {
     private static let height: CGFloat = 24
     private static let knobInset: CGFloat = 3
 
+    /// Whether the switch is on.
     @Binding var isOn: Bool
+    /// What the switch does, for VoiceOver.
     let label: LocalizedStringKey
 
     var body: some View {

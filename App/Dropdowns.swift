@@ -7,9 +7,13 @@ import SwiftUI
 /// menu is drawn by `dropdownMenus()` on the view that holds the dropdown, over everything in it, and closes like a Mac
 /// menu: on a choice, on a click anywhere else, which does nothing more, or on a scroll, which goes on.
 struct ChoiceDropdown<Value: Hashable>: View {
+    /// What is chosen, for VoiceOver and the tooltip.
     let label: LocalizedStringKey
+    /// The menu's rows.
     let choices: [ChoiceMenu<Value>.Choice]
+    /// The current choice.
     @Binding var selection: Value
+    /// The menu shows. The holder has it, so it can close the menu and keep others closed.
     @Binding var isOpen: Bool
     @State private var events = MenuEvents()
     @State private var button = ViewAnchor()
@@ -28,21 +32,22 @@ struct ChoiceDropdown<Value: Hashable>: View {
         .pointerStyle(.default)
         .background(AnchorView(anchor: button))
         // Not an overlay of the button: the rows and cards after it were drawn over such a menu and took its clicks,
-        // and its rows took the button's name for their own (the owner's report of 2026-10-01).
+        // and its rows took the button's name for their own (the owner's report, 2026-10-01).
         .anchorPreference(key: DropdownMenus.self, value: .bounds) { bounds in
             isOpen ? [DropdownMenus.Entry(button: bounds, content: AnyView(menuView))] : []
         }
         .help(Text(label))
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(current?.label ?? ""))
-        .onChange(of: isOpen) { _, open in
-            if open { events.start(handlesEscape: true, decide) } else { events.stop() }
+        .onChange(of: isOpen) { _, isOpen in
+            if isOpen { events.start(handlesEscape: true, decide) } else { events.stop() }
         }
         .onDisappear {
             events.stop()
             isOpen = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
+        .onReceive(NotificationCenter.default.publisher(for: .cardDidShow)) { _ in isOpen = false }
     }
 
     private var menuView: some View {
@@ -60,26 +65,6 @@ struct ChoiceDropdown<Value: Hashable>: View {
 /// A button's face for a menu that drops from it: the choice's icon and name, and a chevron that points up while the
 /// menu is open.
 struct DropdownLabel: View {
-    let systemImage: String
-    let title: Text
-    let isOpen: Bool
-    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
-    /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
-    var width: CGFloat = 200
-
-    var body: some View {
-        // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
-        // there showed one clipped letter.
-        ViewThatFits(in: .horizontal) {
-            Face(systemImage: systemImage, title: title, isOpen: isOpen)
-                .frame(minWidth: width, maxWidth: width + 38)
-                .fixedSize()
-            Face(systemImage: systemImage, title: title, isOpen: isOpen).fixedSize()
-            Face(systemImage: systemImage, title: nil, isOpen: isOpen).fixedSize()
-        }
-        .contentShape(Capsule())
-    }
-
     /// One face: the icon, the name unless it is nil, and the chevron.
     private struct Face: View {
         let systemImage: String
@@ -101,12 +86,41 @@ struct DropdownLabel: View {
             .frame(minHeight: Look.controlHeight)
         }
     }
+
+    /// How much wider than its least width a long name makes it, in points.
+    private static let growth: CGFloat = 38
+
+    /// The current choice's symbol.
+    let systemImage: String
+    /// The current choice's name.
+    let title: Text
+    /// The menu shows: the chevron points up.
+    let isOpen: Bool
+    /// As wide as the menu under it, at least while there is room; in a narrow sheet it gives way: as wide as its
+    /// name, then its icon alone (the name is in the menu, and VoiceOver hears it from the button).
+    var width: CGFloat = 200
+
+    var body: some View {
+        // Each face fits whole or not at all: the last face is laid out in whatever room is left, and a name squeezed
+        // there showed one clipped letter.
+        ViewThatFits(in: .horizontal) {
+            Face(systemImage: systemImage, title: title, isOpen: isOpen)
+                .frame(minWidth: width, maxWidth: width + Self.growth)
+                .fixedSize()
+            Face(systemImage: systemImage, title: title, isOpen: isOpen).fixedSize()
+            Face(systemImage: systemImage, title: nil, isOpen: isOpen).fixedSize()
+        }
+        .contentShape(Capsule())
+    }
 }
 
 /// The open dropdowns' menus, handed up to the view that draws them with `dropdownMenus()`.
 struct DropdownMenus: PreferenceKey {
+    /// An open menu and the button it drops from.
     struct Entry {
+        /// Where the button is.
         let button: Anchor<CGRect>
+        /// The menu, drawn over everything in the view.
         let content: AnyView
     }
 

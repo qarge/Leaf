@@ -4,39 +4,68 @@
 import AppKit
 import XCTest
 
-/// Main flow: show the sheet → type → Esc hides and saves → relaunch → the text is still there.
-/// The sheet is opened from the menu bar item: XCUITest cannot reliably press a global Carbon hotkey,
-/// and the menu item calls the same action.
+/// Leaf's flows as a person goes through them, from typing in the sheet to the gallery, the settings and encryption,
+/// each in a testing run with its own folders. The sheet is opened from the menu bar item: XCUITest cannot reliably
+/// press a global Carbon hotkey, and the menu item calls the same action.
 final class SheetFlowUITests: XCTestCase {
-    private var folder: URL!
+    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
+    private static let sealedForBothWays = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
+        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
+        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
+        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
+        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
+        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
+        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
+        "gv1vFT4=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// "Old\nsecret words", sealed as version 1 for the password pw1.
+    private static let sealedVersion1 = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
+        "xlZLgWWwpDXAvfbfE1H1TYk=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// This test's own folder, removed after it: Leaf's notes, recovery and backup folders lie in it.
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
     /// The owner's clipboard, put back after each test: the tests paste through it.
     private var savedClipboard: [[NSPasteboard.PasteboardType: Data]] = []
 
-    /// A run stopped before tearDown (a crash, a timeout, a cancelled run) leaves its folders: the next run removes them.
+    /// The notes folder Leaf is launched with.
+    private var notes: URL { folder.appending(path: "notes") }
+
+    /// A run stopped before tearDown (a crash, a timeout, a cancelled run) leaves its folders: the next removes them.
     override class func setUp() {
         super.setUp()
-        let temporary = FileManager.default.temporaryDirectory
-        for leftover in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil))
-            ?? [] where leftover.lastPathComponent.hasPrefix("LeafUITests-")
-        {
-            removeWhole(leftover)
-        }
+        // Not listed, they wait for a later run.
+        let files = (try? items(in: FileManager.default.temporaryDirectory)) ?? []
+        for leftover in files where leftover.lastPathComponent.hasPrefix("LeafUITests-") { removeWhole(leftover) }
     }
 
     /// Removes a test's folder whole: `removeItem` stops at a folder a test made read-only and did not give its
     /// permissions back, failing first, and the rest stays in the runner's container. Links are never followed.
     private static func removeWhole(_ url: URL) {
         let manager = FileManager.default
-        func makeWritable(_ url: URL) {
-            let type = (try? manager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
-            guard type == .typeDirectory else { return }
-            try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-            for child in (try? manager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [] {
-                makeWritable(child)
+        func makeWritable(_ url: URL) throws {
+            guard try manager.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeDirectory else {
+                return
             }
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            for child in try items(in: url) { try makeWritable(child) }
         }
-        makeWritable(url)
+        // What stays is left for a later run, which tries again.
+        try? makeWritable(url)
+        // Also tried again then.
         try? manager.removeItem(at: url)
+    }
+
+    /// Everything in a folder, hidden files too.
+    private static func items(in folder: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
     }
 
     override func setUpWithError() throws {
@@ -45,7 +74,6 @@ final class SheetFlowUITests: XCTestCase {
             Dictionary(
                 uniqueKeysWithValues: item.types.compactMap { type in item.data(forType: type).map { (type, $0) } })
         }
-        folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
@@ -59,6 +87,8 @@ final class SheetFlowUITests: XCTestCase {
                 return item
             })
     }
+
+    // MARK: The sheet
 
     @MainActor
     func testTypedTextSurvivesHideAndRelaunch() {
@@ -78,12 +108,12 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "Esc should hide the sheet")
 
         // Hiding saves at once and renames the file after the title.
-        let saved = folder.appending(path: "notes/UI test 🍃.md")
+        let saved = notes.appending(path: "UI test 🍃.md")
         XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: saved, encoding: .utf8))?.contains("Привет from XCUITest") == true })
+            waitUntil { savedText(of: saved).contains("Привет from XCUITest") })
         app.terminate()
 
-        let relaunched = launchLeaf(resettingSettings: false)  // the last note is remembered in them
+        let relaunched = launchLeaf(resetsSettings: false)  // the last note is remembered in them
         let reopened = showSheet(in: relaunched)
         XCTAssertEqual(reopened.value as? String, text)
         relaunched.terminate()
@@ -98,16 +128,45 @@ final class SheetFlowUITests: XCTestCase {
         chooseFromStatusMenu("newNote", in: app)  // an untouched new note is reused, not piled up
         editor.typeText("Second")
         editor.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitUntil { self.noteNames() == ["First note.md", "Second.md"] }, "\(noteNames())")
+        XCTAssertTrue(waitUntil { noteNames() == ["First note.md", "Second.md"] }, "\(noteNames())")
 
         // Emptying a note and starting another one removes the empty file.
         let reopened = showSheet(in: app)
         reopened.typeKey("a", modifierFlags: .command)
         reopened.typeKey(.delete, modifierFlags: [])
         chooseFromStatusMenu("newNote", in: app)
-        XCTAssertTrue(waitUntil { self.noteNames() == ["First note.md"] }, "\(noteNames())")
+        XCTAssertTrue(waitUntil { noteNames() == ["First note.md"] }, "\(noteNames())")
         app.terminate()
     }
+
+    /// The sheet slides in against the right edge of the screen with the pointer, and away again.
+    @MainActor
+    func testTheSheetSlidesInFromTheEdge() throws {
+        // Scroll bars that always show, as on GitHub's runners, where they made the note narrower than the sheet.
+        let app = launchLeaf(arguments: [
+            "-sheetPlacement", "edge", "-sheetEdge", "right", "-AppleShowScrollBars", "Always",
+        ])
+        let editor = showSheet(in: app)
+        let pointer = NSEvent.mouseLocation
+        let screen = try XCTUnwrap(
+            NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main)
+        // The sheet's own frame (a Dialog to XCUITest): the note inside is narrower where scroll bars always show,
+        // as on GitHub's runners.
+        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
+        let rightEdge = screen.visibleFrame.maxX - 8
+        XCTAssertTrue(
+            waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 },
+            "against the right edge: \(sheet.frame) on \(screen.visibleFrame)")
+
+        editor.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "slid away")
+        chooseFromStatusMenu("toggleSheet", in: app)
+        XCTAssertTrue(waitUntil { editor.isHittable }, "shown again")
+        XCTAssertTrue(waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 }, "and back: \(sheet.frame)")
+        app.terminate()
+    }
+
+    // MARK: The gallery
 
     @MainActor
     func testGalleryShowsNotesAndOpensOne() {
@@ -168,6 +227,360 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The gallery has the keyboard again once a card that took it closes: typed into, the card's field had it, and
+    /// after the card nothing did, so Return and the arrows did nothing until a click.
+    @MainActor
+    func testTheGalleryHasTheKeysAgainAfterACard() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Alpha note")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Beta note")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        app.typeKey("f", modifierFlags: .command)
+        let field = app.textFields["gallerySearchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Alph")  // the one note shown is selected
+        XCTAssertTrue(waitUntil { tiles.count == 1 })
+
+        tiles.firstMatch.rightClick()
+        let move = menuItem("Move to…", in: app)
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "the note's menu opens")
+        move.click()
+        let name = app.textFields["notebookNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "the card asks where to")
+        name.click()
+        name.typeText("Wo")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5), "Esc closes the card")
+
+        app.typeKey(.return, modifierFlags: [])
+        let opened = app.textViews["noteEditor"]
+        XCTAssertTrue(
+            waitUntil { opened.exists && (opened.value as? String) == "Alpha note" }, "Return opens the selected note")
+        app.terminate()
+    }
+
+    /// Tiles stand in fixed columns from the top left of the gallery, not centred (the owner's report, 2026-10-01).
+    @MainActor
+    func testGridTilesStartAtTheLeftOfTheGallery() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new?text=First%20tile leaf://new?text=Second%20tile"])
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String)?.contains("Second tile") == true })
+        app.buttons["galleryButton"].click()
+        let tiles = app.descendants(matching: .any).matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
+        let left = tiles.allElementsBoundByIndex.map(\.frame.minX).min() ?? .infinity
+        XCTAssertEqual(left - sheet.frame.minX, 12, accuracy: 4, "the first tile is at the left edge, one gap in")
+        app.terminate()
+    }
+
+    /// Notebooks, colour labels, the filter, moving a note, and back and forward between notes.
+    @MainActor
+    func testNotebooksAndLabelsNarrowTheGalleryAndHistoryGoesBackAndForward() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Plan A")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Plan B")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: notes.appending(path: path).path) }
+
+        // A new notebook, named in the menu, which stays open with it in its place; and a note written in it.
+        app.buttons["sourceButton"].click()
+        menuItem("New Notebook…", in: app).click()
+        let name = app.textFields["newNotebookField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "New Notebook… turns into a field")
+        name.typeText("Work\r")
+        let workRow = app.buttons["Work"]
+        XCTAssertTrue(waitUntil { exists("Work") && workRow.isHittable }, "the notebook is made and listed")
+        // The row flies to its place: a click while it moves lands on whatever row is under that point by then.
+        _ = settled { workRow.frame }
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5), "the field is New Notebook… again")
+        XCTAssertEqual(tiles.count, 2, "the gallery stays where it was")
+        workRow.click()
+        XCTAssertTrue(
+            waitUntil { tiles.count == 0 && app.buttons["sourceButton"].value as? String == "Work" },
+            "the new notebook shows, empty")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Inside")
+        chooseFromStatusMenu("gallery", in: app)
+        XCTAssertTrue(waitUntil { exists("Work/Inside.md") }, "a note started from a notebook is written there")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "the gallery comes back to the notebook the note is in")
+        app.buttons["sourceButton"].click()
+        app.buttons["All Notes"].click()
+        XCTAssertTrue(waitUntil { tiles.count == 3 }, "All Notes shows the notebook's notes too")
+
+        // A colour label, and the filter.
+        let planA = tiles.matching(NSPredicate(format: "label == %@", "Plan A")).firstMatch
+        planA.rightClick()
+        let blue = app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 5))
+        blue.click()
+        XCTAssertTrue(
+            waitUntil { savedText(of: notes.appending(path: "Plan A.md")).contains("color: blue") },
+            "the label is in the note's frontmatter")
+        app.buttons["filterButton"].click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch.click()
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Plan A" }, "only the blue note")
+        app.buttons["filterButton"].click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "All")).firstMatch.click()
+        XCTAssertTrue(waitUntil { tiles.count == 3 })
+
+        // Moving a note into the notebook.
+        tiles.matching(NSPredicate(format: "label == %@", "Plan B")).firstMatch.rightClick()
+        menuItem("Move to…", in: app).click()
+        let work = app.buttons.matching(identifier: "notebookDestination").matching(
+            NSPredicate(format: "label CONTAINS %@", "Work")
+        ).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.click()
+        XCTAssertTrue(waitUntil { exists("Work/Plan B.md") && !exists("Plan B.md") }, "moved byte for byte")
+
+        // Back and forward.
+        planA.click()
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true })
+        chooseFromStatusMenu("gallery", in: app)
+        tiles.matching(NSPredicate(format: "label == %@", "Inside")).firstMatch.click()
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true })
+        editor.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true },
+            "⌘[ goes back: \(String(describing: editor.value))")
+        editor.typeKey("]", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true }, "⌘] goes forward")
+
+        // Renaming the notebook from its row in the menu.
+        chooseFromStatusMenu("gallery", in: app)
+        app.buttons["sourceButton"].click()
+        let archiveRow = app.buttons.matching(NSPredicate(format: "label == %@", "Archive")).firstMatch
+        XCTAssertTrue(archiveRow.waitForExistence(timeout: 5))
+        let archiveFrame = archiveRow.frame
+        app.buttons["renameNotebookButton"].click()
+        let rename = app.textFields["notebookRenameField"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the pencil turns the row into a field")
+        // The field takes the row's place exactly: it was a point shorter than the row, and the menu moved under it
+        // (the owner's report, 2026-10-02). The icons under it push the rows below down by their own height alone.
+        let icons = app.buttons.matching(identifier: "notebookIconButton")
+        XCTAssertTrue(waitUntil { icons.count == 28 }, "every icon is offered, unfolded under the field")
+        _ = settled { archiveRow.frame }
+        let grid = icons.element(boundBy: icons.count - 1).frame.maxY - icons.element(boundBy: 0).frame.minY
+        XCTAssertEqual(archiveRow.frame.minX, archiveFrame.minX)
+        XCTAssertEqual(archiveRow.frame.height, archiveFrame.height)
+        XCTAssertEqual(
+            archiveRow.frame.minY - archiveFrame.minY, grid + 8, "the rows under the field move by the icons")
+        XCTAssertEqual(archiveRow.frame.width, archiveFrame.width, "and never widen the menu")
+        XCTAssertEqual(
+            icons.element(boundBy: 0).frame.minX, archiveFrame.minX, accuracy: 4,
+            "they start at the rows' left edge, not past the name")
+        // The symbols taller than the text's line moved the rows under them (the owner's report, 2026-10-12).
+        let opened = archiveRow.frame
+        for label in ["Idea", "Study", "Food", "Tools"] {
+            let icon = icons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            icon.click()
+            XCTAssertTrue(waitUntil { icon.isSelected }, "\(label) is chosen")
+            XCTAssertEqual(archiveRow.frame, opened, "\(label) moves nothing")
+        }
+        let briefcase = icons.element(boundBy: 3)
+        briefcase.click()
+        XCTAssertTrue(waitUntil { briefcase.isSelected }, "a click chooses the icon")
+        rename.click()
+        rename.typeKey("a", modifierFlags: .command)
+        rename.typeText("Projects\r")
+        XCTAssertTrue(
+            waitUntil { exists("Projects/Inside.md") && exists("Projects/Plan B.md") && !exists("Work") },
+            "the notebook is renamed with its notes")
+        app.buttons["renameNotebookButton"].click()
+        XCTAssertTrue(waitUntil { icons.count == 28 && icons.element(boundBy: 3).isSelected }, "the icon goes with it")
+        app.terminate()
+    }
+
+    @MainActor
+    func testARightClickMovesTheMenuToAnotherNote() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Second")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
+        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        let pin = menuItem("Pin", in: app)
+
+        first.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "the first note's menu opens")
+        second.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "a right-click on another note opens that note's menu")
+        pin.click()
+        let secondFile = notes.appending(path: "Second.md")
+        let firstFile = notes.appending(path: "First.md")
+        XCTAssertTrue(
+            waitUntil { savedText(of: secondFile).contains("pinned: true") },
+            "the menu acted on the note right-clicked last")
+        XCTAssertFalse(try String(contentsOf: firstFile, encoding: .utf8).contains("pinned"), "and on no other")
+
+        // A plain click beside an open menu only closes it, as on the Mac: the note under it does not open.
+        first.rightClick()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        second.click()
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "the click closes the menu")
+        XCTAssertTrue(app.buttons["sortButton"].exists, "and the gallery stays")
+        app.terminate()
+    }
+
+    /// A right-click outlines its note only while the menu is open: closed by Esc, by an action or by a click beside
+    /// it, the menu takes the outline with it. It stayed (the owner's report, 2026-10-12).
+    @MainActor
+    func testARightClickOutlinesTheNoteOnlyWhileItsMenuIsOpen() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Second")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
+        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+
+        first.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isSelected, "the menu's note is outlined")
+        first.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "Esc closes the menu")
+        XCTAssertFalse(first.isSelected, "and takes the outline with it")
+
+        first.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        menuItem("Pin", in: app).click()
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(first.isSelected, "an action takes it too")
+
+        second.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+        first.click()
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(second.isSelected, "so does a click beside the menu")
+        XCTAssertFalse(first.isSelected)
+        app.terminate()
+    }
+
+    /// A menu or a card left open in the gallery is gone when the gallery comes back after another screen: it could
+    /// act on notes that changed meanwhile.
+    @MainActor
+    func testAMenuOrCardLeftOpenIsGoneWhenTheGalleryComesBack() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("First")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "tiles: \(tiles.count)")
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        // A new note and back with the sheet's own shortcuts, so the sheet never hides on the way.
+        func leaveAndComeBack() {
+            app.typeKey("n", modifierFlags: .command)
+            XCTAssertTrue(tiles.firstMatch.waitForNonExistence(timeout: 5), "a new note takes the gallery's place")
+            app.typeKey("o", modifierFlags: .command)
+            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "the gallery comes back")
+        }
+
+        tiles.firstMatch.rightClick()
+        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5), "the note's menu opens")
+        leaveAndComeBack()
+        XCTAssertFalse(
+            waitUntil(timeout: 5) { menuItems.firstMatch.exists }, "the menu does not come back with the gallery")
+
+        tiles.firstMatch.rightClick()
+        menuItem("Move to…", in: app).click()
+        let destinations = app.buttons.matching(identifier: "notebookDestination")
+        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
+        leaveAndComeBack()
+        XCTAssertFalse(waitUntil(timeout: 5) { destinations.firstMatch.exists }, "nor does the card")
+        app.terminate()
+    }
+
+    /// A search that hides every note in the trash says so; it used to call the trash empty.
+    @MainActor
+    func testASearchThatHidesTheTrashSaysNothingMatches() throws {
+        let trash = notes.appending(path: ".trash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try Data("Old\n".utf8).write(to: trash.appending(path: "Old.md"))
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://search?q=zzz"])
+        let source = app.buttons["sourceButton"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        source.click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Trash")).firstMatch.click()
+        let text = { (words: String) in
+            app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
+        }
+        XCTAssertTrue(text("No matching notes").waitForExistence(timeout: 5))
+        XCTAssertFalse(text("The trash is empty").exists)
+        app.terminate()
+    }
+
+    @MainActor
+    func testTrashKeepsANoteUntilItIsEmptied() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Old plan\nsteps")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Keep me")
+        chooseFromStatusMenu("gallery", in: app)
+
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        // The sheet's own menu, not a system one: its rows are buttons.
+        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
+        let keep = tiles.matching(NSPredicate(format: "label == %@", "Keep me")).firstMatch
+        keep.rightClick()
+        XCTAssertTrue(menuItem("Pin", in: app).waitForExistence(timeout: 5), "a right-click opens the note's menu")
+        menuItem("Pin", in: app).click()
+        let keepFile = notes.appending(path: "Keep me.md")
+        XCTAssertTrue(
+            waitUntil { savedText(of: keepFile).contains("pinned: true") },
+            "the note is pinned")
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "choosing closes the menu")
+
+        let oldPlan = tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch
+        _ = settled { oldPlan.frame }  // the pinned note glides to the front
+        oldPlan.rightClick()
+        menuItem("Delete", in: app).click()
+        let trash = notes.appending(path: ".trash")
+        XCTAssertTrue(
+            waitUntil { names(in: trash) == ["Old plan.md"] }, "the note waits in the trash")
+        XCTAssertTrue(waitUntil { tiles.count == 1 }, "and leaves the gallery")
+
+        app.buttons["sourceButton"].click()
+        app.buttons["Trash"].click()
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
+        tiles.firstMatch.rightClick()
+        XCTAssertTrue(menuItem("Restore", in: app).waitForExistence(timeout: 5), "the trash offers its own actions")
+        XCTAssertTrue(menuItem("Delete Forever…", in: app).exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "Esc closes the menu")
+        XCTAssertTrue(tiles.firstMatch.exists, "and leaves the sheet open")
+        app.buttons["sourceButton"].click()
+        app.buttons["trashActionsButton"].click()  // Restore and Empty unfold under the trash's row
+        app.buttons["emptyTrashButton"].click()
+        app.buttons["confirmDeleteButton"].click()
+        XCTAssertTrue(
+            waitUntil { names(in: trash).isEmpty }, "emptying the trash deletes it for good")
+        XCTAssertEqual(noteNames(), ["Keep me.md"])
+        app.terminate()
+    }
+
+    // MARK: Inside a note
+
     @MainActor
     func testFindBarOpensOverTheNoteAndCloses() {
         let app = launchLeaf()
@@ -200,7 +613,7 @@ final class SheetFlowUITests: XCTestCase {
         let expected = "4\u{00A0}words · 19\u{00A0}characters · 1\u{00A0}min\u{00A0}read"
         XCTAssertTrue(waitUntil { stats.value as? String == expected }, "\(stats.value ?? "")")
         headings.element(boundBy: 0).click()
-        XCTAssertTrue(waitUntil { headings.count == 0 }, "a click jumps and closes the outline")
+        XCTAssertTrue(headings.firstMatch.waitForNonExistence(timeout: 10), "a click jumps and closes the outline")
         editor.typeText("Title: ")
         XCTAssertTrue(
             waitUntil { (editor.value as? String)?.hasPrefix("Title: # One") == true }, "the caret went to the heading")
@@ -216,12 +629,14 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey("f", modifierFlags: .command)
         let field = app.textFields["findField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("two")
+        field.typeText("one")
         app.buttons["replaceToggleButton"].click()
         let replacement = app.textFields["replaceField"]
         XCTAssertTrue(replacement.waitForExistence(timeout: 5), "the replace row appears")
         replacement.click()
         replacement.typeText("2")
+        replacement.typeKey(.tab, modifierFlags: [])
+        field.typeText("two")  // over what was there, which Tab selected
         app.buttons["replaceAllButton"].click()
         XCTAssertTrue(waitUntil { editor.value as? String == "one 2\n2 three" }, "\(editor.value ?? "")")
         app.terminate()
@@ -234,8 +649,8 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey("/", modifierFlags: .command)
         let back = app.buttons["shortcutsBackButton"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), "⌘/ opens the shortcuts")
-        // Audit A11Y-4: VoiceOver hears the keys by name, not the symbols, with the action they belong to.
-        // Both are static texts, which give their words as the value.
+        // VoiceOver hears the keys by name, not the symbols, with the action they belong to (audit A11Y-4). Both are
+        // static texts, which give their words as the value.
         let spoken = app.descendants(matching: .any).matching(
             NSPredicate(format: "label ENDSWITH %@ OR value ENDSWITH %@", ", Command Slash", ", Command Slash"))
         XCTAssertTrue(spoken.firstMatch.exists, "⌘/ is read as Command Slash")
@@ -247,303 +662,28 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    @MainActor
-    func testFontChooserPicksAFamilyAndCloses() {
-        let app = launchLeaf()
-        _ = showSheet(in: app)
-        chooseFromStatusMenu("gallery", in: app)
-        app.typeKey(",", modifierFlags: .command)  // Settings
-        let other = app.buttons["otherFontsButton"]
-        XCTAssertTrue(other.waitForExistence(timeout: 5))
-        other.click()
-
-        let search = app.textFields["fontSearchField"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "the chooser opens over Settings")
-        // Typed straight away, with no click: the search has the keyboard, not the main shortcut's recorder, which
-        // took it before and would have recorded the keys (found 2026-10-01).
-        guard waitUntil(timeout: 5, { (search.value(forKey: "hasKeyboardFocus") as? Bool) == true }) else {
-            XCTFail("the search takes the keyboard as the chooser opens")
-            return
-        }
-        app.typeText("Georgia")
-        let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
-        XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
-        georgia.click()
-
-        search.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitUntil { !app.buttons["closeFontsButton"].exists }, "Esc closes the chooser")
-        XCTAssertTrue(app.buttons["backButton"].exists, "and leaves Settings open")
-        // Read once the chooser is closed: while it is open, Settings behind it are out of VoiceOver's reach.
-        XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
-        app.terminate()
-    }
-
-    /// The owner's report of 2026-10-01: once a family is chosen, the four built-in faces still show their names. The
-    /// name of a choice once drawn in the accent gradient vanished when another took the gradient as the family's
-    /// segment changed.
-    @MainActor
-    func testFontChoicesKeepTheirNamesAfterAFamilyIsChosen() {
-        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])
-        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 10))
-        app.buttons["galleryButton"].click()
-        app.typeKey(",", modifierFlags: .command)  // Settings
-        let other = app.buttons["otherFontsButton"]
-        XCTAssertTrue(other.waitForExistence(timeout: 5))
-        app.buttons["Serif"].click()
-        other.click()
-        let family = app.buttons["American Typewriter"]
-        XCTAssertTrue(family.waitForExistence(timeout: 5), "the chooser lists a font every Mac has")
-        family.click()
-        app.buttons["closeFontsButton"].click()
-        app.buttons["Default"].click()
-        for name in ["Default", "Rounded", "Serif", "Mono"] {
-            XCTAssertTrue(hasInk(app.buttons[name]), "\(name) is still written on its segment")
-        }
-        app.terminate()
-    }
-
-    /// The owner's report of 2026-10-01: the menu of what the main shortcut opens drops over the cards below its own,
-    /// and every choice in it takes a click, not only the first two.
-    @MainActor
-    func testEveryChoiceOfWhatTheMainShortcutOpensTakesAClick() {
-        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])  // the sheet without the menu bar
-        let editor = app.textViews["noteEditor"]
-        XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        app.buttons["galleryButton"].click()
-        app.typeKey(",", modifierFlags: .command)  // Settings
-        let dropdown = app.buttons["mainShortcutOpensButton"]
-        XCTAssertTrue(dropdown.waitForExistence(timeout: 5))
-        dropdown.click()
-        XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label == %@", "The last note")).firstMatch.waitForExistence(
-                timeout: 5), "the menu opens")
-        dropdown.click()
-        for choice in ["Search", "A new note", "Where you left off"] {
-            dropdown.click()
-            let row = app.buttons.matching(NSPredicate(format: "label == %@", choice)).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(choice) is in the menu")
-            row.click()
-            XCTAssertTrue(
-                waitUntil { dropdown.value as? String == choice }, "\(choice) is chosen: \(dropdown.value ?? "")")
-        }
-        app.terminate()
-    }
-
-    /// The owner's report of 2026-10-01: tiles stand in fixed columns from the top left of the gallery, not centred.
-    @MainActor
-    func testGridTilesStartAtTheLeftOfTheGallery() {
-        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new?text=First%20tile leaf://new?text=Second%20tile"])
-        let editor = app.textViews["noteEditor"]
-        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String)?.contains("Second tile") == true })
-        app.buttons["galleryButton"].click()
-        let tiles = app.descendants(matching: .any).matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 })
-        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
-        let left = tiles.allElementsBoundByIndex.map(\.frame.minX).min() ?? .infinity
-        XCTAssertEqual(left - sheet.frame.minX, 12, accuracy: 4, "the first tile is at the left edge, one gap in")
-        app.terminate()
-    }
-
-    @MainActor
-    func testAccentColorIsChosenInSettings() {
-        let app = launchLeaf()
-        _ = showSheet(in: app)
-        chooseFromStatusMenu("gallery", in: app)
-        app.typeKey(",", modifierFlags: .command)  // Settings
-        let ocean = app.buttons["Ocean"]
-        XCTAssertTrue(ocean.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Mint"].isSelected, "mint is the default")
-        ocean.click()
-        XCTAssertTrue(waitUntil { ocean.isSelected && !app.buttons["Mint"].isSelected }, "one swatch is chosen")
-        app.terminate()
-    }
-
-    /// A backup by hand, a note changed outside, a restore: the backed-up text is back and the newer one waits in the
-    /// trash, with a backup made just before the restore.
-    @MainActor
-    func testARestoreBringsTheBackedUpTextBackAndKeepsTheNewer() throws {
-        let backups = folder.appending(path: "backups")
-        let app = launchLeaf(arguments: ["-backupFolderPath", backups.path, "-dailyBackups", "YES"])
-        let editor = showSheet(in: app)
-        editor.typeText("Plan\nfirst version")
-        chooseFromStatusMenu("gallery", in: app)
-        app.typeKey(",", modifierFlags: .command)  // Settings
-        let backUp = app.buttons["backUpNowButton"]
-        // Settings are a lazy stack: the backups card exists once it is scrolled into view.
-        let settings = app.scrollViews.firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        for _ in 0..<10 where !backUp.exists { settings.scroll(byDeltaX: 0, deltaY: -600) }
-        XCTAssertTrue(backUp.waitForExistence(timeout: 5))
-        let madeBackups = {
-            ((try? FileManager.default.contentsOfDirectory(atPath: backups.path)) ?? [])
-                .filter { $0.hasPrefix("Leaf Backup ") }
-        }
-        XCTAssertTrue(waitUntil { madeBackups().count == 1 }, "the daily backup is made at once")
-        // The daily one may predate the note's text; one by hand holds it for sure.
-        XCTAssertTrue(waitUntil { backUp.isEnabled })
-        Thread.sleep(forTimeInterval: 1.1)  // backups are named to the second
-        backUp.click()
-        XCTAssertTrue(waitUntil { madeBackups().count == 2 }, "Back Up Now makes another: \(madeBackups())")
-
-        let note = folder.appending(path: "notes/Plan.md")
-        let original = try String(contentsOf: note, encoding: .utf8)
-        XCTAssertTrue(original.hasSuffix("Plan\nfirst version"))
-        try original.replacingOccurrences(of: "first version", with: "changed outside").write(
-            to: note, atomically: true, encoding: .utf8)
-
-        let openRestore = app.buttons["openRestoreButton"]
-        XCTAssertTrue(waitUntil { openRestore.isEnabled })
-        openRestore.click()
-        let restoreButtons = app.buttons.matching(identifier: "restoreBackupButton")
-        XCTAssertTrue(restoreButtons.firstMatch.waitForExistence(timeout: 5))
-        restoreButtons.firstMatch.click()  // the newest: the one made by hand
-        app.buttons["confirmRestoreButton"].click()
-
-        XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: note, encoding: .utf8)) == original }, "the backed-up text is back")
-        let trashed = folder.appending(path: "notes/.trash/Plan.md")
-        XCTAssertTrue(
-            try String(contentsOf: trashed, encoding: .utf8).hasSuffix("changed outside"),
-            "the newer text waits in the trash")
-        XCTAssertEqual(madeBackups().count, 3, "a backup was made just before the restore")
-        app.terminate()
-    }
-
-    /// Quitting with text that could not be saved asks first, and Leaf goes on working while it asks: run inside a
-    /// task, the question held the main queue, and a save tried again meanwhile waited for the answer.
-    @MainActor
-    func testTheQuitQuestionLetsSavesGoOn() throws {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Kept")
-        let notes = folder.appending(path: "notes")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
-        let file = try XCTUnwrap(noteNames().first.map { notes.appending(path: $0) })
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
-        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
-        editor.typeText("\nmore")
-        let ok = app.sheets.firstMatch.buttons["OK"]
-        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
-        ok.click()
-
-        chooseFromStatusMenu("quit", in: app)
-        let quitAnyway = app.dialogs.buttons["Quit Anyway"]  // not its Touch Bar copy
-        XCTAssertTrue(quitAnyway.waitForExistence(timeout: 10), "quitting asks")
-        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
-        XCTAssertTrue(
-            waitUntil(timeout: 10) {
-                (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Kept\nmore") == true
-            },
-            "saved while it asks")
-        XCTAssertTrue(quitAnyway.exists, "still asking")
-        quitAnyway.typeKey(.escape, modifierFlags: [])  // Cancel
-        XCTAssertTrue(waitUntil { !quitAnyway.exists })
-        chooseFromStatusMenu("quit", in: app)
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "nothing unsaved: it quits without asking")
-    }
-
-    /// Sticky Note on a note whose save fails does nothing until the text is saved, then opens it under its title's
-    /// name. The command went on once a save tried again went through, unrenamed: the next save renamed the file after
-    /// its place was taken, and the window looked for it where it no longer was.
-    @MainActor
-    func testStickyNoteAfterAFailedSaveOpensTheNote() throws {
-        let app = launchLeaf(arguments: ["-testingSettleDelay", "4"])
-        let editor = showSheet(in: app)
-        editor.typeText("Kept")
-        let notes = folder.appending(path: "notes")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
-        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
-        editor.typeText(" more")
-        let ok = app.sheets.firstMatch.buttons["OK"]
-        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
-        ok.click()
-        let stickyNote = app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Sticky Note")
-        ).firstMatch
-
-        app.buttons["moreButton"].click()
-        stickyNote.click()
-        Thread.sleep(forTimeInterval: 1)  // its save fails as well
-        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
-        let sticky = app.textViews["stickyEditor"]
-        XCTAssertFalse(sticky.waitForExistence(timeout: 8), "nothing opens before the text is saved")
-        XCTAssertFalse(app.sheets.firstMatch.exists, "and nothing fails")
-        XCTAssertEqual(editor.value as? String, "Kept more", "the note stays in the sheet")
-
-        app.buttons["moreButton"].click()
-        stickyNote.click()
-        XCTAssertTrue(sticky.waitForExistence(timeout: 15), "chosen again once saved, it opens")
-        XCTAssertEqual(sticky.value as? String, "Kept more")
-        XCTAssertEqual(noteNames(), ["Kept more.md"], "named after its title")
-        app.terminate()
-    }
-
-    /// A daily backup that fails says so as the sheet opens, naming the folder it could not read, and once a day only:
-    /// the next launch fails again without a word (CONVENTIONS.md CV-6.2).
-    @MainActor
-    func testAFailedDailyBackupIsSaidOnceADayAsTheSheetOpens() throws {
-        let locked = folder.appending(path: "notes/Locked")
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-        let backups = folder.appending(path: "backups")
-        let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
-        // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
-        let tried = { FileManager.default.fileExists(atPath: backups.path) }
-
-        var app = launchLeaf(arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "the daily backup is tried as the notes folder opens")
-        _ = showSheet(in: app)
-        let alert = app.sheets.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the sheet says the backup failed")
-        let naming = NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "No backup was made", "Locked")
-        XCTAssertTrue(alert.staticTexts.matching(naming).firstMatch.exists, "it names the folder")
-        alert.buttons["OK"].click()
-        app.terminate()
-
-        try FileManager.default.removeItem(at: backups)
-        app = launchLeaf(resettingSettings: false, arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "and fails again at the next launch")
-        _ = showSheet(in: app)
-        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "not again the same day")
-        // Opened again seconds later, when the failure has surely come in: still nothing.
-        chooseFromStatusMenu("toggleSheet", in: app)
-        _ = showSheet(in: app)
-        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "nor at the next opening")
-        app.terminate()
-    }
-
-    /// Audit CP-10: a pasted picture's link is in the note at once, and its file is written in the background.
+    /// A pasted picture's link is in the note at once, and its file is written in the background (audit CP-10).
     @MainActor
     func testAPastedPictureIsLinkedAndWritten() throws {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Photo\n")
-        let image = NSImage(size: NSSize(width: 64, height: 48))
-        image.lockFocus()
-        NSColor.systemTeal.setFill()
-        NSRect(x: 0, y: 0, width: 64, height: 48).fill()
-        image.unlockFocus()
-        let png = try XCTUnwrap(
-            NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(
-                using: .png, properties: [:]))
+        let png = try tealPicture()
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(png, forType: .png)
         editor.typeKey("v", modifierFlags: .command)
 
         XCTAssertTrue(
             waitUntil { (editor.value as? String)?.contains("](attachments/") == true }, "the link is in the note")
-        let attachments = folder.appending(path: "notes/attachments")
-        let written = {
-            ((try? FileManager.default.contentsOfDirectory(at: attachments, includingPropertiesForKeys: nil)) ?? [])
-                .compactMap { try? Data(contentsOf: $0) }
-        }
-        XCTAssertTrue(waitUntil { written() == [png] }, "and the whole picture is written, once")
+        let attachments = notes.appending(path: "attachments")
+        XCTAssertTrue(
+            waitUntil { attachmentNames().map { savedData(of: attachments.appending(path: $0)) } == [png] },
+            "and the whole picture is written, once")
         app.terminate()
     }
 
-    /// Audit A11Y-5: the code block's Copy button is drawn in the text; Edit → Copy Code Block reaches it from the
-    /// keyboard while the caret is in the block. The shortcut itself is not pressed here: clipboard managers such as
+    /// The code block's Copy button is drawn in the text; Edit → Copy Code Block reaches it from the keyboard while
+    /// the caret is in the block (audit A11Y-5). The shortcut itself is not pressed here: clipboard managers such as
     /// Maccy may own global shortcuts and take it first. Copying is covered by the editor's unit tests.
     @MainActor
     func testCopyCodeBlockIsOfferedInsideACodeBlock() {
@@ -556,629 +696,6 @@ final class SheetFlowUITests: XCTestCase {
         let item = app.menuItems.matching(NSPredicate(format: "title == %@", "Copy Code Block")).firstMatch
         XCTAssertTrue(item.exists)
         XCTAssertTrue(item.isEnabled, "offered while the caret is in a code block")
-        app.terminate()
-    }
-
-    /// `leaf:` links from outside, in the order they came: a new note with text, a note opened by its title, a
-    /// search. They arrive before the notes folder is open, so they wait for it. They are
-    /// handed over as a launch argument: opening a URL through LaunchServices starts more copies of Leaf.
-    @MainActor
-    func testLeafLinksStartOpenAndSearch() throws {
-        let notes = folder.appending(path: "notes")
-        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
-        try "Plans for today".write(to: notes.appending(path: "Plans for today.md"), atomically: true, encoding: .utf8)
-        let app = launchLeaf(arguments: [
-            "-testingLinks",
-            "leaf://new?text=From%20a%20link leaf://open?title=plans%20for%20today leaf://search?q=link",
-        ])
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(
-            waitUntil { tiles.count == 1 && tiles.firstMatch.label == "From a link" },
-            "the search shows last: \(tiles.count)")
-        func saved(_ name: String) -> String {
-            (try? String(contentsOf: notes.appending(path: name), encoding: .utf8)) ?? ""
-        }
-        XCTAssertTrue(waitUntil { saved("From a link.md").hasSuffix("From a link") }, "files: \(noteNames())")
-        XCTAssertTrue(saved("Plans for today.md").hasSuffix("Plans for today"), "the note opened by title stays")
-        app.terminate()
-    }
-
-    /// Today's note: started from the daily template under today's date, found again the next time, and written only
-    /// once something is typed. A new note starts from its own template.
-    @MainActor
-    func testTodaysNoteAndTemplates() throws {
-        // One line each: a launch argument ends at a line break.
-        let app = launchLeaf(arguments: [
-            "-dailyNoteTemplate", "Plans: ", "-newNoteTemplate", "Idea: ",
-        ])
-        let editor = showSheet(in: app)
-        editor.typeText("Something first")
-        let today = { () -> String in
-            let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
-            return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-        }()
-
-        chooseFromStatusMenu("todaysNote", in: app)
-        XCTAssertTrue(
-            waitUntil { (editor.value as? String) == "# \(today)\n\nPlans: " },
-            "today's note: \(String(describing: editor.value))")
-        XCTAssertFalse(noteNames().contains("\(today).md"), "nothing written before anything is typed")
-        editor.typeText("call Anna")
-        chooseFromStatusMenu("newNote", in: app)
-        XCTAssertTrue(waitUntil { (editor.value as? String) == "Idea: " }, "a new note starts from its template")
-        XCTAssertTrue(waitUntil { self.noteNames().contains("\(today).md") }, "files: \(noteNames())")
-
-        chooseFromStatusMenu("todaysNote", in: app)
-        XCTAssertTrue(
-            waitUntil { (editor.value as? String)?.hasSuffix("Plans: call Anna") == true },
-            "the same note opens again: \(String(describing: editor.value))")
-        XCTAssertEqual(noteNames().filter { $0.hasPrefix(today) }, ["\(today).md"])
-        app.terminate()
-    }
-
-    /// Notebooks, colour labels, the filter, moving a note, and back and forward between notes.
-    @MainActor
-    func testNotebooksLabelsFiltersAndHistory() throws {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Plan A")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Plan B")
-        chooseFromStatusMenu("gallery", in: app)
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
-        let notes = folder.appending(path: "notes")
-        func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: notes.appending(path: path).path) }
-
-        // A new notebook, named in the menu, which stays open with it in its place; and a note written in it.
-        app.buttons["sourceButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "New Notebook…"))
-            .firstMatch.click()
-        let name = app.textFields["newNotebookField"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5), "New Notebook… turns into a field")
-        name.typeText("Work\r")
-        let workRow = app.buttons["Work"]
-        // The row flies to its place: a click while it moves lands on whatever row is under that point by then.
-        var lastFrame = CGRect.null
-        XCTAssertTrue(
-            waitUntil {
-                defer { lastFrame = workRow.frame }
-                return exists("Work") && workRow.isHittable && workRow.frame == lastFrame
-            }, "the notebook is made and listed, in its place")
-        XCTAssertTrue(waitUntil { !name.exists }, "the field is New Notebook… again")
-        XCTAssertEqual(tiles.count, 2, "the gallery stays where it was")
-        workRow.click()
-        XCTAssertTrue(
-            waitUntil { tiles.count == 0 && app.buttons["sourceButton"].value as? String == "Work" },
-            "the new notebook shows, empty")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Inside")
-        chooseFromStatusMenu("gallery", in: app)
-        XCTAssertTrue(waitUntil { exists("Work/Inside.md") }, "a note started from a notebook is written there")
-        XCTAssertTrue(waitUntil { tiles.count == 1 }, "the gallery comes back to the notebook the note is in")
-        app.buttons["sourceButton"].click()
-        app.buttons["All Notes"].click()
-        XCTAssertTrue(waitUntil { tiles.count == 3 }, "All Notes shows the notebook's notes too")
-
-        // A colour label, and the filter.
-        let planA = tiles.matching(NSPredicate(format: "label == %@", "Plan A")).firstMatch
-        planA.rightClick()
-        let blue = app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch
-        XCTAssertTrue(blue.waitForExistence(timeout: 5))
-        blue.click()
-        XCTAssertTrue(
-            waitUntil {
-                (try? String(contentsOf: notes.appending(path: "Plan A.md"), encoding: .utf8))?
-                    .contains("color: blue") == true
-            }, "the label is in the note's frontmatter")
-        app.buttons["filterButton"].click()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Blue")).firstMatch.click()
-        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Plan A" }, "only the blue note")
-        app.buttons["filterButton"].click()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Every Note")).firstMatch.click()
-        XCTAssertTrue(waitUntil { tiles.count == 3 })
-
-        // Moving a note into the notebook.
-        tiles.matching(NSPredicate(format: "label == %@", "Plan B")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Move to…")
-        ).firstMatch.click()
-        let work = app.buttons.matching(identifier: "notebookDestination").matching(
-            NSPredicate(format: "label CONTAINS %@", "Work")
-        ).firstMatch
-        XCTAssertTrue(work.waitForExistence(timeout: 5))
-        work.click()
-        XCTAssertTrue(waitUntil { exists("Work/Plan B.md") && !exists("Plan B.md") }, "moved byte for byte")
-
-        // Back and forward.
-        planA.click()
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true })
-        chooseFromStatusMenu("gallery", in: app)
-        tiles.matching(NSPredicate(format: "label == %@", "Inside")).firstMatch.click()
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true })
-        editor.typeKey("[", modifierFlags: .command)
-        XCTAssertTrue(
-            waitUntil { (editor.value as? String)?.hasSuffix("Plan A") == true },
-            "⌘[ goes back: \(String(describing: editor.value))")
-        editor.typeKey("]", modifierFlags: .command)
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.hasSuffix("Inside") == true }, "⌘] goes forward")
-
-        // Renaming the notebook from its row in the menu.
-        chooseFromStatusMenu("gallery", in: app)
-        app.buttons["sourceButton"].click()
-        let archiveRow = app.buttons.matching(NSPredicate(format: "label == %@", "Archive")).firstMatch
-        XCTAssertTrue(archiveRow.waitForExistence(timeout: 5))
-        let archiveFrame = archiveRow.frame
-        app.buttons["renameNotebookButton"].click()
-        let rename = app.textFields["notebookRenameField"]
-        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the pencil turns the row into a field")
-        // The field takes the row's place exactly (the owner's report of 2026-10-02: it was a point shorter than the
-        // row, and the menu moved under it); the icons under it push the rows below down by their own height alone.
-        let icons = app.buttons.matching(identifier: "notebookIconButton")
-        var settled = CGRect.null
-        XCTAssertTrue(
-            waitUntil {
-                defer { settled = archiveRow.frame }
-                return icons.count == 28 && archiveRow.frame == settled
-            }, "every icon is offered, unfolded under the field")
-        let grid = icons.element(boundBy: icons.count - 1).frame.maxY - icons.element(boundBy: 0).frame.minY
-        XCTAssertEqual(archiveRow.frame.minX, archiveFrame.minX)
-        XCTAssertEqual(archiveRow.frame.height, archiveFrame.height)
-        XCTAssertEqual(
-            archiveRow.frame.minY - archiveFrame.minY, grid + 8, "the rows under the field move by the icons")
-        XCTAssertEqual(archiveRow.frame.width, archiveFrame.width, "and never widen the menu")
-        XCTAssertEqual(
-            icons.element(boundBy: 0).frame.minX, archiveFrame.minX, accuracy: 4,
-            "they start at the rows' left edge, not past the name")
-        // The symbols taller than the text's line moved the rows under them (the owner's report of 2026-10-12).
-        let opened = archiveRow.frame
-        for label in ["Idea", "Study", "Food", "Tools"] {
-            let icon = icons.matching(NSPredicate(format: "label == %@", label)).firstMatch
-            icon.click()
-            XCTAssertTrue(waitUntil { icon.isSelected }, "\(label) is chosen")
-            XCTAssertEqual(archiveRow.frame, opened, "\(label) moves nothing")
-        }
-        let briefcase = icons.element(boundBy: 3)
-        briefcase.click()
-        XCTAssertTrue(waitUntil { briefcase.isSelected }, "a click chooses the icon")
-        rename.click()
-        rename.typeKey("a", modifierFlags: .command)
-        rename.typeText("Projects\r")
-        XCTAssertTrue(
-            waitUntil { exists("Projects/Inside.md") && exists("Projects/Plan B.md") && !exists("Work") },
-            "the notebook is renamed with its notes")
-        app.buttons["renameNotebookButton"].click()
-        XCTAssertTrue(waitUntil { icons.count == 28 && icons.element(boundBy: 3).isSelected }, "the icon goes with it")
-        app.terminate()
-    }
-
-    /// A note pinned into its own window: typing there saves the file, the gallery brings the window forward instead
-    /// of opening the note twice, and the window comes back after a relaunch.
-    @MainActor
-    func testANoteOpensInItsOwnWindowAndComesBack() throws {
-        var app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Pinned")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Other")
-        chooseFromStatusMenu("gallery", in: app)
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 })
-        tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Sticky Note")
-        )
-        .firstMatch.click()
-        let sticky = app.textViews["stickyEditor"]
-        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
-        sticky.typeText(" note")
-        let file = folder.appending(path: "notes/Pinned.md")
-        XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Pinned note") == true },
-            "typing in the window saves the note")
-
-        // The gallery brings the window forward: the sheet does not open the note a second time.
-        chooseFromStatusMenu("gallery", in: app)
-        let pinned = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch
-        XCTAssertTrue(pinned.waitForExistence(timeout: 5), "the gallery lists the note again")  // it reloads first
-        pinned.click()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(tiles.count == 2 && sticky.exists, "the sheet stays in the gallery, the window stays open")
-        app.terminate()
-
-        app = launchLeaf(resettingSettings: false)
-        XCTAssertTrue(app.textViews["stickyEditor"].waitForExistence(timeout: 10), "the window is back")
-        XCTAssertEqual((app.textViews["stickyEditor"].value as? String)?.hasSuffix("Pinned note"), true)
-        app.buttons["closeStickyButton"].click()
-        XCTAssertTrue(waitUntil { !app.textViews["stickyEditor"].exists }, "the close button closes it")
-        app.terminate()
-    }
-
-    /// The sheet slides in against the right edge of the screen with the pointer, and away again.
-    @MainActor
-    func testTheSheetSlidesInFromTheEdge() {
-        // Scroll bars that always show, as on GitHub's runners, where they made the note narrower than the sheet.
-        let app = launchLeaf(arguments: [
-            "-sheetPlacement", "edge", "-sheetEdge", "right", "-AppleShowScrollBars", "Always",
-        ])
-        let editor = showSheet(in: app)
-        let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main!
-        // The sheet's own frame (a Dialog to XCUITest): the note inside is narrower where scroll bars always show,
-        // as on GitHub's runners.
-        let sheet = app.dialogs.matching(NSPredicate(format: "title == %@", "Leaf")).firstMatch
-        let rightEdge = screen.visibleFrame.maxX - 8
-        XCTAssertTrue(
-            waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 },
-            "against the right edge: \(sheet.frame) on \(screen.visibleFrame)")
-
-        editor.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "slid away")
-        chooseFromStatusMenu("toggleSheet", in: app)
-        XCTAssertTrue(waitUntil { editor.isHittable }, "shown again")
-        XCTAssertTrue(waitUntil { abs(sheet.frame.maxX - rightEdge) < 2 }, "and back: \(sheet.frame)")
-        app.terminate()
-    }
-
-    /// Settings' Choose… buttons are named for what a press does, for VoiceOver (DS-3.26): five of them read
-    /// "Choose…" alone.
-    @MainActor
-    func testSettingsChooseButtonsSayWhatTheyChoose() {
-        let app = launchLeaf()
-        _ = showSheet(in: app)
-        chooseFromStatusMenu("settings", in: app)
-        let settings = app.scrollViews.firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        var missing = [
-            "Choose Notes Folder", "Choose Archive Folder", "Choose Font", "Choose Backup Folder",
-            "Choose Folder to Import",
-        ]
-        // A lazy stack: each card is there only while it is scrolled into view.
-        for _ in 0..<15 where !missing.isEmpty {
-            missing.removeAll { app.buttons[$0].exists }
-            settings.scroll(byDeltaX: 0, deltaY: -300)
-        }
-        XCTAssertEqual(missing, [], "not found by these names")
-        app.terminate()
-    }
-
-    /// The theme follows the setting at once, in a testing run too: there every read of the settings made a new
-    /// store, and the app listened to one Settings never wrote to (the owner's report, 2026-12-05).
-    @MainActor
-    func testTheThemeFollowsTheSetting() {
-        let app = launchLeaf()
-        _ = showSheet(in: app)
-        chooseFromStatusMenu("settings", in: app)
-        let settings = app.scrollViews.firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        let sheet = app.dialogs.firstMatch
-        let light = app.buttons["Light"]
-        let dark = app.buttons["Dark"]
-        for _ in 0..<5 where !dark.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
-        light.click()
-        Thread.sleep(forTimeInterval: 1)
-        let inLight = topBrightness(of: sheet)
-        dark.click()
-        Thread.sleep(forTimeInterval: 1)
-        let inDark = topBrightness(of: sheet)
-        XCTAssertLessThan(inDark, inLight - 60, "the sheet went dark")
-        light.click()
-        app.terminate()
-    }
-
-    /// Welcome takes the keyboard as it shows, so the arrow keys turn its pages (CV-11.6). Only the first page's:
-    /// the next one holds a shortcut recorder, which must never record in a test.
-    @MainActor
-    func testWelcomeTurnsAPageWithTheArrowKey() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        let hello = app.staticTexts["Welcome to Leaf"]
-        XCTAssertTrue(hello.waitForExistence(timeout: 5), "the tour shows at launch")
-        chooseFromStatusMenu("toggleSheet", in: app)  // hidden by the click on the status item, then shown again
-        XCTAssertTrue(waitUntil { hello.isHittable }, "the tour shows again")
-        app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(app.staticTexts["Always one keystroke away"].waitForExistence(timeout: 5), "→ turns the page")
-        app.terminate()
-    }
-
-    /// Welcome's art is a picture, hidden from VoiceOver (DS-3.26). Pages are turned with Next, never with keys:
-    /// one holds a shortcut recorder.
-    @MainActor
-    func testWelcomeShowsVoiceOverNoPictures() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        let next = app.buttons["welcomeNext"]
-        var shown: [String] = []
-        for page in 0..<6 {
-            let images = app.dialogs.images  // the sheet is a panel: a dialog to XCUI, not a window
-            if images.count > 0 { shown.append("page \(page): \(images.allElementsBoundByIndex.map(\.label))") }
-            guard next.exists else { break }
-            next.click()
-            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
-        }
-        XCTAssertTrue(app.buttons["startWritingButton"].exists, "the last page was reached")
-        XCTAssertEqual(shown, [], "pictures VoiceOver reads")
-        app.terminate()
-    }
-
-    /// Welcome's recorders say what the rules say about a shortcut, as Settings' do (DS-3.10). The main shortcut is
-    /// its default ⌥Space, which the rules note, set for this run only in the argument domain: nothing is recorded or
-    /// written to the defaults, and the owner's own shortcut cannot change the test.
-    @MainActor
-    func testWelcomeFlagsAShortcutTheRulesFlag() {
-        let app = launchLeaf(arguments: [
-            "-welcomeShown", "NO", "-KeyboardShortcuts_toggleSheet",
-            // A quoted plist string: bare, the JSON is read as a broken plist and dropped.
-            #""{\"carbonKeyCode\":49,\"carbonModifiers\":2048}""#,
-        ])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        app.buttons["welcomeNext"].click()  // a click: the next page holds a recorder, which keys would reach
-        let mark = app.dialogs.buttons.matching(NSPredicate(format: "label == %@", "Show or hide the sheet")).firstMatch
-        XCTAssertTrue(mark.waitForExistence(timeout: 5), "the rule's mark shows beside the recorder")
-        XCTAssertTrue(
-            (mark.value as? String)?.hasPrefix("⌥ keys also type") == true, "with its words: \(mark.value ?? "")")
-        app.terminate()
-    }
-
-    /// A global shortcut that repeats another global one is flagged, though an in-sheet action has the other's title
-    /// too ("All notes"): the others were kept by title, and the in-sheet one took the global one's place. Both are
-    /// ⌃⌥G for this run only, in the argument domain.
-    @MainActor
-    func testAShortcutRepeatingAnotherGlobalOneIsFlagged() {
-        let sameKeys = #""{\"carbonKeyCode\":5,\"carbonModifiers\":6144}""#  // ⌃⌥G, a quoted plist string
-        let app = launchLeaf(arguments: [
-            "-welcomeShown", "NO", "-KeyboardShortcuts_newNote", sameKeys, "-KeyboardShortcuts_gallery", sameKeys,
-        ])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        for _ in 0..<2 {  // clicks: the second page holds a recorder
-            app.buttons["welcomeNext"].click()
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        let mark = app.dialogs.buttons.matching(
-            NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "New note", "Already used")
-        ).firstMatch
-        XCTAssertTrue(mark.waitForExistence(timeout: 5), "New note says All notes has its keys")
-        app.terminate()
-    }
-
-    /// Welcome's step mark stays in the middle of the footer whichever buttons stand beside it, and VoiceOver reads
-    /// it; Back's name shows (it was white on its white capsule). Pages are turned with Next: one holds a recorder.
-    @MainActor
-    func testWelcomeFooterKeepsItsPlace() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        let sheet = app.dialogs.firstMatch
-        let mark = sheet.descendants(matching: .any)["welcomeStep"]
-        let next = app.buttons["welcomeNext"]
-        var wrong: [String] = []
-        for page in 1...6 {
-            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
-            if !mark.waitForExistence(timeout: 2) {
-                wrong.append("page \(page): no step mark")
-            } else if abs(mark.frame.midX - sheet.frame.midX) > 1 || mark.label != "Step \(page) of 6" {
-                wrong.append(
-                    "page \(page): \(mark.label) at \(mark.frame.midX), the sheet's middle \(sheet.frame.midX)")
-            }
-            if page == 2 { XCTAssertTrue(hasInk(app.buttons["welcomeBack"], middleOnly: true), "Back's name shows") }
-            guard next.exists else { break }
-            next.click()
-        }
-        XCTAssertEqual(wrong, [])
-        app.terminate()
-    }
-
-    /// Every Welcome page fits the sheet: Skip and Next stay where the first page has them. The fifth page was taller
-    /// than the sheet and pushed them past its edges.
-    @MainActor
-    func testWelcomePagesFitTheSheet() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        let skip = app.buttons["welcomeSkip"]
-        let next = app.buttons["welcomeNext"]
-        let first = (skip: skip.frame, next: next.frame)
-        var moved: [String] = []
-        for page in 2...5 {  // the last page has neither
-            next.click()
-            Thread.sleep(forTimeInterval: 0.6)  // the page's transition
-            if skip.frame != first.skip || next.frame != first.next {
-                moved.append("page \(page): Skip \(skip.frame), Next \(next.frame)")
-            }
-        }
-        XCTAssertEqual(moved, [], "on the first page: Skip \(first.skip), Next \(first.next)")
-        app.terminate()
-    }
-
-    /// Welcome's look page offers what Settings does: the accent colour and all five font choices, Choose… opening
-    /// the font chooser over the tour.
-    @MainActor
-    func testWelcomeLookOffersSettingsChoices() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        for _ in 0..<3 {  // clicks: the second page holds a recorder
-            app.buttons["welcomeNext"].click()
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
-        let sheet = app.dialogs.firstMatch
-        XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
-        // In a row beside the name, as in Settings (the owner's report, 2026-12-05): they stood in a column, then
-        // under the name.
-        XCTAssertEqual(sheet.buttons["Default"].frame.midY, sheet.buttons["Mono"].frame.midY, "the fonts in a row")
-        XCTAssertEqual(
-            sheet.buttons["Default"].frame.midY, sheet.staticTexts["Font"].frame.midY, accuracy: 4,
-            "beside their name")
-        // The tour is always opaque, so its transparency setting showed nothing: it lives in Settings alone.
-        XCTAssertFalse(sheet.descendants(matching: .any)["Transparency"].exists, "no transparency in the tour")
-        sheet.buttons["Choose Font"].click()
-        XCTAssertTrue(app.textFields["fontSearchField"].waitForExistence(timeout: 5), "the chooser opens over Welcome")
-        app.terminate()
-    }
-
-    /// Every page with a picture keeps it in a sheet of the first size (the owner's report, 2026-12-05): the look page
-    /// and the keys page left theirs out, short of room. A page that shows its picture has the toolbar, the picture
-    /// and a gap above its title.
-    @MainActor
-    func testWelcomePagesShowTheirPictures() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        let sheet = app.dialogs.firstMatch
-        let titles = [
-            "Welcome to Leaf", nil, "Shortcuts that work everywhere", "Make it yours", "Inside the sheet",
-            "You're all set",
-        ]
-        var bare: [String] = []
-        for (page, title) in titles.enumerated() {
-            if let title {
-                let text = sheet.staticTexts[title]
-                XCTAssertTrue(text.waitForExistence(timeout: 3), title)
-                if text.frame.minY - sheet.frame.minY < 44 + 64 + 8 { bare.append(title) }
-            }
-            if page < titles.count - 1 {
-                app.buttons["welcomeNext"].click()  // clicks: the second page holds a recorder
-                Thread.sleep(forTimeInterval: 0.6)
-            }
-        }
-        XCTAssertEqual(bare, [], "pages without their picture")
-        app.terminate()
-    }
-
-    /// Welcome's last page shows the notes folder and offers to choose another (the owner's report, 2026-12-05). Not
-    /// pressed: it opens a modal panel.
-    @MainActor
-    func testWelcomeOffersTheNotesFolder() {
-        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
-        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
-        for _ in 0..<5 {  // clicks: the second page holds a recorder
-            app.buttons["welcomeNext"].click()
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        let sheet = app.dialogs.firstMatch
-        XCTAssertTrue(sheet.buttons["startWritingButton"].exists, "the last page")
-        XCTAssertTrue(sheet.buttons["Choose Notes Folder"].exists, "a folder can be chosen")
-        let path = sheet.staticTexts.matching(NSPredicate(format: "value ENDSWITH %@", "/notes")).firstMatch
-        XCTAssertTrue(path.exists, "the folder in use is named")
-        app.terminate()
-    }
-
-    @MainActor
-    func testSettingsFromTheMenuBarGoBackToTheGallery() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("A note")
-        chooseFromStatusMenu("settings", in: app)
-        let back = app.buttons["backButton"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Settings open over the note")
-        back.click()
-        XCTAssertTrue(app.buttons["sortButton"].waitForExistence(timeout: 5), "Back leads to the gallery")
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "A note" }, "with the note saved")
-        app.terminate()
-    }
-
-    @MainActor
-    func testARightClickMovesTheMenuToAnotherNote() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("First")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Second")
-        chooseFromStatusMenu("gallery", in: app)
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
-        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
-        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
-        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        let pin = menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch
-
-        first.rightClick()
-        XCTAssertTrue(pin.waitForExistence(timeout: 5), "the first note's menu opens")
-        second.rightClick()
-        XCTAssertTrue(pin.waitForExistence(timeout: 5), "a right-click on another note opens that note's menu")
-        pin.click()
-        let secondFile = folder.appending(path: "notes/Second.md")
-        let firstFile = folder.appending(path: "notes/First.md")
-        XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: secondFile, encoding: .utf8))?.contains("pinned: true") == true },
-            "the menu acted on the note right-clicked last")
-        XCTAssertFalse((try? String(contentsOf: firstFile, encoding: .utf8))?.contains("pinned") ?? true)
-
-        // A plain click beside an open menu only closes it, as on the Mac: the note under it does not open.
-        first.rightClick()
-        XCTAssertTrue(pin.waitForExistence(timeout: 5))
-        second.click()
-        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "the click closes the menu")
-        XCTAssertTrue(app.buttons["sortButton"].exists, "and the gallery stays")
-        app.terminate()
-    }
-
-    /// A right-click outlines its note only while the menu is open: closed by Esc, by an action or by a click beside
-    /// it, the menu takes the outline with it (the owner's report of 2026-10-12: it stayed).
-    @MainActor
-    func testARightClickOutlinesTheNoteOnlyWhileItsMenuIsOpen() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("First")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Second")
-        chooseFromStatusMenu("gallery", in: app)
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
-        let first = tiles.matching(NSPredicate(format: "label == %@", "First")).firstMatch
-        let second = tiles.matching(NSPredicate(format: "label == %@", "Second")).firstMatch
-        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-
-        first.rightClick()
-        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(first.isSelected, "the menu's note is outlined")
-        first.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")
-        XCTAssertFalse(first.isSelected, "and takes the outline with it")
-
-        first.rightClick()
-        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
-        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists })
-        XCTAssertFalse(first.isSelected, "an action takes it too")
-
-        second.rightClick()
-        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(second.isSelected)
-        first.click()
-        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists })
-        XCTAssertFalse(second.isSelected, "so does a click beside the menu")
-        XCTAssertFalse(first.isSelected)
-        app.terminate()
-    }
-
-    /// A menu or a card left open in the gallery is gone when the gallery comes back after another screen: it could
-    /// act on notes that changed meanwhile.
-    @MainActor
-    func testAMenuOrCardLeftOpenIsGoneWhenTheGalleryComesBack() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("First")
-        chooseFromStatusMenu("gallery", in: app)
-        let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 1 }, "tiles: \(tiles.count)")
-        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        // A new note and back with the sheet's own shortcuts, so the sheet never hides on the way.
-        func leaveAndComeBack() {
-            app.typeKey("n", modifierFlags: .command)
-            XCTAssertTrue(tiles.firstMatch.waitForNonExistence(timeout: 5), "a new note takes the gallery's place")
-            app.typeKey("o", modifierFlags: .command)
-            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "the gallery comes back")
-        }
-
-        tiles.firstMatch.rightClick()
-        XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5), "the note's menu opens")
-        leaveAndComeBack()
-        XCTAssertFalse(menuItems.firstMatch.exists, "the menu does not come back with the gallery")
-
-        tiles.firstMatch.rightClick()
-        menuItems.matching(NSPredicate(format: "label == %@", "Move to…")).firstMatch.click()
-        let destinations = app.buttons.matching(identifier: "notebookDestination")
-        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
-        leaveAndComeBack()
-        XCTAssertFalse(destinations.firstMatch.exists, "nor does the card")
         app.terminate()
     }
 
@@ -1216,11 +733,10 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeText("Groceries\nmilk")
         editor.typeKey("e", modifierFlags: .command)
 
-        let archive = folder.appending(path: "notes/Archive")
+        let archive = notes.appending(path: "Archive")
         XCTAssertTrue(
             waitUntil {
-                ((try? FileManager.default.contentsOfDirectory(atPath: archive.path)) ?? [])
-                    .contains { $0.hasPrefix("Groceries ") && $0.hasSuffix(".md") }
+                names(in: archive).contains { $0.hasPrefix("Groceries ") && $0.hasSuffix(".md") }
             }, "the note moves to Archive with the date in its name")
         XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "the sheet starts a new note")
         XCTAssertEqual(noteNames(), [], "nothing is left in the notes folder")
@@ -1245,96 +761,696 @@ final class SheetFlowUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
 
         app.buttons["moreButton"].click()
-        let archive = app.buttons.matching(identifier: "noteMenuItem").matching(
-            NSPredicate(format: "label == %@", "Archive")
-        ).firstMatch
+        let archive = menuItem("Archive", in: app)
         XCTAssertTrue(archive.waitForExistence(timeout: 5), "the More menu offers the archive")
         archive.click()
-        let archiveFolder = folder.appending(path: "notes/Archive")
+        let archiveFolder = notes.appending(path: "Archive")
         XCTAssertTrue(
-            waitUntil {
-                ((try? FileManager.default.contentsOfDirectory(atPath: archiveFolder.path)) ?? [])
-                    .contains { $0.hasPrefix("Groceries ") }
-            }, "Archive in the More menu archives the note")
+            waitUntil { names(in: archiveFolder).contains { $0.hasPrefix("Groceries ") } },
+            "Archive in the More menu archives the note")
         XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "and a new note starts")
 
         editor.typeText("Second")
         app.buttons["newNoteButton"].click()
         XCTAssertTrue(waitUntil { (editor.value as? String) == "" }, "the new note button starts a note")
-        XCTAssertTrue(waitUntil { self.noteNames() == ["Second.md"] }, "and keeps the one written: \(noteNames())")
+        XCTAssertTrue(waitUntil { noteNames() == ["Second.md"] }, "and keeps the one written: \(noteNames())")
         app.terminate()
     }
 
-    /// A search that hides every note in the trash says so; it used to call the trash empty.
+    /// Delete When Unused unfolds its choices in the More menu; one writes the period and the day into the note.
     @MainActor
-    func testASearchThatHidesTheTrashSaysNothingMatches() throws {
-        let trash = folder.appending(path: "notes/.trash")
-        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
-        try Data("Old\n".utf8).write(to: trash.appending(path: "Old.md"))
-        let app = launchLeaf(arguments: ["-testingLinks", "leaf://search?q=zzz"])
-        let source = app.buttons["sourceButton"]
-        XCTAssertTrue(source.waitForExistence(timeout: 10))
-        source.click()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Trash")).firstMatch.click()
-        let text = { (words: String) in
-            app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
-        }
-        XCTAssertTrue(text("No matching notes").waitForExistence(timeout: 5))
-        XCTAssertFalse(text("The trash is empty").exists)
-        app.terminate()
-    }
-
-    @MainActor
-    func testTrashKeepsANoteUntilItIsEmptied() {
+    func testDeleteWhenUnusedWritesThePeriod() {
         let app = launchLeaf()
         let editor = showSheet(in: app)
-        editor.typeText("Old plan\nsteps")
-        chooseFromStatusMenu("newNote", in: app)
-        editor.typeText("Keep me")
-        chooseFromStatusMenu("gallery", in: app)
+        editor.typeText("Scratch\nline")
+        app.buttons["moreButton"].click()
+        let item = menuItem("Delete When Unused", in: app)
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the More menu offers it")
+        item.click()
+        let week = menuItem("After a Week", in: app)
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "its choices unfold under it")
+        week.click()
+        XCTAssertTrue(
+            waitUntil { notesText().contains("delete-after: 7\ndeletes: ") }, "the note deletes itself after a week")
+        app.terminate()
+    }
 
+    /// Remind Me in the right-click menu writes the reminder at the end of the checklist item.
+    @MainActor
+    func testRemindMeWritesTheReminder() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("- [ ] Call Anna")
+        editor.rightClick()
+        // The Format menu holds one too; the one on screen tops the right-click menu.
+        let reminds = app.menuItems.matching(NSPredicate(format: "title == %@", "Remind Me"))
+        XCTAssertTrue(
+            waitUntil { reminds.allElementsBoundByIndex.contains { $0.isHittable } },
+            "a checklist item offers Remind Me")
+        guard let remind = reminds.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return }
+        // By coordinate, as `chooseFromStatusMenu` does: XCUITest's own hover waits for a menu-open notification that
+        // a submenu of a context menu does not always send.
+        remind.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
+        let tomorrowMorning = remind.menuItems["Tomorrow Morning (9:00)"]
+        XCTAssertTrue(waitUntil { tomorrowMorning.isHittable }, "Remind Me opens its times")
+        tomorrowMorning.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let day = stamp(of: try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: Date())))
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "- [ ] Call Anna (@\(day) 09:00)" }, "\(editor.value ?? "")")
+        app.terminate()
+    }
+
+    // MARK: Links and templates
+
+    /// `leaf:` links from outside, in the order they came: a new note with text, a note opened by its title, a
+    /// search. They arrive before the notes folder is open, so they wait for it. They are
+    /// handed over as a launch argument: opening a URL through LaunchServices starts more copies of Leaf.
+    @MainActor
+    func testLeafLinksStartOpenAndSearch() throws {
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        try "Plans for today".write(to: notes.appending(path: "Plans for today.md"), atomically: true, encoding: .utf8)
+        let app = launchLeaf(arguments: [
+            "-testingLinks",
+            "leaf://new?text=From%20a%20link leaf://open?title=plans%20for%20today leaf://search?q=link",
+        ])
         let tiles = app.buttons.matching(identifier: "noteTile")
-        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
-        // The sheet's own menu, not a system one: its rows are buttons.
-        let menuItems = app.buttons.matching(identifier: "noteMenuItem")
-        func menuItem(_ title: String) -> XCUIElement {
-            menuItems.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        XCTAssertTrue(
+            waitUntil { tiles.count == 1 && tiles.firstMatch.label == "From a link" },
+            "the search shows last: \(tiles.count)")
+        XCTAssertTrue(
+            waitUntil { savedText(of: notes.appending(path: "From a link.md")).hasSuffix("From a link") },
+            "files: \(noteNames())")
+        XCTAssertTrue(
+            savedText(of: notes.appending(path: "Plans for today.md")).hasSuffix("Plans for today"),
+            "the note opened by title stays")
+        app.terminate()
+    }
+
+    /// Today's note: started from the daily template under today's date, found again the next time, and written only
+    /// once something is typed. A new note starts from its own template.
+    @MainActor
+    func testTodaysNoteAndANewNoteStartFromTheirTemplates() throws {
+        // One line each: a launch argument ends at a line break.
+        let app = launchLeaf(arguments: [
+            "-dailyNoteTemplate", "Plans: ", "-newNoteTemplate", "Idea: ",
+        ])
+        let editor = showSheet(in: app)
+        editor.typeText("Something first")
+        let today = stamp(of: Date())
+
+        chooseFromStatusMenu("todaysNote", in: app)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String) == "# \(today)\n\nPlans: " },
+            "today's note: \(String(describing: editor.value))")
+        XCTAssertFalse(noteNames().contains("\(today).md"), "nothing written before anything is typed")
+        editor.typeText("call Anna")
+        chooseFromStatusMenu("newNote", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "Idea: " }, "a new note starts from its template")
+        XCTAssertTrue(waitUntil { noteNames().contains("\(today).md") }, "files: \(noteNames())")
+
+        chooseFromStatusMenu("todaysNote", in: app)
+        XCTAssertTrue(
+            waitUntil { (editor.value as? String)?.hasSuffix("Plans: call Anna") == true },
+            "the same note opens again: \(String(describing: editor.value))")
+        XCTAssertEqual(noteNames().filter { $0.hasPrefix(today) }, ["\(today).md"])
+        app.terminate()
+    }
+
+    // MARK: Settings
+
+    @MainActor
+    func testFontChooserPicksAFamilyAndCloses() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let other = app.buttons["otherFontsButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.click()
+
+        let search = app.textFields["fontSearchField"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the chooser opens over Settings")
+        // Typed straight away, with no click: the search has the keyboard, not the main shortcut's recorder, which
+        // took it before and would have recorded the keys.
+        guard waitUntil(timeout: 5, { hasKeyboard(search) }) else {
+            XCTFail("the search takes the keyboard as the chooser opens")
+            return
         }
-        let keep = tiles.matching(NSPredicate(format: "label == %@", "Keep me")).firstMatch
-        keep.rightClick()
-        XCTAssertTrue(menuItem("Pin").waitForExistence(timeout: 5), "a right-click opens the note's menu")
-        menuItem("Pin").click()
-        let keepFile = folder.appending(path: "notes/Keep me.md")
-        XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: keepFile, encoding: .utf8))?.contains("pinned: true") == true },
-            "the note is pinned")
-        XCTAssertFalse(menuItems.firstMatch.exists, "choosing closes the menu")
+        app.typeText("Georgia")
+        let georgia = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Georgia")).firstMatch
+        XCTAssertTrue(georgia.waitForExistence(timeout: 5), "the search finds a font every Mac has")
+        georgia.click()
 
-        tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch.rightClick()
-        menuItem("Delete").click()
-        let trash = folder.appending(path: "notes/.trash")
-        XCTAssertTrue(
-            waitUntil { (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == ["Old plan.md"] },
-            "the note waits in the trash")
-        XCTAssertTrue(waitUntil { tiles.count == 1 }, "and leaves the gallery")
+        search.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5), "Esc closes the chooser")
+        XCTAssertTrue(app.buttons["backButton"].exists, "and leaves Settings open")
+        // Read once the chooser is closed: while it is open, Settings behind it are out of VoiceOver's reach.
+        XCTAssertTrue(waitUntil { other.label == "Georgia" }, "the Choose… segment names the chosen family")
+        app.terminate()
+    }
 
-        app.buttons["sourceButton"].click()
-        app.buttons["Trash"].click()
-        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "Old plan" }, "the trash shows it")
-        tiles.firstMatch.rightClick()
-        XCTAssertTrue(menuItem("Restore").waitForExistence(timeout: 5), "the trash offers its own actions")
-        XCTAssertTrue(menuItem("Delete Forever…").exists)
+    /// Once a family is chosen, the four built-in faces still show their names. The name of a choice once drawn in the
+    /// accent gradient vanished when another took the gradient as the family's segment changed (the owner's report,
+    /// 2026-10-01).
+    @MainActor
+    func testFontChoicesKeepTheirNamesAfterAFamilyIsChosen() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])
+        XCTAssertTrue(app.textViews["noteEditor"].waitForExistence(timeout: 10))
+        app.buttons["galleryButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let other = app.buttons["otherFontsButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        app.buttons["Serif"].click()
+        other.click()
+        let family = app.buttons["American Typewriter"]
+        XCTAssertTrue(family.waitForExistence(timeout: 5), "the chooser lists a font every Mac has")
+        family.click()
+        app.buttons["Close"].firstMatch.click()  // the panel's ×
+        XCTAssertTrue(app.textFields["fontSearchField"].waitForNonExistence(timeout: 5), "the × closes the chooser")
+        app.buttons["Default"].click()
+        for name in ["Default", "Rounded", "Serif", "Mono"] {
+            XCTAssertTrue(hasInk(app.buttons[name]), "\(name) is still written on its segment")
+        }
+        app.terminate()
+    }
+
+    /// The menu of what the main shortcut opens drops over the cards below its own, and every choice in it takes a
+    /// click, not only the first two (the owner's report, 2026-10-01).
+    @MainActor
+    func testEveryChoiceOfWhatTheMainShortcutOpensTakesAClick() {
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://new"])  // the sheet without the menu bar
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        app.buttons["galleryButton"].click()
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let dropdown = app.buttons["mainShortcutOpensButton"]
+        XCTAssertTrue(dropdown.waitForExistence(timeout: 5))
+        dropdown.click()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label == %@", "The Last Note")).firstMatch.waitForExistence(
+                timeout: 5), "the menu opens")
+        dropdown.click()
+        for choice in ["Search", "A New Note", "Where You Left Off"] {
+            dropdown.click()
+            let row = app.buttons.matching(NSPredicate(format: "label == %@", choice)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(choice) is in the menu")
+            row.click()
+            XCTAssertTrue(
+                waitUntil { dropdown.value as? String == choice }, "\(choice) is chosen: \(dropdown.value ?? "")")
+        }
+        app.terminate()
+    }
+
+    @MainActor
+    func testAccentColorIsChosenInSettings() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let ocean = app.buttons["Ocean"]
+        XCTAssertTrue(ocean.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mint"].isSelected, "mint is the default")
+        ocean.click()
+        XCTAssertTrue(waitUntil { ocean.isSelected && !app.buttons["Mint"].isSelected }, "one swatch is chosen")
+        app.terminate()
+    }
+
+    /// A card that comes over Settings on its own takes the keys from the field under it.
+    /// The archive's count ends while a template is being typed in, and "Turn off the archive?" comes over the field:
+    /// what was typed then went into the template under the dimming (a shortcut being recorded kept the keys too).
+    @MainActor
+    func testACardThatComesOnItsOwnTakesTheKeysFromTheFieldUnderIt() throws {
+        let archive = notes.appending(path: "Archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try Data("# Old\n".utf8).write(to: archive.appending(path: "Old 2026-01-01.md"))
+        let app = launchLeaf(arguments: ["-testingCountDelay", "6"])
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("gallery", in: app)
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let archiveSwitch = app.descendants(matching: .any)["archiveSwitch"].firstMatch
+        let template = app.textViews["newNoteTemplateField"]
+        // Settings are a lazy stack: the cards exist once they are scrolled into view.
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        for _ in 0..<10 where !(archiveSwitch.isHittable && template.isHittable) {
+            settings.scroll(byDeltaX: 0, deltaY: -200)
+        }
+        XCTAssertTrue(archiveSwitch.isHittable && template.isHittable, "the Storage and Templates cards show")
+
+        archiveSwitch.click()  // off: the archived note is counted first, for 6 seconds
+        template.click()
+        template.typeText("Idea")
+        let leave = app.buttons["leaveArchivedButton"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask what becomes of the archived note")
+        app.typeText("zz")
+        app.typeKey(.escape, modifierFlags: [])  // the question's Cancel: the archive stays on
+
+        XCTAssertTrue(leave.waitForNonExistence(timeout: 5), "Esc answers the question")
+        XCTAssertEqual(template.value as? String, "Idea", "nothing typed over the question reaches the template")
+
+        // A size half typed as the question comes is put back, not settled at 8.
+        let size = app.textFields["fontSizeField"]
+        archiveSwitch.click()  // counted again, while the Writing card scrolls into view
+        settings.scroll(byDeltaX: 0, deltaY: 5000)  // to the top at once: each scroll takes a second of the count
+        for _ in 0..<5 where !size.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
+        XCTAssertTrue(size.isHittable, "the Size field shows")
+        let sizeBefore = size.value as? String
+        size.click()
+        size.typeKey("a", modifierFlags: .command)
+        size.typeText("1")  // of 16
+        XCTAssertTrue(leave.waitForExistence(timeout: 10), "Settings ask again")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitUntil { !menuItems.firstMatch.exists }, "Esc closes the menu")
-        XCTAssertTrue(tiles.firstMatch.exists, "and leaves the sheet open")
-        app.buttons["sourceButton"].click()
-        app.buttons["trashActionsButton"].click()  // Restore and Empty unfold under the trash's row
-        app.buttons["emptyTrashButton"].click()
-        app.buttons["confirmDeleteButton"].click()
+        XCTAssertTrue(leave.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(size.value as? String, sizeBefore, "the size stays as it was")
+        app.terminate()
+    }
+
+    /// Settings' Choose… buttons are named for what a press does, for VoiceOver (DS-3.26): five of them read
+    /// "Choose…" alone.
+    @MainActor
+    func testSettingsChooseButtonsSayWhatTheyChoose() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("settings", in: app)
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        var missing = [
+            "Choose Notes Folder", "Choose Archive Folder", "Choose Font", "Choose Backup Folder",
+            "Choose Files to Import",
+        ]
+        // A lazy stack: each card is there only while it is scrolled into view.
+        for _ in 0..<15 where !missing.isEmpty {
+            missing.removeAll { app.buttons[$0].exists }
+            settings.scroll(byDeltaX: 0, deltaY: -300)
+        }
+        XCTAssertEqual(missing, [], "not found by these names")
+        app.terminate()
+    }
+
+    /// The theme follows the setting at once, in a testing run too: there every read of the settings made a new
+    /// store, and the app listened to one Settings never wrote to (the owner's report, 2026-12-05).
+    @MainActor
+    func testTheThemeFollowsTheSetting() {
+        let app = launchLeaf()
+        _ = showSheet(in: app)
+        chooseFromStatusMenu("settings", in: app)
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let sheet = app.dialogs.firstMatch
+        let light = app.buttons["Light"]
+        let dark = app.buttons["Dark"]
+        for _ in 0..<5 where !dark.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }
+        light.click()
+        XCTAssertTrue(waitUntil { light.isSelected })
+        let inLight = settled { topBrightness(of: sheet) }
+        dark.click()
+        XCTAssertTrue(waitUntil(timeout: 5) { topBrightness(of: sheet) < inLight - 60 }, "the sheet goes dark")
+        light.click()
+        app.terminate()
+    }
+
+    @MainActor
+    func testSettingsFromTheMenuBarGoBackToTheGallery() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("A note")
+        chooseFromStatusMenu("settings", in: app)
+        let back = app.buttons["backButton"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Settings open over the note")
+        back.click()
+        XCTAssertTrue(app.buttons["sortButton"].waitForExistence(timeout: 5), "Back leads to the gallery")
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 1 && tiles.firstMatch.label == "A note" }, "with the note saved")
+        app.terminate()
+    }
+
+    // MARK: Welcome
+
+    /// Welcome takes the keyboard as it shows, so the arrow keys turn its pages (CV-11.6). Only the first page's:
+    /// the next one holds a shortcut recorder, which must never record in a test.
+    @MainActor
+    func testWelcomeTurnsAPageWithTheArrowKey() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        let hello = app.staticTexts["Welcome to Leaf"]
+        XCTAssertTrue(hello.waitForExistence(timeout: 5), "the tour shows at launch")
+        chooseFromStatusMenu("toggleSheet", in: app)  // hidden by the click on the status item, then shown again
+        XCTAssertTrue(waitUntil { hello.isHittable }, "the tour shows again")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Always one keystroke away"].waitForExistence(timeout: 5), "→ turns the page")
+        app.terminate()
+    }
+
+    /// Welcome's art is a picture, hidden from VoiceOver (DS-3.26). None on any page.
+    @MainActor
+    func testWelcomeShowsVoiceOverNoPictures() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        var shown: [String] = []
+        for page in 1...6 {
+            if page > 1 { turnWelcome(to: page, in: app) }
+            let images = app.dialogs.images  // the sheet is a panel: a dialog to XCUI, not a window
+            // Watched for a while: the page fades in after its step shows.
+            if waitUntil(timeout: 1, { images.count > 0 }) {
+                shown.append("page \(page): \(images.allElementsBoundByIndex.map(\.label))")
+            }
+        }
+        XCTAssertEqual(shown, [], "pictures VoiceOver reads")
+        app.terminate()
+    }
+
+    /// Welcome's recorders say what the rules say about a shortcut, as Settings' do (DS-3.10). The main shortcut is
+    /// its default ⌥Space, which the rules note, set for this run only in the argument domain: nothing is recorded or
+    /// written to the defaults, and the owner's own shortcut cannot change the test.
+    @MainActor
+    func testWelcomeFlagsAShortcutTheRulesFlag() {
+        let app = launchLeaf(arguments: [
+            "-welcomeShown", "NO", "-KeyboardShortcuts_toggleSheet",
+            // A quoted plist string: bare, the JSON is read as a broken plist and dropped.
+            #""{\"carbonKeyCode\":49,\"carbonModifiers\":2048}""#,
+        ])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        turnWelcome(to: 2, in: app)
+        let mark = app.dialogs.buttons.matching(NSPredicate(format: "label == %@", "Show or Hide the Sheet")).firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "the rule's mark shows beside the recorder")
         XCTAssertTrue(
-            waitUntil { ((try? FileManager.default.contentsOfDirectory(atPath: trash.path)) ?? []).isEmpty },
-            "emptying the trash deletes it for good")
-        XCTAssertEqual(noteNames(), ["Keep me.md"])
+            (mark.value as? String)?.hasPrefix("⌥ keys also type") == true, "with its words: \(mark.value ?? "")")
+        app.terminate()
+    }
+
+    /// A global shortcut that repeats another global one is flagged, though an in-sheet action has the other's title
+    /// too ("Show Gallery"): the others were kept by title, and the in-sheet one took the global one's place. Both are
+    /// ⌃⌥G for this run only, in the argument domain.
+    @MainActor
+    func testAShortcutRepeatingAnotherGlobalOneIsFlagged() {
+        let sameKeys = #""{\"carbonKeyCode\":5,\"carbonModifiers\":6144}""#  // ⌃⌥G, a quoted plist string
+        let app = launchLeaf(arguments: [
+            "-welcomeShown", "NO", "-KeyboardShortcuts_newNote", sameKeys, "-KeyboardShortcuts_gallery", sameKeys,
+        ])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for page in 2...3 { turnWelcome(to: page, in: app) }
+        let mark = app.dialogs.buttons.matching(
+            NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "New Note", "Already used")
+        ).firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "New Note says Show Gallery has its keys")
+        app.terminate()
+    }
+
+    /// Welcome's step mark stays in the middle of the footer whichever buttons stand beside it, and VoiceOver reads
+    /// it; Back's name shows (it was white on its white capsule).
+    @MainActor
+    func testWelcomeFooterKeepsItsPlace() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let sheet = app.dialogs.firstMatch
+        let mark = sheet.descendants(matching: .any)["welcomeStep"]
+        XCTAssertEqual(mark.label, "Step 1 of 6")
+        var wrong: [String] = []
+        for page in 1...6 {
+            if page > 1 { turnWelcome(to: page, in: app) }
+            let middle = settled { mark.frame.midX }
+            if abs(middle - sheet.frame.midX) > 1 {
+                wrong.append("page \(page): at \(middle), the sheet's middle \(sheet.frame.midX)")
+            }
+            if page == 2 {
+                XCTAssertTrue(
+                    waitUntil(timeout: 3) { hasInk(app.buttons["welcomeBack"], isMiddleOnly: true) },
+                    "Back's name shows")
+            }
+        }
+        XCTAssertEqual(wrong, [])
+        app.terminate()
+    }
+
+    /// Every Welcome page fits the sheet: Skip and Next stay where the first page has them. The fifth page was taller
+    /// than the sheet and pushed them past its edges.
+    @MainActor
+    func testWelcomePagesFitTheSheet() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let skip = app.buttons["welcomeSkip"]
+        let next = app.buttons["welcomeNext"]
+        let first = (skip: skip.frame, next: next.frame)
+        var moved: [String] = []
+        for page in 2...5 {  // the last page has neither
+            turnWelcome(to: page, in: app)
+            let frames = settled { [skip.frame, next.frame] }
+            if frames != [first.skip, first.next] { moved.append("page \(page): Skip, Next \(frames)") }
+        }
+        XCTAssertEqual(moved, [], "on the first page: Skip \(first.skip), Next \(first.next)")
+        app.terminate()
+    }
+
+    /// Welcome's look page offers what Settings does: the accent colour and all five font choices, Choose… opening
+    /// the font chooser over the tour.
+    @MainActor
+    func testWelcomeLookOffersSettingsChoices() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for page in 2...4 { turnWelcome(to: page, in: app) }
+        XCTAssertTrue(app.staticTexts["Make it yours"].exists, "the look page")
+        let sheet = app.dialogs.firstMatch
+        _ = settled { sheet.buttons["Default"].frame }
+        XCTAssertEqual(["Ocean", "Gold", "Mono", "Choose Font"].filter { !sheet.buttons[$0].exists }, [], "missing")
+        // In a row beside the name, as in Settings (the owner's report, 2026-12-05): they stood in a column, then
+        // under the name.
+        XCTAssertEqual(sheet.buttons["Default"].frame.midY, sheet.buttons["Mono"].frame.midY, "the fonts in a row")
+        XCTAssertEqual(
+            sheet.buttons["Default"].frame.midY, sheet.staticTexts["Font"].frame.midY, accuracy: 4,
+            "beside their name")
+        // The tour is always opaque, so its transparency setting showed nothing: it lives in Settings alone.
+        XCTAssertFalse(sheet.descendants(matching: .any)["Transparency"].exists, "no transparency in the tour")
+        sheet.buttons["Choose Font"].click()
+        XCTAssertTrue(app.textFields["fontSearchField"].waitForExistence(timeout: 5), "the chooser opens over Welcome")
+        app.terminate()
+    }
+
+    /// Every page with a picture keeps it in a sheet of the first size (the owner's report, 2026-12-05): the look page
+    /// and the keys page left theirs out, short of room. A page that shows its picture has the toolbar, the picture
+    /// and a gap above its title.
+    @MainActor
+    func testWelcomePagesShowTheirPictures() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        let sheet = app.dialogs.firstMatch
+        let titles = [
+            "Welcome to Leaf", nil, "Shortcuts that work everywhere", "Make it yours", "Inside the sheet",
+            "You are all set",
+        ]
+        var bare: [String] = []
+        for (index, title) in titles.enumerated() {
+            if index > 0 { turnWelcome(to: index + 1, in: app) }
+            guard let title else { continue }
+            let text = sheet.staticTexts[title]
+            XCTAssertTrue(text.waitForExistence(timeout: 3), title)
+            if settled({ text.frame.minY }) - sheet.frame.minY < 44 + 64 + 8 { bare.append(title) }
+        }
+        XCTAssertEqual(bare, [], "pages without their picture")
+        app.terminate()
+    }
+
+    /// Welcome's last page shows the notes folder and offers to choose another (the owner's report, 2026-12-05). Not
+    /// pressed: it opens a modal panel.
+    @MainActor
+    func testWelcomeOffersTheNotesFolder() {
+        let app = launchLeaf(arguments: ["-welcomeShown", "NO"])
+        XCTAssertTrue(app.staticTexts["Welcome to Leaf"].waitForExistence(timeout: 5), "the tour shows at launch")
+        for page in 2...6 { turnWelcome(to: page, in: app) }
+        let sheet = app.dialogs.firstMatch
+        XCTAssertTrue(sheet.buttons["startWritingButton"].exists, "the last page")
+        XCTAssertTrue(sheet.buttons["Choose Notes Folder"].exists, "a folder can be chosen")
+        let path = sheet.staticTexts.matching(NSPredicate(format: "value ENDSWITH %@", "/notes")).firstMatch
+        XCTAssertTrue(path.exists, "the folder in use is named")
+        app.terminate()
+    }
+
+    // MARK: Backups and failed saves
+
+    /// A backup by hand, a note changed outside, a restore: the backed-up text is back and the newer one waits in the
+    /// trash, with a backup made just before the restore.
+    @MainActor
+    func testARestoreBringsTheBackedUpTextBackAndKeepsTheNewer() throws {
+        let backups = folder.appending(path: "backups")
+        let app = launchLeaf(arguments: ["-backupFolderPath", backups.path, "-dailyBackups", "YES"])
+        let editor = showSheet(in: app)
+        editor.typeText("Plan\nfirst version")
+        chooseFromStatusMenu("gallery", in: app)
+        app.typeKey(",", modifierFlags: .command)  // Settings
+        let backUp = app.buttons["backUpNowButton"]
+        // Settings are a lazy stack: the backups card exists once it is scrolled into view.
+        let settings = app.scrollViews.firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        for _ in 0..<10 where !backUp.exists { settings.scroll(byDeltaX: 0, deltaY: -600) }
+        XCTAssertTrue(backUp.waitForExistence(timeout: 5))
+        func madeBackups() -> [String] { names(in: backups).filter { $0.hasPrefix("Leaf Backup ") } }
+        XCTAssertTrue(waitUntil { madeBackups().count == 1 }, "the daily backup is made at once")
+        // The daily one may predate the note's text; one by hand holds it for sure.
+        XCTAssertTrue(waitUntil { backUp.isEnabled })
+        let seen = Date()
+        _ = waitUntil { Date().timeIntervalSince(seen) > 1.1 }  // backups are named to the second
+        backUp.click()
+        XCTAssertTrue(waitUntil { madeBackups().count == 2 }, "Back Up Now makes another: \(madeBackups())")
+
+        let note = notes.appending(path: "Plan.md")
+        let original = try String(contentsOf: note, encoding: .utf8)
+        XCTAssertTrue(original.hasSuffix("Plan\nfirst version"))
+        try original.replacingOccurrences(of: "first version", with: "changed outside").write(
+            to: note, atomically: true, encoding: .utf8)
+
+        let openRestore = app.buttons["openRestoreButton"]
+        XCTAssertTrue(waitUntil { openRestore.isEnabled })
+        openRestore.click()
+        let restoreButtons = app.buttons.matching(identifier: "restoreBackupButton")
+        XCTAssertTrue(restoreButtons.firstMatch.waitForExistence(timeout: 5))
+        restoreButtons.firstMatch.click()  // the newest: the one made by hand
+        app.buttons["confirmRestoreButton"].click()
+
+        XCTAssertTrue(
+            waitUntil { savedText(of: note) == original }, "the backed-up text is back")
+        let trashed = notes.appending(path: ".trash/Plan.md")
+        XCTAssertTrue(
+            try String(contentsOf: trashed, encoding: .utf8).hasSuffix("changed outside"),
+            "the newer text waits in the trash")
+        XCTAssertEqual(madeBackups().count, 3, "a backup was made just before the restore")
+        app.terminate()
+    }
+
+    /// Quitting with text that could not be saved asks first, and Leaf goes on working while it asks: run inside a
+    /// task, the question held the main queue, and a save tried again meanwhile waited for the answer.
+    @MainActor
+    func testTheQuitQuestionLetsSavesGoOn() throws {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Kept")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
+        let file = try XCTUnwrap(noteNames().first.map { notes.appending(path: $0) })
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
+        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
+        editor.typeText("\nmore")
+        let ok = app.sheets.firstMatch.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
+        ok.click()
+
+        chooseFromStatusMenu("quit", in: app)
+        let quitAnyway = app.dialogs.buttons["Quit Anyway"]  // not its Touch Bar copy
+        XCTAssertTrue(quitAnyway.waitForExistence(timeout: 10), "quitting asks")
+        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
+        XCTAssertTrue(
+            waitUntil(timeout: 10) { savedText(of: file).hasSuffix("Kept\nmore") }, "saved while it asks")
+        XCTAssertTrue(quitAnyway.exists, "still asking")
+        quitAnyway.typeKey(.escape, modifierFlags: [])  // Cancel
+        XCTAssertTrue(quitAnyway.waitForNonExistence(timeout: 5))
+        chooseFromStatusMenu("quit", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "nothing unsaved: it quits without asking")
+    }
+
+    /// Sticky Note on a note whose save fails does nothing until the text is saved, then opens it under its title's
+    /// name. The command went on once a save tried again went through, unrenamed: the next save renamed the file after
+    /// its place was taken, and the window looked for it where it no longer was.
+    @MainActor
+    func testStickyNoteAfterAFailedSaveOpensTheNote() throws {
+        let app = launchLeaf(arguments: ["-testingSettleDelay", "4"])
+        let editor = showSheet(in: app)
+        editor.typeText("Kept")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("Kept") }, "saved: \(noteNames())")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
+        let writable: [FileAttributeKey: Any] = [.posixPermissions: 0o755]
+        editor.typeText(" more")
+        let ok = app.sheets.firstMatch.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the save fails and says so")
+        ok.click()
+        let stickyNote = menuItem("Sticky Note", in: app)
+
+        app.buttons["moreButton"].click()
+        stickyNote.click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertFalse(sticky.waitForExistence(timeout: 2), "its save fails as well")
+        try FileManager.default.setAttributes(writable, ofItemAtPath: notes.path)
+        XCTAssertFalse(sticky.waitForExistence(timeout: 8), "nothing opens before the text is saved")
+        XCTAssertFalse(app.sheets.firstMatch.exists, "and nothing fails")
+        XCTAssertEqual(editor.value as? String, "Kept more", "the note stays in the sheet")
+
+        app.buttons["moreButton"].click()
+        stickyNote.click()
+        XCTAssertTrue(sticky.waitForExistence(timeout: 15), "chosen again once saved, it opens")
+        XCTAssertEqual(sticky.value as? String, "Kept more")
+        XCTAssertEqual(noteNames(), ["Kept more.md"], "named after its title")
+        app.terminate()
+    }
+
+    /// A daily backup that fails says so as the sheet opens, naming the folder it could not read, and once a day only:
+    /// the next launch fails again without a word (CV-6.2).
+    @MainActor
+    func testAFailedDailyBackupIsSaidOnceADayAsTheSheetOpens() throws {
+        let locked = notes.appending(path: "Locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let backups = folder.appending(path: "backups")
+        let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
+        // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
+        let isTried = { FileManager.default.fileExists(atPath: backups.path) }
+
+        var app = launchLeaf(arguments: arguments)
+        XCTAssertTrue(waitUntil(isTried), "the daily backup is tried as the notes folder opens")
+        _ = showSheet(in: app)
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the sheet says the backup failed")
+        let naming = NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "No backup was made", "Locked")
+        XCTAssertTrue(alert.staticTexts.matching(naming).firstMatch.exists, "it names the folder")
+        alert.buttons["OK"].click()
+        app.terminate()
+
+        try FileManager.default.removeItem(at: backups)
+        app = launchLeaf(resetsSettings: false, arguments: arguments)
+        XCTAssertTrue(waitUntil(isTried), "and fails again at the next launch")
+        _ = showSheet(in: app)
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "not again the same day")
+        // Opened again seconds later, when the failure has surely come in: still nothing.
+        chooseFromStatusMenu("toggleSheet", in: app)
+        _ = showSheet(in: app)
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "nor at the next opening")
+        app.terminate()
+    }
+
+    // MARK: One editor at a time
+
+    /// A note pinned into its own window: typing there saves the file, the gallery brings the window forward instead
+    /// of opening the note twice, and the window comes back after a relaunch.
+    @MainActor
+    func testANoteOpensInItsOwnWindowAndComesBack() throws {
+        var app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Pinned")
+        chooseFromStatusMenu("newNote", in: app)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        tiles.matching(NSPredicate(format: "label == %@", "Pinned")).firstMatch.rightClick()
+        menuItem("Sticky Note", in: app).click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
+        sticky.typeText(" note")
+        let file = notes.appending(path: "Pinned.md")
+        XCTAssertTrue(
+            waitUntil { savedText(of: file).hasSuffix("Pinned note") },
+            "typing in the window saves the note")
+
+        // The gallery brings the window forward: the sheet does not open the note a second time.
+        chooseFromStatusMenu("gallery", in: app)
+        let pinned = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 5), "the gallery lists the note again")  // it reloads first
+        pinned.click()
+        XCTAssertTrue(waitUntil { hasKeyboard(sticky) }, "the window comes forward")
+        XCTAssertFalse(app.textViews["noteEditor"].waitForExistence(timeout: 1), "the sheet does not open the note")
+        XCTAssertEqual(tiles.count, 2, "it stays in the gallery")
+        XCTAssertTrue(sticky.exists, "and the window stays open")
+        app.terminate()
+
+        app = launchLeaf(resetsSettings: false)
+        XCTAssertTrue(app.textViews["stickyEditor"].waitForExistence(timeout: 10), "the window is back")
+        XCTAssertTrue((app.textViews["stickyEditor"].value as? String)?.hasSuffix("Pinned note") == true)
+        app.buttons["closeStickyButton"].click()
+        XCTAssertTrue(app.textViews["stickyEditor"].waitForNonExistence(timeout: 5), "the close button closes it")
         app.terminate()
     }
 
@@ -1343,10 +1459,10 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Plan\none\ntwo")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two") }, "the note is saved")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("two") }, "the note is saved")
 
         // Another app or Mac edits the file.
-        let file = folder.appending(path: "notes/\(try XCTUnwrap(noteNames().first))")
+        let file = notes.appending(path: "\(try XCTUnwrap(noteNames().first))")
         let onDisk = try String(contentsOf: file, encoding: .utf8)
         try onDisk.replacingOccurrences(of: "two", with: "two (outside)").write(
             to: file, atomically: true, encoding: .utf8)
@@ -1355,7 +1471,7 @@ final class SheetFlowUITests: XCTestCase {
 
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\nthree")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("two (outside)\nthree") }, "typing goes on after it")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("two (outside)\nthree") }, "typing goes on after it")
         XCTAssertEqual(noteNames().count, 1, "no conflict copy")
         app.terminate()
     }
@@ -1377,13 +1493,12 @@ final class SheetFlowUITests: XCTestCase {
 
         first.click()  // it opens, slowly
         // Another Mac edits the file while it opens, then the note is pinned from the gallery.
-        let file = folder.appending(path: "notes/First.md")
+        let file = notes.appending(path: "First.md")
         let onDisk = try String(contentsOf: file, encoding: .utf8)
         try onDisk.replacingOccurrences(of: "\none", with: "\none (outside)").write(
             to: file, atomically: true, encoding: .utf8)
         first.rightClick()
-        let pin = app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Pin"))
-            .firstMatch
+        let pin = menuItem("Pin", in: app)
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.click()
 
@@ -1393,7 +1508,7 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\ntwo")
         XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one (outside)\ntwo") == true },
+            waitUntil { savedText(of: file).hasSuffix("one (outside)\ntwo") },
             "the edit made elsewhere stays: \(notesText())")
         XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("pinned: true"), "and so does the pin")
         app.terminate()
@@ -1416,14 +1531,13 @@ final class SheetFlowUITests: XCTestCase {
 
         windowed.click()  // it opens into the sheet, slowly
         windowed.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 15), "it opens in its own window")
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(sticky.exists, "the window stays")
         XCTAssertFalse(
-            editor.exists && (editor.value as? String) == "Windowed", "the sheet does not open the note as well")
+            waitUntil(timeout: 6) { editor.exists && (editor.value as? String) == "Windowed" },
+            "the sheet does not open the note as well")
+        XCTAssertTrue(sticky.exists, "the window stays")
         app.terminate()
     }
 
@@ -1441,18 +1555,14 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
 
         app.buttons.matching(NSPredicate(format: "label == %@", "Open in the Sheet")).firstMatch.click()
         func sheetShowsTheNote() -> Bool { editor.exists && (editor.value as? String)?.hasPrefix("Windowed") == true }
-        Thread.sleep(forTimeInterval: 1)  // within the close's pause
-        XCTAssertTrue(sticky.exists, "the window is still closing")
-        XCTAssertFalse(sheetShowsTheNote(), "the sheet waits for it")
-        XCTAssertTrue(waitUntil { !sticky.exists }, "the window closes")
-        XCTAssertTrue(waitUntil { sheetShowsTheNote() }, "then the sheet shows the note")
+        XCTAssertTrue(waitUntil { sheetShowsTheNote() }, "the sheet shows the note")
+        XCTAssertFalse(sticky.exists, "only once the window has closed")
         app.terminate()
     }
 
@@ -1469,28 +1579,28 @@ final class SheetFlowUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 })
         tiles.matching(NSPredicate(format: "label == %@", "Windowed")).firstMatch.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
+        menuItem("Sticky Note", in: app).click()
         let sticky = app.textViews["stickyEditor"]
         XCTAssertTrue(sticky.waitForExistence(timeout: 5))
 
         let openInSheet = app.buttons.matching(NSPredicate(format: "label == %@", "Open in the Sheet")).firstMatch
         openInSheet.click()
-        Thread.sleep(forTimeInterval: 3)  // within the close's pause
-        XCTAssertTrue(sticky.exists, "the window is still closing")
+        XCTAssertFalse(sticky.waitForNonExistence(timeout: 3), "the window is still closing")
         openInSheet.click()
         XCTAssertTrue(
             waitUntil(timeout: 15) { editor.exists && (editor.value as? String) == "Windowed" }, "the sheet shows it")
         editor.typeText("\nkept")
-        Thread.sleep(forTimeInterval: 4)  // past where a second read would show
+        XCTAssertTrue(waitUntil { editor.value as? String == "Windowed\nkept" })
+        XCTAssertFalse(
+            waitUntil(timeout: 5) { editor.value as? String != "Windowed\nkept" }, "no second read takes its place")
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\nmore")
-        let file = folder.appending(path: "notes/Windowed.md")
+        let file = notes.appending(path: "Windowed.md")
         XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("more") == true },
+            waitUntil { savedText(of: file).hasSuffix("more") },
             "saved: \(notesText())")
         XCTAssertTrue(
-            (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("Windowed\nkept\nmore") == true,
+            savedText(of: file).hasSuffix("Windowed\nkept\nmore"),
             "what was typed stays: \(notesText())")
         app.terminate()
     }
@@ -1501,9 +1611,9 @@ final class SheetFlowUITests: XCTestCase {
     func testAPinMadeAsTheNoteOpensStays() throws {
         let app = launchLeaf(arguments: ["-testingChangeDelay", "4"])
         let editor = showSheet(in: app)
-        let file = folder.appending(path: "notes/Pinned later.md")
+        let file = notes.appending(path: "Pinned later.md")
         try "Pinned later\none".write(to: file, atomically: true, encoding: .utf8)
-        try "Other".write(to: folder.appending(path: "notes/Other.md"), atomically: true, encoding: .utf8)
+        try "Other".write(to: notes.appending(path: "Other.md"), atomically: true, encoding: .utf8)
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
@@ -1511,7 +1621,7 @@ final class SheetFlowUITests: XCTestCase {
         tile.rightClick()
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
+        menuItem("Pin", in: app).click()
         tile.click()  // opens it while the pin is written
 
         XCTAssertTrue(
@@ -1520,42 +1630,41 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\ntwo")
         XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one\ntwo") == true },
+            waitUntil { savedText(of: file).hasSuffix("one\ntwo") },
             "saved: \(notesText())")
         XCTAssertTrue(
-            (try? String(contentsOf: file, encoding: .utf8))?.contains("pinned: true") == true,
+            savedText(of: file).contains("pinned: true"),
             "the pin stays: \(notesText())")
         app.terminate()
     }
 
-    /// With the notes folder chosen through a link, a pin made in the gallery on the sheet's own note stays. The gallery
+    /// With the notes folder chosen through a link, a pin made in the gallery on the sheet's own note stays. It
     /// took the note's listed path (the real one) for another note's than the sheet's (through the link), and wrote the
     /// pin beside the editor, whose next save could go over it.
     @MainActor
     func testAPinOfTheSheetsNoteStaysInALinkedNotesFolder() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         let link = folder.appending(path: "Notes link")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: notes)
         let app = launchLeaf(notesFolder: link)
         let editor = showSheet(in: app)
         editor.typeText("Pinned\none")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("Pinned\none") }, "saved: \(noteNames())")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("Pinned\none") }, "saved: \(noteNames())")
         chooseFromStatusMenu("gallery", in: app)
         let tile = app.buttons.matching(identifier: "noteTile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         tile.rightClick()
         let menuItems = app.buttons.matching(identifier: "noteMenuItem")
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5))
-        menuItems.matching(NSPredicate(format: "label == %@", "Pin")).firstMatch.click()
-        XCTAssertTrue(waitUntil { self.notesText().contains("pinned: true") }, "pinned: \(notesText())")
+        menuItem("Pin", in: app).click()
+        XCTAssertTrue(waitUntil { notesText().contains("pinned: true") }, "pinned: \(notesText())")
         tile.click()
 
         XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Pinned\none" }, "the sheet shows it")
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\ntwo")
-        XCTAssertTrue(waitUntil { self.notesText().hasSuffix("one\ntwo") }, "saved: \(notesText())")
-        XCTAssertTrue(self.notesText().contains("pinned: true"), "the pin stays: \(notesText())")
+        XCTAssertTrue(waitUntil { notesText().hasSuffix("one\ntwo") }, "saved: \(notesText())")
+        XCTAssertTrue(notesText().contains("pinned: true"), "the pin stays: \(notesText())")
         XCTAssertEqual(noteNames().count, 1, "no conflict copy: \(noteNames())")
         app.terminate()
     }
@@ -1568,7 +1677,8 @@ final class SheetFlowUITests: XCTestCase {
         try checkOneReaderAtATime(frontmatter: "---\nid: \(UUID().uuidString)\n---\n")
     }
 
-    /// The same with a file that has no id, which takes a new one at every read: it opened in the sheet and in a window.
+    /// The same with a file that has no id, which takes a new one at every read: it opened in the sheet and in a
+    /// window.
     @MainActor
     func testANoteWithNoIDOpensInOnePlaceOnly() throws {
         try checkOneReaderAtATime(frontmatter: "")
@@ -1582,9 +1692,9 @@ final class SheetFlowUITests: XCTestCase {
             "-testingOpenDelay", "3", "-testingWindowReadDelay", "8", "-testingReloadDelay", "12",
         ])
         let editor = showSheet(in: app)
-        let file = folder.appending(path: "notes/Shared.md")
+        let file = notes.appending(path: "Shared.md")
         try (frontmatter + "Shared\none").write(to: file, atomically: true, encoding: .utf8)
-        try "Other".write(to: folder.appending(path: "notes/Other.md"), atomically: true, encoding: .utf8)
+        try "Other".write(to: notes.appending(path: "Other.md"), atomically: true, encoding: .utf8)
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
@@ -1592,9 +1702,10 @@ final class SheetFlowUITests: XCTestCase {
 
         shared.click()  // it opens into the sheet, slowly
         shared.rightClick()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Sticky Note"))
-            .firstMatch.click()
-        Thread.sleep(forTimeInterval: 4.5)  // the sheet has shown the note; a window's read of it is still to come
+        menuItem("Sticky Note", in: app).click()
+        XCTAssertTrue(
+            waitUntil(timeout: 7) { editor.exists && ["", "Shared\none"].contains(editor.value as? String) },
+            "the sheet has shown the note; a window's read of it is still to come")
         try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "\none", with: "\none (outside)")
             .write(to: file, atomically: true, encoding: .utf8)
 
@@ -1605,14 +1716,14 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil(timeout: 25) { showsTheEdit(sticky) || showsTheEdit(editor) },
             "the note shows, with the edit made elsewhere")
-        let inWindow = showsTheEdit(sticky)
-        let shown = inWindow ? sticky : editor
+        let isInWindow = showsTheEdit(sticky)
+        let shown = isInWindow ? sticky : editor
         shown.typeKey(.downArrow, modifierFlags: .command)
         shown.typeText("\ntwo")
         XCTAssertTrue(
-            waitUntil { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("one (outside)\ntwo") == true },
+            waitUntil { savedText(of: file).hasSuffix("one (outside)\ntwo") },
             "the edit made elsewhere stays: \(notesText())")
-        if inWindow {  // the sheet hides as the window comes forward: it is brought back to look
+        if isInWindow {  // the sheet hides as the window comes forward: it is brought back to look
             if !editor.exists { chooseFromStatusMenu("toggleSheet", in: app) }
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             XCTAssertFalse(
@@ -1621,79 +1732,7 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// The text of every note file, for checks that do not care about names.
-    private func notesText() -> String {
-        noteNames().compactMap { try? String(contentsOf: folder.appending(path: "notes/\($0)"), encoding: .utf8) }
-            .joined(separator: "\n")
-    }
-
-    @MainActor
-    /// Opens the leaf's menu in the menu bar, again if it did not open, and clicks the item where it stands, as a
-    /// person would. XCUITest's own click on a menu item first waits to see the menu open, and in a full run that wait
-    /// timed out now and then with the menu open in front of it (CI-7).
-    private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
-        let statusItem = app.statusItems["leafStatusItem"]
-        XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
-        let item = statusItem.menuItems[identifier]  // scoped: main menu items may share an identifier
-        for _ in 0..<3 where !item.isHittable {  // the items exist while the menu is closed too
-            statusItem.click()
-            _ = waitUntil(timeout: 3) { item.isHittable }
-        }
-        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-    }
-
-    /// Delete When Unused unfolds its choices in the More menu; one writes the period and the day into the note.
-    @MainActor
-    func testDeleteWhenUnusedWritesThePeriod() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("Scratch\nline")
-        app.buttons["moreButton"].click()
-        let items = app.buttons.matching(identifier: "noteMenuItem")
-        let item = items.matching(NSPredicate(format: "label == %@", "Delete When Unused")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "the More menu offers it")
-        item.click()
-        let week = items.matching(NSPredicate(format: "label == %@", "After a Week")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 5), "its choices unfold under it")
-        week.click()
-        let notes = folder.appending(path: "notes")
-        XCTAssertTrue(
-            waitUntil {
-                ((try? FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil)) ?? [])
-                    .filter { $0.pathExtension == "md" }
-                    .contains {
-                        (try? String(contentsOf: $0, encoding: .utf8))?.contains("delete-after: 7\ndeletes: ") == true
-                    }
-            }, "the note deletes itself after a week")
-        app.terminate()
-    }
-
-    /// Remind Me in the right-click menu writes the reminder at the end of the checklist item.
-    @MainActor
-    func testRemindMeWritesTheReminder() {
-        let app = launchLeaf()
-        let editor = showSheet(in: app)
-        editor.typeText("- [ ] Call Anna")
-        editor.rightClick()
-        // The Format menu holds one too; the one on screen tops the right-click menu.
-        let reminds = app.menuItems.matching(NSPredicate(format: "title == %@", "Remind Me"))
-        XCTAssertTrue(
-            waitUntil { reminds.allElementsBoundByIndex.contains { $0.isHittable } },
-            "a checklist item offers Remind Me")
-        guard let remind = reminds.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return }
-        // By coordinate, as `chooseFromStatusMenu` does: XCUITest's own hover waits for a menu-open notification that
-        // a submenu of a context menu does not always send.
-        remind.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
-        let tomorrowMorning = remind.menuItems["Tomorrow Morning (9:00)"]
-        XCTAssertTrue(waitUntil { tomorrowMorning.isHittable }, "Remind Me opens its times")
-        tomorrowMorning.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        let tomorrow = Calendar.current.dateComponents(
-            [.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
-        let day = String(format: "%04d-%02d-%02d", tomorrow.year!, tomorrow.month!, tomorrow.day!)
-        XCTAssertTrue(
-            waitUntil { (editor.value as? String) == "- [ ] Call Anna (@\(day) 09:00)" }, "\(editor.value ?? "")")
-        app.terminate()
-    }
+    // MARK: Encrypted notes
 
     /// Encrypt… in the More menu seals the note under a typed password; the note locks as the sheet hides, and only
     /// its password opens it again (ADR-0018). Testing runs keep no password, so Touch ID never asks.
@@ -1703,13 +1742,12 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
         app.buttons["moreButton"].click()
-        let encrypt = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Encrypt…")).firstMatch
+        let encrypt = menuItem("Encrypt…", in: app)
         XCTAssertTrue(encrypt.waitForExistence(timeout: 5), "the More menu offers it")
         encrypt.click()
         let password = app.secureTextFields["encryptPasswordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
-        let plain = "The title stays unencrypted."  // the pictures are sealed too (whole-note encryption design)
+        let plain = "The title stays unencrypted."  // the pictures are sealed too (ADR-0020)
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", plain, plain)).firstMatch.exists,
             "the card says what stays plain")
@@ -1721,7 +1759,7 @@ final class SheetFlowUITests: XCTestCase {
         app.buttons["encryptButton"].click()
         XCTAssertTrue(
             waitUntil {
-                self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") && !self.notesText().contains("secret")
+                notesText().contains("BEGIN LEAF ENCRYPTED NOTE") && !notesText().contains("secret")
             },
             "the file holds only the sealed text")
         XCTAssertEqual(editor.value as? String, "Diary\nsecret words", "it stays open while the sheet is up")
@@ -1732,7 +1770,7 @@ final class SheetFlowUITests: XCTestCase {
         let field = app.secureTextFields["unlockPasswordField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "it locked as the sheet hid")
         XCTAssertFalse(app.textViews["noteEditor"].exists)
-        XCTAssertTrue(waitUntil { self.noteNames() == ["Diary.md"] }, "named after its title: \(noteNames())")
+        XCTAssertTrue(waitUntil { noteNames() == ["Diary.md"] }, "named after its title: \(noteNames())")
         field.click()
         field.typeText("wrong\r")
         XCTAssertTrue(app.staticTexts["Wrong password."].waitForExistence(timeout: 5))
@@ -1747,7 +1785,6 @@ final class SheetFlowUITests: XCTestCase {
     /// A sealed note whose block is damaged says so under its lock: it had nothing to press and no word why.
     @MainActor
     func testADamagedEncryptedNoteSaysSo() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         let damaged = "-----BEGIN LEAF ENCRYPTED NOTE-----\nAgA=\n-----END LEAF ENCRYPTED NOTE-----\n"  // no opening
         try damaged.write(to: notes.appending(path: "Broken.md"), atomically: true, encoding: .utf8)
@@ -1767,7 +1804,6 @@ final class SheetFlowUITests: XCTestCase {
     /// say it opens only on that Mac. (A testing run takes every Touch ID opening as another Mac's.)
     @MainActor
     func testANoteForBothWaysFromAnotherMacOpensWithItsPassword() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         try (Self.sealedForBothWays.joined(separator: "\n") + "\n").write(
             to: notes.appending(path: "Both.md"), atomically: true, encoding: .utf8)
@@ -1790,25 +1826,10 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
-    private static let sealedForBothWays = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
-        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
-        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
-        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
-        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
-        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
-        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
-        "gv1vFT4=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
-
     /// The right password over a body changed after sealing (a byte a sync flipped) says the note is damaged: it said
-    /// "Wrong password.", and the person could think the password forgotten (review of items 15-27).
+    /// "Wrong password.", and the person could think the password forgotten.
     @MainActor
     func testTheRightPasswordOverADamagedNoteSaysItIsDamaged() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         var damaged = Self.sealedForBothWays
         damaged[damaged.count - 2] = "hv1vFT4="  // a byte of the body's tag; the openings stay as they were
@@ -1832,10 +1853,9 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A good version that arrives while the right password is tried over a damaged one gets a lock of its own: the
-    /// old try's "damaged" hid the field over a note that opens (review of the deferred minors, 2026-12-06).
+    /// old try's "damaged" hid the field over a note that opens.
     @MainActor
     func testADamagedVersionReplacedDuringAnUnlockDoesNotHideTheNewLock() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         let file = notes.appending(path: "Both.md")
         var damaged = Self.sealedForBothWays
@@ -1873,18 +1893,8 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingPasswordDelay", "8"])
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1")
-        app.buttons["encryptButton"].click()
-        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        encryptNote(in: app)
+        XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
 
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
@@ -1910,21 +1920,18 @@ final class SheetFlowUITests: XCTestCase {
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
         app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
+        menuItem("Encrypt…", in: app).click()
         let password = app.secureTextFields["encryptPasswordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in from before")
         password.click()
         password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1")
-        let hint = app.textFields["encryptHintField"]
-        hint.click()
-        hint.typeText("first pet")
+        password.typeKey(.tab, modifierFlags: [])  // Tab goes from field to field, never to the note under the card
+        app.secureTextFields["encryptVerifyField"].typeText("pw1")
+        app.typeKey(.tab, modifierFlags: [])
+        app.textFields["encryptHintField"].typeText("first pet")
         app.buttons["encryptButton"].click()
-        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
 
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
@@ -1952,28 +1959,19 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
-        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        let password = encryptNote(in: app)
+        XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
 
         app.buttons["moreButton"].click()
-        let change = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch
+        let change = menuItem("Change Password…", in: app)
         XCTAssertTrue(change.waitForExistence(timeout: 5), "the More menu offers it for a note with a password")
         change.click()
         XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for the new password")
         XCTAssertEqual(password.value as? String ?? "", "", "nothing filled in")
         password.click()
         password.typeText("pw2")
+        let verify = app.secureTextFields["encryptVerifyField"]
         verify.click()
         verify.typeText("pw2")
         let hint = app.textFields["encryptHintField"]
@@ -1981,7 +1979,7 @@ final class SheetFlowUITests: XCTestCase {
         hint.typeText("new hint")
         let before = notesText()
         app.buttons["changePasswordButton"].click()
-        XCTAssertTrue(waitUntil { self.notesText() != before }, "the note was written again")
+        XCTAssertTrue(waitUntil { notesText() != before }, "the note was written again")
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
 
         editor.typeKey(.escape, modifierFlags: [])
@@ -2009,25 +2007,16 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingPasswordDelay", "4"])
         let editor = showSheet(in: app)
         editor.typeText("Diary\nsecret words")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
-        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
+        let password = encryptNote(in: app)
+        XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") })
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
 
         app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Change Password…")).firstMatch.click()
+        menuItem("Change Password…", in: app).click()
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         password.click()
         password.typeText("pw2")
+        let verify = app.secureTextFields["encryptVerifyField"]
         verify.click()
         verify.typeText("pw2")
         let before = notesText()
@@ -2036,7 +2025,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(password.waitForNonExistence(timeout: 3), "the card closed")
         app.typeKey(.escape, modifierFlags: [])  // hidden while the new password is made
         XCTAssertTrue(editor.waitForNonExistence(timeout: 3), "the sheet hid")
-        XCTAssertTrue(waitUntil(timeout: 15) { self.notesText() != before }, "the change was written all the same")
+        XCTAssertTrue(waitUntil(timeout: 15) { notesText() != before }, "the change was written all the same")
 
         chooseFromStatusMenu("toggleSheet", in: app)
         let field = app.secureTextFields["unlockPasswordField"]
@@ -2047,17 +2036,16 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Encrypt seals the pictures a note shows and removes their plain originals for good (whole-note encryption
-    /// design, 2026-12-06).
+    /// Encrypt seals the pictures a note shows and removes their plain originals for good (ADR-0020).
     @MainActor
     func testEncryptingSealsThePicturesAndRemovesTheOriginals() throws {
         _ = try writePhotoNote()
         let app = launchLeaf()
         let editor = encryptPhoto(in: app)
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            waitUntil { holdsOneSealedCopy() },
             "one sealed copy and no original: \(attachmentNames())")
-        let file = try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8)
+        let file = try String(contentsOf: notes.appending(path: "Photo.md"), encoding: .utf8)
         XCTAssertFalse(file.contains("teal"), "the note names no plain picture")
         XCTAssertTrue((editor.value as? String)?.contains(".leafpic#key=") == true, "\(editor.value ?? "")")
         app.terminate()
@@ -2070,21 +2058,19 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = encryptPhoto(in: app)
         removeEncryption(in: app)
-        let teal = folder.appending(path: "notes/attachments/teal.png")
+        let teal = notes.appending(path: "attachments/teal.png")
         XCTAssertTrue(
-            waitUntil { self.attachmentNames() == ["teal.png"] && (try? Data(contentsOf: teal)) == png },
+            waitUntil { attachmentNames() == ["teal.png"] && savedData(of: teal) == png },
             "the picture is back with its bytes, and no sealed copy is left: \(attachmentNames())")
         XCTAssertTrue(
-            waitUntil {
-                (try? String(contentsOf: self.folder.appending(path: "notes/Photo.md"), encoding: .utf8))?
-                    .contains("![](attachments/teal.png)") == true
-            }, "the note links it again")
+            waitUntil { savedText(of: notes.appending(path: "Photo.md")).contains("![](attachments/teal.png)") },
+            "the note links it again")
         XCTAssertEqual(editor.value as? String, "Photo\n![](attachments/teal.png)")
         app.terminate()
     }
 
     /// A Remove Encryption whose note cannot be journaled leaves no readable picture behind: nothing can bring the
-    /// plain text back, so the pictures it wrote back plain go again (review of Task 7).
+    /// plain text back, so the pictures it wrote back plain go again.
     @MainActor
     func testARemoveEncryptionThatFailsLeavesNoPlainPicture() throws {
         _ = try writePhotoNote()
@@ -2096,20 +2082,18 @@ final class SheetFlowUITests: XCTestCase {
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
         XCTAssertFalse(alert.staticTexts.matching(Self.writtenBack).firstMatch.exists, "nothing was left plain")
-        XCTAssertTrue(
-            attachmentNames().count == 1 && attachmentNames()[0].hasSuffix(".leafpic"), "\(attachmentNames())")
+        XCTAssertTrue(holdsOneSealedCopy(), "\(attachmentNames())")
         alert.buttons["OK"].click()
         app.terminate()
     }
 
     /// When the note's plain text waits in the journal, the pictures written back stay with it, and Leaf says they are
-    /// plain files now (review of Task 7).
+    /// plain files now.
     @MainActor
     func testARemoveEncryptionThatFailsSaysThePicturesWereWrittenBack() throws {
         _ = try writePhotoNote()
         let app = launchLeaf()
         _ = encryptPhoto(in: app)
-        let notes = folder.appending(path: "notes")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: notes.path)
         removeEncryption(in: app)
         let alert = app.sheets.firstMatch
@@ -2125,7 +2109,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// Remove Encryption reads and replaces the note's text with editing off: a key pressed meanwhile goes nowhere,
-    /// rather than into a text about to be replaced (CLAUDE.md, every encryption turn; open item of 2026-12-08).
+    /// rather than into a text about to be replaced.
     @MainActor
     func testTypingWhileEncryptionIsRemovedChangesNothing() throws {
         _ = try writePhotoNote()
@@ -2133,14 +2117,14 @@ final class SheetFlowUITests: XCTestCase {
         let editor = encryptPhoto(in: app)
         removeEncryption(in: app)
         assertTypingIsRefused(in: editor)
-        XCTAssertTrue(waitUntil { self.notesText().contains("![](attachments/teal.png)") }, "the note is written plain")
+        XCTAssertTrue(waitUntil { notesText().contains("![](attachments/teal.png)") }, "the note is written plain")
         XCTAssertEqual(editor.value as? String, "Photo\n![](attachments/teal.png)")
         XCTAssertFalse(notesText().contains("zzz"), "nothing typed during the turn was written")
         app.terminate()
     }
 
     /// A new note seals the encrypted note it leaves in a turn with editing off: keys pressed meanwhile go into neither
-    /// note (open item of 2026-12-08).
+    /// note.
     @MainActor
     func testTypingWhileAnEncryptedNoteIsLeftChangesNothing() throws {
         _ = try writePhotoNote()
@@ -2165,7 +2149,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// An original held back by an earlier, busy check goes at the next hide, also when the note has nothing new to
-    /// seal (review of the race fix, item 2).
+    /// seal.
     @MainActor
     func testAHeldBackOriginalGoesAtTheNextHide() throws {
         struct Entry: Encodable {  // `HeldBackEntry`, as the list holds it
@@ -2179,10 +2163,9 @@ final class SheetFlowUITests: XCTestCase {
         let editor = encryptPhoto(in: app)
         XCTAssertTrue(
             waitUntil {
-                self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic")
-                    && (try? String(contentsOf: list, encoding: .utf8))?.contains("teal") != true  // no list: none
+                holdsOneSealedCopy() && !savedText(of: list).contains("teal")
             }, "Encrypt removed the original and settled the list")
-        let stray = folder.appending(path: "notes/attachments/stray.png")
+        let stray = notes.appending(path: "attachments/stray.png")
         try Data("png".utf8).write(to: stray)
         var status = stat()
         XCTAssertEqual(lstat(stray.path, &status), 0)
@@ -2193,7 +2176,7 @@ final class SheetFlowUITests: XCTestCase {
         try JSONEncoder().encode([entry]).write(to: list)
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 }, "removed at the hide: \(attachmentNames())")
+            waitUntil { attachmentNames().count == 1 }, "removed at the hide: \(attachmentNames())")
         app.terminate()
     }
 
@@ -2201,10 +2184,9 @@ final class SheetFlowUITests: XCTestCase {
     @MainActor
     private func removeEncryption(in app: XCUIApplication) {
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
+            waitUntil { holdsOneSealedCopy() })
         app.buttons["moreButton"].click()
-        let remove = app.buttons.matching(identifier: "noteMenuItem")
-            .matching(NSPredicate(format: "label == %@", "Remove Encryption")).firstMatch
+        let remove = menuItem("Remove Encryption", in: app)
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "the More menu offers it")
         remove.click()
     }
@@ -2247,10 +2229,9 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A version 2 note is written whole (version 3) once it is unlocked: its own frontmatter goes inside the seal
-    /// (whole-note encryption design, 2026-12-06).
+    /// (ADR-0020).
     @MainActor
     func testAVersion2NoteIsSealedWholeWhenUnlocked() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         let file = notes.appending(path: "Both.md")
         try ("---\ntags: secret\n---\n" + Self.sealedForBothWays.joined(separator: "\n") + "\n").write(
@@ -2268,7 +2249,7 @@ final class SheetFlowUITests: XCTestCase {
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
         XCTAssertTrue(
-            waitUntil { self.firstBlockLine(of: file).hasPrefix("Aw") },
+            waitUntil { firstBlockLine(of: file).hasPrefix("Aw") },
             "written as version 3: \(firstBlockLine(of: file))")
         let text = try String(contentsOf: file, encoding: .utf8)
         XCTAssertFalse(text.contains("tags: secret"), text)
@@ -2277,7 +2258,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A picture link typed into an unlocked encrypted note is sealed before the note locks, and its plain original
-    /// goes (whole-note encryption design, 2026-12-06).
+    /// goes (ADR-0020).
     @MainActor
     func testAPictureLinkTypedLaterIsSealedBeforeTheNoteLocks() throws {
         _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet"])
@@ -2289,7 +2270,7 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            waitUntil { holdsOneSealedCopy() },
             "one sealed copy and no original: \(attachmentNames())")
         let unlocked = unlock(in: app)
         XCTAssertTrue((unlocked.value as? String)?.contains(".leafpic#key=") == true, "\(unlocked.value ?? "")")
@@ -2298,7 +2279,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A picture link typed into an unlocked encrypted note is sealed when another note takes the sheet (`switchTo`),
-    /// before the note locks (whole-note encryption design, 2026-12-06).
+    /// before the note locks (ADR-0020).
     @MainActor
     func testAPictureLinkTypedLaterIsSealedWhenAnotherNoteOpens() throws {
         _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet", "Other": "Other\nplain"])
@@ -2313,21 +2294,21 @@ final class SheetFlowUITests: XCTestCase {
         other.click()
         XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Other\n") == true }, "Other opens")
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            waitUntil { holdsOneSealedCopy() },
             "one sealed copy and no original: \(attachmentNames())")
         app.terminate()
     }
 
     /// Hiding the sheet over an encrypted note with nothing new to seal locks it without writing it: every hide and
-    /// switch would otherwise write the whole note again (Task 8, ruling 3).
+    /// switch would otherwise write the whole note again.
     @MainActor
     func testHidingAnEncryptedNoteWithNothingToSealWritesNothing() throws {
         _ = try writePhotoNote()
         let app = launchLeaf()
         let editor = encryptPhoto(in: app)
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") })
-        let file = folder.appending(path: "notes/Photo.md")
+            waitUntil { holdsOneSealedCopy() })
+        let file = notes.appending(path: "Photo.md")
         let written = try Data(contentsOf: file)
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
@@ -2338,7 +2319,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// A picture that cannot be sealed as the note locks (its folder takes no new file) stays plain and linked, with
-    /// nothing said: the note locks all the same, and the next unlock tries again (Task 8).
+    /// nothing said: the note locks all the same, and the next unlock tries again.
     @MainActor
     func testAPictureThatCannotBeSealedAtHideStaysLinked() throws {
         _ = try writePhotoNote(others: ["Photo": "Photo\nno pictures yet"])
@@ -2346,24 +2327,23 @@ final class SheetFlowUITests: XCTestCase {
         let editor = encryptPhoto(in: app)
         editor.typeKey(.downArrow, modifierFlags: .command)
         editor.typeText("\n![](attachments/teal.png)")
-        XCTAssertTrue(waitUntil { self.notesText().contains("plain-links: teal.png") }, "the typed link is saved")
-        let attachments = folder.appending(path: "notes/attachments")
+        XCTAssertTrue(waitUntil { notesText().contains("plain-links: teal.png") }, "the typed link is saved")
+        let attachments = notes.appending(path: "attachments")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
         let unlocked = unlock(in: app)
-        XCTAssertFalse(app.sheets.firstMatch.exists, "nothing is said")
+        XCTAssertFalse(waitUntil(timeout: 5) { app.sheets.firstMatch.exists }, "nothing is said")
         XCTAssertEqual(unlocked.value as? String, "Photo\nno pictures yet\n![](attachments/teal.png)")
         XCTAssertEqual(attachmentNames(), ["teal.png"], "no sealed copy is left")
         app.terminate()
     }
 
-    /// A copy that cannot be written stops Encrypt: the note stays plain, its picture with it, and Leaf says so
-    /// (Task 7, ruling 1).
+    /// A copy that cannot be written stops Encrypt: the note stays plain, its picture with it, and Leaf says so.
     @MainActor
     func testAnEncryptWhosePictureCannotBeSealedLeavesTheNotePlain() throws {
         _ = try writePhotoNote()
-        let attachments = folder.appending(path: "notes/attachments")
+        let attachments = notes.appending(path: "attachments")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: attachments.path)
         let app = launchLeaf()
         _ = showSheet(in: app)
@@ -2373,23 +2353,14 @@ final class SheetFlowUITests: XCTestCase {
         tile.click()
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(waitUntil { (editor.value as? String)?.hasPrefix("Photo\n") == true }, "Photo opens")
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
+        encryptNote(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Leaf says it could not")
         let title = NSPredicate(
             format: "label == %@ OR value == %@", "Leaf could not encrypt the note", "Leaf could not encrypt the note")
         XCTAssertTrue(alert.staticTexts.matching(title).firstMatch.exists)
         XCTAssertEqual(
-            try String(contentsOf: folder.appending(path: "notes/Photo.md"), encoding: .utf8),
+            try String(contentsOf: notes.appending(path: "Photo.md"), encoding: .utf8),
             "Photo\n![](attachments/teal.png)", "the note is as it was")
         XCTAssertEqual(attachmentNames(), ["teal.png"])
         alert.buttons["OK"].click()
@@ -2397,8 +2368,7 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// While the held-back list cannot take entries, Encrypt seals the note with its pictures plain and says so; the
-    /// lock makes no copy it would throw away, and the next unlock seals them once the list takes entries again
-    /// (review of group A).
+    /// lock makes no copy it would throw away, and the next unlock seals them once the list takes entries again.
     @MainActor
     func testPicturesWaitWhileTheListCannotTakeTheirOriginals() throws {
         _ = try writePhotoNote()
@@ -2424,16 +2394,15 @@ final class SheetFlowUITests: XCTestCase {
         field.click()
         field.typeText("pw1\r")
         XCTAssertTrue(
-            waitUntil { self.attachmentNames().count == 1 && self.attachmentNames()[0].hasSuffix(".leafpic") },
+            waitUntil { holdsOneSealedCopy() },
             "sealed at the unlock: \(attachmentNames())")
         app.terminate()
     }
 
     /// A version 1 note opened with its password is written as version 3, under a note key for that password: the
-    /// notes-wide password it was sealed with is never used again (ADR-0019, whole-note encryption design).
+    /// notes-wide password it was sealed with is never used again (ADR-0019, ADR-0020).
     @MainActor
     func testAVersion1NoteIsWrittenAsVersion3WhenItsPasswordOpensIt() throws {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
         let file = notes.appending(path: "Old.md")
         try (Self.sealedVersion1.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
@@ -2451,23 +2420,15 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "its password opens it")
         XCTAssertEqual(editor.value as? String, "Old\nsecret words")
         XCTAssertTrue(
-            waitUntil { self.firstBlockLine(of: file).hasPrefix("Aw") },
+            waitUntil { firstBlockLine(of: file).hasPrefix("Aw") },
             "written as version 3: \(firstBlockLine(of: file))")
         app.terminate()
     }
 
-    /// "Old\nsecret words", sealed as version 1 for the password pw1.
-    private static let sealedVersion1 = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
-        "xlZLgWWwpDXAvfbfE1H1TYk=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
-
     /// The first line of a note's armored block, empty while there is none: "Aw" starts a version 3 header.
+    @MainActor
     private func firstBlockLine(of file: URL) -> String {
-        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""  // unreadable now: the wait reads it again
-        let lines = text.components(separatedBy: "\n")
+        let lines = savedText(of: file).components(separatedBy: "\n")
         return lines.firstIndex(of: "-----BEGIN LEAF ENCRYPTED NOTE-----").map { lines[$0 + 1] } ?? ""
     }
 
@@ -2484,20 +2445,12 @@ final class SheetFlowUITests: XCTestCase {
         return editor
     }
 
-    /// Writes `notes/attachments/teal.png`, a 64×48 PNG, and `notes/Photo.md`, which shows it, with `others` (name →
+    /// Writes `notes/attachments/teal.png`, and `notes/Photo.md`, which shows it, with `others` (name →
     /// text) next to it, or in its place; answers the picture's bytes.
     private func writePhotoNote(others: [String: String] = [:]) throws -> Data {
-        let notes = folder.appending(path: "notes")
         try FileManager.default.createDirectory(
             at: notes.appending(path: "attachments"), withIntermediateDirectories: true)
-        let image = NSImage(size: NSSize(width: 64, height: 48))
-        image.lockFocus()
-        NSColor.systemTeal.setFill()
-        NSRect(x: 0, y: 0, width: 64, height: 48).fill()
-        image.unlockFocus()
-        let png = try XCTUnwrap(
-            NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(
-                using: .png, properties: [:]))
+        let png = try tealPicture()
         try png.write(to: notes.appending(path: "attachments/teal.png"))
         for (name, text) in ["Photo": "Photo\n![](attachments/teal.png)"].merging(others, uniquingKeysWith: { $1 }) {
             try text.write(to: notes.appending(path: "\(name).md"), atomically: true, encoding: .utf8)
@@ -2521,46 +2474,40 @@ final class SheetFlowUITests: XCTestCase {
             editor.typeKey(.downArrow, modifierFlags: .command)
             editor.typeText(typed)
         }
-        app.buttons["moreButton"].click()
-        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", "Encrypt…"))
-            .firstMatch.click()
-        let password = app.secureTextFields["encryptPasswordField"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
-        password.click()
-        password.typeText("pw1")
-        let verify = app.secureTextFields["encryptVerifyField"]
-        verify.click()
-        verify.typeText("pw1\r")
-        XCTAssertTrue(waitUntil { self.notesText().contains("BEGIN LEAF ENCRYPTED NOTE") }, "the note is sealed")
+        let password = encryptNote(in: app)
+        XCTAssertTrue(waitUntil { notesText().contains("BEGIN LEAF ENCRYPTED NOTE") }, "the note is sealed")
         XCTAssertTrue(password.waitForNonExistence(timeout: 5), "the card closed")
         return editor
     }
 
-    private func attachmentNames() -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "notes/attachments").path)) ?? [])
-            .sorted()
-    }
-
-    private func noteNames() -> [String] {
-        let notes = folder.appending(path: "notes")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? [])
-            .filter { $0.hasSuffix(".md") }.sorted()
-    }
-
+    /// The names of the files in `attachments`, sorted.
     @MainActor
-    /// - Parameter resettingSettings: starts from the default settings, so a choice left by a manual check or an
+    private func attachmentNames() -> [String] { names(in: notes.appending(path: "attachments")) }
+
+    /// Whether `attachments` holds one sealed picture and nothing else.
+    @MainActor
+    private func holdsOneSealedCopy() -> Bool {
+        let names = attachmentNames()
+        return names.count == 1 && names[0].hasSuffix(".leafpic")
+    }
+
+    // MARK: Driving Leaf
+
+    /// Leaf over this test's own folders, brought to the front.
+    /// - Parameter resetsSettings: starts from the default settings, so a choice left by a manual check or an
     ///   earlier test (what the main shortcut opens, hiding on outside clicks…) cannot change this test.
     /// - Parameter notesFolder: the notes folder as chosen; `notes` in the test's folder by default.
-    private func launchLeaf(resettingSettings: Bool = true, notesFolder: URL? = nil, arguments: [String] = [])
+    @MainActor
+    private func launchLeaf(resetsSettings: Bool = true, notesFolder: URL? = nil, arguments: [String] = [])
         -> XCUIApplication
     {
         let app = XCUIApplication()
         app.launchArguments =
             [
-                "-notesFolderPath", (notesFolder ?? folder.appending(path: "notes")).path,
+                "-notesFolderPath", (notesFolder ?? notes).path,
                 "-recoveryFolderPath", folder.appending(path: "recovery").path,
                 "-ApplePersistenceIgnoreState", "YES",
-                "-resetTestingSettings", resettingSettings ? "YES" : "NO",
+                "-resetTestingSettings", resetsSettings ? "YES" : "NO",
                 // Typed text stays as typed, whatever the Mac's text settings. A new Mac (GitHub's runners) capitalizes
                 // and corrects by default: "one two" became "One two" and three tests failed there. Launch arguments
                 // last for the run only and are never saved.
@@ -2581,6 +2528,125 @@ final class SheetFlowUITests: XCTestCase {
         return editor
     }
 
+    /// Opens the leaf's menu in the menu bar, again if it did not open, and clicks the item where it stands, as a
+    /// person would. XCUITest's own click on a menu item first waits to see the menu open, and in a full run that wait
+    /// timed out now and then with the menu open in front of it (audit CI-7).
+    @MainActor
+    private func chooseFromStatusMenu(_ identifier: String, in app: XCUIApplication) {
+        let statusItem = app.statusItems["leafStatusItem"]
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
+        let item = statusItem.menuItems[identifier]  // scoped: main menu items may share an identifier
+        for _ in 0..<3 where !item.isHittable {  // the items exist while the menu is closed too
+            statusItem.click()
+            _ = waitUntil(timeout: 3) { item.isHittable }
+        }
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+    }
+
+    /// Presses Next in Welcome, which leads to `page`. A click, never a key: the second page holds a shortcut recorder,
+    /// which must never record in a test.
+    @MainActor
+    private func turnWelcome(to page: Int, in app: XCUIApplication) {
+        app.buttons["welcomeNext"].click()
+        let step = app.dialogs.firstMatch.descendants(matching: .any)["welcomeStep"]
+        XCTAssertTrue(waitUntil(timeout: 5) { step.exists && step.label == "Step \(page) of 6" }, "page \(page) shows")
+    }
+
+    /// Whether what is typed goes to an element.
+    @MainActor
+    private func hasKeyboard(_ element: XCUIElement) -> Bool {
+        element.value(forKey: "hasKeyboardFocus") as? Bool == true
+    }
+
+    /// The item with these words in the menu that is open: a note's, the places' or More.
+    @MainActor
+    private func menuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: "noteMenuItem").matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    /// Chooses Encrypt… in More and gives the note in view the password "pw1", confirmed with Return.
+    /// - Returns: the card's password field, gone once the card closes.
+    @MainActor
+    @discardableResult
+    private func encryptNote(in app: XCUIApplication) -> XCUIElement {
+        app.buttons["moreButton"].click()
+        menuItem("Encrypt…", in: app).click()
+        let password = app.secureTextFields["encryptPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "the card asks for a password")
+        password.click()
+        password.typeText("pw1")
+        let verify = app.secureTextFields["encryptVerifyField"]
+        verify.click()
+        verify.typeText("pw1\r")
+        return password
+    }
+
+    // MARK: Files and dates
+
+    /// The names of the note files in the notes folder itself, sorted.
+    @MainActor
+    private func noteNames() -> [String] { names(in: notes).filter { $0.hasSuffix(".md") } }
+
+    /// The text of every note file, for checks that do not care about names.
+    @MainActor
+    private func notesText() -> String {
+        noteNames().map { savedText(of: notes.appending(path: $0)) }.joined(separator: "\n")
+    }
+
+    /// The names of everything in a folder, sorted; none while it is not there.
+    @MainActor
+    private func names(in folder: URL) -> [String] {
+        read(folder, absent: []) { try Self.items(in: $0).map(\.lastPathComponent).sorted() }
+    }
+
+    /// A file's text, empty while it is not there.
+    @MainActor
+    private func savedText(of file: URL) -> String {
+        read(file, absent: "") { try String(contentsOf: $0, encoding: .utf8) }
+    }
+
+    /// A file's bytes, nil while it is not there.
+    @MainActor
+    private func savedData(of file: URL) -> Data? {
+        read(file, absent: nil) { try Data(contentsOf: $0) }
+    }
+
+    /// What `read` gives for a file or a folder Leaf may not have made yet, `absent` until then. Anything else that
+    /// keeps stopping the reading fails the test: a file Leaf is just replacing refuses one read (EPERM).
+    @MainActor
+    private func read<Value>(_ place: URL, absent: Value, _ read: (URL) throws -> Value) -> Value {
+        var value = absent
+        var failure: (any Error)?
+        _ = waitUntil(timeout: 2) {
+            failure = nil
+            do { value = try read(place) } catch CocoaError.fileReadNoSuchFile {} catch { failure = error }
+            return failure == nil
+        }
+        if let failure { XCTFail("\(place.lastPathComponent) cannot be read: \(failure)") }
+        return value
+    }
+
+    /// A teal PNG of 64 by 48 points.
+    private func tealPicture() throws -> Data {
+        let image = NSImage(size: NSSize(width: 64, height: 48))
+        image.lockFocus()
+        NSColor.systemTeal.setFill()
+        NSRect(x: 0, y: 0, width: 64, height: 48).fill()
+        image.unlockFocus()
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(image.tiffRepresentation)))
+        return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    }
+
+    /// A day as notes and reminders write it: `2026-12-25`.
+    private func stamp(of day: Date) -> String {
+        day.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
+
+    // MARK: Waiting and looking
+
+    /// Whether `condition` comes true within `timeout` seconds, looked at ten times a second. A check that something
+    /// does not happen watches for it: `XCTAssertFalse(waitUntil(timeout:) { … })`.
+    @MainActor
     private func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
@@ -2588,6 +2654,18 @@ final class SheetFlowUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.1)
         }
         return true
+    }
+
+    /// A value once two looks at it in a row agree, or as it is after 10 s: for what flies or slides into its place.
+    @MainActor
+    private func settled<Value: Equatable>(_ value: () -> Value) -> Value {
+        var last: Value?
+        _ = waitUntil {
+            let now = value()
+            defer { last = now }
+            return now == last
+        }
+        return last ?? value()
     }
 
     /// How light the top strip of an element is, from 0 to 255: its toolbar on a screen.
@@ -2609,21 +2687,21 @@ final class SheetFlowUITests: XCTestCase {
 
     /// Whether an element shows something on its background, such as its name: enough pixels far from its median
     /// brightness. A blank segment has only its fill and soft edges.
-    /// - Parameter middleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
+    /// - Parameter isMiddleOnly: looks at the middle half alone, where a capsule's name is, so what shows past its
     ///   rounded ends cannot count.
     @MainActor
-    private func hasInk(_ element: XCUIElement, middleOnly: Bool = false) -> Bool {
+    private func hasInk(_ element: XCUIElement, isMiddleOnly: Bool = false) -> Bool {
         guard var image = element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return false
         }
-        if middleOnly {
+        if isMiddleOnly {
             let middle = CGRect(
                 x: image.width / 4, y: image.height / 4, width: image.width / 2, height: image.height / 2)
             guard let cropped = image.cropping(to: middle) else { return false }
             image = cropped
         }
         var pixels = [UInt8](repeating: 0, count: image.width * image.height)
-        let drawn = pixels.withUnsafeMutableBytes { buffer in
+        let isDrawn = pixels.withUnsafeMutableBytes { buffer in
             guard
                 let context = CGContext(
                     data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
@@ -2633,7 +2711,7 @@ final class SheetFlowUITests: XCTestCase {
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             return true
         }
-        guard drawn else { return false }
+        guard isDrawn else { return false }
         let median = Int(pixels.sorted()[pixels.count / 2])
         return pixels.count { abs(Int($0) - median) > 60 } > 30
     }

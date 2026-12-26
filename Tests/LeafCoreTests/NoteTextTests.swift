@@ -7,6 +7,8 @@ import Testing
 @testable import LeafCore
 
 @Suite struct NoteTextTests {
+    // MARK: The text comes back as it was
+
     @Test(arguments: [
         "",
         "Just a body",
@@ -19,12 +21,12 @@ import Testing
         "---\nid: 1\n---\n👨‍👩‍👧 Семья 🇺🇦 é\u{301}\n",
         "no trailing newline 🍃",
     ])
-    func parsingRoundTripsExactly(_ text: String) {
+    func parsingRoundTripsExactly(text: String) {
         #expect(NoteText(parsing: text).text == text)
         #expect(Data(NoteText(parsing: text).text.utf8) == Data(text.utf8))
     }
 
-    // MARK: What counts as frontmatter (audit DS-9, the owner's decision of 2026-09-26)
+    // MARK: What counts as frontmatter (audit DS-9)
 
     /// Fences around lines that are not `key: value` pairs are Markdown rules around text, not frontmatter.
     @Test(arguments: [
@@ -34,16 +36,16 @@ import Testing
         "---\n\nJust text\n\n---\nmore",
         "---\r\nIntro para\r\n---\r\nRest\r\n",
     ])
-    func textBetweenRulesIsBody(_ file: String) {
+    func textBetweenRulesIsBody(file: String) {
         let text = NoteText(parsing: file)
         #expect(text.frontmatter.isEmpty, "\(file.debugDescription) is text")
         #expect(text.body == file)
         #expect(Data(text.text.utf8) == Data(file.utf8))
     }
 
-    /// One rule reads a key everywhere, YAML's (review of Task 1): a quoted key is its name, a `#` line is a comment,
-    /// and `pinned:true` is text, so its block is no frontmatter and pins nothing. The sealing already read keys so;
-    /// the subscript and the blank check now do too.
+    /// One rule reads a key everywhere, YAML's: a quoted key is its name, a `#` line is a comment, and `pinned:true` is
+    /// text, so its block is no frontmatter and pins nothing. The sealing, the subscript and the blank check all read
+    /// keys so.
     @Test func aKeyIsReadByOneRule() {
         let text = NoteText(parsing: "---\n\"color\": teal\n#pinned: true\n---\nbody")
         #expect(text["color"] == "teal")
@@ -70,7 +72,7 @@ import Testing
         "\u{FEFF}---\nid: 1\n---\nBOM",
         "---\n---\nempty frontmatter",
     ])
-    func keyValueBlocksAreFrontmatterKeptByteForByte(_ file: String) {
+    func keyValueBlocksAreFrontmatterKeptByteForByte(file: String) {
         let text = NoteText(parsing: file)
         #expect(!text.frontmatter.isEmpty, "\(file.debugDescription) is frontmatter")
         #expect(Data(text.text.utf8) == Data(file.utf8))
@@ -82,7 +84,7 @@ import Testing
         #expect(NoteText(parsing: file).body == file)
     }
 
-    @Test func splitsFrontmatterFromBody() {
+    @Test func frontmatterIsSplitFromTheBody() {
         let text = NoteText(parsing: "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n# Hello\n")
         #expect(text.frontmatter == "---\nid: abc\ncreated: 2026-09-16T21:14:05Z\n---\n")
         #expect(text.body == "# Hello\n")
@@ -91,7 +93,7 @@ import Testing
         #expect(text["missing"] == nil)
     }
 
-    @Test func blankNotes() {
+    @Test func aNoteWithOnlyLeafsOwnKeysIsBlank() {
         let own: Set<String> = ["id", "created"]
         #expect(NoteText(parsing: "").isBlank(allowingKeys: own))
         #expect(NoteText(parsing: "---\nid: 1\ncreated: x\n---\n \n\t").isBlank(allowingKeys: own))
@@ -106,7 +108,9 @@ import Testing
         #expect(text["id"] == nil)
     }
 
-    @Test func readsQuotedValuesAndIgnoresNestedLines() {
+    // MARK: Reading and setting values
+
+    @Test func quotedValuesAreReadAndNestedLinesIgnored() {
         let text = NoteText(parsing: "---\ntitle: \"Quoted: value\"\nlist:\n  id: nested\n# id: comment\n---\n")
         #expect(text["title"] == "Quoted: value")
         #expect(text["id"] == nil)
@@ -143,7 +147,7 @@ import Testing
         #expect(NoteText(parsing: text.text).body == "typed")
     }
 
-    /// A version 3 note with no plain links carries `plain-links:` with nothing after it (final review, item 1): it is
+    /// A version 3 note with no plain links carries `plain-links:` with nothing after it: it is
     /// frontmatter, it reads as empty, it round-trips, and it is written with no space after the colon.
     @Test func anEmptyValueIsFrontmatterAndRoundTrips() {
         let file = "---\nid: 1\nplain-links:\n---\nbody"

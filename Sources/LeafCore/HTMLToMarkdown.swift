@@ -7,67 +7,28 @@ import Foundation
 /// monospaced text, links, nested lists, tables and pictures. Anything else keeps its text and loses its tag.
 /// Pictures embedded as `data:` addresses go to `picture`, which returns the path to link, or nil to drop them.
 public enum HTMLToMarkdown {
-    public static func convert(_ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil })
-        -> String
-    {
-        var writer = Writer()
-        var rest = Substring(html)
-        while !rest.isEmpty {
-            if rest.first == "<", let close = rest.firstIndex(of: ">") {
-                writer.tag(Tag(rest[rest.index(after: rest.startIndex)..<close]), picture: picture)
-                rest = rest[rest.index(after: close)...]
-            } else {
-                let end = rest.dropFirst().firstIndex(of: "<") ?? rest.endIndex
-                writer.text(decodeEntities(String(rest[..<end])))
-                rest = rest[end...]
-            }
-        }
-        return writer.finished()
-    }
-
-    /// `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references.
-    static func decodeEntities(_ text: String) -> String {
-        guard text.contains("&") else { return text }
-        var result = ""
-        var rest = Substring(text)
-        while let amp = rest.firstIndex(of: "&") {
-            result += rest[..<amp]
-            let tail = rest[amp...]
-            guard let semi = tail.prefix(12).firstIndex(of: ";") else {
-                result += "&"
-                rest = rest[rest.index(after: amp)...]
-                continue
-            }
-            let name = tail[tail.index(after: tail.startIndex)..<semi]
-            let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
-            var decoded: String? = named[String(name)]
-            if decoded == nil, name.hasPrefix("#") {
-                let digits = name.dropFirst()
-                let value =
-                    digits.lowercased().hasPrefix("x") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
-                decoded = value.flatMap(Unicode.Scalar.init).map { $0 == "\u{A0}" ? " " : String($0) }
-            }
-            if let decoded {
-                result += decoded
-                rest = rest[rest.index(after: semi)...]
-            } else {
-                result += "&"
-                rest = rest[rest.index(after: amp)...]
-            }
-        }
-        return result + rest
-    }
-
+    /// What stands between `<` and `>`.
     struct Tag {
+        /// In lower case, without the slash.
         let name: String
-        let closing: Bool
+        /// `</name>`.
+        let isClosing: Bool
+        /// The name and the attributes, as written.
         let source: Substring
 
+        /// Reads a tag from what is between its angle brackets.
         init(_ inside: Substring) {
-            closing = inside.first == "/"
-            let body = closing ? inside.dropFirst() : inside
+            isClosing = inside.first == "/"
+            let body = isClosing ? inside.dropFirst() : inside
             name = String(body.prefix { $0.isLetter || $0.isNumber }).lowercased()
             source = body
+        }
+
+        /// The level of `h1` to `h6`, else nil.
+        var headingLevel: Int? {
+            guard name.count == 2, name.hasPrefix("h"), let level = Int(name.dropFirst()), (1...6).contains(level)
+            else { return nil }
+            return level
         }
 
         /// An attribute's value, quoted with `"` or `'`.
@@ -82,65 +43,79 @@ public enum HTMLToMarkdown {
         }
     }
 
+    /// Puts the Markdown together, tag by tag.
     private struct Writer {
+        /// The Markdown so far.
         var output = ""
         /// Anything on the current line, a list marker included.
-        var lineDirty = false
+        var hasLineStarted = false
         /// Text on the current line, beyond a list marker or a heading's hashes.
-        var lineText = false
-        var lists: [(ordered: Bool, count: Int)] = []
+        var hasLineText = false
+        /// The lists the text is inside, outermost first, with the items each has so far.
+        var lists: [(isOrdered: Bool, count: Int)] = []
+        /// The addresses of the links that are open; nil for an `<a>` without one.
         var links: [String?] = []
-        var inCell = false
+        /// Inside a table's cell, whose text stays on one line.
+        var isInCell = false
+        /// The cells of the current row.
         var rowCells = 0
+        /// The finished rows of the current table: the delimiter row follows the first.
         var rowsInTable = 0
-        var skipping = 0  // inside <style>, <script>, <head>
+        /// How many of `<style>`, `<script>`, `<head>` and `<title>` the text is inside: it is not shown.
+        var skipping = 0
 
+        /// The whole Markdown, without the empty lines at its end.
         mutating func finished() -> String {
             var text = output
             while text.hasSuffix("\n\n") { text.removeLast() }
             return text.hasSuffix("\n") ? String(text.dropLast()) : text
         }
 
-        mutating func emit(_ text: String, marker: Bool = false) {
+        /// Adds text to the current line; `isMarker` for a list's marker or a heading's hashes.
+        mutating func emit(_ text: String, isMarker: Bool = false) {
             output += text
-            lineDirty = true
-            if !marker { lineText = true }
+            hasLineStarted = true
+            if !isMarker { hasLineText = true }
         }
 
         /// An opening block tag starts a line, but not right after a list marker.
         mutating func startBlock() {
-            if lineText { newline() }
+            if hasLineText { newline() }
         }
 
-        mutating func newline(force: Bool = false) {
-            guard !inCell else { return }  // a cell stays on its row
-            guard force || lineDirty else { return }
+        /// Ends the current line, if it has one; `isForced` for a `<br>`, which may leave an empty one.
+        mutating func newline(isForced: Bool = false) {
+            guard !isInCell else { return }  // a cell stays on its row
+            guard isForced || hasLineStarted else { return }
             output += "\n"
-            lineDirty = false
-            lineText = false
+            hasLineStarted = false
+            hasLineText = false
         }
 
+        /// Adds the text between two tags, its line breaks as spaces.
         mutating func text(_ raw: String) {
             guard skipping == 0 else { return }
             let flat = raw.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
-            if !lineDirty, flat.allSatisfy(\.isWhitespace) { return }  // layout between tags
+            if !hasLineStarted, flat.allSatisfy(\.isWhitespace) { return }  // layout between tags
             emit(flat)
         }
 
-        mutating func tag(_ tag: Tag, picture: (Data, String) -> String?) {
+        /// Adds what a tag stands for.
+        mutating func tag(_ tag: Tag, picture: (Data, String) -> String?, onUnreadablePicture: () -> Void) {
             if ["style", "script", "head", "title"].contains(tag.name) {
-                skipping = max(0, skipping + (tag.closing ? -1 : 1))
+                skipping = max(0, skipping + (tag.isClosing ? -1 : 1))
                 return
             }
             guard skipping == 0 else { return }
-            switch (tag.name, tag.closing) {
-            case ("br", _): if inCell { emit(" ") } else { newline(force: true) }
+            if let level = tag.headingLevel {
+                newline()
+                if !tag.isClosing { emit(String(repeating: "#", count: level) + " ", isMarker: true) }
+                return
+            }
+            switch (tag.name, tag.isClosing) {
+            case ("br", _): if isInCell { emit(" ") } else { newline(isForced: true) }
             case ("div", false), ("p", false), ("blockquote", false), ("pre", false): startBlock()
             case ("div", true), ("p", true), ("blockquote", true), ("pre", true): newline()
-            case (let name, false) where name.count == 2 && name.hasPrefix("h") && name.last!.isNumber:
-                newline()
-                emit(String(repeating: "#", count: min(Int(String(name.last!)) ?? 1, 6)) + " ", marker: true)
-            case (let name, true) where name.count == 2 && name.hasPrefix("h") && name.last!.isNumber: newline()
             case ("ul", false), ("ol", false):
                 startBlock()
                 lists.append((tag.name == "ol", 0))
@@ -151,12 +126,12 @@ public enum HTMLToMarkdown {
                 newline()
                 let depth = max(lists.count, 1)
                 var marker = "- "
-                if var list = lists.last, list.ordered {
+                if var list = lists.last, list.isOrdered {
                     list.count += 1
                     lists[lists.count - 1] = list
                     marker = "\(list.count). "
                 }
-                emit(String(repeating: "\t", count: depth - 1) + marker, marker: true)
+                emit(String(repeating: "\t", count: depth - 1) + marker, isMarker: true)
             case ("li", true): newline()
             case ("b", _), ("strong", _): emit("**")
             case ("i", _), ("em", _): emit("*")
@@ -169,10 +144,9 @@ public enum HTMLToMarkdown {
             case ("a", true):
                 if let href = links.popLast() ?? nil { emit("](\(href))") }
             case ("img", false):
-                guard let source = tag.attribute("src"), let (data, fileExtension) = Self.dataURL(source),
-                    let path = picture(data, fileExtension)
-                else { return }
-                emit("![](\(path))")
+                guard let source = tag.attribute("src"), let (data, fileExtension) = HTMLToMarkdown.dataURL(source)
+                else { return onUnreadablePicture() }
+                if let path = picture(data, fileExtension) { emit("![](\(path))") }
             case ("table", false):
                 newline()
                 rowsInTable = 0
@@ -181,10 +155,10 @@ public enum HTMLToMarkdown {
                 rowCells = 0
             case ("td", false), ("th", false):
                 emit(rowCells == 0 ? "| " : " ")
-                inCell = true
+                isInCell = true
                 rowCells += 1
             case ("td", true), ("th", true):
-                inCell = false
+                isInCell = false
                 emit(" |")
             case ("tr", true):
                 newline()
@@ -193,27 +167,90 @@ public enum HTMLToMarkdown {
                     emit("|" + String(repeating: " --- |", count: rowCells))
                     newline()
                 }
-            case ("table", true): newline(force: true)
+            case ("table", true): newline(isForced: true)
             default: break
             }
         }
+    }
 
-        /// Picture formats a `data:` address may hold, with their file extensions. The type becomes a file's name, so
-        /// nothing else is taken: never a path, nor a file the Finder would run (`.terminal`, `.fileloc`).
-        static let pictureExtensions = [
-            "png": "png", "jpeg": "jpg", "jpg": "jpg", "gif": "gif", "heic": "heic", "heif": "heif", "tiff": "tiff",
-            "webp": "webp", "bmp": "bmp",
-        ]
+    /// How many characters a `;` is looked for in, from the `&` on: the longest entity read, `&#x10FFFF;`, has 10.
+    private static let longestEntity = 12
 
-        /// The bytes and a file extension of a base64 `data:image/…` address.
-        static func dataURL(_ source: String) -> (Data, String)? {
-            let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }.lowercased()
-            guard source.hasPrefix("data:image/"), let fileExtension = pictureExtensions[type],
-                let comma = source.firstIndex(of: ","), source[..<comma].hasSuffix(";base64"),
-                let data = Data(
-                    base64Encoded: String(source[source.index(after: comma)...]), options: .ignoreUnknownCharacters)
-            else { return nil }
-            return (data, fileExtension)
+    /// Picture formats a `data:` address may hold, with their file extensions. The type becomes a file's name, so
+    /// nothing else is taken: never a path, nor a file the Finder would run (`.terminal`, `.fileloc`).
+    private static let pictureExtensions = [
+        "png": "png", "jpeg": "jpg", "jpg": "jpg", "gif": "gif", "heic": "heic", "heif": "heif", "tiff": "tiff",
+        "webp": "webp", "bmp": "bmp",
+    ]
+
+    // MARK: Converting
+
+    /// The Markdown of `html`. `picture` saves a picture's bytes and answers with the path to link; one whose bytes
+    /// cannot be had, or in a format Leaf does not take, is left out and `onUnreadablePicture` told.
+    public static func convert(
+        _ html: String, picture: (Data, _ fileExtension: String) -> String? = { _, _ in nil },
+        onUnreadablePicture: () -> Void = {}
+    ) -> String {
+        var writer = Writer()
+        var rest = Substring(html)
+        while !rest.isEmpty {
+            if rest.first == "<", let close = rest.firstIndex(of: ">") {
+                writer.tag(
+                    Tag(rest[rest.index(after: rest.startIndex)..<close]), picture: picture,
+                    onUnreadablePicture: onUnreadablePicture)
+                rest = rest[rest.index(after: close)...]
+            } else {
+                let end = rest.dropFirst().firstIndex(of: "<") ?? rest.endIndex
+                writer.text(decodeEntities(String(rest[..<end])))
+                rest = rest[end...]
+            }
         }
+        return writer.finished()
+    }
+
+    /// `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references.
+    private static func decodeEntities(_ text: String) -> String {
+        guard text.contains("&") else { return text }
+        var result = ""
+        var rest = Substring(text)
+        while let ampersand = rest.firstIndex(of: "&") {
+            result += rest[..<ampersand]
+            let tail = rest[ampersand...]
+            guard let semicolon = tail.prefix(longestEntity).firstIndex(of: ";") else {
+                result += "&"
+                rest = rest[rest.index(after: ampersand)...]
+                continue
+            }
+            let name = tail[tail.index(after: tail.startIndex)..<semicolon]
+            let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
+            var decoded: String? = named[String(name)]
+            if decoded == nil, name.hasPrefix("#") {
+                let digits = name.dropFirst()
+                let value =
+                    digits.lowercased().hasPrefix("x") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+                decoded = value.flatMap(Unicode.Scalar.init).map { $0 == "\u{A0}" ? " " : String($0) }
+            }
+            if let decoded {
+                result += decoded
+                rest = rest[rest.index(after: semicolon)...]
+            } else {
+                result += "&"
+                rest = rest[rest.index(after: ampersand)...]
+            }
+        }
+        return result + rest
+    }
+
+    // MARK: Pictures
+
+    /// The bytes and a file extension of a base64 `data:image/…` address.
+    private static func dataURL(_ source: String) -> (Data, String)? {
+        let type = source.dropFirst("data:image/".count).prefix { $0 != ";" && $0 != "+" }.lowercased()
+        guard source.hasPrefix("data:image/"), let fileExtension = pictureExtensions[type],
+            let comma = source.firstIndex(of: ","), source[..<comma].hasSuffix(";base64"),
+            let data = Data(
+                base64Encoded: String(source[source.index(after: comma)...]), options: .ignoreUnknownCharacters)
+        else { return nil }
+        return (data, fileExtension)
     }
 }

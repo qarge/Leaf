@@ -4,17 +4,20 @@
 import SwiftUI
 
 /// A small number field with − and + on either side, for a value such as the text size. The text can be cleared and
-/// anything typed into it; it settles into the range when you press Return or click away.
+/// anything typed into it; it settles into the range when you press Return or click away (`settle` otherwise).
 struct NumberField: View {
+    /// The number's width between the buttons, in points.
+    private static let fieldWidth: CGFloat = 40
+
+    /// The number, changed once it settles.
     @Binding var value: Double
+    /// The least and the most it can be.
     let range: ClosedRange<Double>
+    /// What the number is, for VoiceOver.
     let label: LocalizedStringKey
     @State private var text = ""
     @State private var clicks = MenuEvents()
     @FocusState private var isEditing: Bool
-
-    /// The number's width between the buttons, in points.
-    private static let fieldWidth: CGFloat = 40
 
     var body: some View {
         HStack(spacing: Look.Space.xxs) {
@@ -43,7 +46,7 @@ struct NumberField: View {
             if isNowEditing {
                 clicks.start(decide)
             } else {
-                commit()
+                settle()
                 clicks.stop()
             }
         }
@@ -90,6 +93,16 @@ struct NumberField: View {
         text = format(value)
     }
 
-    private func clamped(_ number: Double) -> Double { min(max(number, range.lowerBound), range.upperBound) }
+    /// The keyboard went without Return or a click away: a card that came on its own, the sheet hiding. A number
+    /// within the range stays; a half-typed one ("1" of "16") puts the current value back instead of settling at 8.
+    private func settle() {
+        if let number = Double(text.replacingOccurrences(of: ",", with: ".")), range.contains(number) { value = number }
+        text = format(value)
+    }
+
+    /// Within the range; "nan" and "inf", which `Double` reads, keep the current value (the clamp keeps NaN).
+    private func clamped(_ number: Double) -> Double {
+        number.isFinite ? min(max(number, range.lowerBound), range.upperBound) : value
+    }
     private func format(_ number: Double) -> String { number.formatted(.number.precision(.fractionLength(0))) }
 }

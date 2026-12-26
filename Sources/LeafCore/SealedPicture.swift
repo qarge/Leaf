@@ -4,7 +4,8 @@
 import CryptoKit
 import Foundation
 
-public enum SealedPictureError: Error, Equatable {
+/// Why a sealed picture does not open.
+enum SealedPictureError: Error, Equatable, Sendable {
     /// The file is not one of ours: its prefix or version differs.
     case notSealed
     /// The key does not open it, or it was changed.
@@ -13,20 +14,33 @@ public enum SealedPictureError: Error, Equatable {
 
 /// A picture of an encrypted note, sealed in its own file with its own key; the key travels in the note's link. The
 /// file is `"LEAFPIC"` and a version byte, then an AES-GCM combined box that authenticates those 8 bytes; its plaintext
-/// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (whole-note
-/// encryption design, 2026-12-06).
+/// is the name's UTF-8 length (UInt16, big-endian, at most 255), the name, then the picture's bytes (ADR-0020).
 public enum SealedPicture {
+    /// The extension of a sealed picture's file.
     public static let fileExtension = "leafpic"
 
     private static let prefix = Data("LEAFPIC".utf8) + Data([1])
     private static let keyMarker = "#key="
+    /// The bytes of a picture's key.
+    private static let keyLength = 32
+    /// The characters of a key in a link: base64url without padding.
+    private static let linkKeyLength = 43
+    /// The bytes a picture's name may have.
+    private static let longestName = 255
+    /// What a sealed file holds beside the name and the picture, in bytes: the prefix, the nonce and the tag, and the
+    /// name's length.
+    static let overhead = prefix.count + NoteCipher.boxOverhead + 2
 
+    /// A key for one picture.
     public static func newKey() -> SymmetricKey { SymmetricKey(size: .bits256) }
 
+    /// The sealed file for a picture's `bytes` and the name it had.
     public static func seal(_ bytes: Data, named name: String, with key: SymmetricKey) throws -> Data {
-        guard key.bitCount == 256 else { throw CryptoKitError.incorrectKeySize }  // as `newKey` and a link make it
+        // Both throw the system's own error, whose words the person reads: no caller tells them apart. The key is as
+        // long as `newKey` and a link make it.
+        guard key.bitCount == SymmetricKeySize.bits256.bitCount else { throw CryptoKitError.incorrectKeySize }
         let nameBytes = Data(name.utf8)
-        guard nameBytes.count <= 255 else { throw CocoaError(.fileWriteInvalidFileName) }
+        guard nameBytes.count <= longestName else { throw CocoaError(.fileWriteInvalidFileName) }
         let plain = Data([0, UInt8(nameBytes.count)]) + nameBytes + bytes
         let box = try AES.GCM.seal(plain, using: key, authenticating: prefix)
         guard let combined = box.combined else {
@@ -35,17 +49,18 @@ public enum SealedPicture {
         return prefix + combined
     }
 
+    /// The picture in a sealed file, with its name.
     public static func open(_ file: Data, with key: SymmetricKey) throws -> (name: String, bytes: Data) {
         guard file.starts(with: prefix) else { throw SealedPictureError.notSealed }
         // Any failure here is the one answer: this key does not open it.
-        guard key.bitCount == 256,
+        guard key.bitCount == SymmetricKeySize.bits256.bitCount,
             let box = try? AES.GCM.SealedBox(combined: file.dropFirst(prefix.count)),  // too short
             let plain = try? AES.GCM.open(box, using: key, authenticating: prefix),  // another key, or changed
             plain.count >= 2
         else { throw SealedPictureError.cannotOpen }
         let plainBytes = [UInt8](plain)
         let length = Int(plainBytes[0]) << 8 | Int(plainBytes[1])
-        guard length <= 255, plainBytes.count >= 2 + length,
+        guard length <= longestName, plainBytes.count >= 2 + length,
             let name = String(validating: plainBytes[2..<2 + length], as: UTF8.self)
         else { throw SealedPictureError.cannotOpen }
         return (name, Data(plainBytes[(2 + length)...]))
@@ -65,12 +80,12 @@ public enum SealedPicture {
         guard let marker = source.range(of: keyMarker, options: .backwards) else { return (source, nil) }
         let path = String(source[..<marker.lowerBound])
         let text = source[marker.upperBound...]
-        guard path.hasSuffix("." + fileExtension), text.utf8.count == 43,
+        guard path.hasSuffix("." + fileExtension), text.utf8.count == linkKeyLength,
             text.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }),
             let data = Data(
                 base64Encoded: text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
                     + "="),
-            data.count == 32
+            data.count == keyLength
         else { return (source, nil) }
         return (path, SymmetricKey(data: data))
     }

@@ -439,6 +439,37 @@
     - Checks: 464 package tests, lint, headers; UI: the eight encrypted notes' tests and the new race test passed.
     - Review of 62ea874 (fresh subagent): nothing Critical or Important; two wording minors (`changePassword`'s
       comment, a broken line in ADR-0019), fixed in the next commit.
+- Phase 6, eighth session (2026-12-14 to 12-15): section 3.3, Settings, on `cleanup/settings-2026-12-14` (from
+  `main`), one item per commit. Section 3.3 is done.
+  - SettingsView (16c19d6 to 3484014), BackupsView (e887911 to d0eefee), ImportView (25efa92 to 93c61d7), FontChooser
+    (1ddf7e6 to cc879fe), ShortcutsView (c0bf186 to aa8e86d). The owner's request on the way: the import takes Markdown
+    or text files, not only a folder (9499886, with ce9dcdf and 45436d8).
+  - Reviews in fresh subagents (correctness only), eight; every finding fixed or ruled on (HISTORY.md): db8b6ae,
+    1a932a8, ce9dcdf, 611cd8d (the owner's choice: plain Заметки), ab94c06, 177dd3e, 45436d8, 854d866, c5d4108,
+    51c24b7, 4c2d82a.
+  - The seven issues left (the owner's request of 2026-12-15, "fix all 7"): the two archive-switch races (a8eba62,
+    f8535a8), same-named folders in the import's list (3e69782, test first), a Font segment during a download
+    (f9e0bf6, 6c84bec), a field or a recording under a card that comes on its own (0798f26, UI test first with
+    `-testingCountDelay`), a sticky note's menu under the sheet (2e10477). Their review (the ninth) found one Important,
+    fixed in f3f8560 (the archive's question waits for a card already open), and minors.
+  - Then the ninth review's minors and two more reviews (the tenth, the eleventh): import headings inside a chosen
+    folder (dede38b, test first), a half-typed size dropped when something else takes the keyboard (23da837, UI test
+    first), a size of nan (524b8bd, a09782d), the gallery's keyboard back after a card (ede2eea, then ceb5b97 with a
+    UI test that failed first: SwiftUI still says the grid is focused as the card closes), only a restore holding the
+    archive switch and its question (f21cf24, a470e1d), the folder choices waiting for a restore (642612b, the
+    twelfth review's own suggested line; waiting for its review). Ruled (HISTORY.md): a size prefix within the range ("9" of
+    "96") is kept; the gallery gives the keyboard to the grid, not the search field (a menu row's click moves it to
+    the grid before any card, shown by a diagnostic run); the archive question in the moment between a restore's end
+    and its new store (same folder, each move takes `self.store`). Left open, older than these fixes: a backup
+    walks the notes folder, then the archive, so a note moved between the two walks (⌘E, Unarchive) is left out of
+    it, against ADR-0013 (Backups.swift:69-71; a [bug] for the bug branch, not this cleanup's kind of item); a size of NaN stored by a build before
+    524b8bd stays until a number is typed.
+  - The owner checked every [look] item as it was installed: the cards, the templates, the archive question and
+    switch, the last backup's line, the panels and paths, the backup list and its question, the import's panel and the
+    file import, the Fonts panel, the shortcut screen.
+  - Checks: `swift test` 87/378/155, lint, headers, translations, the design check clean for the section's files, a
+    build with no warnings, the UI tests each fix touches (13, then 7 gallery tests, then 3 Settings tests), the new
+    ones failing first without their fixes. Next: section 3.5, Sticky notes (3.4 is done).
 - [x] Whole-note encryption (2026-12-06, plan `docs/superpowers/plans/2026-12-06-whole-note-encryption.md`; merged
   into `main` by the owner through pull request #1 on 2026-12-09):
   Tasks 1-10 done, each reviewed by a fresh subagent. Final whole-branch review (2026-12-07): one Critical (older
@@ -473,6 +504,59 @@
     Wisp line in CLAUDE.md), 1b96e7e (the UI tests remove their folders whole, also after a failure or a stopped run),
     7aa53cc (KeyboardShortcuts pinned by its commit). Reviewed in a fresh subagent
     (`/code-review high` on pull request #4, 2026-12-14): no findings.
+
+- Phase 6, session of 2026-12-24, on `cleanup/2026-12-24`. Stopped by the usage limit inside
+  section 5.3.
+  - Done: sections 3.5, 3.6, 3.7, 4, 5.1 and 5.2 of the backlog. Of 5.3: `Sendable` error enums, `ExternalProgram`,
+    `FolderWatcher` and `TextMerge` (c11da40), and a bug found on the way (76442ed: on a Mac set to another calendar
+    a reminder never showed, and a self-deleting note from another Mac went to the trash at once; tests failed first).
+  - Reviewed in the session of 2026-12-25 (both reviews were first stopped by the limit): 60cfab2, d9626ac,
+    d7b3c35, c3fcc19, 8628f0e, 69199cc, f089f58 (5.2); 95d92be, a2806c4 (5.1), 6437794 and the merge 537f058 (backups);
+    c11da40, 76442ed (5.3).
+  - Waiting for the owner: `fix/backups-2026-12-24` (82b0c2a to 6437794, worktree `../Leaf-fix-backups`), whose merge
+    into `main` needs the owner's word. It is merged into the cleanup branch.
+  - Checks: `swift test` 88/397/166 at 76442ed. The last app build with its tests was before f089f58's final amend. Not
+    run: the UI tests of this session's changes, and the visual pass over the `[look]` items (3.7, 4, the lock view's
+    spacing, the bolder table header in Serif, Rounded and Monospaced).
+  - Next: those reviews; then the rest of 5.3, from one `DateStamp` (CV-14.4) and `NoteNaming.availableURL` for every
+    free name (CV-14.3; `Attachments.stamp` still follows the Mac's calendar) to the shared coordination and listing
+    helpers, NoteStore's file splits and its `try?` comments; then 5.4 to 5.7 and the end of phase 6.
+
+- Phase 6, sessions of 2026-12-25 and 2026-12-26, on `cleanup/2026-12-24`.
+  - Done: the rest of the backlog, 5.3 to 5.7 (its end is 6cd6ca7), and the last review of each item. Held-back pictures
+    took most of the reviews: a picture another notes folder may show stays, and an entry follows its picture and its
+    notes folder wherever they go (be3f710 to e097142).
+  - Three drift checks by fresh agents after the backlog, one of the look and two of the code. The look's findings are
+    fixed or written into DESIGN_SYSTEM.md as they stand (b37a90c, 5fae553, 76a08b9). Of the code's, the bugs are fixed;
+    what is left are names, order and access, listed under "Open" below.
+  - Bugs found on the way, each with a test that failed first where a package test can hold it: imported pictures with a
+    space in the name never showed (d468063), exported numbered lists lost their numbers (ce0efc3), a note was not found
+    by an id in small letters (95ee7df), an import left folders and pictures out without a word (ee35d77), quick presses
+    of Back (43c0b31, a43cb69), ⌘W and ⌘Q in a note's window on another layout (4861033), failures shown as plain
+    messages (288251a, 24eaa5e), a code block's background over the empty last line (f669a3b).
+  - Accepted limits of the held-back list, all on the side of keeping a picture: an entry an earlier build wrote is
+    judged by its path; a copy made by a tool that does not keep dates waits; two disks that take turns under one path
+    with copies of the same notes share one entry; a picture renamed by hand in `attachments` stays; a disk that cannot
+    find a file by its number, or has no identifier (exFAT, servers).
+  - The names, member order, access and comments of the two code checks, on three branches by fresh agents and merged
+    here: Sources (105921c), Tests (30f8fb7), App and the UI tests (7949af2). Three more agents read the merges line by
+    line: no behaviour changed but what the commits name. What they and the look at the app found is fixed: the end of
+    an open code block (f10522c, e7033cd), a link to a title from before its marks were kept (9844698), Tab in the
+    Encrypt card and the find bar (8a853ea), an old error under the backups (486af81), and which copy of a held-back
+    picture is taken for it (c169b33, 5fd9bd4: only between two disks that both have an identifier).
+  - Left on purpose: `SpanKind.image` (Markdown's own word); errors with the system's own words where no caller tells
+    them apart (`SealedPicture.seal`, `PastedPicture.data()`); drawing numbers used once; `(any Error).self` in the
+    ten tests where a denied permission makes the error.
+  - The UI tests, once Automation Mode was allowed: the whole suite, 83 of 83 (one failed while the Mac was under load
+    and passed in three runs alone). Their repeated steps are one helper each now (`menuItem(_:in:)`,
+    `encryptNote(in:)`, b644f4a), and the 38 tests that use them pass: 17 of them failed first under a system password
+    dialog a reviewer's `lldb` had left over the sheet, so a review agent never runs a debugger.
+  - Found with them: ⌘Q over another app quit Leaf instead of hiding the sheet or closing a note's window (AP-3, AP-10),
+    since `NSApp.isActive` is true while a panel of Leaf's has the keyboard. Fixed (f641490) and checked in a Debug copy.
+  - Checks: `swift test` 91/466/185, the release performance tests, lint, headers, translations (550, all in Russian),
+    `check-design.sh` 0 findings, a build without warnings.
+  - Merged into `main` and pushed (2026-12-26, the owner's permission), with `fix/backups-2026-12-24` (82b0c2a to
+    3666402) in it.
 
 ## Audit of 2026-10-01
 

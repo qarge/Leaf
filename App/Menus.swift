@@ -8,17 +8,24 @@ import SwiftUI
 /// The rows of a menu of choices, shown in a `MenuPanel`: an icon beside each choice and a check at the right of the
 /// chosen one.
 struct ChoiceMenu<Value: Hashable>: View {
+    /// One row: a value with its name and symbol.
     struct Choice {
+        /// What choosing the row selects.
         let value: Value
+        /// The row's name.
         let label: LocalizedStringKey
+        /// The row's symbol.
         let systemImage: String
         /// A colour of its own for the icon, such as a label's; otherwise the accent when chosen, muted when not.
         var tint: Color?
     }
 
+    /// The rows, from the top.
     let choices: [Choice]
+    /// The current choice.
     @Binding var selection: Value
-    let dismiss: () -> Void
+    /// Closes the menu.
+    let onDismiss: () -> Void
 
     var body: some View {
         ForEach(choices.indices, id: \.self) { index in
@@ -28,7 +35,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                 isSelected: choice.value == selection
             ) {
                 selection = choice.value
-                dismiss()
+                onDismiss()
             }
         }
     }
@@ -41,6 +48,7 @@ struct MenuPanel<Content: View>: View {
     var title: Text?
     /// At least as wide as the button it drops from.
     var minWidth = Look.menuMinWidth
+    /// The rows.
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -86,6 +94,7 @@ struct MenuRow: View {
     /// The `room` accessory's height, in points: any will do, since only its width keeps the room.
     private static let roomHeight: CGFloat = 1
 
+    /// The row's name.
     let title: Text
     /// Nil keeps the icon's room empty: a choice unfolded under its item.
     var systemImage: String?
@@ -93,9 +102,13 @@ struct MenuRow: View {
     var detail: Text?
     /// A colour of its own for the icon, such as a label's; otherwise the accent when selected, muted when not.
     var tint: Color?
+    /// The current choice.
     var isSelected = false
+    /// Red: it deletes something.
     var isDestructive = false
+    /// Dimmed, and does nothing: it cannot apply here.
     var isDisabled = false
+    /// What stands at the row's end.
     var accessory = Accessory.check
     /// Lit while the pointer is on the button laid over the row, so the row stays highlighted around it.
     var isLit = false
@@ -103,6 +116,7 @@ struct MenuRow: View {
     var keepsIconRoom = true
     /// How much farther in the row starts, in points, such as a heading by its level in the outline.
     var indent: CGFloat = 0
+    /// What a click does.
     let action: () -> Void
 
     var body: some View {
@@ -133,7 +147,6 @@ struct MenuRow: View {
             SoftButtonStyle(shape: RoundedRectangle(cornerRadius: Look.Radius.small), isRaised: false, isLit: isLit)
         )
         .disabled(isDisabled)
-        .opacity(isDisabled ? Look.disabled : 1)
         .accessibilityLabel(title)
         .accessibilityValue(spokenValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -183,7 +196,7 @@ struct MenuRow: View {
                 Text(
                     "\(state), \($0)",
                     comment:
-                        "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)"
+                        "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text), or what a shortcut does, then its keys"
                 )
             } ?? state
         default:
@@ -202,10 +215,13 @@ struct MenuSeparator: View {
 /// The rows of a menu of actions, shown in a `MenuPanel`: a note's right-click menu, the table's and the note's More
 /// menus. An item's choices unfold under it; a note's colour label is chosen from swatches above the actions.
 struct ActionMenu: View {
+    /// One action.
     struct Item {
+        /// The action's name.
         let title: Text
         /// None for a choice that unfolds under an item.
         let systemImage: String?
+        /// Red: it deletes something.
         var isDestructive = false
         /// A line above it.
         var startsGroup = false
@@ -218,13 +234,16 @@ struct ActionMenu: View {
         var unfolds: [Item] = []
         /// A line of small print under the title, such as the day a self-deleting note goes.
         var detail: Text?
+        /// What a click does.
         var action: () -> Void = {}
     }
 
+    /// The actions, from the top.
     let items: [Item]
     /// A note's colour label, chosen from a row of swatches above the actions.
-    var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
-    let dismiss: () -> Void
+    var colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)?
+    /// Closes the menu.
+    let onDismiss: () -> Void
     /// The item whose choices show.
     @State private var unfolded: Int?
 
@@ -233,8 +252,8 @@ struct ActionMenu: View {
         let keepsCheckRoom = items.contains { $0.isChecked != nil || $0.unfolds.contains { $0.isChecked != nil } }
         if let colorLabel {
             ColorLabelRow(current: colorLabel.current) { color in
-                dismiss()
-                colorLabel.choose(color)
+                onDismiss()
+                colorLabel.onChoose(color)
             }
             .padding(.horizontal, Look.Space.s)
             .padding(.vertical, Look.Space.xxs)
@@ -252,7 +271,7 @@ struct ActionMenu: View {
                 guard item.unfolds.isEmpty else {
                     return withAnimation(Look.Motion.unfold) { unfolded = unfolded == index ? nil : index }
                 }
-                dismiss()
+                onDismiss()
                 item.action()
             }
             .accessibilityIdentifier("noteMenuItem")
@@ -265,7 +284,7 @@ struct ActionMenu: View {
                         isDisabled: choice.isDisabled,
                         accessory: Self.accessory(of: choice, keepsCheckRoom: keepsCheckRoom)
                     ) {
-                        dismiss()
+                        onDismiss()
                         choice.action()
                     }
                     .accessibilityIdentifier("noteMenuItem")
@@ -292,16 +311,15 @@ extension ActionMenu.Item {
             isDisabled: isDisabled, isChecked: isChecked, unfolds: unfolds, detail: detail, action: action)
     }
 
-    /// Delete When Unused, its choices unfolding under it (the owner's choice of 2026-10-15): never, or after a day,
+    /// Delete When Unused, its choices unfolding under it (the owner's choice, 2026-10-15): never, or after a day,
     /// a week or a month without an edit. `deletes` is the day the note goes, shown under the name.
-    static func deleteWhenUnused(days: Int?, deletes: Date?, choose: @escaping (Int?) -> Void) -> Self {
-        let choices: [(days: Int?, title: LocalizedStringKey)] = [
-            (nil, "Never"), (1, "After a Day"), (7, "After a Week"), (30, "After a Month"),
-        ]
-        return .init(
+    static func deleteWhenUnused(days: Int?, deletes: Date?, onChoose: @escaping (Int?) -> Void) -> Self {
+        .init(
             title: "Delete When Unused", systemImage: "hourglass",
-            unfolds: choices.map { choice in
-                .init(title: choice.title, systemImage: nil, isChecked: choice.days == days) { choose(choice.days) }
+            unfolds: SelfDelete.choices.map { choice in
+                .init(title: Text(verbatim: choice.title), systemImage: nil, isChecked: choice.days == days) {
+                    onChoose(choice.days)
+                }
             },
             detail: deletes.map { Text("Goes to the trash on \($0, format: .dateTime.day().month(.wide))") })
     }
@@ -313,9 +331,13 @@ extension ActionMenu.Item {
 final class MenuEvents {
     /// The facts of an event that the decision needs; the event itself stays on its own path.
     struct Event {
+        /// What happened: a click, a scroll or a key.
         let type: NSEvent.EventType
+        /// Where the pointer was, in the window's coordinates.
         let locationInWindow: NSPoint
+        /// The window the event went to.
         let windowNumber: Int
+        /// A right-click, or a Control-click.
         let isSecondary: Bool
         /// Esc, when the monitor watches the keys too.
         let isEscape: Bool
@@ -340,6 +362,7 @@ final class MenuEvents {
         }
     }
 
+    /// Stops watching; nothing when it is not.
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
@@ -351,17 +374,25 @@ final class MenuEvents {
     }
 
     /// The answer for a menu or a bubble dropping from a button: clicks on it and on the button go on; anything else,
-    /// or Esc, closes it, and only a scroll or a right-click goes on after that.
-    static func decide(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
+    /// or Esc, closes it, and only a scroll or a right-click goes on after that. A menu left open in a window that is
+    /// no longer key, such as a sticky note's under the sheet, closes on another window's event and lets it go on:
+    /// that Esc or click is the other window's.
+    static func decide(_ event: Event, inside anchors: [ViewAnchor], onDismiss: () -> Void) -> Bool {
+        if let window = anchors.lazy.compactMap({ $0.view?.window }).first, !window.isKeyWindow,
+            window.windowNumber != event.windowNumber
+        {
+            onDismiss()
+            return true
+        }
         if event.isEscape {
-            close()
+            onDismiss()
             return false
         }
         for anchor in anchors {
             guard let view = anchor.view, view.window?.windowNumber == event.windowNumber else { continue }
             if view.bounds.contains(view.convert(event.locationInWindow, from: nil)) { return true }
         }
-        close()
+        onDismiss()
         return event.type == .scrollWheel || event.isSecondary
     }
 }
@@ -369,27 +400,13 @@ final class MenuEvents {
 /// Holds a SwiftUI view's AppKit view, found by `AnchorView`, to turn a click's window position into its
 /// coordinates.
 final class ViewAnchor {
+    /// The view, while it is on screen.
     weak var view: NSView?
 }
 
 /// The one click-through AppKit view (CV-11.11): every click goes on to what is under it, except a right-click or a
 /// Control-click when it has `onSecondaryClick`, which it answers itself (a note's or a stack's menu).
 struct AnchorView: NSViewRepresentable {
-    let anchor: ViewAnchor
-    /// A right-click or Control-click on it, at this window position.
-    var onSecondaryClick: ((CGPoint) -> Void)?
-
-    func makeNSView(context: Context) -> NSView {
-        let view = PassThroughView()
-        anchor.view = view
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        anchor.view = view
-        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
-    }
-
     private final class PassThroughView: NSView {
         var onSecondaryClick: ((CGPoint) -> Void)?
 
@@ -404,5 +421,21 @@ struct AnchorView: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
         override func mouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
+    }
+
+    /// Takes the view it finds.
+    let anchor: ViewAnchor
+    /// A right-click or Control-click on it, at this window position.
+    var onSecondaryClick: ((CGPoint) -> Void)?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = PassThroughView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
+        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
     }
 }

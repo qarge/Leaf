@@ -10,24 +10,23 @@ public enum TextMerge {
     public static func merge(base: String, ours: String, theirs: String) -> String? {
         if ours == theirs || theirs == base { return ours }
         if ours == base { return theirs }
-        let base = lines(base)
-        let ours = lines(ours)
-        let theirs = lines(theirs)
-        let inOurs = unchanged(base, in: ours)
-        let inTheirs = unchanged(base, in: theirs)
+        let baseLines = lines(base)
+        let ourLines = lines(ours)
+        let theirLines = lines(theirs)
+        // Every line both sides kept, with its place in each, and the ends of the three last.
+        let kept = zip(unchanged(baseLines, in: ourLines), unchanged(baseLines, in: theirLines)).enumerated()
+        var anchors = kept.compactMap { index, places in
+            if let ours = places.0, let theirs = places.1 { (base: index, ours: ours, theirs: theirs) } else { nil }
+        }
+        anchors.append((baseLines.count, ourLines.count, theirLines.count))
 
         var result: [String] = []
-        var b = 0
-        var o = 0
-        var t = 0
-        while true {
-            // The next line of the base that both sides kept: everything before it is one region to settle.
-            let anchor = (b..<base.count).first { inOurs[$0] != nil && inTheirs[$0] != nil } ?? base.count
-            let oursEnd = anchor < base.count ? inOurs[anchor]! : ours.count
-            let theirsEnd = anchor < base.count ? inTheirs[anchor]! : theirs.count
-            let was = base[b..<anchor]
-            let mine = ours[o..<oursEnd]
-            let other = theirs[t..<theirsEnd]
+        var next = (base: 0, ours: 0, theirs: 0)
+        for anchor in anchors {
+            // Everything before a line both sides kept is one region to settle.
+            let was = baseLines[next.base..<anchor.base]
+            let mine = ourLines[next.ours..<anchor.ours]
+            let other = theirLines[next.theirs..<anchor.theirs]
             if mine.elementsEqual(was) {
                 result += other
             } else if other.elementsEqual(was) || other.elementsEqual(mine) {
@@ -35,11 +34,8 @@ public enum TextMerge {
             } else {
                 return nil
             }
-            guard anchor < base.count else { break }
-            result.append(base[anchor])
-            b = anchor + 1
-            o = oursEnd + 1
-            t = theirsEnd + 1
+            if anchor.base < baseLines.count { result.append(baseLines[anchor.base]) }
+            next = (anchor.base + 1, anchor.ours + 1, anchor.theirs + 1)
         }
         return result.joined(separator: "\n")
     }
@@ -64,21 +60,20 @@ public enum TextMerge {
 
     /// For each line of `base`, its index in `other` when the diff keeps it unchanged.
     private static func unchanged(_ base: [String], in other: [String]) -> [Int?] {
-        let difference = other.difference(from: base)
         var removed = Set<Int>()
         var inserted = Set<Int>()
-        for change in difference {
+        for change in other.difference(from: base) {
             switch change {
             case .remove(let offset, _, _): removed.insert(offset)
             case .insert(let offset, _, _): inserted.insert(offset)
             }
         }
         var map = [Int?](repeating: nil, count: base.count)
-        var j = 0
-        for i in base.indices where !removed.contains(i) {
-            while inserted.contains(j) { j += 1 }
-            map[i] = j
-            j += 1
+        var place = 0
+        for line in base.indices where !removed.contains(line) {
+            while inserted.contains(place) { place += 1 }
+            map[line] = place
+            place += 1
         }
         return map
     }

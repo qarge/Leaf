@@ -9,22 +9,16 @@ import Testing
 @Suite struct SelfDeleteStoreTests {
     let folder: TemporaryFolder
     let store: NoteStore
-    let longAgo = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12))!
+    let longAgo: Date
 
     init() throws {
         folder = try TemporaryFolder()
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
-    }
-
-    private func savedNote(_ body: String) async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = body
-        note = try await store.save(note)
-        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        longAgo = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12)))
     }
 
     @Test func choosingAPeriodKeepsTheModificationDate() async throws {
-        let note = try await savedNote("# Scratch\nline")
+        let note = try await store.savedNote("# Scratch\nline")
         let old = Date(timeIntervalSince1970: 1_700_000_000)
         try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: note.url.path)
         let changed = try await store.setSelfDelete(after: 7, for: note)
@@ -36,11 +30,12 @@ import Testing
     }
 
     @Test func aDueNoteGoesToTheTrashAndTheRestStay() async throws {
-        let due = try await store.setSelfDelete(after: 1, for: try await savedNote("# Due\nx"), today: longAgo)
-        let fresh = try await store.setSelfDelete(after: 1, for: try await savedNote("# Fresh\nx"))
-        var pinned = try await store.setSelfDelete(after: 1, for: try await savedNote("# Pinned\nx"), today: longAgo)
+        let due = try await store.setSelfDelete(after: 1, for: try await store.savedNote("# Due\nx"), today: longAgo)
+        let fresh = try await store.setSelfDelete(after: 1, for: try await store.savedNote("# Fresh\nx"))
+        var pinned = try await store.setSelfDelete(
+            after: 1, for: try await store.savedNote("# Pinned\nx"), today: longAgo)
         pinned = try await store.setPinned(true, for: pinned)
-        let plain = try await savedNote("# Plain\nx")
+        let plain = try await store.savedNote("# Plain\nx")
 
         #expect(try await store.trashIfDue(due.url) != nil)
         for note in [fresh, pinned, plain] { #expect(try await store.trashIfDue(note.url) == nil) }
@@ -49,14 +44,14 @@ import Testing
     }
 
     @Test func theArchiveIsNeverTouched() async throws {
-        let note = try await store.setSelfDelete(after: 1, for: try await savedNote("# Old\nx"), today: longAgo)
+        let note = try await store.setSelfDelete(after: 1, for: try await store.savedNote("# Old\nx"), today: longAgo)
         let archived = try await store.archive(note)
         #expect(try await store.trashIfDue(archived) == nil)
         #expect(FileManager.default.fileExists(atPath: archived.path))
     }
 
     @Test func puttingANoteBackGivesItItsFullPeriodAgain() async throws {
-        let note = try await store.setSelfDelete(after: 7, for: try await savedNote("# Back\nx"), today: longAgo)
+        let note = try await store.setSelfDelete(after: 7, for: try await store.savedNote("# Back\nx"), today: longAgo)
         let trashed = try #require(try await store.trashIfDue(note.url))
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
         let date = try #require(SelfDelete.date(of: NoteText(parsing: try readString(back))))
@@ -67,11 +62,11 @@ import Testing
     /// A note put back whose new period cannot be written stays in the trash, and the caller hears why: it never
     /// comes back still due, for the next check to send it to the trash again.
     @Test func aNoteThatCannotBeRenewedStaysInTheTrash() async throws {
-        let note = try await store.setSelfDelete(after: 7, for: try await savedNote("# Back\nx"), today: longAgo)
+        let note = try await store.setSelfDelete(after: 7, for: try await store.savedNote("# Back\nx"), today: longAgo)
         let trashed = try #require(try await store.trashIfDue(note.url))
         let recovery = folder.recovery.path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: recovery)  // no save can write
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recovery) }
+        defer { restorePermissions(of: recovery) }
 
         await #expect(throws: (any Error).self) {
             try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
@@ -82,7 +77,7 @@ import Testing
     }
 
     @Test func summariesCarryTheChoiceAndTheDay() async throws {
-        _ = try await store.setSelfDelete(after: 30, for: try await savedNote("# Month\nx"))
+        _ = try await store.setSelfDelete(after: 30, for: try await store.savedNote("# Month\nx"))
         let summary = try #require(await store.summaries().first)
         #expect(summary.deleteAfter == 30)
         #expect(summary.deletes != nil)
@@ -93,9 +88,9 @@ import Testing
         #expect(text.isBlank(allowingKeys: NoteStore.ownKeys))
     }
 
-    /// The other version kept as a conflict copy is kept for good: it never trashes itself (review).
+    /// The other version kept as a conflict copy is kept for good: it never trashes itself.
     @Test func aConflictCopyDoesNotDeleteItself() async throws {
-        var note = try await store.setSelfDelete(after: 1, for: try await savedNote("# Scratch\nv1"))
+        var note = try await store.setSelfDelete(after: 1, for: try await store.savedNote("# Scratch\nv1"))
         try Data("---\nid: \(note.id.uuidString)\ndelete-after: 1\ndeletes: 2026-01-02\n---\n# Scratch\nother".utf8)
             .write(to: note.url)
         note.body = "# Scratch\nv2"

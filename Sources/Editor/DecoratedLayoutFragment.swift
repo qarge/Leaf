@@ -11,9 +11,32 @@ import AppKit
 /// Not main-actor isolated: TextKit 2 may lay out and draw fragments off the main thread (ADR-0011),
 /// so everything it draws is captured, already resolved, in `decorations`.
 nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
+    /// The room above and below a picture, half on each side, in points.
+    private static let pictureSpacing: CGFloat = 8
+    /// The corner of a picture that resizes it, as a square around the corner, in points.
+    static let handleSide: CGFloat = 18
+    /// The scroll bar's thickness and its shortest length, and the gap above it, in points.
+    private static let barHeight = 2 * EditorLook.Radius.scrollBar
+    private static let shortestBar: CGFloat = 24
+    private static let barGap: CGFloat = 3
+    /// A quote bar's width and its place in its level's indent, in points.
+    private static let quoteBarWidth: CGFloat = 3
+    private static let quoteBarInset: CGFloat = 2
+    /// A horizontal rule's distance from both edges of the text, in points.
+    private static let ruleInset: CGFloat = 4
+    /// The knob's distance from the picture's edges, in points.
+    private static let knobInset: CGFloat = 3
+    /// How far past a picture's edges its hover frame may reach when it is cut at the text's, in points.
+    private static let hoverRoom: CGFloat = 2
+    /// A checkbox's tick, its points as shares of the box's side.
+    private static let tick = [CGPoint(x: 0.26, y: 0.52), CGPoint(x: 0.43, y: 0.70), CGPoint(x: 0.75, y: 0.32)]
+
+    /// What to draw, resolved already.
     let decorations: Decorations
     private let quoteIndent: CGFloat
 
+    /// A fragment that draws `decorations` with its text.
+    /// - Parameter quoteIndent: how far each level of a quote moves the text in, so its bars stand in that room.
     init(textElement: NSTextElement, range: NSTextRange?, decorations: Decorations, quoteIndent: CGFloat) {
         self.decorations = decorations
         self.quoteIndent = quoteIndent
@@ -24,20 +47,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         fatalError("not used")
     }
 
-    static var copyLabelFont: NSFont { .systemFont(ofSize: 11, weight: .medium) }
-
-    /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.
-    static func copyLabelFrame(_ label: String, line: CGRect, containerWidth: CGFloat, fragmentMinX: CGFloat) -> CGRect
-    {
-        let size = (label as NSString).size(withAttributes: [.font: copyLabelFont])
-        return CGRect(
-            x: containerWidth - fragmentMinX - size.width - 10, y: line.midY - size.height / 2, width: size.width,
-            height: size.height)
-    }
-
-    private var containerWidth: CGFloat {
-        textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
-    }
+    // MARK: Geometry
 
     /// A picture's room is its line's paragraph spacing (`room(for:in:)`), so TextKit lays out what follows under it —
     /// the next line, and the empty line it adds after a line break at the very end, where the caret goes after
@@ -46,25 +56,11 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     override var layoutFragmentFrame: CGRect {
         var frame = super.layoutFragmentFrame
         if let picture = pictureFrame {
-            let bar = decorations.sideways?.showsBar == true ? Self.barRoom : 0
-            frame.size.height = max(frame.size.height, picture.maxY + Self.imageSpacing / 2 + bar)
+            let bar = decorations.sideways?.showsBar == true ? EditorLook.sidewaysRoom : 0
+            frame.size.height = max(frame.size.height, picture.maxY + Self.pictureSpacing / 2 + bar)
         }
         return frame
     }
-
-    /// The room a picture takes under its line, its bar included when it is wider than the text.
-    static func room(for picture: Decorations.Image, in viewport: CGFloat) -> CGFloat {
-        picture.size.height + imageSpacing + (picture.size.width > viewport + 0.5 ? barRoom : 0)
-    }
-
-    static let imageSpacing: CGFloat = 8
-    /// The room a scroll bar takes under a picture.
-    static let barRoom: CGFloat = 8
-    /// The bar's thickness, and the gap above it.
-    static let barHeight: CGFloat = 3
-    static let barGap: CGFloat = 3
-    /// The corner of a picture that resizes it, as a square around the corner.
-    static let handleSide: CGFloat = 18
 
     /// A table's first row in the text has no room above it, so its cell reaches above the fragment.
     override var renderingSurfaceBounds: CGRect {
@@ -72,42 +68,79 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         return super.renderingSurfaceBounds.union(
             CGRect(
                 x: -layoutFragmentFrame.minX, y: -above, width: containerWidth,
-                height: layoutFragmentFrame.height + above + Self.barRoom))
+                height: layoutFragmentFrame.height + above + EditorLook.sidewaysRoom))
+    }
+
+    /// How far down the paragraph's background reaches: as far as its other marks, or over the empty last line too when
+    /// code is open there.
+    var backgroundHeight: CGFloat { decorations.coversEmptyLastLine ? layoutFragmentFrame.height : markedHeight }
+
+    /// How far down what marks the paragraph reaches: a quote's bars, a rule. Not over the empty line TextKit adds
+    /// after a line break at the very end, which is no part of it.
+    var markedHeight: CGFloat {
+        guard textLineFragments.count > 1, textLineFragments.last?.characterRange.length == 0 else {
+            return layoutFragmentFrame.height
+        }
+        return textLineFragments.dropLast().last?.typographicBounds.maxY ?? 0
     }
 
     /// Where the picture is drawn, in fragment coordinates, moved by its sideways offset.
     var pictureFrame: CGRect? {
-        guard let picture = decorations.image else { return nil }
+        guard let picture = decorations.picture else { return nil }
         // Under the last line that holds text, however many the markup wraps to; not under the empty line TextKit adds
         // after a line break at the very end, which comes after the picture's room.
         let textBottom =
             textLineFragments.filter { $0.characterRange.length > 0 }.map(\.typographicBounds.maxY).max() ?? 0
         return CGRect(
-            x: -(decorations.sideways?.offset ?? 0), y: textBottom + Self.imageSpacing / 2, width: picture.size.width,
+            x: -(decorations.sideways?.offset ?? 0), y: textBottom + Self.pictureSpacing / 2, width: picture.size.width,
             height: picture.size.height)
     }
 
+    /// The room a picture takes under its line, its bar included when it is wider than the text.
+    static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
+        picture.size.height + pictureSpacing
+            + (picture.size.width > viewport + EditorLook.tolerance ? EditorLook.sidewaysRoom : 0)
+    }
+
+    /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.
+    static func copyLabelFrame(_ label: String, line: CGRect, containerWidth: CGFloat, fragmentMinX: CGFloat) -> CGRect
+    {
+        let size = (label as NSString).size(withAttributes: [.font: EditorLook.copyLabelFont])
+        return CGRect(
+            x: containerWidth - fragmentMinX - size.width - EditorLook.copyLabelInset, y: line.midY - size.height / 2,
+            width: size.width, height: size.height)
+    }
+
+    private var containerWidth: CGFloat {
+        textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width
+    }
+
+    // MARK: Drawing
+
     override func draw(at point: CGPoint, in context: CGContext) {
         let full = CGRect(
-            x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: layoutFragmentFrame.height
-        )
+            x: point.x - layoutFragmentFrame.minX, y: point.y, width: containerWidth, height: markedHeight)
         context.saveGState()
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         if let background = decorations.background {
             context.setFillColor(background)
-            context.fill(full)
+            context.fill(CGRect(origin: full.origin, size: CGSize(width: full.width, height: backgroundHeight)))
         }
         if decorations.quoteBars > 0, let color = decorations.barColor {
             context.setFillColor(color)
             for level in 0..<decorations.quoteBars {
                 context.fill(
-                    CGRect(x: full.minX + CGFloat(level) * quoteIndent + 2, y: full.minY, width: 3, height: full.height)
-                )
+                    CGRect(
+                        x: full.minX + CGFloat(level) * quoteIndent + Self.quoteBarInset, y: full.minY,
+                        width: Self.quoteBarWidth, height: full.height))
             }
         }
         if let rule = decorations.horizontalRule {
             context.setFillColor(rule)
-            context.fill(CGRect(x: full.minX + 4, y: full.midY.rounded(), width: full.width - 8, height: 1))
+            context.fill(
+                CGRect(
+                    x: full.minX + Self.ruleInset, y: full.midY.rounded(), width: full.width - 2 * Self.ruleInset,
+                    height: EditorLook.Stroke.line))
         }
         context.restoreGState()
 
@@ -120,13 +153,15 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         // The text dims through its colours; only what is drawn here takes the alpha.
         context.saveGState()
         defer { context.restoreGState() }
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
-        if let picture = decorations.image, let local = pictureFrame {
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if let picture = decorations.picture, let local = pictureFrame {
             let frame = local.offsetBy(dx: point.x, dy: point.y)
             context.saveGState()
             if let sideways = decorations.sideways {
                 context.clip(
-                    to: CGRect(x: point.x, y: frame.minY - 2, width: sideways.viewport, height: frame.height + 4))
+                    to: CGRect(
+                        x: point.x, y: frame.minY - Self.hoverRoom, width: sideways.viewport,
+                        height: frame.height + 2 * Self.hoverRoom))
             }
             context.saveGState()
             // The context is flipped: draw the image the right way up.
@@ -135,7 +170,9 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             context.draw(
                 picture.image, in: CGRect(origin: CGPoint(x: frame.minX, y: -frame.height / 2), size: frame.size))
             context.restoreGState()
-            if decorations.imageHovered, let accent = decorations.accentColor { drawHandle(on: frame, accent, context) }
+            if decorations.isPictureHovered, let accent = decorations.accentColor {
+                drawHandle(on: frame, accent, context)
+            }
             context.restoreGState()
             if let sideways = decorations.sideways {
                 drawBar(sideways, x: point.x, y: frame.maxY + Self.barGap, in: context)
@@ -158,7 +195,7 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             NSAttributedString(
                 string: label,
                 attributes: [
-                    .font: Self.copyLabelFont, .foregroundColor: NSColor(cgColor: color) ?? .secondaryLabelColor,
+                    .font: EditorLook.copyLabelFont, .foregroundColor: NSColor(cgColor: color) ?? .secondaryLabelColor,
                 ]
             ).draw(at: CGPoint(x: point.x + frame.minX, y: point.y + frame.minY))
             NSGraphicsContext.restoreGraphicsState()
@@ -166,30 +203,36 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         if let offset = decorations.bulletOffset, let color = decorations.markerColor {
             let origin = characterOrigin(offset)
             context.setFillColor(color)
-            context.fillEllipse(in: CGRect(x: origin.x, y: origin.y + bounds.height / 2 - 2.5, width: 5, height: 5))
+            let side = EditorLook.bulletSide
+            context.fillEllipse(
+                in: CGRect(x: origin.x, y: origin.y + (bounds.height - side) / 2, width: side, height: side))
         }
         if let checkbox = decorations.checkbox {
             let origin = characterOrigin(checkbox.offset)
-            let side = min(14, bounds.height)
+            let side = min(EditorLook.checkboxSide, bounds.height)
             let box = CGRect(x: origin.x + 1, y: origin.y + (bounds.height - side) / 2, width: side, height: side)
+            let inset = EditorLook.Stroke.mark / 2
+            let radius = EditorLook.Radius.checkbox
             let path = CGPath(
-                roundedRect: box.insetBy(dx: 0.75, dy: 0.75), cornerWidth: 3, cornerHeight: 3, transform: nil)
-            if checkbox.checked, let accent = decorations.accentColor {
+                roundedRect: box.insetBy(dx: inset, dy: inset), cornerWidth: radius, cornerHeight: radius,
+                transform: nil)
+            if checkbox.isChecked, let accent = decorations.accentColor {
                 context.setFillColor(accent)
                 context.addPath(path)
                 context.fillPath()
                 // The context is flipped: y grows downwards.
-                context.setStrokeColor(CGColor(gray: 1, alpha: 1))
-                context.setLineWidth(1.8)
+                context.setStrokeColor(EditorLook.onAccent)
+                context.setLineWidth(EditorLook.Stroke.mark)
                 context.setLineCap(.round)
                 context.setLineJoin(.round)
-                context.move(to: CGPoint(x: box.minX + box.width * 0.26, y: box.minY + box.height * 0.52))
-                context.addLine(to: CGPoint(x: box.minX + box.width * 0.43, y: box.minY + box.height * 0.70))
-                context.addLine(to: CGPoint(x: box.minX + box.width * 0.75, y: box.minY + box.height * 0.32))
+                context.addLines(
+                    between: Self.tick.map {
+                        CGPoint(x: box.minX + box.width * $0.x, y: box.minY + box.height * $0.y)
+                    })
                 context.strokePath()
             } else if let color = decorations.markerColor {
                 context.setStrokeColor(color)
-                context.setLineWidth(1.2)
+                context.setLineWidth(EditorLook.Stroke.line)
                 context.addPath(path)
                 context.strokePath()
             }
@@ -209,7 +252,9 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
             height: line.height + 2 * table.padding)
         // The outline's round corners close the grid at the header and at the last row; between them the rect
         // reaches past the row, so only its straight sides show.
-        let radius: CGFloat = 6
+        let stroke = EditorLook.Stroke.line
+        // At most half of a narrow table: macOS 27 fits corners that are too wide itself, older ones trapped on them.
+        let radius = max(0, min(EditorLook.Radius.small, (min(box.width, box.height) - stroke) / 2))
         var outline = box
         if !table.isHeader {
             outline.origin.y -= 2 * radius
@@ -217,14 +262,15 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         }
         if !table.isLast { outline.size.height += 2 * radius }
         let path = CGPath(
-            roundedRect: outline.insetBy(dx: 0.5, dy: 0.5), cornerWidth: radius, cornerHeight: radius, transform: nil)
+            roundedRect: outline.insetBy(dx: stroke / 2, dy: stroke / 2), cornerWidth: radius, cornerHeight: radius,
+            transform: nil)
 
         context.saveGState()
         context.clip(to: CGRect(x: point.x - 1, y: box.minY - 1, width: viewport + 2, height: box.height + 2))
         context.translateBy(x: -(decorations.sideways?.offset ?? 0), y: 0)
         if table.isHeader {
             context.saveGState()
-            if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+            if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
             context.clip(to: box)
             context.addPath(path)
             context.setFillColor(table.headerFill)
@@ -233,19 +279,19 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
         }
         super.draw(at: point, in: context)
         context.saveGState()
-        if decorations.dimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
         context.clip(to: box)
         context.setFillColor(table.lineColor)
         for edge in table.edges.dropFirst().dropLast() {
-            context.fill(CGRect(x: point.x + edge - 0.5, y: box.minY, width: 1, height: box.height))
+            context.fill(CGRect(x: point.x + edge - stroke / 2, y: box.minY, width: stroke, height: box.height))
         }
-        if !table.isHeader { context.fill(CGRect(x: box.minX, y: box.minY, width: box.width, height: 1)) }
+        if !table.isHeader { context.fill(CGRect(x: box.minX, y: box.minY, width: box.width, height: stroke)) }
         if table.closesBottom, !table.isLast {
-            context.fill(CGRect(x: box.minX, y: box.maxY - 1, width: box.width, height: 1))
+            context.fill(CGRect(x: box.minX, y: box.maxY - stroke, width: box.width, height: stroke))
         }
         context.addPath(path)
         context.setStrokeColor(table.lineColor)
-        context.setLineWidth(1)
+        context.setLineWidth(stroke)
         context.strokePath()
         context.restoreGState()
         context.restoreGState()
@@ -259,12 +305,14 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     private func drawBar(_ sideways: Decorations.Sideways, x: CGFloat, y: CGFloat, in context: CGContext) {
         guard sideways.showsBar, sideways.contentWidth > sideways.viewport else { return }
         let track = sideways.viewport
-        let length = max(24, track * track / sideways.contentWidth)
+        let length = max(Self.shortestBar, track * track / sideways.contentWidth)
         let position = (track - length) * sideways.offset / (sideways.contentWidth - track)
         let bar = CGRect(x: x + position, y: y, width: length, height: Self.barHeight)
         context.saveGState()
-        context.setFillColor(CGColor(gray: 0.5, alpha: 0.5))
-        context.addPath(CGPath(roundedRect: bar, cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))
+        if decorations.isDimmed { context.setAlpha(MarkdownEditor.focusDimming) }
+        context.setFillColor(EditorLook.scrollBar)
+        let radius = EditorLook.Radius.scrollBar
+        context.addPath(CGPath(roundedRect: bar, cornerWidth: radius, cornerHeight: radius, transform: nil))
         context.fillPath()
         context.restoreGState()
     }
@@ -272,12 +320,13 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
     /// The outline of a picture under the pointer, and the knob in its lower right corner that resizes it.
     private func drawHandle(on frame: CGRect, _ accent: CGColor, _ context: CGContext) {
         context.setStrokeColor(accent)
-        context.setLineWidth(1.5)
-        context.stroke(frame.insetBy(dx: 0.75, dy: 0.75))
-        let knob = CGRect(x: frame.maxX - 13, y: frame.maxY - 13, width: 10, height: 10)
-        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.setLineWidth(EditorLook.Stroke.mark)
+        context.stroke(frame.insetBy(dx: EditorLook.Stroke.mark / 2, dy: EditorLook.Stroke.mark / 2))
+        let side = EditorLook.knobSide
+        let inset = side + Self.knobInset
+        let knob = CGRect(x: frame.maxX - inset, y: frame.maxY - inset, width: side, height: side)
+        context.setFillColor(EditorLook.onAccent)
         context.fillEllipse(in: knob)
-        context.setLineWidth(2)
         context.strokeEllipse(in: knob)
     }
 }

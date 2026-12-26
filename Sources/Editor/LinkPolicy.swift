@@ -4,19 +4,9 @@
 import Foundation
 import MarkdownEngine
 
-/// What following a ⌘-clicked link does. The owner's rules (audit SEC-1): web and mail links open at once; a file
-/// link is only shown in Finder, never opened or run; `leaf:` links and wiki links open a note inside the sheet;
-/// anything else asks first, showing the full address.
-public enum LinkAction: Equatable, Sendable {
-    case open(URL)
-    case revealInFinder(URL)
-    case openNote(String)
-    /// A command of the `leaf:` scheme (`open`, `search`, `new`, `append`), carried out as from another app; the ones
-    /// that write a note ask first (audit ED-15).
-    case leafCommand(URL, asksFirst: Bool)
-    case confirm(URL)
-}
-
+/// What a ⌘-click on a link may do, decided by its scheme: web and mail links open, a file is shown in Finder and never
+/// opened, a `leaf:` link opens a note or a search. Anything else asks first, and so does the `leaf:` command that
+/// writes a note (`new`).
 public enum LinkPolicy {
     /// The action for a link's destination as written in the note, or `nil` when it is not something to follow
     /// (no scheme: a relative path, an anchor).
@@ -34,8 +24,9 @@ public enum LinkPolicy {
         return LinkScheme.safe.contains(scheme) ? .open(url) : .confirm(url)
     }
 
-    /// `leaf://open?…`, `leaf://search…`, `leaf://new…` or `leaf://append?…`, read as `LeafLink` reads them. A bare
-    /// `leaf://open` stays the name of a note.
+    /// `leaf://open?…`, `leaf://search…` or `leaf://new…`, read as `LeafLink` reads them. A bare `leaf://open` stays
+    /// the name of a note. `append` was removed on 2026-10-06: an old link with it is still a command, which Leaf
+    /// cannot read, and no note's name.
     static func leafCommand(_ written: String) -> LinkAction? {
         guard let parts = URLComponents(string: written), let url = parts.url, parts.path.allSatisfy({ $0 == "/" }),
             let host = parts.host?.lowercased(), ["open", "search", "new", "append"].contains(host),

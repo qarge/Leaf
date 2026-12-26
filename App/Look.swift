@@ -25,14 +25,18 @@ enum Look {
     static let danger = Color.red
     /// Warnings, a rule's mark.
     static let warning = Color.orange
+    /// The pin's colour.
+    static let pin = Color.orange
     /// A row or a plain button under the pointer.
     static let hover = Color.primary.opacity(0.06)
     /// A row or a plain button while it is pressed.
     static let pressed = Color.primary.opacity(0.12)
     /// The toolbar's rule and separators.
     static let hairline = Color.primary.opacity(0.1)
+    /// The sheet of paper behind the text.
+    static let paper = NSColor.textBackgroundColor
     /// The toolbar strip's background.
-    static let toolbarFill = Color(nsColor: .textBackgroundColor).opacity(0.5)
+    static let toolbarFill = Color(nsColor: paper).opacity(0.5)
     /// The layer behind a card over a screen.
     static let dimming = Color.black.opacity(0.18)
     /// The keyboard focus ring.
@@ -42,7 +46,7 @@ enum Look {
 
     // Soft UI: matte controls the colour of the surface, lit from the top left.
     /// The soft surface's lit top.
-    static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
+    private static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
     /// The soft surface's bottom, and the floor of a pressed-in track or field.
     static let softBottom = dynamic(
         light: NSColor(red: 0.90, green: 0.915, blue: 0.935, alpha: 1), dark: NSColor(white: 0.18, alpha: 1))
@@ -147,8 +151,11 @@ extension Look {
         /// Every card over a screen: questions and panels.
         static let card = Shadow(color: .black.opacity(0.2), radius: 16, y: 6)
 
+        /// The shadow's colour.
         let color: Color
+        /// Its blur radius, in points.
         let radius: CGFloat
+        /// How far it drops, in points.
         let y: CGFloat
     }
 }
@@ -160,9 +167,9 @@ extension Look {
     enum Motion {
         /// Hover, press, a fade out, a small change, the sheet sliding in and out, in seconds.
         static let quick: TimeInterval = 0.15
-        /// Menus, unfolding, a switch, in seconds.
+        /// Menus, unfolding, a switch, a new place's notes coming in, in seconds.
         static let standard: TimeInterval = 0.22
-        /// The place switch, the sort and the filter, the new notebook's flight, Welcome's steps, in seconds.
+        /// The sort and the filter, the new notebook's flight, Welcome's steps, in seconds.
         static let slow: TimeInterval = 0.35
         /// A control's lift or highlight under the pointer.
         static let hover = Animation.easeOut(duration: quick)
@@ -243,6 +250,13 @@ extension Look {
         static let small: CGFloat = 22
     }
 
+    /// SF Symbols newer than macOS 15, each with an older one for the systems without it: it would draw nothing there.
+    enum Symbol {
+        static let finder = if #available(macOS 26, *) { "finder" } else { "folder" }
+        static let moveToNotebook =
+            if #available(macOS 26, *) { "arrow.forward.folder" } else { "arrowshape.turn.up.right" }
+    }
+
     /// Icon tiles (DS-2.18), in points.
     enum TileSize {
         /// A card's header, a panel's title.
@@ -291,8 +305,6 @@ extension Font {
     static let leafCallout = Font.system(size: 13)
     /// Small print, menu headers, messages, dates.
     static let leafCaption = Font.system(size: 11.5, weight: .medium)
-    /// The smallest labels.
-    static let leafFootnote = Font.system(size: 11)
     /// Icons in rows, menus and dropdowns.
     static let leafIcon = Font.system(size: 13, weight: .semibold)
     /// Checks, chevrons and other small marks.
@@ -304,14 +316,18 @@ extension Font {
 /// The accent colour picked in Settings. Every view that draws it reads `choice`, so a change redraws them all.
 @Observable
 final class AccentModel {
+    /// The one accent of the app.
     static let shared = AccentModel()
 
+    /// The accent in use, kept in the settings.
     var choice: OutlineColor {
         didSet { Preferences.store.set(choice.rawValue, forKey: Preferences.outlineColor) }
     }
 
     private init() {
-        choice = OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "") ?? .mint
+        choice =
+            OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "")
+            ?? Preferences.defaultOutlineColor
     }
 }
 
@@ -324,10 +340,12 @@ enum OutlineColor: String, CaseIterable {
     case lime
     case gold
 
+    /// The accent's two colours, from the top left corner to the bottom right.
     var gradient: LinearGradient {
         LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// The accent's name.
     var label: LocalizedStringKey {
         switch self {
         case .mint: "Mint"
@@ -357,6 +375,8 @@ enum OutlineColor: String, CaseIterable {
     }
 }
 
+// MARK: The labels
+
 extension NoteColor {
     /// The colour a label is drawn in: the system's own, so it matches Finder and adapts to dark mode.
     var swatch: Color {
@@ -371,6 +391,7 @@ extension NoteColor {
         }
     }
 
+    /// The label's name.
     var label: LocalizedStringKey {
         switch self {
         case .red: "Red"

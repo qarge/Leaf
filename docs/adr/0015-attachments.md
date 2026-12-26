@@ -27,8 +27,9 @@ Obsidian's: ordinary files in one clear place, whose link to their notes is trac
   wrong guess only ever keeps a file. An archive another Mac sharing the notes folder keeps outside it is not known on
   this one (review of the past-archives fix).
 - **When unsure, nothing goes.** A file that cannot be read, or a note iCloud has not downloaded yet (`.icloud`
-  placeholder), keeps every picture. The sheet saves what is being typed (and every sticky note) before deleting,
-  so a link written a moment ago counts.
+  placeholder), keeps every picture. So does an `attachments/` that is itself a link: notes kept elsewhere may use
+  that folder too, and nothing here reads them (2026-12-25). The sheet saves what is being typed (and every sticky
+  note) before deleting, so a link written a moment ago counts.
 - **The macOS Trash, not a hard delete.** A picture taken by mistake can be put back from the Finder. Tests replace
   `NoteStore.discardPicture` so they never touch the real Trash.
 

@@ -5,7 +5,7 @@
       "shouldTranslate": false
     },
     "%@, %@": {
-      "comment": "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text)",
+      "comment": "Two things VoiceOver says in a row: a state or a mark, then what follows (Pinned, the text), or what a shortcut does, then its keys",
       "shouldTranslate": false
     },
     "%@: %@": {
@@ -13,6 +13,7 @@
       "shouldTranslate": false
     },
     "%lld also shown by other notes.": {
+      "comment": "After Encrypt: how many of the note’s pictures stay readable, since other notes show them; a line under a heading about pictures",
       "localizations": {
         "ru": {
           "variations": {
@@ -47,6 +48,7 @@
       }
     },
     "%lld could not be checked now. Leaf tries again later.": {
+      "comment": "After Encrypt: how many pictures stay readable for now, since the notes could not all be read; a line under a heading about pictures",
       "localizations": {
         "ru": {
           "variations": {
@@ -80,7 +82,43 @@
         }
       }
     },
+    "%lld may be shown in another notes folder that shares the pictures.": {
+      "comment": "After Encrypt: how many pictures stay readable, since Leaf’s attachments folder is a link and notes kept elsewhere may use it too; a line under a heading about pictures",
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинок могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинка может быть и в другой папке заметок: папка вложений у них общая."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картинки могут быть и в другой папке заметок: папка вложений у них общая."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notes": {
+      "comment": "How many notes a backup holds, in the backups list and inside “Backup made: %@.”, or a deleted notebook in the trash; it stands alone",
       "localizations": {
         "en": {
           "variations": {
@@ -132,7 +170,8 @@
         }
       }
     },
-    "%lld notes imported": {
+    "%lld notes imported into “%@”.": {
+      "comment": "The import is done: the number of notes, then the new notebook’s name",
       "localizations": {
         "en": {
           "variations": {
@@ -140,13 +179,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld note imported"
+                  "value": "%lld note imported into “%@”."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld notes imported"
+                  "value": "%lld notes imported into “%@”."
                 }
               }
             }
@@ -158,25 +197,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортированы %lld заметки"
+                  "value": "Импортированы %lld заметки в «%@»."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортировано %lld заметок"
+                  "value": "Импортировано %lld заметок в «%@»."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортирована %lld заметка"
+                  "value": "Импортирована %lld заметка в «%@»."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Импортировано %lld заметки"
+                  "value": "Импортировано %lld заметки в «%@»."
                 }
               }
             }
@@ -185,6 +224,7 @@
       }
     },
     "%lld other files the note links stay in Leaf’s attachments folder.": {
+      "comment": "After Encrypt: files that are no pictures (a PDF) and stay readable",
       "localizations": {
         "en": {
           "variations": {
@@ -237,6 +277,7 @@
       }
     },
     "%lld outside Leaf’s attachments folder, not stored on this Mac, too large or still being written.": {
+      "comment": "After Encrypt: how many of the note’s pictures stay readable, with every possible reason; a line under a heading about pictures",
       "localizations": {
         "ru": {
           "variations": {
@@ -512,7 +553,8 @@
       "comment": "The find bar's counter: the match at the caret, then how many there are",
       "shouldTranslate": false
     },
-    "30 days": {
+    "30 Days": {
+      "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -522,7 +564,8 @@
         }
       }
     },
-    "7 days": {
+    "7 Days": {
+      "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -532,12 +575,23 @@
         }
       }
     },
-    "90 days": {
+    "90 Days": {
+      "comment": "Settings, Empty the trash after: a choice in a row of segments",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "90 дней"
+          }
+        }
+      }
+    },
+    "A backup of every note, made once a day while Leaf runs. The 30 newest are kept.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
           }
         }
       }
@@ -552,22 +606,12 @@
         }
       }
     },
-    "A copy of every note, made once a day while Leaf runs. The 30 newest are kept.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копия всех заметок раз в день, пока Leaf запущен. Хранятся 30 последних."
-          }
-        }
-      }
-    },
     "A few keys go a long way. ⌘/ shows all of them at any time.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Несколько клавиш — и всё под рукой. ⌘/ в любой момент покажет их все."
+            "value": "Достаточно нескольких клавиш. ⌘/ в любой момент покажет их все."
           }
         }
       }
@@ -584,12 +628,211 @@
         }
       }
     },
-    "A folder of notes": {
+    "A New Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка с заметками"
+            "value": "Новая заметка"
+          }
+        }
+      }
+    },
+    "Bad expression": {
+      "comment": "The find bar, in place of the number of matches: the regular expression cannot be read",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверное выражение"
+          }
+        }
+      }
+    },
+    "Centered on the Screen with the Pointer": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По центру экрана с курсором"
+          }
+        }
+      }
+    },
+    "Choose What to Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите, что импортировать"
+          }
+        }
+      }
+    },
+    "Deleted notes wait here for %lld days.": {
+      "comment": "The empty trash: how many days deleted notes stay in it, as Settings say",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted notes wait here for %lld day."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Deleted notes wait here for %lld days."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дня."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дней."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld день."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалённые заметки хранятся здесь %lld дня."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleted notes wait here until you delete them.": {
+      "comment": "The empty trash, when Settings say it is never emptied",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалённые заметки хранятся здесь, пока вы сами их не удалите."
+          }
+        }
+      }
+    },
+    "Files left out, not readable as text: %lld.": {
+      "comment": "After an import: how many of the chosen files are no text or cannot be read",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов пропущено (не читаются как текст): %lld."
+          }
+        }
+      }
+    },
+    "Find and Replace": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск и замена"
+          }
+        }
+      }
+    },
+    "Folders Leaf could not open: %lld.": {
+      "comment": "After an import: how many folders among the chosen ones could not be listed",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папок не удалось открыть: %lld."
+          }
+        }
+      }
+    },
+    "In the Sheet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В листе"
+          }
+        }
+      }
+    },
+    "Its Notebook": {
+      "comment": "Where a deleted notebook’s notes go back to; the other choice is All Notes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свой блокнот"
+          }
+        }
+      }
+    },
+    "Leaf cannot read this link": {
+      "comment": "A ⌘-clicked leaf: link names no command Leaf has; the link stands under it",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaf не может прочитать эту ссылку"
+          }
+        }
+      }
+    },
+    "Leaf could not create the notebook": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать блокнот"
+          }
+        }
+      }
+    },
+    "Leaf could not unarchive the note": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось вернуть заметку из архива"
+          }
+        }
+      }
+    },
+    "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep backups apart.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить резервные копии отдельно."
+          }
+        }
+      }
+    },
+    "Markdown or text files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы Markdown или текст"
           }
         }
       }
@@ -600,16 +843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leaf копирует добавленный файл шрифта и пользуется им только сам."
-          }
-        }
-      }
-    },
-    "A new note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка"
           }
         }
       }
@@ -629,7 +862,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Лист бумаги поверх всего остального. Пишите в Markdown — Leaf сохраняет каждое нажатие."
+            "value": "Лист бумаги поверх всего остального. Пишите в Markdown, а Leaf сохранит каждое нажатие."
           }
         }
       }
@@ -645,6 +878,7 @@
       }
     },
     "Accent color": {
+      "comment": "A setting’s name, over a row of colours",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -684,16 +918,6 @@
         }
       }
     },
-    "Add Link…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить ссылку…"
-          }
-        }
-      }
-    },
     "Add Row Above": {
       "localizations": {
         "ru": {
@@ -714,7 +938,8 @@
         }
       }
     },
-    "Add a link": {
+    "Add Link": {
+      "comment": "A command: makes the selected text a link",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -775,6 +1000,7 @@
       }
     },
     "Align": {
+      "comment": "A noun: the heading over a table column’s three alignment buttons",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -785,6 +1011,7 @@
       }
     },
     "Align Left": {
+      "comment": "A table column’s alignment",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -795,6 +1022,7 @@
       }
     },
     "Align Right": {
+      "comment": "A table column’s alignment",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -805,6 +1033,7 @@
       }
     },
     "All": {
+      "comment": "Two places: the button that replaces every match (after Replace), and the filter that shows every note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -815,6 +1044,7 @@
       }
     },
     "All Notes": {
+      "comment": "The place with every note outside the archive and the trash; also where notes go that are in no notebook",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -824,27 +1054,41 @@
         }
       }
     },
-    "All Shortcuts…": {
+    "Pictures Leaf could not bring in: %lld.": {
+      "comment": "After an import: how many of the notes’ pictures are missing from them",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все сочетания…"
+            "value": "Картинок не удалось перенести: %lld."
           }
         }
       }
     },
-    "All notes": {
+    "Regular Expression": {
+      "comment": "VoiceOver: the .* button of the find bar",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все заметки"
+            "value": "Регулярное выражение"
           }
         }
       }
     },
-    "All shortcuts": {
+    "Show Gallery": {
+      "comment": "A command: shows the screen of notes",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать галерею"
+          }
+        }
+      }
+    },
+    "All Shortcuts": {
+      "comment": "A button in Settings: shows the list of keyboard shortcuts",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -855,6 +1099,7 @@
       }
     },
     "Already used for “%@”.": {
+      "comment": "Under a shortcut: the command that has the same keys",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -875,6 +1120,7 @@
       }
     },
     "Appearance": {
+      "comment": "A section of Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -885,11 +1131,30 @@
       }
     },
     "Apple Notes": {
+      "comment": "Apple's notes app, a row in Settings → Import. In Russian, «Заметки» with the guillemets (DS-4.9)",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
+            "value": "«Заметки»"
+          }
+        }
+      }
+    },
+    "notebook.apple-notes": {
+      "comment": "The notebook the notes from Apple Notes come into; the report quotes its name (DS-4.9)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
             "value": "Apple Notes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки"
           }
         }
       }
@@ -899,12 +1164,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заметки Apple не отвечали 5 минут, и Leaf перестал ждать. Попробуйте позже."
+            "value": "«Заметки» не отвечали 5 минут, и Leaf перестал ждать. Попробуйте позже."
           }
         }
       }
     },
     "Archive": {
+      "comment": "A noun, the place where archived notes are; the command is note-menu.archive",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -915,6 +1181,7 @@
       }
     },
     "Archive folder": {
+      "comment": "A setting’s name, beside the folder’s path",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -925,6 +1192,7 @@
       }
     },
     "Art": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -935,6 +1203,7 @@
       }
     },
     "Back": {
+      "comment": "Two uses: to the note open before (and its shortcut), and to the screen or the step before",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -965,41 +1234,34 @@
       }
     },
     "Backup folder": {
+      "comment": "A setting’s name, beside the folder’s path",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Папка для копий"
+            "value": "Папка для резервных копий"
           }
         }
       }
     },
     "Backup made: %@.": {
+      "comment": "The backup is done; %@ is “%lld notes”",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копия создана: %@."
+            "value": "Резервная копия создана: %@."
           }
         }
       }
     },
     "Backups": {
+      "comment": "A section of Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Резервные копии"
-          }
-        }
-      }
-    },
-    "Bad pattern": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неверный шаблон"
           }
         }
       }
@@ -1015,6 +1277,7 @@
       }
     },
     "Berry": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1025,6 +1288,7 @@
       }
     },
     "Blue": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1035,6 +1299,7 @@
       }
     },
     "Bold": {
+      "comment": "Format menu: a text style",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1045,6 +1310,7 @@
       }
     },
     "Book": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1055,6 +1321,7 @@
       }
     },
     "Bookmark": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1065,6 +1332,7 @@
       }
     },
     "Both": {
+      "comment": "Settings, how encrypted notes open: with Touch ID (or the Mac’s password) and with a password of their own",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1079,7 +1347,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Возвращает заметки из копии. Ничего не теряется: более новый текст уходит в корзину."
+            "value": "Возвращает заметки из резервной копии. Ничего не теряется: более новый текст уходит в корзину."
           }
         }
       }
@@ -1095,6 +1363,7 @@
       }
     },
     "Calendar": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1105,6 +1374,7 @@
       }
     },
     "Cancel": {
+      "comment": "A button in a question or a card",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1115,6 +1385,7 @@
       }
     },
     "Center": {
+      "comment": "A table column’s alignment, beside Align Left and Align Right",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1124,17 +1395,8 @@
         }
       }
     },
-    "Centred on the screen with the pointer": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "По центру экрана с курсором"
-          }
-        }
-      }
-    },
     "Change Password": {
+      "comment": "An encrypted note’s password: the title and the button of the card",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1145,6 +1407,7 @@
       }
     },
     "Change Password…": {
+      "comment": "A command for an encrypted note; opens the card",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1154,17 +1417,8 @@
         }
       }
     },
-    "Change the password": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сменить пароль"
-          }
-        }
-      }
-    },
     "Check spelling": {
+      "comment": "A setting’s name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1175,6 +1429,7 @@
       }
     },
     "Checklist": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1209,22 +1464,23 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать папку для копий"
+            "value": "Выбрать папку для резервных копий"
           }
         }
       }
     },
-    "Choose Folder to Import": {
+    "Choose Files to Import": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать папку для импорта"
+            "value": "Выбрать файлы для импорта"
           }
         }
       }
     },
     "Choose Font": {
+      "comment": "What VoiceOver calls the “Choose…” segment beside the fonts",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1264,22 +1520,22 @@
         }
       }
     },
-    "Choose a folder of Markdown or text files to copy into Leaf": {
+    "Choose Markdown or text files, or folders of them, to copy into Leaf": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите папку с файлами Markdown или текстом, чтобы скопировать их в Leaf"
+            "value": "Выберите файлы Markdown или текст либо папки с ними, чтобы скопировать их в Leaf"
           }
         }
       }
     },
-    "Choose a folder outside the notes folder.": {
+    "Choose files or folders outside the notes folder.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите папку вне папки заметок."
+            "value": "Выберите файлы или папки вне папки заметок."
           }
         }
       }
@@ -1304,17 +1560,8 @@
         }
       }
     },
-    "Choose what to import": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите, что импортировать"
-          }
-        }
-      }
-    },
     "Choose…": {
+      "comment": "A button that opens a panel or a list: a folder, files, a font",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1335,6 +1582,7 @@
       }
     },
     "Close": {
+      "comment": "A round × button: the find bar, a card, a search field",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1345,6 +1593,7 @@
       }
     },
     "Collapsed": {
+      "comment": "VoiceOver: a menu row whose choices are folded away",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1355,6 +1604,7 @@
       }
     },
     "Compact": {
+      "comment": "Settings, Line spacing: the smallest",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1365,6 +1615,7 @@
       }
     },
     "Copy": {
+      "comment": "Edit menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1384,16 +1635,6 @@
         }
       }
     },
-    "Copy the code block": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать блок кода"
-          }
-        }
-      }
-    },
     "Copy with Formatting": {
       "localizations": {
         "ru": {
@@ -1404,17 +1645,8 @@
         }
       }
     },
-    "Copy with formatting": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать с оформлением"
-          }
-        }
-      }
-    },
-    "Could not change the login item: %@": {
+    "Leaf could not change the login item: %@": {
+      "comment": "Settings, Open at login; %@ is macOS’s own message",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1435,6 +1667,7 @@
       }
     },
     "Cut": {
+      "comment": "Edit menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1445,6 +1678,7 @@
       }
     },
     "Daily": {
+      "comment": "The backups list: this backup was made on its own, once a day",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1455,6 +1689,7 @@
       }
     },
     "Dark": {
+      "comment": "Settings, Theme",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1465,6 +1700,7 @@
       }
     },
     "Date Created": {
+      "comment": "Sort by: a choice",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1475,16 +1711,18 @@
       }
     },
     "Default": {
+      "comment": "A font choice: the Mac’s own font",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Обычный"
+            "value": "Стандартный"
           }
         }
       }
     },
     "Delete": {
+      "comment": "Moves a note or a notebook’s notes to the trash; also the button that confirms a deletion",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1495,6 +1733,7 @@
       }
     },
     "Delete %lld notes forever?": {
+      "comment": "A question; what is in the trash is deleted for good",
       "localizations": {
         "en": {
           "variations": {
@@ -1547,6 +1786,7 @@
       }
     },
     "Delete Column": {
+      "comment": "A table’s menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1557,6 +1797,7 @@
       }
     },
     "Delete Forever…": {
+      "comment": "A command in the trash; asks first",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1567,6 +1808,7 @@
       }
     },
     "Delete Notebook": {
+      "comment": "VoiceOver: the trash button beside a notebook being renamed",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1577,6 +1819,7 @@
       }
     },
     "Delete Row": {
+      "comment": "A table’s menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1587,6 +1830,7 @@
       }
     },
     "Delete Table": {
+      "comment": "A table’s menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1617,6 +1861,7 @@
       }
     },
     "Delete the notebook “%@”?": {
+      "comment": "A question; %@ is the notebook’s name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1647,21 +1892,12 @@
       }
     },
     "Delete “%@” and its notes forever?": {
+      "comment": "A question about a deleted notebook in the trash; %@ is its name",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить «%@» и его заметки навсегда?"
-          }
-        }
-      }
-    },
-    "Deleted notes wait here for 30 days.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалённые заметки хранятся здесь 30 дней."
           }
         }
       }
@@ -1696,7 +1932,7 @@
         }
       }
     },
-    "Each note goes back to All Notes, and a notebook's notes into their notebook.": {
+    "Each note goes back to All Notes, and a notebook’s notes into their notebook.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1707,6 +1943,7 @@
       }
     },
     "Edge": {
+      "comment": "A setting’s name: the side of the screen the sheet slides in from",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1717,6 +1954,7 @@
       }
     },
     "Edit": {
+      "comment": "The title of the menu bar’s Edit menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1727,6 +1965,7 @@
       }
     },
     "Edit Notebook": {
+      "comment": "VoiceOver: the pencil beside a notebook, for its name and icon",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1737,6 +1976,7 @@
       }
     },
     "Emoji & Symbols": {
+      "comment": "A command: opens the macOS panel",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1747,6 +1987,7 @@
       }
     },
     "Emoji shortcodes": {
+      "comment": "A setting’s name: codes such as :heart:",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1756,12 +1997,13 @@
         }
       }
     },
-    "Empty": {
+    "Empty…": {
+      "comment": "The trash’s menu in the gallery: asks, then deletes everything in the trash forever",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Очистить"
+            "value": "Очистить…"
           }
         }
       }
@@ -1777,6 +2019,7 @@
       }
     },
     "Encrypt": {
+      "comment": "The button of the card that encrypts the note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1787,6 +2030,7 @@
       }
     },
     "Encrypt Note…": {
+      "comment": "File menu: opens the card, or encrypts with Touch ID",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1806,7 +2050,7 @@
         }
       }
     },
-    "Encrypt the note": {
+    "Encrypt the Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1817,6 +2061,7 @@
       }
     },
     "Encrypted": {
+      "comment": "VoiceOver, about a note in the gallery",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1827,6 +2072,7 @@
       }
     },
     "Encrypted Notes": {
+      "comment": "A section of Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1837,6 +2083,7 @@
       }
     },
     "Encrypt…": {
+      "comment": "A note’s More menu: opens the card, or encrypts with Touch ID",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1846,17 +2093,8 @@
         }
       }
     },
-    "Every Note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все заметки"
-          }
-        }
-      }
-    },
     "Everywhere": {
+      "comment": "A heading in the list of shortcuts: those that work in every app",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1867,6 +2105,7 @@
       }
     },
     "Expanded": {
+      "comment": "VoiceOver: a menu row whose choices show under it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1877,6 +2116,7 @@
       }
     },
     "Export": {
+      "comment": "A noun: the title of the File menu’s submenu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1887,21 +2127,23 @@
       }
     },
     "Export Note": {
+      "comment": "File menu: the item that opens the submenu of formats",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экспортировать заметку"
+            "value": "Экспорт заметки"
           }
         }
       }
     },
     "Export…": {
+      "comment": "A note’s More menu: opens the save panel",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Экспорт…"
+            "value": "Экспортировать…"
           }
         }
       }
@@ -1917,6 +2159,7 @@
       }
     },
     "File": {
+      "comment": "The title of the menu bar’s File menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1927,6 +2170,7 @@
       }
     },
     "Find Next": {
+      "comment": "A command: to the next match",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1937,21 +2181,12 @@
       }
     },
     "Find Previous": {
+      "comment": "A command: to the match before",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Найти ранее"
-          }
-        }
-      }
-    },
-    "Find and replace": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск и замена"
           }
         }
       }
@@ -1976,37 +2211,18 @@
         }
       }
     },
-    "Find in note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск в заметке"
-          }
-        }
-      }
-    },
-    "Find in the note or the gallery": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск в заметке или галерее"
-          }
-        }
-      }
-    },
     "Finds notes by their titles and text in macOS Spotlight. Off takes them out.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spotlight в macOS находит заметки по заголовкам и тексту. Если выключить, они оттуда убираются."
+            "value": "Spotlight в macOS находит заметки по названиям и тексту. Если выключить, они оттуда убираются."
           }
         }
       }
     },
     "Fitness": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2017,6 +2233,7 @@
       }
     },
     "Flag": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2027,16 +2244,7 @@
       }
     },
     "Focus Mode": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим фокуса"
-          }
-        }
-      }
-    },
-    "Focus mode": {
+      "comment": "A command and a setting: every line but the one being written fades",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2047,6 +2255,7 @@
       }
     },
     "Folder": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2057,16 +2266,18 @@
       }
     },
     "Follow Link": {
+      "comment": "A question’s button: does what a leaf: link asks",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выполнить ссылку"
+            "value": "Перейти по ссылке"
           }
         }
       }
     },
     "Font": {
+      "comment": "A setting’s name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2077,6 +2288,7 @@
       }
     },
     "Fonts": {
+      "comment": "The title of the list of fonts",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2087,6 +2299,7 @@
       }
     },
     "Food": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2097,6 +2310,7 @@
       }
     },
     "Format": {
+      "comment": "The title of the menu of text styles",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2107,6 +2321,7 @@
       }
     },
     "Format:": {
+      "comment": "The save panel: the label before the list of file formats",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2117,6 +2332,7 @@
       }
     },
     "Forward": {
+      "comment": "A command: to the note open after this one, after Back",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2127,6 +2343,7 @@
       }
     },
     "From Apple": {
+      "comment": "A heading in the list of fonts: those macOS can download",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2137,6 +2354,7 @@
       }
     },
     "Gallery": {
+      "comment": "The screen of notes",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2147,6 +2365,7 @@
       }
     },
     "Games": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2157,6 +2376,7 @@
       }
     },
     "General": {
+      "comment": "A section of Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2167,6 +2387,7 @@
       }
     },
     "Gift": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2177,6 +2398,7 @@
       }
     },
     "Goes to the trash on %@": {
+      "comment": "A note deletes itself when unused; %@ is the day and the month (24 December)",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2187,6 +2409,7 @@
       }
     },
     "Gold": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2197,6 +2420,7 @@
       }
     },
     "Gray": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2207,6 +2431,7 @@
       }
     },
     "Green": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2217,6 +2442,7 @@
       }
     },
     "Grid": {
+      "comment": "How the gallery shows the notes, as tiles",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2227,6 +2453,7 @@
       }
     },
     "Header · Column %lld": {
+      "comment": "The title of a table’s menu: the cell it acts on",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2237,6 +2464,7 @@
       }
     },
     "Health": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2247,6 +2475,7 @@
       }
     },
     "Heart": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2257,6 +2486,7 @@
       }
     },
     "Help": {
+      "comment": "The title of the menu bar’s Help menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2306,17 +2536,8 @@
         }
       }
     },
-    "Hide the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрыть лист"
-          }
-        }
-      }
-    },
     "Highlight": {
+      "comment": "Format menu: a text style, marked as with a pen",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2327,6 +2548,7 @@
       }
     },
     "Hint (optional)": {
+      "comment": "A placeholder: a hint for the note’s password",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2337,6 +2559,7 @@
       }
     },
     "Hint: %@": {
+      "comment": "Shown after a wrong password; %@ is what the person wrote",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2347,6 +2570,7 @@
       }
     },
     "Home": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2367,6 +2591,7 @@
       }
     },
     "Idea": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2387,6 +2612,7 @@
       }
     },
     "Import": {
+      "comment": "A noun, a section of Settings; the button is apple-notes.import",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2397,6 +2623,7 @@
       }
     },
     "Import %lld Notes": {
+      "comment": "A button: the number of notes checked",
       "localizations": {
         "en": {
           "variations": {
@@ -2468,16 +2695,6 @@
         }
       }
     },
-    "In the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В листе"
-          }
-        }
-      }
-    },
     "Indent a list item": {
       "localizations": {
         "ru": {
@@ -2489,16 +2706,7 @@
       }
     },
     "Insert Table": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вставить таблицу"
-          }
-        }
-      }
-    },
-    "Insert a table": {
+      "comment": "A command: puts an empty table into the text",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2529,21 +2737,12 @@
       }
     },
     "Italic": {
+      "comment": "Format menu: a text style",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Курсив"
-          }
-        }
-      }
-    },
-    "Its notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Свой блокнот"
           }
         }
       }
@@ -2589,6 +2788,7 @@
       }
     },
     "Keyboard Shortcuts": {
+      "comment": "The title of the list of shortcuts, and the command that shows it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2599,6 +2799,7 @@
       }
     },
     "Larger": {
+      "comment": "VoiceOver: the + beside a number",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2609,6 +2810,7 @@
       }
     },
     "Last Edited": {
+      "comment": "Sort by: a choice",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2619,11 +2821,12 @@
       }
     },
     "Last backup": {
+      "comment": "A setting’s name, with the date under it",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Последняя копия"
+            "value": "Последняя резервная копия"
           }
         }
       }
@@ -2639,11 +2842,12 @@
       }
     },
     "Layout": {
+      "comment": "VoiceOver: the button that switches the gallery between tiles and rows; not the View menu",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вид"
+            "value": "Раскладка"
           }
         }
       }
@@ -2663,7 +2867,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог добавить картинку"
+            "value": "Не удалось добавить картинку"
           }
         }
       }
@@ -2673,7 +2877,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог отправить заметку в архив"
+            "value": "Не удалось отправить заметку в архив"
           }
         }
       }
@@ -2683,7 +2887,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог изменить заметку"
+            "value": "Не удалось изменить заметку"
           }
         }
       }
@@ -2693,7 +2897,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось сменить пароль"
+            "value": "Не удалось сменить пароль"
           }
         }
       }
@@ -2703,7 +2907,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог создать заметку"
+            "value": "Не удалось создать заметку"
           }
         }
       }
@@ -2713,7 +2917,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог удалить заметку"
+            "value": "Не удалось удалить заметку"
           }
         }
       }
@@ -2723,7 +2927,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог удалить блокнот"
+            "value": "Не удалось удалить блокнот"
           }
         }
       }
@@ -2733,7 +2937,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог очистить корзину"
+            "value": "Не удалось очистить корзину"
           }
         }
       }
@@ -2743,7 +2947,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось зашифровать заметку"
+            "value": "Не удалось зашифровать заметку"
           }
         }
       }
@@ -2753,17 +2957,18 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог экспортировать заметку"
+            "value": "Не удалось экспортировать заметку"
           }
         }
       }
     },
     "Leaf could not import the notes: %@": {
+      "comment": "%@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог импортировать заметки: %@"
+            "value": "Не удалось импортировать заметки: %@"
           }
         }
       }
@@ -2773,17 +2978,29 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось поставить метку"
+            "value": "Не удалось поставить метку"
+          }
+        }
+      }
+    },
+    "Leaf could not make the backup folder: %@": {
+      "comment": "Show in Finder beside the backup folder; %@ is the reason, a sentence",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать папку для резервных копий: %@"
           }
         }
       }
     },
     "Leaf could not make the backup: %@": {
+      "comment": "%@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось создать копию: %@"
+            "value": "Не удалось создать резервную копию: %@"
           }
         }
       }
@@ -2799,21 +3016,12 @@
       }
     },
     "Leaf could not make the daily backup: %@": {
+      "comment": "%@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось создать ежедневную копию: %@"
-          }
-        }
-      }
-    },
-    "Leaf could not make the notebook": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaf не удалось создать блокнот"
+            "value": "Не удалось создать ежедневную резервную копию: %@"
           }
         }
       }
@@ -2823,27 +3031,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось переместить заметку"
-          }
-        }
-      }
-    },
-    "Leaf could not move the note out of the archive": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaf не смог вернуть заметку из архива"
-          }
-        }
-      }
-    },
-    "Leaf could not move the note to the trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaf не смог переместить заметку в корзину"
+            "value": "Не удалось переместить заметку"
           }
         }
       }
@@ -2853,7 +3041,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось открыть заметку"
+            "value": "Не удалось открыть заметку"
           }
         }
       }
@@ -2863,17 +3051,17 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог закрепить заметку"
+            "value": "Не удалось закрепить заметку"
           }
         }
       }
     },
-    "Leaf could not put the note back": {
+    "Leaf could not restore the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог вернуть заметку"
+            "value": "Не удалось вернуть заметку"
           }
         }
       }
@@ -2883,7 +3071,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось снять шифрование"
+            "value": "Не удалось снять шифрование"
           }
         }
       }
@@ -2893,17 +3081,18 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не смог переименовать блокнот"
+            "value": "Не удалось переименовать блокнот"
           }
         }
       }
     },
     "Leaf could not restore the notes: %@": {
+      "comment": "From a backup; %@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось восстановить заметки: %@"
+            "value": "Не удалось восстановить заметки: %@"
           }
         }
       }
@@ -2913,17 +3102,17 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf пока не смог восстановить несохранённый текст"
+            "value": "Пока не удалось восстановить несохранённый текст"
           }
         }
       }
     },
-    "Leaf could not save your note": {
+    "Leaf could not save the note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не удалось сохранить заметку"
+            "value": "Не удалось сохранить заметку"
           }
         }
       }
@@ -2933,7 +3122,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сначала Leaf сделает копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
+            "value": "Сначала Leaf сделает резервную копию заметок в нынешнем виде. Заметки, которых с тех пор не стало, вернутся. Изменённая заметка получит текст из резервной копии, а её более новый текст уйдёт в корзину. Заметки, написанные позже, останутся как есть."
           }
         }
       }
@@ -2943,7 +3132,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaf не разрешено читать Apple Notes. Разрешите это в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
+            "value": "Leaf не разрешено читать «Заметки». Разрешите это в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
           }
         }
       }
@@ -2968,17 +3157,8 @@
         }
       }
     },
-    "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Собственная папка Leaf на этом Mac. Выберите другую, например на внешнем диске, чтобы хранить копии отдельно."
-          }
-        }
-      }
-    },
     "Leave Them": {
+      "comment": "The archive is switched off: its notes stay in the archive folder",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2989,6 +3169,7 @@
       }
     },
     "Left": {
+      "comment": "Settings, Edge: the left side of the screen",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2998,17 +3179,8 @@
         }
       }
     },
-    "Left out, not text: %lld.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропущено (не текст): %lld."
-          }
-        }
-      }
-    },
     "Light": {
+      "comment": "Settings, Theme",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3023,12 +3195,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Светлый или тёмный, цвет акцента по душе — и шрифт, которым вам приятно писать."
+            "value": "Светлый или тёмный, цвет акцента по душе и шрифт, которым вам приятно писать."
           }
         }
       }
     },
     "Lime": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3039,6 +3212,7 @@
       }
     },
     "Line spacing": {
+      "comment": "A setting’s name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3049,6 +3223,7 @@
       }
     },
     "List": {
+      "comment": "How the gallery shows the notes, as rows",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3059,6 +3234,7 @@
       }
     },
     "Mac’s Password": {
+      "comment": "Settings, how encrypted notes open, on a Mac without Touch ID",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3099,6 +3275,7 @@
       }
     },
     "Markdown File": {
+      "comment": "The save panel: a file format",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3109,6 +3286,7 @@
       }
     },
     "Markdown File…": {
+      "comment": "File, Export: opens the save panel",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3119,6 +3297,7 @@
       }
     },
     "Markdown Source": {
+      "comment": "A note’s More menu, with a check while on: shows the raw Markdown",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3128,12 +3307,12 @@
         }
       }
     },
-    "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are.": {
+    "Files you choose, or a folder of them, such as an export from Bear or Obsidian. They are copied, as they are.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файлы Markdown или текст, например экспорт из Bear или Obsidian. Они копируются как есть."
+            "value": "Выбранные файлы или папка с ними, например экспорт из Bear или Obsidian. Они копируются как есть."
           }
         }
       }
@@ -3148,17 +3327,8 @@
         }
       }
     },
-    "Maximize the sheet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Развернуть лист"
-          }
-        }
-      }
-    },
     "Mint": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3180,6 +3350,7 @@
       }
     },
     "Money": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3190,6 +3361,7 @@
       }
     },
     "Mono": {
+      "comment": "A font choice, short for monospaced",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3200,21 +3372,12 @@
       }
     },
     "More": {
+      "comment": "VoiceOver: the … button of a note, which opens its menu",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Ещё"
-          }
-        }
-      }
-    },
-    "Move Back": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть"
           }
         }
       }
@@ -3229,22 +3392,13 @@
         }
       }
     },
-    "Move Note to Trash": {
+    "Delete Note": {
+      "comment": "File menu: moves the open note to the trash",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переместить заметку в корзину"
-          }
-        }
-      }
-    },
-    "Move the note to the archive": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить заметку в архив"
+            "value": "Удалить заметку"
           }
         }
       }
@@ -3259,17 +3413,8 @@
         }
       }
     },
-    "Move to Trash": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить в корзину"
-          }
-        }
-      }
-    },
     "Move to…": {
+      "comment": "A note’s menu in the gallery: opens the list of notebooks",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3280,6 +3425,7 @@
       }
     },
     "Music": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3290,6 +3436,7 @@
       }
     },
     "Never": {
+      "comment": "Delete When Unused, and Empty the trash after: not at all",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3300,6 +3447,7 @@
       }
     },
     "New Note": {
+      "comment": "A command: starts a note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3310,6 +3458,7 @@
       }
     },
     "New Notebook…": {
+      "comment": "A command: opens a field for the name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3319,17 +3468,8 @@
         }
       }
     },
-    "New note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новая заметка"
-          }
-        }
-      }
-    },
     "New notebook": {
+      "comment": "A placeholder: the name of the notebook to make",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3350,6 +3490,7 @@
       }
     },
     "Next": {
+      "comment": "Welcome’s button: to the next step",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3360,6 +3501,7 @@
       }
     },
     "Next Monday (9:00)": {
+      "comment": "Remind Me: when",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3370,6 +3512,7 @@
       }
     },
     "No Label": {
+      "comment": "Takes a note’s colour label off",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3380,6 +3523,7 @@
       }
     },
     "No Notebook": {
+      "comment": "The list of notebooks: the note goes back to All Notes",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3405,7 +3549,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В этой папке пока нет копий."
+            "value": "В этой папке пока нет резервных копий."
           }
         }
       }
@@ -3431,6 +3575,7 @@
       }
     },
     "No matches": {
+      "comment": "The find bar, in place of the number of matches",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3461,6 +3606,7 @@
       }
     },
     "None yet.": {
+      "comment": "Settings, Last backup: there is none",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3481,6 +3627,7 @@
       }
     },
     "Normal": {
+      "comment": "Settings, Line spacing: the middle one",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3491,6 +3638,7 @@
       }
     },
     "Note": {
+      "comment": "VoiceOver: the text of a note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3501,6 +3649,7 @@
       }
     },
     "Notebook icon": {
+      "comment": "VoiceOver: the pictures to choose from",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3511,6 +3660,7 @@
       }
     },
     "Notebook name": {
+      "comment": "A placeholder and VoiceOver: a notebook’s name being changed",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3521,6 +3671,7 @@
       }
     },
     "Notes": {
+      "comment": "Settings: the folder the notes are in",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3531,11 +3682,12 @@
       }
     },
     "Notes in the archive: %lld. They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again.": {
+      "comment": "Asked when the archive is switched off",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заметок в архиве: %lld. Их можно вернуть во «Все заметки» или оставить в папке архива — их не будет видно, пока архив снова не включён."
+            "value": "Заметок в архиве: %lld. Их можно вернуть во «Все заметки» или оставить в папке архива. Там их не будет видно, пока архив снова не включён."
           }
         }
       }
@@ -3555,12 +3707,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстанавливать нечего: заметки уже совпадают с этой копией."
+            "value": "Восстанавливать нечего: заметки уже совпадают с этой резервной копией."
           }
         }
       }
     },
     "Ocean": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3571,6 +3724,7 @@
       }
     },
     "Off": {
+      "comment": "VoiceOver: a switch or a check",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3581,6 +3735,7 @@
       }
     },
     "On": {
+      "comment": "VoiceOver: a switch or a check",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3611,6 +3766,7 @@
       }
     },
     "Open": {
+      "comment": "A note’s menu in the gallery: shows the note in the sheet",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3621,6 +3777,7 @@
       }
     },
     "Open Leaf": {
+      "comment": "The menu bar icon’s menu: shows the sheet",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3631,6 +3788,7 @@
       }
     },
     "Open Link": {
+      "comment": "A question’s button: hands the address to its app",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3651,6 +3809,7 @@
       }
     },
     "Open Note": {
+      "comment": "An action in the Shortcuts app",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3681,21 +3840,12 @@
       }
     },
     "Open it": {
+      "comment": "The list of shortcuts: what Return does to the chosen note",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
-          }
-        }
-      }
-    },
-    "Open the note as a sticky note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть заметку как стикер"
           }
         }
       }
@@ -3711,6 +3861,7 @@
       }
     },
     "Orange": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3731,6 +3882,7 @@
       }
     },
     "Outline": {
+      "comment": "The list of a note’s headings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3750,17 +3902,8 @@
         }
       }
     },
-    "Outline of headings": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Структура заголовков"
-          }
-        }
-      }
-    },
     "PDF Document": {
+      "comment": "The save panel: a file format",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3771,6 +3914,7 @@
       }
     },
     "PDF Document…": {
+      "comment": "File, Export: opens the save panel",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3781,6 +3925,7 @@
       }
     },
     "Password": {
+      "comment": "A field for a note’s password, or the Settings choice of one",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3791,6 +3936,7 @@
       }
     },
     "Password hint": {
+      "comment": "VoiceOver: the field for the hint",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3801,6 +3947,7 @@
       }
     },
     "Paste": {
+      "comment": "Edit menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3811,6 +3958,7 @@
       }
     },
     "Person": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3821,6 +3969,7 @@
       }
     },
     "Pets": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3831,6 +3980,7 @@
       }
     },
     "Photo": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3851,6 +4001,7 @@
       }
     },
     "Pin": {
+      "comment": "A command: keeps the note at the top of the gallery",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3861,6 +4012,7 @@
       }
     },
     "Pinned": {
+      "comment": "VoiceOver about a note, and the filter that shows only such notes",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3881,6 +4033,7 @@
       }
     },
     "Plant": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3905,7 +4058,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc — и лист уйдёт."
+            "value": "Нажмите в любом приложении, даже в полноэкранном. Нажмите ещё раз или Esc, и лист уйдёт."
           }
         }
       }
@@ -3941,6 +4094,7 @@
       }
     },
     "Purple": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3950,7 +4104,7 @@
         }
       }
     },
-    "Put everything in the trash back?": {
+    "Restore everything in the trash?": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -3965,7 +4119,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Куда вернуть"
+            "value": "Вернуть их"
           }
         }
       }
@@ -3981,16 +4135,18 @@
       }
     },
     "Quit": {
+      "comment": "The menu bar icon’s menu",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выйти"
+            "value": "Завершить"
           }
         }
       }
     },
     "Quit Anyway": {
+      "comment": "A question’s button: some text is not saved",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4001,6 +4157,7 @@
       }
     },
     "Quit Leaf": {
+      "comment": "The app menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4011,6 +4168,7 @@
       }
     },
     "Red": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4021,6 +4179,7 @@
       }
     },
     "Redo": {
+      "comment": "Edit menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4030,17 +4189,8 @@
         }
       }
     },
-    "Regular expression": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Регулярное выражение"
-          }
-        }
-      }
-    },
     "Relaxed": {
+      "comment": "Settings, Line spacing: the largest",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4051,11 +4201,12 @@
       }
     },
     "Remind Me": {
+      "comment": "The menu of a checklist item: its reminder",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напомнить"
+            "value": "Напоминание"
           }
         }
       }
@@ -4071,6 +4222,7 @@
       }
     },
     "Remove Encryption": {
+      "comment": "A command: writes the note as plain text again",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4081,6 +4233,7 @@
       }
     },
     "Remove Reminder": {
+      "comment": "Remind Me: takes the reminder off the item",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4101,6 +4254,7 @@
       }
     },
     "Replace": {
+      "comment": "The find bar: replaces the match in view, and VoiceOver’s name of the button that shows the second field",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4111,6 +4265,7 @@
       }
     },
     "Replace All": {
+      "comment": "VoiceOver: the All button of the find bar",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4121,6 +4276,7 @@
       }
     },
     "Replace with": {
+      "comment": "A placeholder: the new text",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4131,6 +4287,7 @@
       }
     },
     "Restore": {
+      "comment": "From a backup, not from the trash (trash.restore)",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4141,6 +4298,7 @@
       }
     },
     "Restore %lld Notes": {
+      "comment": "A button: puts the checked notes of a deleted notebook back from the trash",
       "localizations": {
         "en": {
           "variations": {
@@ -4166,25 +4324,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметки"
+                  "value": "Вернуть %lld заметки"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметок"
+                  "value": "Вернуть %lld заметок"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметку"
+                  "value": "Вернуть %lld заметку"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Восстановить %lld заметки"
+                  "value": "Вернуть %lld заметки"
                 }
               }
             }
@@ -4193,21 +4351,23 @@
       }
     },
     "Restore All": {
+      "comment": "The question’s button: puts everything in the trash back",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить всё"
+            "value": "Вернуть все"
           }
         }
       }
     },
     "Restore Some…": {
+      "comment": "A deleted notebook’s menu in the trash: opens the list of its notes",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить выборочно…"
+            "value": "Вернуть выборочно…"
           }
         }
       }
@@ -4217,32 +4377,35 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановление из копии"
+            "value": "Восстановление из резервной копии"
           }
         }
       }
     },
     "Restore the notes from %@?": {
+      "comment": "A question about a backup; %@ is its date and time",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановить заметки из копии от %@?"
+            "value": "Восстановить заметки из резервной копии от %@?"
           }
         }
       }
     },
     "Restored. Came back: %lld. Replaced: %lld, and their newer text is in the trash.": {
+      "comment": "The restore from a backup is done: two numbers of notes",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Готово. Вернулось: %lld. Заменено: %lld, их более новый текст в корзине."
+            "value": "Возвращено. Вернулось: %lld. Заменено: %lld, их более новый текст в корзине."
           }
         }
       }
     },
     "Restore…": {
+      "comment": "Settings: opens the list of backups",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4273,6 +4436,7 @@
       }
     },
     "Right": {
+      "comment": "Settings, Edge: the right side of the screen",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4283,6 +4447,7 @@
       }
     },
     "Rounded": {
+      "comment": "A font choice",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4293,6 +4458,7 @@
       }
     },
     "Row %lld · Column %lld": {
+      "comment": "The title of a table’s menu: the cell it acts on",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4303,6 +4469,7 @@
       }
     },
     "Search": {
+      "comment": "VoiceOver: the gallery’s search button, and what the sheet can open with",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4312,17 +4479,8 @@
         }
       }
     },
-    "Search All Notes…": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Искать во всех заметках…"
-          }
-        }
-      }
-    },
     "Search Notes": {
+      "comment": "An action in the Shortcuts app",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4333,6 +4491,7 @@
       }
     },
     "Search fonts": {
+      "comment": "A placeholder",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4342,12 +4501,12 @@
         }
       }
     },
-    "Search notes": {
+    "Search All Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск заметок"
+            "value": "Искать во всех заметках"
           }
         }
       }
@@ -4363,6 +4522,7 @@
       }
     },
     "Select All": {
+      "comment": "Edit menu, as macOS says it; also the button that checks every note to import, and the check over a deleted notebook’s notes",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4373,6 +4533,7 @@
       }
     },
     "Select None": {
+      "comment": "The button that unchecks every note to import",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4383,6 +4544,7 @@
       }
     },
     "Serif": {
+      "comment": "A font choice",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4393,6 +4555,7 @@
       }
     },
     "Settings": {
+      "comment": "The title of the screen, and its command in the list of shortcuts",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4403,6 +4566,7 @@
       }
     },
     "Settings…": {
+      "comment": "The app menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4413,6 +4577,7 @@
       }
     },
     "Sheet": {
+      "comment": "A section of Settings: the floating window",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4423,6 +4588,7 @@
       }
     },
     "Shopping": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4433,6 +4599,7 @@
       }
     },
     "Shortcuts": {
+      "comment": "A section of Settings: keyboard shortcuts, not the Shortcuts app",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4453,6 +4620,7 @@
       }
     },
     "Show": {
+      "comment": "VoiceOver and the tooltip: the button that chooses the place in view (All Notes, a notebook, the trash)",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4503,6 +4671,7 @@
       }
     },
     "Show only": {
+      "comment": "The gallery’s filter: the title over its choices (Pinned, a colour)",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4512,7 +4681,7 @@
         }
       }
     },
-    "Show or hide the sheet": {
+    "Show or Hide the Sheet": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4522,7 +4691,7 @@
         }
       }
     },
-    "Shows Leaf's gallery searching for this text.": {
+    "Shows Leaf’s gallery searching for this text.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4537,12 +4706,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывает в Leaf заметку с этим заголовком, а если её нет — ищет его."
+            "value": "Показывает в Leaf заметку с этим названием, а если её нет, ищет его."
           }
         }
       }
     },
     "Size": {
+      "comment": "A setting’s name: the text’s size",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4553,6 +4723,7 @@
       }
     },
     "Skip": {
+      "comment": "Welcome’s button: closes the tour",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4562,7 +4733,7 @@
         }
       }
     },
-    "Slides in from an edge of the screen": {
+    "Slides In from an Edge of the Screen": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4573,6 +4744,7 @@
       }
     },
     "Smaller": {
+      "comment": "VoiceOver: the − beside a number",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4597,7 +4769,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При прошлом завершении Leaf часть текста не успела сохраниться — теперь она восстановлена. Если заметка за это время изменилась, ваш текст сохранён отдельной заметкой с пометкой «conflict»."
+            "value": "При прошлом завершении Leaf часть текста не успела сохраниться. Теперь она восстановлена. Если заметка за это время изменилась, ваш текст сохранён отдельной заметкой с пометкой «conflict»."
           }
         }
       }
@@ -4613,6 +4785,7 @@
       }
     },
     "Sort by": {
+      "comment": "The title over the orders of the gallery",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4633,6 +4806,7 @@
       }
     },
     "Star": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4642,7 +4816,7 @@
         }
       }
     },
-    "Start a note with this link's text?": {
+    "Start a note with this link’s text?": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4652,7 +4826,8 @@
         }
       }
     },
-    "Start writing": {
+    "Start Writing": {
+      "comment": "Welcome’s last button: closes the tour",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4673,6 +4848,7 @@
       }
     },
     "Step %lld of %lld": {
+      "comment": "VoiceOver: Welcome’s dots",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4683,6 +4859,7 @@
       }
     },
     "Sticky Note": {
+      "comment": "A note’s menu: opens the note in a small window of its own",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4693,6 +4870,7 @@
       }
     },
     "Storage": {
+      "comment": "A section of Settings: where the notes are kept",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4703,6 +4881,7 @@
       }
     },
     "Strikethrough": {
+      "comment": "Format menu: a text style",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4713,6 +4892,7 @@
       }
     },
     "Study": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4723,6 +4903,7 @@
       }
     },
     "Suggestions": {
+      "comment": "VoiceOver: the list under the caret (tags, notes, emoji)",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4733,6 +4914,7 @@
       }
     },
     "Sunset": {
+      "comment": "The name of an accent colour in Settings",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4743,6 +4925,7 @@
       }
     },
     "System": {
+      "comment": "Settings, Theme: as macOS is set",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4753,6 +4936,7 @@
       }
     },
     "Table": {
+      "comment": "The menu of a table’s commands",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4763,6 +4947,7 @@
       }
     },
     "Templates": {
+      "comment": "A section of Settings: the text new notes start with",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4773,6 +4958,7 @@
       }
     },
     "Text": {
+      "comment": "The Shortcuts app: what an action is given",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4787,7 +4973,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Эта папка внутри папки заметок. Выберите папку вне её, иначе копии будут копировать сами себя."
+            "value": "Эта папка внутри папки заметок. Выберите папку вне её, иначе резервные копии будут копировать сами себя."
           }
         }
       }
@@ -4802,7 +4988,7 @@
         }
       }
     },
-    "The bar in a note, and the gallery's search.": {
+    "The bar in a note, and the gallery’s search.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4844,7 +5030,8 @@
         }
       }
     },
-    "The font could not be added: %@": {
+    "Leaf could not add the font: %@": {
+      "comment": "%@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4854,7 +5041,19 @@
         }
       }
     },
-    "The font could not be removed: %@": {
+    "Leaf could not read the added fonts: %@": {
+      "comment": "%@ is the reason, a sentence",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать добавленные шрифты: %@"
+          }
+        }
+      }
+    },
+    "Leaf could not remove the font: %@": {
+      "comment": "%@ is the reason, a sentence",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4864,7 +5063,7 @@
         }
       }
     },
-    "The last note": {
+    "The Last Note": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -4884,32 +5083,23 @@
         }
       }
     },
+    "The note could not be laid out for this format.": {
+      "comment": "Why an export failed, under “Leaf could not export the note”",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметку не удалось подготовить в этом формате."
+          }
+        }
+      }
+    },
     "The note is not among the notes. It may be in the archive, in the trash or in another notes folder.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Заметки нет среди заметок. Возможно, она в архиве, в корзине или в другой папке заметок."
-          }
-        }
-      }
-    },
-    "The note opened after": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующая открытая заметка"
-          }
-        }
-      }
-    },
-    "The note opened before": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предыдущая открытая заметка"
           }
         }
       }
@@ -4984,7 +5174,7 @@
         }
       }
     },
-    "The passwords don’t match.": {
+    "The passwords do not match.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5035,6 +5225,7 @@
       }
     },
     "Theme": {
+      "comment": "A setting’s name: light, dark or as the system",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5054,7 +5245,7 @@
         }
       }
     },
-    "They go to the trash together, and can be put back.": {
+    "They go to the trash together, and can be restored.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5065,6 +5256,7 @@
       }
     },
     "This Evening (18:00)": {
+      "comment": "Remind Me: when",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5074,7 +5266,7 @@
         }
       }
     },
-    "This can't be undone.": {
+    "This cannot be undone.": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5145,11 +5337,12 @@
       }
     },
     "Title": {
+      "comment": "The Shortcuts app: a note’s title; a table’s first row is Header",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заголовок"
+            "value": "Название"
           }
         }
       }
@@ -5165,6 +5358,7 @@
       }
     },
     "Today": {
+      "comment": "The menu bar icon’s menu: opens today’s note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5174,7 +5368,8 @@
         }
       }
     },
-    "Today's Note": {
+    "Today’s Note": {
+      "comment": "A command: opens the note named with today’s date, or starts it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5184,17 +5379,7 @@
         }
       }
     },
-    "Today's note": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заметка на сегодня"
-          }
-        }
-      }
-    },
-    "Today's note starts with": {
+    "Today’s note starts with": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5205,6 +5390,7 @@
       }
     },
     "Tomorrow Morning (9:00)": {
+      "comment": "Remind Me: when",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5215,6 +5401,7 @@
       }
     },
     "Tools": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5225,6 +5412,7 @@
       }
     },
     "Top": {
+      "comment": "Settings, Edge: the top of the screen",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5235,6 +5423,7 @@
       }
     },
     "Touch ID": {
+      "comment": "Settings, how encrypted notes open",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5295,6 +5484,7 @@
       }
     },
     "Transparency": {
+      "comment": "A setting’s name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5305,6 +5495,7 @@
       }
     },
     "Trash": {
+      "comment": "The place where deleted notes are",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5326,6 +5517,7 @@
       }
     },
     "Travel": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5360,22 +5552,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Наберите :heart: — получится ❤️. Подсказки появляются после двоеточия."
+            "value": "Наберите :heart:, и получится ❤️. Подсказки появляются после двоеточия."
           }
         }
       }
     },
     "Typewriter Mode": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Режим печатной машинки"
-          }
-        }
-      }
-    },
-    "Typewriter mode": {
+      "comment": "A command and a setting: the line being written stays in the middle",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5386,21 +5569,33 @@
       }
     },
     "Unarchive": {
+      "comment": "A note’s menu in the archive: moves the note back to All Notes",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Из архива"
+            "value": "Вернуть из архива"
           }
         }
       }
     },
-    "Under its title, today's date. The Today's Note shortcut opens it, or starts it.": {
+    "Unarchive Them": {
+      "comment": "A button: every archived note goes back to the notes before the archive is turned off",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Под заголовком с сегодняшней датой. Сочетание «Заметка на сегодня» открывает её или создаёт."
+            "value": "Вернуть из архива"
+          }
+        }
+      }
+    },
+    "Under its title, today’s date. The Today’s Note shortcut opens it, or starts it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Под названием с сегодняшней датой. Сочетание «Заметка на сегодня» открывает её или создаёт."
           }
         }
       }
@@ -5416,6 +5611,7 @@
       }
     },
     "Undo": {
+      "comment": "Edit menu, as macOS says it",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5426,6 +5622,7 @@
       }
     },
     "Unlock": {
+      "comment": "The button that opens an encrypted note",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5456,6 +5653,7 @@
       }
     },
     "Unpin": {
+      "comment": "A command: the note no longer stays at the top",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5466,6 +5664,7 @@
       }
     },
     "Untitled": {
+      "comment": "A note without a title, in its window’s title and, with the date, as its file name",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5475,7 +5674,7 @@
         }
       }
     },
-    "Use Leaf's Own Folder": {
+    "Use Leaf’s Own Folder": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5486,6 +5685,7 @@
       }
     },
     "Use Password…": {
+      "comment": "The lock screen of a note that Touch ID opens too: shows the password’s field",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5496,6 +5696,7 @@
       }
     },
     "Use the default, %@": {
+      "comment": "The tooltip of the button inside a shortcut’s field; %@ is the keys",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5506,6 +5707,7 @@
       }
     },
     "Verify": {
+      "comment": "A placeholder: the same password once more",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5526,6 +5728,7 @@
       }
     },
     "View": {
+      "comment": "The title of the menu bar’s View menu",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5605,7 +5808,7 @@
         }
       }
     },
-    "Where you left it": {
+    "Where You Left It": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5625,7 +5828,7 @@
         }
       }
     },
-    "Where you left off": {
+    "Where You Left Off": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5656,6 +5859,7 @@
       }
     },
     "Work": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5696,6 +5900,7 @@
       }
     },
     "World": {
+      "comment": "A picture to choose as a notebook’s icon, named for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5706,6 +5911,7 @@
       }
     },
     "Writing": {
+      "comment": "A section of Settings and of the list of shortcuts: typing text",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5716,6 +5922,7 @@
       }
     },
     "Wrong password.": {
+      "comment": "Under the password’s field",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5726,6 +5933,7 @@
       }
     },
     "Yellow": {
+      "comment": "A note’s colour label: in the menus, the gallery’s filter and for VoiceOver",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5735,7 +5943,7 @@
         }
       }
     },
-    "You're all set": {
+    "You are all set": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5786,6 +5994,7 @@
       }
     },
     "Your text is kept in the recovery journal, and Leaf will keep trying to save it. %@": {
+      "comment": "Under “Leaf could not save the note”; %@ is macOS’s own message",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -5796,6 +6005,7 @@
       }
     },
     "code-block.copied": {
+      "comment": "On the button of a code block, for a moment after a copy",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5813,6 +6023,7 @@
       }
     },
     "code-block.copy": {
+      "comment": "On the button of a code block",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5824,22 +6035,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копировать"
-          }
-        }
-      }
-    },
-    "into “%@”": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "в «%@»"
+            "value": "Скопировать"
           }
         }
       }
     },
     "key.comma": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5857,6 +6059,7 @@
       }
     },
     "key.command": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5874,6 +6077,7 @@
       }
     },
     "key.control": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5891,6 +6095,7 @@
       }
     },
     "key.delete": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5908,6 +6113,7 @@
       }
     },
     "key.down": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5925,6 +6131,7 @@
       }
     },
     "key.escape": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5941,7 +6148,26 @@
         }
       }
     },
+    "key.esc": {
+      "comment": "The Escape key, as its cap reads",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc"
+          }
+        }
+      }
+    },
     "key.forward-delete": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5959,6 +6185,7 @@
       }
     },
     "key.left": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5976,6 +6203,7 @@
       }
     },
     "key.option": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5993,6 +6221,7 @@
       }
     },
     "key.period": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6010,6 +6239,7 @@
       }
     },
     "key.return": {
+      "comment": "The Return key: the word on its cap, drawn as a key on the shortcut screen, and its name VoiceOver says",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6027,6 +6257,7 @@
       }
     },
     "key.right": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6044,6 +6275,7 @@
       }
     },
     "key.shift": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6061,6 +6293,7 @@
       }
     },
     "key.slash": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6078,6 +6311,7 @@
       }
     },
     "key.space": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6095,6 +6329,7 @@
       }
     },
     "key.tab": {
+      "comment": "The Tab key: the word on its cap, drawn as a key on the shortcut screen, and its name VoiceOver says",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6112,6 +6347,7 @@
       }
     },
     "key.up": {
+      "comment": "A key’s name as VoiceOver says it in a shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6149,6 +6385,7 @@
       }
     },
     "note-menu.archive": {
+      "comment": "A verb in a note’s menu: moves the note into the archive; the place is Archive",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6166,16 +6403,20 @@
       }
     },
     "the backup folder is inside the notes folder. Choose another one.": {
+      "comment": "Ends “Leaf could not make the backup: …”",
+      "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "папка для копий находится внутри папки заметок. Выберите другую."
+            "value": "папка для резервных копий находится внутри папки заметок. Выберите другую."
           }
         }
       }
     },
     "the note you are writing could not be saved first. Nothing was changed.": {
+      "comment": "Ends “Leaf could not restore the notes: …”",
+      "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6191,18 +6432,20 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore"
+            "value": "Restore…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вернуть"
+            "value": "Вернуть…"
           }
         }
-      }
+      },
+      "comment": "The trash's menu in the gallery: asks, then puts everything in the trash back"
     },
     "unlock “%@”": {
+      "comment": "macOS puts it into its Touch ID question (“Leaf is trying to unlock …”); %@ is the note’s title",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6223,6 +6466,7 @@
       }
     },
     "“%@” could not be downloaded. Check the internet connection and try again.": {
+      "comment": "%@ is the name of a font",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6233,6 +6477,7 @@
       }
     },
     "“%@” is not a font file.": {
+      "comment": "%@ is the name of a file",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -6252,19 +6497,102 @@
         }
       }
     },
-    " and %lld more": {
-      "comment": "After three note titles",
+    "%@ and %lld more": {
+      "comment": "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld more"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ and %2$lld more"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметки"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметок"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметку"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ и ещё %2$lld заметки"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "trash.restore": {
+      "comment": "A note's and a stack's menu in the trash: puts them back where they were. A backup's Restore is a word of its own in Russian (Восстановить)",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " and %lld more"
+            "value": "Restore"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": " и ещё %lld"
+            "value": "Вернуть"
+          }
+        }
+      }
+    },
+    "apple-notes.import": {
+      "comment": "The button that reads the notes out of Apple Notes; the section it stands in is the noun",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать"
+          }
+        }
+      }
+    },
+    "Image": {
+      "comment": "Starts the file name of a pasted or imported picture that has none, then its date (Image 2026-12-24 01.10)",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинка"
           }
         }
       }

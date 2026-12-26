@@ -39,7 +39,7 @@ trash. Deleting a notebook also always sends its notes to the trash; there is no
     when missing; `restoreStack(_:untitledPrefix:)` and `restoreAll(untitledPrefix:)` build on it;
   - `deleteForever(_:)` accepts notes in a stack and removes the stack once empty; `deleteStack(_:)`;
   - `emptyTrash(trashedBefore:)` includes stacks;
-  - `deleteNotebook(_:keepingNotes:)`.
+  - `deleteNotebook(_:keepsNotes:)`.
 
   Every move goes through `coordinatedMove`, so journal entries follow the note (storage invariant 2).
 

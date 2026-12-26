@@ -7,9 +7,11 @@ import Testing
 @testable import LeafCore
 
 @Suite struct NoteTemplateTests {
-    /// 2026-09-30 23:30 in Moscow, which is still the 30th there but already October 1st nowhere near.
+    /// 2026-09-30 23:30 in Moscow, when it is October 1st in Tokyo already.
     let date = Date(timeIntervalSince1970: 1_790_800_200)
-    let moscow = TimeZone(identifier: "Europe/Moscow")!
+    let moscow: TimeZone
+
+    init() throws { moscow = try Calendar.moscow().timeZone }
 
     @Test func placeholdersAreFilledInAndTheRestIsKept() {
         let english = NoteTemplate.expand(
@@ -21,9 +23,10 @@ import Testing
         #expect(NoteTemplate.expand("plain", at: date) == "plain")
     }
 
-    @Test func theDailyTitleIsTheLocalDate() {
+    @Test func theDailyTitleIsTheLocalDate() throws {
         #expect(NoteTemplate.dailyTitle(for: date, timeZone: moscow) == "2026-09-30")
-        #expect(NoteTemplate.dailyTitle(for: date, timeZone: TimeZone(identifier: "Asia/Tokyo")!) == "2026-10-01")
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        #expect(NoteTemplate.dailyTitle(for: date, timeZone: tokyo) == "2026-10-01")
     }
 
     @Test func aDailyNoteIsItsHeadingAndTheTemplate() {

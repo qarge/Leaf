@@ -5,25 +5,19 @@ import KeyboardShortcuts
 import LeafCore
 import SwiftUI
 
-/// Every shortcut Leaf knows (⌘/, or All Shortcuts… in Settings), grouped: the ones that can be changed with a
+/// Every shortcut Leaf knows (⌘/, or All Shortcuts in Settings), grouped: the ones that can be changed with a
 /// recorder, the fixed keys drawn as keys.
 struct ShortcutsView: View {
-    let onBack: () -> Void
-    let onHide: () -> Void
-    /// Bumped by every recorder, so the warnings under the shortcuts are worked out again.
-    @State private var changes = 0
+    /// The narrowest a column of cards gets, in points, and the most columns side by side.
+    private static let minColumnWidth: CGFloat = 340
+    private static let maxColumns = 3
 
-    private struct Group: Identifiable {
-        let title: LocalizedStringKey
-        let detail: LocalizedStringKey
-        let icon: String
-        let colors: [Color]
-        /// Shortcuts that can be changed.
-        var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
-        /// Keys that stay as they are.
-        var fixed: [(keys: String, what: LocalizedStringResource)] = []
-        var id: String { icon }
-    }
+    /// Back to the screen the list came from.
+    let onBack: () -> Void
+    /// Hides the sheet.
+    let onDismiss: () -> Void
+    /// Bumped by every recorder, so the warnings beside the shortcuts are worked out again.
+    @State private var changes = 0
 
     var body: some View {
         let _ = changes  // read so the warnings follow every change
@@ -36,97 +30,83 @@ struct ShortcutsView: View {
                 Spacer()
             }
             ScrollView {
-                CardColumns(minColumnWidth: 340, maxColumns: 3, spacing: 12) {
-                    ForEach(groups) { group in card(group, issues: issues) }
+                CardColumns(minColumnWidth: Self.minColumnWidth, maxColumns: Self.maxColumns, spacing: Look.Space.xl) {
+                    ForEach(groups) { group in ShortcutCard(group: group, issues: issues) { changes += 1 } }
                 }
-                .padding(12)
+                .padding(Look.Space.xl)
                 .dropdownMenus()  // the marks' words, over the cards after theirs
             }
         }
-        .onExitCommand(perform: onHide)
+        .onExitCommand(perform: onDismiss)
     }
 
-    private var groups: [Group] {
-        [
-            Group(
-                title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", icon: "globe",
+    private var groups: [ShortcutGroup] {
+        // The fixed keys' names, as their caps read (CV-12.5).
+        let esc = String(localized: "key.esc", defaultValue: "Esc", comment: "The Escape key, as its cap reads")
+        let tab = String(localized: "key.tab", defaultValue: "Tab")
+        let enter = String(localized: "key.return", defaultValue: "Return")
+        return [
+            ShortcutGroup(
+                title: "Everywhere", detail: "Work in any app, even when the sheet is hidden.", systemImage: "globe",
                 colors: Look.Tile.general, names: KeyboardShortcuts.Name.global),
-            Group(
-                title: "In the sheet", detail: "Work while the sheet is in front.", icon: "note.text",
-                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [("Esc", "Hide the sheet")]),
-            Group(
-                title: "Writing", detail: "Work while you are in a note.", icon: "pencil", colors: Look.Tile.writing,
+            ShortcutGroup(
+                title: "In the Sheet", detail: "Work while the sheet is in front.", systemImage: "note.text",
+                colors: Look.Tile.keys, names: KeyboardShortcuts.Name.inSheet, fixed: [(esc, "Hide the Sheet")]),
+            ShortcutGroup(
+                title: "Writing", detail: "Work while you are in a note.", systemImage: "pencil",
+                colors: Look.Tile.writing,
                 names: KeyboardShortcuts.Name.writing,
                 fixed: [
-                    ("Tab", "Indent a list item"), ("⇧Tab", "Outdent a list item"),
+                    (tab, "Indent a list item"), ("⇧" + tab, "Outdent a list item"),
                     ("⌘⌫", "Delete to the start of the line"),
                 ]),
-            Group(
-                title: "Find and replace", detail: "The bar in a note, and the gallery's search.",
-                icon: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
-            Group(
-                title: "Gallery", detail: "While the notes are shown.", icon: "square.grid.2x2.fill",
+            ShortcutGroup(
+                title: "Find and Replace", detail: "The bar in a note, and the gallery’s search.",
+                systemImage: "magnifyingglass", colors: Look.Tile.finding, names: KeyboardShortcuts.Name.finding),
+            ShortcutGroup(
+                title: "Gallery", detail: "While the notes are shown.", systemImage: "square.grid.2x2.fill",
                 colors: Look.Tile.gallery,
-                fixed: [("← →", "Choose a note"), ("Return", "Open it"), ("⌘⌫", "Move to Trash")]),
+                fixed: [("← →", "Choose a note"), (enter, "Open it"), ("⌘⌫", "Delete")]),
         ]
     }
+}
 
-    private func card(_ group: Group, issues: [KeyboardShortcuts.Name: [ShortcutIssue]]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                IconTile(systemImage: group.icon, colors: group.colors)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(group.title).font(.leafHeadline)
-                    Text(group.detail).font(.leafCaption).foregroundStyle(Look.muted)
-                }
-            }
+/// The shortcuts of one part of Leaf, on one card.
+private struct ShortcutGroup: Identifiable {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let systemImage: String
+    let colors: [Color]
+    /// Shortcuts that can be changed, named as the shortcut lists name them.
+    var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
+    /// Keys that stay as they are.
+    var fixed: [(keys: String, title: LocalizedStringKey)] = []
+    var id: String { systemImage }
+}
+
+/// One group's card (DS-3.8): its recorders, then its fixed keys drawn as keys.
+private struct ShortcutCard: View {
+    let group: ShortcutGroup
+    let issues: [KeyboardShortcuts.Name: [ShortcutIssue]]
+    /// After a recorder changed its shortcut.
+    let onChange: () -> Void
+
+    var body: some View {
+        ScreenCard(Text(group.title), systemImage: group.systemImage, colors: group.colors, detail: Text(group.detail))
+        {
             ForEach(group.names, id: \.name.rawValue) { item in
                 ShortcutRecorderRow(
-                    name: item.name, title: item.title, keys: item.name.label, issues: issues[item.name] ?? []
-                ) { changes += 1 }
+                    name: item.name, title: item.title, keys: item.name.label, issues: issues[item.name] ?? [],
+                    onChange: onChange)
             }
             ForEach(Array(group.fixed.enumerated()), id: \.offset) { _, item in
-                HStack {
-                    Text(item.what)
-                    Spacer(minLength: 8)
+                HStack(spacing: Look.Space.m) {
+                    Text(item.title)
+                    Spacer(minLength: Look.Space.m)
                     KeyCombo(shortcut: item.keys)
                 }
             }
         }
-        .font(.leafBody)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-/// A shortcut that can be changed: what it does, the recorder, and beside it what the rules say about the one it
-/// has (audit AP-7). One set before the rules existed is never removed behind the user's back: it is flagged, with
-/// a way back to the default, and the recorder beside it takes a new one.
-struct ShortcutRecorderRow: View {
-    let name: KeyboardShortcuts.Name
-    let title: LocalizedStringResource
-    /// The shortcut as text, for VoiceOver, which hears it by the keys' names (audit A11Y-4).
-    let keys: String
-    let issues: [ShortcutIssue]
-    /// After the shortcut changed, so the warnings here and beside the other shortcuts are worked out again.
-    let onChange: () -> Void
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .accessibilityLabel(
-                    keys == "—" ? Text(title) : Text(title) + Text(verbatim: ", \(KeyCombo.spoken(keys))"))
-            Spacer(minLength: Look.Space.m)
-            ShortcutRecorder(name: name, title: title, issues: issues, onChange: onChange)
-        }
-    }
-}
-
-extension ShortcutRecorderRow {
-    /// A row with the shortcut's own keys and what the rules say about it now, as Settings and Welcome show it.
-    init(_ name: KeyboardShortcuts.Name, title: LocalizedStringResource, onChange: @escaping () -> Void) {
-        self.init(name: name, title: title, keys: name.label, issues: name.issues(), onChange: onChange)
     }
 }
 
@@ -134,14 +114,14 @@ extension ShortcutRecorderRow {
 /// next one instead of a gap (a grid would align every row to its tallest card). One layout rather than a stack per
 /// column: when a resize changes the number of columns, the cards move but keep their views and recorders.
 private struct CardColumns: Layout {
-    let minColumnWidth: CGFloat
-    let maxColumns: Int
-    let spacing: CGFloat
-
     struct Cache {
         var width: CGFloat = -1
         var frames: [CGRect] = []
     }
+
+    let minColumnWidth: CGFloat
+    let maxColumns: Int
+    let spacing: CGFloat
 
     func makeCache(subviews: Subviews) -> Cache { Cache() }
 

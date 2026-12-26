@@ -7,58 +7,77 @@ import LeafCore
 import ServiceManagement
 import SwiftUI
 
-/// Settings, shown inside the sheet as cards. Every row says in a line what it does.
+/// Settings, shown inside the sheet as cards. A row whose name does not say it all has a line on what it does.
 struct SettingsView: View {
+    /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
+    private static let backupPathMaxWidth: CGFloat = 150
+    /// The note's font sizes, in points.
+    private static let fontSizes: ClosedRange<Double> = 8...96
+
+    /// Back to the screen Settings came from.
     let onBack: () -> Void
-    let onHide: () -> Void
+    /// Hides the sheet.
+    let onDismiss: () -> Void
+    /// Shows the list of shortcuts.
     let onShowShortcuts: () -> Void
     /// Called when the notes or the archive folder changes, so the notes can be opened again from there.
     let onNotesFolderChange: (URL) -> Void
-    /// How many notes are archived, and moving them all back to the notes, for switching the archive off.
-    let onCountArchived: () async -> Int
-    let onMoveArchivedBack: () async -> Void
+    /// The archive's switch, and its question before the archive goes off.
+    @Bindable var archive: ArchiveSwitchModel
+    /// The backups' rows and their list.
     @Bindable var backups: BackupModel
 
-    @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
-    @AppStorage(Preferences.archiveFolderPath, store: Preferences.store) private var archiveFolderPath = ""
-    @AppStorage(Preferences.archiveEnabled, store: Preferences.store) private var archiveEnabled = true
-    /// The archived notes counted when the archive is being switched off, while Settings ask what becomes of them.
-    @State private var archivedCount: Int?
-    @AppStorage(Preferences.sheetOpening, store: Preferences.store) private var opening = SheetOpening.lastNote
-        .rawValue
-    @AppStorage(Preferences.sheetEdge, store: Preferences.store) private var sheetEdge = SheetEdge.right.rawValue
-    @AppStorage(Preferences.sheetPlacement, store: Preferences.store) private var placement = SheetPlacement
-        .whereLeft.rawValue
-    @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store) private var hideOnOutsideClick = true
-    @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store) private var hideAfterOpening = true
-    @AppStorage(Preferences.showDockIcon, store: Preferences.store) private var showDockIcon = false
-    @AppStorage(Preferences.sheetTransparency, store: Preferences.store) private var transparency = Preferences
-        .defaultTransparency
-    @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store) private var hideFromScreenCapture = false
-    @AppStorage(Preferences.showInSpotlight, store: Preferences.store) private var showInSpotlight = true
-    @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
-    @AppStorage(Preferences.lineSpacing, store: Preferences.store) private var lineSpacing = 0.25
-    @AppStorage(Preferences.spellChecking, store: Preferences.store) private var spellChecking = true
-    @AppStorage(Preferences.focusMode, store: Preferences.store) private var focusMode = false
-    @AppStorage(Preferences.newNoteTemplate, store: Preferences.store) private var newNoteTemplate = ""
-    @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store) private var dailyNoteTemplate = ""
-    @AppStorage(Preferences.typewriterMode, store: Preferences.store) private var typewriterMode = false
-    @AppStorage(Preferences.emojiShortcodes, store: Preferences.store) private var emojiShortcodes = true
-    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = 30
-    @AppStorage(Preferences.dailyBackups, store: Preferences.store) private var dailyBackups = false
-    @AppStorage(Preferences.encryptionMethod, store: Preferences.store) private var encryptionMethod = EncryptionMethod
-        .touchID.rawValue
-    @State private var launchAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
+    @State private var launchesAtLogin = Self.isLoginItemOn(SMAppService.mainApp.status)
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
-    /// Bumped by the recorder, so the warnings under the shortcut are worked out again.
     @State private var shortcutsChanged = 0
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
     @State private var importer = ImportModel()
     /// The menu of what the main shortcut opens is showing, over the cards below it.
-    @State private var openingMenuOpen = false
+    @State private var isOpeningMenuOpen = false
+    @AppStorage(Preferences.notesFolderPath) private var notesFolderPath = Preferences.defaultNotesFolder.path
+    @AppStorage(Preferences.archiveFolderPath, store: Preferences.store)
+    private var archiveFolderPath = Preferences.defaultArchiveFolderPath
+    @AppStorage(Preferences.sheetOpening, store: Preferences.store)
+    private var opening = Preferences.defaultOpening.rawValue
+    @AppStorage(Preferences.sheetEdge, store: Preferences.store)
+    private var sheetEdge = Preferences.defaultEdge.rawValue
+    @AppStorage(Preferences.sheetPlacement, store: Preferences.store)
+    private var placement = Preferences.defaultPlacement.rawValue
+    @AppStorage(Preferences.hideOnOutsideClick, store: Preferences.store)
+    private var hidesOnOutsideClick = Preferences.hidesOnOutsideClickByDefault
+    @AppStorage(Preferences.hideAfterOpeningElsewhere, store: Preferences.store)
+    private var hidesAfterOpening = Preferences.hidesAfterOpeningElsewhereByDefault
+    @AppStorage(Preferences.showDockIcon, store: Preferences.store)
+    private var showsDockIcon = Preferences.showsDockIconByDefault
+    @AppStorage(Preferences.sheetTransparency, store: Preferences.store)
+    private var transparency = Preferences.defaultTransparency
+    @AppStorage(Preferences.hideFromScreenCapture, store: Preferences.store)
+    private var hidesFromScreenCapture = Preferences.hidesFromScreenCaptureByDefault
+    @AppStorage(Preferences.showInSpotlight, store: Preferences.store)
+    private var showsInSpotlight = Preferences.showsInSpotlightByDefault
+    @AppStorage(Preferences.editorFontSize, store: Preferences.store) private var fontSize = Preferences.defaultFontSize
+    @AppStorage(Preferences.lineSpacing, store: Preferences.store)
+    private var lineSpacing = Preferences.defaultLineSpacing
+    @AppStorage(Preferences.spellChecking, store: Preferences.store)
+    private var checksSpelling = Preferences.checksSpellingByDefault
+    @AppStorage(Preferences.focusMode, store: Preferences.store)
+    private var isFocusModeOn = Preferences.isFocusModeOnByDefault
+    @AppStorage(Preferences.newNoteTemplate, store: Preferences.store)
+    private var newNoteTemplate = Preferences.defaultTemplate
+    @AppStorage(Preferences.dailyNoteTemplate, store: Preferences.store)
+    private var dailyNoteTemplate = Preferences.defaultTemplate
+    @AppStorage(Preferences.typewriterMode, store: Preferences.store)
+    private var isTypewriterModeOn = Preferences.isTypewriterModeOnByDefault
+    @AppStorage(Preferences.emojiShortcodes, store: Preferences.store)
+    private var completesEmojiShortcodes = Preferences.completesEmojiShortcodesByDefault
+    @AppStorage(Preferences.trashDays, store: Preferences.store) private var trashDays = Preferences.defaultTrashDays
+    @AppStorage(Preferences.dailyBackups, store: Preferences.store)
+    private var backsUpDaily = Preferences.backsUpDailyByDefault
+    @AppStorage(Preferences.encryptionMethod, store: Preferences.store)
+    private var encryptionMethod = Preferences.defaultEncryptionMethod.rawValue
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,9 +90,9 @@ struct SettingsView: View {
 
             ScrollView {
                 // Lazy: only the cards in view are built, so Settings open at once.
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: Look.Space.xl) {
                     shortcuts
-                    card("Appearance", icon: "paintpalette.fill", colors: Look.Tile.appearance) {
+                    ScreenCard(Text("Appearance"), systemImage: "paintpalette.fill", colors: Look.Tile.appearance) {
                         SettingRow("Theme") { ThemePicker() }
                         SettingRow(
                             "Accent color", detail: "Buttons, switches and sliders, and the outline of the chosen note."
@@ -86,43 +105,44 @@ struct SettingsView: View {
                         SettingRow(
                             "Hide from screen capture",
                             detail: "Keeps the sheet out of screenshots and screen sharing, where macOS allows it."
-                        ) { SoftToggle(isOn: $hideFromScreenCapture, label: "Hide from screen capture") }
+                        ) { SoftToggle(isOn: $hidesFromScreenCapture, label: "Hide from screen capture") }
                         SettingRow(
                             "Show notes in Spotlight",
                             detail: "Finds notes by their titles and text in macOS Spotlight. Off takes them out."
-                        ) { SoftToggle(isOn: $showInSpotlight, label: "Show notes in Spotlight") }
+                        ) { SoftToggle(isOn: $showsInSpotlight, label: "Show notes in Spotlight") }
                     }
-                    card("Writing", icon: "textformat", colors: Look.Tile.writing) {
+                    ScreenCard(Text("Writing"), systemImage: "textformat", colors: Look.Tile.writing) {
                         SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                         SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
-                            NumberField(value: $fontSize, range: 8...96, label: "Size")
+                            NumberField(value: $fontSize, range: Self.fontSizes, label: "Size")
                         }
                         SettingRow("Line spacing") {
                             SoftSegments(
                                 selection: $lineSpacing,
                                 segments: [
-                                    .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
+                                    .init(value: 0.1, label: "Compact"),
+                                    .init(value: Preferences.defaultLineSpacing, label: "Normal"),
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
-                        SettingRow("Focus mode", detail: "Fades every line but the one you are writing.") {
-                            SoftToggle(isOn: $focusMode, label: "Focus mode")
+                        SettingRow("Focus Mode", detail: "Fades every line but the one you are writing.") {
+                            SoftToggle(isOn: $isFocusModeOn, label: "Focus Mode")
                         }
                         SettingRow(
-                            "Typewriter mode", detail: "Keeps the line you are writing in the middle of the sheet."
+                            "Typewriter Mode", detail: "Keeps the line you are writing in the middle of the sheet."
                         ) {
-                            SoftToggle(isOn: $typewriterMode, label: "Typewriter mode")
+                            SoftToggle(isOn: $isTypewriterModeOn, label: "Typewriter Mode")
                         }
                         SettingRow("Check spelling", detail: "Underlines words the system dictionary does not know.") {
-                            SoftToggle(isOn: $spellChecking, label: "Check spelling")
+                            SoftToggle(isOn: $checksSpelling, label: "Check spelling")
                         }
                         SettingRow(
                             "Emoji shortcodes", detail: "Type :heart: for ❤️. Suggestions appear after the colon."
                         ) {
-                            SoftToggle(isOn: $emojiShortcodes, label: "Emoji shortcodes")
+                            SoftToggle(isOn: $completesEmojiShortcodes, label: "Emoji shortcodes")
                         }
                     }
-                    card("Sheet", icon: "macwindow", colors: Look.Tile.sheet) {
+                    ScreenCard(Text("Sheet"), systemImage: "macwindow", colors: Look.Tile.sheet) {
                         SettingRow(
                             "Where it appears",
                             detail:
@@ -133,15 +153,15 @@ struct SettingsView: View {
                                 segments: [
                                     .init(
                                         value: SheetPlacement.whereLeft.rawValue, systemImage: "pin",
-                                        label: "Where you left it"),
+                                        label: "Where You Left It"),
                                     .init(
                                         value: SheetPlacement.pointerScreen.rawValue,
                                         systemImage: "rectangle.center.inset.filled",
-                                        label: "Centred on the screen with the pointer"),
+                                        label: "Centered on the Screen with the Pointer"),
                                     .init(
                                         value: SheetPlacement.edge.rawValue,
                                         systemImage: "rectangle.righthalf.inset.filled",
-                                        label: "Slides in from an edge of the screen"),
+                                        label: "Slides In from an Edge of the Screen"),
                                 ])
                         }
                         if placement == SheetPlacement.edge.rawValue {
@@ -162,36 +182,45 @@ struct SettingsView: View {
                             }
                         }
                         SettingRow("Hide on a click outside", detail: "A click in another app sends the sheet away.") {
-                            SoftToggle(isOn: $hideOnOutsideClick, label: "Hide on a click outside")
+                            SoftToggle(isOn: $hidesOnOutsideClick, label: "Hide on a click outside")
                         }
                         SettingRow(
                             "Hide after opening something",
                             detail: "After a link opens, or a note is shown in Finder."
-                        ) { SoftToggle(isOn: $hideAfterOpening, label: "Hide after opening something") }
+                        ) { SoftToggle(isOn: $hidesAfterOpening, label: "Hide after opening something") }
                     }
-                    card("Storage", icon: "folder.fill", colors: Look.Tile.storage) {
+                    ScreenCard(Text("Storage"), systemImage: "folder.fill", colors: Look.Tile.storage) {
                         FolderRow(
                             title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                            chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
+                        )
+                        // A new folder opens a new store, and the notes still moving out of the archive would stay in
+                        // the old one, out of sight: folder choices and Restore wait for the move. They wait for a
+                        // restore too, which opens its folder anew as it ends, over the one chosen meanwhile.
+                        .disabled(archive.isUnarchiving || backups.isRestoring)
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
-                            SoftToggle(isOn: archiveSwitch, label: "Archive")
+                            SoftToggle(isOn: $archive.isSwitchOn, label: "Archive")
+                                .disabled(archive.isUnarchiving || backups.isRestoring)  // a restore opens a new store
                                 .accessibilityIdentifier("archiveSwitch")
                         }
-                        if archiveEnabled {
+                        if archive.isArchiveEnabled {
                             FolderRow(
                                 title: "Archive folder",
-                                path: archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath,
+                                path: archiveFolder.path,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder)
+                                chooseName: "Choose Archive Folder", onChoose: chooseArchiveFolder
+                            )
+                            .disabled(archive.isUnarchiving || backups.isRestoring)
                         }
                         SettingRow("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
                             SoftSegments(
                                 selection: $trashDays,
                                 segments: [
-                                    .init(value: 7, label: "7 days"), .init(value: 30, label: "30 days"),
-                                    .init(value: 90, label: "90 days"), .init(value: 0, label: "Never"),
+                                    .init(value: 7, label: "7 Days"),
+                                    .init(value: Preferences.defaultTrashDays, label: "30 Days"),
+                                    .init(value: 90, label: "90 Days"), .init(value: 0, label: "Never"),
                                 ])
                         }
                     }
@@ -199,13 +228,13 @@ struct SettingsView: View {
                     backupCard
                     encryptionCard
                     importCard
-                    card("General", icon: "gearshape.fill", colors: Look.Tile.general) {
+                    ScreenCard(Text("General"), systemImage: "gearshape.fill", colors: Look.Tile.general) {
                         SettingRow("Launch at login", detail: "Leaf starts with your Mac, ready for the shortcut.") {
-                            SoftToggle(isOn: $launchAtLogin, label: "Launch at login")
-                                .onChange(of: launchAtLogin) { _, enabled in setLaunchAtLogin(enabled) }
+                            SoftToggle(isOn: $launchesAtLogin, label: "Launch at login")
+                                .onChange(of: launchesAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
                         }
                         if let loginItemError {
-                            Text(loginItemError).font(.leafCaption).foregroundStyle(.red)
+                            MessageLine(kind: .error, text: Text(verbatim: loginItemError))
                         }
                         if loginItemNeedsApproval {
                             SettingRow(
@@ -218,14 +247,14 @@ struct SettingsView: View {
                             }
                         }
                         SettingRow("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
-                            SoftToggle(isOn: $showDockIcon, label: "Show icon in Dock")
-                                .onChange(of: showDockIcon) { _, show in
-                                    NSApp.setActivationPolicy(show ? .regular : .accessory)
+                            SoftToggle(isOn: $showsDockIcon, label: "Show icon in Dock")
+                                .onChange(of: showsDockIcon) { _, showsIcon in
+                                    NSApp.setActivationPolicy(showsIcon ? .regular : .accessory)
                                 }
                         }
                     }
                 }
-                .padding(12)
+                .padding(Look.Space.xl)
                 .dropdownMenus()  // over every card, not under the ones after the dropdown's
             }
         }
@@ -233,108 +262,80 @@ struct SettingsView: View {
             // Modal for VoiceOver too: it reaches only what floats over Settings. Each on its own: an empty group
             // made modal hid the whole of Settings.
             if let fontChooser {
-                FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+                FontChooserView(model: fontChooser) { self.fontChooser = nil }
             }
-            if backups.isListOpen { BackupList(model: backups).accessibilityAddTraits(.isModal) }
-            if let archivedCount { archiveQuestion(archivedCount).accessibilityAddTraits(.isModal) }
+            if backups.isListOpen { BackupListView(model: backups) }
+            // The notes to import are found while Settings stay in use, Apple Notes' after minutes: found while another
+            // card shows, or under one that comes later, the list waits, or that card's Return and Esc would answer
+            // under the dimming. A menu or a bubble open under it closes as it comes (`cardDidShow`).
+            if fontChooser == nil, !backups.isListOpen, archive.archivedCount == nil {
+                ImportChooserView(model: importer)
+            }
+            archiveQuestion
         }
-        .onExitCommand(perform: onHide)
+        .onExitCommand(perform: onDismiss)
         .onAppear(perform: readLoginItemStatus)
+        // Back, or All Shortcuts: a count of the archive that ends later would ask "Turn off the archive?" when
+        // Settings next open, long after the press; it goes with Settings, as it does when the sheet hides.
+        .onDisappear(perform: archive.dismiss)
         // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in
             fontChooser = nil
             backups.isListOpen = false
             backups.confirming = nil
-            archivedCount = nil
+            importer.choice = nil
+            archive.dismiss()
         }
     }
 
     // MARK: Archive
 
-    /// On at once; off asks first what becomes of the notes already archived, when there are any.
-    private var archiveSwitch: Binding<Bool> {
-        Binding {
-            archiveEnabled && archivedCount == nil
-        } set: { on in
-            guard !on else {
-                archiveEnabled = true
-                return
-            }
-            Task {
-                let count = await onCountArchived()
-                if count == 0 { archiveEnabled = false } else { archivedCount = count }
-            }
-        }
+    private var archiveFolder: URL {
+        Preferences.archiveFolderInUse(chosen: archiveFolderPath, notes: notesFolderPath)
     }
 
     /// Switching the archive off with notes in it: they come back to the notes, or stay in the archive folder out of
-    /// sight until the archive is on again (the owner's choice of 2026-10-06).
-    private func archiveQuestion(_ count: Int) -> some View {
-        ZStack {
-            Color.black.opacity(0.18)
-                .contentShape(Rectangle())
-                .onTapGesture { archivedCount = nil }
-            VStack(spacing: 12) {
-                IconTile(systemImage: "archivebox.fill", colors: Look.Tile.archive, size: Look.TileSize.dialog)
-                Text("Turn off the archive?").font(.leafTitle).multilineTextAlignment(.center)
-                Text(
+    /// sight until the archive is on again (`ArchiveSwitchModel`).
+    @ViewBuilder
+    private var archiveQuestion: some View {
+        // It waits for a card already open, and for a restore still running once its list closed: a restore opens a
+        // new store mid-move, and two cards' Return would answer at once. A backup only reads: it never hides it.
+        if let count = archive.archivedCount, fontChooser == nil, !backups.isListOpen, !backups.isRestoring {
+            OverlayCard(
+                kind: .question, systemImage: "archivebox.fill", colors: Look.Tile.archive,
+                title: Text("Turn off the archive?"),
+                detail: Text(
                     "Notes in the archive: \(count). They can go back to All Notes, or stay in the archive folder, out of sight until the archive is on again."
-                )
-                .font(.leafBody)
-                .foregroundStyle(Look.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { archiveButtons }.fixedSize()
-                    VStack(spacing: 8) { archiveButtons }
-                }
-                .padding(.top, 4)
-            }
-            .padding(22)
-            .frame(maxWidth: 360)
-            .glassSurface(in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
-            .padding(24)
-        }
-        .onExitCommand { archivedCount = nil }
-    }
-
-    @ViewBuilder private var archiveButtons: some View {
-        SoftTextButton(title: "Cancel") { archivedCount = nil }
-            .keyboardShortcut(.cancelAction)
-        SoftTextButton(title: "Leave Them") {
-            archivedCount = nil
-            archiveEnabled = false
-        }
-        .accessibilityIdentifier("leaveArchivedButton")
-        SoftTextButton(title: "Move Back", isProminent: true) {
-            archivedCount = nil
-            Task {
-                await onMoveArchivedBack()
-                archiveEnabled = false
+                ),
+                onCancel: archive.dismiss
+            ) {
+            } actions: {
+                SoftTextButton(title: "Leave Them", action: archive.leaveArchived)
+                    .accessibilityIdentifier("leaveArchivedButton")
+                SoftTextButton(title: "Unarchive Them", isProminent: true, action: archive.unarchiveAll)
+                    // Return, since the notes can be archived again (DS-3.7).
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("moveArchivedBackButton")
             }
         }
-        .accessibilityIdentifier("moveArchivedBackButton")
     }
 
     // MARK: Templates
 
     private var templateCard: some View {
-        card("Templates", icon: "doc.badge.plus", colors: Look.Tile.templates) {
-            Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
-                .font(.leafCaption)
-                .foregroundStyle(Look.muted)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("New notes start with")
+        ScreenCard(
+            Text("Templates"), systemImage: "doc.badge.plus", colors: Look.Tile.templates,
+            detail: Text("{{date}}, {{weekday}} and {{time}} are filled in when the note is made.")
+        ) {
+            SettingRow("New notes start with") {
                 TextArea(text: $newNoteTemplate, label: "New notes start with")
                     .accessibilityIdentifier("newNoteTemplateField")
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Today's note starts with")
-                Text("Under its title, today's date. The Today's Note shortcut opens it, or starts it.")
-                    .font(.leafCaption)
-                    .foregroundStyle(Look.muted)
-                TextArea(text: $dailyNoteTemplate, label: "Today's note starts with")
+            SettingRow(
+                "Today’s note starts with",
+                detail: "Under its title, today’s date. The Today’s Note shortcut opens it, or starts it."
+            ) {
+                TextArea(text: $dailyNoteTemplate, label: "Today’s note starts with")
                     .accessibilityIdentifier("dailyNoteTemplateField")
             }
         }
@@ -343,13 +344,14 @@ struct SettingsView: View {
     // MARK: Import
 
     private var importCard: some View {
-        card("Import", icon: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
+        ScreenCard(Text("Import"), systemImage: "square.and.arrow.down.fill", colors: Look.Tile.importing) {
             SettingRow(
-                "A folder of notes",
-                detail: "Markdown or text files, such as an export from Bear or Obsidian. They are copied, as they are."
+                "Markdown or text files",
+                detail:
+                    "Files you choose, or a folder of them, such as an export from Bear or Obsidian. They are copied, as they are."
             ) {
-                SoftTextButton(title: "Choose…", action: importer.importFolder)
-                    .accessibilityLabel("Choose Folder to Import")  // what a press does (DS-3.26)
+                SoftTextButton(title: "Choose…", action: importer.importFiles)
+                    .accessibilityLabel("Choose Files to Import")  // what a press does (DS-3.26)
                     .accessibilityIdentifier("importFolderButton")
             }
             SettingRow(
@@ -357,14 +359,13 @@ struct SettingsView: View {
                 detail:
                     "Notes you choose, turned into Markdown with their pictures. macOS asks once to let Leaf read them."
             ) {
-                SoftTextButton(title: "Import", action: importer.importAppleNotes)
+                SoftTextButton(title: "apple-notes.import", action: importer.importAppleNotes)
                     .accessibilityIdentifier("importAppleNotesButton")
             }
             Text("Imported notes go into a new notebook; nothing is changed where they come from.")
                 .font(.leafCaption)
                 .foregroundStyle(Look.muted)
             if importer.isWorking { ProgressView().controlSize(.small) }
-            ImportChooser(model: importer)
             if let message = importer.message {
                 MessageLine(
                     kind: message.isError ? .error : .info, text: Text(verbatim: message.text),
@@ -373,14 +374,15 @@ struct SettingsView: View {
                 .accessibilityIdentifier("importMessage")
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: importer.message)
+        // The rows make room as the message fades in, at its pace (DS-2.15).
+        .animation(.easeOut(duration: Look.Motion.quick), value: importer.message)
     }
 
     // MARK: Encrypted notes
 
     /// How notes encrypted from now on open (ADR-0019); each note keeps how it was encrypted.
     private var encryptionCard: some View {
-        card("Encrypted Notes", icon: "lock.fill", colors: Look.Tile.accent) {
+        ScreenCard(Text("Encrypted Notes"), systemImage: "lock.fill", colors: Look.Tile.accent) {
             if NoteEnclave.isAvailable {
                 SettingRow(
                     "Encrypt new notes with",
@@ -412,30 +414,25 @@ struct SettingsView: View {
     // MARK: Backups
 
     private var backupCard: some View {
-        card("Backups", icon: "clock.arrow.circlepath", colors: Look.Tile.backups) {
+        ScreenCard(Text("Backups"), systemImage: "clock.arrow.circlepath", colors: Look.Tile.backups) {
             SettingRow(
                 "Back up every day",
-                detail: "A copy of every note, made once a day while Leaf runs. The 30 newest are kept."
+                detail: "A backup of every note, made once a day while Leaf runs. The 30 newest are kept."
             ) {
-                SoftToggle(isOn: $dailyBackups, label: "Back up every day")
-                    .onChange(of: dailyBackups) { _, on in if on { backups.backUpIfDue() } }
+                SoftToggle(isOn: $backsUpDaily, label: "Back up every day")
+                    .onChange(of: backsUpDaily) { _, isOn in if isOn { backups.backUpIfDue() } }
                     .accessibilityIdentifier("dailyBackupsSwitch")
             }
             SettingRow(
                 "Backup folder",
                 detail: backups.folderPath.isEmpty
-                    ? "Leaf's own folder, on this Mac. Choose another, such as an external disk, to keep copies apart."
+                    ? "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep backups apart."
                     : "Chosen by you."
             ) {
-                HStack(spacing: 6) {
-                    Text((backups.folder.path as NSString).abbreviatingWithTildeInPath)
-                        .foregroundStyle(Look.muted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: 150, alignment: .trailing)
-                        .help(backups.folder.path)
+                HStack(spacing: Look.Space.s) {
+                    FolderRow.PathLabel(backups.folder.path, maxWidth: Self.backupPathMaxWidth)
                     SoftIconButton(
-                        systemImage: "folder", label: "Show in Finder", size: Look.IconButtonSize.medium,
+                        systemImage: Look.Symbol.finder, label: "Show in Finder", size: Look.IconButtonSize.medium,
                         isBordered: false
                     ) {
                         backups.revealFolder()
@@ -443,12 +440,11 @@ struct SettingsView: View {
                     .accessibilityIdentifier("showBackupFolderButton")
                     if !backups.folderPath.isEmpty {
                         SoftIconButton(
-                            systemImage: "arrow.uturn.backward", label: "Use Leaf's Own Folder",
+                            systemImage: "arrow.uturn.backward", label: "Use Leaf’s Own Folder",
                             size: Look.IconButtonSize.medium,
                             isBordered: false
                         ) {
-                            backups.message = nil
-                            backups.folderPath = ""
+                            backups.useDefaultFolder()
                         }
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
@@ -458,7 +454,7 @@ struct SettingsView: View {
                 }
             }
             SettingRow("Last backup", detail: lastBackupDetail) {
-                HStack(spacing: 8) {
+                HStack(spacing: Look.Space.m) {
                     if backups.isWorking { ProgressView().controlSize(.small) }
                     SoftTextButton(title: "Back Up Now", action: backups.backUpNow)
                         .disabled(backups.isWorking)
@@ -470,15 +466,15 @@ struct SettingsView: View {
                 detail: "Brings notes back from a backup. Nothing is lost: newer text goes to the trash."
             ) {
                 SoftTextButton(title: "Restore…") { backups.isListOpen = true }
-                    .disabled(backups.isWorking || backups.backups.isEmpty)
+                    .disabled(backups.isWorking || backups.backups.isEmpty || archive.isUnarchiving)
                     .accessibilityIdentifier("openRestoreButton")
             }
             if let message = backups.message {
-                Text(verbatim: message)
-                    .font(.leafCaption)
-                    .foregroundStyle(Look.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("backupMessage")
+                MessageLine(
+                    kind: message.isError ? .error : .info, text: Text(verbatim: message.text),
+                    systemImage: message.isError ? nil : "checkmark.circle.fill"
+                )
+                .accessibilityIdentifier("backupMessage")
             }
         }
         .onAppear(perform: backups.reload)
@@ -486,47 +482,39 @@ struct SettingsView: View {
 
     private var lastBackupDetail: LocalizedStringKey {
         guard let last = backups.backups.first else {
-            return dailyBackups ? "None yet. The first one is made in a moment." : "None yet."
+            return backsUpDaily ? "None yet. The first one is made in a moment." : "None yet."
         }
         let when = last.created.formatted(.relative(presentation: .named))
-        return LocalizedStringKey("\(when) · \(BackupModel.notes(last.noteCount))")  // already in the reader's language
+        // One format, "%@ · %@", its parts in the reader's language already (CV-12.3).
+        return "\(when) · \(BackupModel.notes(last.noteCount))"
     }
 
     private func chooseBackupFolder() {
         guard
-            let url = FolderRow.chooseFolder(
+            let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
-        let archive = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        if Backups.isInside(url, URL(filePath: notesFolderPath)) || Backups.isInside(url, URL(filePath: archive)) {
-            backups.message = String(
-                localized:
-                    "That folder is inside your notes. Choose one outside them, or backups would copy themselves.")
-            return
-        }
-        backups.message = nil
-        backups.folderPath = url.path
-        backups.backUpIfDue()  // only when daily backups are on
+        backups.useFolder(url, outside: [URL(filePath: notesFolderPath), archiveFolder])
     }
 
     // MARK: Shortcuts
 
-    /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts…: dozens of recorders
+    /// The main shortcut and what it opens. The rest live on their own screen, All Shortcuts: dozens of recorders
     /// made Settings slow to open and to resize.
     private var shortcuts: some View {
-        card("Shortcuts", icon: "command", colors: Look.Tile.shortcuts) {
+        ScreenCard(Text("Shortcuts"), systemImage: "command", colors: Look.Tile.shortcuts) {
             let _ = shortcutsChanged  // read so the warnings follow every change
-            ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
+            ShortcutRecorderRow(.toggleSheet, title: "Show or Hide the Sheet") { shortcutsChanged += 1 }
             SettingRow("The main shortcut opens", detail: "What shows when the sheet appears.") {
                 ChoiceDropdown(
                     label: "The main shortcut opens", choices: openingChoices, selection: $opening,
-                    isOpen: $openingMenuOpen
+                    isOpen: $isOpeningMenuOpen
                 )
                 .accessibilityIdentifier("mainShortcutOpensButton")
             }
-            HStack {
+            HStack(spacing: 0) {
                 Spacer()
-                SoftTextButton(title: "All Shortcuts…", action: onShowShortcuts)
+                SoftTextButton(title: "All Shortcuts", action: onShowShortcuts)
                     .accessibilityIdentifier("allShortcutsButton")
             }
         }
@@ -534,51 +522,25 @@ struct SettingsView: View {
 
     private var openingChoices: [ChoiceMenu<String>.Choice] {
         [
-            .init(value: SheetOpening.lastPlace.rawValue, label: "Where you left off", systemImage: "bookmark"),
-            .init(value: SheetOpening.lastNote.rawValue, label: "The last note", systemImage: "note.text"),
-            .init(value: SheetOpening.gallery.rawValue, label: "All notes", systemImage: "square.grid.2x2"),
-            .init(value: SheetOpening.newNote.rawValue, label: "A new note", systemImage: "square.and.pencil"),
+            .init(value: SheetOpening.lastPlace.rawValue, label: "Where You Left Off", systemImage: "bookmark"),
+            .init(value: SheetOpening.lastNote.rawValue, label: "The Last Note", systemImage: "note.text"),
+            .init(value: SheetOpening.gallery.rawValue, label: "Gallery", systemImage: "square.grid.2x2"),
+            .init(value: SheetOpening.newNote.rawValue, label: "A New Note", systemImage: "square.and.pencil"),
             .init(value: SheetOpening.search.rawValue, label: "Search", systemImage: "magnifyingglass"),
         ]
-    }
-
-    // MARK: Pieces
-
-    private func card(
-        _ title: LocalizedStringKey, icon: String, colors: [Color], @ViewBuilder content: () -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 9) {
-                IconTile(systemImage: icon, colors: colors)
-                Text(title).font(.leafHeadline)
-            }
-            content()
-        }
-        .font(.leafBody)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var archiveDefaultPath: String {
-        URL(filePath: notesFolderPath).appending(path: "Archive").path
     }
 
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard
-            let url = FolderRow.chooseFolder(
-                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
-            url.path != notesFolderPath
-        else { return }
+        guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }
 
     private func chooseArchiveFolder() {
-        let current = archiveFolderPath.isEmpty ? archiveDefaultPath : archiveFolderPath
-        guard let url = FolderRow.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
+        let current = archiveFolder.path
+        guard let url = OpenPanel.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
         Preferences.rememberArchiveFolder()  // its notes stay where they are, and may link a picture
@@ -586,18 +548,19 @@ struct SettingsView: View {
         onNotesFolderChange(URL(filePath: notesFolderPath))
     }
 
-    private func setLaunchAtLogin(_ enabled: Bool) {
+    private func setLaunchAtLogin(_ isOn: Bool) {
         defer { readLoginItemStatus() }
-        guard enabled != Self.isLoginItemOn(SMAppService.mainApp.status) else { return }
+        guard isOn != Self.isLoginItemOn(SMAppService.mainApp.status) else { return }
         do {
-            if enabled {
+            if isOn {
                 try SMAppService.mainApp.register()
             } else {
                 try SMAppService.mainApp.unregister()
             }
             loginItemError = nil
         } catch {
-            loginItemError = String(localized: "Could not change the login item: \(error.localizedDescription)")
+            Log.app.error("Could not change the login item: \(error.localizedDescription, privacy: .private)")
+            loginItemError = String(localized: "Leaf could not change the login item: \(error.localizedDescription)")
         }
     }
 
@@ -610,7 +573,7 @@ struct SettingsView: View {
     /// The switch follows the real status, which System Settings can change while Leaf runs (audit AP-4).
     private func readLoginItemStatus() {
         let status = SMAppService.mainApp.status
-        if launchAtLogin != Self.isLoginItemOn(status) { launchAtLogin = Self.isLoginItemOn(status) }
+        if launchesAtLogin != Self.isLoginItemOn(status) { launchesAtLogin = Self.isLoginItemOn(status) }
         loginItemNeedsApproval = status == .requiresApproval
     }
 }

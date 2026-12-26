@@ -8,9 +8,8 @@ import Testing
 
 @testable import Editor
 
-@MainActor
 @Suite struct ExportTests {
-    static let note = """
+    private static let note = """
         # Trip ideas
 
         **Bold** and a [link](https://example.com), #tag and [[Other note]].
@@ -22,6 +21,16 @@ import Testing
         let x = 1 < 2
         ```
         """
+
+    private let folder: TemporaryFolder
+
+    /// A notes folder that holds `attachments/dot.png`.
+    init() throws {
+        folder = try TemporaryFolder()
+        try redPNG(width: 2, height: 2).write(to: folder.attachments.appending(path: "dot.png"))
+    }
+
+    // MARK: Formats
 
     @Test func markdownIsTheTextAsWritten() throws {
         let data = try Export.data(.markdown, body: Self.note, title: "Trip ideas")
@@ -41,7 +50,7 @@ import Testing
         #expect(!html.contains("**"), "no Markdown markers are left")
     }
 
-    @Test func richTextAndPdfAreRealDocuments() throws {
+    @Test func richTextAndPDFAreRealDocuments() throws {
         let rtf = try Export.data(.richText, body: Self.note, title: "Trip ideas")
         #expect(String(decoding: rtf.prefix(5), as: UTF8.self) == "{\\rtf")
         let pdf = try Export.data(.pdf, body: Self.note, title: "Trip ideas")
@@ -49,35 +58,22 @@ import Testing
         #expect(pdf.count > 1_000)
     }
 
-    /// Audit ED-6: a picture on the web must not stall PDF or rich-text export (it waited a minute, then failed).
+    /// A picture on the web must not stall PDF or rich-text export: waiting for one takes a minute, then fails
+    /// (audit ED-6).
     @Test func webPicturesDoNotStallRichTextOrPDF() throws {
         let body = "# Note\n\n![remote](http://10.255.255.1/never.png)\n\nafter"
-        let clock = ContinuousClock()
         var text: NSAttributedString?
-        let elapsed = try clock.measure { text = try Export.attributedText(body: body, title: "Note") }
+        let elapsed = try ContinuousClock().measure { text = try Export.attributedText(body: body, title: "Note") }
         #expect(elapsed < .seconds(3), "took \(elapsed)")
         #expect(text?.string.contains("remote") == true, "the picture is kept as a link")
         #expect(text?.string.contains("after") == true)
     }
 
-    /// A notes folder holding `attachments/dot.png`, removed by the caller.
-    private func folderWithPicture() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "LeafExportTests-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(
-            at: folder.appending(path: "attachments"), withIntermediateDirectories: true)
-        let dot = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
-            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-        try #require(dot?.representation(using: .png, properties: [:])).write(
-            to: folder.appending(path: "attachments/dot.png"))
-        return folder
-    }
+    // MARK: Pictures
 
     @Test func htmlCarriesPicturesStoredWithTheNotes() throws {
-        let folder = try folderWithPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
         let body = "![dot](attachments/dot.png) ![gone](attachments/gone.png) ![web](https://example.com/a.png)"
-        let html = String(decoding: try Export.data(.html, body: body, title: "t", baseURL: folder), as: UTF8.self)
+        let html = String(decoding: try Export.data(.html, body: body, title: "t", baseURL: folder.url), as: UTF8.self)
         #expect(html.contains("<img src=\"data:image/png;base64,"), "the stored picture is inside the page")
         #expect(!html.contains("attachments/dot.png"))
         #expect(html.contains("src=\"attachments/gone.png\""), "a missing picture keeps its address")
@@ -85,19 +81,17 @@ import Testing
     }
 
     @Test func richTextWithPicturesIsAnRTFDPackage() throws {
-        let folder = try folderWithPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
         let body = "Look ![dot](attachments/dot.png)"
-        #expect(Export.hasStoredPictures(body: body, baseURL: folder))
-        #expect(!Export.hasStoredPictures(body: Self.note, baseURL: folder))
-        #expect(!Export.hasStoredPictures(body: "![gone](attachments/gone.png)", baseURL: folder))
+        #expect(Export.hasStoredPictures(body: body, baseURL: folder.url))
+        #expect(!Export.hasStoredPictures(body: Self.note, baseURL: folder.url))
+        #expect(!Export.hasStoredPictures(body: "![gone](attachments/gone.png)", baseURL: folder.url))
         #expect(ExportFormat.richText.fileExtension(withPictures: true) == "rtfd")
         #expect(ExportFormat.richText.fileExtension(withPictures: false) == "rtf")
         #expect(ExportFormat.html.fileExtension(withPictures: true) == "html")
 
-        let url = folder.appending(path: "Look.rtfd")
+        let url = folder.url.appending(path: "Look.rtfd")
         for _ in 1...2 {  // the second time over the first, as after the save panel's Replace
-            try Export.write(.richText, body: body, title: "Look", baseURL: folder, to: url)
+            try Export.write(.richText, body: body, title: "Look", baseURL: folder.url, to: url)
         }
         let text = try NSAttributedString(url: url, options: [:], documentAttributes: nil)
         #expect(text.string.contains("Look"))
@@ -105,11 +99,10 @@ import Testing
     }
 
     @Test func copyingCarriesPicturesAsRTFD() throws {
-        let folder = try folderWithPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let pasteboard = NSPasteboard.withUniqueName()  // tests run side by side: each has its own
+        let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
-        try Export.copyAsRichText(body: "Look ![dot](attachments/dot.png)", title: "t", baseURL: folder, to: pasteboard)
+        try Export.copyAsRichText(
+            body: "Look ![dot](attachments/dot.png)", title: "t", baseURL: folder.url, to: pasteboard)
         let rich = pasteboard.data(forType: .rtfd).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
         var pictures = 0
         rich?.enumerateAttribute(.attachment, in: NSRange(location: 0, length: rich?.length ?? 0)) { value, _, _ in
@@ -120,31 +113,28 @@ import Testing
         #expect(pictures == 1)
     }
 
-    /// A notes folder holding a sealed copy of the dot picture; its link and the PNG.
-    private func folderWithSealedPicture() throws -> (folder: URL, link: String, png: Data) {
-        let folder = try folderWithPicture()
-        let png = try Data(contentsOf: folder.appending(path: "attachments/dot.png"))
+    /// Adds a sealed copy of the dot picture; its link and the PNG.
+    private func sealPicture() throws -> (link: String, png: Data) {
+        let png = try Data(contentsOf: folder.attachments.appending(path: "dot.png"))
         let key = SealedPicture.newKey()
         try SealedPicture.seal(png, named: "dot.png", with: key).write(
-            to: folder.appending(path: "attachments/sealed.leafpic"))
-        return (folder, SealedPicture.link(to: "attachments/sealed.leafpic", key: key), png)
+            to: folder.attachments.appending(path: "sealed.leafpic"))
+        return (SealedPicture.link(to: "attachments/sealed.leafpic", key: key), png)
     }
 
     @Test func htmlCarriesASealedPictureAsData() throws {
-        let (folder, link, png) = try folderWithSealedPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let (link, png) = try sealPicture()
         let html = String(
-            decoding: try Export.data(.html, body: "![s](\(link))", title: "t", baseURL: folder), as: UTF8.self)
+            decoding: try Export.data(.html, body: "![s](\(link))", title: "t", baseURL: folder.url), as: UTF8.self)
         #expect(html.contains("data:image/png;base64," + png.base64EncodedString()))
         #expect(!html.contains(".leafpic"))
     }
 
     @Test func richTextCarriesASealedPicture() throws {
-        let (folder, link, _) = try folderWithSealedPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let link = try sealPicture().link
         let body = "Look ![s](\(link))"
-        #expect(Export.hasStoredPictures(body: body, baseURL: folder))
-        let text = try Export.attributedText(body: body, title: "t", baseURL: folder)
+        #expect(Export.hasStoredPictures(body: body, baseURL: folder.url))
+        let text = try Export.attributedText(body: body, title: "t", baseURL: folder.url)
         var carried: [Data] = []
         text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
             if let contents = (value as? NSTextAttachment)?.fileWrapper?.regularFileContents {
@@ -157,29 +147,29 @@ import Testing
 
     /// Reading no bytes: a sealed link counts when its file is a regular file, even one that cannot be opened.
     @Test func storedPicturesAreFoundWithoutReadingThem() throws {
-        let (folder, link, _) = try folderWithSealedPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try Data("not a sealed picture".utf8).write(to: folder.appending(path: "attachments/sealed.leafpic"))
-        #expect(Export.hasStoredPictures(body: "![s](\(link))", baseURL: folder))
-        #expect(!Export.hasStoredPictures(body: "![s](attachments/sealed.leafpic)", baseURL: folder), "no key")
-        #expect(Export.hasStoredPictures(body: "![d](attachments/dot.png)", baseURL: folder))
+        let link = try sealPicture().link
+        try Data("not a sealed picture".utf8).write(to: folder.attachments.appending(path: "sealed.leafpic"))
+        #expect(Export.hasStoredPictures(body: "![s](\(link))", baseURL: folder.url))
+        #expect(!Export.hasStoredPictures(body: "![s](attachments/sealed.leafpic)", baseURL: folder.url), "no key")
+        #expect(Export.hasStoredPictures(body: "![d](attachments/dot.png)", baseURL: folder.url))
     }
 
+    // MARK: PDF pages
+
     /// No page of a PDF goes through a file, pictures included: one from an encrypted note is never written plain
-    /// (whole-note encryption design, 2026-12-06). Other tests write their own folders there meanwhile, so only PDFs
+    /// (ADR-0020). Other tests write their own folders there meanwhile, so only PDFs
     /// are compared.
     @Test func aPDFLeavesNothingInTheTemporaryFolder() throws {
-        func pdfs() -> Set<String> {
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []
+        func pdfs() throws -> Set<String> {
+            let names = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())
             return Set(names.filter { $0.hasSuffix(".pdf") })
         }
-        let (folder, link, _) = try folderWithSealedPicture()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let before = pdfs()
+        let link = try sealPicture().link
+        let before = try pdfs()
         let lines = (1...300).map { "Line \($0) of the note" }.joined(separator: "\n\n")
-        let data = try Export.data(.pdf, body: "![s](\(link))\n\n" + lines, title: "t", baseURL: folder)
+        let data = try Export.data(.pdf, body: "![s](\(link))\n\n" + lines, title: "t", baseURL: folder.url)
         #expect(String(decoding: data.prefix(4), as: UTF8.self) == "%PDF")
-        #expect(pdfs() == before)
+        #expect(try pdfs() == before)
         // The 2 by 2 dot, not the 48 by 48 icon a picture that cannot be found gets.
         #expect(data.range(of: Data("/Width 2 /Height 2 ".utf8)) != nil, "the picture is in the PDF")
         #expect((PDFDocument(data: data)?.pageCount ?? 0) > 1)
@@ -187,28 +177,20 @@ import Testing
     }
 
     /// A picture taller than a page is one line no page can hold: AppKit moves the cut back to the line's top, and the
-    /// pages never advanced (final review, item 6). It is cut through, as the print machinery does.
+    /// pages would never advance. It is cut through, as the print machinery does.
     @Test func aLineTallerThanAPageEnds() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "LeafExportTests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(
-            at: folder.appending(path: "attachments"), withIntermediateDirectories: true)
-        let tall = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 3000, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-        try #require(tall?.representation(using: .png, properties: [:])).write(
-            to: folder.appending(path: "attachments/tall.png"))
+        try redPNG(width: 100, height: 3000).write(to: folder.attachments.appending(path: "tall.png"))
 
         let data = try Export.data(
-            .pdf, body: "Above\n\n![tall](attachments/tall.png)\n\nBelow", title: "t", baseURL: folder)
+            .pdf, body: "Above\n\n![tall](attachments/tall.png)\n\nBelow", title: "t", baseURL: folder.url)
 
         let document = try #require(PDFDocument(data: data))
         #expect((2...10).contains(document.pageCount), "\(document.pageCount) pages")
         #expect(document.string?.contains("Below") == true, "the text after the picture is drawn")
     }
 
-    /// Each page holds only the lines it shows: a page drew a whole paragraph and hid what fell outside it, so a search
-    /// in Preview found a page's neighbouring lines on it (review of task 4).
+    /// Each page holds only the lines it shows: with a whole paragraph drawn and what falls outside the page hidden, a
+    /// search in Preview would find a page's neighbouring lines on it.
     @Test(arguments: [" ", "\n\n"]) func eachWordIsOnOnePage(apart space: String) throws {
         let words = (1...1500).map { String(format: "w%04d", $0) }
         let data = try Export.data(.pdf, body: words.joined(separator: space), title: "t")
@@ -255,8 +237,10 @@ import Testing
         #expect(cut.isEmpty, "lines cut at the edge of pages \(cut)")
     }
 
+    // MARK: Copying
+
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {
-        let pasteboard = NSPasteboard.withUniqueName()  // tests run side by side: each has its own
+        let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
         try Export.copyAsRichText(body: Self.note, title: "Trip ideas", to: pasteboard)
         #expect(pasteboard.string(forType: .string) == Self.note)
@@ -267,10 +251,10 @@ import Testing
     }
 
     @Test func richTextCopiedConcealedCarriesTheMark() throws {
-        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        let pasteboard = makePasteboard()
         defer { pasteboard.releaseGlobally() }
         let before = pasteboard.changeCount
-        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, concealed: true)
+        try Export.copyAsRichText(body: Self.note, title: "t", to: pasteboard, isConcealed: true)
         #expect(pasteboard.changeCount == before + 1, "one declaration")
         #expect(pasteboard.types?.first == NSPasteboard.concealedType, "declared with the content, before it")
         #expect(pasteboard.string(forType: .string) == Self.note)

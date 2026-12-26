@@ -19,21 +19,20 @@ extension SheetController {
     func trashSelfDeletedNotes() async {
         guard let store else { return }
         let today = Date()
-        var moved = false
+        var hasMoved = false
         for summary in await store.allSummaries()
-        where !summary.pinned && (summary.deletes.map { $0 <= today } ?? false) {
-            let path = summary.url.resolvingSymlinksInPath().path
-            guard self.store === store, sticky(showing: summary.url) == nil, !notesOpening.contains(path),
-                path != note?.url.resolvingSymlinksInPath().path
+        where !summary.isPinned && (summary.deletes.map { $0 <= today } ?? false) {
+            guard self.store === store, sticky(showing: summary.url) == nil, !isOpening(summary.url),
+                !summary.url.isSameFile(as: note?.url)
             else { continue }
             do {
-                if try await store.trashIfDue(summary.url, today: today) != nil { moved = true }
+                if try await store.trashIfDue(summary.url, today: today) != nil { hasMoved = true }
             } catch {
                 Log.storage.error(
                     "Could not move a self-deleting note to the trash: \(error.localizedDescription, privacy: .private)"
                 )
             }
         }
-        if moved, mode == .gallery { await reloadGallery() }
+        if hasMoved, mode == .gallery { await reloadGallery() }
     }
 }

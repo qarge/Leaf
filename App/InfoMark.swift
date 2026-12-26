@@ -14,8 +14,11 @@ struct InfoMark: View {
 
     /// What it marks, such as the shortcut it speaks of.
     let title: Text
+    /// The mark's symbol.
     let systemImage: String
+    /// The mark's colour.
     let tint: AnyShapeStyle
+    /// What the bubble says.
     let words: String
     @State private var isOpen = false
     @State private var events = MenuEvents()
@@ -42,8 +45,8 @@ struct InfoMark: View {
         }
         .accessibilityLabel(title)
         .accessibilityValue(Text(verbatim: words))
-        .onChange(of: isOpen) { _, open in
-            if open {
+        .onChange(of: isOpen) { _, isShown in
+            if isShown {
                 events.start(handlesEscape: true) {
                     MenuEvents.decide($0, inside: [bubble, button]) { isOpen = false }
                 }
@@ -56,6 +59,7 @@ struct InfoMark: View {
             isOpen = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in isOpen = false }
+        .onReceive(NotificationCenter.default.publisher(for: .cardDidShow)) { _ in isOpen = false }
     }
 
     private var bubbleView: some View {

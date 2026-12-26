@@ -5,12 +5,15 @@ import LeafCore
 import SwiftUI
 
 /// A stack opened from the trash: which of its notes go back, and where, or which go for good.
-struct StackCard: View {
-    @Bindable var model: GalleryModel
-    let choice: GalleryModel.StackChoice
-
-    /// A long list's height before it scrolls, in points: about eight notes.
+struct StackCardView: View {
+    /// The most notes a list shows without scrolling, and a longer one's height, in points: about as many.
+    private static let shownNotes = 8
     private static let listHeight: CGFloat = 240
+
+    /// Restores, deletes and closes.
+    @Bindable var model: GalleryModel
+    /// The stack, and which of its notes have a check.
+    let choice: GalleryModel.StackChoice
 
     var body: some View {
         let stack = choice.stack
@@ -30,7 +33,7 @@ struct StackCard: View {
                 }
                 Divider().padding(.horizontal, Look.Space.m)
                 // A short list as it is; a long one scrolls.
-                if notes.count <= 8 {
+                if notes.count <= Self.shownNotes {
                     NoteChecks(model: model, notes: notes, chosen: choice.chosen)
                 } else {
                     ScrollView { NoteChecks(model: model, notes: notes, chosen: choice.chosen) }.frame(
@@ -39,13 +42,11 @@ struct StackCard: View {
             }
             .padding(Look.Space.xs)
             .softInset(in: RoundedRectangle(cornerRadius: Look.Radius.medium))
-            HStack(spacing: Look.Space.l) {
-                Text("Put them back")
-                Spacer()
+            SettingRow("Put them back") {
                 SoftSegments(
                     selection: $model.returnsStackToNotebook,
                     segments: [
-                        .init(value: true, systemImage: "folder", label: "Its notebook"),
+                        .init(value: true, systemImage: "folder", label: "Its Notebook"),
                         .init(value: false, systemImage: "tray.full", label: "All Notes"),
                     ],
                     showsLabels: true)

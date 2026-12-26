@@ -6,6 +6,10 @@ import SwiftUI
 /// What the sheet shows in the editor's place while the note is locked: its title and only the ways it opens, Touch ID
 /// first; the password field when the note has a password and Touch ID cannot open it, or when asked for (ADR-0019).
 struct LockedNoteView: View {
+    /// The password's field and its button, at most.
+    private static let passwordWidth: CGFloat = 320
+
+    /// The ways the note opens and what the last try came to.
     @Bindable var model: LockModel
     @FocusState private var isFocused: Bool
 
@@ -21,7 +25,7 @@ struct LockedNoteView: View {
     }
 
     private var lock: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Look.Space.xl) {
             IconTile(systemImage: "lock.fill", colors: Look.Tile.accent, size: Look.TileSize.dialog)
                 .accessibilityHidden(true)
             Text(verbatim: model.title).font(.leafTitle).multilineTextAlignment(.center).lineLimit(2)
@@ -35,7 +39,7 @@ struct LockedNoteView: View {
                 ways
             }
         }
-        .padding(24)
+        .padding(Look.Inset.dialog)
         .frame(maxWidth: .infinity)
     }
 
@@ -54,7 +58,7 @@ struct LockedNoteView: View {
                 .multilineTextAlignment(.center)
         }
         if model.showsPasswordField {
-            HStack(spacing: 8) {
+            HStack(spacing: Look.Space.m) {
                 SoftField(title: "Password") {
                     SecureField("Password", text: $model.password)
                         .focused($isFocused)
@@ -65,7 +69,7 @@ struct LockedNoteView: View {
                     .disabled(model.isWorking || model.password.isEmpty)
                     .accessibilityIdentifier("unlockButton")
             }
-            .frame(maxWidth: 320)
+            .frame(maxWidth: Self.passwordWidth)
         } else if model.hasPassword {
             SoftTextButton(title: "Use Password…") {
                 model.showsPasswordField = true

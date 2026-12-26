@@ -22,15 +22,23 @@ struct SoftIconButton: View {
     /// The symbol's colour, unless a role or a tint gives another.
     private static let symbolTone = Color.primary.opacity(0.8)
 
+    /// What the button shows.
     let face: Face
+    /// What the button does, for VoiceOver and the tooltip.
     let label: LocalizedStringKey
     /// One of `Look.IconButtonSize`.
     var size = Look.IconButtonSize.large
+    /// A raised soft disc; without it only the pointer highlight shows.
     var isBordered = true
+    /// Destructive draws the symbol red.
     var role: ButtonRole?
+    /// A colour of its own for the symbol.
     var tint: Color?
+    /// Keeps the button pressed in while what it opened shows.
     var staysPressed = false
+    /// A change of it makes the symbol bounce.
     var bounce: AnyHashable?
+    /// What a click does.
     let action: () -> Void
 
     var body: some View {

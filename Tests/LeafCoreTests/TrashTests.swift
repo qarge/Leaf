@@ -15,17 +15,10 @@ import Testing
         store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
     }
 
-    private func savedNote(_ body: String) async throws -> Note {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = body
-        note = try await store.save(note)
-        return try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
-    }
-
     /// A note of another notes folder (a gallery still showing the folder left in Settings) is never moved into this
     /// store's trash, archive or notebooks: the trash empties itself, and the note would be gone from both folders.
     @Test func aNoteOfAnotherFolderIsNeverMovedIntoThisOne() async throws {
-        let note = try await savedNote("# Elsewhere\nkept")
+        let note = try await store.savedNote("# Elsewhere\nkept")
         let other = try TemporaryFolder()
         let otherStore = NoteStore(folder: other.notes, recoveryFolder: other.recovery)
         let notebook = try await otherStore.createNotebook(named: "Work")
@@ -53,7 +46,7 @@ import Testing
     }
 
     @Test func trashedNotesMoveIntoTheHiddenTrashFolder() async throws {
-        let note = try await savedNote("# Old plan\nsteps")
+        let note = try await store.savedNote("# Old plan\nsteps")
         let before = try Data(contentsOf: note.url)
 
         let trashed = try await store.moveToTrash(note.url)
@@ -64,11 +57,11 @@ import Testing
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Old plan"])
     }
 
-    /// Audit DS-7: some volumes (network shares, some external disks) keep no "added to folder" date, and the
-    /// modification date of an old note would make it look trashed long ago. The trash date is stamped on the file.
+    /// Some volumes (network shares, some external disks) keep no "added to folder" date, and the modification date of
+    /// an old note would make it look trashed long ago. The trash date is stamped on the file (audit DS-7).
     @Test func theTrashDateIsStampedWhenANoteIsTrashed() async throws {
-        let note = try await savedNote("an old note")
-        let old = Date(timeIntervalSinceNow: -40 * 86_400)
+        let note = try await store.savedNote("an old note")
+        let old = Date(timeIntervalSinceNow: -40 * .day)
         try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: note.url.path)
         let start = Date(timeIntervalSinceNow: -1)
         let trashed = try await store.moveToTrash(note.url)
@@ -81,16 +74,17 @@ import Testing
             "files trashed before stay as they were")
         let modified = try FileManager.default.attributesOfItem(atPath: trashed.path)[.modificationDate] as? Date
         #expect(modified.map { abs($0.timeIntervalSince(old)) < 1 } == true, "the note's own date is untouched")
-        #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * 86_400)) == 0)
+        #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -30 * .day)) == 0)
     }
 
-    /// Audit DS-13: a note in another encoding has no title Leaf can read, but it must still come out of the trash
-    /// (and the archive), under its own name and byte for byte, instead of waiting there until the trash is emptied.
+    /// A note in another encoding has no title Leaf can read, but it must still come out of the trash (and the
+    /// archive), under its own name and byte for byte, instead of waiting there until the trash is emptied
+    /// (audit DS-13).
     @Test func aFileThatIsNotUTF8TextComesBackUnderItsOwnName() async throws {
         let latin1 = Data([0x23, 0x20, 0x43, 0x61, 0x66, 0xE9, 0x0A])  // "# Café" in Latin-1
         let file = folder.notes.appending(path: "Café notes.md")
         try latin1.write(to: file)
-        let other = try await savedNote("# Other\ntext")
+        let other = try await store.savedNote("# Other\ntext")
         let trashed = try await store.moveToTrash(file)
         _ = try await store.moveToTrash(other.url)
 
@@ -110,7 +104,7 @@ import Testing
         let trashed = try await store.moveToTrash(file)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: trashed.path)
         let back = folder.notes.appending(path: "Locked.md")
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: back.path) }
+        defer { restorePermissions(of: back.path) }
 
         _ = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
 
@@ -118,10 +112,10 @@ import Testing
         #expect(try readString(back) == "# Locked")
     }
 
-    /// Review RV-6: a note put back loses its trash date, so a later trip into the trash by another way (another
-    /// Mac with an older Leaf) is not taken for an old one and deleted at once.
+    /// A note put back loses its trash date, so a later trip into the trash by another way (another Mac with an older
+    /// Leaf) is not taken for an old one and deleted at once (review RV-6).
     @Test func puttingANoteBackRemovesItsTrashDate() async throws {
-        let note = try await savedNote("# Back again")
+        let note = try await store.savedNote("# Back again")
         let trashed = try await store.moveToTrash(note.url)
         #expect(NoteStore.trashStamp(of: trashed) != nil)
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
@@ -129,14 +123,14 @@ import Testing
     }
 
     @Test func putBackReturnsTheNoteUnderItsTitle() async throws {
-        let trashed = try await store.moveToTrash(try await savedNote("Old plan\nsteps").url)
+        let trashed = try await store.moveToTrash(try await store.savedNote("Old plan\nsteps").url)
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
         #expect(back.lastPathComponent == "Old plan.md")
         #expect(await store.summaries(in: store.trashFolder).isEmpty)
     }
 
     @Test func deletingForeverOnlyWorksInsideTheTrash() async throws {
-        let note = try await savedNote("Keep me")
+        let note = try await store.savedNote("Keep me")
         await #expect(throws: NoteStoreError.notInTrash(note.url)) { try await store.deleteForever(note.url) }
         #expect(FileManager.default.fileExists(atPath: note.url.path), "a note outside the trash is never deleted")
 
@@ -146,8 +140,8 @@ import Testing
     }
 
     @Test func emptyingTheTrashRemovesOnlyWhatIsOldEnough() async throws {
-        _ = try await store.moveToTrash(try await savedNote("One").url)
-        _ = try await store.moveToTrash(try await savedNote("Two").url)
+        _ = try await store.moveToTrash(try await store.savedNote("One").url)
+        _ = try await store.moveToTrash(try await store.savedNote("Two").url)
 
         #expect(try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -3600)) == 0)
         #expect(await store.summaries(in: store.trashFolder).count == 2)

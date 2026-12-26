@@ -5,36 +5,31 @@ import CryptoKit
 import Foundation
 import MarkdownEngine
 
-/// Files that belong to a note — images so far — kept in an `attachments` folder inside the notes folder, so they
+/// Files that belong to a note — pictures so far — kept in an `attachments` folder inside the notes folder, so they
 /// sync with the notes and stay readable by any Markdown app.
 public enum Attachments {
+    /// The folder's name inside the notes folder.
     public static let folderName = "attachments"
 
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
-    /// shows none, and sealing leaves none as it is (whole-note encryption design, 2026-12-06).
+    /// shows none, and sealing leaves none as it is (ADR-0020).
     public static let largestPicture = 200 * 1024 * 1024
+    /// How many characters of a picture's name are kept.
+    private static let nameLength = 80
+    /// How many letters and digits the random name of a sealed picture has.
+    private static let sealedNameLength = 10
 
+    /// The folder of pictures of `notesFolder`, whether it exists or not.
     public static func folder(in notesFolder: URL) -> URL {
         notesFolder.appending(path: folderName, directoryHint: .isDirectory)
     }
 
-    /// Writes `data` into the attachments folder under a free name and returns the path to write in the note,
-    /// relative to the notes folder, so moving the folder keeps the link working.
-    @discardableResult
-    public static func save(
-        _ data: Data, preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
-    ) throws -> (url: URL, relativePath: String) {
-        let reserved = try reserve(
-            preferredName: preferredName, fileExtension: fileExtension, in: notesFolder, now: now)
-        try write(data, to: reserved.url)
-        return reserved
-    }
-
     /// Picks a free name in the attachments folder and claims it with an empty file at once, so the note can link
-    /// to it before the picture is written in the background (audit CP-10). The claim is atomic (`O_EXCL`): a second
-    /// paste, or another app, can never be handed the same name.
+    /// to it before the picture is written in the background (audit CP-10): a second paste is never handed the same
+    /// name (`NoteNaming.claim`). A picture without a name is named `"<untitledPrefix> YYYY-MM-DD HH.mm"`. The path is
+    /// relative to the notes folder, so moving it keeps the link.
     public static func reserve(
-        preferredName: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
+        preferredName: String, untitledPrefix: String, fileExtension: String, in notesFolder: URL, now: Date = Date()
     ) throws -> (url: URL, relativePath: String) {
         // The extension is part of the name and can come from outside (the type of an imported `data:` picture):
         // letters and digits only, or a separator or a dot could climb out of the folder.
@@ -43,25 +38,14 @@ public enum Attachments {
         }
         let folder = folder(in: notesFolder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let base = name(from: preferredName, now: now)
-        var suffix = 1
-        while true {
-            let name = suffix == 1 ? "\(base).\(fileExtension)" : "\(base) \(suffix).\(fileExtension)"
-            let url = folder.appending(path: name)
-            let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
-            if descriptor >= 0 {
-                close(descriptor)
-                return (url, "\(folderName)/\(name)")
-            }
-            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-            suffix += 1
-        }
+        let base = name(from: preferredName, untitledPrefix: untitledPrefix, now: now)
+        let claimed = try NoteNaming.claim("\(base).\(fileExtension)", in: folder)
+        return (claimed.url, "\(folderName)/\(claimed.name)")
     }
 
     /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
     /// editor, the exports and the sealing of a note's pictures find pictures by this one rule, and read the scheme as
-    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (whole-note
-    /// encryption design, 2026-12-06).
+    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (ADR-0020).
     public static func pictureURL(for source: String, in folder: URL?) -> URL? {
         let source = SealedPicture.parts(of: source).path
         switch LinkScheme.of(source) {
@@ -82,29 +66,28 @@ public enum Attachments {
     }
 
     /// A name safe on every disk: no separators, no leading dot, trimmed, and never empty.
-    static func name(from preferred: String, now: Date) -> String {
+    static func name(from preferred: String, untitledPrefix: String, now: Date) -> String {
         var name = preferred.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = "Image \(stamp(now))" }
-        // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
-        return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
-    }
-
-    private static func stamp(_ date: Date) -> String {
-        date.formatted(
-            Date.FormatStyle(date: .numeric, time: .shortened, locale: Locale(identifier: "en_US_POSIX"))
-                .year(.defaultDigits).month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted))
-                .minute(.twoDigits)
-        )
-        .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
-        .replacingOccurrences(of: ",", with: "")
+        if name.isEmpty { name = "\(untitledPrefix) \(DateStamp.minute(now))" }
+        // In bytes too (an emoji can take 18), with 16 left for " 2" and the extension.
+        return NoteNaming.truncated(String(name.prefix(nameLength)), toBytes: NoteNaming.longestName - 16)
     }
 }
 
 // MARK: Which notes link to a picture
 
 extension Attachments {
+    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
+    /// changed, which any write, move or change of its dates moves on and no program can set back.
+    struct FileStamp: Equatable {
+        /// The file's number on its disk; nil when it cannot be read.
+        let number: UInt64?
+        /// When its attributes last changed; nil when it cannot be read.
+        let changed: Date?
+    }
+
     /// The characters a link's path keeps as they are when Leaf writes it: a path's, less the parentheses, which ended
     /// a Markdown link early (audit ED-14).
     static let linkCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
@@ -128,6 +111,7 @@ extension Attachments {
             })
     }
 
+    /// Whether `text` holds the file name `name`, in any spelling a link may give it.
     static func names(_ name: String, in text: String) -> Bool {
         spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
     }
@@ -135,7 +119,7 @@ extension Attachments {
     /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
     /// folder or an embed (`PictureSealing.plainLinkNames`, `namesPointedAt`), and, for a sealed note, by its plain
     /// `plain-links` list. A name inside another, `data.png` for `a.png`, is no link: it sent a picture no note links
-    /// to the Trash with a note (Task 6's review). Only the folder's own files are taken, matched by name: the list is
+    /// to the Trash with a note. Only the folder's own files are taken, matched by name: the list is
     /// text anyone can edit.
     static func files(linkedFrom texts: [String], notesFolder: URL) -> [URL] {
         let joined = texts.joined(separator: "\n")
@@ -148,20 +132,43 @@ extension Attachments {
                         ?? [])
             }
         let linked = Set(names.map { ($0.removingPercentEncoding ?? $0).lowercased() })
-        let files =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder(in: notesFolder), includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles])) ?? []
+        let folder = folder(in: notesFolder)
+        guard !mayBeShared(in: notesFolder) else { return [] }
+        let files = (try? folder.items(prefetching: [.isRegularFileKey])) ?? []  // not listed: none to take
         return files.filter { file in
+            // One that cannot be looked at is not taken.
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
                 && linked.contains(file.lastPathComponent.lowercased())
         }
     }
 
+    /// Whether the folder of pictures is itself a link, or cannot be looked at: notes kept elsewhere may use it too,
+    /// and no check for links reads them, so no picture a note may show is removed from it.
+    static func mayBeShared(in notesFolder: URL) -> Bool {
+        do {
+            return try folder(in: notesFolder).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != false
+        } catch CocoaError.fileReadNoSuchFile {
+            // On a disk not there now, it may be: that leaves no notes folder, or an empty mount point, a folder on the
+            // startup disk under `/Volumes`.
+            let volumes = URL(filePath: "/Volumes")
+            return !FileManager.default.fileExists(atPath: notesFolder.path)
+                || (notesFolder.isInside(volumes) && diskNumber(of: notesFolder) == diskNumber(of: volumes))
+        } catch {
+            return true  // unknown: it may be
+        }
+    }
+
+    /// The number of the disk `folder` is on, links followed; nil when it cannot be looked at.
+    private static func diskNumber(of folder: URL) -> Int? {
+        // Not known: two unknown ones count as the same disk, and the picture stays.
+        try? FileManager.default.attributesOfItem(atPath: folder.resolvingSymlinksInPath().path)[.systemNumber] as? Int
+    }
+
     /// Whether `folder` certainly holds nothing `stillNamed` reads: it is there, every folder in it could be listed,
     /// and it holds no file but hidden ones and no file iCloud has not brought down. Such a folder, once the archive,
-    /// is not remembered among the archives used before (review of the past-archives fix).
-    public static func namesNothing(in folder: URL) -> Bool {
+    /// is not remembered among the archives used before. `other`, a folder that may
+    /// lie in it, is left out.
+    public static func namesNothing(in folder: URL, besides other: URL? = nil) -> Bool {
         let folder = folder.resolvingSymlinksInPath()  // walked as the link, it is no folder
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -179,6 +186,10 @@ extension Attachments {
         for case let file as URL in walk {
             let values: URLResourceValues
             do { values = try file.resourceValues(forKeys: [.isDirectoryKey]) } catch { return false }  // may be a note
+            if values.isDirectory == true, let other, file.isSameFile(as: other) {
+                walk.skipDescendants()
+                continue
+            }
             let name = file.lastPathComponent
             if values.isDirectory != true && (name.hasSuffix(".icloud") || !name.hasPrefix(".")) { return false }
         }
@@ -187,17 +198,17 @@ extension Attachments {
 
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
-    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back (final
-    /// review, item 4). `nil` when that cannot be known for sure — a file, an entry or a folder could not be read, or
-    /// iCloud has not downloaded a file yet — and then every picture stays. So does every picture when a file it reads
-    /// was written, replaced, added or moved in while it read them: that file may now name one the walk passed by
-    /// (open item of 2026-12-08). `walking` runs as the walk starts; tests replace it.
+    /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back. `nil`
+    /// when that cannot be known for sure — a file, an entry or a folder could not be read, or iCloud has not
+    /// downloaded a file yet — and then every picture stays. So does every picture when a file it reads was written,
+    /// replaced, added or moved in while it read them: that file may now name one the walk passed by. `walking` runs as
+    /// the walk starts; tests replace it.
     static func stillNamed(
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
-        trustingVersion3: Bool = false, walking: () -> Void = {}
+        trustsVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
         // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
-        // folder, and every picture would stay for good (review of the past-archives fix, round 2). One pointed
+        // folder, and every picture would stay for good. One pointed
         // elsewhere during the walk leads to a folder it did not read (round 3).
         let given = places
         let places = places.map { $0.resolvingSymlinksInPath() }
@@ -232,9 +243,9 @@ extension Attachments {
                     if file.pathExtension.lowercased() == "md" { return nil }
                     continue
                 }
-                guard let data = try? Data(contentsOf: file) else { return nil }
+                guard let data = try? Data(contentsOf: file) else { return nil }  // unknown too
                 let text = String(decoding: data, as: UTF8.self)
-                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
             if isUnreadable { return nil }
@@ -242,7 +253,7 @@ extension Attachments {
         if let journal {
             guard let texts = entryTexts(in: journal) else { return nil }
             for text in texts {
-                guard canRead(text, asking: pictures, trustingVersion3: trustingVersion3) else { return nil }
+                guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
                 unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
             }
         }
@@ -252,14 +263,6 @@ extension Attachments {
                     && given.map { $0.resolvingSymlinksInPath() } == places)
         else { return nil }
         return Set(pictures).subtracting(unnamed)
-    }
-
-    /// A file as the file system knows it: its number, new when the file is replaced, and the time its attributes last
-    /// changed, which any write, move or change of its dates moves on and no program can set back (open item of
-    /// 2026-12-08).
-    struct FileStamp: Equatable {
-        let number: UInt64?
-        let changed: Date?
     }
 
     /// The stamp of every file `stillNamed` may read under `places`, by path, a large one it passes by too; nil when a
@@ -300,7 +303,7 @@ extension Attachments {
     /// Whether the walk for links leaves out a folder: a hidden one other than the trash, or `skipping`.
     private static func isPassedBy(_ folder: URL, skipping: URL) -> Bool {
         let name = folder.lastPathComponent
-        return (name.hasPrefix(".") && name != ".trash") || Backups.isInside(folder, skipping)
+        return (name.hasPrefix(".") && name != ".trash") || folder.isInside(skipping)
     }
 
     /// The note texts of the recovery journal's entries, a note's own and those set aside: none when there is no
@@ -308,14 +311,7 @@ extension Attachments {
     /// since the listing is one whose save finished, and a file that does not decode is no entry: it is never written
     /// back.
     private static func entryTexts(in journal: URL) -> [String]? {
-        let files: [URL]
-        do {
-            files = try FileManager.default.contentsOfDirectory(at: journal, includingPropertiesForKeys: nil)
-        } catch CocoaError.fileReadNoSuchFile {
-            return []
-        } catch {
-            return nil
-        }
+        guard let files = try? journal.items(options: []) else { return nil }  // unknown: every picture stays
         var texts: [String] = []
         for file in files where file.pathExtension == "json" {
             let data: Data
@@ -326,6 +322,7 @@ extension Attachments {
             } catch {
                 return nil
             }
+            // No entry: recovery never writes it back.
             guard let entry = try? JSONDecoder().decode(NoteStore.RecoveryEntry.self, from: data) else { continue }
             texts.append(entry.text)
         }
@@ -333,20 +330,20 @@ extension Attachments {
     }
 
     /// Whether the links of a note's file `text` can be read. An encrypted note's cannot: it may name any picture
-    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it (review of Task 8),
-    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (whole-note
-    /// encryption design, 2026-12-06), and only with the list as this build writes it. Its plain frontmatter is still
-    /// read for names: the sealed block is base64 and names nothing.
-    static func canRead(_ text: String, asking pictures: [URL], trustingVersion3: Bool) -> Bool {
+    /// (ADR-0018). A version 3 note links a plain file only where its plain `plain-links` lists it,
+    /// so it matters only when a sealed one is asked about, and only to a caller that trusts that (ADR-0020), and only
+    /// with the list as this build writes it. Its plain frontmatter is still read for names: the sealed block is base64
+    /// and names nothing.
+    private static func canRead(_ text: String, asking pictures: [URL], trustsVersion3: Bool) -> Bool {
         let note = NoteText(parsing: text)
         guard NoteCipher.isSealed(note.body) else { return true }
-        return trustingVersion3 && listsItsPlainLinks(note)
+        return trustsVersion3 && listsItsPlainLinks(note)
             && !pictures.contains(where: { $0.pathExtension == SealedPicture.fileExtension })
     }
 
     /// Whether a sealed note's plain `plain-links` can be trusted: a version 3 note that carries the key, empty when it
     /// links no plain file. A build before the list wrote none, and an early one wrote `true`: that note may link any
-    /// plain file until an unlock writes it again (final review, item 1).
+    /// plain file until an unlock writes it again.
     static func listsItsPlainLinks(_ note: NoteText) -> Bool {
         guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
             return false
@@ -358,21 +355,22 @@ extension Attachments {
 // MARK: Pictures of encrypted notes
 
 extension Attachments {
-    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
+    /// `reserve` under a random name of ASCII letters and digits, with `SealedPicture.fileExtension`.
     public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
         let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-        let name = String((0..<10).map { _ in letters.randomElement()! })
-        return try reserve(preferredName: name, fileExtension: SealedPicture.fileExtension, in: notesFolder)
+        let name = String((0..<sealedNameLength).map { _ in letters[Int.random(in: letters.indices)] })
+        return try reserve(
+            preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }
 
-    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under the
-    /// name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it back
-    /// under that name (whole-note encryption design, 2026-12-06). Call it off the main thread.
+    /// Writes a picture pasted into an encrypted note into the file `reserveSealed` claimed, sealed with `key` under
+    /// the name a plain paste would have had, so its plain bytes never reach the disk and Remove Encryption gives it
+    /// back under that name (ADR-0020). Call it off the main thread.
     public static func writeSealed(
-        _ bytes: Data, preferredName: String, fileExtension: String, with key: SymmetricKey, to reserved: URL,
-        now: Date = Date()
+        _ bytes: Data, preferredName: String, untitledPrefix: String, fileExtension: String, with key: SymmetricKey,
+        to reserved: URL, now: Date = Date()
     ) throws {
-        let name = "\(name(from: preferredName, now: now)).\(fileExtension)"
+        let name = "\(name(from: preferredName, untitledPrefix: untitledPrefix, now: now)).\(fileExtension)"
         try write(SealedPicture.seal(bytes, named: name, with: key), to: reserved)
     }
 

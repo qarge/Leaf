@@ -8,6 +8,7 @@ import SwiftUI
 struct SheetToolbar<Content: View>: View {
     /// A click on the strip itself, next to the buttons: it closes an open menu.
     var onBackgroundTap: (() -> Void)?
+    /// The strip's buttons and names, from the left.
     @ViewBuilder let content: Content
 
     var body: some View {

@@ -7,7 +7,7 @@ import Testing
 
 @testable import LeafCore
 
-/// Sealed picture files (whole-note encryption design, 2026-12-06).
+/// Sealed picture files (ADR-0020).
 @Suite struct SealedPictureTests {
     let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 1, 2, 3, 4])
 
@@ -21,26 +21,30 @@ import Testing
     }
 
     /// Every key is 256 bits, as `newKey` and a link's 43 characters make it: a shorter one neither seals nor opens a
-    /// file made with it (review of Task 3).
+    /// file made with it.
     @Test func onlyA256BitKeySealsOrOpens() throws {
         let short = SymmetricKey(size: .bits128)
-        #expect(throws: (any Error).self) { try SealedPicture.seal(png, named: "a.png", with: short) }
+        #expect(throws: CryptoKitError.incorrectKeySize) {
+            try SealedPicture.seal(png, named: "a.png", with: short)
+        }
         let prefix = Data("LEAFPIC".utf8) + Data([1])
         let plain = Data([0, 5]) + Data("a.png".utf8) + png
         let made = try #require(try AES.GCM.seal(plain, using: short, authenticating: prefix).combined)
         #expect(throws: SealedPictureError.cannotOpen) { try SealedPicture.open(prefix + made, with: short) }
     }
 
-    @Test func aChangedByteDoesNotOpen() throws {
+    /// In the magic, the version, the nonce, the ciphertext and the tag, which is counted from the end.
+    @Test(arguments: [0, 7, 8, 8 + 12 + 3, -1]) func aChangedByteDoesNotOpen(offset: Int) throws {
         let key = SealedPicture.newKey()
-        let file = try SealedPicture.seal(png, named: "a.png", with: key)
-        // magic, version, nonce, ciphertext, tag
-        for index in [0, 7, 8, 8 + 12 + 3, file.count - 1] {
-            var changed = file
-            changed[index] ^= 0x01
-            #expect(throws: SealedPictureError.self) { try SealedPicture.open(changed, with: key) }
+        var file = try SealedPicture.seal(png, named: "a.png", with: key)
+        file[offset < 0 ? file.count + offset : offset] ^= 0x01
+        #expect(throws: SealedPictureError.self) { try SealedPicture.open(file, with: key) }
+    }
+
+    @Test func aFileThatIsNoSealedPictureIsRefused() {
+        #expect(throws: SealedPictureError.notSealed) {
+            try SealedPicture.open(Data("x".utf8), with: SealedPicture.newKey())
         }
-        #expect(throws: SealedPictureError.notSealed) { try SealedPicture.open(Data("x".utf8), with: key) }
     }
 
     @Test func theKeyTravelsInTheLink() throws {
@@ -79,8 +83,8 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: second.url.path))
     }
 
-    /// A picture pasted into an encrypted note: no plain byte reaches `attachments`, and Remove Encryption gives it back
-    /// under the name a plain paste would have had, a screenshot's included.
+    /// A picture pasted into an encrypted note: no plain byte reaches `attachments`, and Remove Encryption gives it
+    /// back under the name a plain paste would have had, a screenshot's included.
     @Test func aPastedPictureIsWrittenSealedAndComesBackUnderItsName() throws {
         let folder = try TemporaryFolder()
         var body = ""
@@ -88,7 +92,8 @@ import Testing
             let reserved = try Attachments.reserveSealed(in: folder.notes)
             let key = SealedPicture.newKey()
             try Attachments.writeSealed(
-                png, preferredName: preferred, fileExtension: "png", with: key, to: reserved.url)
+                png, preferredName: preferred, untitledPrefix: "Image", fileExtension: "png", with: key,
+                to: reserved.url)
             #expect(try Data(contentsOf: reserved.url).range(of: png.prefix(16)) == nil)
             body += "![](\(Attachments.linkPath(SealedPicture.link(to: reserved.relativePath, key: key))))\n"
         }
@@ -101,7 +106,7 @@ import Testing
         for url in unsealed.written { #expect(try Data(contentsOf: url) == png) }
     }
 
-    @Test func linkPathEncodesAsTheEditorDid() {
+    @Test func aLinkPathIsEncodedExceptForItsKey() {
         #expect(Attachments.linkPath("attachments/a (1).png") == "attachments/a%20%281%29.png")
         #expect(Attachments.linkPath("attachments/photo#1.png") == "attachments/photo%231.png")
         let link = SealedPicture.link(to: "attachments/abc.leafpic", key: SealedPicture.newKey())

@@ -8,15 +8,10 @@ import Testing
 
 /// Typing latency of the real editor (parser mirror + display styling + viewport layout) on a 10,000-line note.
 /// The budget (p95 < 16 ms) is for release builds; debug numbers are printed and checked loosely.
-@MainActor
 @Suite struct EditorPerformanceTests {
-    @Test func typingInATenThousandLineNote() {
-        _ = NSApplication.shared
-        let editor = MarkdownEditor()
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 900), styleMask: [.titled], backing: .buffered,
-            defer: false)
-        window.contentView = editor.scrollView
+    @Test func typingInATenThousandLineNoteKeepsUpWithTheKeys() throws {
+        let (editor, window) = makeEditor(size: NSSize(width: 700, height: 900))
+        defer { window.close() }
         let note = (0..<10_000).map { index in
             switch index % 50 {
             case 0: "# Heading \(index) 🍃"
@@ -29,26 +24,26 @@ import Testing
         }.joined(separator: "\n")
 
         let clock = ContinuousClock()
-        let layoutManager = editor.textView.textLayoutManager!
-        func settle() {
+        let layoutManager = try #require(editor.textView.textLayoutManager)
+        func layOut() {
             editor.textView.layoutSubtreeIfNeeded()
             layoutManager.textViewportLayoutController.layoutViewport()
         }
         let open = clock.measure {
             editor.load(note, selection: NSRange(location: 0, length: 0))
-            settle()
+            layOut()
         }
         let middle = editor.document.line(at: editor.document.lineCount / 2).range.location
         editor.textView.setSelectedRange(NSRange(location: middle + 5, length: 0))
         editor.textView.scrollRangeToVisible(editor.textView.selectedRange())
-        settle()
+        layOut()
 
         var typing: [Duration] = []
         for _ in 0..<200 {
             typing.append(
                 clock.measure {
                     editor.textView.insertText("a", replacementRange: editor.textView.selectedRange())
-                    settle()
+                    layOut()
                 })
         }
         var caret: [Duration] = []
@@ -56,7 +51,7 @@ import Testing
             caret.append(
                 clock.measure {
                     editor.textView.moveDown(nil)
-                    settle()
+                    layOut()
                 })
         }
         typing.sort()

@@ -12,11 +12,15 @@ enum SheetError: LocalizedError, Sendable {
     case noteNotFound
     /// Work that needs the notes folder asked before it was open.
     case noNotesFolder
+    /// This Mac's Secure Enclave cannot make a note's Touch ID key: the Mac has no identifier, or the key no guard.
+    case enclaveUnavailable
 
     var errorDescription: String? {
         switch self {
         case .notebookNameTaken: String(localized: "A notebook or folder with that name already exists.")
         case .noNotesFolder: String(localized: "The notes folder is not open yet.")
+        case .enclaveUnavailable:
+            String(localized: "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here.")
         case .noteNotFound:
             String(
                 localized:

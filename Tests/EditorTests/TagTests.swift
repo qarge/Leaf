@@ -7,84 +7,77 @@ import Testing
 
 @testable import Editor
 
-@MainActor
 @Suite struct TagAndWikiLinkTests {
     // MARK: What the caret is typing
 
-    static let wikiQuery: EditCommandsTests.Command = { text, document, selection in
+    private static let wikiQuery: EditCommandsTests.Command = { text, document, selection in
         guard let found = EditCommands.wikiLinkQuery(text: text, document: document, caret: selection.location)
         else { return nil }
         return TextEdit(range: found.range, replacement: "<\(found.query)>", selection: NSRange(location: 0, length: 0))
     }
-    static let tagQuery: EditCommandsTests.Command = { text, document, selection in
+    private static let tagQuery: EditCommandsTests.Command = { text, document, selection in
         guard let found = EditCommands.tagQuery(text: text, document: document, caret: selection.location)
         else { return nil }
         return TextEdit(range: found.range, replacement: "<\(found.query)>", selection: NSRange(location: 0, length: 0))
     }
 
-    @Test(
-        arguments: [
-            ("see [[Kit‸", "‸see <Kit>"),
-            ("see [[‸", "‸see <>"),
-            ("[[My note‸", "‸<My note>"),
-            ("a [b] [[c‸", "‸a [b] <c>"),
-            ("[[done]] ‸", nil),
-            ("[one‸", nil),
-            ("`[[Kit‸`", nil),
-            ("plain‸", nil),
-        ] as [(String, String?)])
-    func wikiLinkQueries(before: String, after: String?) {
+    @Test(arguments: [
+        ("see [[Kit‸", "‸see <Kit>"),
+        ("see [[‸", "‸see <>"),
+        ("[[My note‸", "‸<My note>"),
+        ("a [b] [[c‸", "‸a [b] <c>"),
+    ])
+    func aWikiLinkBeingTypedIsFound(before: String, after: String) {
         #expect(EditCommandsTests.run(before, Self.wikiQuery) == after)
     }
 
-    @Test(
-        arguments: [
-            ("todo #kit‸", "‸todo <kit>"),
-            ("#дом/ку‸", "‸<дом/ку>"),
-            ("(#a‸", "‸(<a>"),
-            ("🔥#ho‸", "‸🔥<ho>"),
-            ("# heading‸", nil),
-            ("#‸", nil),
-            ("#1‸", nil),
-            ("issue#12‸", nil),
-            ("`#kit‸`", nil),
-        ] as [(String, String?)])
-    func tagQueries(before: String, after: String?) {
+    @Test(arguments: ["[[done]] ‸", "[one‸", "`[[Kit‸`", "plain‸"])
+    func anyOtherBracketIsText(before: String) {
+        #expect(EditCommandsTests.run(before, Self.wikiQuery) == nil)
+    }
+
+    @Test(arguments: [
+        ("todo #kit‸", "‸todo <kit>"),
+        ("#дом/ку‸", "‸<дом/ку>"),
+        ("(#a‸", "‸(<a>"),
+        ("🔥#ho‸", "‸🔥<ho>"),
+    ])
+    func aTagBeingTypedIsFound(before: String, after: String) {
         #expect(EditCommandsTests.run(before, Self.tagQuery) == after)
+    }
+
+    @Test(arguments: ["# heading‸", "#‸", "#1‸", "issue#12‸", "`#kit‸`"])
+    func anyOtherHashIsText(before: String) {
+        #expect(EditCommandsTests.run(before, Self.tagQuery) == nil)
     }
 
     // MARK: Suggestions through the text view
 
     @Test func typingBracketsSuggestsNoteTitlesAndReturnInsertsTheLink() {
-        let (editor, window) = EmojiTests.makeEditor()
+        let (editor, window) = makeEditor()
         defer { window.close() }
         editor.noteTitles = ["Kitchen plans", "Groceries", "kite flying"]
         editor.load("")
-        for character in "see [[kit" {
-            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
-        }
+        editor.type("see [[kit")
         #expect(editor.suggestions.map(\.label) == ["Kitchen plans", "kite flying"])
         editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        #expect(editor.text == "see [[Kitchen plans]]")
+        #expect(editor.marked == "see [[Kitchen plans]]‸")
         #expect(editor.suggestions.isEmpty)
-        #expect(editor.textView.selectedRange().location == (editor.text as NSString).length, "caret after the link")
     }
 
     @Test func typingAHashSuggestsKnownTags() {
-        let (editor, window) = EmojiTests.makeEditor()
+        let (editor, window) = makeEditor()
         defer { window.close() }
         editor.knownTags = ["kitchen", "kites", "work"]
         editor.load("")
-        for character in "todo #kit" {
-            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
-        }
+        editor.type("todo #kit")
         #expect(editor.suggestions.map(\.label) == ["#kitchen", "#kites"])
         editor.textView.doCommand(by: #selector(NSResponder.moveDown(_:)))
         editor.textView.doCommand(by: #selector(NSResponder.insertTab(_:)))
         #expect(editor.text == "todo #kites")
     }
 
-    /// Audit SEC-5: when the sheet is hidden from screen capture, so is the list of note titles and tags.
+    /// When the sheet is hidden from screen capture, so is the list of note titles and tags (audit SEC-5).
     @Test func theSuggestionListFollowsTheScreenCaptureSetting() {
         let editor = MarkdownEditor()
         editor.sharingType = .none
@@ -93,7 +86,7 @@ import Testing
         #expect(editor.completionPanel.sharingType == .readOnly)
     }
 
-    /// Audit L10N-1: VoiceOver names the list in the user's language.
+    /// VoiceOver names the list in the user's language (audit L10N-1).
     @Test func theSuggestionListTakesItsNameFromTheApp() {
         let editor = MarkdownEditor()
         editor.suggestionsLabel = "Подсказки"
@@ -101,61 +94,60 @@ import Testing
     }
 
     @Test func aFinishedTagIsNotSuggestedBackToItself() {
-        let (editor, window) = EmojiTests.makeEditor()
+        let (editor, window) = makeEditor()
         defer { window.close() }
         editor.knownTags = ["work"]
         editor.load("")
-        for character in "#work" {
-            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
-        }
+        editor.type("#work")
         #expect(editor.suggestions.isEmpty)
     }
 
-    /// Audit ED-9: `#work` is a tag of its own even when `#workshop` is known too; Return ends the line.
+    /// `#work` is a tag of its own even when `#workshop` is known too; Return ends the line (audit ED-9).
     @Test func returnAfterAKnownTagStartsANewLine() {
-        let (editor, window) = EmojiTests.makeEditor()
+        let (editor, window) = makeEditor()
         defer { window.close() }
         editor.knownTags = ["work", "workshop"]
         editor.load("")
-        for character in "#work" {
-            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
-        }
+        editor.type("#work")
         #expect(editor.suggestions.isEmpty, "a tag already in use is finished as typed")
         editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         #expect(editor.text == "#work\n")
 
         editor.load("")
-        for character in "#wor" {
-            editor.textView.insertText(String(character), replacementRange: editor.textView.selectedRange())
-        }
+        editor.type("#wor")
         #expect(editor.suggestions.map(\.label) == ["#work", "#workshop"], "an unfinished tag is still completed")
     }
 
     // MARK: ⌘-click
 
-    @Test func commandClickFindsTheWikiLinkOrTagUnderIt() {
+    @Test func aCommandClickFindsTheWikiLinkOrTagUnderIt() throws {
         let editor = MarkdownEditor()
         editor.load("[[Kitchen plans]] and #work")
-        let spans = editor.document.spans(inLineAt: 0)
-        #expect(editor.kind(in: spans, near: 4) == .wikiLink("Kitchen plans"))
-        #expect(editor.kind(in: spans, near: 25) == .tag("work"))
-        #expect(editor.kind(in: spans, near: 19) == nil, "the plain text between them")
+        func kind(at piece: String) throws -> SpanKind? {
+            let (spans, offset) = try editor.spans(at: piece)
+            return editor.kind(in: spans, near: offset)
+        }
+        #expect(try kind(at: "[[Ki‸tchen") == .wikiLink("Kitchen plans"))
+        #expect(try kind(at: "#wo‸rk") == .tag("work"))
+        #expect(try kind(at: "a‸nd") == nil, "the plain text between them")
     }
 }
 
-@MainActor
 @Suite struct TableEditingTests {
-    static let tab: EditCommandsTests.Command = {
-        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: false)
+    private static let tab: EditCommandsTests.Command = {
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdents: false)
     }
-    static let backtab: EditCommandsTests.Command = {
-        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdent: true)
+    private static let backtab: EditCommandsTests.Command = {
+        EditCommands.tableTab(text: $0, document: $1, selection: $2, outdents: true)
     }
-    static let newline: EditCommandsTests.Command = {
+    private static let newline: EditCommandsTests.Command = {
         EditCommands.tableRow(text: $0, document: $1, selection: $2)
     }
+    private static let insertTable: EditCommandsTests.Command = { text, _, selection in
+        EditCommands.insertTable(text: text, selection: selection)
+    }
 
-    private static let table = "| a | b |\n| --- | --- |\n| 1 | 2 |"
+    // MARK: Tab and Return
 
     @Test func tabWalksTheCellsAndAddsARowAtTheEnd() {
         #expect(EditCommandsTests.run("| ‸a | b |\n| --- | --- |", Self.tab) == "| a | «b» |\n| --- | --- |")
@@ -227,8 +219,8 @@ import Testing
         #expect(EditCommandsTests.run("plain text‸", split) == nil, "outside a table ⇧Return is left alone")
     }
 
-    /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: from there
-    /// Return went to the first column and Tab chose the same cell again.
+    /// The caret Tab, Return and a click leave in an empty cell, after its first space, is in that cell: Return goes
+    /// down its column, and Tab to the next cell.
     @Test func anEmptyCellKnowsItsColumn() {
         #expect(
             EditCommandsTests.run("| a | b | c |\n| --- | --- | --- |\n| 1 | ‸ | 3 |\n| 4 | 5 | 6 |", Self.newline)
@@ -241,132 +233,123 @@ import Testing
                 == "| a | b | c |\n| --- | --- | --- |\n| «1» |  | 3 |", "⇧Tab: the cell before")
     }
 
-    @Test func insertingATableLeavesTheCaretInTheFirstCell() {
-        let inserted = EditCommandsTests.run(
-            "‸",
-            { text, _, selection in
-                EditCommands.insertTable(text: text, selection: selection)
-            })
-        #expect(inserted == "| ‸ |  |\n| --- | --- |\n|  |  |")
-        let afterText = EditCommandsTests.run(
-            "note‸",
-            { text, _, selection in
-                EditCommands.insertTable(text: text, selection: selection)
-            })
-        #expect(afterText?.hasPrefix("note\n|") == true, "a table starts its own line")
-        let midLine = EditCommandsTests.run(
-            "abc‸def",
-            { text, _, selection in
-                EditCommands.insertTable(text: text, selection: selection)
-            })
-        #expect(midLine == "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef", "and ends it (audit ED-14)")
+    // MARK: A new table
+
+    /// It starts a line of its own and ends it (audit ED-14).
+    @Test(arguments: [
+        ("‸", "| ‸ |  |\n| --- | --- |\n|  |  |"),
+        ("note‸", "note\n| ‸ |  |\n| --- | --- |\n|  |  |"),
+        ("abc‸def", "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef"),
+    ])
+    func aNewTableHasTheCaretInItsFirstCell(before: String, after: String) {
+        #expect(EditCommandsTests.run(before, Self.insertTable) == after)
     }
+
+    // MARK: In the text view
 
     /// A table wider than the text moves sideways, as far as it reaches and no further, and keeps its place while
     /// the text before it changes; one that fits does not move.
     @Test func aWideTableScrollsSideways() throws {
-        let (editor, window) = EmojiTests.makeEditor()
+        let (editor, window) = makeEditor()
         defer { window.close() }
         let header = "| " + (1...8).map { "column number \($0)" }.joined(separator: " | ") + " |"
         let table = header + "\n|" + String(repeating: " --- |", count: 8) + "\n| a | b | c | d | e | f | g | h |"
-        editor.load("intro\n" + table + "\n\n| x |\n| --- |\n| y |", selection: NSRange(location: 0, length: 0))
-        func point(inRowAt location: Int) throws -> NSPoint {
-            let rect = try #require(editor.containerRect(of: NSRange(location: location, length: 0)))
+        editor.load(marked: "‸intro\n" + table + "\n\n| x |\n| --- |\n| y |")
+        func point(inRowAt piece: String) throws -> NSPoint {
+            let rect = try #require(editor.containerRect(of: try editor.range(marked: piece)))
             let origin = editor.textView.textContainerOrigin
             return NSPoint(x: origin.x + 40, y: origin.y + rect.midY)
         }
-        let body = ("intro\n" + table as NSString).range(of: "| a | b").location
-        #expect(editor.sidewaysBlock(at: try point(inRowAt: body)) == 6, "keyed by the table's first character")
-        editor.scrollSideways(block: 6, by: -50)
-        #expect(editor.sidewaysShift(at: try point(inRowAt: body)) == 50)
-        editor.scrollSideways(block: 6, by: -100_000)
-        let farthest = editor.sidewaysShift(at: try point(inRowAt: body))
+        /// The table's first character, by which its place is kept.
+        func block() throws -> Int { try editor.range(marked: "‸| column number 1 ").location }
+
+        #expect(editor.sidewaysBlock(at: try point(inRowAt: "‸| a | b")) == (try block()))
+        editor.scrollSideways(block: try block(), by: -50)
+        #expect(editor.sidewaysShift(at: try point(inRowAt: "‸| a | b")) == 50)
+        editor.scrollSideways(block: try block(), by: -100_000)
+        let farthest = editor.sidewaysShift(at: try point(inRowAt: "‸| a | b"))
         #expect(farthest > 50 && farthest < 2_000, "stops at the table's right edge")
-        editor.textView.setSelectedRange(NSRange(location: 0, length: 0))
-        editor.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
-        #expect(editor.sidewaysShift(at: try point(inRowAt: body + 5)) == farthest, "an edit above keeps its place")
-        editor.textView.setSelectedRange(NSRange(location: body + 7, length: 0))
+        try editor.select(marked: "‸intro")
+        editor.type("more ")
+        #expect(editor.sidewaysShift(at: try point(inRowAt: "‸| a | b")) == farthest, "an edit above keeps its place")
+        try editor.select(marked: "| ‸a | b")
         editor.perform(.rowBelow)
-        #expect(editor.sidewaysShift(at: try point(inRowAt: 11)) == farthest, "and so does a row added to the table")
-        editor.scrollSideways(block: 11, by: 100_000)
-        #expect(editor.sidewaysShift(at: try point(inRowAt: body + 5)) == 0)
-        let narrow = (editor.text as NSString).range(of: "| y |").location
-        #expect(editor.sidewaysBlock(at: try point(inRowAt: narrow)) == nil, "a table that fits stays")
+        #expect(
+            editor.sidewaysShift(at: try point(inRowAt: "‸| column number 1 ")) == farthest,
+            "and so does a row added to the table")
+        editor.scrollSideways(block: try block(), by: 100_000)
+        #expect(editor.sidewaysShift(at: try point(inRowAt: "‸| a | b")) == 0)
+        #expect(editor.sidewaysBlock(at: try point(inRowAt: "‸| y |")) == nil, "a table that fits stays")
     }
 
     /// A click in a grid row goes into the cell under the pointer, an empty one too: AppKit's nearest character to
-    /// any point of an empty middle cell was in the next cell, across a hidden pipe (the owner's report of 2026-10-06).
-    @Test func aClickInATableRowLandsInTheCellUnderThePointer() throws {
-        let (editor, window) = EmojiTests.makeEditor()
+    /// any point of an empty middle cell is in the next cell, across a hidden pipe (the owner's report, 2026-10-06).
+    @Test(arguments: [0.1, 0.5, 0.9]) func aClickInATableRowLandsInTheCellUnderThePointer(across: CGFloat) throws {
+        let (editor, window) = makeEditor()
         defer { window.close() }
-        let text = "| name | wide header | c |\n| --- | --- | --- |\n| x |  | z |\nafter"
-        editor.load(text)  // the caret at the end: every row is drawn in its grid
-        let row = (text as NSString).range(of: "| x |").location
-        let rect = try #require(editor.containerRect(of: NSRange(location: row, length: 0)))
+        // The caret at the end: every row is drawn in its grid.
+        editor.load(marked: "| name | wide header | c |\n| --- | --- | --- |\n| x |  | z |\nafter‸")
+        let rect = try #require(editor.containerRect(of: try editor.range(marked: "‸| x |")))
         let origin = editor.textView.textContainerOrigin
-        let padding = editor.textView.textContainer?.lineFragmentPadding ?? 0
-        let widths = editor.tableColumns(forLineAt: 2)
-        #expect(widths.count == 3)
-        func click(column: Int, at fraction: CGFloat) -> Int? {
-            let left = widths.prefix(column).reduce(0, +)
-            let x = origin.x + padding + left + widths[column] * fraction
+        let padding = try #require(editor.textView.textContainer).lineFragmentPadding
+        let widths = editor.tableColumns(inLineAt: 2)
+        try #require(widths.count == 3)
+        /// Where the caret goes from a click into `column`, `across` its width.
+        func click(column: Int) -> Int? {
+            let x = origin.x + padding + widths.prefix(column).reduce(0, +) + widths[column] * across
             return editor.tableCaret(at: NSPoint(x: x, y: origin.y + rect.midY))
         }
-        for fraction in [0.1, 0.5, 0.9] as [CGFloat] {
-            #expect(click(column: 1, at: fraction) == row + 6, "between the empty cell's pipes, after a space")
-            let first = try #require(click(column: 0, at: fraction))
-            #expect((row + 2)...(row + 3) ~= first, "on x: \(first - row)")
-            let last = try #require(click(column: 2, at: fraction))
-            #expect((row + 9)...(row + 10) ~= last, "on z: \(last - row)")
-        }
-        let after = (text as NSString).range(of: "after").location
-        let below = try #require(editor.containerRect(of: NSRange(location: after, length: 1)))
+        func location(_ piece: String) throws -> Int { try editor.range(marked: piece).location }
+
+        #expect(click(column: 1) == (try location("| x | ‸ | z |")), "between the empty cell's pipes, after a space")
+        #expect((try location("| ‸x |")...location("| x‸ |")).contains(try #require(click(column: 0))), "on x")
+        #expect((try location("| ‸z |")...location("| z‸ |")).contains(try #require(click(column: 2))), "on z")
+
+        let below = try #require(editor.containerRect(of: try editor.range(marked: "«a»fter")))
         #expect(editor.tableCaret(at: NSPoint(x: origin.x + 20, y: origin.y + below.midY)) == nil, "not a table row")
-        editor.select(NSRange(location: row + 2, length: 0))
-        #expect(click(column: 1, at: 0.5) == nil, "the caret's own row shows its Markdown, and AppKit places the caret")
+        try editor.select(marked: "| ‸x |")
+        #expect(click(column: 1) == nil, "the caret's own row shows its Markdown, and AppKit places the caret")
     }
 
     /// The table menu names the cell its commands act on.
-    @Test func theTableAtTheCaretKnowsItsRowAndColumn() {
-        let (editor, window) = EmojiTests.makeEditor()
+    @Test func theTableAtTheCaretKnowsItsRowAndColumn() throws {
+        let (editor, window) = makeEditor()
         defer { window.close() }
-        let text = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |"
-        editor.load(text, selection: NSRange(location: (text as NSString).range(of: "4").location, length: 0))
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | ‸4 |")
         #expect(editor.tableAtCaret?.row == 2)
         #expect(editor.tableAtCaret?.column == 1)
-        editor.select(NSRange(location: 2, length: 0))
+        try editor.select(marked: "| ‸a |")
         #expect(editor.tableAtCaret?.row == 0, "the header")
         #expect(editor.tableAtCaret?.column == 0)
     }
 
-    /// A row emptied in the middle of a table goes, line break and all: left blank, it ended the table there and the
-    /// rows under it became plain text (the owner's report of 2026-10-06). One Undo brings the row back.
-    @Test func emptyingARowInTheMiddleRemovesItAndKeepsTheTableWhole() throws {
-        let (editor, window) = EmojiTests.makeEditor()
+    /// A row emptied in the middle of a table goes, line break and all: left blank, it would end the table there and
+    /// make the rows under it plain text (the owner's report, 2026-10-06). One Undo brings the row back.
+    @Test func emptyingARowInTheMiddleRemovesItAndKeepsTheTableWhole() {
+        let (editor, window) = makeEditor()
         defer { window.close() }
-        let text = "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |"
-        let middle = (text as NSString).range(of: "| 3 | 4 |")
-        editor.load(text, selection: middle)
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 3 | 4 |»\n| 5 | 6 |")
+        let text = editor.text
         editor.textView.delete(nil)
-        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |")
-        #expect(editor.textView.selectedRange() == NSRange(location: middle.location - 1, length: 0), "after 2")
+        #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | 2 |‸\n| 5 | 6 |")
         if case .table = editor.document.line(at: 3).info.block {} else { Issue.record("the last row is still a row") }
         editor.textView.undoManager?.undo()
         #expect(editor.text == text, "one Undo")
 
         // Backspace by Backspace from the end of the row: the last one takes the row.
-        editor.load(text, selection: NSRange(location: NSMaxRange(middle), length: 0))
-        for _ in 0..<middle.length { editor.textView.deleteBackward(nil) }
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |‸\n| 5 | 6 |")
+        for _ in "| 3 | 4 |" { editor.textView.deleteBackward(nil) }
         #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |")
 
         // The last row may be left blank: under it the table simply ends.
-        let last = (text as NSString).range(of: "| 5 | 6 |")
-        editor.load(text, selection: last)
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 3 | 4 |»")
         editor.textView.delete(nil)
-        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n")
+        #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸")
     }
 
-    static func table(_ action: TableAction) -> EditCommandsTests.Command {
+    // MARK: Rows and columns
+
+    private static func table(_ action: TableAction) -> EditCommandsTests.Command {
         { EditCommands.table(action, text: $0, document: $1, selection: $2) }
     }
 

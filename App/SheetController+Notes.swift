@@ -28,7 +28,7 @@ extension SheetController {
         await flush()
         for sticky in stickies {  // windows belong to the folder they came from
             await sticky.flush()
-            sticky.close()
+            sticky.dismiss()
         }
         self.store = store
         // The gallery's place, notes, notebooks and cards belong to the folder left: it opens on All Notes of this one,
@@ -39,10 +39,12 @@ extension SheetController {
         gallery.confirmation = nil
         gallery.stackChoice = nil
         gallery.notebookPicker = nil
-        editor.imageFolder = store.folder  // where the relative paths of pictures point
+        editor.pictureFolder = store.folder  // where the relative paths of pictures point
         do {
             let outcomes = try await store.recoverPendingSaves()
-            if outcomes.contains(where: { if case .notRecovered = $0 { true } else { false } }) {
+            let notRecovered = outcomes.count { if case .notRecovered = $0 { true } else { false } }
+            if notRecovered > 0 {
+                Log.storage.error("Could not recover \(notRecovered) entries of the recovery journal")
                 reportRecoveryError()
             } else if outcomes.contains(where: { if case .alreadySaved = $0 { false } else { true } }) {
                 showRecoveryAlert()
@@ -60,7 +62,8 @@ extension SheetController {
             guard self.store === store else { return }
             display(last)
             await restoreStickies()
-            spotlight.refresh(from: store)
+            guard self.store === store else { return }  // another folder chosen meanwhile: Spotlight holds its notes
+            spotlight.reload(from: store)
             // A gallery in view, emptied above, shows this folder's notes.
             if mode == .gallery { await reloadGallery() }
             let links = pendingLinks
@@ -83,7 +86,7 @@ extension SheetController {
         guard self.store === store else { return }
         reminders.start(with: summaries)
         watcher = FolderWatcher(folder: store.folder) { [weak self] urls in
-            Task { await self?.handleExternalChanges(urls) }
+            Task { await self?.reloadForOutsideChanges(urls) }
         }
         backups.backUpIfDue()
         if backupTimer == nil {
@@ -97,20 +100,20 @@ extension SheetController {
             backupTimer = timer
         }
         // Last, as it may read every note: plain originals held back for older encrypted notes, some of them upgraded
-        // or deleted since (whole-note encryption design, 2026-12-06).
+        // or deleted since (ADR-0020).
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
     /// Saves pending text and waits for it; optionally renames the file to match the title.
-    func flush(renaming: Bool = false) async {
-        if renaming { rememberCaret() }
+    func flush(renames: Bool = false) async {
+        if renames { rememberCaret() }
         do {
             try await autosaver.flush()
         } catch {
             return  // reported through onError; the recovery journal still holds the text
         }
         // A locked note's title cannot be read, and the empty editor over it has none.
-        guard renaming, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
+        guard renames, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
         else { return }
         note.body = editor.text
         do {
@@ -125,6 +128,7 @@ extension SheetController {
         }
     }
 
+    /// The sheet's note holds text no save has taken yet.
     var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
 
     /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
@@ -133,14 +137,14 @@ extension SheetController {
     func newNote() async -> Bool {
         guard let store, let current = note else { return false }
         // Nothing typed yet and no file: the note is reused, template and all.
-        let untouched =
+        let isUntouched =
             (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
             && !FileManager.default.fileExists(atPath: current.url.path)
-        guard !untouched else {
-            present(.editor)
+        guard !isUntouched else {
+            showMode(.editor)
             return true
         }
-        await flush(renaming: true)
+        await flush(renames: true)
         guard !hasUnsavedChanges, self.store === store else {  // saving failed: keep the text in view
             show()
             return false
@@ -177,6 +181,7 @@ extension SheetController {
         await open(summary.url, selectingMatchOf: gallery.isSearching && !gallery.query.isEmpty ? gallery.query : nil)
     }
 
+    /// Opens the note at `url`, the caret on the first match of `query` in it.
     func open(_ url: URL, selectingMatchOf query: String? = nil) async {
         await open(url, selecting: { text in query.flatMap { FindMatches.first(of: $0, in: text) } })
     }
@@ -188,8 +193,8 @@ extension SheetController {
         guard self.store === store else { return }  // another notes folder opened meanwhile
         // A note is open in one place: in its own window, it is brought forward there.
         if let sticky = sticky(showing: url) { return sticky.show() }
-        if url.resolvingSymlinksInPath().path == note?.url.resolvingSymlinksInPath().path {
-            present(.editor)
+        if url.isSameFile(as: note?.url) {
+            showMode(.editor)
             if let range = selection(editor.text) { editor.select(range) }
             return
         }
@@ -200,11 +205,11 @@ extension SheetController {
 
     /// Reads a note into the sheet that the caller holds (`holdOpening`) and no editor shows.
     func readIntoSheet(_ url: URL, in store: NoteStore, selecting selection: (String) -> NSRange?) async {
-        await flush(renaming: true)
-        guard !hasUnsavedChanges else { return present(.editor) }
+        await flush(renames: true)
+        guard !hasUnsavedChanges else { return showMode(.editor) }
         do {
             let next = try await store.open(url)
-            await Preferences.testingPause("testingOpenDelay")
+            await Preferences.testingPause(.open)
             await switchTo(next, in: store, selection: selection(next.body))
         } catch {
             reportOpenError(error, url: url)
@@ -214,11 +219,11 @@ extension SheetController {
     /// Marks a note as opening into the sheet or a window, until it is shown or the open failed, or as read and written
     /// by the gallery where no editor shows it (a change of its keys, the archive): call what it returns then. Set
     /// before the first await, after `waitWhileOpening` and the checks of where the note shows.
-    /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A second
-    ///   read would move the base under the editor that shows the note, and that editor's next save would go over an
-    ///   edit made elsewhere; a file without an `id` would open in two editors.
-    /// - Self-deleting notes stay away from it (`trashSelfDeletedNotes`): until it is shown, neither `note` nor a window
-    ///   names it. A check either sees the hold or ran first, and then the open finds no file.
+    /// - One reader at a time: every other open waits (`waitWhileOpening`), then finds the note where it shows. A
+    ///   second read would move the base under the editor that shows the note, and that editor's next save would go
+    ///   over an edit made elsewhere; a file without an `id` would open in two editors.
+    /// - Self-deleting notes stay away from it (`trashSelfDeletedNotes`): until it is shown, neither `note` nor a
+    ///   window names it. A check either sees the hold or ran first, and then the open finds no file.
     func holdOpening(_ url: URL) -> () -> Void {
         let path = url.resolvingSymlinksInPath().path
         notesOpening.append(path)
@@ -245,17 +250,18 @@ extension SheetController {
     /// Shows `next`, a note of `store`, in the editor. The note left behind is deleted if it holds nothing anyone
     /// wrote. Answers false when what was typed into the note in view could not be saved first (it stays in view), when
     /// another notes folder opened meanwhile, or when another switch was asked for meanwhile: that one shows its note,
-    /// also when this one, started first, would finish last (review of Task 8). A note read from a file is held while
+    /// also when this one, started first, would finish last. A note read from a file is held while
     /// it opens (`holdOpening`), so no window can open it meanwhile.
     @discardableResult
     func switchTo(_ next: Note, in store: NoteStore, selection: NSRange? = nil) async -> Bool {
         switchesAsked += 1
+        if !next.url.isSameFile(as: historyTarget) { switchesOutsideHistory += 1 }
         let asked = switchesAsked
         if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
         guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
         let previous = note
         display(next, selection: selection)
-        present(.editor)
+        showMode(.editor)
         guard let previous, previous.id != next.id else { return true }
         if previous.lock != nil {  // its plain text leaves the store too
             do {
@@ -290,7 +296,7 @@ extension SheetController {
             let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
                 URL(filePath: $0).standardizedFileURL
             }
-            if let url = lastURL, url.path.hasPrefix(store.folder.standardizedFileURL.path + "/"),
+            if let url = lastURL, url.isInside(store.folder),
                 let note = try? await openHeld(url, in: store), note.id == id  // moved since: found by its id next
             {
                 return note
@@ -316,22 +322,23 @@ extension SheetController {
 
     /// Shows `note` with `selection`, or with the caret where it was last left.
     func display(_ note: Note, selection: NSRange? = nil) {
-        if !isWalkingHistory { record(note.id) }
+        if !note.url.isSameFile(as: historyTarget) { record(note.id) }
         self.note = note
         pristineText = ""  // a note Leaf starts sets it again once it is shown
         // A locked note's sealed block never goes into the editor: its lock stands there instead (ADR-0018).
-        let locked = note.isLocked
-        editor.load(locked ? "" : note.body, selection: locked ? nil : selection ?? savedCaret(for: note.id))
+        let isLocked = note.isLocked
+        editor.load(isLocked ? "" : note.body, selection: isLocked ? nil : selection ?? savedCaret(for: note.id))
         closeOutline()
         scheduleStats(after: .zero)
-        editor.textView.isEditable = !locked
+        editor.textView.isEditable = !isLocked
         lockModel.password = ""
-        if locked { prepareLock(for: note) }
+        if isLocked { prepareLock(for: note) }
         showNoteContent()
         rememberCurrentNote()
-        refreshSuggestionSources()
+        reloadSuggestionSources()
     }
 
+    /// The autosave: writes the editor's text to the note's file. A locked note is left alone.
     func saveCurrentText() async throws {
         guard let store, var note, !note.isLocked else { return }
         let sent = editor.text
@@ -343,35 +350,22 @@ extension SheetController {
             if saved.body != sent { await showMerged(saved, sent: note) }
         }
         rememberCurrentNote()
-        isShowingSaveError = false
+        notesNotSaved.remove(saved.id)
     }
 
     /// The save merged in a change made outside Leaf: show it, keeping whatever was typed while the save ran.
     func showMerged(_ saved: Note, sent: Note) async {
-        let merged = saved.body
-        let current = editor.text
-        guard let text = current == sent.body ? merged : TextMerge.merge(base: sent.body, ours: current, theirs: merged)
-        else {
-            // Typed into the very lines that changed outside, in the moment the save took. Taking what was sent as
-            // the base again makes the next save see the merged file as an outside change and keep it as a copy.
-            // Awaited here, inside the save, so the next save cannot run before the base is reset.
-            await store?.setBase(sent)
-            return
-        }
-        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
-        editor.load(text, selection: NSRange(location: caret, length: 0))
-        if text != merged { autosaver.noteChanged() }
+        await editor.showMerged(saved, sent: sent, in: store, autosaver: autosaver)
     }
 
-    private func handleExternalChanges(_ urls: [URL]) async {
+    private func reloadForOutsideChanges(_ urls: [URL]) async {
         if let store {
-            spotlight.refresh(from: store)
-            reminders.refresh(from: store)
+            spotlight.reload(from: store)
+            reminders.reload(from: store)
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        let path = note.url.resolvingSymlinksInPath().path
-        guard urls.contains(where: { $0.resolvingSymlinksInPath().path == path }) else { return }
+        guard urls.containsFile(note.url) else { return }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and
@@ -380,7 +374,7 @@ extension SheetController {
             await flush()
             guard autosaver.isIdle else { return }  // typed meanwhile: the next save merges instead
         }
-        await Preferences.testingPause("testingReloadDelay")
+        await Preferences.testingPause(.reload)
         guard let current = self.note, current.id == note.id else { return }
         let reloaded: Note?
         do {
@@ -392,7 +386,7 @@ extension SheetController {
         }
         guard let reloaded else { return }
         // A pin, the lock or a save came while the file was read: what is in view is newer, so the file is read again.
-        guard self.note == current else { return await handleExternalChanges(urls) }
+        guard self.note == current else { return await reloadForOutsideChanges(urls) }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return
@@ -437,8 +431,8 @@ extension SheetController {
             return await open(today.url)
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
-        if note != nil, NoteNaming.title(of: editor.text) == title { return present(.editor) }
-        await flush(renaming: true)
+        if note != nil, NoteNaming.title(of: editor.text) == title { return showMode(.editor) }
+        await flush(renames: true)
         guard !hasUnsavedChanges, self.store === store else { return show() }
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
@@ -459,20 +453,42 @@ extension SheetController {
         historyIndex = history.count - 1
     }
 
+    /// There is a note opened before this one (⌘[).
     var canGoBack: Bool { historyIndex > 0 }
 
+    /// There is a note opened after this one (⌘]).
     var canGoForward: Bool { historyIndex < history.count - 1 }
 
-    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped.
-    func goInHistory(by step: Int) async {
-        guard let store else { return }
+    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped. Quick
+    /// presses go one after another, each from the note the one before it opened (CV-7.7); one whose turn comes after
+    /// another note was opened does nothing.
+    func goInHistory(by step: Int) {
+        let previous = historyWalk
+        let switches = switchesOutsideHistory
+        historyWalk = Task { [weak self] in
+            await previous?.value
+            await self?.walkHistory(by: step, unlessSwitchedSince: switches)
+        }
+    }
+
+    private func walkHistory(by step: Int, unlessSwitchedSince switches: Int) async {
+        guard let store, switches == switchesOutsideHistory else { return }
         var index = historyIndex + step
         while history.indices.contains(index) {
-            if let url = await store.url(forNoteID: history[index]) {
-                isWalkingHistory = true
-                defer { isWalkingHistory = false }
+            let id = history[index]
+            let url = await store.url(forNoteID: id)
+            // Another note opened meanwhile is where the person is now.
+            guard self.store === store, switches == switchesOutsideHistory, history.indices.contains(index),
+                history[index] == id
+            else { return }
+            if let url {
+                historyTarget = url
+                defer { historyTarget = nil }
                 await open(url)
-                if note?.id == history[index] { historyIndex = index }
+                if let note, note.url.isSameFile(as: url), history.indices.contains(index) {
+                    history[index] = note.id
+                    historyIndex = index
+                }
                 return
             }
             history.remove(at: index)
@@ -486,7 +502,7 @@ extension SheetController {
     // MARK: Carets and suggestions
 
     /// The note titles and tags offered while typing `[[` or `#`, gathered from the notes on disk.
-    private func refreshSuggestionSources() {
+    private func reloadSuggestionSources() {
         guard let store else { return }
         suggestionScan?.cancel()  // switching notes quickly must not stack scans, nor let an older one win
         suggestionScan = Task { [weak self] in
@@ -539,9 +555,9 @@ extension SheetController {
 
     // MARK: Pictures
 
-    /// The editors' `storeImage`: the pasted or dropped picture's link, or nil, which leaves the paste to the text
+    /// The editors' `onStorePicture`: the pasted or dropped picture's link, or nil, which leaves the paste to the text
     /// view, when there is no notes folder or its place could not be claimed; that failure is reported.
-    func storeImage(
+    func storePicture(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor? = nil
     ) -> String? {
         do {
@@ -557,21 +573,23 @@ extension SheetController {
     /// relative link, so the note and its pictures travel together; nil without a notes folder. Reading, converting
     /// and writing the picture happen off the main thread, so a large one never stalls typing (audit CP-10). In an
     /// encrypted note it is sealed under a random name with a key of its own, which goes into the link: its plain
-    /// bytes never reach the disk (whole-note encryption design, 2026-12-06).
+    /// bytes never reach the disk (ADR-0020).
     private func claimPicture(
         _ picture: PastedPicture, preferredName: String, fileExtension: String, into editor: MarkdownEditor
     ) throws -> String? {
         guard let store else { return nil }
         let key = editor.holdsEncryptedNote ? SealedPicture.newKey() : nil
+        let untitled = String(localized: "Image")
         let reserved =
             try key == nil
-            ? Attachments.reserve(preferredName: preferredName, fileExtension: fileExtension, in: store.folder)
+            ? Attachments.reserve(
+                preferredName: preferredName, untitledPrefix: untitled, fileExtension: fileExtension, in: store.folder)
             : Attachments.reserveSealed(in: store.folder)
         let link = key.map { SealedPicture.link(to: reserved.relativePath, key: $0) } ?? reserved.relativePath
         Task { [weak self] in  // the picture is written whatever becomes of the controller: the write is static
             do {
                 try await Self.write(
-                    picture, to: reserved.url, sealedWith: key, preferredName: preferredName,
+                    picture, to: reserved.url, sealedWith: key, preferredName: preferredName, untitledPrefix: untitled,
                     fileExtension: fileExtension)
                 editor.pictureSaved(at: link)
             } catch {
@@ -584,11 +602,13 @@ extension SheetController {
 
     @concurrent nonisolated private static func write(
         _ picture: PastedPicture, to url: URL, sealedWith key: SymmetricKey?, preferredName: String,
-        fileExtension: String
+        untitledPrefix: String, fileExtension: String
     ) async throws {
         let bytes = try picture.data()
         guard let key else { return try Attachments.write(bytes, to: url) }
         try Attachments.writeSealed(
-            bytes, preferredName: preferredName, fileExtension: fileExtension, with: key, to: url)
+            bytes, preferredName: preferredName, untitledPrefix: untitledPrefix, fileExtension: fileExtension,
+            with: key,
+            to: url)
     }
 }

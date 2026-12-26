@@ -10,6 +10,10 @@ import os
 /// Encrypted notes in the sheet (ADR-0018, ADR-0019): the lock in the editor's place, unlocking with Touch ID or the
 /// note's password, locking again when the sheet hides, and encrypting a note or taking its encryption away.
 extension SheetController {
+    /// How many older notes an alert names; the rest are counted, since a folder of them made it taller than the
+    /// screen.
+    private static let namedNotes = 3
+
     /// What stands under the strip in the editor's mode: the note, or its lock while it is locked.
     var noteContent: NSView { note?.isLocked == true ? lockView : editor.scrollView }
 
@@ -20,6 +24,7 @@ extension SheetController {
         focusNoteContent()
     }
 
+    /// Gives the keyboard to the note's text, or to its lock.
     func focusNoteContent() {
         if note?.isLocked == true {
             panel.makeFirstResponder(lockView)
@@ -60,16 +65,15 @@ extension SheetController {
         func isLockInView() -> Bool {
             isSheetShown && self.store === store && note?.id == locked.id && note?.isLocked == true
         }
-        guard let outcome = await key(opening: locked, typed: typed) else { return }  // Touch ID cancelled
-        let key: NoteLock
-        switch outcome {
-        case .success(let opened): key = opened
-        case .failure(let problem):
-            // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock (review of the
-            // deferred minors, 2026-12-06).
-            if isLockInView(), problem != .damaged || note?.body == locked.body { lockModel.showProblem(problem) }
+        let opened: NoteLock?
+        do throws(LockError) {
+            opened = try await key(opening: locked, typed: typed)
+        } catch {
+            // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock.
+            if isLockInView(), error != .damaged || note?.body == locked.body { lockModel.showProblem(error) }
             return
         }
+        guard let key = opened else { return }  // Touch ID cancelled
         // An edit from another Mac may have come meanwhile: it is the newest version that opens.
         guard isLockInView(), var current = note else { return }
         do {
@@ -91,13 +95,13 @@ extension SheetController {
             return
         }
         // A version 2 note is written whole now. A version 1 note gets a note key for the password just typed for it;
-        // opened through the kept password, it stays as it is (whole-note encryption design, 2026-12-06).
+        // opened through the kept password, it stays as it is (ADR-0020).
         var upgrade: NoteLock?
         if key.version == 1 {
             guard let typed else { return }
             upgrade = await Self.newKey(password: typed, enclave: nil)
         }
-        // Another note may have come while the key was made: the new key is this note's alone (review of Task 8).
+        // Another note may have come while the key was made: the new key is this note's alone.
         guard note?.id == current.id else { return }
         await finishSealing(upgradingTo: upgrade)
     }
@@ -124,7 +128,7 @@ extension SheetController {
             }
             if saveWaits { await lockNoteAfterHiding() }
         } catch {
-            Log.app.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
+            Log.encryption.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -134,7 +138,7 @@ extension SheetController {
     /// note takes the sheet, and after a version 1 note's password change. `newLock`, a version 1 note's upgrade, is
     /// written in place of its key. Typing waits while the note is written, as in `encrypt`, and nothing waits for the
     /// originals. Silent: a seal that fails leaves the note as it is, for the next time; a write that fails is reported
-    /// as a save is (whole-note encryption design, 2026-12-06).
+    /// as a save is (ADR-0020).
     func finishSealing(upgradingTo newLock: NoteLock? = nil) async {
         guard let store, let start = note, let lock = start.lock, (newLock ?? lock).version == 3 else { return }
         let originals: [URL]?
@@ -157,16 +161,16 @@ extension SheetController {
                 }
                 // The common case, at every switch and hide: nothing plain, a version 3 file and a current
                 // `plain-links`, so nothing is written. An older build's note (no list, or `true`) is written once,
-                // so the sweep can trust its list (final review, item 1).
-                var mustWrite = newLock != nil || isOlder || links.body != typed
-                if !mustWrite {
+                // so the sweep can trust its list.
+                var shouldWrite = newLock != nil || isOlder || links.body != typed
+                if !shouldWrite {
                     var sealed = current
                     sealed.body = links.body
-                    mustWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
+                    shouldWrite = !(await Self.plainLinksAreCurrent(sealed, notesFolder: store.folder))
                 }
-                guard mustWrite else { return nil }
+                guard shouldWrite else { return nil }
                 guard self.store === store, note?.id == start.id, note?.lock == lock, editor.text == typed else {
-                    // Only the text not written linked them, and their keys go with it (review of groups B-D).
+                    // Only the text not written linked them, and their keys go with it.
                     await store.discardSealedCopies(links.copies, of: current)
                     return nil
                 }
@@ -179,28 +183,29 @@ extension SheetController {
                 var sealed = links
                 let written: Note
                 do {
-                    // The originals go on the held-back list with the save, never for one that fails (final review).
+                    // The originals go on the held-back list with the save, never for one that fails.
                     written = try await write(current, holdingBack: links.originals)
                 } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The pictures stay plain and linked as they are, listed in `plain-links`, and the next unlock,
-                    // switch or hide tries again (final review, residual 1).
-                    Log.storage.error(
+                    // switch or hide tries again.
+                    Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
                     sealed.body = typed
                     sealed.originals = []
                     current.body = typed
-                    var stillMustWrite = newLock != nil || isOlder
-                    if !stillMustWrite {
-                        stillMustWrite = !(await Self.plainLinksAreCurrent(current, notesFolder: store.folder))
+                    var shouldStillWrite = newLock != nil || isOlder
+                    if !shouldStillWrite {
+                        shouldStillWrite = !(await Self.plainLinksAreCurrent(current, notesFolder: store.folder))
                     }
-                    guard stillMustWrite else { return nil }
+                    guard shouldStillWrite else { return nil }
                     written = try await write(current, holdingBack: [])
                 } catch {
                     await store.discardSealedCopies(links.copies, of: current)
                     throw error
                 }
+                notesNotSaved.remove(written.id)
                 guard note?.id == written.id else { return sealed.originals }
                 note = written
                 if sealed.body != typed {
@@ -211,18 +216,18 @@ extension SheetController {
                 return sealed.originals
             }
         } catch {
-            reportSaveError(error)
+            reportSaveError(error, of: start.id)
             originals = nil
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed. Not
         // awaited, so a switch, an unlock or a hide never waits for the walk of the folder; the open texts are read as
-        // it starts and again before anything is removed (review of Task 8, final review). Those held back earlier get
-        // their next try also when nothing was written (review of the race fix, item 2).
+        // it starts and again before anything is removed. Those held back earlier get their next try also when nothing
+        // was written. It holds the controller until the walk is done: without the open texts nothing may be removed.
         Task {
             if let originals, !originals.isEmpty {
                 let removal = await store.removeOriginals(originals, keepingThoseNamedIn: { openTexts })
-                if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again (review of group A)
-                    Log.storage.error("Could not list \(removal.unrecorded.count) plain originals to remove")
+                if !removal.unrecorded.isEmpty {  // they stay plain, and nothing tries them again
+                    Log.encryption.error("Could not list \(removal.unrecorded.count) plain originals to remove")
                 }
             }
             await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
@@ -236,41 +241,45 @@ extension SheetController {
 
     /// The version of the block in the note's file, read off the main thread; nil when it holds none or is unreadable.
     @concurrent nonisolated private static func blockVersion(of file: URL) async -> UInt8? {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }  // unknown, as documented
         return NoteCipher.version(of: NoteText(parsing: text).body)
     }
 
-    /// The key that opens the locked note, or what the lock should say; nil when Touch ID was cancelled, which changes
-    /// nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a version 2 note asks the enclave.
-    private func key(opening locked: Note, typed: String?) async -> Result<NoteLock, LockModel.Problem>? {
-        await pauseForTesting(Preferences.testingPasswordDelay)
+    /// The key that opens the locked note; throws what the lock should say, and answers nil when Touch ID was
+    /// cancelled, which changes nothing. A version 1 note asks Touch ID for the password an earlier Leaf kept; a
+    /// version 2 note asks the enclave.
+    private func key(opening locked: Note, typed: String?) async throws(LockError) -> NoteLock? {
+        await Preferences.testingPause(.password)
         if let typed {
             do {
-                return .success(try await Self.key(opening: locked.body, password: typed))
+                return try await Self.key(opening: locked.body, password: typed)
             } catch NoteCipherError.damaged {
-                return .failure(.damaged)
+                throw .damaged
             } catch {
                 // Any other failure: this password does not open the block. The lock says so; nothing is written.
-                return .failure(.wrongPassword)
+                throw .wrongPassword
             }
         }
         let reason = String(localized: "unlock “\(lockModel.title)”")
         guard NoteCipher.version(of: locked.body) != 1 else {
             guard let kept = await NotesPassword.password(reason: reason) else { return nil }
+            // Whatever the reason, nothing changes: the lock says that this password does not open the note.
             guard let key = try? await Self.key(opening: locked.body, password: kept) else {
-                return .failure(.keptDoesNotOpen)
+                throw .keptDoesNotOpen
             }
-            return .success(key)
+            return key
         }
-        switch await NoteEnclave.lock(opening: locked.body, reason: reason) {
-        case .success(let key): return .success(key)
-        case .failure(NoteCipherError.damaged): return .failure(.damaged)
-        case .failure(let error as LAError):
-            Log.app.info("Touch ID opened nothing: \(error.code.rawValue, privacy: .public)")
+        do {
+            return try await NoteEnclave.lock(opening: locked.body, reason: reason)
+        } catch NoteCipherError.damaged {
+            throw .damaged
+        } catch let error as LAError {
+            Log.encryption.info("Could not open the note by Touch ID: \(error.code.rawValue, privacy: .private)")
             return nil
-        case .failure(let error):
-            Log.app.error("Touch ID could not open the note: \(String(describing: error), privacy: .public)")
-            return .failure(.touchIDCannotOpen)
+        } catch {
+            Log.encryption.error(
+                "Could not open the note by Touch ID: \(error.localizedDescription, privacy: .private)")
+            throw .touchIDCannotOpen
         }
     }
 
@@ -294,15 +303,15 @@ extension SheetController {
     /// a password the card asks for. Nothing is filled in from before.
     func encryptNote() async {
         guard let current = note, !current.isEncrypted else { return NSSound.beep() }
-        present(.editor)
+        showMode(.editor)
         switch Preferences.effectiveEncryptionMethod {
         case .touchID:
             guard Preferences.store.bool(forKey: Preferences.touchIDNoticeShown) else {
                 return openEncryptCard(.touchIDNotice)
             }
-            await encrypt(with: nil, hint: nil, touchID: true)
-        case .password: openEncryptCard(.newPassword(alsoTouchID: false))
-        case .both: openEncryptCard(.newPassword(alsoTouchID: true))
+            await encrypt(with: nil, hint: nil, usesTouchID: true)
+        case .password: openEncryptCard(.newPassword(addsTouchID: false))
+        case .both: openEncryptCard(.newPassword(addsTouchID: true))
         }
     }
 
@@ -310,26 +319,27 @@ extension SheetController {
     func submitEncryptCard(password: String?, hint: String) async {
         switch lockModel.cardPurpose {
         case .touchIDNotice:  // shown until a note is sealed after it: a failure shows the word again next time
-            guard await encrypt(with: nil, hint: nil, touchID: true) else { return }
+            guard await encrypt(with: nil, hint: nil, usesTouchID: true) else { return }
             Preferences.store.set(true, forKey: Preferences.touchIDNoticeShown)
-        case .newPassword(let alsoTouchID):
-            await encrypt(with: password, hint: hint, touchID: alsoTouchID)
+        case .newPassword(let addsTouchID):
+            await encrypt(with: password, hint: hint, usesTouchID: addsTouchID)
         case .changePassword:
             guard let password else { return }
             await changePassword(to: password, hint: hint)
         }
     }
 
-    /// Seals the note in view, and the pictures it shows, for `password` and, when `touchID`, for this Mac's enclave;
-    /// then removes the plain originals for good and says what stays readable (whole-note encryption design,
-    /// 2026-12-06). Answers whether the note in view was sealed.
+    /// Seals the note in view, and the pictures it shows, for `password` and, when `usesTouchID`, for this Mac's
+    /// enclave; then removes the plain originals for good and says what stays readable (ADR-0020). Answers whether the
+    /// note in view was sealed.
     @discardableResult
-    func encrypt(with password: String?, hint: String?, touchID: Bool) async -> Bool {
-        guard let store, let start = note, !start.isEncrypted, password != nil || touchID, !lockModel.isWorking else {
+    private func encrypt(with password: String?, hint: String?, usesTouchID: Bool) async -> Bool {
+        guard let store, let start = note, !start.isEncrypted, password != nil || usesTouchID, !lockModel.isWorking
+        else {
             return false
         }
         lockModel.isWorking = true
-        let sealed = await seal(start, with: password, hint: hint, touchID: touchID, in: store)
+        let sealed = await seal(start, with: password, hint: hint, usesTouchID: usesTouchID, in: store)
         lockModel.isWorking = false
         guard let sealed else { return false }
         if sealed.isInView {
@@ -338,19 +348,19 @@ extension SheetController {
         }
         // Only once the sealed note is written: no other note, file or open editor may show an original removed.
         let removal = await store.removeOriginals(sealed.links.originals, keepingThoseNamedIn: { openTexts })
-        showStaysReadable(sealed.links, removal, waiting: sealed.waiting)
+        showStaysReadableAlert(sealed.links, removal, waiting: sealed.waiting)
         return sealed.isInView
     }
 
     /// Writes the note sealed, with its pictures sealed first; nil when nothing was written. Typing waits meanwhile: a
     /// key pressed between the last save and the sealed one would be saved as the plain note, which the store refuses.
     /// `waiting` counts the pictures left plain because the held-back list could not take their originals.
-    private func seal(_ start: Note, with password: String?, hint: String?, touchID: Bool, in store: NoteStore)
+    private func seal(_ start: Note, with password: String?, hint: String?, usesTouchID: Bool, in store: NoteStore)
         async -> (links: SealedLinks, isInView: Bool, waiting: Int)?
     {
         let enclave: EnclaveRecipient?
         do {
-            enclave = touchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
+            enclave = usesTouchID ? try await NoteEnclave.newRecipient() : nil  // asks nothing
         } catch {
             reportError(String(localized: "Leaf could not encrypt the note"), error)
             return nil
@@ -374,8 +384,8 @@ extension SheetController {
                 } catch let error as NoteStoreError where error == .heldBackListUnavailable {
                     await store.discardSealedCopies(links.copies, of: current)
                     // The note is sealed with its pictures plain and linked as they are, listed in `plain-links`; the
-                    // next lock seals them (final review, residual 1).
-                    Log.storage.error(
+                    // next lock seals them.
+                    Log.encryption.error(
                         "Could not list the plain originals to remove: \(error.localizedDescription, privacy: .private)"
                     )
                     (sealed.body, sealed.originals, waiting) = (typed, [], links.copies.count)
@@ -401,8 +411,8 @@ extension SheetController {
     }
 
     /// Shows the note Encrypt or Remove Encryption wrote with its links rewritten, with a new undo history as when it
-    /// is read from disk: an undo back to a removed link would show a missing picture (whole-note encryption design,
-    /// 2026-12-06). The editor is not editable meanwhile, so `typed` is still its text.
+    /// is read from disk: an undo back to a removed link would show a missing picture (ADR-0020). The editor is not
+    /// editable meanwhile, so `typed` is still its text.
     private func showAfresh(_ written: Note, replacing typed: String) {
         let caret = TextMerge.position(editor.textView.selectedRange().location, from: typed, to: written.body)
         display(written, selection: NSRange(location: caret, length: 0))
@@ -414,9 +424,8 @@ extension SheetController {
     /// Runs `work`, which reads the editor's text into the note (Encrypt, the sealing, Change Password, Remove
     /// Encryption), in turn with the saves, the lock and the changes of Leaf's own keys. Typing waits, or a key
     /// pressed meanwhile would go with the text replaced: editing goes off, what was typed before is saved, and editing
-    /// goes off again as the turn starts, because a turn queued before turned it back on as it ended (final review,
-    /// item 2). Editing comes back after, unless the note locked. `otherwise` when an edit could not be saved or
-    /// another notes folder opened.
+    /// goes off again as the turn starts, because a turn queued before turned it back on as it ended. Editing comes
+    /// back after, unless the note locked. `otherwise` when an edit could not be saved or another notes folder opened.
     private func editingTurn<T>(in store: NoteStore, otherwise: T, _ work: () async throws -> T) async throws -> T {
         editor.textView.isEditable = false
         defer { if note?.isLocked != true { editor.textView.isEditable = true } }
@@ -429,7 +438,7 @@ extension SheetController {
     }
 
     /// Says how many of the note's pictures, and other linked files, stay readable and why; nothing when none does.
-    private func showStaysReadable(_ links: SealedLinks, _ removal: PictureRemoval, waiting: Int) {
+    private func showStaysReadableAlert(_ links: SealedLinks, _ removal: PictureRemovalReport, waiting: Int) {
         var lines: [String] = []
         if waiting > 0 {
             lines.append(
@@ -462,17 +471,29 @@ extension SheetController {
                         still being written.
                         """))
         }
+        if !removal.shared.isEmpty {
+            lines.append(
+                String(
+                    localized: "\(removal.shared.count) may be shown in another notes folder that shares the pictures.")
+            )
+        }
         if !removal.heldBack.isEmpty {
             if removal.olderNotes.isEmpty {  // too large, not brought down by iCloud, unread or changed meanwhile
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             } else {
-                // Three named, the rest counted: a folder of older notes made an alert taller than the screen.
-                let named = removal.olderNotes.prefix(3).map { $0.deletingPathExtension().lastPathComponent }
+                let named = removal.olderNotes.prefix(Self.namedNotes).map {
+                    $0.deletingPathExtension().lastPathComponent
+                }
                 let more = removal.olderNotes.count - named.count
+                let names = named.formatted(.list(type: .and, width: .narrow))
                 let titles =
-                    named.formatted(.list(type: .and, width: .narrow))
-                    + (more > 0 ? String(localized: " and \(more) more", comment: "After three note titles") : "")
+                    more > 0
+                    ? String(
+                        localized: "\(names) and \(more) more",
+                        comment:
+                            "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”"
+                    ) : names
                 lines.append(
                     String(
                         localized: """
@@ -514,7 +535,7 @@ extension SheetController {
     /// Seals the unlocked note in view for a new password, with a new note key, so the old password opens only copies
     /// made before (ADR-0019); every Touch ID opening it has is sealed again without a touch. Typing waits meanwhile,
     /// as in `encrypt`. The sheet hiding meanwhile does not drop it: the note locks once it is written.
-    func changePassword(to password: String, hint: String?) async {
+    private func changePassword(to password: String, hint: String?) async {
         guard let store, let start = note, let old = start.lock, old.hasPassword, !lockModel.isWorking else { return }
         lockModel.isWorking = true
         isChangingPassword = true
@@ -534,7 +555,7 @@ extension SheetController {
         async -> Bool
     {
         let key: NoteLock
-        await pauseForTesting(Preferences.testingPasswordDelay)
+        await Preferences.testingPause(.password)
         do {
             key = try await Self.changedKey(of: old, to: password)
         } catch {
@@ -557,19 +578,13 @@ extension SheetController {
         }
     }
 
-    /// A testing run's pause of `seconds` (`testingPasswordDelay`, `testingTurnDelay`); nothing in any other run.
-    private func pauseForTesting(_ seconds: TimeInterval) async {
-        guard seconds > 0 else { return }
-        try? await Task.sleep(for: .seconds(seconds))  // cancelled, it only ends sooner
-    }
-
-    /// A testing run's `testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
+    /// A testing run's `-testingTurnDelay`, while the editor's label says so for a UI test to type in; nothing in any
     /// other run.
     private func pauseInTurnForTesting() async {
-        guard Preferences.testingTurnDelay > 0 else { return }
+        guard Preferences.testingSeconds(.turn) > 0 else { return }
         let label = editor.textView.accessibilityLabel()
         editor.textView.setAccessibilityLabel("Encryption turn")  // testing runs only: never shown, not translated
-        await pauseForTesting(Preferences.testingTurnDelay)
+        await Preferences.testingPause(.turn)
         editor.textView.setAccessibilityLabel(label)
     }
 
@@ -580,8 +595,7 @@ extension SheetController {
     }
 
     /// More → Remove Encryption: the unlocked note is written in plain text again, its pictures as plain files under
-    /// their own names; then the sealed copies no other note links are removed (whole-note encryption design,
-    /// 2026-12-06).
+    /// their own names; then the sealed copies no other note links are removed (ADR-0020).
     func removeEncryption() async {
         guard let store, let start = note, start.lock != nil else { return NSSound.beep() }
         let sealedCopies: [URL]?
@@ -628,7 +642,7 @@ extension SheetController {
 
     private func openEncryptCard(_ purpose: EncryptCardPurpose) {
         guard encryptCard == nil else { return }
-        present(.editor)
+        showMode(.editor)
         lockModel.cardPurpose = purpose
         lockModel.password = ""
         lockModel.verify = ""
@@ -644,12 +658,13 @@ extension SheetController {
         panel.makeFirstResponder(card)
     }
 
-    func closeEncryptCard(returningFocus: Bool = true) {
+    /// Closes the card and forgets what was typed on it. `returnsFocus` false leaves the keyboard alone.
+    func closeEncryptCard(returnsFocus: Bool = true) {
         guard let card = encryptCard else { return }
         card.removeFromSuperview()
         encryptCard = nil
         lockModel.password = ""
         lockModel.verify = ""
-        if returningFocus, mode == .editor, isSheetShown { focusNoteContent() }
+        if returnsFocus, mode == .editor, isSheetShown { focusNoteContent() }
     }
 }

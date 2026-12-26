@@ -16,6 +16,7 @@ public enum LeafLink: Equatable, Sendable {
     case newNote(text: String)
     case search(String)
 
+    /// Reads a `leaf:` address; nil when it is none of the commands above.
     public init?(_ url: URL) {
         guard url.scheme?.lowercased() == "leaf",
             let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)

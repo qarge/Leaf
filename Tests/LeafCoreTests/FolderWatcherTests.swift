@@ -3,36 +3,22 @@
 
 import Foundation
 import Testing
+import os
 
 @testable import LeafCore
 
 @Suite struct FolderWatcherTests {
-    @Test func reportsWrittenFiles() async throws {
+    @Test func aWrittenFileIsReported() async throws {
         let folder = try TemporaryFolder()
-        let target = folder.notes.appending(path: "Watched.md")
-        let (changes, continuation) = AsyncStream.makeStream(of: [URL].self)
-        let watcher = try #require(FolderWatcher(folder: folder.notes) { continuation.yield($0) })
+        let reported = OSAllocatedUnfairLock(initialState: Set<String>())
+        let watcher = try #require(
+            FolderWatcher(folder: folder.notes) { urls in
+                reported.withLock { $0.formUnion(urls.map(\.lastPathComponent)) }
+            })
 
-        try await Task.sleep(for: .milliseconds(200))  // FSEvents needs a moment before it reports
-        try Data("hello".utf8).write(to: target)
+        try Data("hello".utf8).write(to: folder.notes.appending(path: "Watched.md"))
 
-        let reported = await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                for await urls in changes where urls.contains(where: { $0.lastPathComponent == "Watched.md" }) {
-                    return true
-                }
-                return false
-            }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(5))
-                return false
-            }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            continuation.finish()
-            return first
-        }
-        #expect(reported)
+        #expect(await eventually { reported.withLock { $0.contains("Watched.md") } })
         withExtendedLifetime(watcher) {}
     }
 }

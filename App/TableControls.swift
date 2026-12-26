@@ -6,14 +6,14 @@ import Editor
 import MarkdownEngine
 import SwiftUI
 
-/// The round button at the top right corner of the table the caret is in, and the menu it opens (the owner's choice
-/// of 2026-10-06): rows and columns added and removed, a column lined up, the table deleted. The editor lays the
-/// button at the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other
-/// menus: on a choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click
-/// menu inside a table hold the same commands.
+/// The round button at the top right corner of the table the caret is in, and the menu it opens (the owner's choice,
+/// 2026-10-06): rows and columns added and removed, a column lined up, the table deleted. The editor lays the button at
+/// the table; the menu is drawn over the editor, in the window's content, and closes like the sheet's other menus: on a
+/// choice, a click elsewhere, a scroll, Esc or a move of the caret. Format → Table and the right-click menu inside a
+/// table hold the same commands.
 final class TableControls {
     /// Every command with its name and symbol, in the order of the menus: the order of `TableAction.all`.
-    static let commands: [(action: TableAction, title: LocalizedStringResource, symbol: String)] = [
+    static let commands: [(action: TableAction, title: LocalizedStringResource, systemImage: String)] = [
         (.rowAbove, "Add Row Above", "rectangle.tophalf.inset.filled"),
         (.rowBelow, "Add Row Below", "rectangle.bottomhalf.inset.filled"),
         (.columnBefore, "Add Column Before", "rectangle.lefthalf.inset.filled"),
@@ -30,7 +30,7 @@ final class TableControls {
     private weak var container: NSView?
     private let model = TableControlsModel()
     private lazy var button = ArrowCursorHostingView(rootView: AnyView(TableButton(model: model)))
-    private var menu: ArrowCursorHostingView?
+    private var menu: HostedMenu?
     private let events = MenuEvents()
     private let buttonAnchor = ViewAnchor()
     private let menuAnchor = ViewAnchor()
@@ -46,7 +46,7 @@ final class TableControls {
         editor.textView.tableMenu = Self.menuItem()
         selectionObserver = NotificationCenter.default.addObserver(
             forName: NSTextView.didChangeSelectionNotification, object: editor.textView, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.dismiss() } }
     }
 
     isolated deinit {
@@ -65,7 +65,7 @@ final class TableControls {
                 withTitle: String(localized: command.title),
                 action: #selector(MarkdownTextView.performTableAction(_:)), keyEquivalent: "")
             item.tag = TableAction.all.firstIndex(of: command.action) ?? -1
-            item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
+            item.image = NSImage(systemSymbolName: command.systemImage, accessibilityDescription: nil)
         }
         let item = NSMenuItem(title: String(localized: "Table"), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "tablecells", accessibilityDescription: nil)
@@ -73,64 +73,63 @@ final class TableControls {
         return item
     }
 
-    private func toggle() {
-        model.isOpen ? close() : open()
-    }
-
-    private func open() {
-        guard let container, let table = editor.tableAtCaret, button.superview != nil else { return }
-        let view = ArrowCursorHostingView(
-            rootView: AnyView(
-                TableMenu(table: table) { [weak self] action in
-                    // After the click is over: the menu's own view goes with it.
-                    DispatchQueue.main.async {
-                        self?.close()
-                        self?.editor.perform(action)
-                    }
-                }
-                .padding(Self.shadowRoom)))
-        view.frame = frame(for: view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
-        container.addSubview(view)
-        menu = view
-        menuAnchor.view = view
-        model.isOpen = true
-        events.start(handlesEscape: true) { [weak self] event in
-            guard let self else { return true }
-            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.close() }
-        }
-    }
-
-    func close() {
+    /// Closes the menu; nothing when it is closed.
+    func dismiss() {
         guard model.isOpen else { return }
         events.stop()
-        menu?.removeFromSuperview()
+        menu?.hide()
         menu = nil
         model.isOpen = false
     }
 
-    /// Room around the menu for its shadow.
-    private static let shadowRoom: CGFloat = 16
+    private func toggle() {
+        model.isOpen ? dismiss() : open()
+    }
 
-    /// Under the button, its right edge under the button's, as the table's right edge is; above it when there is no
-    /// room below; beside it, on its left, when there is room neither below nor above. Always inside the container.
+    private func open() {
+        guard let container, let table = editor.tableAtCaret, button.superview != nil else { return }
+        let menu = HostedMenu(
+            TableMenu(table: table) { [weak self] action in
+                // After the click is over: the menu's own view goes with it.
+                DispatchQueue.main.async {
+                    self?.dismiss()
+                    self?.editor.perform(action)
+                }
+            }
+            .padding(HostedMenu.shadowRoom))
+        menu.view.frame = frame(
+            for: menu.view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
+        menu.show(in: container)
+        self.menu = menu
+        menuAnchor.view = menu.view
+        model.isOpen = true
+        events.start(handlesEscape: true) { [weak self] event in
+            guard let self else { return true }
+            return MenuEvents.decide(event, inside: [menuAnchor, buttonAnchor]) { self.dismiss() }
+        }
+    }
+
+    /// Under the button, from its nearer edge (DS-3.5); above it when there is no room below; beside it, on its left,
+    /// when there is room neither below nor above. Always inside the container.
     private func frame(for size: CGSize, under button: CGRect, in container: NSView) -> CGRect {
-        let room = Self.shadowRoom
+        let room = HostedMenu.shadowRoom
+        let gap = Look.Space.s
+        let edge = Look.Space.m
         let bounds = container.bounds
         let menu = CGSize(width: size.width - 2 * room, height: size.height - 2 * room)
         // From the top, whichever way the container counts.
         let buttonTop = container.isFlipped ? button.minY : bounds.height - button.maxY
         let buttonBottom = buttonTop + button.height
-        var top = buttonBottom + 4
-        var right = button.maxX
-        if top + menu.height > bounds.height - 4 {
-            if buttonTop - 4 - menu.height >= 4 {
-                top = buttonTop - 4 - menu.height
+        var top = buttonBottom + gap
+        var left = DropdownMenus.x(under: button, width: menu.width, room: bounds.width)
+        if top + menu.height > bounds.height - edge {
+            if buttonTop - gap - menu.height >= edge {
+                top = buttonTop - gap - menu.height
             } else {
-                top = min(max(4, buttonTop), bounds.height - 4 - menu.height)
-                right = button.minX - 4
+                top = min(max(edge, buttonTop), bounds.height - edge - menu.height)
+                left = min(max(edge, button.minX - gap - menu.width), bounds.width - edge - menu.width)
             }
         }
-        let left = min(max(4, right - menu.width), bounds.width - 4 - menu.width)
         let y = container.isFlipped ? top - room : bounds.height - top - menu.height - room
         return CGRect(x: left - room, y: y, width: size.width, height: size.height)
     }
@@ -145,7 +144,7 @@ private struct TableButton: View {
             systemImage: "ellipsis", label: "Table", size: Look.IconButtonSize.small, staysPressed: model.isOpen,
             action: model.onToggle
         )
-        .padding(4)
+        .padding(Look.Space.xs)
         .accessibilityIdentifier("tableButton")
     }
 }
@@ -154,14 +153,14 @@ private struct TableButton: View {
 /// Commands that cannot apply where the caret is are dimmed.
 private struct TableMenu: View {
     let table: MarkdownEditor.TableAtCaret
-    let perform: (TableAction) -> Void
+    let onChoose: (TableAction) -> Void
     /// The caret's column's alignment; a choice lines the column up. Left is the delimiter row's plain `---`: lined up
     /// left, as a column with no colon already is.
     @State private var alignment: TableAlignment
 
-    init(table: MarkdownEditor.TableAtCaret, perform: @escaping (TableAction) -> Void) {
+    init(table: MarkdownEditor.TableAtCaret, onChoose: @escaping (TableAction) -> Void) {
         self.table = table
-        self.perform = perform
+        self.onChoose = onChoose
         _alignment = State(initialValue: table.alignment == .left ? .none : table.alignment)
     }
 
@@ -172,23 +171,23 @@ private struct TableMenu: View {
                 table.row == 0
                     ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)")
         ) {
-            HStack {
+            HStack(spacing: Look.Space.m) {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)
                 Spacer(minLength: Look.Space.xl)
                 SoftSegments(selection: $alignment, segments: alignments)
             }
             .padding(.horizontal, Look.Space.l)
             .padding(.vertical, Look.Space.xs)
-            ActionMenu(items: items, dismiss: {})
+            ActionMenu(items: items, onDismiss: {})
         }
         .accessibilityIdentifier("tableMenu")
-        .onChange(of: alignment) { _, chosen in perform(.align(chosen)) }
+        .onChange(of: alignment) { _, chosen in onChoose(.align(chosen)) }
     }
 
     private var alignments: [SoftSegments<TableAlignment>.Segment] {
         TableControls.commands.compactMap { command in
             guard case .align(let alignment) = command.action else { return nil }
-            return .init(value: alignment, systemImage: command.symbol, label: Text(command.title))
+            return .init(value: alignment, systemImage: command.systemImage, label: Text(command.title))
         }
     }
 
@@ -196,10 +195,10 @@ private struct TableMenu: View {
         TableControls.commands.compactMap { command in
             if case .align = command.action { return nil }
             return ActionMenu.Item(
-                title: Text(command.title), systemImage: command.symbol,
+                title: Text(command.title), systemImage: command.systemImage,
                 isDestructive: command.action == .deleteTable, startsGroup: command.action == .deleteRow,
                 isDisabled: !table.available.contains(command.action)
-            ) { perform(command.action) }
+            ) { onChoose(command.action) }
         }
     }
 }

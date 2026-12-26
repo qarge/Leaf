@@ -9,14 +9,19 @@ import SwiftUI
 struct ScreenCard<Content: View>: View {
     /// A card's header.
     struct Header {
+        /// The card's name.
         let title: Text
+        /// The icon tile's symbol.
         let systemImage: String
         /// The icon tile's colours, one of `Look.Tile`.
         let colors: [Color]
+        /// A line under the name.
         var detail: Text?
     }
 
+    /// The header; Welcome's cards have none.
     var header: Header?
+    /// The card's rows.
     @ViewBuilder let content: Content
 
     var body: some View {

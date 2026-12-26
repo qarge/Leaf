@@ -67,9 +67,12 @@ or program on the Mac. The owner decided (2026-12-06):
   text: in a code block, in plain words or in the person's own frontmatter lines.
 - **The held-back list.** An original kept only because some file could not be read is written to a list in Leaf's
   support folder (`Held-back pictures.json`, beside the recovery folder), not in the notes folder. An entry is the
-  absolute path, the inode and the creation date. Nothing is removed that is not on it. The sealed save that unlinks
-  the originals lists them (`NoteStore.save(_:holdingBack:)`): it checks the list first and writes nothing when the
-  list cannot take entries, names them in its journal entry, so recovery lists them after a quit, and lists them once
+  absolute path with its links followed, the inode, the creation date, the date of the last change and the notes folder that held the original back,
+  with that folder's own inode, creation date and disk, so it is found wherever it was renamed or moved to on that disk
+  (2026-12-25). While that folder's `attachments` is a link, its entry stays listed, and the picture, or one of its
+  name, in the folder the link leads to now stays, in the notes folder it really lies in too: that one's check does not read the first one's
+  notes. Nothing is removed that is not on the list. The sealed save that unlinks the originals lists them
+  (`NoteStore.save(_:holdingBack:)`): it checks the list first and writes nothing when the list cannot take entries, names them in its journal entry, so recovery lists them after a quit, and lists them once
   its text is on disk. A save that fails lists nothing, since its note may still show them, and its sealed copies are
   removed again, or wait with its journal entry. While the list cannot take entries, Encrypt seals the note with its
   pictures plain and linked and says so, and `finishSealing` leaves them so for the next unlock, switch or hide. A list
@@ -80,7 +83,9 @@ or program on the Mac. The owner decided (2026-12-06):
   nothing, as recovery treats it. A retry
   (`retryHeldBack`) runs when a note is upgraded, deleted forever or leaves the folder; it acts only on entries inside
   the current store's `attachments`, removes one only if the file is still the one remembered, and drops it only when
-  the file is gone or has changed.
+  that file is on its disk no more: one moved with its notes is taken over by the folder it lies in now, once the first
+  one holds nothing that may name it, the new folder itself left out when it lies inside; one copied to another disk
+  under its path is known there by both of its dates, when both disks have an identifier (2026-12-26).
 - **Sweeps off the typing path.** The removal and the retry read `openTexts` (the sheet's text and every open
   window's), and the walk over the notes runs off the store actor. Unlock, switch and hide (`finishSealing`) and Change
   Password's retry run the sweep in an unawaited task; Encrypt awaits it to build its message, and Remove Encryption

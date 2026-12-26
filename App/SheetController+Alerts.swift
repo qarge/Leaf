@@ -27,11 +27,13 @@ extension SheetController {
     /// current work is done, so it never holds up its caller, and alerts that arrive meanwhile wait their turn.
     /// Afterwards the keyboard goes back to the app the user was in (audit AP-8); hiding Leaf for that hid the notes'
     /// own windows too (AP-9, AP-11). A question hands the button pressed to `answer` (CV-6.5). One that must stay up
-    /// whatever happens to the sheet (`onSheet` false: the quit question) comes on its own, as with the sheet hidden:
-    /// on the sheet, an outside click would hide it with the sheet, and Leaf would wait for an answer it no longer shows.
-    func presentAlert(_ alert: NSAlert, onSheet: Bool = true, answer: ((NSApplication.ModalResponse) -> Void)? = nil) {
+    /// whatever happens to the sheet (`isOnSheet` false: the quit question) comes on its own, as with the sheet hidden:
+    /// on the sheet, an outside click would hide it with the sheet, and Leaf would wait for an answer it no longer
+    /// shows.
+    func presentAlert(_ alert: NSAlert, isOnSheet: Bool = true, answer: ((NSApplication.ModalResponse) -> Void)? = nil)
+    {
         alert.window.sharingType = panel.sharingType  // hidden from capture like the sheet
-        guard !isSheetShown || !onSheet else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
+        guard !isSheetShown || !isOnSheet else { return alert.beginSheetModal(for: panel, completionHandler: answer) }
         waitingAlerts.append((alert, answer))
         // From the run loop, not the main queue: an alert run inside a main-queue block holds that serial queue, and
         // with it all main-actor work (saves, opening notes), until it is answered. The modal panel mode too: while
@@ -43,27 +45,13 @@ extension SheetController {
         }
     }
 
-    private func showWaitingAlerts() {
-        let previous = NSWorkspace.shared.frontmostApplication
-        NSApp.activate()  // an alert of its own needs Leaf active
-        var answers: [() -> Void] = []
-        while let waiting = waitingAlerts.first {
-            let response = waiting.alert.runModal()
-            waitingAlerts.removeFirst()
-            if let answer = waiting.answer { answers.append { answer(response) } }
-        }
-        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
-        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
-        for answer in answers { answer() }
-    }
-
-    func reportSaveError(_ error: any Error) {
+    /// Says that the note `id` could not be saved: once, until a save of it goes well again.
+    func reportSaveError(_ error: any Error, of id: UUID?) {
         Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
-        guard !isShowingSaveError else { return }
-        isShowingSaveError = true
+        guard notesNotSaved.insert(id).inserted else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(localized: "Leaf could not save your note")
+        alert.messageText = String(localized: "Leaf could not save the note")
         alert.informativeText = String(
             localized:
                 "Your text is kept in the recovery journal, and Leaf will keep trying to save it. \(error.localizedDescription)"
@@ -71,22 +59,17 @@ extension SheetController {
         presentAlert(alert)
     }
 
+    /// Says that the note at `url` could not be opened, and why.
     func reportOpenError(_ error: any Error, url: URL) {
         Log.storage.error("Could not open the note: \(error.localizedDescription, privacy: .private)")
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not open the note")
-        alert.informativeText =
-            if case NoteStoreError.notUTF8 = error {
-                String(localized: "This file is not UTF-8 text, so Leaf leaves it untouched.")
-            } else {
-                error.localizedDescription
-            }
+        alert.informativeText = error.localizedDescription
         presentAlert(alert)
     }
 
-    /// macOS refused Leaf's notifications: an ad-hoc build gets no prompt, only a switch in System Settings (the spike
-    /// of 2026-10-15). Said once per run, the first time reminders need them.
+    /// Says that macOS keeps Leaf's reminders from showing, and where to allow them (`ReminderClock.onNotAllowed`).
     func showNotificationsOffAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Reminders cannot show")
@@ -111,7 +94,7 @@ extension SheetController {
     }
 
     /// The daily backup failed (`BackupModel.failureToShow`): said as the sheet opens, once a day.
-    func showBackupFailedAlert(_ reason: String) {
+    func reportBackupError(_ reason: String) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Leaf could not make the daily backup")
@@ -132,6 +115,7 @@ extension SheetController {
         presentAlert(alert)
     }
 
+    /// Says that text from the recovery journal was written back at launch.
     func showRecoveryAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Leaf recovered unsaved text")
@@ -140,5 +124,19 @@ extension SheetController {
                 "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”."
         )
         presentAlert(alert)
+    }
+
+    private func showWaitingAlerts() {
+        let previous = NSWorkspace.shared.frontmostApplication
+        NSApp.activate()  // an alert of its own needs Leaf active
+        var answers: [() -> Void] = []
+        while let waiting = waitingAlerts.first {
+            let response = waiting.alert.runModal()
+            waitingAlerts.removeFirst()
+            if let answer = waiting.answer { answers.append { answer(response) } }
+        }
+        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
+        for answer in answers { answer() }
     }
 }

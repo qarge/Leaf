@@ -6,7 +6,7 @@ import Testing
 
 @testable import MarkdownEngine
 
-struct OutlineTests {
+@Suite struct OutlineTests {
     @Test func headingsComeInOrderWithCleanTitles() {
         let document = MarkdownDocument(
             "# Plan\ntext\n## **Step** one ##\n```\n# not a heading\n```\n### Привет `code`\n")

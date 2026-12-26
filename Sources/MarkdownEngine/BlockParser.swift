@@ -3,42 +3,14 @@
 
 import Foundation
 
-/// What one line hands to the next. Everything else about a line depends only on its own text,
-/// which is what lets incremental parsing stop early.
-struct BlockState: Hashable, Sendable {
-    struct Fence: Hashable, Sendable {
-        var character: UInt16
-        var length: Int
-        var language: String?
-        /// Whether the code is inside a block comment or a multi-line string.
-        var lexer: CodeLexer.State = .normal
-    }
-
-    var fence: Fence?
-    var callout: String?
-    /// Set while a table is being read: its alignments, and which row comes next.
-    var table: Table?
-
-    struct Table: Hashable, Sendable {
-        var alignments: [TableAlignment]
-        var next: TableInfo.Row
-    }
-}
-
-/// The block-level parse of one line.
-struct ParsedLine: Hashable, Sendable {
-    var info: LineInfo
-    var spans: [Span]
-    /// Where inline syntax is parsed; `nil` for code, fences, breaks and blank lines.
-    var inlineRange: Range<Int>?
-    var stateAfter: BlockState
-}
-
 /// Line-by-line block parsing. Supported: ATX headings, thematic breaks, fenced code, block quotes, callouts,
 /// bullet / ordered / task list items, paragraphs. Deliberately not supported (documented deviations from
 /// CommonMark): setext headings, indented code blocks, HTML blocks, link reference definitions, lazy
 /// continuation of quotes into fences.
 enum BlockParser {
+    // MARK: Parsing a line
+
+    /// Parses one line. `c` is its UTF-16 units, here and in the helpers; `state` is what the line above handed on.
     /// `nextLine` gives the characters of the line below, which only a table header needs: a line is a header
     /// only when a delimiter row (`|---|`) follows it. It is read lazily, so other lines never pay for it.
     static func parse(_ c: [UInt16], state: BlockState, nextLine: () -> [UInt16]? = { nil }) -> ParsedLine {
@@ -48,10 +20,10 @@ enum BlockParser {
         // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting.
         var quoteDepth = 0
         while true {
-            let j = skip(c, from: i, max: 3, where: isSpace)
+            let j = skip(c, from: i, max: 3, where: { $0 == ascii(" ") })
             guard j < c.count, c[j] == ascii(">") else { break }
             var end = j + 1
-            if end < c.count, c[end] == ascii(" ") || c[end] == ascii("\t") { end += 1 }
+            if end < c.count, isSpaceOrTab(c[end]) { end += 1 }
             spans.append(Span(.quoteMarker, NSRange(location: j, length: end - j)))
             quoteDepth += 1
             i = end
@@ -164,10 +136,10 @@ enum BlockParser {
         if let item = listItem(c, markerStart: indentEnd, indentColumns: columns(c, from: i, to: indentEnd)) {
             let markerLength = (item.marker as NSString).length
             spans.append(
-                Span(.listMarker(ordered: item.number != nil), NSRange(location: indentEnd, length: markerLength)))
-            if let checked = item.checked {  // "[ ]" follows the marker and one space
+                Span(.listMarker(isOrdered: item.number != nil), NSRange(location: indentEnd, length: markerLength)))
+            if let isChecked = item.isChecked {  // "[ ]" follows the marker and one space
                 spans.append(
-                    Span(.taskMarker(checked: checked), NSRange(location: indentEnd + markerLength + 1, length: 3)))
+                    Span(.taskMarker(isChecked: isChecked), NSRange(location: indentEnd + markerLength + 1, length: 3)))
             }
             return line(.paragraph, list: item, inline: item.contentStart..<c.count, next: next)
         }
@@ -178,23 +150,23 @@ enum BlockParser {
     // MARK: Tables
 
     /// The delimiter row below the header: `|---|:--:|`, at least one dash per column. Returns the alignments.
-    static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
+    private static func tableDelimiter(_ c: [UInt16]) -> [TableAlignment]? {
         var i = skip(c, from: 0, where: isSpaceOrTab)
         guard i < c.count else { return nil }
         if c[i] == ascii("|") { i += 1 }
         var alignments: [TableAlignment] = []
         while i < c.count {
             i = skip(c, from: i, where: isSpaceOrTab)
-            let left = i < c.count && c[i] == ascii(":")
-            if left { i += 1 }
+            let hasLeftColon = i < c.count && c[i] == ascii(":")
+            if hasLeftColon { i += 1 }
             let dashes = count(c, from: i, of: ascii("-"))
             guard dashes > 0 else { return nil }
             i += dashes
-            let right = i < c.count && c[i] == ascii(":")
-            if right { i += 1 }
+            let hasRightColon = i < c.count && c[i] == ascii(":")
+            if hasRightColon { i += 1 }
             i = skip(c, from: i, where: isSpaceOrTab)
             let alignment: TableAlignment =
-                switch (left, right) {
+                switch (hasLeftColon, hasRightColon) {
                 case (true, true): .center
                 case (true, false): .left
                 case (false, true): .right
@@ -225,17 +197,17 @@ enum BlockParser {
     }
 
     /// The trimmed content of every cell of a row. A leading and a trailing pipe are optional; `\\|` is text.
-    static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
+    private static func tableCells(_ c: [UInt16], from start: Int) -> [NSRange] {
         var cells: [NSRange] = []
         var i = skip(c, from: start, where: isSpaceOrTab)
         if i < c.count, c[i] == ascii("|") { i += 1 }
         var cellStart = i
-        var escaped = false
+        var isEscaped = false
         while i < c.count {
-            if escaped {
-                escaped = false
+            if isEscaped {
+                isEscaped = false
             } else if c[i] == ascii("\\") {
-                escaped = true
+                isEscaped = true
             } else if c[i] == ascii("|") {
                 cells.append(trimmed(c, cellStart..<i))
                 cellStart = i + 1
@@ -248,13 +220,14 @@ enum BlockParser {
         return cells
     }
 
+    /// Adds a span for each `|` between cells; an escaped one is text.
     private static func markPipes(_ c: [UInt16], from start: Int, spans: inout [Span]) {
-        var escaped = false
+        var isEscaped = false
         for i in start..<c.count {
-            if escaped {
-                escaped = false
+            if isEscaped {
+                isEscaped = false
             } else if c[i] == ascii("\\") {
-                escaped = true
+                isEscaped = true
             } else if c[i] == ascii("|") {
                 spans.append(Span(.tableRule, NSRange(location: i, length: 1)))
             }
@@ -269,12 +242,15 @@ enum BlockParser {
         return NSRange(location: start, length: end - start)
     }
 
-    // MARK: Pieces
+    // MARK: Callouts, breaks, headings and lists
 
+    /// `[!type]` with an optional fold marker: the type, and where the header ends.
     private static func calloutHeader(_ c: [UInt16], at start: Int) -> (type: String, end: Int)? {
         guard start + 3 < c.count, c[start] == ascii("["), c[start + 1] == ascii("!") else { return nil }
         var end = start + 2
-        while end < c.count, isAlphanumeric(c[end]) || c[end] == ascii("-") || c[end] == ascii("_") { end += 1 }
+        while end < c.count, isDigit(c[end]) || isASCIILetter(c[end]) || c[end] == ascii("-") || c[end] == ascii("_") {
+            end += 1
+        }
         guard end > start + 2, end < c.count, c[end] == ascii("]") else { return nil }
         let type = String(decoding: c[(start + 2)..<end], as: UTF16.self).lowercased()
         end += 1
@@ -283,6 +259,7 @@ enum BlockParser {
         return (type, end)
     }
 
+    /// Three or more of one of `-`, `*` and `_`, with nothing but spaces between.
     private static func isThematicBreak(_ c: [UInt16], from start: Int) -> Bool {
         let character = c[start]
         guard character == ascii("-") || character == ascii("*") || character == ascii("_") else { return false }
@@ -310,6 +287,7 @@ enum BlockParser {
         return end
     }
 
+    /// The marker at `markerStart`, with its checkbox; nil when there is none.
     private static func listItem(_ c: [UInt16], markerStart: Int, indentColumns: Int) -> ListItem? {
         guard markerStart < c.count else { return nil }
         var markerEnd = markerStart
@@ -327,46 +305,42 @@ enum BlockParser {
         guard markerEnd == c.count || isSpaceOrTab(c[markerEnd]) else { return nil }
         let marker = String(decoding: c[markerStart..<markerEnd], as: UTF16.self)
         var contentStart = min(markerEnd + 1, c.count)
-        var checked: Bool?
+        var isChecked: Bool?
         let box = contentStart
         if box + 2 < c.count, c[box] == ascii("["), c[box + 2] == ascii("]"),
             box + 3 == c.count || isSpaceOrTab(c[box + 3])
         {
             switch c[box + 1] {
-            case ascii(" "): checked = false
-            case ascii("x"), ascii("X"): checked = true
+            case ascii(" "): isChecked = false
+            case ascii("x"), ascii("X"): isChecked = true
             default: break
             }
-            if checked != nil { contentStart = min(box + 4, c.count) }
+            if isChecked != nil { contentStart = min(box + 4, c.count) }
         }
         return ListItem(
-            indent: indentColumns, marker: marker, number: number, checked: checked, contentStart: contentStart)
+            indent: indentColumns, marker: marker, number: number, isChecked: isChecked, contentStart: contentStart)
     }
 
-    // MARK: Character helpers
+    // MARK: Reading characters
 
-    static func ascii(_ scalar: Unicode.Scalar) -> UInt16 { UInt16(scalar.value) }
-    static func isSpace(_ unit: UInt16) -> Bool { unit == 0x20 }
-    static func isSpaceOrTab(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 }
-    static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) }
-    static func isAlphanumeric(_ unit: UInt16) -> Bool {
-        isDigit(unit) || (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
-    }
-
-    static func skip(_ c: [UInt16], from start: Int, max: Int = .max, where predicate: (UInt16) -> Bool) -> Int {
+    /// The first index from `start` on whose unit does not pass, at most `max` further.
+    private static func skip(_ c: [UInt16], from start: Int, max: Int = .max, where predicate: (UInt16) -> Bool) -> Int
+    {
         var index = start
         while index < c.count, index - start < max, predicate(c[index]) { index += 1 }
         return index
     }
 
-    static func count(_ c: [UInt16], from start: Int, of unit: UInt16) -> Int {
+    /// How many of `unit` follow one another at `start`.
+    private static func count(_ c: [UInt16], from start: Int, of unit: UInt16) -> Int {
         skip(c, from: start, where: { $0 == unit }) - start
     }
 
+    /// The columns from `start` to `end`: a tab goes on to the next multiple of 4.
     private static func columns(_ c: [UInt16], from start: Int, to end: Int) -> Int {
         var column = 0
         for unit in c[start..<end] {
-            column = unit == 0x09 ? (column / 4 + 1) * 4 : column + 1
+            column = unit == ascii("\t") ? (column / 4 + 1) * 4 : column + 1
         }
         return column
     }

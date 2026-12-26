@@ -9,18 +9,31 @@ import AppKit
 /// `toggleBold(_:)`, `toggleItalic(_:)`, `toggleStrikethrough(_:)`, `toggleHighlight(_:)`, `insertMarkdownLink(_:)`,
 /// `performTableAction(_:)` and `toggleMarkdownSource(_:)`.
 public final class MarkdownTextView: NSTextView {
+    /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
+    /// never needs its shortcuts.
+    public static var formatMenu: NSMenuItem?
+
+    /// The editor this view belongs to, which carries out its keys and commands.
     weak var editor: MarkdownEditor?
+    /// What Esc does (`MarkdownEditor.onCancel`).
     var onCancel: (() -> Void)?
     /// The table commands, offered at the top of the right-click menu inside a table: items calling
     /// `performTableAction(_:)`, each tagged with its place in `TableAction.all`. The app sets it, in its language.
     public var tableMenu: NSMenuItem?
-    /// The app's Format menu, in its language, offered at the top of every note's right-click menu so formatting
-    /// never needs its shortcuts.
-    public static var formatMenu: NSMenuItem?
     /// Remind Me, offered at the top of the right-click menu on an unticked checklist item: items calling
     /// `performReminder(_:)`, tagged with a `ReminderPreset`'s raw value, or -1 to take the reminder away. The app sets
     /// it, in its language.
     public var reminderMenu: NSMenuItem?
+
+    // MARK: Scrolling
+
+    /// Every scroll to the caret comes through here, AppKit's own after each key too. Laid out first: until the edited
+    /// line is, TextKit measures the text without it, the view shrinks and jumps up, and a new last line stays under
+    /// the edge.
+    public override func scrollRangeToVisible(_ range: NSRange) {
+        textLayoutManager?.textViewportLayoutController.layoutViewport()
+        super.scrollRangeToVisible(range)
+    }
 
     // MARK: Keys
 
@@ -39,29 +52,21 @@ public final class MarkdownTextView: NSTextView {
     public override func insertNewline(_ sender: Any?) {
         // ⇧Return has no binding of its own, so it comes here too: the key press tells them apart.
         let event = NSApp.currentEvent
-        let shifted = event?.type == .keyDown && event?.modifierFlags.contains(.shift) == true
-        if editor?.handleNewline(splittingTable: shifted) != true { super.insertNewline(sender) }
+        let isShiftDown = event?.type == .keyDown && event?.modifierFlags.contains(.shift) == true
+        if editor?.handleNewline(splitsTable: isShiftDown) != true { super.insertNewline(sender) }
     }
 
     public override func insertTab(_ sender: Any?) {
-        if editor?.handleTab(outdent: false) != true { super.insertTab(sender) }
+        if editor?.handleTab(outdents: false) != true { super.insertTab(sender) }
     }
 
     public override func insertBacktab(_ sender: Any?) {
-        if editor?.handleTab(outdent: true) != true { super.insertBacktab(sender) }
+        if editor?.handleTab(outdents: true) != true { super.insertBacktab(sender) }
     }
 
-    /// ⌘⌫ clears the line; pressing it again on an already empty line removes the line break itself, so holding the
-    /// shortcut keeps deleting upwards.
+    /// ⌘⌫ clears the line up to the caret, or takes the line break before it (`EditCommands.deleteToLineStart`).
     public override func deleteToBeginningOfLine(_ sender: Any?) {
-        let selection = selectedRange()
-        // Reads one character of the storage; `string` would copy the whole text.
-        if selection.length == 0, selection.location > 0,
-            "\n\r\u{2029}".utf16.contains(textStorage!.mutableString.character(at: selection.location - 1))
-        {
-            return deleteBackward(sender)
-        }
-        super.deleteToBeginningOfLine(sender)
+        if editor?.handleDeleteToLineStart() != true { super.deleteToBeginningOfLine(sender) }
     }
 
     public override func cancelOperation(_ sender: Any?) {
@@ -83,19 +88,19 @@ public final class MarkdownTextView: NSTextView {
     }
 
     private var copyMarks: [(type: NSPasteboard.PasteboardType, value: String)] {
-        NSPasteboard.copyMarks(concealed: editor?.holdsEncryptedNote == true)
+        NSPasteboard.copyMarks(isConcealed: editor?.holdsEncryptedNote == true)
     }
 
-    // MARK: Pasting and dropping images
+    // MARK: Pasting and dropping pictures
 
-    /// Both ⌘V and a drop come through here. An image is saved next to the notes and written as Markdown;
+    /// Both ⌘V and a drop come through here. A picture is saved next to the notes and written as Markdown;
     /// anything else is pasted as usual.
     public override func readSelection(from pasteboard: NSPasteboard) -> Bool {
-        if editor?.insertImage(from: pasteboard) == true { return true }
+        if editor?.insertPicture(from: pasteboard) == true { return true }
         return super.readSelection(from: pasteboard)
     }
 
-    /// Plain text views do not take images or files on their own.
+    /// Plain text views do not take pictures or files on their own.
     public override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
         super.acceptableDragTypes + [.png, .tiff, .fileURL]
     }
@@ -117,9 +122,9 @@ public final class MarkdownTextView: NSTextView {
     }
 
     public override func mouseMoved(with event: NSEvent) {
-        let onText = pointerIsOnText(event)
-        editor?.pointerMoved(to: onText ? convert(event.locationInWindow, from: nil) : nil)
-        guard onText else { return }
+        let isOnText = pointerIsOnText(event)
+        editor?.pointerMoved(to: isOnText ? convert(event.locationInWindow, from: nil) : nil)
+        guard isOnText else { return }
         if showsResizeCursor(event) { return }
         super.mouseMoved(with: event)
     }
@@ -142,18 +147,24 @@ public final class MarkdownTextView: NSTextView {
         guard let root = window?.contentView else { return true }
         guard let hit = root.hitTest(root.convert(event.locationInWindow, from: nil)) else { return true }
         // The table's button lies inside the text view but is not text: over it, the I-beam the text view set fought
-        // the button's arrow, and the pointer flickered between them (the owner's report of 2026-10-06).
+        // the button's arrow, and the pointer flickered between them (the owner's report, 2026-10-06).
         if let button = editor?.tableButton, hit === button || hit.isDescendant(of: button) { return false }
         return hit === self || hit.isDescendant(of: self)
     }
 
     // MARK: Menu actions
 
+    /// Format → Bold.
     @objc public func toggleBold(_ sender: Any?) { editor?.toggleWrap("**") }
+    /// Format → Italic.
     @objc public func toggleItalic(_ sender: Any?) { editor?.toggleWrap("*") }
+    /// Format → Strikethrough.
     @objc public func toggleStrikethrough(_ sender: Any?) { editor?.toggleWrap("~~") }
+    /// Format → Highlight.
     @objc public func toggleHighlight(_ sender: Any?) { editor?.toggleWrap("==") }
+    /// Format → Add Link.
     @objc public func insertMarkdownLink(_ sender: Any?) { editor?.insertLink() }
+    /// An empty table at the caret.
     @objc public func insertMarkdownTable(_ sender: Any?) { editor?.insertTable() }
 
     /// A table command from a menu: the item's tag is the action's place in `TableAction.all`.
@@ -162,17 +173,19 @@ public final class MarkdownTextView: NSTextView {
         editor?.perform(TableAction.all[tag])
     }
 
+    /// Remind Me from a menu: the item's tag is a `ReminderPreset`'s raw value, or -1 to take the reminder away.
     @objc public func performReminder(_ sender: Any?) {
         guard let tag = (sender as? NSMenuItem)?.tag else { return }
         editor?.remind(tag < 0 ? nil : ReminderPreset(rawValue: tag))
     }
 
+    /// Shows the plain Markdown, or the live preview again.
     @objc public func toggleMarkdownSource(_ sender: Any?) {
         editor?.showsMarkdownSource.toggle()
     }
 
     /// Opens the system Emoji & Symbols viewer for this text view. The viewer inserts into the active app, so the
-    /// app is activated for the moment; the sheet hides the app again when it closes.
+    /// app is activated first.
     @objc public func showEmojiPicker(_ sender: Any?) {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
@@ -217,10 +230,10 @@ public final class MarkdownTextView: NSTextView {
             }
             return table.available.contains(action)
         case #selector(performReminder(_:)):
-            guard isEditable, let menuItem = item as? NSMenuItem, let has = editor?.reminderAtCaret else {
+            guard isEditable, let menuItem = item as? NSMenuItem, let hasReminder = editor?.hasReminderAtCaret else {
                 return false
             }
-            guard menuItem.tag >= 0 else { return has }
+            guard menuItem.tag >= 0 else { return hasReminder }
             let applies = ReminderPreset(rawValue: menuItem.tag)?.time(from: Date()) != nil
             menuItem.isHidden = !applies  // This Evening, from 18:00 on
             return applies
@@ -259,13 +272,14 @@ public final class MarkdownTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    /// The right-click menu starts with Format, and inside a table with the table's commands before it.
+    /// The right-click menu starts with Format, with the table's commands before it inside a table, and Remind Me on a
+    /// checklist item.
     public override func menu(for event: NSEvent) -> NSMenu? {
         guard let menu = super.menu(for: event) else { return nil }
         guard isEditable else { return menu }
         var top: [NSMenuItem] = []
         if let tableMenu, editor?.tableAtCaret != nil, let item = tableMenu.copy() as? NSMenuItem { top.append(item) }
-        if let reminderMenu, editor?.reminderAtCaret != nil, let item = reminderMenu.copy() as? NSMenuItem {
+        if let reminderMenu, editor?.hasReminderAtCaret != nil, let item = reminderMenu.copy() as? NSMenuItem {
             top.append(item)
         }
         if let item = Self.formatMenu?.copy() as? NSMenuItem { top.append(item) }
@@ -278,32 +292,5 @@ public final class MarkdownTextView: NSTextView {
     public override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         editor?.appearanceDidChange()
-    }
-}
-
-extension NSPasteboard {
-    /// The nspasteboard.org convention for naming the app a copy came from, by its bundle identifier. Clipboard
-    /// managers (Maccy since 2.4) otherwise credit the app in front when they notice the copy, and Leaf's sheet never
-    /// brings Leaf to the front: the copy went to the app it floats over.
-    public static let sourceType = PasteboardType("org.nspasteboard.source")
-
-    /// The nspasteboard.org mark for a secret: clipboard managers (Maccy among them) do not keep a copy that has it.
-    public static let concealedType = PasteboardType("org.nspasteboard.ConcealedType")
-
-    /// The marks a copy from Leaf carries, each with its value: with `concealed` (a copy from an encrypted note) that
-    /// clipboard managers should not keep it, then that it came from this app.
-    public static func copyMarks(concealed: Bool) -> [(type: PasteboardType, value: String)] {
-        var marks: [(type: PasteboardType, value: String)] = concealed ? [(concealedType, "")] : []
-        if let id = Bundle.main.bundleIdentifier { marks.append((sourceType, id)) }
-        return marks
-    }
-
-    /// Starts a copy: clears the pasteboard and declares Leaf's marks (`copyMarks`), then `types`, in one declaration,
-    /// and writes the marks; the caller then writes each of `types`. A clipboard manager that looks as soon as
-    /// `changeCount` moves never sees the content without the marks (final review, item 5).
-    public func markAsCopiedHere(declaring types: [PasteboardType], concealed: Bool = false) {
-        let marks = Self.copyMarks(concealed: concealed)
-        declareTypes(marks.map(\.type) + types, owner: nil)
-        for mark in marks { setString(mark.value, forType: mark.type) }
     }
 }

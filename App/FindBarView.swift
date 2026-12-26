@@ -15,14 +15,15 @@ struct FindBarView: View {
     /// A field at its narrowest, in points: it gives way before the buttons do.
     private static let fieldMinWidth: CGFloat = 60
 
+    /// The fields, the count and what the buttons do.
     @Bindable var model: FindModel
     @FocusState private var focus: Field?
 
     var body: some View {
         VStack(spacing: Look.Space.m) {
             HStack(spacing: Look.Space.s) {
-                SoftField(title: "Find in note", systemImage: "magnifyingglass", kind: .bare) {
-                    TextField("Find in note", text: $model.query)
+                SoftField(title: "Find in Note", systemImage: "magnifyingglass", kind: .bare) {
+                    TextField("Find in Note", text: $model.query)
                         .foregroundStyle(model.isBroken ? AnyShapeStyle(Look.danger) : AnyShapeStyle(.primary))
                         .focused($focus, equals: .query)
                         .onSubmit { model.onStep(1) }
@@ -32,7 +33,7 @@ struct FindBarView: View {
                 .layoutPriority(-1)  // the field shrinks; the buttons stay
                 // A text face, `.*`, in the accent while it is on (DS-3.2).
                 SoftIconButton(
-                    face: .text(".*"), label: "Regular expression", size: Look.IconButtonSize.small, isBordered: false,
+                    face: .text(".*"), label: "Regular Expression", size: Look.IconButtonSize.small, isBordered: false,
                     tint: model.isRegularExpression ? Look.accent : Look.muted, staysPressed: model.isRegularExpression
                 ) {
                     model.isRegularExpression.toggle()
@@ -106,12 +107,13 @@ struct FindBarView: View {
         .onChange(of: model.query) { model.onQuery(model.query) }
         .onAppear { DispatchQueue.main.async { focus = .query } }  // once the field is there (CV-11.6)
         .onChange(of: model.focusRequest) { focus = .query }
+        .tabGoesRound(model.isReplacing ? [.query, .replacement] : [.query], focus: $focus)
         .onExitCommand(perform: model.onDismiss)
     }
 
     private var counter: String {
         model.isBroken
-            ? String(localized: "Bad pattern")
+            ? String(localized: "Bad expression")
             : model.total == 0
                 ? String(localized: "No matches")
                 : String(

@@ -3,24 +3,36 @@
 
 import Foundation
 
-/// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and images,
+/// Inline syntax within one line: code spans, backslash escapes, autolinks and bare URLs, links and pictures,
 /// and emphasis via the CommonMark delimiter-run algorithm (`*`, `_`), plus `~~strikethrough~~`,
 /// `==highlight==` (exactly two characters), `#tags` and `[[wiki links]]`.
 /// Inline syntax never spans a line break (documented deviation).
 enum InlineParser {
+    /// A run of `*`, `_`, `~` or `=`.
     private struct Delimiter {
+        /// The character it is made of.
         var character: UInt16
-        var start: Int  // first unused character of the run
-        var count: Int  // unused characters left
-        let originalStart: Int  // stable identity: runs never overlap
+        /// The first character of the run not used yet.
+        var start: Int
+        /// The characters of the run not used yet.
+        var count: Int
+        /// Where the run began: it tells runs apart, since they never overlap.
+        let originalStart: Int
+        /// How long the run was.
         let originalCount: Int
+        /// It may begin emphasis.
         let canOpen: Bool
+        /// It may end emphasis.
         let canClose: Bool
     }
 
+    /// A `[` or `![` that may open a link or a picture.
     private struct Bracket {
+        /// Where it is; for a picture, where its `!` is.
         let start: Int
-        let isImage: Bool
+        /// A `![`, rather than a `[`.
+        let isPicture: Bool
+        /// How many delimiters came before it: emphasis inside the link pairs only the later ones.
         let delimiterBottom: Int
     }
 
@@ -30,6 +42,7 @@ enum InlineParser {
     private struct TitleSearches {
         private var last: [UInt16: (from: Int, close: Int?)] = [:]
 
+        /// Where the next unescaped `closing` from `start` on is.
         mutating func close(_ closing: UInt16, in c: [UInt16], from start: Int, end: Int) -> Int? {
             if let (from, close) = last[closing], from <= start, start <= (close ?? end) { return close }
             let close = (start..<end).first { c[$0] == closing && c[$0 - 1] != ascii("\\") }
@@ -38,28 +51,48 @@ enum InlineParser {
         }
     }
 
-    /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
-    private static func wikiLinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
-        var i = start
-        while i + 1 < end {
-            if c[i] == ascii("]") && c[i + 1] == ascii("]") { return i > start ? i : nil }
-            if c[i] == ascii("[") { return nil }
-            i += 1
+    /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
+    /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
+    /// took time n·√n.
+    private struct BacktickRuns {
+        private var starts: [Int: [Int]]?
+        /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.
+        private var passed: [Int: Int] = [:]
+
+        /// Where the next run of `length` backticks from `start` on is.
+        mutating func close(length: Int, from start: Int, in c: [UInt16], end: Int) -> Int? {
+            let starts = self.starts ?? Self.runs(in: c, from: start, end: end)
+            self.starts = starts
+            guard let runs = starts[length] else { return nil }
+            var next = passed[length, default: 0]
+            while next < runs.count, runs[next] < start { next += 1 }
+            passed[length] = next
+            return next < runs.count ? runs[next] : nil
         }
-        return nil
+
+        private static func runs(in c: [UInt16], from start: Int, end: Int) -> [Int: [Int]] {
+            var runs: [Int: [Int]] = [:]
+            var i = start
+            while i < end {
+                guard c[i] == ascii("`") else {
+                    i += 1
+                    continue
+                }
+                let length = runLength(c, from: i, end: end)
+                runs[length, default: []].append(i)
+                i += length
+            }
+            return runs
+        }
     }
 
-    /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
-    /// starting with a digit, so `#1` and `x#y` are plain text.
-    private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
-        func isName(_ index: Int) -> Bool { TagSyntax.isNameCharacter(at: index, count: c.count) { c[$0] } }
-        if start > range.lowerBound, isName(start - 1) { return nil }
-        var i = start + 1
-        guard i < range.upperBound, isName(i), !isDigit(c[i]) else { return nil }
-        while i < range.upperBound, isName(i) { i += 1 }
-        return i
-    }
+    /// The most digits read of a number in a picture's size.
+    private static let mostSizeDigits = 5
 
+    // MARK: Parsing
+
+    /// The inline spans of one line, in the order they are found. `c` is the line's UTF-16 units, here and in the
+    /// helpers; only `range` of it is read as inline syntax.
     static func parse(_ c: [UInt16], range: Range<Int>) -> [Span] {
         var spans: [Span] = []
         var delimiters: [Delimiter] = []
@@ -123,7 +156,7 @@ enum InlineParser {
                 i += run
 
             case ascii("!") where i + 1 < end && c[i + 1] == ascii("["):
-                push(Bracket(start: i, isImage: true, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isPicture: true, delimiterBottom: delimiters.count))
                 i += 2
 
             case ascii("[") where i + 1 < end && c[i + 1] == ascii("["):
@@ -134,12 +167,12 @@ enum InlineParser {
                     spans.append(Span(.syntax, NSRange(location: close, length: 2)))
                     i = close + 2
                 } else {
-                    push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                    push(Bracket(start: i, isPicture: false, delimiterBottom: delimiters.count))
                     i += 1
                 }
 
             case ascii("["):
-                push(Bracket(start: i, isImage: false, delimiterBottom: delimiters.count))
+                push(Bracket(start: i, isPicture: false, delimiterBottom: delimiters.count))
                 i += 1
 
             case ascii("#"):
@@ -152,27 +185,27 @@ enum InlineParser {
                 }
 
             case ascii("]"):
-                guard let opener = brackets.popLast(), opener.isImage || brackets.count >= inactiveBelow,
+                guard let opener = brackets.popLast(), opener.isPicture || brackets.count >= inactiveBelow,
                     let destination = inlineDestination(c, from: i + 1, end: end, titles: &titles)
                 else {
                     i += 1
                     continue
                 }
-                let openerLength = opener.isImage ? 2 : 1
+                let openerLength = opener.isPicture ? 2 : 1
                 var textRange = NSRange(location: opener.start + openerLength, length: i - opener.start - openerLength)
-                let size = opener.isImage ? imageSize(c, closing: textRange) : nil
+                let size = opener.isPicture ? pictureSize(c, closing: textRange) : nil
                 if let size { textRange.length = size.start - textRange.location }
                 spans.append(Span(.syntax, NSRange(location: opener.start, length: openerLength)))
                 spans.append(
                     Span(
-                        opener.isImage
+                        opener.isPicture
                             ? .image(source: destination.url, width: size?.width)
                             : .link(destination: destination.url),
                         textRange))
                 if let size { spans.append(Span(.syntax, NSRange(location: size.start, length: i - size.start))) }
                 spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
                 processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
-                if !opener.isImage { inactiveBelow = brackets.count }
+                if !opener.isPicture { inactiveBelow = brackets.count }
                 i = destination.end
 
             case ascii("h"), ascii("w"):
@@ -195,31 +228,7 @@ enum InlineParser {
 
     // MARK: Emphasis (CommonMark "process emphasis")
 
-    /// `|300` or `|300x200` closing an image's alt text, a picture's size as Obsidian writes it: where the `|` is,
-    /// and the width in points. The height is left out: a picture keeps its own proportions.
-    private static func imageSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
-        var i = NSMaxRange(alt)
-        func number() -> Int? {  // read backwards, at most five digits
-            var value = 0
-            var scale = 1
-            let end = i
-            while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
-                value += Int(c[i - 1] - 0x30) * scale
-                scale *= 10
-                i -= 1
-            }
-            return i < end ? value : nil
-        }
-        guard var width = number() else { return nil }
-        if i > alt.location, c[i - 1] == ascii("x") {
-            i -= 1
-            guard let first = number() else { return nil }
-            width = first
-        }
-        guard i > alt.location, c[i - 1] == ascii("|"), width > 0 else { return nil }
-        return (i - 1, width)
-    }
-
+    /// Pairs the delimiters from `bottom` on, adds their spans, and takes them off the list.
     private static func processEmphasis(_ delimiters: inout [Delimiter], bottom: Int, into spans: inout [Span]) {
         // Per closer kind, the run where a previous opener search failed: searching below it again is pointless,
         // which keeps pathological lines linear. Keyed by text position.
@@ -276,6 +285,7 @@ enum InlineParser {
         delimiters.removeSubrange(bottom...)
     }
 
+    /// Whether two runs of one character may pair.
     private static func matches(_ opener: Delimiter, _ closer: Delimiter) -> Bool {
         guard opener.character == ascii("*") || opener.character == ascii("_") else {
             return opener.originalCount == 2 && closer.originalCount == 2
@@ -291,6 +301,7 @@ enum InlineParser {
         return true
     }
 
+    /// Whether a run may open and may close emphasis, by the characters around it (CommonMark).
     private static func flanking(_ c: [UInt16], runStart: Int, runEnd: Int, range: Range<Int>, character: UInt16)
         -> (canOpen: Bool, canClose: Bool)
     {
@@ -300,51 +311,39 @@ enum InlineParser {
         let afterIsSpace = after.map(isUnicodeWhitespace) ?? true
         let beforeIsPunctuation = before.map(isUnicodePunctuation) ?? false
         let afterIsPunctuation = after.map(isUnicodePunctuation) ?? false
-        let leftFlanking = !afterIsSpace && (!afterIsPunctuation || beforeIsSpace || beforeIsPunctuation)
-        let rightFlanking = !beforeIsSpace && (!beforeIsPunctuation || afterIsSpace || afterIsPunctuation)
+        let isLeftFlanking = !afterIsSpace && (!afterIsPunctuation || beforeIsSpace || beforeIsPunctuation)
+        let isRightFlanking = !beforeIsSpace && (!beforeIsPunctuation || afterIsSpace || afterIsPunctuation)
         if character == ascii("_") {  // no intraword emphasis with underscores
             return (
-                leftFlanking && (!rightFlanking || beforeIsPunctuation),
-                rightFlanking && (!leftFlanking || afterIsPunctuation)
+                isLeftFlanking && (!isRightFlanking || beforeIsPunctuation),
+                isRightFlanking && (!isLeftFlanking || afterIsPunctuation)
             )
         }
-        return (leftFlanking, rightFlanking)
+        return (isLeftFlanking, isRightFlanking)
     }
 
-    // MARK: Links, code spans, URLs
+    // MARK: Links, pictures, tags and addresses
 
-    /// The backtick runs of the line after the first opening one, read once, by length: a code span closes at the next
-    /// run as long as its opening one. Searched from the opening run each time, unmatched runs of different lengths
-    /// took time n·√n (inventory 3.4).
-    private struct BacktickRuns {
-        private var starts: [Int: [Int]]?
-        /// Per length, the first run in `starts` not yet passed: openings only move forward along the line.
-        private var passed: [Int: Int] = [:]
-
-        mutating func close(length: Int, from start: Int, in c: [UInt16], end: Int) -> Int? {
-            let starts = self.starts ?? Self.runs(in: c, from: start, end: end)
-            self.starts = starts
-            guard let runs = starts[length] else { return nil }
-            var next = passed[length, default: 0]
-            while next < runs.count, runs[next] < start { next += 1 }
-            passed[length] = next
-            return next < runs.count ? runs[next] : nil
+    /// The `]]` that closes a wiki link opened at `start`, or nil when there is none or the name is empty.
+    private static func wikiLinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
+        var i = start
+        while i + 1 < end {
+            if c[i] == ascii("]") && c[i + 1] == ascii("]") { return i > start ? i : nil }
+            if c[i] == ascii("[") { return nil }
+            i += 1
         }
+        return nil
+    }
 
-        private static func runs(in c: [UInt16], from start: Int, end: Int) -> [Int: [Int]] {
-            var runs: [Int: [Int]] = [:]
-            var i = start
-            while i < end {
-                guard c[i] == ascii("`") else {
-                    i += 1
-                    continue
-                }
-                let length = runLength(c, from: i, end: end)
-                runs[length, default: []].append(i)
-                i += length
-            }
-            return runs
-        }
+    /// The end of a `#tag` starting at `start`: letters, digits, `_`, `-` and `/`, after a boundary, and never
+    /// starting with a digit, so `#1` and `x#y` are plain text.
+    private static func tagEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
+        func isName(_ index: Int) -> Bool { TagSyntax.isNameCharacter(at: index, count: c.count) { c[$0] } }
+        if start > range.lowerBound, isName(start - 1) { return nil }
+        var i = start + 1
+        guard i < range.upperBound, isName(i), !isDigit(c[i]) else { return nil }
+        while i < range.upperBound, isName(i) { i += 1 }
+        return i
     }
 
     /// `(destination "optional title")` right after `]`; returns the URL and the index after `)`. Parentheses in a
@@ -395,6 +394,32 @@ enum InlineParser {
         return (String(decoding: c[urlStart..<urlEnd], as: UTF16.self), i + 1)
     }
 
+    /// `|300` or `|300x200` closing a picture's alt text, its size as Obsidian writes it: where the `|` is, and the
+    /// width in points. The height is left out: a picture keeps its own proportions.
+    private static func pictureSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
+        var i = NSMaxRange(alt)
+        // Read backwards.
+        func number() -> Int? {
+            var value = 0
+            var scale = 1
+            let end = i
+            while i > alt.location, end - i < mostSizeDigits, isDigit(c[i - 1]) {
+                value += Int(c[i - 1] - ascii("0")) * scale
+                scale *= 10
+                i -= 1
+            }
+            return i < end ? value : nil
+        }
+        guard var width = number() else { return nil }
+        if i > alt.location, c[i - 1] == ascii("x") {
+            i -= 1
+            guard let first = number() else { return nil }
+            width = first
+        }
+        guard i > alt.location, c[i - 1] == ascii("|"), width > 0 else { return nil }
+        return (i - 1, width)
+    }
+
     /// `<scheme:...>` with a 2–32 character scheme and no spaces; returns the index of `>`.
     private static func autolinkEnd(_ c: [UInt16], from start: Int, end: Int) -> Int? {
         var i = start + 1
@@ -408,7 +433,7 @@ enum InlineParser {
             return nil
         }
         while i < end, c[i] != ascii(">") {
-            if c[i] <= 0x20 || c[i] == ascii("<") { return nil }
+            if c[i] <= ascii(" ") || c[i] == ascii("<") { return nil }
             i += 1
         }
         return i < end ? i : nil
@@ -427,7 +452,7 @@ enum InlineParser {
             return nil
         }
         var end = start + prefix.count
-        while end < range.upperBound, c[end] > 0x20, c[end] != ascii("<") { end += 1 }
+        while end < range.upperBound, c[end] > ascii(" "), c[end] != ascii("<") { end += 1 }
         // Trailing punctuation and unbalanced closing parentheses are not part of the URL. The parentheses are counted
         // once: counted again for each one trimmed, a URL ending in many took quadratic time (audit PERF-1).
         var unbalanced = c[start..<end].reduce(0) { $0 + ($1 == ascii(")") ? 1 : $1 == ascii("(") ? -1 : 0) }
@@ -448,14 +473,7 @@ enum InlineParser {
         return end > start + prefix.count ? end : nil
     }
 
-    // MARK: Character helpers
-
-    private static func ascii(_ scalar: Unicode.Scalar) -> UInt16 { UInt16(scalar.value) }
-    private static func isSpaceOrTab(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 }
-    private static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) }
-    private static func isASCIILetter(_ unit: UInt16) -> Bool {
-        (0x41...0x5A).contains(unit) || (0x61...0x7A).contains(unit)
-    }
+    // MARK: Reading characters
 
     private static func isASCIIPunctuation(_ unit: UInt16) -> Bool {
         (0x21...0x2F).contains(unit) || (0x3A...0x40).contains(unit) || (0x5B...0x60).contains(unit)
@@ -468,17 +486,11 @@ enum InlineParser {
         return i - start
     }
 
-    private static func skipSpaces(_ c: [UInt16], from start: Int, end: Int) -> Int {
-        var i = start
-        while i < end, isSpaceOrTab(c[i]) { i += 1 }
-        return i
-    }
-
     private static func hasPrefix(_ c: [UInt16], _ prefix: [UInt16], at start: Int, end: Int) -> Bool {
         guard start + prefix.count <= end else { return false }
         for (offset, unit) in prefix.enumerated() {
             let character = c[start + offset]
-            let lowered = (0x41...0x5A).contains(character) ? character + 0x20 : character
+            let lowered = isASCIICapital(character) ? character + (ascii("a") - ascii("A")) : character
             if lowered != unit { return false }
         }
         return true
@@ -487,7 +499,7 @@ enum InlineParser {
     private static func scalar(_ c: [UInt16], endingAt index: Int) -> Unicode.Scalar? {
         let last = c[index - 1]
         if UTF16.isTrailSurrogate(last), index >= 2, UTF16.isLeadSurrogate(c[index - 2]) {
-            return combine(c[index - 2], last)
+            return unicodeScalar(lead: c[index - 2], trail: last)
         }
         return Unicode.Scalar(last)
     }
@@ -495,13 +507,9 @@ enum InlineParser {
     private static func scalar(_ c: [UInt16], startingAt index: Int) -> Unicode.Scalar? {
         let first = c[index]
         if UTF16.isLeadSurrogate(first), index + 1 < c.count, UTF16.isTrailSurrogate(c[index + 1]) {
-            return combine(first, c[index + 1])
+            return unicodeScalar(lead: first, trail: c[index + 1])
         }
         return Unicode.Scalar(first)
-    }
-
-    private static func combine(_ lead: UInt16, _ trail: UInt16) -> Unicode.Scalar? {
-        Unicode.Scalar(0x10000 + (UInt32(lead) - 0xD800) << 10 + (UInt32(trail) - 0xDC00))
     }
 
     /// CommonMark: Unicode Zs, tab, line feed, form feed, carriage return.

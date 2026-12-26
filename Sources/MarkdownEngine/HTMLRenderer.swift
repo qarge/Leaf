@@ -6,12 +6,12 @@ import Foundation
 extension MarkdownDocument {
     /// The note as a standalone HTML page: the same document the editor shows, with a small stylesheet.
     /// - Parameters:
-    ///   - webImages: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes PDF
-    ///     and rich text, downloads pictures on the main thread and can block for a minute.
+    ///   - showsWebPictures: `false` turns pictures from the web into links to them. AppKit's HTML import, which makes
+    ///     PDF and rich text, downloads pictures on the main thread and can block for a minute.
     ///   - pictureAddress: the address to put in place of a picture's source, such as a `data:` address that carries
     ///     the picture inside the page; `nil` keeps the source as written.
     public func htmlPage(
-        title: String, webImages: Bool = true, pictureAddress: @escaping (String) -> String? = { _ in nil }
+        title: String, showsWebPictures: Bool = true, pictureAddress: @escaping (String) -> String? = { _ in nil }
     ) -> String {
         """
         <!DOCTYPE html>
@@ -19,30 +19,33 @@ extension MarkdownDocument {
         <head>
         <meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
-        <title>\(HTML.escape(title))</title>
+        <title>\(HTMLRenderer.escape(title))</title>
         <style>
-        \(HTML.style)
+        \(HTMLRenderer.style)
         </style>
         </head>
         <body>
-        \(HTML.body(of: self, pictures: HTML.Pictures(web: webImages, address: pictureAddress)))</body>
+        \(HTMLRenderer.body(of: self, pictures: HTMLRenderer.Pictures(showsWeb: showsWebPictures, address: pictureAddress)))</body>
         </html>
         """
     }
 
     /// The note's markup without the page around it, for the pasteboard and for RTF and PDF.
-    public var htmlBody: String { HTML.body(of: self) }
+    var htmlBody: String { HTMLRenderer.body(of: self) }
 }
 
 /// Markdown to HTML. Blocks come from the line facts, inline markup from the spans of each line, so the export
 /// matches what the editor shows. A list item is one line: the parser classifies every line on its own.
-enum HTML {
+enum HTMLRenderer {
     /// How the page shows pictures: see `htmlPage`.
     struct Pictures {
-        var web = true
+        /// False turns a picture from the web into a link to it.
+        var showsWeb = true
+        /// The address to put in place of a picture's source; nil keeps the source.
         var address: (String) -> String? = { _ in nil }
     }
 
+    /// The page's stylesheet.
     static let style = """
         body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
                max-width: 44em; margin: 3em auto; padding: 0 1.5em; color: #1c1c1e; }
@@ -65,31 +68,40 @@ enum HTML {
         }
         """
 
+    /// Schemes an exported link or picture may use: the safe ones, files and FTP. Anything else — `javascript:`,
+    /// `data:`, `vbscript:` — would run in the browser that opens the page, so it becomes a dead link (audit ED-2).
+    private static let allowedSchemes = LinkScheme.safe.union(["file", "ftp"])
+
+    // MARK: Blocks
+
+    /// The markup of the whole note, without the page around it.
     static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
         var quotes = 0  // open <blockquote> elements
-        var lists: [(indent: Int, ordered: Bool)] = []
-        var paragraph = false
-        var code = false
-        var table = false
+        var lists: [(indent: Int, isOrdered: Bool)] = []
+        var isInParagraph = false
+        var isInCode = false
+        var isInTable = false
 
         func closeTable() {
-            if table { out += "</table>\n" }
-            table = false
+            if isInTable { out += "</table>\n" }
+            isInTable = false
         }
 
         func closeParagraph() {
-            if paragraph { out += "</p>\n" }
-            paragraph = false
+            if isInParagraph { out += "</p>\n" }
+            isInParagraph = false
         }
+
         func closeLists(downTo indent: Int = -1) {
             closeParagraph()
             closeTable()
             while let last = lists.last, last.indent > indent {
-                out += "</li>\n" + (last.ordered ? "</ol>\n" : "</ul>\n")
+                out += "</li>\n" + (last.isOrdered ? "</ol>\n" : "</ul>\n")
                 lists.removeLast()
             }
         }
+
         func setQuotes(_ depth: Int, callout: String?) {
             guard depth != quotes else { return }
             closeLists()
@@ -110,7 +122,7 @@ enum HTML {
             let spans = document.spans(inLineAt: index)
             let text = document.string as NSString
 
-            if code, case .code = info.block {
+            if isInCode, case .code = info.block {
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"
                 continue
             }
@@ -121,20 +133,20 @@ enum HTML {
                     setQuotes(info.quoteDepth, callout: info.callout)
                     let attribute = language.map { " class=\"language-\(escape($0))\"" } ?? ""
                     out += "<pre><code\(attribute)>"
-                    code = true
+                    isInCode = true
                 } else {
                     out += "</code></pre>\n"
-                    code = false
+                    isInCode = false
                 }
             case .code:
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"
             case .table(let info):
                 guard info.row != .delimiter else { continue }  // the delimiter row is markup, not text
-                if !table {
+                if !isInTable {
                     closeLists()
                     setQuotes(0, callout: nil)  // the parser only reads tables outside quotes
                     out += "<table>\n"
-                    table = true
+                    isInTable = true
                 }
                 let tag = info.row == .header ? "th" : "td"
                 out += "<tr>"
@@ -162,27 +174,32 @@ enum HTML {
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
                     closeLists(downTo: item.indent)
+                    if let last = lists.last, last == (item.indent, !item.isOrdered) {
+                        closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
+                    }
                     if lists.last?.indent != item.indent {
-                        out += item.isOrdered ? "<ol>\n" : "<ul>\n"
+                        // Counted from the first item's number, as a blank line in a list ends it here.
+                        let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
+                        out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
                         lists.append((item.indent, item.isOrdered))
                     } else {
                         out += "</li>\n"
                     }
-                    let box = item.checked.map {
+                    let box = item.isChecked.map {
                         "<input type=\"checkbox\" disabled\($0 ? " checked" : "")> "
                     }
                     out += "<li\(box == nil ? "" : " class=\"task\"")>\(box ?? "")\(content)"
                 } else if !lists.isEmpty {
                     out += "<br>\n" + content  // a wrapped line of the item above
-                } else if paragraph {
+                } else if isInParagraph {
                     out += "<br>\n" + content
                 } else {
                     out += "<p>" + content
-                    paragraph = true
+                    isInParagraph = true
                 }
             }
         }
-        if code { out += "</code></pre>\n" }
+        if isInCode { out += "</code></pre>\n" }
         closeLists()
         setQuotes(0, callout: nil)
         return out
@@ -200,11 +217,12 @@ enum HTML {
 
     /// The code of a line inside a fenced block, without any quote markers before it.
     private static func codeText(of line: MarkdownDocument.Line, spans: [Span], in text: NSString) -> String {
-        let code = spans.first { if case .codeBlock = $0.kind { true } else { false } }
-        guard let code else { return text.substring(with: line.range) }
+        guard let code = spans.first(where: \.kind.isCodeBlock) else { return text.substring(with: line.range) }
         return text.substring(
             with: NSRange(location: line.range.location + code.range.location, length: code.range.length))
     }
+
+    // MARK: Inline markup
 
     /// One line's inline markup. Syntax and the markers of blocks are dropped, so only the text is left.
     private static func inline(
@@ -245,6 +263,7 @@ enum HTML {
         return out + plain(cursor, NSMaxRange(range))
     }
 
+    /// The element a span stands for, around its content; nothing for markup.
     private static func wrap(_ span: Span, content: String, pictures: Pictures) -> String {
         switch span.kind {
         case .syntax, .listMarker, .taskMarker, .quoteMarker, .calloutMarker, .fence, .thematicBreak, .tableRule:
@@ -259,7 +278,7 @@ enum HTML {
         case .image(let source, let width):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
             let alt = content.replacing(/<[^>]*>/, with: "")
-            if !pictures.web, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
+            if !pictures.showsWeb, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
             let size = width.map { " width=\"\($0)\"" } ?? ""
             let address = pictures.address(source).map(escape) ?? url(source)
             return "<img src=\"\(address)\" alt=\"\(alt)\"\(size)>"
@@ -270,6 +289,8 @@ enum HTML {
         case .heading, .codeBlock, .codeToken, .reminder: return content
         }
     }
+
+    // MARK: Text and addresses
 
     /// Escapes by Unicode scalar, not by Character: a quote followed by a combining mark is one Character, and
     /// escaping Characters would let it close an attribute in the exported page (audit ED-1).
@@ -288,20 +309,17 @@ enum HTML {
         return String(out)
     }
 
-    /// Schemes an exported link or picture may use: the safe ones, files and FTP. Anything else — `javascript:`,
-    /// `data:`, `vbscript:` — would run in the browser that opens the page, so it becomes a dead link (audit ED-2).
-    private static let allowedSchemes = LinkScheme.safe.union(["file", "ftp"])
-
     /// The scheme a browser reads: it ignores whitespace and control characters inside one ("java\tscript:").
     private static func scheme(of destination: String) -> String? {
         let squeezed = destination.unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }
         return LinkScheme.of(String(String.UnicodeScalarView(squeezed)))
     }
 
+    /// Whether a source has a scheme other than `file:`.
     private static func isWeb(_ source: String) -> Bool { scheme(of: source).map { $0 != "file" } ?? false }
 
     /// Whether a destination may stay in the page; one without a scheme is a relative path and stays.
-    static func isAllowed(_ destination: String) -> Bool {
+    private static func isAllowed(_ destination: String) -> Bool {
         scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 

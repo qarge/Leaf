@@ -8,10 +8,6 @@ import SwiftUI
 /// The first-launch tour, one idea per step over a moving gradient: what Leaf is, the key that summons it, the other
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
-    let onStart: () -> Void
-    /// After another notes folder was chosen, as from Settings.
-    let onNotesFolderChange: (URL) -> Void
-
     private enum Step: Int, CaseIterable {
         case hello, summon, shortcuts, look, inside, ready
     }
@@ -31,6 +27,13 @@ struct WelcomeView: View {
     /// The size the main shortcut's keys are drawn at, as the summon page's picture.
     private static let summonKeysSize: CGFloat = 24
 
+    /// Keeps the folder choice waiting while a restore runs.
+    let backups: BackupModel
+    /// Closes the tour.
+    let onStart: () -> Void
+    /// After another notes folder was chosen, as from Settings.
+    let onNotesFolderChange: (URL) -> Void
+
     @State private var step = Step.hello
     /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
     @State private var shortcutsChanged = 0
@@ -48,7 +51,7 @@ struct WelcomeView: View {
 
             VStack(spacing: 0) {
                 // Clear over the backdrop, not a toolbar strip (DS-3.16).
-                HStack {
+                HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     if step != .ready {
                         Button("Skip", action: onStart)
@@ -88,7 +91,7 @@ struct WelcomeView: View {
         .onAppear { DispatchQueue.main.async { isFocused = true } }  // once it is there (CV-11.6)
         .overlay {
             if let fontChooser {
-                FontChooser(model: fontChooser) { self.fontChooser = nil }.accessibilityAddTraits(.isModal)
+                FontChooserView(model: fontChooser) { self.fontChooser = nil }
             }
         }
         // Keys the chooser leaves alone never turn the page under it.
@@ -141,7 +144,7 @@ struct WelcomeView: View {
                     .shadow(color: Look.Shadow.card.color, radius: Look.Shadow.card.radius, y: Look.Shadow.card.y)
             } content: {
                 ScreenCard {
-                    ShortcutRecorderRow(.toggleSheet, title: "Show or hide the sheet") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.toggleSheet, title: "Show or Hide the Sheet") { shortcutsChanged += 1 }
                 }
             }
         case .shortcuts:
@@ -150,9 +153,9 @@ struct WelcomeView: View {
                 IconTile(systemImage: "command", colors: Look.Tile.shortcuts, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {
-                    ShortcutRecorderRow(.newNote, title: "New note") { shortcutsChanged += 1 }
-                    ShortcutRecorderRow(.gallery, title: "All notes") { shortcutsChanged += 1 }
-                    ShortcutRecorderRow(.todaysNote, title: "Today's note") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.newNote, title: "New Note") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.gallery, title: "Show Gallery") { shortcutsChanged += 1 }
+                    ShortcutRecorderRow(.todaysNote, title: "Today’s Note") { shortcutsChanged += 1 }
                 }
             }
         case .look:
@@ -174,33 +177,36 @@ struct WelcomeView: View {
                         ForEach(Self.insideKeys, id: \.key) { item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
-                                Text(item.what)
+                                Text(item.title)
                             }
                         }
                     }
                 }
             }
         case .ready:
-            WelcomePage("You're all set", "Your notes are plain Markdown files, in a folder you choose.") {
+            WelcomePage("You are all set", "Your notes are plain Markdown files, in a folder you choose.") {
                 HeroMark(systemImage: "checkmark", font: Self.checkSymbol)
             } content: {
                 ScreenCard {  // the subtitle says what the files are (the owner's report, 2026-12-05)
                     FolderRow(
                         title: "Notes", path: notesFolderPath,
                         detail: "Pick a folder in iCloud Drive to have them on every Mac.",
-                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder)
+                        chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
+                    )
+                    // A restore started in Settings opens its folder anew as it ends, over one chosen meanwhile.
+                    .disabled(backups.isRestoring)
                 }
             }
         }
     }
 
-    private static var insideKeys: [(key: String, what: LocalizedStringKey)] {
+    private static var insideKeys: [(key: String, title: LocalizedStringKey)] {
         [
-            (KeyboardShortcuts.Name.sheetNewNote.label, "New note"),
-            (KeyboardShortcuts.Name.sheetGallery.label, "All notes"),
-            (KeyboardShortcuts.Name.sheetSearch.label, "Search notes"),
-            (KeyboardShortcuts.Name.sheetFind.label, "Find in note"),
-            (KeyboardShortcuts.Name.sheetShortcuts.label, "All shortcuts"),
+            (KeyboardShortcuts.Name.sheetNewNote.label, "New Note"),
+            (KeyboardShortcuts.Name.sheetGallery.label, "Show Gallery"),
+            (KeyboardShortcuts.Name.sheetSearch.label, "Search All Notes"),
+            (KeyboardShortcuts.Name.sheetFind.label, "Find in Note"),
+            (KeyboardShortcuts.Name.sheetShortcuts.label, "Keyboard Shortcuts"),
         ]
     }
 
@@ -208,14 +214,14 @@ struct WelcomeView: View {
     private var footer: some View {
         ZStack {
             StepMark(step: step.rawValue, count: Step.allCases.count)
-            HStack {
+            HStack(spacing: 0) {
                 if step != .hello {
                     SoftTextButton(title: "Back", isProminent: true) { go(-1) }  // painted like Next (DS-3.3)
                         .accessibilityIdentifier("welcomeBack")
                 }
                 Spacer()
                 if step == .ready {
-                    SoftTextButton(title: "Start writing", isProminent: true, action: onStart)
+                    SoftTextButton(title: "Start Writing", isProminent: true, action: onStart)
                         .accessibilityIdentifier("startWritingButton")
                 } else {
                     SoftTextButton(title: "Next", isProminent: true) { go(1) }
@@ -230,11 +236,7 @@ struct WelcomeView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard
-            let url = FolderRow.chooseFolder(
-                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
-            url.path != notesFolderPath
-        else { return }
+        guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }
@@ -246,7 +248,8 @@ struct WelcomeView: View {
 }
 
 extension EnvironmentValues {
-    /// Whether Welcome's pages show their pictures: off on a sheet too short for them.
+    /// Whether Welcome's pages show their pictures: off on a sheet too short for them. Not private: the
+    /// views of this file use it.
     @Entry fileprivate var showsWelcomeArt = true
 }
 
@@ -259,11 +262,11 @@ private struct WelcomePage<Art: View, Content: View>: View {
     /// The subtitle's face, between the body and a headline (DS-2.4).
     private static var subtitleFont: Font { .system(size: 15, weight: .medium) }
 
+    @Environment(\.showsWelcomeArt) private var showsArt
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
     @ViewBuilder let art: Art
     @ViewBuilder let content: Content
-    @Environment(\.showsWelcomeArt) private var showsArt
 
     init(
         _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> Art,
@@ -402,7 +405,8 @@ private struct WelcomeBackdrop: View {
     }
 
     private func color(_ hue: Double, saturation: Double, brightness: Double) -> Color {
-        Color(hue: (hue + hueShift).truncatingRemainder(dividingBy: 1), saturation: saturation, brightness: brightness)
+        let shifted = (hue + hueShift).truncatingRemainder(dividingBy: 1)
+        return Color(hue: shifted, saturation: saturation, brightness: brightness)
     }
 
     /// Corners stay put, edge points slide along their edge, the centre wanders.

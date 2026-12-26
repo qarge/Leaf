@@ -9,35 +9,54 @@ import Foundation
 /// Lines end at `\n`, `\r\n`, `\r` or U+2029 (the same paragraph separators TextKit uses). A text ending
 /// with a separator has one more, empty, line.
 public final class MarkdownDocument {
+    /// One line and its block-level facts.
     public struct Line: Hashable, Sendable {
+        /// Its place in the document, counting from 0.
         public let index: Int
         /// The line's text, without its separator, in document coordinates.
         public let range: NSRange
         /// Length of the separator after the line: 0 (last line), 1 or 2 (`\r\n`).
         public let separatorLength: Int
+        /// What the line is.
         public let info: LineInfo
     }
 
+    /// A line as it is kept between edits.
     private struct Record {
+        /// Where the line starts in the document.
         var start: Int
+        /// Without its separator.
         var length: Int
+        /// As `Line.separatorLength`.
         var separatorLength: Int
+        /// Its block-level parse.
         var parsed: ParsedLine
-        var inlineSpans: [Span]?  // computed on first request
+        /// Every span of the line, found when they are first asked for.
+        var spans: [Span]?
     }
+
+    /// U+2029, which ends a line as a line feed does.
+    private static let paragraphSeparator: UInt16 = 0x2029
 
     private let text: NSMutableString
     private var records: [Record] = []
 
+    /// Parses the block structure of `string`; the spans of a line wait until they are asked for.
     public init(_ string: String) {
         text = NSMutableString(string: string)
         records = parse(splitLines(in: 0..<text.length), state: BlockState())
     }
 
+    // MARK: The text and its lines
+
+    /// The whole text.
     public var string: String { text as String }
+    /// Its length in UTF-16 units.
     public var length: Int { text.length }
+    /// How many lines it has: at least one.
     public var lineCount: Int { records.count }
 
+    /// The line at `index`.
     public func line(at index: Int) -> Line {
         let record = records[index]
         return Line(
@@ -58,17 +77,19 @@ public final class MarkdownDocument {
         return low
     }
 
+    // MARK: Spans
+
     /// Block and inline spans of a line, sorted by location, with ranges relative to the line start.
     public func spans(inLineAt index: Int) -> [Span] {
-        if let cached = records[index].inlineSpans { return cached }
+        if let cached = records[index].spans { return cached }
         let record = records[index]
         var spans = record.parsed.spans
         if let inline = record.parsed.inlineRange, !inline.isEmpty {
             let characters = characters(of: record)
             let inlineSpans = InlineParser.parse(characters, range: inline)
             spans += inlineSpans
-            // A reminder counts only in an unticked checklist item (the owner's design of 2026-10-15).
-            if record.parsed.spans.contains(where: { $0.kind == .taskMarker(checked: false) }),
+            // A reminder counts only in an unticked checklist item (ADR-0017).
+            if record.parsed.spans.contains(where: \.kind.isUntickedTask),
                 let reminder = ReminderSyntax.first(
                     in: characters, range: inline,
                     avoiding: inlineSpans.filter { $0.kind == .code }.map(\.range).sorted { $0.location < $1.location })
@@ -84,9 +105,11 @@ public final class MarkdownDocument {
                 )
             }
             .map(\.element)
-        records[index].inlineSpans = spans
+        records[index].spans = spans
         return spans
     }
+
+    // MARK: Editing
 
     /// Applies an edit and re-parses what it affects: the edited lines, one line on each side (a separator can
     /// be split or joined), and following lines while the block state they start with differs from before
@@ -123,14 +146,14 @@ public final class MarkdownDocument {
             records[index].parsed = BlockParser.parse(
                 characters(of: records[index]), state: state,
                 nextLine: { [self] in lineBelow(records[index]) })
-            records[index].inlineSpans = nil
+            records[index].spans = nil
             state = records[index].parsed.stateAfter
             index += 1
         }
         return first..<index
     }
 
-    // MARK: Private
+    // MARK: Reading and splitting the text
 
     /// The characters of the line after `record`, for the one-line lookahead a table header needs. It reads the
     /// text directly, so it is right even while the records around an edit are being rebuilt.
@@ -140,24 +163,20 @@ public final class MarkdownDocument {
         var end = start
         while end < text.length {
             let unit = text.character(at: end)
-            if unit == 0x0A || unit == 0x0D || unit == 0x2029 { break }
+            if unit == ascii("\n") || unit == ascii("\r") || unit == Self.paragraphSeparator { break }
             end += 1
         }
-        var buffer = [UInt16](repeating: 0, count: end - start)
-        buffer.withUnsafeMutableBufferPointer { pointer in
-            if let base = pointer.baseAddress {
-                text.getCharacters(base, range: NSRange(location: start, length: end - start))
-            }
-        }
-        return buffer
+        return characters(in: NSRange(location: start, length: end - start))
     }
 
     private func characters(of record: Record) -> [UInt16] {
-        var buffer = [UInt16](repeating: 0, count: record.length)
+        characters(in: NSRange(location: record.start, length: record.length))
+    }
+
+    private func characters(in range: NSRange) -> [UInt16] {
+        var buffer = [UInt16](repeating: 0, count: range.length)
         buffer.withUnsafeMutableBufferPointer { pointer in
-            if let base = pointer.baseAddress {
-                text.getCharacters(base, range: NSRange(location: record.start, length: record.length))
-            }
+            if let base = pointer.baseAddress { text.getCharacters(base, range: range) }
         }
         return buffer
     }
@@ -170,10 +189,10 @@ public final class MarkdownDocument {
         while i < window.upperBound {
             let unit = text.character(at: i)
             var separator = 0
-            if unit == 0x0A || unit == 0x2029 {
+            if unit == ascii("\n") || unit == Self.paragraphSeparator {
                 separator = 1
-            } else if unit == 0x0D {
-                separator = i + 1 < text.length && text.character(at: i + 1) == 0x0A ? 2 : 1
+            } else if unit == ascii("\r") {
+                separator = i + 1 < text.length && text.character(at: i + 1) == ascii("\n") ? 2 : 1
             }
             if separator > 0 {
                 lines.append((lineStart, i - lineStart, separator))

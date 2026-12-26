@@ -3,17 +3,17 @@
 
 import AppKit
 
-/// One suggestion: the row the list shows and the text it types.
-struct Suggestion: Equatable, Sendable {
-    let label: String
-    let insert: String
-}
-
 /// The list of suggestions shown under a partial `:shortcode`, `[[note name` or `#tag`. It never becomes key: the
 /// text view keeps the keyboard, and the editor forwards arrow keys, Return, Tab and Esc to it.
 final class CompletionPanel: NSPanel {
+    /// One suggestion of the list.
     private final class Row: NSView {
+        static let height: CGFloat = 24
+        /// The text's distance from the row's sides, in points.
+        private static let inset: CGFloat = 8
+
         let label: NSTextField
+        /// Called on a click, which takes the suggestion.
         var onClick: (() -> Void)?
         /// Called when the pointer moves onto the row, so it becomes the selected one.
         var onHover: (() -> Void)?
@@ -25,23 +25,21 @@ final class CompletionPanel: NSPanel {
             label = NSTextField(labelWithString: suggestion.label)
             super.init(frame: .zero)
             wantsLayer = true
-            layer?.cornerRadius = 5
-            label.font = .systemFont(ofSize: 13)
+            layer?.cornerRadius = EditorLook.Radius.small
+            label.font = EditorLook.suggestionFont
             label.lineBreakMode = .byTruncatingTail
             label.translatesAutoresizingMaskIntoConstraints = false
             addSubview(label)
             NSLayoutConstraint.activate([
                 heightAnchor.constraint(equalToConstant: Self.height),
-                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-                label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.inset),
+                label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.inset),
                 label.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
             updateColors()
         }
 
         required init?(coder: NSCoder) { fatalError("not used") }
-
-        static let height: CGFloat = 24
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { onClick?() }
@@ -74,22 +72,31 @@ final class CompletionPanel: NSPanel {
         }
     }
 
-    private let stack = NSStackView()
+    /// The list's width, in points.
+    private static let width: CGFloat = 260
+    /// Around the rows, in points: the panel's corners stay concentric with theirs (DS-2.3).
+    private static let inset = EditorLook.Radius.medium - EditorLook.Radius.small
+    /// Between the text and the panel, in points.
+    private static let gap: CGFloat = 4
+    private static let material = NSVisualEffectView.Material.menu
 
+    private let stack = NSStackView()
     /// What VoiceOver calls the list; the app sets it in the user's language.
-    var listLabel = "Suggestions" {
+    var listLabel = "" {
         didSet { stack.setAccessibilityLabel(listLabel) }
     }
     private var rows: [Row] = []
+    /// The suggestions listed, in order.
     private(set) var entries: [Suggestion] = []
-    private(set) var selectedIndex = 0
+    /// The place in `entries` of the selected one.
+    private var selectedIndex = 0
+    /// Called with the suggestion a click takes.
     var onPick: ((Suggestion) -> Void)?
 
-    static let width: CGFloat = 260
-
+    /// An empty list, out of view until `show(_:near:parent:)`.
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 100),
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: Row.height),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered, defer: true)
         level = .popUpMenu
@@ -98,16 +105,17 @@ final class CompletionPanel: NSPanel {
         backgroundColor = .clear
         hidesOnDeactivate = false
 
-        let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 100))
-        background.material = .menu
+        let background = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: Self.width, height: Row.height))
+        background.material = Self.material
         background.state = .active
         // A corner radius on the layer leaves a sharp white corner outside the blur; a mask image does not.
-        background.maskImage = Self.roundedMask(radius: 8)
+        background.maskImage = Self.roundedMask(radius: EditorLook.Radius.medium)
 
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
-        stack.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        stack.edgeInsets = NSEdgeInsets(
+            top: Self.inset, left: Self.inset, bottom: Self.inset, right: Self.inset)
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.setAccessibilityLabel(listLabel)
         background.addSubview(stack)
@@ -132,6 +140,8 @@ final class CompletionPanel: NSPanel {
         return image
     }
 
+    // MARK: Showing
+
     override var canBecomeKey: Bool { false }
 
     /// Shows `entries` under (or, near the bottom of the screen, above) `anchor`, in screen coordinates.
@@ -144,15 +154,15 @@ final class CompletionPanel: NSPanel {
                 row.onClick = { [weak self] in self?.onPick?(entry) }
                 row.onHover = { [weak self] in self?.select(index) }
                 stack.addArrangedSubview(row)
-                row.widthAnchor.constraint(equalToConstant: Self.width - 8).isActive = true
+                row.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.inset).isActive = true
                 return row
             }
             select(0)
         }
-        let size = NSSize(width: Self.width, height: CGFloat(entries.count) * Row.height + 8)
-        var origin = NSPoint(x: anchor.minX, y: anchor.minY - size.height - 4)
+        let size = NSSize(width: Self.width, height: CGFloat(entries.count) * Row.height + 2 * Self.inset)
+        var origin = NSPoint(x: anchor.minX, y: anchor.minY - size.height - Self.gap)
         if let screen = parent.screen, origin.y < screen.visibleFrame.minY {
-            origin.y = anchor.maxY + 4
+            origin.y = anchor.maxY + Self.gap
         }
         setFrame(NSRect(origin: origin, size: size), display: true)
         if self.parent !== parent {
@@ -162,15 +172,20 @@ final class CompletionPanel: NSPanel {
         orderFront(nil)
     }
 
+    /// Takes the list off the screen.
     func hide() {
         parent?.removeChildWindow(self)
         orderOut(nil)
     }
 
+    // MARK: Selection
+
+    /// The suggestion Return takes.
     var selectedEntry: Suggestion? {
         entries.indices.contains(selectedIndex) ? entries[selectedIndex] : nil
     }
 
+    /// Selects the row `delta` places away, stopping at both ends.
     func moveSelection(by delta: Int) {
         guard !entries.isEmpty else { return }
         select(min(max(selectedIndex + delta, 0), entries.count - 1))

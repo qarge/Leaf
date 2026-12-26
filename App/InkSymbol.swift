@@ -8,8 +8,10 @@ import SwiftUI
 /// jumps (the owner's request, 2026-10-13). A colour change alone is no redraw: the colour blends where the caller
 /// animates it.
 struct InkSymbol: View {
+    /// The symbol to show.
     let systemImage: String
 
+    /// The symbol named `systemImage`.
     init(_ systemImage: String) { self.systemImage = systemImage }
 
     var body: some View {
@@ -42,7 +44,7 @@ private struct Ink: ViewModifier {
 
 extension AnyTransition {
     /// The old icon soaks away quickly while the new one comes up from the same blur, a moment later and a little
-    /// slower, so for a breath the one is drawn over into the other.
+    /// slower, so for a breath the one is drawn over into the other. Not private: `InkSymbol`, in this file, uses it.
     fileprivate static var ink: AnyTransition {
         let ink = AnyTransition.modifier(active: Ink(isSoaked: true), identity: Ink(isSoaked: false))
         return .asymmetric(

@@ -397,9 +397,11 @@ import Testing
         }
     }
 
-    /// Also one that does not listen when asked to end, and one that ends as if all went well.
+    /// Also one that does not listen when asked to end, and one that ends as if all went well. Each ends by itself after
+    /// 240 s: when the test run is killed, nothing is left to end it.
     @Test(arguments: [
-        "sleep 240", "trap '' TERM; exec sleep 240", "trap 'exit 0' TERM; echo half; while :; do :; done",
+        "sleep 240", "trap '' TERM; exec sleep 240",
+        "trap 'exit 0' TERM; echo half; while [ $SECONDS -lt 240 ]; do :; done",
     ])
     func aProgramThatRunsPastItsTimeIsEnded(script: String) async throws {
         let time = await ContinuousClock().measure {

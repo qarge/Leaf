@@ -228,32 +228,35 @@ public enum Importer {
         in text: String, from folder: URL, within root: URL, notesFolder: URL, untitledPrefix: String
     ) -> (text: String, lost: Int) {
         guard text.contains("![") else { return (text, 0) }
-        var lost = 0
-        let pattern = /!\[([^\]\n]*)\]\(([^)\s]+)((?:\s+"[^"\n]*")?)\)/
-        let relinked = text.replacing(pattern) { match in
-            let written = String(match.2)
+        // An embed (`![[a.png]]`) names a picture anywhere in Obsidian's vault, and shows none in Leaf.
+        var lost = text.matches(of: /!\[\[([^\]|\n]+)/).count { isPicture(URL(filePath: String($0.1))) }
+        var note = NoteText(parsing: text)
+        let body = PictureSealing.replacingPictureSources(in: note.body) { written in
             let path = written.removingPercentEncoding ?? written
-            let original = String(match.0)
-            guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return original }
+            guard !path.contains("://"), !path.hasPrefix("/"), !path.hasPrefix("data:") else { return nil }
             let file = folder.appending(path: path).standardizedFileURL
             // Inside the imported folder by whole path components, links followed: never a file from beside or
             // outside it (audit SEC-7); anywhere in it, such as a vault's `attachments` (review RV-18). A picture only:
             // a key or a document beside a chosen note stays where it is.
-            guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
-                file.isInside(root)
-            else { return original }
+            guard isPicture(file), file.isInside(root) else { return nil }
             do {
                 let data: Data
-                do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return original }
-                let copy = try savePicture(
+                do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return nil }
+                return try savePicture(
                     data, preferredName: file.deletingPathExtension().lastPathComponent,
                     untitledPrefix: untitledPrefix, fileExtension: file.pathExtension, in: notesFolder)
-                return "![\(match.1)](\(copy)\(match.3))"
             } catch {
                 lost += 1
-                return original
+                return nil
             }
         }
-        return (relinked, lost)
+        guard body != note.body else { return (text, lost) }
+        note.body = body
+        return (note.text, lost)
+    }
+
+    /// Whether `file` is a picture by its name.
+    private static func isPicture(_ file: URL) -> Bool {
+        UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true
     }
 }

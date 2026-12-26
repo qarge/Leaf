@@ -300,6 +300,15 @@ public enum PictureSealing {
         try unsealLinks(in: body, notesFolder: notesFolder, largest: Attachments.largestPicture)
     }
 
+    /// `body` with the source of each picture link replaced by what `newSource` gives for it, as written; one it gives
+    /// nil for stays.
+    static func replacingPictureSources(in body: String, _ newSource: (String) -> String?) -> String {
+        let edits = links(in: body).compactMap { link in
+            link.isPicture ? newSource(link.source).map { (link.range, $0) } : nil
+        }
+        return replacing(edits, in: body)
+    }
+
     private static func replacing(_ edits: [(range: NSRange, source: String)], in body: String) -> String {
         let text = NSMutableString(string: body)
         for edit in edits.sorted(by: { $0.range.location > $1.range.location }) {

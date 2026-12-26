@@ -243,6 +243,37 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: notes.appending(path: name).path))
     }
 
+    /// Every way of writing a picture's link the editor reads, and nothing in a code block, which only looks like one.
+    @Test(arguments: [
+        ("Shot (1).png", "![a](Shot%20(1).png)", "![a](attachments/Shot%20%281%29.png)"),
+        ("my pic.png", "![a|300](<my pic.png>)", "![a|300](<attachments/my%20pic.png>)"),
+        ("plain.png", "![a](plain.png 'title')", "![a](attachments/plain.png 'title')"),
+        ("plain.png", "```\n![a](plain.png)\n```", "```\n![a](plain.png)\n```"),
+    ])
+    func aPictureIsRelinkedHoweverItsLinkIsWritten(file: String, link: String, relinked: String) throws {
+        let source = root.appending(path: "Export")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data([9]).write(to: source.appending(path: file))
+        try Data("---\ntags: [a]\n---\n# Note\r\n\(link)\r\n".utf8).write(to: source.appending(path: "Note.md"))
+
+        let report = try Importer.importFolder(source, into: notes)
+
+        let text = try String(contentsOf: report.notebook.appending(path: "Note.md"), encoding: .utf8)
+        #expect(text == "---\ntags: [a]\n---\n# Note\r\n\(relinked)\r\n")
+        #expect(report.lostPictures == 0)
+    }
+
+    /// Obsidian names a picture anywhere in its vault, which Leaf does not look for: it is told of.
+    @Test func anEmbeddedPictureIsCounted() throws {
+        let source = root.appending(path: "Vault")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data([9]).write(to: source.appending(path: "a.png"))
+        try Data("# Note\n![[a.png|300]] ![[Other note]] [[a.png]]".utf8)
+            .write(to: source.appending(path: "Note.md"))
+
+        #expect(try Importer.importFolder(source, into: notes).lostPictures == 1)
+    }
+
     /// A picture in a folder Leaf may not look into is lost, one that is not there was lost before.
     @Test func aPictureOutOfReachIsCounted() throws {
         let source = root.appending(path: "Export")

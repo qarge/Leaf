@@ -124,7 +124,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("First note")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         chooseFromStatusMenu("newNote", in: app)  // an untouched new note is reused, not piled up
         editor.typeText("Second")
         editor.typeKey(.escape, modifierFlags: [])
@@ -173,7 +173,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Alpha note\nfirst body")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Beta note")
         chooseFromStatusMenu("gallery", in: app)
 
@@ -209,7 +209,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Alpha note\nfirst body")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Beta note")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -234,7 +234,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Alpha note")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Beta note")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -284,7 +284,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Plan A")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Plan B")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -307,7 +307,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil { tiles.count == 0 && app.buttons["sourceButton"].value as? String == "Work" },
             "the new notebook shows, empty")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Inside")
         chooseFromStatusMenu("gallery", in: app)
         XCTAssertTrue(waitUntil { exists("Work/Inside.md") }, "a note started from a notebook is written there")
@@ -405,7 +405,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("First")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Second")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -443,7 +443,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("First")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Second")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -533,7 +533,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Old plan\nsteps")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Keep me")
         chooseFromStatusMenu("gallery", in: app)
 
@@ -1421,7 +1421,7 @@ final class SheetFlowUITests: XCTestCase {
         var app = launchLeaf()
         let editor = showSheet(in: app)
         editor.typeText("Pinned")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Other")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -1485,7 +1485,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingOpenDelay", "6"])
         let editor = showSheet(in: app)
         editor.typeText("First\none")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Second")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -1523,7 +1523,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingOpenDelay", "6"])
         let editor = showSheet(in: app)
         editor.typeText("Windowed")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Other")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -1550,7 +1550,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingCloseDelay", "4"])
         let editor = showSheet(in: app)
         editor.typeText("Windowed")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Other")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -1574,7 +1574,7 @@ final class SheetFlowUITests: XCTestCase {
         let app = launchLeaf(arguments: ["-testingCloseDelay", "4", "-testingOpenDelay", "4"])
         let editor = showSheet(in: app)
         editor.typeText("Windowed")
-        chooseFromStatusMenu("newNote", in: app)
+        startNewNote(in: app, editor)
         editor.typeText("Other")
         chooseFromStatusMenu("gallery", in: app)
         let tiles = app.buttons.matching(identifier: "noteTile")
@@ -2542,6 +2542,15 @@ final class SheetFlowUITests: XCTestCase {
             _ = waitUntil(timeout: 3) { item.isHittable }
         }
         item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+    }
+
+    /// Chooses New Note and waits for the empty note. The note before it is saved first, which takes a slow machine
+    /// seconds, and what is typed meanwhile goes into that one.
+    @MainActor
+    private func startNewNote(in app: XCUIApplication, _ editor: XCUIElement) {
+        chooseFromStatusMenu("newNote", in: app)
+        XCTAssertTrue(
+            waitUntil { editor.exists && (editor.value as? String) == "" }, "an empty note shows: \(notesText())")
     }
 
     /// Presses Next in Welcome, which leads to `page`. A click, never a key: the second page holds a shortcut recorder,

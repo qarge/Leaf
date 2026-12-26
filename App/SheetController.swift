@@ -495,8 +495,9 @@ final class SheetController: NSObject {
         }
     }
 
-    /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
-    /// that go to other apps, so clicks in the sheet, its popovers or the menu bar icon never count.
+    /// Clicks in other apps' windows or on the desktop hide the sheet. Global monitors only see events that go to other
+    /// apps, so clicks in the sheet, its popovers or the menu bar icon never count; nor does one that leaves the sheet
+    /// the keyboard, such as on the Dock or in an input method's list of words (`NSApp.isActive` stays true).
     private func watchOutsideClicks() {
         guard outsideClickMonitor == nil else { return }
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(

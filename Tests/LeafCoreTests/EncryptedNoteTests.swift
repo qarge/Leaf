@@ -28,6 +28,11 @@ import Testing
         return try await store.encrypt(note, with: lock, hint: hint)
     }
 
+    /// The same notes folder as another Mac opens it: a store with a journal of its own.
+    private func storeOnAnotherMac() -> NoteStore {
+        NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+    }
+
     // MARK: What is written
 
     @Test func encryptingSealsTheBodyAndKeepsTheFrontmatter() async throws {
@@ -200,7 +205,7 @@ import Testing
         let locked = try await store.open(note.url)
         _ = try await store.unlock(locked, with: lock)
         // Meanwhile another Mac took the encryption away, and the sheet showed that version.
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         let plain = try await other.removeEncryption(try await other.unlock(try await other.open(note.url), with: lock))
         var shown = try #require(try await store.reloadIfChanged(locked))
         await store.acceptDiskVersion(of: shown)
@@ -253,7 +258,7 @@ import Testing
 
     @Test func anOutsideEditIsMergedInPlainText() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree")
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         var theirs = try await other.unlock(try await other.open(note.url), with: lock)
         theirs.body = "# Diary\none\ntwo\nthree\nfour"
         _ = try await other.save(theirs)
@@ -269,7 +274,7 @@ import Testing
 
     @Test func aVersionUnderAnotherPasswordIsKeptAsAConflictCopy() async throws {
         var note = try await encryptedNote("# Diary\none")
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         let elsewhere = try await other.removeEncryption(
             try await other.unlock(try await other.open(note.url), with: lock))
         let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
@@ -288,10 +293,8 @@ import Testing
     /// Sealed on another Mac while the plain version is open here: a save of that version is refused, and the file
     /// stays sealed. The text waits in the journal.
     @Test func aNoteSealedElsewhereIsNotWrittenPlain() async throws {
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Plan\nfirst"
-        note = try await store.save(note)
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        var note = try await store.savedNote("# Plan\nfirst")
+        let other = storeOnAnotherMac()
         _ = try await other.encrypt(try await other.open(note.url), with: lock, hint: nil)
 
         note.body = "# Plan\nfirst\nsecond"
@@ -330,7 +333,7 @@ import Testing
 
     @Test func anOutsideEditReloadsUnlocked() async throws {
         let note = try await encryptedNote("# Diary\none")
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         var theirs = try await other.unlock(try await other.open(note.url), with: lock)
         theirs.body = "# Diary\ntwo"
         _ = try await other.save(theirs)
@@ -384,8 +387,7 @@ import Testing
     }
 
     @Test func aVersion2NoteBecomesVersion3AtItsNextSave() async throws {
-        let file = try await olderNoteSavedOnce(
-            sealedWith: NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst()))
+        let file = try await olderNoteSavedOnce(sealedWith: lock.asVersion2)
         #expect(NoteCipher.version(of: file.body) == 3)
         #expect(file["tags"] == nil)
         let opened = try file.opened(with: lock)
@@ -420,7 +422,7 @@ import Testing
         try FileManager.default.createDirectory(at: folder.notes, withIntermediateDirectories: true)
         let text = NoteText(
             parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\ntags: x\n---\n# Old")
-        let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+        let version2 = lock.asVersion2
         try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
         let opened = try await store.open(url)
         let relocked = try await store.unlock(opened, with: version2).locked(notesFolder: folder.notes)
@@ -449,7 +451,7 @@ import Testing
         let lines = putsTheHintLast ? "tags: x\npassword-hint: h" : "password-hint: h\ntags: x"
         let text = NoteText(
             parsing: "---\nid: \(UUID().uuidString)\ncreated: 2026-12-06T09:00:00Z\n\(lines)\n---\n# Old")
-        let version2 = NoteLock(key: lock.key, header: Data([2]) + lock.header.dropFirst())
+        let version2 = lock.asVersion2
         try Data(try text.sealed(with: version2, keepingPlain: NoteStore.ownKeys).text.utf8).write(to: url)
         let relocked = try await store.unlock(try await store.open(url), with: version2).locked(
             notesFolder: folder.notes)
@@ -473,7 +475,7 @@ import Testing
     @Test func anUnlockBeforeTheBaseTakesAVersionUnderAnotherPasswordLosesNothing() async throws {
         let note = try await encryptedNote("# Diary\none\ntwo", tags: "x")
         let locked = try await store.lock(note)
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
         var theirs = try await other.changeLock(
             try await other.unlock(try await other.open(note.url), with: lock), to: otherLock, hint: nil)
@@ -492,7 +494,7 @@ import Testing
 
     @Test func aChangeOnDiskToTheInnerFrontmatterMerges() async throws {
         var note = try await encryptedNote("# Diary\none\ntwo\nthree", tags: "x")
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         var theirs = try await other.unlock(try await other.open(note.url), with: lock)
         theirs.text["tags"] = "y"
         theirs.body = "# Diary\none\ntwo\nTHREE"
@@ -561,7 +563,7 @@ import Testing
 
     @Test func aConflictCopyOfAnEncryptedNoteHoldsNoOwnLines() async throws {
         var note = try await encryptedNote("# Diary\none", tags: "x")
-        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "other"))
+        let other = storeOnAnotherMac()
         let otherLock = NoteCipher.newLock(password: "other", rounds: 1_000)
         _ = try await other.changeLock(
             try await other.unlock(try await other.open(note.url), with: lock), to: otherLock, hint: nil)
@@ -581,10 +583,9 @@ import Testing
         let mac = P256.KeyAgreement.PrivateKey()
         let recipient = try EnclaveRecipient(
             macID: Data(repeating: 1, count: 16), publicKey: mac.publicKey, keyBlob: Data("blob".utf8))
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Diary\nfirst"
-        note = try await store.save(note)
-        note = try await store.encrypt(note, with: NoteCipher.newLock(password: nil, enclaves: [recipient]), hint: nil)
+        var note = try await store.encrypt(
+            try await store.savedNote("# Diary\nfirst"),
+            with: NoteCipher.newLock(password: nil, enclaves: [recipient]), hint: nil)
         for edit in 1...10 {
             note.body = "# Diary\nedit \(edit)"
             note = try await store.save(note)
@@ -592,7 +593,7 @@ import Testing
         let fresh = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         let opened = try await fresh.open(note.url)
         #expect(opened.isLocked)
-        let key = try NoteCipher.lock(opening: opened.body, on: nil, agreeing: NoteCipherTests.agreeing(with: mac))
+        let key = try NoteCipher.lock(opening: opened.body, on: nil, agreeing: agreeing(with: mac))
         #expect(try await fresh.unlock(opened, with: key).body == "# Diary\nedit 10")
         #expect(opened.text[NoteCipher.hintKey] == nil)
         #expect(!NoteCipher.hasPassword(opened.body))
@@ -622,10 +623,7 @@ import Testing
 
     @Test func aVersion1NoteStillOpensAndStaysVersion1() async throws {
         let version1 = NoteCipher.version1Lock(password: "pw", rounds: 1_000)
-        var note = try await store.createNote(untitledPrefix: "Untitled")
-        note.body = "# Old\nfirst"
-        note = try await store.save(note)
-        note = try await store.encrypt(note, with: version1, hint: nil)
+        var note = try await store.encrypt(try await store.savedNote("# Old\nfirst"), with: version1, hint: nil)
         note.body = "# Old\nsecond"
         note = try await store.save(note)
         let body = NoteText(parsing: try readString(note.url)).body

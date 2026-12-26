@@ -62,7 +62,7 @@ import os
         let listed = try #require(Backups.list(in: backups).first)
         #expect(listed.url.resolvingSymlinksInPath() == backup.url.resolvingSymlinksInPath())
         #expect(listed.created == backup.created && listed.reason == .daily && listed.noteCount == 3)
-        #expect(try String(contentsOf: folder.notes.appending(path: "One.md"), encoding: .utf8) == "# One")
+        #expect(try readString(folder.notes.appending(path: "One.md")) == "# One")
     }
 
     /// A notes folder chosen through a link (a symlink to the real folder) is backed up with its notes, not as nothing.

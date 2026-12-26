@@ -120,7 +120,7 @@ import Testing
         #expect(name(note.url.deletingLastPathComponent()) == "Job-2026", "the store knows the new place")
         note.body = "# Plans\nsea and sun"
         note = try await store.save(note)
-        #expect(try String(contentsOf: renamed.appending(path: "Plans.md"), encoding: .utf8).contains("sun"))
+        #expect(try readString(renamed.appending(path: "Plans.md")).contains("sun"))
         await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(store.trashFolder, to: "X") }
     }
 

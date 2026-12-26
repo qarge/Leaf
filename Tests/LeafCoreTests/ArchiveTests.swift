@@ -58,7 +58,7 @@ import Testing
         let fresh = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
         let outcomes = try await fresh.recoverPendingSaves()
         #expect(outcomes == [.restored(moved)], "\(outcomes)")
-        #expect(try String(contentsOf: moved, encoding: .utf8).hasSuffix("eggs"))
+        #expect(try readString(moved).hasSuffix("eggs"))
         let left = try folder.markdownFiles().filter { $0.standardizedFileURL != moved.standardizedFileURL }
         #expect(left.isEmpty, "no copy comes back at the old place: \(left)")
     }

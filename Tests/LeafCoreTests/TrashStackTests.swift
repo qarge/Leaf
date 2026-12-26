@@ -18,7 +18,6 @@ import Testing
 
     private func name(_ url: URL) -> String { url.resolvingSymlinksInPath().lastPathComponent }
     private func place(_ url: URL) -> String { name(url.deletingLastPathComponent()) }
-    private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
     // MARK: Into the trash and back
 

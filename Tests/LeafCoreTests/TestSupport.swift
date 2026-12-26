@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import Testing
 import os
@@ -23,6 +24,7 @@ final class TemporaryFolder {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// The Markdown files right in the notes folder, by name.
     func markdownFiles() throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "md" }
@@ -30,8 +32,23 @@ final class TemporaryFolder {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// The journal's entries, the parked ones too.
     func journalFiles() throws -> [URL] {
         try recovery.items(options: []).filter { $0.pathExtension == "json" }
+    }
+
+    /// A file at `path` in the notes folder, written with the folders it lies in.
+    @discardableResult
+    func write(_ text: String, to path: String) throws -> URL {
+        let url = notes.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    /// A PNG file in the notes' `attachments`, claimed and written as a paste does.
+    func picture(_ name: String) throws -> URL {
+        try Attachments.save(Data("png".utf8), preferredName: name, fileExtension: "png", in: notes).url
     }
 }
 
@@ -40,8 +57,28 @@ func restorePermissions(of path: String) {
     try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)  // else it stays in /tmp
 }
 
+/// The text of the UTF-8 file at `url`.
 func readString(_ url: URL) throws -> String {
     try String(contentsOf: url, encoding: .utf8)
+}
+
+/// Whether a file or a folder is at `url`; a link counts by what it leads to.
+func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+/// How a store reads note files, and the switch that makes every read fail, like an I/O error or an iCloud file that
+/// cannot download.
+func flakyReader() -> (read: @Sendable (URL) throws -> Data, failing: OSAllocatedUnfairLock<Bool>) {
+    let failing = OSAllocatedUnfairLock(initialState: false)
+    let read: @Sendable (URL) throws -> Data = { url in
+        if failing.withLock({ $0 }) { throw CocoaError(.fileReadUnknown) }
+        return try Data(contentsOf: url)
+    }
+    return (read, failing)
+}
+
+/// What the app does with the enclave key: its agreement with the opening's ephemeral key.
+func agreeing(with key: P256.KeyAgreement.PrivateKey) -> (EnclaveOpening) throws -> SharedSecret {
+    { opening in try key.sharedSecretFromKeyAgreement(with: .init(rawRepresentation: opening.ephemeral)) }
 }
 
 extension Calendar {
@@ -136,6 +173,11 @@ func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async 
     return condition()
 }
 
+extension NoteLock {
+    /// The same key and openings under a version 2 header, which seals the body alone.
+    var asVersion2: NoteLock { NoteLock(key: key, header: Data([2]) + header.dropFirst()) }
+}
+
 // The app's words for what has no name, passed in by it (CV-12.5); the tests write the English ones.
 
 extension NoteStore {
@@ -146,10 +188,12 @@ extension NoteStore {
         return try renameToMatchTitle(try save(note), untitledPrefix: "Untitled")
     }
 
+    /// A notebook as the app makes one.
     func createNotebook(named name: String) throws -> URL {
         try createNotebook(named: name, untitledPrefix: "Untitled")
     }
 
+    /// The notebook renamed as the app does it.
     @discardableResult
     func renameNotebook(_ notebook: URL, to name: String) throws -> URL {
         try renameNotebook(notebook, to: name, untitledPrefix: "Untitled")

@@ -110,7 +110,7 @@ import Testing
         let odd2 = report.notebook.appending(path: "Odd 🌿.md")
         #expect(try Data(contentsOf: odd2) == Data(odd.utf8))
         #expect(try odd2.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate == old)
-        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
+        let trip = try readString(report.notebook.appending(path: "Trip.md"))
         #expect(trip == "# Trip\n![view](attachments/view%201.png \"t\") ![web](https://x.org/a.png)")
         #expect(try Data(contentsOf: notes.appending(path: "attachments/view 1.png")) == Data([9, 9]))
         #expect(try FileManager.default.subpathsOfDirectory(atPath: source.path).sorted() == before)
@@ -137,7 +137,7 @@ import Testing
 
         let report = try Importer.importFolder(source, into: notes)
 
-        #expect(try String(contentsOf: report.notebook.appending(path: "Note.md"), encoding: .utf8) == text)
+        #expect(try readString(report.notebook.appending(path: "Note.md")) == text)
         #expect(!FileManager.default.fileExists(atPath: notes.appending(path: "attachments").path))
     }
 
@@ -156,7 +156,7 @@ import Testing
 
         let report = try Importer.importFolder(source, into: notes)
 
-        let imported = try String(contentsOf: report.notebook.appending(path: "N.md"), encoding: .utf8)
+        let imported = try readString(report.notebook.appending(path: "N.md"))
         #expect(imported.hasPrefix("# N\n![a](id_ed25519) ![b](statement.pdf) ![c](attachments/view"))
         let attachments = try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path)
         #expect(attachments.count == 1 && attachments[0].hasSuffix(".JPG"), "the picture alone")
@@ -183,9 +183,9 @@ import Testing
 
         #expect(report.notebook.lastPathComponent == "Downloads")
         #expect(report.imported == 2)
-        let readmeText = try String(contentsOf: report.notebook.appending(path: "Readme.md"), encoding: .utf8)
+        let readmeText = try readString(report.notebook.appending(path: "Readme.md"))
         #expect(readmeText.hasPrefix("# Readme\n![a](../shared.png) ![b](attachments/beside"), "beside it, not above")
-        let planText = try String(contentsOf: report.notebook.appending(path: "Plan.md"), encoding: .utf8)
+        let planText = try readString(report.notebook.appending(path: "Plan.md"))
         #expect(planText == "# Plan\n![c](../Downloads/beside.png)", "not from a folder beside its own")
         #expect(
             try FileManager.default.contentsOfDirectory(atPath: notes.appending(path: "attachments").path).count == 1)
@@ -320,7 +320,7 @@ import Testing
 
         let report = try Importer.importFolder(source, into: notes)
 
-        let trip = try String(contentsOf: report.notebook.appending(path: "Trip.md"), encoding: .utf8)
+        let trip = try readString(report.notebook.appending(path: "Trip.md"))
         #expect(trip == "# Trip\n![p](attachments/photo.png)")
         #expect(try Data(contentsOf: notes.appending(path: "attachments/photo.png")) == Data([7]))
     }
@@ -334,7 +334,7 @@ import Testing
             ], notebookName: "Apple Notes", into: notes, untitledPrefix: "Untitled")
         let names = try FileManager.default.contentsOfDirectory(atPath: report.notebook.path).sorted()
         #expect(names == ["Same 2.md", "Same 3.md", "Same.md"])
-        #expect(try String(contentsOf: report.notebook.appending(path: "Same 3.md"), encoding: .utf8) == "Same\nother")
+        #expect(try readString(report.notebook.appending(path: "Same 3.md")) == "Same\nother")
         let first = try report.notebook.appending(path: "Same.md").resourceValues(forKeys: [.creationDateKey])
         #expect(first.creationDate == created)
     }

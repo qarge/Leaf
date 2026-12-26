@@ -10,6 +10,8 @@ import os
 /// and font files the user adds. Leaf keeps added files in a folder of its own and registers them for its own
 /// process only, so they never change what other apps see.
 public enum FontLibrary {
+    // MARK: Installed and downloadable families
+
     /// Families this process can draw with, sorted, without the hidden system ones.
     public static func installedFamilies() -> [String] {
         sorted(NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") })
@@ -128,7 +130,7 @@ public enum FontLibrary {
         }
     }
 
-    // MARK: Helpers
+    // MARK: Font files and families
 
     /// The families CoreText finds in a file, sorted; none when it is not a font.
     nonisolated static func families(in file: URL) -> [String] {

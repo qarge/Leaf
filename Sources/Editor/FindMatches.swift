@@ -6,9 +6,6 @@ import Foundation
 /// Finding text inside one note: every occurrence, ignoring case and accents, so "cafe" finds "Café".
 /// A query can also be a regular expression, and then `$1` in a replacement stands for a captured group.
 public enum FindMatches {
-    /// How plain text is compared.
-    static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
-
     /// The compiled query, kept so replacements can use the same expression.
     public struct Pattern: Sendable {
         /// The query as typed.
@@ -72,43 +69,10 @@ public enum FindMatches {
         }
     }
 
-    /// The indices of the sorted, non-overlapping `matches` that overlap `range`, found by binary search, so a
-    /// paragraph laid out while a one-letter query has thousands of matches costs a few steps (audit CP-8).
-    static func indices(overlapping range: NSRange, in matches: [NSRange]) -> Range<Int> {
-        var low = 0
-        var high = matches.count
-        while low < high {  // the first match that ends after the range starts
-            let middle = (low + high) / 2
-            if NSMaxRange(matches[middle]) <= range.location { low = middle + 1 } else { high = middle }
-        }
-        var end = low
-        while end < matches.count, matches[end].location < NSMaxRange(range) { end += 1 }
-        return low..<end
-    }
+    /// How plain text is compared.
+    static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
-    /// The ranges to redraw after an edit, in the edited text: matches that appeared, and the places of those that
-    /// went away or that the edit touched. A match that only moved with the text keeps its look, so a keystroke
-    /// with the find bar open does not redraw the whole note (review RV-4).
-    static func changedRanges(old: [NSRange], new: [NSRange], replaced: NSRange, delta: Int) -> [NSRange] {
-        let newSet = Set(new)
-        var moved: Set<NSRange> = []
-        var changed: [NSRange] = []
-        for range in old {
-            if NSMaxRange(range) <= replaced.location {  // before the edit
-                moved.insert(range)
-                if !newSet.contains(range) { changed.append(range) }
-            } else if range.location >= NSMaxRange(replaced) {  // after it: shifted
-                let shifted = NSRange(location: range.location + delta, length: range.length)
-                moved.insert(shifted)
-                if !newSet.contains(shifted) { changed.append(shifted) }
-            } else {  // touched by the edit: redraw where its text is now
-                changed.append(
-                    NSRange(location: min(range.location, replaced.location), length: max(0, range.length + delta)))
-            }
-        }
-        changed += new.filter { !moved.contains($0) }
-        return Array(Set(changed)).sorted { $0.location < $1.location }
-    }
+    // MARK: Finding
 
     /// Every place `query` occurs in `text`, in order. An empty query matches nothing.
     public static func ranges(of query: String, in text: String) -> [NSRange] {
@@ -147,6 +111,8 @@ public enum FindMatches {
         return found
     }
 
+    // MARK: Stepping through the matches
+
     /// The match to show first: the one at or after `caret`, wrapping around to the first.
     public static func index(nearest caret: Int, in ranges: [NSRange]) -> Int? {
         guard !ranges.isEmpty else { return nil }
@@ -157,5 +123,45 @@ public enum FindMatches {
     public static func index(_ index: Int, steppedBy step: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
         return ((index + step) % count + count) % count
+    }
+
+    // MARK: What is drawn again
+
+    /// The indices of the sorted, non-overlapping `matches` that overlap `range`, found by binary search, so a
+    /// paragraph laid out while a one-letter query has thousands of matches costs a few steps (audit CP-8).
+    static func indices(overlapping range: NSRange, in matches: [NSRange]) -> Range<Int> {
+        var low = 0
+        var high = matches.count
+        while low < high {  // the first match that ends after the range starts
+            let middle = (low + high) / 2
+            if NSMaxRange(matches[middle]) <= range.location { low = middle + 1 } else { high = middle }
+        }
+        var end = low
+        while end < matches.count, matches[end].location < NSMaxRange(range) { end += 1 }
+        return low..<end
+    }
+
+    /// The ranges to redraw after an edit, in the edited text: matches that appeared, and the places of those that
+    /// went away or that the edit touched. A match that only moved with the text keeps its look, so a keystroke
+    /// with the find bar open does not redraw the whole note (review RV-4).
+    static func changedRanges(old: [NSRange], new: [NSRange], replaced: NSRange, delta: Int) -> [NSRange] {
+        let newSet = Set(new)
+        var moved: Set<NSRange> = []
+        var changed: [NSRange] = []
+        for range in old {
+            if NSMaxRange(range) <= replaced.location {  // before the edit
+                moved.insert(range)
+                if !newSet.contains(range) { changed.append(range) }
+            } else if range.location >= NSMaxRange(replaced) {  // after it: shifted
+                let shifted = NSRange(location: range.location + delta, length: range.length)
+                moved.insert(shifted)
+                if !newSet.contains(shifted) { changed.append(shifted) }
+            } else {  // touched by the edit: redraw where its text is now
+                changed.append(
+                    NSRange(location: min(range.location, replaced.location), length: max(0, range.length + delta)))
+            }
+        }
+        changed += new.filter { !moved.contains($0) }
+        return Array(Set(changed)).sorted { $0.location < $1.location }
     }
 }

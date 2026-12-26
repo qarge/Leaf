@@ -7,6 +7,77 @@ import MarkdownEngine
 /// Markdown-aware editing commands, as pure functions of the text, its parse and the selection.
 /// A `nil` result means "not applicable here": the text view does its default thing.
 enum EditCommands {
+    /// A table line split at its pipes: the spaces before it and every cell as written, spaces and all. An escaped
+    /// pipe (`\|`) stays in its cell, as the parser reads it. Written back, the line has a pipe at both ends, so a
+    /// cell added first or last, empty, is still a cell.
+    private struct TableLine {
+        var indentation = ""
+        var cells: [String] = []
+        /// Where each cell starts in the line as it was read.
+        private var starts: [Int] = []
+
+        init(_ line: String) {
+            let units = Array(line.utf16)
+            func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
+            var i = 0
+            while i < units.count, isSpaceOrTab(units[i]) { i += 1 }
+            indentation = text(0..<i)
+            if i < units.count, units[i] == 0x7C { i += 1 }
+            var start = i
+            var isEscaped = false
+            while i < units.count {
+                if isEscaped {
+                    isEscaped = false
+                } else if units[i] == 0x5C {
+                    isEscaped = true
+                } else if units[i] == 0x7C {
+                    cells.append(text(start..<i))
+                    starts.append(start)
+                    start = i + 1
+                }
+                i += 1
+            }
+            let rest = text(start..<units.count)
+            if !rest.utf16.allSatisfy(isSpaceOrTab) || cells.isEmpty {
+                cells.append(rest)
+                starts.append(start)
+            }
+        }
+
+        var text: String { indentation + "|" + cells.joined(separator: "|") + "|" }
+
+        /// The cell a position in the line falls in: the last one starting at or before it.
+        func cellIndex(at offset: Int) -> Int {
+            starts.lastIndex { $0 <= offset } ?? 0
+        }
+
+        /// Where the caret goes in a cell: before its text, or after the first space of an empty one.
+        func contentStart(of index: Int) -> Int {
+            guard index < cells.count else { return (text as NSString).length - 1 }
+            let cell = cells[index]
+            let spaces = cell.utf16.prefix(while: isSpaceOrTab).count
+            return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
+        }
+
+        func inserting(_ cell: String, at index: Int) -> String {
+            var line = self
+            line.cells.insert(cell, at: min(index, cells.count))
+            return line.text
+        }
+
+        func removing(at index: Int) -> String {
+            var line = self
+            if index < cells.count { line.cells.remove(at: index) }
+            return line.text
+        }
+
+        func replacing(at index: Int, with cell: String) -> String {
+            var line = self
+            if index < cells.count { line.cells[index] = cell }
+            return line.text
+        }
+    }
+
     /// One level of list indentation. A tab is 4 columns, enough to nest under `- ` and `10. ` alike.
     static let indentUnit = "\t"
 
@@ -398,77 +469,6 @@ enum EditCommands {
         }
     }
 
-    /// A table line split at its pipes: the spaces before it and every cell as written, spaces and all. An escaped
-    /// pipe (`\|`) stays in its cell, as the parser reads it. Written back, the line has a pipe at both ends, so a
-    /// cell added first or last, empty, is still a cell.
-    private struct TableLine {
-        var indentation = ""
-        var cells: [String] = []
-        /// Where each cell starts in the line as it was read.
-        private var starts: [Int] = []
-
-        init(_ line: String) {
-            let units = Array(line.utf16)
-            func text(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
-            var i = 0
-            while i < units.count, isSpaceOrTab(units[i]) { i += 1 }
-            indentation = text(0..<i)
-            if i < units.count, units[i] == 0x7C { i += 1 }
-            var start = i
-            var isEscaped = false
-            while i < units.count {
-                if isEscaped {
-                    isEscaped = false
-                } else if units[i] == 0x5C {
-                    isEscaped = true
-                } else if units[i] == 0x7C {
-                    cells.append(text(start..<i))
-                    starts.append(start)
-                    start = i + 1
-                }
-                i += 1
-            }
-            let rest = text(start..<units.count)
-            if !rest.utf16.allSatisfy(isSpaceOrTab) || cells.isEmpty {
-                cells.append(rest)
-                starts.append(start)
-            }
-        }
-
-        var text: String { indentation + "|" + cells.joined(separator: "|") + "|" }
-
-        /// The cell a position in the line falls in: the last one starting at or before it.
-        func cellIndex(at offset: Int) -> Int {
-            starts.lastIndex { $0 <= offset } ?? 0
-        }
-
-        /// Where the caret goes in a cell: before its text, or after the first space of an empty one.
-        func contentStart(of index: Int) -> Int {
-            guard index < cells.count else { return (text as NSString).length - 1 }
-            let cell = cells[index]
-            let spaces = cell.utf16.prefix(while: isSpaceOrTab).count
-            return starts[index] + (spaces == cell.utf16.count ? min(1, spaces) : spaces)
-        }
-
-        func inserting(_ cell: String, at index: Int) -> String {
-            var line = self
-            line.cells.insert(cell, at: min(index, cells.count))
-            return line.text
-        }
-
-        func removing(at index: Int) -> String {
-            var line = self
-            if index < cells.count { line.cells.remove(at: index) }
-            return line.text
-        }
-
-        func replacing(at index: Int, with cell: String) -> String {
-            var line = self
-            if index < cells.count { line.cells[index] = cell }
-            return line.text
-        }
-    }
-
     /// The cell the caret is in, counted by the pipes: the parser's cell ranges leave out the spaces, and an empty
     /// cell's range lies after them, so a caret after its first space seemed to be in the cell before.
     private static func cellIndex(at selection: NSRange, in line: MarkdownDocument.Line, of text: NSString) -> Int {
@@ -688,7 +688,7 @@ enum EditCommands {
             selection: NSRange(location: 0, length: 0))
     }
 
-    // MARK: Helpers
+    // MARK: Spaces and runs
 
     private static func isSpaceOrTab(_ unit: unichar) -> Bool { unit == 0x20 || unit == 0x09 }
 

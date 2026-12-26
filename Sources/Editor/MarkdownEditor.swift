@@ -904,6 +904,38 @@ public final class MarkdownEditor: NSObject {
         textView.setSelectedRange(edit.selection)
     }
 
+    /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
+    /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
+    /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
+    /// pipe, in the cell beside it (the owner's report, 2026-10-06). Inside the cell, the nearest character within
+    /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
+    func tableCaret(at point: NSPoint) -> Int? {
+        guard !showsMarkdownSource, storage.length > 0 else { return nil }
+        let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
+        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
+        let columns = tableColumns(inLineAt: line.index)
+        guard !columns.isEmpty else { return nil }
+        let shift = sidewaysShift(at: point)
+        let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
+        var edge: CGFloat = 0
+        let column =
+            columns.indices.first { index in
+                edge += columns[index]
+                return x < edge
+            } ?? columns.count - 1
+        let start = line.range.location
+        guard column < info.cells.count else { return NSMaxRange(line.range) }  // a row short of cells: its end
+        let cell = info.cells[column]
+        if cell.length > 0 {
+            let nearest = textView.characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y))
+            return min(max(nearest, start + cell.location), start + NSMaxRange(cell))
+        }
+        let text = storage.mutableString
+        var pipe = start + cell.location - 1
+        while pipe >= start, text.character(at: pipe) != 0x7C { pipe -= 1 }
+        return pipe + 1 + min(1, start + cell.location - pipe - 1)
+    }
+
     // MARK: The table at the caret
 
     /// The table the caret is in, or nil outside one.
@@ -982,7 +1014,7 @@ public final class MarkdownEditor: NSObject {
         return spans.contains(where: \.kind.isReminder)
     }
 
-    // MARK: Sideways
+    // MARK: Wide blocks and the width of the view
 
     /// The room the text leaves for a table or a picture: the container less its line padding.
     var viewportWidth: CGFloat {
@@ -1042,38 +1074,6 @@ public final class MarkdownEditor: NSObject {
         return sideways(
             key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?
             .offset ?? 0
-    }
-
-    /// Where a click on a table row drawn in its grid puts the caret: into the cell under the pointer, found by the
-    /// column's edges. The grid lines cells up by kerning the hidden pipe before each one, so that one character's
-    /// advance spans most of a column, and the nearest character to a point in an empty or short cell lay across a
-    /// pipe, in the cell beside it (the owner's report, 2026-10-06). Inside the cell, the nearest character within
-    /// its text; an empty cell takes the caret between its pipes, after the first space. Nil off such a row.
-    func tableCaret(at point: NSPoint) -> Int? {
-        guard !showsMarkdownSource, storage.length > 0 else { return nil }
-        let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
-        let columns = tableColumns(inLineAt: line.index)
-        guard !columns.isEmpty else { return nil }
-        let shift = sidewaysShift(at: point)
-        let x = point.x + shift - textView.textContainerOrigin.x - (textView.textContainer?.lineFragmentPadding ?? 0)
-        var edge: CGFloat = 0
-        let column =
-            columns.indices.first { index in
-                edge += columns[index]
-                return x < edge
-            } ?? columns.count - 1
-        let start = line.range.location
-        guard column < info.cells.count else { return NSMaxRange(line.range) }  // a row short of cells: its end
-        let cell = info.cells[column]
-        if cell.length > 0 {
-            let nearest = textView.characterIndexForInsertion(at: NSPoint(x: point.x + shift, y: point.y))
-            return min(max(nearest, start + cell.location), start + NSMaxRange(cell))
-        }
-        let text = storage.mutableString
-        var pipe = start + cell.location - 1
-        while pipe >= start, text.character(at: pipe) != 0x7C { pipe -= 1 }
-        return pipe + 1 + min(1, start + cell.location - pipe - 1)
     }
 
     /// Tables and pictures are drawn for the text's width: after a resize, they are drawn again.

@@ -44,6 +44,8 @@ public final class MarkdownDocument {
         records = parse(splitLines(in: 0..<text.length), state: BlockState())
     }
 
+    // MARK: The text and its lines
+
     /// The whole text.
     public var string: String { text as String }
     /// Its length in UTF-16 units.

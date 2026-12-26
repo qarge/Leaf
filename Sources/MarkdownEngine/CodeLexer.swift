@@ -45,14 +45,6 @@ enum CodeLexer {
         var identifierCharacters: Set<UInt16> = []
     }
 
-    // MARK: Languages
-
-    /// The rules of a fence's language; nil for one Leaf does not colour.
-    static func rules(for language: String?) -> Rules? {
-        guard let language else { return nil }
-        return languages[language.lowercased()]
-    }
-
     private static let languages: [String: Rules] = {
         var table: [String: Rules] = [:]
         func add(_ names: [String], _ rules: Rules) {
@@ -224,6 +216,14 @@ enum CodeLexer {
         return table
     }()
 
+    // MARK: Languages
+
+    /// The rules of a fence's language; nil for one Leaf does not colour.
+    static func rules(for language: String?) -> Rules? {
+        guard let language else { return nil }
+        return languages[language.lowercased()]
+    }
+
     // MARK: Lexing
 
     /// Tokens of one code line in `range`, starting in `state`, and the state after the line. `c` is the line's UTF-16
@@ -374,7 +374,7 @@ enum CodeLexer {
         return (spans, state)
     }
 
-    // MARK: Helpers
+    // MARK: Reading characters
 
     private static func starts(with prefix: String, in c: [UInt16], at index: Int, end: Int) -> Bool {
         var position = index

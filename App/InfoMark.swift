@@ -45,8 +45,8 @@ struct InfoMark: View {
         }
         .accessibilityLabel(title)
         .accessibilityValue(Text(verbatim: words))
-        .onChange(of: isOpen) { _, open in
-            if open {
+        .onChange(of: isOpen) { _, isShown in
+            if isShown {
                 events.start(handlesEscape: true) {
                     MenuEvents.decide($0, inside: [bubble, button]) { isOpen = false }
                 }

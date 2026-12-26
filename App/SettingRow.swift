@@ -40,45 +40,30 @@ extension SettingRow {
 /// under the name. Side by side in a narrow sheet, the control took the room and the name shrank to nothing: its
 /// line on what the setting does wrapped letter by letter into a tall blank, and the rows under it went out of sight.
 private struct SettingRowLayout: Layout {
-    /// Between the name and the control side by side, and between them stacked.
-    private let gap: CGFloat = 32
-    private let lineGap = Look.Space.m
-    /// The least room the name keeps beside the control; a shorter name needs only its own width.
-    private let minTitleWidth: CGFloat = 120
-
     private struct Arrangement {
         var isSideBySide: Bool
         var title: CGSize
         var control: CGSize
     }
 
-    /// The control is asked to fit beside the name first, so one that can give way (a long font name, a dropdown)
-    /// does, and only one that cannot goes under the name. One that would grow taller beside it goes under it too:
-    /// the five fonts stood in a column beside their name, and Welcome's look page had to scroll.
-    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> Arrangement {
-        let titleWidth = min(subviews[0].sizeThatFits(.unspecified).width, minTitleWidth)
-        let room = max(width - titleWidth - gap, 0)
-        let control = subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
-        let under = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        if control.width <= room + 0.5, control.height <= under.height + 0.5 {
-            let title = subviews[0].sizeThatFits(ProposedViewSize(width: width - control.width - gap, height: nil))
-            return Arrangement(isSideBySide: true, title: title, control: control)
-        }
-        return Arrangement(
-            isSideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
-            control: under)
-    }
+    /// Between the name and the control side by side, and between them stacked, in points.
+    private static let gap: CGFloat = 32
+    private static let lineGap = Look.Space.m
+    /// The least room the name keeps beside the control, in points; a shorter name needs only its own width.
+    private static let minTitleWidth: CGFloat = 120
+    /// How much a control may go over its room and still fit, in points: sizes come rounded.
+    private static let slack: CGFloat = 0.5
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }
         let width =
             proposal.width
-            ?? subviews[0].sizeThatFits(.unspecified).width + gap + subviews[1].sizeThatFits(.unspecified).width
+            ?? subviews[0].sizeThatFits(.unspecified).width + Self.gap + subviews[1].sizeThatFits(.unspecified).width
         let arrangement = arrange(width, subviews)
         let height =
             arrangement.isSideBySide
             ? max(arrangement.title.height, arrangement.control.height)
-            : arrangement.title.height + lineGap + arrangement.control.height
+            : arrangement.title.height + Self.lineGap + arrangement.control.height
         return CGSize(width: width, height: height)
     }
 
@@ -91,15 +76,32 @@ private struct SettingRowLayout: Layout {
             let height = max(title.height, control.height)
             subviews[0].place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + (height - title.height) / 2),
-                proposal: ProposedViewSize(width: bounds.width - control.width - gap, height: nil))
+                proposal: ProposedViewSize(width: bounds.width - control.width - Self.gap, height: nil))
             subviews[1].place(
                 at: CGPoint(x: bounds.maxX - control.width, y: bounds.minY + (height - control.height) / 2),
                 proposal: ProposedViewSize(width: control.width, height: nil))
         } else {
             subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
             subviews[1].place(
-                at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + lineGap),
+                at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + Self.lineGap),
                 proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
+    }
+
+    /// The control is asked to fit beside the name first, so one that can give way (a long font name, a dropdown)
+    /// does, and only one that cannot goes under the name. One that would grow taller beside it goes under it too:
+    /// the five fonts stood in a column beside their name, and Welcome's look page had to scroll.
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> Arrangement {
+        let titleWidth = min(subviews[0].sizeThatFits(.unspecified).width, Self.minTitleWidth)
+        let room = max(width - titleWidth - Self.gap, 0)
+        let control = subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
+        let under = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        if control.width <= room + Self.slack, control.height <= under.height + Self.slack {
+            let title = subviews[0].sizeThatFits(ProposedViewSize(width: width - control.width - Self.gap, height: nil))
+            return Arrangement(isSideBySide: true, title: title, control: control)
+        }
+        return Arrangement(
+            isSideBySide: false, title: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
+            control: under)
     }
 }

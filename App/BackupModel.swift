@@ -20,7 +20,7 @@ final class BackupModel {
     }
 
     /// A folder chosen in Settings, or empty for Leaf's own.
-    var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
+    private(set) var folderPath = Preferences.store.string(forKey: Preferences.backupFolderPath) ?? "" {
         didSet {
             Preferences.store.set(folderPath, forKey: Preferences.backupFolderPath)
             dailyFailure = nil  // it was about the folder before
@@ -34,7 +34,7 @@ final class BackupModel {
     /// A restore is under way: it opens the notes folder anew when it ends, also after its list has closed.
     private(set) var isRestoring = false
     /// The outcome of the last action, good or bad, shown under the backup rows.
-    var message: Message?
+    private(set) var message: Message?
     /// The list of backups shows over Settings.
     var isListOpen = false
     /// The backup waiting for the owner's yes before a restore.
@@ -53,12 +53,54 @@ final class BackupModel {
     /// Shows a folder in Finder, and the sheet steps aside as it does for other apps.
     @ObservationIgnored var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
-    /// Where the backups go: the folder chosen, or Leaf's own.
-    var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
-
     /// Hands the backups over from an old default folder, once.
     init() {
         moveToDefaultFolderOnce()
+    }
+
+    // MARK: The folder
+
+    /// Where the backups go: the folder chosen, or Leaf's own.
+    var folder: URL { folderPath.isEmpty ? Preferences.defaultBackupFolder : URL(filePath: folderPath) }
+
+    /// Keeps the backups in `url` from now on, unless it lies in one of `noteFolders`: backups would copy themselves.
+    func useFolder(_ url: URL, outside noteFolders: [URL]) {
+        if noteFolders.contains(where: { url.isInside($0) }) {
+            message = Message(
+                text: String(
+                    localized:
+                        "That folder is inside your notes. Choose one outside them, or backups would copy themselves."),
+                isError: true)
+            return
+        }
+        message = nil
+        folderPath = url.path
+        backUpIfDue()  // only when daily backups are on
+    }
+
+    /// Goes back to Leaf's own folder.
+    func useDefaultFolder() {
+        message = nil
+        folderPath = ""
+    }
+
+    /// Reads the list of backups again.
+    func reload() {
+        backups = Backups.list(in: folder)
+    }
+
+    /// Shows the folder in Finder, made first when no backup has been written there yet.
+    func revealFolder() {
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            Log.backups.error("Could not make the backup folder: \(error.localizedDescription, privacy: .private)")
+            message = Message(
+                text: String(localized: "Leaf could not make the backup folder: \(error.localizedDescription)"),
+                isError: true)
+            return
+        }
+        onReveal(folder)
     }
 
     /// Until 2026-10-06 backups went only into a folder the owner chose, often in Documents. Now Leaf has its own, in
@@ -76,16 +118,7 @@ final class BackupModel {
         store.set("", forKey: Preferences.backupFolderPath)  // didSet does not run in init
     }
 
-    /// Reads the list of backups again.
-    func reload() {
-        backups = Backups.list(in: folder)
-    }
-
-    /// Shows the folder in Finder, made first when no backup has been written there yet.
-    func revealFolder() {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)  // only to show it
-        onReveal(folder)
-    }
+    // MARK: Backing up
 
     /// Makes the daily backup, when it is on and the newest one is a day old or there is none, quietly unless it
     /// fails.
@@ -152,6 +185,7 @@ final class BackupModel {
                 reload()
                 message = Message(text: String(localized: "Backup made: \(Self.notes(backup.noteCount))."))
             } catch {
+                Log.backups.error("Could not make the backup: \(error.localizedDescription, privacy: .private)")
                 message = Message(
                     text: String(localized: "Leaf could not make the backup: \(error.localizedDescription)"),
                     isError: true)
@@ -176,8 +210,9 @@ final class BackupModel {
             do {
                 let report = try await onRestore(backup)
                 reload()
-                message = Message(text: Self.describe(report))
+                message = Message(text: Self.summary(of: report))
             } catch {
+                Log.backups.error("Could not restore the notes: \(error.localizedDescription, privacy: .private)")
                 message = Message(
                     text: String(localized: "Leaf could not restore the notes: \(error.localizedDescription)"),
                     isError: true)
@@ -186,7 +221,7 @@ final class BackupModel {
     }
 
     /// What a restore did, in words: how many notes came back and how many were replaced.
-    static func describe(_ report: Backups.RestoreReport) -> String {
+    private static func summary(of report: Backups.RestoreReport) -> String {
         if report.restored == 0, report.replaced == 0 {
             return String(localized: "Nothing to restore: your notes already match that backup.")
         }

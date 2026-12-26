@@ -7,6 +7,9 @@ import SwiftUI
 /// A menu in a view of its own over the text: the table's, More and the outline. It comes and goes as every other menu
 /// does (DS-3.6), so the view leaves only once the menu has faded out.
 final class HostedMenu {
+    /// The room a menu leaves around its panel, in points, inside its own view: its shadow is drawn there.
+    static let shadowRoom: CGFloat = 16
+
     /// Where the menu is drawn; whoever shows it gives it its frame.
     let view: ArrowCursorHostingView
     private let motion = Motion()

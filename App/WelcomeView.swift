@@ -8,13 +8,6 @@ import SwiftUI
 /// The first-launch tour, one idea per step over a moving gradient: what Leaf is, the key that summons it, the other
 /// shortcuts, the look, the keys inside the sheet, and off you go.
 struct WelcomeView: View {
-    /// Keeps the folder choice waiting while a restore runs.
-    let backups: BackupModel
-    /// Closes the tour.
-    let onStart: () -> Void
-    /// After another notes folder was chosen, as from Settings.
-    let onNotesFolderChange: (URL) -> Void
-
     private enum Step: Int, CaseIterable {
         case hello, summon, shortcuts, look, inside, ready
     }
@@ -33,6 +26,13 @@ struct WelcomeView: View {
     private static let skipInk = Color.white.opacity(0.9)
     /// The size the main shortcut's keys are drawn at, as the summon page's picture.
     private static let summonKeysSize: CGFloat = 24
+
+    /// Keeps the folder choice waiting while a restore runs.
+    let backups: BackupModel
+    /// Closes the tour.
+    let onStart: () -> Void
+    /// After another notes folder was chosen, as from Settings.
+    let onNotesFolderChange: (URL) -> Void
 
     @State private var step = Step.hello
     /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
@@ -177,7 +177,7 @@ struct WelcomeView: View {
                         ForEach(Self.insideKeys, id: \.key) { item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
-                                Text(item.what)
+                                Text(item.title)
                             }
                         }
                     }
@@ -191,7 +191,7 @@ struct WelcomeView: View {
                     FolderRow(
                         title: "Notes", path: notesFolderPath,
                         detail: "Pick a folder in iCloud Drive to have them on every Mac.",
-                        chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                        chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
                     )
                     // A restore started in Settings opens its folder anew as it ends, over one chosen meanwhile.
                     .disabled(backups.isRestoring)
@@ -200,7 +200,7 @@ struct WelcomeView: View {
         }
     }
 
-    private static var insideKeys: [(key: String, what: LocalizedStringKey)] {
+    private static var insideKeys: [(key: String, title: LocalizedStringKey)] {
         [
             (KeyboardShortcuts.Name.sheetNewNote.label, "New Note"),
             (KeyboardShortcuts.Name.sheetGallery.label, "Show Gallery"),
@@ -236,11 +236,7 @@ struct WelcomeView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard
-            let url = OpenPanel.chooseFolder(
-                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
-            url.path != notesFolderPath
-        else { return }
+        guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }
@@ -252,7 +248,8 @@ struct WelcomeView: View {
 }
 
 extension EnvironmentValues {
-    /// Whether Welcome's pages show their pictures: off on a sheet too short for them.
+    /// Whether Welcome's pages show their pictures: off on a sheet too short for them. Not private: the
+    /// views of this file use it.
     @Entry fileprivate var showsWelcomeArt = true
 }
 
@@ -265,11 +262,11 @@ private struct WelcomePage<Art: View, Content: View>: View {
     /// The subtitle's face, between the body and a headline (DS-2.4).
     private static var subtitleFont: Font { .system(size: 15, weight: .medium) }
 
+    @Environment(\.showsWelcomeArt) private var showsArt
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
     @ViewBuilder let art: Art
     @ViewBuilder let content: Content
-    @Environment(\.showsWelcomeArt) private var showsArt
 
     init(
         _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, @ViewBuilder art: () -> Art,

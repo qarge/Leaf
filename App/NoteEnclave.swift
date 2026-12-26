@@ -11,6 +11,20 @@ import LocalAuthentication
 /// of its own, usable only after Touch ID or the Mac's password; the note keeps the key's blob, which only this Mac's
 /// enclave can use. Making a key asks nothing. Testing runs never make or use one, so a test never asks for Touch ID.
 enum NoteEnclave {
+    /// This Mac's identifier in Touch ID openings: its hardware UUID, hashed, so a note's file never shows it. It stays
+    /// as long as the logic board, and with it the Secure Enclave, does; wiped settings do not change it. Nil when
+    /// the system does not say.
+    nonisolated private static let macID: Data? = {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+        defer { IOObjectRelease(service) }
+        guard service != 0,
+            let uuid = IORegistryEntryCreateCFProperty(service, "IOPlatformUUID" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? String
+        else { return nil }
+        // The block keeps 16 bytes for it (`EnclaveRecipient`).
+        return Data(SHA256.hash(data: Data("Leaf Mac \(uuid)".utf8)).prefix(16))
+    }()
+
     /// Touch ID notes can be made and opened here: a Secure Enclave, and not a testing run.
     static var isAvailable: Bool { SecureEnclave.isAvailable && !Preferences.isTestingRun }
 
@@ -23,26 +37,13 @@ enum NoteEnclave {
             && context.biometryType == .touchID
     }
 
-    /// This Mac's identifier in Touch ID openings: its hardware UUID, hashed, so a note's file never shows it. It stays
-    /// as long as the logic board, and with it the Secure Enclave, does; wiped settings do not change it. Nil when
-    /// the system does not say.
-    nonisolated static let macID: Data? = {
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
-        defer { IOObjectRelease(service) }
-        guard service != 0,
-            let uuid = IORegistryEntryCreateCFProperty(service, "IOPlatformUUID" as CFString, kCFAllocatorDefault, 0)?
-                .takeRetainedValue() as? String
-        else { return nil }
-        return Data(SHA256.hash(data: Data("Leaf Mac \(uuid)".utf8)).prefix(16))
-    }()
-
     /// A new enclave key for a note encrypted now, named with this Mac's identifier. Off the main thread: the enclave
     /// takes its time.
     @concurrent nonisolated static func newRecipient() async throws -> EnclaveRecipient {
         guard let macID,
             let access = SecAccessControlCreateWithFlags(
                 nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)
-        else { throw CocoaError(.featureUnsupported) }
+        else { throw SheetError.enclaveUnavailable }
         let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
         return try EnclaveRecipient(macID: macID, publicKey: key.publicKey, keyBlob: key.dataRepresentation)
     }
@@ -52,19 +53,16 @@ enum NoteEnclave {
     static func canOpen(_ body: String) -> Bool { isAvailable && NoteCipher.opensWithTouchID(body, on: macID) }
 
     /// The note's lock through its Touch ID opening, once Touch ID or the Mac's password allows it. `reason` ends the
-    /// system's sentence "Leaf is trying to …". A cancel fails with an `LAError`. Blocks while the system asks, so it
+    /// system's sentence "Leaf is trying to …". A cancel throws an `LAError`. Blocks while the system asks, so it
     /// runs off the main thread.
-    @concurrent nonisolated static func lock(opening body: String, reason: String) async -> Result<NoteLock, any Error>
-    {
-        Result {
-            let context = LAContext()
-            context.localizedReason = reason
-            return try NoteCipher.lock(opening: body, on: macID) { opening in
-                let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-                    dataRepresentation: opening.keyBlob, authenticationContext: context)
-                return try key.sharedSecretFromKeyAgreement(
-                    with: P256.KeyAgreement.PublicKey(rawRepresentation: opening.ephemeral))
-            }
+    @concurrent nonisolated static func lock(opening body: String, reason: String) async throws -> NoteLock {
+        let context = LAContext()
+        context.localizedReason = reason
+        return try NoteCipher.lock(opening: body, on: macID) { opening in
+            let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(
+                dataRepresentation: opening.keyBlob, authenticationContext: context)
+            return try key.sharedSecretFromKeyAgreement(
+                with: P256.KeyAgreement.PublicKey(rawRepresentation: opening.ephemeral))
         }
     }
 }

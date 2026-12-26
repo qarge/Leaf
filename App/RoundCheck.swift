@@ -7,7 +7,7 @@ import SwiftUI
 /// notes back. A group whose rows are only partly chosen shows a dash. VoiceOver hears On, Off or Mixed (DS-3.26).
 struct RoundCheck: View {
     /// Whether the row is chosen; `some` is for a group chosen in part.
-    enum State { case all, some, none }
+    enum Extent { case all, some, none }
 
     /// The check's size, in points (DS-2.4).
     private static let checkSize: CGFloat = 15
@@ -19,7 +19,7 @@ struct RoundCheck: View {
     /// A symbol before the name.
     var systemImage: String?
     /// How much of it is chosen.
-    let state: State
+    let state: Extent
     /// What a click does.
     let action: () -> Void
 

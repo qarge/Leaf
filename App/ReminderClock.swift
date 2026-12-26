@@ -136,10 +136,10 @@ final class ReminderClock {
         hasAskedForPermission = true
         Task { [weak self] in
             do {
-                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [
+                let isGranted = try await UNUserNotificationCenter.current().requestAuthorization(options: [
                     .alert, .sound,
                 ])
-                if !granted { self?.onNotAllowed() }
+                if !isGranted { self?.onNotAllowed() }
             } catch {
                 Log.reminders.error("Could not get leave to notify: \(error.localizedDescription, privacy: .private)")
                 self?.onNotAllowed()

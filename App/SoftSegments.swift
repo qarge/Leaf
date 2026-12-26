@@ -33,6 +33,8 @@ struct SoftSegments<Value: Hashable>: View {
     /// in points.
     private static var nameWidth: CGFloat { 110 }
     private static var nameMaxWidth: CGFloat { 170 }
+    /// The capsule's coordinate space, which the segments' frames are measured in.
+    private static var space: String { "segments" }
     /// Half a row's height, in points: a capsule while the segments are side by side, a rounded box when they are
     /// stacked (DS-2.3).
     private static var cornerRadius: CGFloat { (Look.segmentHeight + 2 * inset) / 2 }
@@ -94,7 +96,7 @@ struct SoftSegments<Value: Hashable>: View {
                     }
                 }
                 .contentShape(Capsule())
-                .onGeometryChange(for: CGRect.self) { [space] in  // the name only: the closure is Sendable
+                .onGeometryChange(for: CGRect.self) { [space = Self.space] in  // the name only: the closure is Sendable
                     $0.frame(in: .named(space))
                 } action: { frame in
                     if frames.count != segments.count { frames = Array(repeating: .zero, count: segments.count) }
@@ -124,7 +126,7 @@ struct SoftSegments<Value: Hashable>: View {
         .onKeyPress(axis == .horizontal ? .leftArrow : .upArrow) { step(-1) }
         .onKeyPress(axis == .horizontal ? .rightArrow : .downArrow) { step(1) }
         .pointerStyle(.default)
-        .coordinateSpace(.named(space))
+        .coordinateSpace(.named(Self.space))
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { drag in
@@ -148,14 +150,14 @@ struct SoftSegments<Value: Hashable>: View {
         }
     }
 
+    // MARK: Choosing
+
     /// The segment under a point, along the axis only: a drag that strays above or beside the capsule still chooses.
     private func segmentIndex(at point: CGPoint) -> Int? {
         frames.firstIndex {
             axis == .horizontal ? $0.minX <= point.x && point.x <= $0.maxX : $0.minY <= point.y && point.y <= $0.maxY
         }
     }
-
-    private var space: String { "segments" }
 
     private func choose(_ segment: Segment) {
         if let action = segment.action { action() } else { selection = segment.value }

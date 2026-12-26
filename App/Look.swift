@@ -46,7 +46,7 @@ enum Look {
 
     // Soft UI: matte controls the colour of the surface, lit from the top left.
     /// The soft surface's lit top.
-    static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
+    private static let softTop = dynamic(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.25, alpha: 1))
     /// The soft surface's bottom, and the floor of a pressed-in track or field.
     static let softBottom = dynamic(
         light: NSColor(red: 0.90, green: 0.915, blue: 0.935, alpha: 1), dark: NSColor(white: 0.18, alpha: 1))
@@ -305,8 +305,6 @@ extension Font {
     static let leafCallout = Font.system(size: 13)
     /// Small print, menu headers, messages, dates.
     static let leafCaption = Font.system(size: 11.5, weight: .medium)
-    /// The smallest labels.
-    static let leafFootnote = Font.system(size: 11)
     /// Icons in rows, menus and dropdowns.
     static let leafIcon = Font.system(size: 13, weight: .semibold)
     /// Checks, chevrons and other small marks.
@@ -327,7 +325,9 @@ final class AccentModel {
     }
 
     private init() {
-        choice = OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "") ?? .mint
+        choice =
+            OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "")
+            ?? Preferences.defaultOutlineColor
     }
 }
 
@@ -374,6 +374,8 @@ enum OutlineColor: String, CaseIterable {
         }
     }
 }
+
+// MARK: The labels
 
 extension NoteColor {
     /// The colour a label is drawn in: the system's own, so it matches Finder and adapts to dark mode.

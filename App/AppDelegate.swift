@@ -195,7 +195,7 @@ final class AppDelegate: NSObject {
     /// note is saved and the sheet hides, and Leaf keeps running (audit AP-3). Leaf quits from
     /// its menu bar icon (Quit Leaf), or with ⌘Q while Leaf itself is the active app.
     @objc private func quitOrHideSheet(_ sender: Any?) {
-        if !NSApp.isActive, sheet.isVisible {
+        if !NSApp.isActive, sheet.isSheetShown {
             sheet.hide()
         } else {
             NSApp.terminate(sender)
@@ -228,8 +228,8 @@ final class AppDelegate: NSObject {
             (String(localized: "Show Gallery"), "square.grid.2x2", #selector(showGallery), .gallery, "gallery"),
             (String(localized: "Today"), "calendar", #selector(openTodaysNote), .todaysNote, "todaysNote"),
         ] {
-            let (title, symbol, action, name, identifier) = command
-            let entry = add(title, symbol, action, name, to: menu)
+            let (title, systemImage, action, name, identifier) = command
+            let entry = add(title, systemImage, action, name, to: menu)
             entry.identifier = NSUserInterfaceItemIdentifier(identifier)
         }
         menu.addItem(.separator())
@@ -248,10 +248,10 @@ final class AppDelegate: NSObject {
     /// nil for commands the text view answers through the responder chain.
     @discardableResult
     private func add(
-        _ title: String, _ symbol: String?, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
+        _ title: String, _ systemImage: String?, _ action: Selector, _ name: KeyboardShortcuts.Name, to menu: NSMenu,
         goesToResponder: Bool = false
     ) -> NSMenuItem {
-        let item = add(title, symbol, action, key: "", to: menu)
+        let item = add(title, systemImage, action, key: "", to: menu)
         item.target = goesToResponder ? nil : self
         item.setShortcut(for: name)
         return item
@@ -260,12 +260,12 @@ final class AppDelegate: NSObject {
     /// A menu item with an SF Symbol (nil for an image of Leaf's own, set after) and a fixed key equivalent (or none),
     /// aimed at the app delegate.
     @discardableResult
-    private func add(_ title: String, _ symbol: String?, _ action: Selector?, key: String, to menu: NSMenu)
+    private func add(_ title: String, _ systemImage: String?, _ action: Selector?, key: String, to menu: NSMenu)
         -> NSMenuItem
     {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
         item.target = self
-        item.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        item.image = systemImage.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         return item
     }
 
@@ -273,7 +273,7 @@ final class AppDelegate: NSObject {
     /// formatting is there for the mouse too. The text view answers them through the responder chain.
     private func makeFormatMenu() -> NSMenu {
         let formatMenu = NSMenu(title: String(localized: "Format"))
-        for (title, symbol, action, name) in [
+        for (title, systemImage, action, name) in [
             (
                 String(localized: "Bold"), "bold", #selector(MarkdownTextView.toggleBold(_:)),
                 KeyboardShortcuts.Name.formatBold
@@ -294,7 +294,7 @@ final class AppDelegate: NSObject {
                 .formatTable
             ),
         ] {
-            add(title, symbol, action, name, to: formatMenu, goesToResponder: true)
+            add(title, systemImage, action, name, to: formatMenu, goesToResponder: true)
         }
         return formatMenu
     }
@@ -309,11 +309,11 @@ final class AppDelegate: NSObject {
 
         // Standard editing commands go to the text view through the responder chain.
         let editMenu = NSMenu(title: String(localized: "Edit"))
-        for (title, symbol, action, key) in [
+        for (title, systemImage, action, key) in [
             (String(localized: "Undo"), "arrow.uturn.backward", Selector(("undo:")), "z"),
             (String(localized: "Redo"), "arrow.uturn.forward", Selector(("redo:")), "Z"),
         ] {
-            add(title, symbol, action, key: key, to: editMenu).target = nil
+            add(title, systemImage, action, key: key, to: editMenu).target = nil
         }
         editMenu.addItem(.separator())
         add(String(localized: "Cut"), "scissors", #selector(NSText.cut(_:)), key: "x", to: editMenu).target = nil
@@ -366,7 +366,7 @@ final class AppDelegate: NSObject {
             #selector(toggleTypewriterMode), .typewriterMode, to: viewMenu)
 
         let fileMenu = NSMenu(title: String(localized: "File"))
-        for (title, symbol, action, name) in [
+        for (title, systemImage, action, name) in [
             (
                 String(localized: "New Note"), "square.and.pencil", #selector(newNote),
                 KeyboardShortcuts.Name.sheetNewNote
@@ -375,7 +375,7 @@ final class AppDelegate: NSObject {
             (String(localized: "Search All Notes"), "magnifyingglass", #selector(searchNotes), .sheetSearch),
             (String(localized: "Move Note to Archive"), "archivebox", #selector(archiveNote), .sheetArchive),
         ] {
-            add(title, symbol, action, name, to: fileMenu)
+            add(title, systemImage, action, name, to: fileMenu)
         }
         add(
             String(localized: "Open as Sticky Note"), "note.text", #selector(openInWindow),
@@ -384,11 +384,8 @@ final class AppDelegate: NSObject {
         add(String(localized: "Today’s Note"), "calendar", #selector(openTodaysNote), .sheetTodaysNote, to: fileMenu)
         fileMenu.addItem(.separator())
         let selfDeleteMenu = NSMenu(title: String(localized: "Delete When Unused"))
-        for (title, days) in [
-            (String(localized: "Never"), 0), (String(localized: "After a Day"), 1),
-            (String(localized: "After a Week"), 7), (String(localized: "After a Month"), 30),
-        ] {
-            add(title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = days
+        for choice in SelfDelete.choices {
+            add(choice.title, nil, #selector(setSelfDelete(_:)), key: "", to: selfDeleteMenu).tag = choice.days ?? 0
         }
         add(String(localized: "Delete When Unused"), "hourglass", nil, key: "", to: fileMenu).submenu = selfDeleteMenu
         add(String(localized: "Encrypt Note…"), "lock", #selector(toggleEncryption), key: "", to: fileMenu)
@@ -396,13 +393,13 @@ final class AppDelegate: NSObject {
         add(String(localized: "Delete Note"), "trash", #selector(trashNote), key: "", to: fileMenu)
         fileMenu.addItem(.separator())
         let exportMenu = NSMenu(title: String(localized: "Export"))
-        for (title, symbol, tag) in [
+        for (title, systemImage, tag) in [
             (String(localized: "Markdown File…"), "doc.plaintext", ExportFormat.markdown),
             (String(localized: "Web Page (HTML)…"), "globe", .html),
             (String(localized: "PDF Document…"), "doc.text.image", .pdf),
             (String(localized: "Rich Text (RTF)…"), "doc.richtext", .richText),
         ] {
-            add(title, symbol, #selector(exportNote), key: "", to: exportMenu).representedObject = tag.rawValue
+            add(title, systemImage, #selector(exportNote), key: "", to: exportMenu).representedObject = tag.rawValue
         }
         let export = add(String(localized: "Export Note"), "square.and.arrow.up", nil, key: "", to: fileMenu)
         export.submenu = exportMenu
@@ -543,9 +540,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
             return sheet.note != nil
         case #selector(toggleEncryption):
-            let unlocked = sheet.note?.lock != nil
-            menuItem.title = unlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
-            menuItem.image = NSImage(systemSymbolName: unlocked ? "lock.open" : "lock", accessibilityDescription: nil)
+            let isUnlocked = sheet.note?.lock != nil
+            menuItem.title = isUnlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
+            menuItem.image = NSImage(systemSymbolName: isUnlocked ? "lock.open" : "lock", accessibilityDescription: nil)
             return sheet.note.map { !$0.isLocked } ?? false
         case #selector(changePassword):
             menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password
@@ -609,10 +606,12 @@ private enum MenuImage {
     static let symbolDrop: CGFloat = -3
 }
 
+// MARK: Settings' icon
+
 extension NSImage {
     /// Settings' icon: a hex nut, a regular hexagon with rounded corners round a circle, in strokes as thick as an SF
     /// Symbol's at the menu's size, a plainer mark than the gear (the owner's choice, 2026-10-14). A template, so menus
-    /// tint it.
+    /// tint it. Not private: `AppDelegate`, in this file, uses it.
     fileprivate static let settingsNut: NSImage = {
         let image = NSImage(size: NSSize(width: MenuImage.nutSide, height: MenuImage.nutSide), flipped: false) { rect in
             let center = NSPoint(x: rect.midX, y: rect.midY)
@@ -642,8 +641,11 @@ extension NSImage {
     }()
 }
 
+// MARK: Symbols in the status menu
+
 extension NSMenuItem {
-    /// Puts the item's image before its title as text: the status menu does not draw item images.
+    /// Puts the item's image before its title as text: the status menu does not draw item images. Not
+    /// private: `AppDelegate`, in this file, calls it.
     fileprivate func showImageInTitle() {
         guard let image else { return }
         let symbol = image.withSymbolConfiguration(.init(pointSize: MenuImage.symbolSize, weight: .regular)) ?? image

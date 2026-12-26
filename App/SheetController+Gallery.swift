@@ -166,13 +166,13 @@ extension SheetController {
             guard !isNote(note?.url, in: notebook) else { return }
         }
         do {
-            let folderGone = try await store.deleteNotebook(notebook, keepsNotes: keepsNotes)
-            if folderGone { gallery.notebookIcons[notebook.lastPathComponent] = nil }
+            let isFolderGone = try await store.deleteNotebook(notebook, keepsNotes: keepsNotes)
+            if isFolderGone { gallery.notebookIcons[notebook.lastPathComponent] = nil }
             if keepsNotes, self.store === store, let open = note {
                 await followFile(of: open, in: store)
                 rememberCurrentNote()
             }
-            if !folderGone { showFolderKeptAlert(hasTrashedNotes: !keepsNotes) }
+            if !isFolderGone { showFolderKeptAlert(hasTrashedNotes: !keepsNotes) }
         } catch {
             reportError(String(localized: "Leaf could not delete the notebook"), error)
         }
@@ -204,7 +204,7 @@ extension SheetController {
     /// gallery in view again after it.
     func reloadGallery(selecting url: URL? = nil, showing source: GalleryModel.Source? = nil) async {
         guard let store else { return }
-        let wasRecovered = recoveredStore === store
+        let isRecovered = recoveredStore === store
         var wanted = source ?? gallery.source
         // A notebook of another notes folder (a place worked out before a folder switch) is never read through this
         // store: its notes would be offered for deleting into this folder's trash. All Notes is read instead. A
@@ -233,7 +233,7 @@ extension SheetController {
         } else if gallery.source != wanted {
             return
         }
-        if !wasRecovered, recoveredStore === store { return await reloadGallery(selecting: url, showing: source) }
+        if !isRecovered, recoveredStore === store { return await reloadGallery(selecting: url, showing: source) }
         if source != nil { gallery.source = wanted }
         gallery.stacks = stacks
         gallery.update(summaries, selecting: url)
@@ -258,7 +258,7 @@ extension SheetController {
             // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
-            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+            if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not archive the note"), error)
         }
@@ -319,7 +319,7 @@ extension SheetController {
             // Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
-            if mode == .gallery { await reloadGallery() } else { present(.editor) }
+            if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not delete the note"), error)
         }

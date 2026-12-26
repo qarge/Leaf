@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsView: View {
     /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
     private static let backupPathMaxWidth: CGFloat = 150
+    /// The note's font sizes, in points.
+    private static let fontSizes: ClosedRange<Double> = 8...96
 
     /// Back to the screen Settings came from.
     let onBack: () -> Void
@@ -112,13 +114,14 @@ struct SettingsView: View {
                     ScreenCard(Text("Writing"), systemImage: "textformat", colors: Look.Tile.writing) {
                         SettingRow("Font") { EditorFontPicker { fontChooser = FontChooserModel() } }
                         SettingRow("Size", detail: "Points, from 8 to 96. Type any number.") {
-                            NumberField(value: $fontSize, range: 8...96, label: "Size")
+                            NumberField(value: $fontSize, range: Self.fontSizes, label: "Size")
                         }
                         SettingRow("Line spacing") {
                             SoftSegments(
                                 selection: $lineSpacing,
                                 segments: [
-                                    .init(value: 0.1, label: "Compact"), .init(value: 0.25, label: "Normal"),
+                                    .init(value: 0.1, label: "Compact"),
+                                    .init(value: Preferences.defaultLineSpacing, label: "Normal"),
                                     .init(value: 0.5, label: "Relaxed"),
                                 ])
                         }
@@ -190,7 +193,7 @@ struct SettingsView: View {
                         FolderRow(
                             title: "Notes", path: notesFolderPath,
                             detail: "Plain Markdown files. Pick a folder in iCloud Drive to have them on every Mac.",
-                            chooseName: "Choose Notes Folder", choose: chooseNotesFolder
+                            chooseName: "Choose Notes Folder", onChoose: chooseNotesFolder
                         )
                         // A new folder opens a new store, and the notes still moving out of the archive would stay in
                         // the old one, out of sight: folder choices and Restore wait for the move. They wait for a
@@ -207,7 +210,7 @@ struct SettingsView: View {
                                 title: "Archive folder",
                                 path: archiveFolder.path,
                                 detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
-                                chooseName: "Choose Archive Folder", choose: chooseArchiveFolder
+                                chooseName: "Choose Archive Folder", onChoose: chooseArchiveFolder
                             )
                             .disabled(archive.isUnarchiving || backups.isRestoring)
                         }
@@ -215,7 +218,8 @@ struct SettingsView: View {
                             SoftSegments(
                                 selection: $trashDays,
                                 segments: [
-                                    .init(value: 7, label: "7 Days"), .init(value: 30, label: "30 Days"),
+                                    .init(value: 7, label: "7 Days"),
+                                    .init(value: Preferences.defaultTrashDays, label: "30 Days"),
                                     .init(value: 90, label: "90 Days"), .init(value: 0, label: "Never"),
                                 ])
                         }
@@ -244,8 +248,8 @@ struct SettingsView: View {
                         }
                         SettingRow("Show icon in Dock", detail: "Leaf always has its leaf in the menu bar.") {
                             SoftToggle(isOn: $showsDockIcon, label: "Show icon in Dock")
-                                .onChange(of: showsDockIcon) { _, show in
-                                    NSApp.setActivationPolicy(show ? .regular : .accessory)
+                                .onChange(of: showsDockIcon) { _, showsIcon in
+                                    NSApp.setActivationPolicy(showsIcon ? .regular : .accessory)
                                 }
                         }
                     }
@@ -440,8 +444,7 @@ struct SettingsView: View {
                             size: Look.IconButtonSize.medium,
                             isBordered: false
                         ) {
-                            backups.message = nil
-                            backups.folderPath = ""
+                            backups.useDefaultFolder()
                         }
                         .accessibilityIdentifier("defaultBackupFolderButton")
                     }
@@ -491,17 +494,7 @@ struct SettingsView: View {
             let url = OpenPanel.chooseFolder(
                 String(localized: "Choose a folder for backups of your notes"), from: backups.folder.path)
         else { return }
-        if url.isInside(URL(filePath: notesFolderPath)) || url.isInside(archiveFolder) {
-            backups.message = BackupModel.Message(
-                text: String(
-                    localized:
-                        "That folder is inside your notes. Choose one outside them, or backups would copy themselves."),
-                isError: true)
-            return
-        }
-        backups.message = nil
-        backups.folderPath = url.path
-        backups.backUpIfDue()  // only when daily backups are on
+        backups.useFolder(url, outside: [URL(filePath: notesFolderPath), archiveFolder])
     }
 
     // MARK: Shortcuts
@@ -540,11 +533,7 @@ struct SettingsView: View {
     // MARK: Actions
 
     private func chooseNotesFolder() {
-        guard
-            let url = OpenPanel.chooseFolder(
-                String(localized: "Choose a folder for your notes"), from: notesFolderPath),
-            url.path != notesFolderPath
-        else { return }
+        guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }
@@ -570,6 +559,7 @@ struct SettingsView: View {
             }
             loginItemError = nil
         } catch {
+            Log.app.error("Could not change the login item: \(error.localizedDescription, privacy: .private)")
             loginItemError = String(localized: "Leaf could not change the login item: \(error.localizedDescription)")
         }
     }

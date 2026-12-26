@@ -45,7 +45,7 @@ struct GalleryView: View {
         let opening = UUID()
         let items: [ActionMenu.Item]
         /// A note's colour label, chosen above the actions.
-        var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
+        var colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)?
         let point: CGPoint
         let room: CGSize
     }
@@ -129,10 +129,8 @@ struct GalleryView: View {
     @State private var menuEvents = MenuEvents()
 
     /// The search field stands under the strip when the sheet is too narrow for it beside the strip's buttons.
-    /// Squeezed in, it lost its text and pushed the buttons past the edge. The trash's Restore All and Empty Trash
-    /// went from the strip into the places menu (the owner's request, 2026-10-14): measured only once they were in
-    /// the strip, they crowded it for a frame as the trash opened, and the place capsule swelled and shrank back.
-    @State private var extrasBelow = false
+    /// Squeezed in, it lost its text and pushed the buttons past the edge.
+    @State private var isSearchBelow = false
 
     @FocusState private var isFocused: Bool
 
@@ -145,7 +143,7 @@ struct GalleryView: View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 toolbar
-                if extrasBelow, model.isSearching {
+                if isSearchBelow, model.isSearching {
                     GallerySearchField(model: model, maxWidth: .infinity)
                         .padding(.horizontal, Self.spacing)
                         .padding(.top, Look.Space.m)
@@ -164,18 +162,18 @@ struct GalleryView: View {
             }
             .animation(.snappy(duration: Look.Motion.standard), value: model.source)
             if let choice = model.stackChoice {
-                StackCard(model: model, choice: choice).zIndex(3)
+                StackCardView(model: model, choice: choice).zIndex(3)
             }
             confirmationCard.zIndex(4)
             if let picker = model.notebookPicker {
-                NotebookPickerCard(model: model, note: picker.note).zIndex(4)
+                NotebookPickerView(model: model, note: picker.note).zIndex(4)
             }
         }
         // A yes or no, not the width itself: state that changed with every point of a resize redrew the gallery.
         .onGeometryChange(for: Bool.self) {
             $0.size.width < needed
         } action: {
-            extrasBelow = $0
+            isSearchBelow = $0
         }
         // Menus float over the gallery as overlays: laid out as children of the stack, a menu flipped to the left
         // of the pointer widened the whole gallery and shifted it sideways.
@@ -242,8 +240,8 @@ struct GalleryView: View {
                 model.onDismiss()
             }
         }
-        .onChange(of: isMenuOpen) { _, open in
-            if open { menuEvents.start(decide) } else { menuEvents.stop() }
+        .onChange(of: isMenuOpen) { _, isOpen in
+            if isOpen { menuEvents.start(decide) } else { menuEvents.stop() }
         }
         .onDisappear {
             closeOverlays()
@@ -336,11 +334,11 @@ struct GalleryView: View {
     /// A note's tile or row as a gallery item: its click, its menu and what VoiceOver hears.
     private func item<Tile: View>(_ note: NoteSummary, @ViewBuilder tile: () -> Tile) -> GalleryItem<Tile> {
         let actions = actions(for: note)
-        let labels = model.source != .trash && model.source != .archive
+        let hasLabels = model.source != .trash && model.source != .archive
         let onMenu = { (windowPoint: CGPoint) in
             openItemMenu(
                 at: windowPoint, for: note.url, actions: actions,
-                colorLabel: labels ? (note.color, { model.onSetColor(note, $0) }) : nil)
+                colorLabel: hasLabels ? (note.color, { model.onSetColor(note, $0) }) : nil)
         }
         return GalleryItem(
             url: note.url, model: model, actions: actions,
@@ -387,8 +385,8 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
-        let hidden = !model.notes.isEmpty || !model.stacks.isEmpty
-        let (icon, colors, title, hint): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
+        let hasNotes = !model.notes.isEmpty || !model.stacks.isEmpty
+        let (systemImage, colors, title, detail): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
             switch model.source {
             case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
             case .notebook:
@@ -405,8 +403,8 @@ struct GalleryView: View {
                 )
             }
         return EmptyState(
-            systemImage: icon, colors: colors, title: Text(hidden ? "No matching notes" : title),
-            detail: hidden ? nil : Text(hint))
+            systemImage: systemImage, colors: colors, title: Text(hasNotes ? "No matching notes" : title),
+            detail: hasNotes ? nil : Text(detail))
     }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
@@ -445,7 +443,7 @@ struct GalleryView: View {
             .accessibilityIdentifier("sortButton")
             filterButton
             sourceButton
-            if model.isSearching, !extrasBelow {
+            if model.isSearching, !isSearchBelow {
                 GallerySearchField(model: model)
             }
             Spacer()
@@ -618,7 +616,7 @@ struct GalleryView: View {
     private var rightClickMenu: some View {
         if let menu = itemMenu {
             let (point, room) = (menu.point, menu.room)
-            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, dismiss: closeMenu) }
+            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, onDismiss: closeMenu) }
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
                 } action: {
@@ -643,7 +641,7 @@ struct GalleryView: View {
     /// The selection stays as it was: the menu acts on its own note, and the arrows go on from where they were.
     private func openItemMenu(
         at windowPoint: CGPoint, for url: URL, actions: [ActionMenu.Item],
-        colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)? = nil
+        colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)? = nil
     ) {
         guard let view = anchor.view else { return }
         openMenu = nil
@@ -727,10 +725,10 @@ struct GalleryView: View {
     private var confirmationCard: some View {
         if let confirmation = model.confirmation {
             let asked = question(confirmation)
-            let restoring = asked.restores
+            let restores = asked.restores
             OverlayCard(
-                kind: .question, systemImage: restoring ? "arrow.uturn.backward" : "trash.fill",
-                colors: restoring ? Look.Tile.accent : Look.Tile.trash, title: asked.title, detail: asked.detail,
+                kind: .question, systemImage: restores ? "arrow.uturn.backward" : "trash.fill",
+                colors: restores ? Look.Tile.accent : Look.Tile.trash, title: asked.title, detail: asked.detail,
                 onCancel: dismissConfirmation
             ) {
                 if case .deleteNotebook = confirmation {
@@ -746,15 +744,15 @@ struct GalleryView: View {
                 }
             } actions: {
                 SoftTextButton(
-                    title: restoring ? "Restore All" : "Delete", isProminent: restoring,
-                    role: restoring ? nil : .destructive
+                    title: restores ? "Restore All" : "Delete", isProminent: restores,
+                    role: restores ? nil : .destructive
                 ) {
                     model.confirmation = nil
                     asked.action()
                 }
                 // Return only for what can be undone: Restore All, never a deletion (DS-3.7).
-                .keyboardShortcut(restoring ? .defaultAction : nil)
-                .accessibilityIdentifier(restoring ? "confirmRestoreButton" : "confirmDeleteButton")
+                .keyboardShortcut(restores ? .defaultAction : nil)
+                .accessibilityIdentifier(restores ? "confirmRestoreButton" : "confirmDeleteButton")
             }
         }
     }
@@ -960,10 +958,10 @@ private struct NoteRow: View {
 
 /// A note's colour label, as a small dot before its title; nothing when it has none.
 private struct LabelDot: View {
-    let color: NoteColor?
-
     /// The dot's side, in points.
     private static let side: CGFloat = 9
+
+    let color: NoteColor?
 
     var body: some View {
         if let color {
@@ -976,7 +974,21 @@ private struct LabelDot: View {
 }
 
 /// Moves a note into a notebook or out of it, or into a new notebook, in a card over the gallery.
-private struct NotebookPickerCard: View {
+private struct NotebookPickerView: View {
+    /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
+    private struct Destination: View {
+        let title: Text
+        let systemImage: String
+        let isSelected: Bool
+        let action: () -> Void
+
+        var body: some View {
+            MenuRow(title: title, systemImage: systemImage, isSelected: isSelected, action: action)
+                .disabled(isSelected)
+                .accessibilityIdentifier("notebookDestination")
+        }
+    }
+
     let model: GalleryModel
     let note: NoteSummary
     @State private var name = ""
@@ -1012,20 +1024,6 @@ private struct NotebookPickerCard: View {
             }
         }
         .onExitCommand(perform: dismiss)
-    }
-
-    /// A place to move the note to, as a menu row on the card (DS-3.4); the one it is in is checked and does nothing.
-    private struct Destination: View {
-        let title: Text
-        let systemImage: String
-        let isSelected: Bool
-        let action: () -> Void
-
-        var body: some View {
-            MenuRow(title: title, systemImage: systemImage, isSelected: isSelected, action: action)
-                .disabled(isSelected)
-                .accessibilityIdentifier("notebookDestination")
-        }
     }
 
     /// Moves the note into `notebook`, or out of any (nil), as the card closes.
@@ -1070,7 +1068,7 @@ private struct PlacesMenu: View {
     /// At least as wide as the button it drops from.
     let minWidth: CGFloat
 
-    let dismiss: () -> Void
+    let onDismiss: () -> Void
 
     /// A rename ended: the keyboard goes back to the gallery.
     let onDone: () -> Void
@@ -1201,7 +1199,7 @@ private struct PlacesMenu: View {
             model: model, source: source, isLit: accessoryHovered == source,
             isFlying: notebook != nil && notebook == made, showsTrashActions: showsTrashActions,
             onChoose: {
-                dismiss()
+                onDismiss()
                 model.onSourceChange(source)
             },
             onHoverButton: { accessoryHovered = $0 ? source : nil }, onEdit: startRename,
@@ -1213,12 +1211,12 @@ private struct PlacesMenu: View {
     private var trashActions: some View {
         HStack(spacing: Look.Space.m) {
             SoftTextButton(title: "trash-menu.restore") {
-                dismiss()
+                onDismiss()
                 model.confirmation = .restoreAll
             }
             .accessibilityIdentifier("restoreAllButton")
             SoftTextButton(title: "Empty…") {
-                dismiss()
+                onDismiss()
                 model.confirmation = .emptyTrash
             }
             .accessibilityIdentifier("emptyTrashButton")
@@ -1325,6 +1323,9 @@ private func highlighted(_ text: String, _ query: String) -> AttributedString {
 /// the right end of its row, inside the row's highlight (the owner's choice, 2026-10-01), and the trash's button in
 /// the same place.
 private struct PlaceRow: View {
+    /// The room the row keeps at its end for its button, in points.
+    private static let buttonRoom: CGFloat = 14
+
     let model: GalleryModel
     let source: GalleryModel.Source
     /// The pointer is on the row's button: the row stays lit around it.
@@ -1339,12 +1340,6 @@ private struct PlaceRow: View {
     /// A notebook's pencil was pressed.
     let onEdit: (URL) -> Void
     let onToggleTrashActions: () -> Void
-
-    /// The room the row keeps at its end for its button, in points.
-    private static let buttonRoom: CGFloat = 14
-
-    private var notebook: URL? { if case .notebook(let url) = source { url } else { nil } }
-    private var hasButton: Bool { notebook != nil || source == .trash }
 
     var body: some View {
         MenuRow(
@@ -1379,18 +1374,21 @@ private struct PlaceRow: View {
             }
         }
     }
+
+    private var notebook: URL? { if case .notebook(let url) = source { url } else { nil } }
+    private var hasButton: Bool { notebook != nil || source == .trash }
 }
 
 /// The icons a notebook can show; the chosen one is pressed in. Folder, the first, is the plain one. They spread over
 /// the row's whole width from its left edge, seven to a row (four even rows) or fewer where the menu is narrower.
 private struct NotebookIconGrid: View {
+    /// The most icons in a row: seven, so the 28 icons make four even rows.
+    private static let columns = 7
+
     let model: GalleryModel
     let notebook: URL
     /// The menu's rows' width; nil until measured.
     let rowWidth: CGFloat?
-
-    /// The most icons in a row: seven, so the 28 icons make four even rows.
-    private static let columns = 7
 
     var body: some View {
         let current = model.systemImage(for: .notebook(notebook))
@@ -1401,15 +1399,16 @@ private struct NotebookIconGrid: View {
             columns: Array(repeating: GridItem(.flexible(minimum: button), spacing: Look.Space.xxs), count: columns),
             spacing: Look.Space.xs
         ) {
-            ForEach(GalleryModel.notebookSymbols, id: \.symbol) { choice in
+            ForEach(GalleryModel.notebookSymbols, id: \.systemImage) { choice in
                 // Picked, the icon takes the accent as the one before gives it up, in place; pressed in, it is
                 // selected for VoiceOver.
                 SoftIconButton(
-                    systemImage: choice.symbol, label: choice.label, size: Look.IconButtonSize.medium,
-                    isBordered: false, tint: choice.symbol == current ? Look.accent : Look.muted,
-                    staysPressed: choice.symbol == current
+                    systemImage: choice.systemImage, label: choice.label, size: Look.IconButtonSize.medium,
+                    isBordered: false, tint: choice.systemImage == current ? Look.accent : Look.muted,
+                    staysPressed: choice.systemImage == current
                 ) {
-                    model.notebookIcons[notebook.lastPathComponent] = choice.symbol == "folder" ? nil : choice.symbol
+                    model.notebookIcons[notebook.lastPathComponent] =
+                        choice.systemImage == "folder" ? nil : choice.systemImage
                 }
                 .accessibilityIdentifier("notebookIconButton")
             }
@@ -1423,6 +1422,11 @@ private struct NotebookIconGrid: View {
 /// A row's icon and a field for the name where its title is. It stands on the row it replaces, unseen, so it is
 /// exactly as tall and the icon stays where it was: the menu does not move as the field comes and goes.
 private struct NameField: View {
+    /// Between the icon and the field, in points.
+    private static let gap = Look.Space.s
+    /// The field at its narrowest, in points: what the narrowest menu leaves it.
+    private static let minWidth: CGFloat = 100
+
     @Binding var text: String
     let systemImage: String
     let isSelected: Bool
@@ -1430,11 +1434,6 @@ private struct NameField: View {
     let isFocused: FocusState<Bool>.Binding
     let onSubmit: () -> Void
     let onCancel: () -> Void
-
-    /// Between the icon and the field, in points.
-    private static let gap = Look.Space.s
-    /// The field at its narrowest, in points: what the narrowest menu leaves it.
-    private static let minWidth: CGFloat = 100
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -1470,12 +1469,12 @@ private struct NameField: View {
 
 /// The gallery's search field (⌘F): narrows the notes as you type. ↑ ↓ choose, Return opens, Esc closes it.
 private struct GallerySearchField: View {
+    /// The field's width in the strip, in points.
+    private static let stripWidth: CGFloat = 240
+
     @Bindable var model: GalleryModel
     /// `stripWidth` in the strip; the whole width in the row under it.
     var maxWidth = Self.stripWidth
-
-    /// The field's width in the strip, in points.
-    private static let stripWidth: CGFloat = 240
     @FocusState private var isFocused: Bool
 
     var body: some View {

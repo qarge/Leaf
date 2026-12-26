@@ -80,7 +80,7 @@ private struct ShortcutGroup: Identifiable {
     /// Shortcuts that can be changed, named as the shortcut lists name them.
     var names: [(name: KeyboardShortcuts.Name, title: LocalizedStringResource)] = []
     /// Keys that stay as they are.
-    var fixed: [(keys: String, what: LocalizedStringKey)] = []
+    var fixed: [(keys: String, title: LocalizedStringKey)] = []
     var id: String { systemImage }
 }
 
@@ -101,7 +101,7 @@ private struct ShortcutCard: View {
             }
             ForEach(Array(group.fixed.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: Look.Space.m) {
-                    Text(item.what)
+                    Text(item.title)
                     Spacer(minLength: Look.Space.m)
                     KeyCombo(shortcut: item.keys)
                 }
@@ -114,14 +114,14 @@ private struct ShortcutCard: View {
 /// next one instead of a gap (a grid would align every row to its tallest card). One layout rather than a stack per
 /// column: when a resize changes the number of columns, the cards move but keep their views and recorders.
 private struct CardColumns: Layout {
-    let minColumnWidth: CGFloat
-    let maxColumns: Int
-    let spacing: CGFloat
-
     struct Cache {
         var width: CGFloat = -1
         var frames: [CGRect] = []
     }
+
+    let minColumnWidth: CGFloat
+    let maxColumns: Int
+    let spacing: CGFloat
 
     func makeCache(subviews: Subviews) -> Cache { Cache() }
 

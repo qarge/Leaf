@@ -55,6 +55,11 @@ final class ImportModel {
         let id = UUID()
     }
 
+    /// How long the outcome of an import that all went well stays.
+    private static let messageTime = Duration.seconds(6)
+    /// Apple Notes gives its dates in milliseconds.
+    nonisolated private static let millisecondsPerSecond: Double = 1000
+
     /// Notes are being looked for or imported; no other import starts meanwhile.
     private(set) var isWorking = false
     /// The list of notes found, while it is open.
@@ -175,6 +180,7 @@ final class ImportModel {
             do {
                 try await work()
             } catch {
+                Log.storage.error("Could not import the notes: \(error.localizedDescription, privacy: .private)")
                 show(
                     Message(
                         text: String(localized: "Leaf could not import the notes: \(error.localizedDescription)"),
@@ -187,7 +193,7 @@ final class ImportModel {
         self.message = message
         guard !message.isError, !message.tellsOfLoss else { return }
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(6))  // nothing cancels it; cancelled, it would only clear sooner
+            try? await Task.sleep(for: Self.messageTime)  // nothing cancels it; cancelled, it would only clear sooner
             if self?.message?.id == message.id { self?.message = nil }
         }
     }
@@ -224,8 +230,8 @@ final class ImportModel {
                             return nil
                         }
                     }, onUnreadablePicture: { lostPictures += 1 }),
-                created: Date(timeIntervalSince1970: note.created / 1000),
-                modified: Date(timeIntervalSince1970: note.modified / 1000))
+                created: Date(timeIntervalSince1970: note.created / Self.millisecondsPerSecond),
+                modified: Date(timeIntervalSince1970: note.modified / Self.millisecondsPerSecond))
         }
         var report = try Importer.importNotes(
             converted, notebookName: notebook, into: notes, untitledPrefix: untitled)

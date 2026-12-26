@@ -4,16 +4,39 @@
 import AppKit
 import XCTest
 
-/// Main flow: show the sheet → type → Esc hides and saves → relaunch → the text is still there.
-/// The sheet is opened from the menu bar item: XCUITest cannot reliably press a global Carbon hotkey,
-/// and the menu item calls the same action.
+/// Leaf's flows as a person goes through them, from typing in the sheet to the gallery, the settings and encryption,
+/// each in a testing run with its own folders. The sheet is opened from the menu bar item: XCUITest cannot reliably
+/// press a global Carbon hotkey, and the menu item calls the same action.
 final class SheetFlowUITests: XCTestCase {
+    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
+    private static let sealedForBothWays = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
+        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
+        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
+        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
+        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
+        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
+        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
+        "gv1vFT4=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// "Old\nsecret words", sealed as version 1 for the password pw1.
+    private static let sealedVersion1 = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
+        "xlZLgWWwpDXAvfbfE1H1TYk=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
     /// This test's own folder, removed after it: Leaf's notes, recovery and backup folders lie in it.
     private let folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
-    /// The notes folder Leaf is launched with.
-    private var notes: URL { folder.appending(path: "notes") }
     /// The owner's clipboard, put back after each test: the tests paste through it.
     private var savedClipboard: [[NSPasteboard.PasteboardType: Data]] = []
+
+    /// The notes folder Leaf is launched with.
+    private var notes: URL { folder.appending(path: "notes") }
 
     /// A run stopped before tearDown (a crash, a timeout, a cancelled run) leaves its folders: the next removes them.
     override class func setUp() {
@@ -480,14 +503,15 @@ final class SheetFlowUITests: XCTestCase {
         tiles.firstMatch.rightClick()
         XCTAssertTrue(menuItems.firstMatch.waitForExistence(timeout: 5), "the note's menu opens")
         leaveAndComeBack()
-        XCTAssertFalse(menuItems.firstMatch.exists, "the menu does not come back with the gallery")
+        XCTAssertFalse(
+            waitUntil(timeout: 5) { menuItems.firstMatch.exists }, "the menu does not come back with the gallery")
 
         tiles.firstMatch.rightClick()
         menuItems.matching(NSPredicate(format: "label == %@", "Move to…")).firstMatch.click()
         let destinations = app.buttons.matching(identifier: "notebookDestination")
         XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 5), "the notebook picker opens")
         leaveAndComeBack()
-        XCTAssertFalse(destinations.firstMatch.exists, "nor does the card")
+        XCTAssertFalse(waitUntil(timeout: 5) { destinations.firstMatch.exists }, "nor does the card")
         app.terminate()
     }
 
@@ -534,7 +558,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil { savedText(of: keepFile).contains("pinned: true") },
             "the note is pinned")
-        XCTAssertFalse(menuItems.firstMatch.exists, "choosing closes the menu")
+        XCTAssertTrue(menuItems.firstMatch.waitForNonExistence(timeout: 5), "choosing closes the menu")
 
         let oldPlan = tiles.matching(NSPredicate(format: "label == %@", "Old plan")).firstMatch
         _ = settled { oldPlan.frame }  // the pinned note glides to the front
@@ -598,7 +622,7 @@ final class SheetFlowUITests: XCTestCase {
         let expected = "4\u{00A0}words · 19\u{00A0}characters · 1\u{00A0}min\u{00A0}read"
         XCTAssertTrue(waitUntil { stats.value as? String == expected }, "\(stats.value ?? "")")
         headings.element(boundBy: 0).click()
-        XCTAssertTrue(waitUntil { headings.count == 0 }, "a click jumps and closes the outline")
+        XCTAssertTrue(headings.firstMatch.waitForNonExistence(timeout: 10), "a click jumps and closes the outline")
         editor.typeText("Title: ")
         XCTAssertTrue(
             waitUntil { (editor.value as? String)?.hasPrefix("Title: # One") == true }, "the caret went to the heading")
@@ -1375,10 +1399,10 @@ final class SheetFlowUITests: XCTestCase {
         let backups = folder.appending(path: "backups")
         let arguments = ["-backupFolderPath", backups.path, "-dailyBackups", "YES"]
         // The backup makes its folder first, then stops at the locked one at once: the sign it has been tried.
-        let tried = { FileManager.default.fileExists(atPath: backups.path) }
+        let isTried = { FileManager.default.fileExists(atPath: backups.path) }
 
         var app = launchLeaf(arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "the daily backup is tried as the notes folder opens")
+        XCTAssertTrue(waitUntil(isTried), "the daily backup is tried as the notes folder opens")
         _ = showSheet(in: app)
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the sheet says the backup failed")
@@ -1389,7 +1413,7 @@ final class SheetFlowUITests: XCTestCase {
 
         try FileManager.default.removeItem(at: backups)
         app = launchLeaf(resetsSettings: false, arguments: arguments)
-        XCTAssertTrue(waitUntil(tried), "and fails again at the next launch")
+        XCTAssertTrue(waitUntil(isTried), "and fails again at the next launch")
         _ = showSheet(in: app)
         XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 3), "not again the same day")
         // Opened again seconds later, when the failure has surely come in: still nothing.
@@ -1712,14 +1736,14 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil(timeout: 25) { showsTheEdit(sticky) || showsTheEdit(editor) },
             "the note shows, with the edit made elsewhere")
-        let inWindow = showsTheEdit(sticky)
-        let shown = inWindow ? sticky : editor
+        let isInWindow = showsTheEdit(sticky)
+        let shown = isInWindow ? sticky : editor
         shown.typeKey(.downArrow, modifierFlags: .command)
         shown.typeText("\ntwo")
         XCTAssertTrue(
             waitUntil { savedText(of: file).hasSuffix("one (outside)\ntwo") },
             "the edit made elsewhere stays: \(notesText())")
-        if inWindow {  // the sheet hides as the window comes forward: it is brought back to look
+        if isInWindow {  // the sheet hides as the window comes forward: it is brought back to look
             if !editor.exists { chooseFromStatusMenu("toggleSheet", in: app) }
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             XCTAssertFalse(
@@ -1822,20 +1846,6 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertEqual(editor.value as? String, "Both\nsecret words")
         app.terminate()
     }
-
-    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
-    private static let sealedForBothWays = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
-        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
-        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
-        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
-        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
-        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
-        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
-        "gv1vFT4=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
 
     /// The right password over a body changed after sealing (a byte a sync flipped) says the note is damaged: it said
     /// "Wrong password.", and the person could think the password forgotten.
@@ -2376,7 +2386,7 @@ final class SheetFlowUITests: XCTestCase {
         editor.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet hid")
         let unlocked = unlock(in: app)
-        XCTAssertFalse(app.sheets.firstMatch.exists, "nothing is said")
+        XCTAssertFalse(waitUntil(timeout: 5) { app.sheets.firstMatch.exists }, "nothing is said")
         XCTAssertEqual(unlocked.value as? String, "Photo\nno pictures yet\n![](attachments/teal.png)")
         XCTAssertEqual(attachmentNames(), ["teal.png"], "no sealed copy is left")
         app.terminate()
@@ -2476,14 +2486,6 @@ final class SheetFlowUITests: XCTestCase {
             "written as version 3: \(firstBlockLine(of: file))")
         app.terminate()
     }
-
-    /// "Old\nsecret words", sealed as version 1 for the password pw1.
-    private static let sealedVersion1 = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
-        "xlZLgWWwpDXAvfbfE1H1TYk=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
 
     /// The first line of a note's armored block, empty while there is none: "Aw" starts a version 3 header.
     @MainActor
@@ -2747,7 +2749,7 @@ final class SheetFlowUITests: XCTestCase {
             image = cropped
         }
         var pixels = [UInt8](repeating: 0, count: image.width * image.height)
-        let drawn = pixels.withUnsafeMutableBytes { buffer in
+        let isDrawn = pixels.withUnsafeMutableBytes { buffer in
             guard
                 let context = CGContext(
                     data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
@@ -2757,7 +2759,7 @@ final class SheetFlowUITests: XCTestCase {
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             return true
         }
-        guard drawn else { return false }
+        guard isDrawn else { return false }
         let median = Int(pixels.sorted()[pixels.count / 2])
         return pixels.count { abs(Int($0) - median) > 60 } > 30
     }

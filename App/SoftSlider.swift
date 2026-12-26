@@ -5,18 +5,20 @@ import SwiftUI
 
 /// A pressed-in track with a round knob, dragged or clicked to set a value.
 struct SoftSlider: View {
+    /// Its width in a setting's row, in points.
+    static let rowWidth: CGFloat = 150
+    /// The knob's side and the track's height, in points.
+    private static let knob: CGFloat = 18
+    private static let trackHeight: CGFloat = 8
+    /// How many steps VoiceOver crosses the range in.
+    private static let steps: Double = 20
+
     /// The value the knob stands at.
     @Binding var value: Double
     /// The least and the most it can be.
     var range: ClosedRange<Double> = 0...1
     /// What the value is, for VoiceOver.
     let label: LocalizedStringKey
-
-    /// Its width in a setting's row, in points.
-    static let rowWidth: CGFloat = 150
-    /// The knob's side and the track's height, in points.
-    private static let knob: CGFloat = 18
-    private static let trackHeight: CGFloat = 8
 
     var body: some View {
         let knob = Self.knob
@@ -44,7 +46,7 @@ struct SoftSlider: View {
         // VoiceOver gets a system slider in its place: the drawn one reached it as an unknown element, with no value
         // and nothing to move.
         .accessibilityRepresentation {
-            Slider(value: $value, in: range, step: (range.upperBound - range.lowerBound) / 20) { Text(label) }
+            Slider(value: $value, in: range, step: (range.upperBound - range.lowerBound) / Self.steps) { Text(label) }
                 .accessibilityValue(Text(value.formatted(.percent.precision(.fractionLength(0)))))
         }
     }

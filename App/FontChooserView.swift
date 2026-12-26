@@ -9,15 +9,15 @@ struct FontChooserView: View {
     /// The families and what choosing one does.
     @Bindable var model: FontChooserModel
     /// Closes the chooser.
-    let dismiss: () -> Void
+    let onDismiss: () -> Void
     @FocusState private var isSearching: Bool
 
     var body: some View {
-        OverlayCard(panel: Text("Fonts"), systemImage: "textformat", colors: Look.Tile.fonts, onCancel: dismiss) {
+        OverlayCard(panel: Text("Fonts"), systemImage: "textformat", colors: Look.Tile.fonts, onCancel: onDismiss) {
             SoftField(title: "Search fonts", systemImage: "magnifyingglass") {
                 TextField("Search fonts", text: $model.query)
                     .focused($isSearching)
-                    .onExitCommand(perform: dismiss)
+                    .onExitCommand(perform: onDismiss)
                     .accessibilityIdentifier("fontSearchField")
             }
             .onAppear { DispatchQueue.main.async { isSearching = true } }  // once the field is there (CV-11.6)

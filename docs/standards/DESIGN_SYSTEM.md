@@ -131,7 +131,6 @@ checks the catalog, `scripts/check-design.sh` the Services strings and the Apple
 | `leafBody` | 14 | regular | | rows, fields, buttons (semibold), text |
 | `leafCallout` | 13 | regular | | secondary text, bubbles, segments (semibold) |
 | `leafCaption` | 11.5 | medium | | small print, menu headers, messages, dates |
-| `leafFootnote` | 11 | regular | | the smallest labels |
 | `leafIcon` | 13 | semibold | | icons in rows, menus and dropdowns |
 | `leafMark` | 11 | bold | | checks, chevrons and other small marks |
 
@@ -328,7 +327,7 @@ DS-1.6 holds for every component here.
 
 | Component | File | What it is |
 |---|---|---|
-| `glassSurface(in:)`, `softSurface(in:)`, `softInset(in:)` | `Surfaces.swift` | the three surfaces (DS-1.3, DS-2.10) |
+| `glassSurface(in:)`, `softSurface(in:)`, `softInset(in:)`, `RaisedFill`, `InsetFill` | `Surfaces.swift` | the three surfaces (DS-1.3, DS-2.10); the soft fills on their own |
 | `SheetToolbar` | `SheetToolbar.swift` | the strip at the top of every screen, the window's handle |
 | `SoftButtonStyle`, `PressInStyle` | `ButtonStyles.swift` | how a soft control and a gallery note answer |
 | `SoftIconButton` | `SoftIconButton.swift` | every round button |
@@ -337,12 +336,12 @@ DS-1.6 holds for every component here.
 | `SoftSegments` | `SoftSegments.swift` | a choice of a few, side by side or stacked |
 | `SoftField`, `TextArea` | one file each | a line of text; a few lines |
 | `ChoiceDropdown`, `DropdownLabel`, `dropdownMenus()` | `Dropdowns.swift` | a capsule with a menu dropping from it |
-| `MenuPanel`, `MenuRow`, `ChoiceMenu`, `ActionMenu`, `MenuEvents` | `Menus.swift` | every menu |
+| `MenuPanel`, `MenuRow`, `MenuSeparator`, `ChoiceMenu`, `ActionMenu`, `MenuEvents` | `Menus.swift` | every menu |
 | `InfoMark` | `InfoMark.swift` | a mark that shows its words in a bubble |
 | `OverlayCard` | `OverlayCard.swift` | a card over a screen: a question or a panel |
 | `ScreenCard` **(C)** | `ScreenCard.swift` | a card on a screen: Settings', the shortcuts', Welcome's |
 | `SettingRow` | `SettingRow.swift` | a setting's name and control |
-| `ShortcutRecorder` **(C)** | `ShortcutRecorder.swift` | every shortcut recorder |
+| `ShortcutRecorder` **(C)**, `ShortcutRecorderRow` | `ShortcutRecorder.swift` | every shortcut recorder; its row in Settings, the shortcuts and Welcome |
 | `MessageLine`, `EmptyState` | one file each | a message; an empty screen or area |
 | `IconTile`, `TileMark`, `KeyCombo`, `InkSymbol` | one file each | tile, mark on a tile, keys, a changing icon |
 | `RoundCheck`, `ColorLabelRow`, `GradientSwatches` | one file each | a chosen-or-not row; label and accent swatches |

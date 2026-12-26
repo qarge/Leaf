@@ -25,7 +25,7 @@ struct ChoiceMenu<Value: Hashable>: View {
     /// The current choice.
     @Binding var selection: Value
     /// Closes the menu.
-    let dismiss: () -> Void
+    let onDismiss: () -> Void
 
     var body: some View {
         ForEach(choices.indices, id: \.self) { index in
@@ -35,7 +35,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                 isSelected: choice.value == selection
             ) {
                 selection = choice.value
-                dismiss()
+                onDismiss()
             }
         }
     }
@@ -241,9 +241,9 @@ struct ActionMenu: View {
     /// The actions, from the top.
     let items: [Item]
     /// A note's colour label, chosen from a row of swatches above the actions.
-    var colorLabel: (current: NoteColor?, choose: (NoteColor?) -> Void)?
+    var colorLabel: (current: NoteColor?, onChoose: (NoteColor?) -> Void)?
     /// Closes the menu.
-    let dismiss: () -> Void
+    let onDismiss: () -> Void
     /// The item whose choices show.
     @State private var unfolded: Int?
 
@@ -252,8 +252,8 @@ struct ActionMenu: View {
         let keepsCheckRoom = items.contains { $0.isChecked != nil || $0.unfolds.contains { $0.isChecked != nil } }
         if let colorLabel {
             ColorLabelRow(current: colorLabel.current) { color in
-                dismiss()
-                colorLabel.choose(color)
+                onDismiss()
+                colorLabel.onChoose(color)
             }
             .padding(.horizontal, Look.Space.s)
             .padding(.vertical, Look.Space.xxs)
@@ -271,7 +271,7 @@ struct ActionMenu: View {
                 guard item.unfolds.isEmpty else {
                     return withAnimation(Look.Motion.unfold) { unfolded = unfolded == index ? nil : index }
                 }
-                dismiss()
+                onDismiss()
                 item.action()
             }
             .accessibilityIdentifier("noteMenuItem")
@@ -284,7 +284,7 @@ struct ActionMenu: View {
                         isDisabled: choice.isDisabled,
                         accessory: Self.accessory(of: choice, keepsCheckRoom: keepsCheckRoom)
                     ) {
-                        dismiss()
+                        onDismiss()
                         choice.action()
                     }
                     .accessibilityIdentifier("noteMenuItem")
@@ -313,14 +313,13 @@ extension ActionMenu.Item {
 
     /// Delete When Unused, its choices unfolding under it (the owner's choice, 2026-10-15): never, or after a day,
     /// a week or a month without an edit. `deletes` is the day the note goes, shown under the name.
-    static func deleteWhenUnused(days: Int?, deletes: Date?, choose: @escaping (Int?) -> Void) -> Self {
-        let choices: [(days: Int?, title: LocalizedStringKey)] = [
-            (nil, "Never"), (1, "After a Day"), (7, "After a Week"), (30, "After a Month"),
-        ]
-        return .init(
+    static func deleteWhenUnused(days: Int?, deletes: Date?, onChoose: @escaping (Int?) -> Void) -> Self {
+        .init(
             title: "Delete When Unused", systemImage: "hourglass",
-            unfolds: choices.map { choice in
-                .init(title: choice.title, systemImage: nil, isChecked: choice.days == days) { choose(choice.days) }
+            unfolds: SelfDelete.choices.map { choice in
+                .init(title: Text(verbatim: choice.title), systemImage: nil, isChecked: choice.days == days) {
+                    onChoose(choice.days)
+                }
             },
             detail: deletes.map { Text("Goes to the trash on \($0, format: .dateTime.day().month(.wide))") })
     }
@@ -378,22 +377,22 @@ final class MenuEvents {
     /// or Esc, closes it, and only a scroll or a right-click goes on after that. A menu left open in a window that is
     /// no longer key, such as a sticky note's under the sheet, closes on another window's event and lets it go on:
     /// that Esc or click is the other window's.
-    static func decide(_ event: Event, inside anchors: [ViewAnchor], close: () -> Void) -> Bool {
+    static func decide(_ event: Event, inside anchors: [ViewAnchor], onDismiss: () -> Void) -> Bool {
         if let window = anchors.lazy.compactMap({ $0.view?.window }).first, !window.isKeyWindow,
             window.windowNumber != event.windowNumber
         {
-            close()
+            onDismiss()
             return true
         }
         if event.isEscape {
-            close()
+            onDismiss()
             return false
         }
         for anchor in anchors {
             guard let view = anchor.view, view.window?.windowNumber == event.windowNumber else { continue }
             if view.bounds.contains(view.convert(event.locationInWindow, from: nil)) { return true }
         }
-        close()
+        onDismiss()
         return event.type == .scrollWheel || event.isSecondary
     }
 }
@@ -408,22 +407,6 @@ final class ViewAnchor {
 /// The one click-through AppKit view (CV-11.11): every click goes on to what is under it, except a right-click or a
 /// Control-click when it has `onSecondaryClick`, which it answers itself (a note's or a stack's menu).
 struct AnchorView: NSViewRepresentable {
-    /// Takes the view it finds.
-    let anchor: ViewAnchor
-    /// A right-click or Control-click on it, at this window position.
-    var onSecondaryClick: ((CGPoint) -> Void)?
-
-    func makeNSView(context: Context) -> NSView {
-        let view = PassThroughView()
-        anchor.view = view
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        anchor.view = view
-        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
-    }
-
     private final class PassThroughView: NSView {
         var onSecondaryClick: ((CGPoint) -> Void)?
 
@@ -438,5 +421,21 @@ struct AnchorView: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
         override func mouseDown(with event: NSEvent) { onSecondaryClick?(event.locationInWindow) }
+    }
+
+    /// Takes the view it finds.
+    let anchor: ViewAnchor
+    /// A right-click or Control-click on it, at this window position.
+    var onSecondaryClick: ((CGPoint) -> Void)?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = PassThroughView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
+        (view as? PassThroughView)?.onSecondaryClick = onSecondaryClick
     }
 }

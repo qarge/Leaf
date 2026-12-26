@@ -10,12 +10,15 @@ import os
 
 /// The tools over a note: the outline and its length, the More menu and find in the note.
 extension SheetController {
+    /// How long typing pauses before the words are counted.
+    private static let statsPause = Duration.milliseconds(400)
+
     // MARK: Outline and length
 
     /// Shows the note's headings under the outline button (⇧⌘O), or closes them.
     func toggleOutline() {
         guard !noteInfo.isOutlineOpen else { return closeOutline() }
-        present(.editor)
+        showMode(.editor)
         noteInfo.headings = editor.headings
         noteInfo.isOutlineOpen = true
         // It hangs under the strip at the right (DS-3.5).
@@ -30,8 +33,8 @@ extension SheetController {
         // A click anywhere else closes it; the click still goes where it was aimed.
         outlineEvents.start { [weak self] event in
             guard let self, event.type == .leftMouseDown, event.windowNumber == panel.windowNumber else { return true }
-            let inOutline = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
-            if !inOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
+            let isInOutline = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
+            if !isInOutline, !isOutlineButton(at: event.locationInWindow) { closeOutline() }
             return true
         }
     }
@@ -58,9 +61,6 @@ extension SheetController {
         panel.makeFirstResponder(editor.textView)
     }
 
-    /// How long typing pauses before the words are counted.
-    static let statsPause = Duration.milliseconds(400)
-
     /// Counts words a moment after typing stops, off the main thread.
     func scheduleStats(after delay: Duration = statsPause) {
         statsTask?.cancel()
@@ -79,9 +79,6 @@ extension SheetController {
 
     // MARK: The More menu
 
-    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
-    private static let moreMenuShadowRoom: CGFloat = 16
-
     /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
     func toggleMoreMenu() {
         toolbarModel.isMoreOpen ? closeMoreMenu() : openMoreMenu()
@@ -90,7 +87,7 @@ extension SheetController {
     private func openMoreMenu() {
         guard let button = toolbarModel.moreAnchor.view, button.window === panel else { return }
         closeOutline()
-        let room = Self.moreMenuShadowRoom
+        let room = HostedMenu.shadowRoom
         let menu = HostedMenu(
             MenuPanel {
                 ActionMenu(items: moreMenuItems()) { [weak self] in
@@ -140,7 +137,7 @@ extension SheetController {
     }
 
     /// What the note's menus hold, in words: the archive (while it is on), its own window, a formatted copy, export,
-    /// the ways of showing it, and the trash.
+    /// encryption and its password, Delete When Unused, the ways of showing it, and the trash.
     private func moreMenuItems() -> [ActionMenu.Item] {
         var items: [ActionMenu.Item] = []
         if Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) {
@@ -149,12 +146,12 @@ extension SheetController {
                     Task { await self?.archiveNote() }
                 })
         }
-        let focus = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
-        let typewriter = Preferences.isOn(
+        let isFocusOn = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
+        let isTypewriterOn = Preferences.isOn(
             Preferences.typewriterMode, byDefault: Preferences.isTypewriterModeOnByDefault)
         // An encrypted note never goes to its own window; a locked one has no text to copy, export or decrypt.
-        let encrypted = note?.isEncrypted == true
-        if !encrypted {
+        let isEncrypted = note?.isEncrypted == true
+        if !isEncrypted {
             items.append(
                 .init(title: "Sticky Note", systemImage: "note.text") { [weak self] in
                     Task { await self?.openCurrentNoteInWindow() }
@@ -168,7 +165,7 @@ extension SheetController {
                 .init(title: "Export…", systemImage: "square.and.arrow.up") { [weak self] in
                     DispatchQueue.main.async { self?.exportNote(as: nil) }  // the save panel once the menu is gone
                 },
-                encrypted
+                isEncrypted
                     ? .init(title: "Remove Encryption", systemImage: "lock.open") { [weak self] in
                         Task { await self?.removeEncryption() }
                     }
@@ -188,22 +185,22 @@ extension SheetController {
                 days: note.flatMap { SelfDelete.period(of: $0.text) },
                 deletes: note.flatMap { SelfDelete.date(of: $0.text) }
             ) { [weak self] days in
-                guard let self, let url = note?.url else { return }
-                Task { await self.setSelfDelete(of: url, after: days) }
+                guard let url = self?.note?.url else { return }
+                Task { await self?.setSelfDelete(of: url, after: days) }
             },
             .init(
                 title: "Markdown Source", systemImage: "chevron.left.forwardslash.chevron.right", startsGroup: true,
                 isChecked: editor.showsMarkdownSource
             ) { [weak self] in self?.editor.showsMarkdownSource.toggle() },
             // Settings, like View → Focus Mode: Settings show them too, and they last.
-            .init(title: "Focus Mode", systemImage: "scope", isChecked: focus) {
-                Preferences.store.set(!focus, forKey: Preferences.focusMode)
+            .init(title: "Focus Mode", systemImage: "scope", isChecked: isFocusOn) {
+                Preferences.store.set(!isFocusOn, forKey: Preferences.focusMode)
             },
             .init(
                 title: "Typewriter Mode", systemImage: "text.line.first.and.arrowtriangle.forward",
-                isChecked: typewriter
+                isChecked: isTypewriterOn
             ) {
-                Preferences.store.set(!typewriter, forKey: Preferences.typewriterMode)
+                Preferences.store.set(!isTypewriterOn, forKey: Preferences.typewriterMode)
             },
             .init(title: "Delete", systemImage: "trash", isDestructive: true, startsGroup: true) { [weak self] in
                 Task { await self?.trashNote() }
@@ -222,7 +219,7 @@ extension SheetController {
             return
         }
         guard !find.isVisible else { return closeFind() }
-        present(.editor)
+        showMode(.editor)
         find.isVisible = true
         showFindBar()
         runFind(find.query)

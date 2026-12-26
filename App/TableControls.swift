@@ -13,7 +13,7 @@ import SwiftUI
 /// table hold the same commands.
 final class TableControls {
     /// Every command with its name and symbol, in the order of the menus: the order of `TableAction.all`.
-    static let commands: [(action: TableAction, title: LocalizedStringResource, symbol: String)] = [
+    static let commands: [(action: TableAction, title: LocalizedStringResource, systemImage: String)] = [
         (.rowAbove, "Add Row Above", "rectangle.tophalf.inset.filled"),
         (.rowBelow, "Add Row Below", "rectangle.bottomhalf.inset.filled"),
         (.columnBefore, "Add Column Before", "rectangle.lefthalf.inset.filled"),
@@ -65,12 +65,21 @@ final class TableControls {
                 withTitle: String(localized: command.title),
                 action: #selector(MarkdownTextView.performTableAction(_:)), keyEquivalent: "")
             item.tag = TableAction.all.firstIndex(of: command.action) ?? -1
-            item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
+            item.image = NSImage(systemSymbolName: command.systemImage, accessibilityDescription: nil)
         }
         let item = NSMenuItem(title: String(localized: "Table"), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "tablecells", accessibilityDescription: nil)
         item.submenu = menu
         return item
+    }
+
+    /// Closes the menu; nothing when it is closed.
+    func dismiss() {
+        guard model.isOpen else { return }
+        events.stop()
+        menu?.hide()
+        menu = nil
+        model.isOpen = false
     }
 
     private func toggle() {
@@ -87,7 +96,7 @@ final class TableControls {
                     self?.editor.perform(action)
                 }
             }
-            .padding(Self.shadowRoom))
+            .padding(HostedMenu.shadowRoom))
         menu.view.frame = frame(
             for: menu.view.fittingSize, under: button.convert(button.bounds, to: container), in: container)
         menu.show(in: container)
@@ -100,22 +109,10 @@ final class TableControls {
         }
     }
 
-    /// Closes the menu; nothing when it is closed.
-    func dismiss() {
-        guard model.isOpen else { return }
-        events.stop()
-        menu?.hide()
-        menu = nil
-        model.isOpen = false
-    }
-
-    /// Room around the menu for its shadow.
-    private static let shadowRoom: CGFloat = 16
-
     /// Under the button, from its nearer edge (DS-3.5); above it when there is no room below; beside it, on its left,
     /// when there is room neither below nor above. Always inside the container.
     private func frame(for size: CGSize, under button: CGRect, in container: NSView) -> CGRect {
-        let room = Self.shadowRoom
+        let room = HostedMenu.shadowRoom
         let gap = Look.Space.s
         let edge = Look.Space.m
         let bounds = container.bounds
@@ -156,14 +153,14 @@ private struct TableButton: View {
 /// Commands that cannot apply where the caret is are dimmed.
 private struct TableMenu: View {
     let table: MarkdownEditor.TableAtCaret
-    let perform: (TableAction) -> Void
+    let onChoose: (TableAction) -> Void
     /// The caret's column's alignment; a choice lines the column up. Left is the delimiter row's plain `---`: lined up
     /// left, as a column with no colon already is.
     @State private var alignment: TableAlignment
 
-    init(table: MarkdownEditor.TableAtCaret, perform: @escaping (TableAction) -> Void) {
+    init(table: MarkdownEditor.TableAtCaret, onChoose: @escaping (TableAction) -> Void) {
         self.table = table
-        self.perform = perform
+        self.onChoose = onChoose
         _alignment = State(initialValue: table.alignment == .left ? .none : table.alignment)
     }
 
@@ -181,16 +178,16 @@ private struct TableMenu: View {
             }
             .padding(.horizontal, Look.Space.l)
             .padding(.vertical, Look.Space.xs)
-            ActionMenu(items: items, dismiss: {})
+            ActionMenu(items: items, onDismiss: {})
         }
         .accessibilityIdentifier("tableMenu")
-        .onChange(of: alignment) { _, chosen in perform(.align(chosen)) }
+        .onChange(of: alignment) { _, chosen in onChoose(.align(chosen)) }
     }
 
     private var alignments: [SoftSegments<TableAlignment>.Segment] {
         TableControls.commands.compactMap { command in
             guard case .align(let alignment) = command.action else { return nil }
-            return .init(value: alignment, systemImage: command.symbol, label: Text(command.title))
+            return .init(value: alignment, systemImage: command.systemImage, label: Text(command.title))
         }
     }
 
@@ -198,10 +195,10 @@ private struct TableMenu: View {
         TableControls.commands.compactMap { command in
             if case .align = command.action { return nil }
             return ActionMenu.Item(
-                title: Text(command.title), systemImage: command.symbol,
+                title: Text(command.title), systemImage: command.systemImage,
                 isDestructive: command.action == .deleteTable, startsGroup: command.action == .deleteRow,
                 isDisabled: !table.available.contains(command.action)
-            ) { perform(command.action) }
+            ) { onChoose(command.action) }
         }
     }
 }

@@ -91,78 +91,13 @@ final class StickyNoteWindow: NSObject {
         watchFolder()
     }
 
-    /// In the strip, and as the window's title, which is not shown: VoiceOver names the window by it.
-    private func showTitle(of text: String) {
-        title.text = NoteNaming.title(of: text) ?? ""
-        panel.title = title.text.isEmpty ? String(localized: "Untitled") : title.text
-    }
-
-    private func buildContent() {
-        let backdrop = NSVisualEffectView()
-        backdrop.material = Self.material
-        backdrop.blendingMode = .behindWindow
-        backdrop.state = .active
-        backdrop.autoresizingMask = [.width, .height]
-        let content = NSView(frame: panel.contentLayoutRect)
-        backdrop.frame = content.bounds
-        content.addSubview(backdrop)
-        editor.scrollView.frame = NSRect(
-            x: 0, y: 0, width: content.bounds.width, height: content.bounds.height - Self.stripHeight)
-        editor.scrollView.autoresizingMask = [.width, .height]
-        content.addSubview(editor.scrollView)
-        let strip = NSHostingView(
-            rootView: StickyStrip(
-                title: title, onOpenInSheet: { [weak self] in self.map { $0.onOpenInSheet($0) } },
-                onDismiss: { [weak self] in self?.dismiss() }))
-        // The title bar is hidden under the strip; its safe area would push the title and the buttons down over the
-        // text.
-        strip.safeAreaRegions = []
-        strip.frame = NSRect(
-            x: 0, y: content.bounds.height - Self.stripHeight, width: content.bounds.width, height: Self.stripHeight)
-        strip.autoresizingMask = [.width, .minYMargin]
-        content.addSubview(strip)
-        panel.contentView = content
-    }
+    // MARK: The window
 
     /// Brings the window up, the caret in the text.
     func show() {
         panel.orderFrontRegardless()
         panel.makeKey()
         panel.makeFirstResponder(editor.textView)
-    }
-
-    /// The window holds text no save has taken yet.
-    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
-
-    /// Saves what was typed, and renames the file after the title.
-    func flush() async {
-        do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
-        guard FileManager.default.fileExists(atPath: note.url.path) else { return }
-        var titled = note
-        titled.body = editor.text
-        do {
-            _ = try await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))
-        } catch {
-            Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
-            return  // the file keeps its old name; the text is saved
-        }
-        // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
-        // the store answered with since names the new place already.
-        let open = note
-        let moved = await store.current(open)
-        guard note == open else { return }
-        note = moved
-        onChange()
-    }
-
-    /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
-    /// the text could not be saved.
-    func settle() async -> Bool {
-        repeat {
-            await flush()
-            await Task.yield()  // a save that failed marks its text unsaved again only once the main actor runs it
-        } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
-        return autosaver.isIdle
     }
 
     /// Saves, then closes. Text that could not be saved keeps the window open, so nothing typed goes away. Wait for
@@ -198,6 +133,75 @@ final class StickyNoteWindow: NSObject {
     /// Restyles after fonts changed, although the setting did not.
     func restyle(_ style: EditorStyle) { editor.style = style }
 
+    /// In the strip, and as the window's title, which is not shown: VoiceOver names the window by it.
+    private func showTitle(of text: String) {
+        title.text = NoteNaming.title(of: text) ?? ""
+        panel.title = title.text.isEmpty ? String(localized: "Untitled") : title.text
+    }
+
+    private func buildContent() {
+        let backdrop = NSVisualEffectView()
+        backdrop.material = Self.material
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .active
+        backdrop.autoresizingMask = [.width, .height]
+        let content = NSView(frame: panel.contentLayoutRect)
+        backdrop.frame = content.bounds
+        content.addSubview(backdrop)
+        editor.scrollView.frame = NSRect(
+            x: 0, y: 0, width: content.bounds.width, height: content.bounds.height - Self.stripHeight)
+        editor.scrollView.autoresizingMask = [.width, .height]
+        content.addSubview(editor.scrollView)
+        let strip = NSHostingView(
+            rootView: StickyStrip(
+                title: title, onOpenInSheet: { [weak self] in self.map { $0.onOpenInSheet($0) } },
+                onDismiss: { [weak self] in self?.dismiss() }))
+        // The title bar is hidden under the strip; its safe area would push the title and the buttons down over the
+        // text.
+        strip.safeAreaRegions = []
+        strip.frame = NSRect(
+            x: 0, y: content.bounds.height - Self.stripHeight, width: content.bounds.width, height: Self.stripHeight)
+        strip.autoresizingMask = [.width, .minYMargin]
+        content.addSubview(strip)
+        panel.contentView = content
+    }
+
+    // MARK: Saving
+
+    /// The window holds text no save has taken yet.
+    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
+
+    /// Saves what was typed, and renames the file after the title.
+    func flush() async {
+        do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
+        guard FileManager.default.fileExists(atPath: note.url.path) else { return }
+        var titled = note
+        titled.body = editor.text
+        do {
+            _ = try await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))
+        } catch {
+            Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
+            return  // the file keeps its old name; the text is saved
+        }
+        // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
+        // the store answered with since names the new place already.
+        let open = note
+        let moved = await store.current(open)
+        guard note == open else { return }
+        note = moved
+        onChange()
+    }
+
+    /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
+    /// the text could not be saved.
+    func settle() async -> Bool {
+        repeat {
+            await flush()
+            await Task.yield()  // a save that failed marks its text unsaved again only once the main actor runs it
+        } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
+        return autosaver.isIdle
+    }
+
     /// Sets one of Leaf's own frontmatter keys (a pin, a colour) through this window's note, so the window's next save
     /// keeps it instead of writing its older copy over it (audit DS-16). In turn with the saves: one asked for
     /// meanwhile reads the changed note, and the change writes what was typed.
@@ -212,8 +216,6 @@ final class StickyNoteWindow: NSObject {
         }
     }
 
-    // MARK: Saving
-
     private func save() async throws {
         var sent = note
         sent.body = editor.text
@@ -227,17 +229,7 @@ final class StickyNoteWindow: NSObject {
 
     /// A save merged in an edit made elsewhere: show it, keeping whatever was typed while the save ran.
     private func showMerged(_ saved: Note, sent: Note) async {
-        let current = editor.text
-        guard
-            let text = current == sent.body
-                ? saved.body : TextMerge.merge(base: sent.body, ours: current, theirs: saved.body)
-        else {
-            await store.setBase(sent)  // the next save keeps the file as a conflict copy
-            return
-        }
-        let caret = TextMerge.position(editor.textView.selectedRange().location, from: current, to: text)
-        editor.load(text, selection: NSRange(location: caret, length: 0))
-        if text != saved.body { autosaver.noteChanged() }
+        await editor.showMerged(saved, sent: sent, in: store, autosaver: autosaver)
     }
 
     // MARK: Changes made elsewhere

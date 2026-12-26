@@ -55,6 +55,24 @@ struct KeyCombo: View {
         keys(of: shortcut).map(spokenKey).joined(separator: " ")
     }
 
+    /// Modifier symbols become keys of their own; the rest is one key.
+    static func keys(of shortcut: String) -> [String] {
+        var keys: [String] = []
+        var rest = ""
+        for character in shortcut {
+            if "⌃⌥⇧⌘".contains(character), rest.isEmpty {
+                keys.append(String(character))
+            } else if character == " " {
+                if !rest.isEmpty { keys.append(rest) }
+                rest = ""
+            } else {
+                rest.append(character)
+            }
+        }
+        if !rest.isEmpty { keys.append(rest) }
+        return keys
+    }
+
     private static func spokenKey(_ key: String) -> String {
         switch key {
         case "⌘": String(localized: "key.command", defaultValue: "Command")
@@ -76,23 +94,5 @@ struct KeyCombo: View {
         case "/": String(localized: "key.slash", defaultValue: "Slash")
         default: key
         }
-    }
-
-    /// Modifier symbols become keys of their own; the rest is one key.
-    static func keys(of shortcut: String) -> [String] {
-        var keys: [String] = []
-        var rest = ""
-        for character in shortcut {
-            if "⌃⌥⇧⌘".contains(character), rest.isEmpty {
-                keys.append(String(character))
-            } else if character == " " {
-                if !rest.isEmpty { keys.append(rest) }
-                rest = ""
-            } else {
-                rest.append(character)
-            }
-        }
-        if !rest.isEmpty { keys.append(rest) }
-        return keys
     }
 }

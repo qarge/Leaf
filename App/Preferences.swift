@@ -39,7 +39,7 @@ enum Preferences {
     /// The archive folder chosen in Settings, as a path; empty for `Archive` in the notes folder.
     static let archiveFolderPath = "archiveFolderPath"
     /// The archive folders chosen in Settings before the one in use, as paths: their notes stay where they are.
-    static let pastArchiveFolderPaths = "pastArchiveFolderPaths"
+    private static let pastArchiveFolderPaths = "pastArchiveFolderPaths"
     /// Whether the archive is used at all (on by default). Off, every place, command and setting for it goes; notes
     /// already archived stay in their folder.
     static let archiveEnabled = "archiveEnabled"
@@ -133,7 +133,7 @@ enum Preferences {
     /// domain, where the shortcuts are kept.
     static let oldGlobalShortcutsDropped = "oldGlobalShortcutsDropped"
     /// Set once the settings of the placeholder bundle ID were carried over (`migrateFromPlaceholderBundleID`).
-    static let defaultsMigrated = "defaultsMigrated"
+    private static let defaultsMigrated = "defaultsMigrated"
 
     // MARK: Defaults
 
@@ -157,10 +157,18 @@ enum Preferences {
     static let defaultPlacement = SheetPlacement.whereLeft
     /// The edge a sheet that slides in comes from.
     static let defaultEdge = SheetEdge.right
+    /// The editor's font: the system face.
+    static let defaultFont = EditorFont.system
     /// The editor's font size, in points.
     static let defaultFontSize = 15.0
     /// Space between lines, as a share of the font size: Normal.
     static let defaultLineSpacing = 0.25
+    /// The accent colour.
+    static let defaultOutlineColor = OutlineColor.mint
+    /// The gallery shows the notes changed last first.
+    static let defaultGallerySortOrder = NoteSortOrder.modified
+    /// The gallery shows tiles.
+    static let defaultGalleryLayout = GalleryModel.LayoutStyle.grid
     /// Touch ID, on a Mac that has a Secure Enclave (`effectiveEncryptionMethod`).
     static let defaultEncryptionMethod = EncryptionMethod.touchID
 
@@ -191,7 +199,7 @@ enum Preferences {
     // MARK: Where they are kept
 
     /// The defaults domain of a testing run, so it never touches the owner's values.
-    static let testingDomain = "io.github.qarge.Leaf.testing"
+    private static let testingDomain = "io.github.qarge.Leaf.testing"
     /// Where Leaf keeps its settings, the last note, carets and gallery choices: the standard domain, or
     /// `testingDomain` in a testing run. The notes folder is the exception: it is read from the standard domain, where
     /// launch arguments land.
@@ -237,7 +245,7 @@ enum Preferences {
     /// The font, its size, the line spacing and the accent the editors draw with.
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
-        style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
+        style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? defaultFont
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
         style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? defaultLineSpacing
         style.accent = NSColor(Look.accent)

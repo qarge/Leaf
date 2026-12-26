@@ -7,7 +7,6 @@ import LeafCore
 
 /// Leaf's actions in the Shortcuts app. Each is a `LeafLink` carried out by the sheet, like a `leaf:` link: they
 /// open, search or start a note, and never delete or overwrite.
-@MainActor
 private func carryOutIntent(_ link: LeafLink) {
     (NSApp.delegate as? AppDelegate)?.perform(link)
 }

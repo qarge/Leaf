@@ -366,6 +366,8 @@ enum OutlineColor: String, CaseIterable {
     }
 }
 
+// MARK: The labels
+
 extension NoteColor {
     /// The colour a label is drawn in: the system's own, so it matches Finder and adapts to dark mode.
     var swatch: Color {

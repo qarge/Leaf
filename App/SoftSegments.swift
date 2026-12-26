@@ -148,6 +148,8 @@ struct SoftSegments<Value: Hashable>: View {
         }
     }
 
+    // MARK: Choosing
+
     /// The segment under a point, along the axis only: a drag that strays above or beside the capsule still chooses.
     private func segmentIndex(at point: CGPoint) -> Int? {
         frames.firstIndex {

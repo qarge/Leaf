@@ -94,24 +94,6 @@ extension SheetController {
         }
     }
 
-    /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
-    /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
-    private func moveToSheet(_ sticky: StickyNoteWindow) async {
-        // Pressed again as the window closes, it would read the note into the sheet a second time.
-        guard !sticky.isClosed, let store else { return }
-        // Held from the window to the sheet: once the window has closed, neither names the note. A rename as the
-        // window saves moves the hold to the new place before the window lets go.
-        var release = holdOpening(sticky.note.url)
-        defer { release() }
-        let closed = await sticky.dismiss(handingOver: { [weak self] url in
-            guard let self else { return }
-            release()
-            release = holdOpening(url)
-        }).value
-        guard closed, self.store === store else { return }  // `onClosed` took it out of `stickies`
-        await readIntoSheet(sticky.note.url, in: store, selecting: { _ in nil })
-    }
-
     /// Gives a note's window the fonts, colours and typing aids chosen in Settings.
     func applyAppearance(to sticky: StickyNoteWindow) {
         sticky.apply(
@@ -119,12 +101,6 @@ extension SheetController {
             checksSpelling: Preferences.isOn(Preferences.spellChecking, byDefault: Preferences.checksSpellingByDefault),
             completesShortcodes: Preferences.isOn(
                 Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault))
-    }
-
-    /// Which notes are in windows, and where, so they come back at the next launch.
-    private func rememberStickies() {
-        let entries = stickies.map { ["id": $0.note.id.uuidString, "frame": NSStringFromRect($0.panel.frame)] }
-        Preferences.store.set(entries, forKey: Preferences.stickyNotes)
     }
 
     /// The windows open at the last quit, each on its note, where it was; a note gone since is skipped.
@@ -155,4 +131,28 @@ extension SheetController {
 
     /// The sheet or a note's window holds text no save has taken yet.
     var hasUnsavedChangesAnywhere: Bool { hasUnsavedChanges || stickies.contains { $0.hasUnsavedChanges } }
+
+    /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
+    /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.
+    private func moveToSheet(_ sticky: StickyNoteWindow) async {
+        // Pressed again as the window closes, it would read the note into the sheet a second time.
+        guard !sticky.isClosed, let store else { return }
+        // Held from the window to the sheet: once the window has closed, neither names the note. A rename as the
+        // window saves moves the hold to the new place before the window lets go.
+        var release = holdOpening(sticky.note.url)
+        defer { release() }
+        let closed = await sticky.dismiss(handingOver: { [weak self] url in
+            guard let self else { return }
+            release()
+            release = holdOpening(url)
+        }).value
+        guard closed, self.store === store else { return }  // `onClosed` took it out of `stickies`
+        await readIntoSheet(sticky.note.url, in: store, selecting: { _ in nil })
+    }
+
+    /// Which notes are in windows, and where, so they come back at the next launch.
+    private func rememberStickies() {
+        let entries = stickies.map { ["id": $0.note.id.uuidString, "frame": NSStringFromRect($0.panel.frame)] }
+        Preferences.store.set(entries, forKey: Preferences.stickyNotes)
+    }
 }

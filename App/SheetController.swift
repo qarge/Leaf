@@ -20,6 +20,9 @@ final class SheetController: NSObject {
         case welcome
     }
 
+    /// The shortest side, in points, of a window `appInFront` counts as one a person sees.
+    private static let smallestWindowInFront: CGFloat = 50
+
     /// The sheet's size until the person resizes it (AppKit keeps the size they choose).
     private static let firstSize = NSSize(width: 520, height: 440)
     /// The sheet is never lower than this.
@@ -196,6 +199,9 @@ final class SheetController: NSObject {
     private var isSlidingOut = false
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
     private var slideOuts = 0
+    /// The notes are in Spotlight, as `applyAppearanceSettings` last found the setting.
+    private var spotlightWasOn = Preferences.isOn(
+        Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
     /// The block observers' tokens, each with its centre, removed when the controller goes (CV-7.5).
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
 
@@ -385,9 +391,7 @@ final class SheetController: NSObject {
         for (center, token) in observers { center.removeObserver(token) }
     }
 
-    private func refreshReminders() {
-        if let store { reminders.reload(from: store) }
-    }
+    // MARK: Other apps
 
     /// Shows a file or a folder in Finder, never opening or running it; Finder takes the user there, so the sheet
     /// steps aside.
@@ -405,6 +409,12 @@ final class SheetController: NSObject {
         stepAside()
     }
 
+    /// Opens `url` in the app that handles it, and steps aside when one did.
+    func openElsewhere(_ url: URL) {
+        guard NSWorkspace.shared.open(url) else { return }  // nothing opened: nothing to step aside for
+        stepAside(opener: NSWorkspace.shared.urlForApplication(toOpen: url))
+    }
+
     /// Something opened in another app takes the user there: the sheet hides, when Settings ask for that (CV-14.17).
     /// The app opened takes the keyboard: handed back to the last app as well, that one could come in front of it.
     /// One that never comes to the front (`AppBundle.isBackgroundOnly`) takes none, so it goes back to the last app,
@@ -415,18 +425,6 @@ final class SheetController: NSObject {
                 Preferences.hideAfterOpeningElsewhere, byDefault: Preferences.hidesAfterOpeningElsewhereByDefault)
         else { return }
         hide(returnsKeyboard: opener.map(AppBundle.isBackgroundOnly) ?? false)
-    }
-
-    /// Opens `url` in the app that handles it, and steps aside when one did.
-    func openElsewhere(_ url: URL) {
-        guard NSWorkspace.shared.open(url) else { return }  // nothing opened: nothing to step aside for
-        stepAside(opener: NSWorkspace.shared.urlForApplication(toOpen: url))
-    }
-
-    /// The sheet has no title bar of its own, so its views start at the very top of the window.
-    private func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
-        view.safeAreaRegions = []
-        return view
     }
 
     // MARK: Showing and hiding
@@ -456,6 +454,86 @@ final class SheetController: NSObject {
         present(.gallery)
         Task { [weak self] in await self?.reloadGallery() }
     }
+
+    /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
+    var isSheetShown: Bool { panel.isVisible && !isSlidingOut }
+
+    /// Hides at once; saving and renaming continue in the background. `returnsKeyboard` false leaves the keyboard
+    /// to an app the sheet just opened.
+    func hide(returnsKeyboard: Bool = true) {
+        guard isSheetShown else { return }
+        galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
+        closeFind(returnsFocus: false)
+        closeOutline()
+        closeMoreMenu()
+        tableControls?.dismiss()
+        editor.dismissCompletion()
+        closeEncryptCard(returnsFocus: false)
+        lockModel.password = ""  // a password half typed into the lock goes with it
+        lockModel.showProblem(nil)
+        if !slideOut() { panel.orderOut(nil) }
+        // Menus, bubbles and cards close with it: the sheet comes back with its screen, not with what floated on it.
+        NotificationCenter.default.post(name: .sheetDidHide, object: nil)
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
+        }
+        // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
+        // another window is open. With none known, or quit since, the app of the frontmost window takes it, as when an
+        // app hides, or the Finder. Hiding Leaf for that hid the notes' own windows too (CV-6.5).
+        if returnsKeyboard, NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+            let back =
+                lastOtherApp.flatMap { $0.isTerminated ? nil : $0 } ?? Self.appInFront()
+                ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+            back?.activate(from: .current, options: [])
+        }
+        Task {  // holds the controller on purpose: what was typed is saved and the note locks, whatever comes after
+            await flush(renames: true)
+            await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
+        }
+    }
+
+    /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
+    /// that go to other apps, so clicks in the sheet, its popovers or the menu bar icon never count.
+    private func watchOutsideClicks() {
+        guard outsideClickMonitor == nil else { return }
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
+                guard let self, self.isSheetShown, !NSApp.isActive,
+                    Preferences.isOn(
+                        Preferences.hideOnOutsideClick, byDefault: Preferences.hidesOnOutsideClickByDefault)
+                else { return }
+                self.hide()
+            }
+        }
+    }
+
+    /// The app of the frontmost window on screen that is not Leaf's: the one macOS gives the keyboard to when an app
+    /// hides. Window owners need no screen-recording permission, only window titles do.
+    private static func appInFront() -> NSRunningApplication? {
+        let windows =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            // A window no one can see (clear, or a sliver an app keeps for itself) is not the one in front.
+            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap {
+                CGRect(dictionaryRepresentation: $0 as CFDictionary)
+            }
+            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
+                owner != ProcessInfo.processInfo.processIdentifier,
+                (window[kCGWindowAlpha as String] as? Double ?? 0) > 0,
+                let bounds, min(bounds.width, bounds.height) >= smallestWindowInFront,
+                let app = NSRunningApplication(processIdentifier: owner), app.activationPolicy == .regular
+            else { continue }
+            return app
+        }
+        return nil
+    }
+
+    // MARK: The screens
 
     /// Shows the gallery, or goes back to the note if the gallery is already showing. `keepsPlace` false opens it on
     /// all the notes even from a note in a notebook, as a search does.
@@ -528,25 +606,6 @@ final class SheetController: NSObject {
     private func finishWelcome() {
         Preferences.store.set(true, forKey: Preferences.welcomeShown)
         present(.editor)
-    }
-
-    /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
-    func toggleMaximize() {
-        if !isSheetShown { show() }
-        guard let screen = panel.screen ?? NSScreen.main else { return }
-        // Restore only while the sheet keeps the frame Leaf gave it: once it was moved or resized by hand, the
-        // next press maximizes again instead of jumping back to an old frame (audit AP-6). Comparing with the
-        // frame Leaf set, not with the screen, keeps this right when the Dock or the menu bar change the screen's
-        // free area in between (review RV-5).
-        if let previous = frameBeforeMaximize, panel.frame == maximizedFrame {
-            frameBeforeMaximize = nil
-            maximizedFrame = nil
-            panel.setFrame(previous, display: true, animate: true)
-        } else {
-            frameBeforeMaximize = panel.frame
-            panel.setFrame(screen.visibleFrame, display: true, animate: true)
-            maximizedFrame = panel.frame  // what the window really took, after any constraining
-        }
     }
 
     /// SwiftUI makes Settings the first time they show, which took a noticeable moment on the first ⌘, after
@@ -675,7 +734,53 @@ final class SheetController: NSObject {
         signposter.endInterval("ShowSheet", interval)
     }
 
-    // MARK: Sliding from an edge
+    /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
+    /// above it; the other screens draw their own.
+    func show(_ view: NSView, withToolbar hasToolbar: Bool = false) {
+        tableControls?.dismiss()
+        closeMoreMenu()
+        editor.dismissCompletion()
+        closeEncryptCard(returnsFocus: false)
+        for subview in container.subviews where subview !== backdrop && subview !== paper {
+            subview.removeFromSuperview()
+        }
+        let bar = hasToolbar ? Look.toolbarHeight : 0
+        view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - bar)
+        view.autoresizingMask = [.width, .height]
+        container.addSubview(view)
+        guard hasToolbar else { return }
+        editorToolbar.frame = NSRect(
+            x: 0, y: container.bounds.height - bar, width: container.bounds.width, height: bar)
+        editorToolbar.autoresizingMask = [.width, .minYMargin]
+        container.addSubview(editorToolbar)
+    }
+
+    /// The sheet has no title bar of its own, so its views start at the very top of the window.
+    private func topAligned<V: View>(_ view: NSHostingView<V>) -> NSHostingView<V> {
+        view.safeAreaRegions = []
+        return view
+    }
+
+    // MARK: The place on the screen
+
+    /// Fills the screen's working area (not full screen), or goes back to the size the sheet had before.
+    func toggleMaximize() {
+        if !isSheetShown { show() }
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        // Restore only while the sheet keeps the frame Leaf gave it: once it was moved or resized by hand, the
+        // next press maximizes again instead of jumping back to an old frame (audit AP-6). Comparing with the
+        // frame Leaf set, not with the screen, keeps this right when the Dock or the menu bar change the screen's
+        // free area in between (review RV-5).
+        if let previous = frameBeforeMaximize, panel.frame == maximizedFrame {
+            frameBeforeMaximize = nil
+            maximizedFrame = nil
+            panel.setFrame(previous, display: true, animate: true)
+        } else {
+            frameBeforeMaximize = panel.frame
+            panel.setFrame(screen.visibleFrame, display: true, animate: true)
+            maximizedFrame = panel.frame  // what the window really took, after any constraining
+        }
+    }
 
     private var pointerScreenArea: NSRect? {
         let pointer = NSEvent.mouseLocation
@@ -743,26 +848,7 @@ final class SheetController: NSObject {
         panel.setFrame(frame, display: false)
     }
 
-    /// Puts `view` on top of the sheet's background, in place of the previous one. The note gets the toolbar strip
-    /// above it; the other screens draw their own.
-    func show(_ view: NSView, withToolbar hasToolbar: Bool = false) {
-        tableControls?.dismiss()
-        closeMoreMenu()
-        editor.dismissCompletion()
-        closeEncryptCard(returnsFocus: false)
-        for subview in container.subviews where subview !== backdrop && subview !== paper {
-            subview.removeFromSuperview()
-        }
-        let bar = hasToolbar ? Look.toolbarHeight : 0
-        view.frame = NSRect(x: 0, y: 0, width: container.bounds.width, height: container.bounds.height - bar)
-        view.autoresizingMask = [.width, .height]
-        container.addSubview(view)
-        guard hasToolbar else { return }
-        editorToolbar.frame = NSRect(
-            x: 0, y: container.bounds.height - bar, width: container.bounds.width, height: bar)
-        editorToolbar.autoresizingMask = [.width, .minYMargin]
-        container.addSubview(editorToolbar)
-    }
+    // MARK: Settings and reminders
 
     /// Applies the appearance settings: how much shows through the sheet, and whether it hides from screen capture.
     func applyAppearanceSettings() {
@@ -796,9 +882,6 @@ final class SheetController: NSObject {
         }
     }
 
-    private var spotlightWasOn = Preferences.isOn(
-        Preferences.showInSpotlight, byDefault: Preferences.showsInSpotlightByDefault)
-
     /// Fonts were registered, removed or downloaded. The chosen family may draw now, or be gone: style the note
     /// again even though the setting is the same.
     func fontsDidChange() {
@@ -807,89 +890,9 @@ final class SheetController: NSObject {
         for sticky in stickies { sticky.restyle(Preferences.editorStyle) }
     }
 
-    /// Clicks in other apps' windows, the desktop or the Dock hide the sheet. Global monitors only see events
-    /// that go to other apps, so clicks in the sheet, its popovers or the menu bar icon never count.
-    private func watchOutsideClicks() {
-        guard outsideClickMonitor == nil else { return }
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
-                guard let self, self.isSheetShown, !NSApp.isActive,
-                    Preferences.isOn(
-                        Preferences.hideOnOutsideClick, byDefault: Preferences.hidesOnOutsideClickByDefault)
-                else { return }
-                self.hide()
-            }
-        }
+    private func refreshReminders() {
+        if let store { reminders.reload(from: store) }
     }
-
-    /// The sheet is up: `isSheetShown`, under the name `AppDelegate` uses.
-    var isVisible: Bool { isSheetShown }
-
-    /// On screen and not on its way out: a slide out (`slideOut`) still has the window visible.
-    var isSheetShown: Bool { panel.isVisible && !isSlidingOut }
-
-    /// Hides at once; saving and renaming continue in the background. `returnsKeyboard` false leaves the keyboard
-    /// to an app the sheet just opened.
-    func hide(returnsKeyboard: Bool = true) {
-        guard isSheetShown else { return }
-        galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
-        closeFind(returnsFocus: false)
-        closeOutline()
-        closeMoreMenu()
-        tableControls?.dismiss()
-        editor.dismissCompletion()
-        closeEncryptCard(returnsFocus: false)
-        lockModel.password = ""  // a password half typed into the lock goes with it
-        lockModel.showProblem(nil)
-        if !slideOut() { panel.orderOut(nil) }
-        // Menus, bubbles and cards close with it: the sheet comes back with its screen, not with what floated on it.
-        NotificationCenter.default.post(name: .sheetDidHide, object: nil)
-        if let outsideClickMonitor {
-            NSEvent.removeMonitor(outsideClickMonitor)
-            self.outsideClickMonitor = nil
-        }
-        // The emoji viewer and save panels activate Leaf; give the keyboard back to the app the user was in, unless
-        // another window is open. With none known, or quit since, the app of the frontmost window takes it, as when an
-        // app hides, or the Finder. Hiding Leaf for that hid the notes' own windows too (CV-6.5).
-        if returnsKeyboard, NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-            let back =
-                lastOtherApp.flatMap { $0.isTerminated ? nil : $0 } ?? Self.appInFront()
-                ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
-            back?.activate(from: .current, options: [])
-        }
-        Task {  // holds the controller on purpose: what was typed is saved and the note locks, whatever comes after
-            await flush(renames: true)
-            await lockNoteAfterHiding()  // an encrypted note in view locks again (ADR-0018)
-        }
-    }
-
-    /// The app of the frontmost window on screen that is not Leaf's: the one macOS gives the keyboard to when an app
-    /// hides. Window owners need no screen-recording permission, only window titles do.
-    private static func appInFront() -> NSRunningApplication? {
-        let windows =
-            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] ?? []
-        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
-            // A window no one can see (clear, or a sliver an app keeps for itself) is not the one in front.
-            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap {
-                CGRect(dictionaryRepresentation: $0 as CFDictionary)
-            }
-            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
-                owner != ProcessInfo.processInfo.processIdentifier,
-                (window[kCGWindowAlpha as String] as? Double ?? 0) > 0,
-                let bounds, min(bounds.width, bounds.height) >= smallestWindowInFront,
-                let app = NSRunningApplication(processIdentifier: owner), app.activationPolicy == .regular
-            else { continue }
-            return app
-        }
-        return nil
-    }
-
-    /// The shortest side, in points, of a window `appInFront` counts as one a person sees.
-    private static let smallestWindowInFront: CGFloat = 50
 }
 
 // MARK: NSWindowDelegate

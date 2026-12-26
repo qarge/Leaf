@@ -10,6 +10,11 @@ import os
 
 /// The tools over a note: the outline and its length, the More menu and find in the note.
 extension SheetController {
+    /// How long typing pauses before the words are counted.
+    static let statsPause = Duration.milliseconds(400)
+    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
+    private static let moreMenuShadowRoom: CGFloat = 16
+
     // MARK: Outline and length
 
     /// Shows the note's headings under the outline button (⇧⌘O), or closes them.
@@ -58,9 +63,6 @@ extension SheetController {
         panel.makeFirstResponder(editor.textView)
     }
 
-    /// How long typing pauses before the words are counted.
-    static let statsPause = Duration.milliseconds(400)
-
     /// Counts words a moment after typing stops, off the main thread.
     func scheduleStats(after delay: Duration = statsPause) {
         statsTask?.cancel()
@@ -78,9 +80,6 @@ extension SheetController {
     @concurrent nonisolated private static func stats(of text: String) async -> TextStats { TextStats(text) }
 
     // MARK: The More menu
-
-    /// The room around the More menu's panel, in points, inside its own view: its shadow is drawn there.
-    private static let moreMenuShadowRoom: CGFloat = 16
 
     /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
     func toggleMoreMenu() {

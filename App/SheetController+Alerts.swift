@@ -45,20 +45,6 @@ extension SheetController {
         }
     }
 
-    private func showWaitingAlerts() {
-        let previous = NSWorkspace.shared.frontmostApplication
-        NSApp.activate()  // an alert of its own needs Leaf active
-        var answers: [() -> Void] = []
-        while let waiting = waitingAlerts.first {
-            let response = waiting.alert.runModal()
-            waitingAlerts.removeFirst()
-            if let answer = waiting.answer { answers.append { answer(response) } }
-        }
-        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
-        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
-        for answer in answers { answer() }
-    }
-
     /// Says that the note `id` could not be saved: once, until a save of it goes well again.
     func reportSaveError(_ error: any Error, of id: UUID?) {
         Log.storage.error("Could not save the note: \(error.localizedDescription, privacy: .private)")
@@ -139,5 +125,19 @@ extension SheetController {
                 "Some text had not been saved when Leaf last quit, and it has been restored. If the note had changed in the meantime, your text was saved as a separate note marked “conflict”."
         )
         presentAlert(alert)
+    }
+
+    private func showWaitingAlerts() {
+        let previous = NSWorkspace.shared.frontmostApplication
+        NSApp.activate()  // an alert of its own needs Leaf active
+        var answers: [() -> Void] = []
+        while let waiting = waitingAlerts.first {
+            let response = waiting.alert.runModal()
+            waitingAlerts.removeFirst()
+            if let answer = waiting.answer { answers.append { answer(response) } }
+        }
+        if !isSheetShown, let previous, previous != .current { previous.activate(from: .current, options: []) }
+        // After the keyboard went back: an app an answer opens (a link followed) stays in front.
+        for answer in answers { answer() }
     }
 }

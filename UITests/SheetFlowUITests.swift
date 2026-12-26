@@ -8,12 +8,35 @@ import XCTest
 /// The sheet is opened from the menu bar item: XCUITest cannot reliably press a global Carbon hotkey,
 /// and the menu item calls the same action.
 final class SheetFlowUITests: XCTestCase {
+    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
+    private static let sealedForBothWays = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
+        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
+        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
+        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
+        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
+        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
+        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
+        "gv1vFT4=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
+    /// "Old\nsecret words", sealed as version 1 for the password pw1.
+    private static let sealedVersion1 = [
+        "-----BEGIN LEAF ENCRYPTED NOTE-----",
+        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
+        "xlZLgWWwpDXAvfbfE1H1TYk=",
+        "-----END LEAF ENCRYPTED NOTE-----",
+    ]
+
     /// This test's own folder, removed after it: Leaf's notes, recovery and backup folders lie in it.
     private let folder = FileManager.default.temporaryDirectory.appending(path: "LeafUITests-\(UUID().uuidString)")
-    /// The notes folder Leaf is launched with.
-    private var notes: URL { folder.appending(path: "notes") }
     /// The owner's clipboard, put back after each test: the tests paste through it.
     private var savedClipboard: [[NSPasteboard.PasteboardType: Data]] = []
+
+    /// The notes folder Leaf is launched with.
+    private var notes: URL { folder.appending(path: "notes") }
 
     /// A run stopped before tearDown (a crash, a timeout, a cancelled run) leaves its folders: the next removes them.
     override class func setUp() {
@@ -1823,20 +1846,6 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// "Both\nsecret words", sealed for the password pw1 and another Mac's enclave key.
-    private static let sealedForBothWays = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AgIBAFAAAAPohwVIWnYuuE8xZ9zvBUD5pScv7t8IKf2jr9V4w26dKWraLhha+7YV",
-        "/ThZvXkagn1uvUFhCGsJn4ymrAXEznmPZRG15QAPZLQ7MyQlsgIA0AcHBwcHBwcH",
-        "BwcHBwcHBwegWA19UF1i/cwynGFC8TI+q+07NsIBQ2PjZOHjxP1VgWX7KnkZflPc",
-        "wDwnFNP2Pw3ATl4SgfvrxFyp22i5gskoZHC4JeUX5IjTHJTeJIrgACx+euNRl17g",
-        "p8bz+v31NgsZBJa6u0DDdR5zKpRT3QU0NCJ5aqXYTD27mppMFmpw3oQe/Yo3SJtf",
-        "2EE1om48fYoZfKvN34wIkNE0v9aIaGGK0+0+sEBXI1Uox194yMpBDZ8lcDSxDN9p",
-        "iiDoeWJsb2Lr5cvhxKdjS/R8ME/cHEiy8V6VMVw8w++C1PNrHu7uWYYEfJD4Yp6F",
-        "gv1vFT4=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
-
     /// The right password over a body changed after sealing (a byte a sync flipped) says the note is damaged: it said
     /// "Wrong password.", and the person could think the password forgotten.
     @MainActor
@@ -2476,14 +2485,6 @@ final class SheetFlowUITests: XCTestCase {
             "written as version 3: \(firstBlockLine(of: file))")
         app.terminate()
     }
-
-    /// "Old\nsecret words", sealed as version 1 for the password pw1.
-    private static let sealedVersion1 = [
-        "-----BEGIN LEAF ENCRYPTED NOTE-----",
-        "AQAAA+jYh20MQRI82WcU/KjA7VuqKhYE6ZQ3saCnSJHKn7MmiL3vIh46cxbRVLG6",
-        "xlZLgWWwpDXAvfbfE1H1TYk=",
-        "-----END LEAF ENCRYPTED NOTE-----",
-    ]
 
     /// The first line of a note's armored block, empty while there is none: "Aw" starts a version 3 header.
     @MainActor

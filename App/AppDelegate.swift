@@ -195,7 +195,7 @@ final class AppDelegate: NSObject {
     /// note is saved and the sheet hides, and Leaf keeps running (audit AP-3). Leaf quits from
     /// its menu bar icon (Quit Leaf), or with ⌘Q while Leaf itself is the active app.
     @objc private func quitOrHideSheet(_ sender: Any?) {
-        if !NSApp.isActive, sheet.isVisible {
+        if !NSApp.isActive, sheet.isSheetShown {
             sheet.hide()
         } else {
             NSApp.terminate(sender)
@@ -609,6 +609,8 @@ private enum MenuImage {
     static let symbolDrop: CGFloat = -3
 }
 
+// MARK: Settings' icon
+
 extension NSImage {
     /// Settings' icon: a hex nut, a regular hexagon with rounded corners round a circle, in strokes as thick as an SF
     /// Symbol's at the menu's size, a plainer mark than the gear (the owner's choice, 2026-10-14). A template, so menus
@@ -641,6 +643,8 @@ extension NSImage {
         return image
     }()
 }
+
+// MARK: Symbols in the status menu
 
 extension NSMenuItem {
     /// Puts the item's image before its title as text: the status menu does not draw item images.

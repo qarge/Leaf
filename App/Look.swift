@@ -318,7 +318,9 @@ final class AccentModel {
     }
 
     private init() {
-        choice = OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "") ?? .mint
+        choice =
+            OutlineColor(rawValue: Preferences.store.string(forKey: Preferences.outlineColor) ?? "")
+            ?? Preferences.defaultOutlineColor
     }
 }
 

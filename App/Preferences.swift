@@ -157,10 +157,18 @@ enum Preferences {
     static let defaultPlacement = SheetPlacement.whereLeft
     /// The edge a sheet that slides in comes from.
     static let defaultEdge = SheetEdge.right
+    /// The editor's font: the system face.
+    static let defaultFont = EditorFont.system
     /// The editor's font size, in points.
     static let defaultFontSize = 15.0
     /// Space between lines, as a share of the font size: Normal.
     static let defaultLineSpacing = 0.25
+    /// The accent colour.
+    static let defaultOutlineColor = OutlineColor.mint
+    /// The gallery shows the notes changed last first.
+    static let defaultGallerySortOrder = NoteSortOrder.modified
+    /// The gallery shows tiles.
+    static let defaultGalleryLayout = GalleryModel.LayoutStyle.grid
     /// Touch ID, on a Mac that has a Secure Enclave (`effectiveEncryptionMethod`).
     static let defaultEncryptionMethod = EncryptionMethod.touchID
 
@@ -237,7 +245,7 @@ enum Preferences {
     /// The font, its size, the line spacing and the accent the editors draw with.
     static var editorStyle: EditorStyle {
         var style = EditorStyle()
-        style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? .system
+        style.font = EditorFont(rawValue: store.string(forKey: editorFont) ?? "") ?? defaultFont
         style.fontSize = store.object(forKey: editorFontSize) as? Double ?? defaultFontSize
         style.lineSpacing = store.object(forKey: lineSpacing) as? Double ?? defaultLineSpacing
         style.accent = NSColor(Look.accent)

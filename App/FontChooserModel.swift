@@ -21,11 +21,6 @@ final class FontChooserModel {
     private static let previewSize: CGFloat = 14
     /// `NSFontManager`'s weight of a regular face, from 0 to 15.
     private static let regularWeight = 5
-    /// The family asked for last, in any chooser, and the setting it replaces. A download that ends later is chosen
-    /// only if it is still the last asked for and the setting is still that one: nothing else was chosen since, and a
-    /// Font segment chosen meanwhile forgets it (`segmentChoice`), also when a later one goes back to the setting it
-    /// replaced. Shared, so a closed chooser's download never wins over a later choice.
-    private static var requested: (family: String, replacing: String?)?
 
     /// The families of the font files added to Leaf.
     private(set) var added: [String] = []
@@ -40,29 +35,10 @@ final class FontChooserModel {
     /// What went wrong last, shown under the list.
     private(set) var message: String?
     @ObservationIgnored private var previews: [String: Font] = [:]
-    /// The family in use, as the `editorFont` setting holds it; the chooser reads and writes the setting only here
-    /// (CV-11.5). Read again at every reload, so a download that ends later sees a Font segment chosen since.
-    private(set) var chosen = FontChooserModel.storedChoice
+    private let font = EditorFontModel.shared
 
-    // MARK: The setting
-
-    /// The `editorFont` setting as the Font segments choose it: a face chosen there wins over a family still
-    /// downloading, which no longer becomes the choice when it ends.
-    static func segmentChoice(of setting: Binding<String>) -> Binding<String> {
-        Binding(
-            get: { setting.wrappedValue },
-            set: {
-                if $0 != setting.wrappedValue { requested = nil }  // an arrow at the end, or VoiceOver's press
-                setting.wrappedValue = $0
-            })
-    }
-
-    private static var storedChoice: String? { Preferences.store.string(forKey: Preferences.editorFont) }
-
-    private func select(_ family: String) {
-        Preferences.store.set(family, forKey: Preferences.editorFont)
-        chosen = family
-    }
+    /// The font in use: a family's name, or one of the four faces.
+    var chosen: String { font.choice }
 
     // MARK: The list
 
@@ -120,17 +96,18 @@ final class FontChooserModel {
             message = String(localized: "Leaf could not read the added fonts: \(error.localizedDescription)")
         }
         installed = FontLibrary.installedFamilies().filter { !added.contains($0) }
-        chosen = Self.storedChoice
     }
 
     // MARK: Choosing
 
     /// Uses the family at once, or once the system has downloaded it.
     func choose(_ family: String) {
-        chosen = Self.storedChoice  // another chooser's download may have chosen a family since this one opened
-        Self.requested = (family, chosen)
+        font.requested = family
         message = nil
-        guard downloadable.contains(family) else { return select(family) }
+        guard downloadable.contains(family) else {
+            font.choice = family
+            return
+        }
         guard downloading.insert(family).inserted else { return }
         // Holds the model past the chooser's closing: a download that ends then still chooses its family (CV-7.4).
         Task {
@@ -139,9 +116,7 @@ final class FontChooserModel {
                 try await FontLibrary.download(family)
                 downloadable.removeAll { $0 == family }
                 reload()
-                if let requested = Self.requested, requested.family == family, requested.replacing == chosen {
-                    select(family)
-                }
+                if font.requested == family { font.choice = family }
             } catch {
                 Log.app.error("Could not download a font: \(error.localizedDescription, privacy: .private)")
                 message = String(
@@ -162,8 +137,8 @@ final class FontChooserModel {
             message = nil
             reload()
             if let family = families.first {
-                Self.requested = (family, chosen)
-                select(family)
+                font.requested = family
+                font.choice = family
             }
         } catch FontLibraryError.notAFont(let file) {
             reportAddError(String(localized: "“\(file.lastPathComponent)” is not a font file."))
@@ -192,6 +167,8 @@ final class FontChooserModel {
         reload()
         // The Mac may have the same family, or a file could not be deleted; only one that is gone gives way to the
         // default face.
-        if chosen == family, !installed.contains(family), !added.contains(family) { select(EditorFont.system.rawValue) }
+        if chosen == family, !installed.contains(family), !added.contains(family) {
+            font.choice = Preferences.defaultFont.rawValue
+        }
     }
 }

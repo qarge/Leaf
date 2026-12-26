@@ -137,7 +137,8 @@ final class GalleryModel {
 
     /// The order of the notes, kept in the settings.
     var sortOrder =
-        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "") ?? .modified
+        NoteSortOrder(rawValue: Preferences.store.string(forKey: Preferences.gallerySortOrder) ?? "")
+        ?? Preferences.defaultGallerySortOrder
     {
         didSet {
             Preferences.store.set(sortOrder.rawValue, forKey: Preferences.gallerySortOrder)
@@ -146,7 +147,10 @@ final class GalleryModel {
     }
 
     /// Tiles or rows, kept in the settings.
-    var layout = LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "") ?? .grid {
+    var layout =
+        LayoutStyle(rawValue: Preferences.store.string(forKey: Preferences.galleryLayout) ?? "")
+        ?? Preferences.defaultGalleryLayout
+    {
         didSet { Preferences.store.set(layout.rawValue, forKey: Preferences.galleryLayout) }
     }
 

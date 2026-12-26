@@ -96,7 +96,7 @@ struct HeldBackEntry: Codable, Hashable {
             if errno == ENOENT { return nil }
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        let seconds = { (time: timespec) in Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000 }
+        let seconds = { (time: timespec) in Double(time.tv_sec) + Double(time.tv_nsec) / Double(NSEC_PER_SEC) }
         return HeldBackEntry(
             path: path, inode: status.st_ino, created: seconds(status.st_birthtimespec),
             changed: seconds(status.st_mtimespec),

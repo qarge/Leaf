@@ -9,6 +9,11 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     public static let matchOptions: String.CompareOptions = [
         .caseInsensitive, .diacriticInsensitive, .widthInsensitive,
     ]
+    /// The most characters of the usual preview.
+    private static let previewLength = 200
+    /// The most characters of a line around a match, and how many of them may stand before it.
+    private static let matchLineLength = 140
+    private static let lengthBeforeMatch = 40
 
     /// The file: one summary for each.
     public var id: URL { url }
@@ -84,7 +89,7 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     }
 
     /// The first place in the text where any word of `query` stands, in a line around it; nil when none does.
-    private func matchingLine(for query: String, limit: Int = 140) -> String? {
+    private func matchingLine(for query: String) -> String? {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let body = self.body as NSString
         let found = words.compactMap { word -> NSRange? in
@@ -93,13 +98,13 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         }
         guard let first = found.min(by: { $0.location < $1.location }) else { return nil }
         let paragraph = body.paragraphRange(for: first)
-        var start = max(paragraph.location, first.location - 40)
+        var start = max(paragraph.location, first.location - Self.lengthBeforeMatch)
         if start > paragraph.location {
             let space = body.rangeOfCharacter(
                 from: .whitespacesAndNewlines, range: NSRange(location: start, length: first.location - start))
             if space.location != NSNotFound { start = NSMaxRange(space) }
         }
-        let end = min(NSMaxRange(paragraph), start + limit)
+        let end = min(NSMaxRange(paragraph), start + Self.matchLineLength)
         let window = body.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: end - start))
         var line = body.substring(with: window).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
         if window.location > paragraph.location { line = "…" + line }
@@ -114,8 +119,9 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         }
     }
 
-    /// The text after the title line, with block and emphasis markers removed and lines joined, up to `limit`.
-    static func preview(of body: String, skipsTitle: Bool, limit: Int = 200) -> String {
+    /// The text after the title line, with block and emphasis markers removed and lines joined, up to
+    /// `previewLength`.
+    static func preview(of body: String, skipsTitle: Bool) -> String {
         var lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         if skipsTitle, let first = lines.firstIndex(where: { !$0.isEmpty }) { lines.removeSubrange(...first) }
         var words: [String] = []
@@ -125,9 +131,9 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
             guard !plain.isEmpty else { continue }
             words.append(plain)
             length += plain.count + 1
-            if length >= limit { break }
+            if length >= previewLength { break }
         }
         let joined = words.joined(separator: " ")
-        return joined.count > limit ? String(joined.prefix(limit - 1)) + "…" : joined
+        return joined.count > previewLength ? String(joined.prefix(previewLength - 1)) + "…" : joined
     }
 }

@@ -42,6 +42,8 @@ public final class MarkdownEditor: NSObject {
     private static let copyLabelReach = CGSize(width: 6, height: 4)
     /// How long a code block's button says "Copied".
     private static let copiedLabelDuration = Duration.seconds(1.5)
+    /// The width a table or a picture is given while the text view has no container, in points.
+    private static let widthWithoutContainer: CGFloat = 400
     /// The narrowest a picture can be dragged to, in points. A picture that asks for no width is fitted to no less
     /// either, however narrow the text.
     private static let smallestPicture: CGFloat = 40
@@ -571,7 +573,7 @@ public final class MarkdownEditor: NSObject {
         let clip = scrollView.contentView
         let wanted = middle + textView.textContainerOrigin.y - clip.bounds.height / 2
         let y = min(max(wanted, travel.lowerBound), travel.upperBound)
-        guard abs(y - clip.bounds.origin.y) > 0.5 else { return }
+        guard abs(y - clip.bounds.origin.y) > EditorLook.tolerance else { return }
         clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
         scrollView.reflectScrolledClipView(clip)
     }
@@ -1019,13 +1021,13 @@ public final class MarkdownEditor: NSObject {
 
     /// The room the text leaves for a table or a picture: the container less its line padding.
     private var viewportWidth: CGFloat {
-        guard let container = textView.textContainer else { return 400 }
+        guard let container = textView.textContainer else { return Self.widthWithoutContainer }
         return container.size.width - container.lineFragmentPadding * 2
     }
 
     private func sideways(key: Int, contentWidth: CGFloat, showsBar: Bool) -> Decorations.Sideways? {
         let viewport = viewportWidth
-        guard contentWidth > viewport + 0.5 else { return nil }
+        guard contentWidth > viewport + EditorLook.tolerance else { return nil }
         let offset = min(max(0, sidewaysOffsets[key] ?? 0), contentWidth - viewport)
         return .init(offset: offset, contentWidth: contentWidth, viewport: viewport, showsBar: showsBar)
     }
@@ -1048,7 +1050,9 @@ public final class MarkdownEditor: NSObject {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let index = textView.characterIndexForInsertion(at: point)
         let line = document.lineIndex(containing: clamped(index))
-        guard let block = sidewaysExtent(inLineAt: line), block.width > viewportWidth + 0.5 else { return nil }
+        guard let block = sidewaysExtent(inLineAt: line), block.width > viewportWidth + EditorLook.tolerance else {
+            return nil
+        }
         return block.key
     }
 

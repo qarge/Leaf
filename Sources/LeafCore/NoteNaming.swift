@@ -5,8 +5,10 @@ import Foundation
 
 /// How note titles map to file names.
 public enum NoteNaming {
-    /// APFS allows 255 UTF-8 bytes per name. Keep room for ".md" and a " 999" collision suffix.
-    private static let maxBaseNameBytes = 255 - 3 - 4
+    /// The longest name a disk allows, in bytes of UTF-8.
+    static let longestName = 255
+    /// The longest name without its extension, in bytes: room is kept for ".md" and a " 999" collision suffix.
+    private static let maxBaseNameBytes = longestName - 3 - 4
 
     /// The note title: the body's first line that says something, in plain words.
     public static func title(of body: String) -> String? {

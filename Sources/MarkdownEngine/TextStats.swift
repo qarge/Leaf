@@ -5,13 +5,16 @@ import Foundation
 
 /// How long a text is: words, characters and minutes to read it.
 public struct TextStats: Equatable, Sendable {
+    /// How many words are read in a minute.
+    private static let wordsPerMinute = 220.0
+
     /// Words as the system counts them.
     public let words: Int
     /// Characters as people see them (emoji count once), line breaks left out.
     public let characters: Int
 
-    /// At about 220 words a minute, never less than a minute once there is a word.
-    public var readingMinutes: Int { words == 0 ? 0 : max(1, Int((Double(words) / 220).rounded())) }
+    /// At `wordsPerMinute`, never less than a minute once there is a word.
+    public var readingMinutes: Int { words == 0 ? 0 : max(1, Int((Double(words) / Self.wordsPerMinute).rounded())) }
 
     /// Counts `text`.
     public init(_ text: String) {

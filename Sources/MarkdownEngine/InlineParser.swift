@@ -86,6 +86,9 @@ enum InlineParser {
         }
     }
 
+    /// The most digits read of a number in a picture's size.
+    private static let mostSizeDigits = 5
+
     // MARK: Parsing
 
     /// The inline spans of one line, in the order they are found. `c` is the line's UTF-16 units, here and in the
@@ -395,12 +398,12 @@ enum InlineParser {
     /// width in points. The height is left out: a picture keeps its own proportions.
     private static func pictureSize(_ c: [UInt16], closing alt: NSRange) -> (start: Int, width: Int)? {
         var i = NSMaxRange(alt)
-        // Read backwards, at most five digits.
+        // Read backwards.
         func number() -> Int? {
             var value = 0
             var scale = 1
             let end = i
-            while i > alt.location, end - i < 5, isDigit(c[i - 1]) {
+            while i > alt.location, end - i < mostSizeDigits, isDigit(c[i - 1]) {
                 value += Int(c[i - 1] - ascii("0")) * scale
                 scale *= 10
                 i -= 1

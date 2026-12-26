@@ -14,6 +14,10 @@ public enum Attachments {
     /// Larger files are not pictures anyone pastes into a note; reading one would only stall and eat memory. The editor
     /// shows none, and sealing leaves none as it is (ADR-0020).
     public static let largestPicture = 200 * 1024 * 1024
+    /// How many characters of a picture's name are kept.
+    private static let nameLength = 80
+    /// How many letters and digits the random name of a sealed picture has.
+    private static let sealedNameLength = 10
 
     /// The folder of pictures of `notesFolder`, whether it exists or not.
     public static func folder(in notesFolder: URL) -> URL {
@@ -67,8 +71,8 @@ public enum Attachments {
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix(".") { name.removeFirst() }
         if name.isEmpty { name = "\(untitledPrefix) \(DateStamp.minute(now))" }
-        // A disk allows 255 bytes per name (an emoji can take 18), with room for " 2" and the extension.
-        return NoteNaming.truncated(String(name.prefix(80)), toBytes: 255 - 16)
+        // In bytes too (an emoji can take 18), with 16 left for " 2" and the extension.
+        return NoteNaming.truncated(String(name.prefix(nameLength)), toBytes: NoteNaming.longestName - 16)
     }
 }
 
@@ -351,10 +355,10 @@ extension Attachments {
 // MARK: Pictures of encrypted notes
 
 extension Attachments {
-    /// `reserve` under a random name of 10 ASCII letters and digits, with `SealedPicture.fileExtension`.
+    /// `reserve` under a random name of ASCII letters and digits, with `SealedPicture.fileExtension`.
     public static func reserveSealed(in notesFolder: URL) throws -> (url: URL, relativePath: String) {
         let letters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-        let name = String((0..<10).map { _ in letters[Int.random(in: letters.indices)] })
+        let name = String((0..<sealedNameLength).map { _ in letters[Int.random(in: letters.indices)] })
         return try reserve(
             preferredName: name, untitledPrefix: "", fileExtension: SealedPicture.fileExtension, in: notesFolder)
     }

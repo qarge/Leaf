@@ -173,6 +173,9 @@ public enum HTMLToMarkdown {
         }
     }
 
+    /// How many characters a `;` is looked for in, from the `&` on: the longest entity read, `&#x10FFFF;`, has 10.
+    private static let longestEntity = 12
+
     /// Picture formats a `data:` address may hold, with their file extensions. The type becomes a file's name, so
     /// nothing else is taken: never a path, nor a file the Finder would run (`.terminal`, `.fileloc`).
     private static let pictureExtensions = [
@@ -213,7 +216,7 @@ public enum HTMLToMarkdown {
         while let ampersand = rest.firstIndex(of: "&") {
             result += rest[..<ampersand]
             let tail = rest[ampersand...]
-            guard let semicolon = tail.prefix(12).firstIndex(of: ";") else {
+            guard let semicolon = tail.prefix(longestEntity).firstIndex(of: ";") else {
                 result += "&"
                 rest = rest[rest.index(after: ampersand)...]
                 continue

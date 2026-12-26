@@ -94,7 +94,7 @@ public enum DirectScrolling {
         let (before, after) = clip.isFlipped ? (insets.top, insets.bottom) : (insets.bottom, insets.top)
         let lowest = frame.minY - before
         let highest = frame.maxY - clip.bounds.height + after
-        return highest > lowest + 0.5 ? lowest...highest : nil
+        return highest > lowest + EditorLook.tolerance ? lowest...highest : nil
     }
 
     /// Moves by the event's delta, clamped to the travel: at an end the view stops where it is, and the rest of a

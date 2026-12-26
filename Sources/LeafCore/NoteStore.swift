@@ -57,8 +57,13 @@ public actor NoteStore {
     /// The extended attribute that records when a note went into the trash. The file's own dates are left alone,
     /// so a note put back keeps its modification date.
     private static let trashStampAttribute = "io.github.qarge.Leaf.trashed"
+    /// The bytes read of that attribute: seconds written in full take about 20.
+    private static let trashStampLength = 64
 
     private static let trashDateKeys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
+
+    /// The characters of a note's id, a UUID, which begins the name of its journal entry.
+    private static let idLength = 36
 
     /// The permissions of a new file, as macOS makes one: the person writes it, others may read it.
     static let newFileMode: mode_t = 0o644
@@ -510,7 +515,7 @@ public actor NoteStore {
 
     /// When `url` went into the trash; nil when nothing says so.
     static func trashStamp(of url: URL) -> Date? {
-        var buffer = [UInt8](repeating: 0, count: 64)
+        var buffer = [UInt8](repeating: 0, count: trashStampLength)
         let length = getxattr(url.path, trashStampAttribute, &buffer, buffer.count, 0, 0)
         guard length > 0, let seconds = Double(String(decoding: buffer.prefix(length), as: UTF8.self)) else {
             return nil
@@ -1457,9 +1462,9 @@ public actor NoteStore {
                 guard FileManager.default.fileExists(atPath: file.path) else { continue }
                 // It may hold text: it waits for the next launch, under a name no save writes to. Its id begins its
                 // name; a current entry's name is its id alone.
-                if let id = UUID(uuidString: String(name.prefix(36))) {
+                if let id = UUID(uuidString: String(name.prefix(Self.idLength))) {
                     heldBack.insert(id)
-                    if name.count == 36 {
+                    if name.count == Self.idLength {
                         do { try park(id) } catch { unparked.insert(id) }
                     }
                 }

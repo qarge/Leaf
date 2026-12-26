@@ -51,18 +51,23 @@ public enum NoteCipher {
     static let begin = "-----BEGIN LEAF ENCRYPTED NOTE-----"
     /// The block's last line.
     static let end = "-----END LEAF ENCRYPTED NOTE-----"
+    /// The bytes of a note key and of the keys that seal it (AES-256).
+    private static let keyLength = 32
+    /// The bytes of a password's salt.
+    private static let saltLength = 16
     /// A version 1 header: version, rounds and salt.
-    private static let version1HeaderLength = 1 + 4 + 16
+    private static let version1HeaderLength = 1 + 4 + saltLength
     /// A nonce and a tag.
     static let boxOverhead = 12 + 16
     /// How many ways of opening a block may hold.
     private static let openingsLimit: ClosedRange<UInt8> = 1...4
-    /// A note key sealed with AES-GCM: nonce, 32 bytes, tag.
-    private static let sealedKeyLength = 12 + 32 + 16
+    /// A note key sealed with AES-GCM: nonce, key, tag.
+    private static let sealedKeyLength = keyLength + boxOverhead
     /// Rounds, salt and the sealed note key.
-    private static let passwordOpeningLength = 4 + 16 + sealedKeyLength
-    /// The fixed part of an enclave opening; its key blob follows, 1…1024 bytes.
-    private static let enclaveOpeningLength = 16 + 64 + 64 + sealedKeyLength
+    private static let passwordOpeningLength = 4 + saltLength + sealedKeyLength
+    /// The fixed part of an enclave opening: the Mac's identifier, the enclave key's and the ephemeral key's public
+    /// halves, and the sealed note key. The enclave key's blob follows.
+    private static let enclaveOpeningLength = EnclaveRecipient.macIDLength + 64 + 64 + sealedKeyLength
     /// The bytes an enclave key's blob may have.
     static let keyBlobLimit = 1...1024
     /// The frontmatter key of the password's hint, one of Leaf's own.
@@ -167,7 +172,7 @@ public enum NoteCipher {
 
     /// A version 1 lock, as ADR-0018 made them: only the tests make one now, to check those notes still open.
     static func version1Lock(password: String, rounds: UInt32) -> NoteLock {
-        let salt = randomBytes(16)
+        let salt = randomBytes(saltLength)
         var header = Data([1])
         header.append(bigEndian: rounds)
         return NoteLock(key: derive(password, salt: salt, rounds: rounds), header: header + salt)
@@ -236,6 +241,7 @@ public enum NoteCipher {
             guard blob.count >= 2, openingsLimit.contains(blob[1]) else { return nil }
             var index = 2
             var openings: [Opening] = []
+            // Each opening: its kind, its length in two bytes, then that many bytes.
             for _ in 0..<blob[1] {
                 guard index + 3 <= blob.count else { return nil }
                 let length = Int(blob[index + 1]) << 8 | Int(blob[index + 2])
@@ -259,9 +265,11 @@ public enum NoteCipher {
         case .password:
             let rounds = payload.count == passwordOpeningLength ? payload.bigEndianUInt32(at: 0) : 0
             guard roundsLimit.contains(rounds) else { return nil }
+            // In the format's order, as `passwordOpeningLength` adds it up.
             return .password(rounds: rounds, salt: payload.subdata(in: 4..<20), sealedKey: payload.subdata(in: 20..<80))
         case .enclave:
             guard keyBlobLimit.contains(payload.count - enclaveOpeningLength) else { return nil }
+            // At the places `enclaveOpeningLength` adds up.
             return .enclave(
                 EnclaveOpening(
                     macID: payload.subdata(in: 0..<16),
@@ -298,7 +306,7 @@ public enum NoteCipher {
             (password == nil ? 0 : 1) + enclaves.count <= Int(openingsLimit.upperBound), "at most four openings")
         var openings: [(Kind, Data)] = []
         if let password {
-            let salt = randomBytes(16)
+            let salt = randomBytes(saltLength)
             var payload = Data()
             payload.append(bigEndian: rounds)
             payload += salt + sealKey(key, with: derive(password, salt: salt, rounds: rounds), kind: .password)
@@ -341,7 +349,7 @@ public enum NoteCipher {
 
     private static func enclaveKey(_ secret: SharedSecret) -> SymmetricKey {
         secret.hkdfDerivedSymmetricKey(
-            using: SHA256.self, salt: Data(), sharedInfo: Data("Leaf note key".utf8), outputByteCount: 32)
+            using: SHA256.self, salt: Data(), sharedInfo: Data("Leaf note key".utf8), outputByteCount: keyLength)
     }
 
     private static func randomBytes(_ count: Int) -> Data {
@@ -351,7 +359,7 @@ public enum NoteCipher {
     /// PBKDF2-HMAC-SHA256 of the password in NFC, so the same password typed on another keyboard gives the same key.
     private static func derive(_ password: String, salt: Data, rounds: UInt32) -> SymmetricKey {
         let password = Array(password.precomposedStringWithCanonicalMapping.utf8)
-        var key = [UInt8](repeating: 0, count: 32)
+        var key = [UInt8](repeating: 0, count: keyLength)
         let status = password.withUnsafeBufferPointer { password in
             password.withMemoryRebound(to: CChar.self) { password in
                 salt.withUnsafeBytes { salt in

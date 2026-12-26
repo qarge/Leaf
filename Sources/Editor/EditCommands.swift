@@ -80,6 +80,14 @@ enum EditCommands {
 
     /// One level of list indentation. A tab is 4 columns, enough to nest under `- ` and `10. ` alike.
     private static let indentUnit = "\t"
+    /// The most spaces one level of indentation takes away.
+    private static let indentSpaces = 4
+    /// The fewest characters after a colon that ask for emoji.
+    private static let shortestShortcodeQuery = 2
+    /// The most characters looked back over for the colon of a shortcode.
+    private static let longestShortcode = 40
+    /// The most characters looked back over for the brackets of a wiki link.
+    private static let longestWikiLinkQuery = 120
 
     // MARK: Return
 
@@ -260,7 +268,9 @@ enum EditCommands {
         guard let start = shortcodeStart(text: text, document: document, end: caret) else { return nil }
         let range = NSRange(location: start, length: caret - start)
         let query = text.substring(with: NSRange(location: start + 1, length: caret - start - 1))
-        guard (query as NSString).length >= 2, query.contains(where: \.isLetter) else { return nil }
+        guard (query as NSString).length >= shortestShortcodeQuery, query.contains(where: \.isLetter) else {
+            return nil
+        }
         return (range, query)
     }
 
@@ -291,7 +301,7 @@ enum EditCommands {
                 let isNameCharacter =
                     (0x61...0x7A).contains(unit) || (0x41...0x5A).contains(unit)
                     || (0x30...0x39).contains(unit) || unit == 0x5F || unit == 0x2B || unit == 0x2D
-                guard isNameCharacter, end - index < 40 else { return nil }
+                guard isNameCharacter, end - index < longestShortcode else { return nil }
                 index -= 1
                 continue
             }
@@ -581,7 +591,7 @@ enum EditCommands {
     )? {
         let line = document.line(containing: caret)
         var index = caret
-        while index - 2 >= line.range.location, caret - index < 120 {
+        while index - 2 >= line.range.location, caret - index < longestWikiLinkQuery {
             let unit = text.character(at: index - 1)
             if unit == 0x5B, text.character(at: index - 2) == 0x5B {  // [[
                 guard !isInCode(document: document, line: line, offset: index - 2 - line.range.location) else {
@@ -698,12 +708,14 @@ enum EditCommands {
         return index
     }
 
-    /// One tab, or up to 4 spaces, at `position`.
+    /// One tab, or up to `indentSpaces` spaces, at `position`.
     private static func removableIndentation(_ text: NSString, at position: Int, lineEnd: Int) -> Int {
         guard position < lineEnd else { return 0 }
         if text.character(at: position) == 0x09 { return 1 }
         var count = 0
-        while count < 4, position + count < lineEnd, text.character(at: position + count) == 0x20 { count += 1 }
+        while count < indentSpaces, position + count < lineEnd, text.character(at: position + count) == 0x20 {
+            count += 1
+        }
         return count
     }
 

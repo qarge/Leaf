@@ -188,7 +188,7 @@ public enum Backups {
     /// A place beside `url` that no other file has, for a copy whose own name is taken.
     private static func spareURL(for url: URL) -> URL {
         let suffix = " \(UUID().uuidString)"
-        let room = 255 - suffix.utf8.count - url.pathExtension.utf8.count - 1  // a disk allows 255 bytes per name
+        let room = NoteNaming.longestName - suffix.utf8.count - url.pathExtension.utf8.count - 1  // and the dot
         let base = NoteNaming.truncated(url.deletingPathExtension().lastPathComponent, toBytes: room)
         return url.deletingLastPathComponent().appending(path: base + suffix).appendingPathExtension(url.pathExtension)
     }

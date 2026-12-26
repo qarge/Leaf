@@ -134,9 +134,8 @@ public enum PictureSealing {
                 }
                 let id = resolved(url)
                 if copies[id] == nil {
-                    // The copy is its size plus the prefix, nonce, tag, length and name; one over the cap is left
-                    // plain.
-                    let overhead = 8 + 12 + 16 + 2 + url.lastPathComponent.utf8.count
+                    // One whose copy would be over the cap is left plain.
+                    let overhead = SealedPicture.overhead + url.lastPathComponent.utf8.count
                     let fits = size(of: url).map { $0 + overhead <= largest } ?? false
                     let bytes = fits ? try Data(contentsOf: url) : Data()
                     if bytes.isEmpty {  // too large, or still being written: stays plain

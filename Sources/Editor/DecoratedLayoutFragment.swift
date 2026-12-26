@@ -94,7 +94,8 @@ nonisolated final class DecoratedLayoutFragment: NSTextLayoutFragment {
 
     /// The room a picture takes under its line, its bar included when it is wider than the text.
     static func room(for picture: Decorations.Picture, in viewport: CGFloat) -> CGFloat {
-        picture.size.height + pictureSpacing + (picture.size.width > viewport + 0.5 ? EditorLook.sidewaysRoom : 0)
+        picture.size.height + pictureSpacing
+            + (picture.size.width > viewport + EditorLook.tolerance ? EditorLook.sidewaysRoom : 0)
     }
 
     /// Where the copy label of a code fence is drawn, in fragment coordinates. Shared with click hit-testing.

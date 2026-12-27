@@ -35,18 +35,27 @@ public actor NoteStore {
     /// Which file one is on this Mac, for as long as no program replaces it: a rename or a move on its disk keeps both
     /// numbers, and a copy has its own. The creation date tells it from a later file on a disk that uses numbers
     /// again.
-    private struct FileIdentity: Equatable {
+    private struct FileIdentity {
         private let disk: Int
         private let file: Int
         private let created: Date?
+        /// When it was last written.
+        let modified: Date
 
         /// Nil for a file that cannot be looked at: nothing is known by it.
         init?(of url: URL) {
             let attributes = try? FileManager.default.attributesOfItem(  // as said above
                 atPath: url.resolvingSymlinksInPath().path)
-            guard let disk = attributes?[.systemNumber] as? Int, let file = attributes?[.systemFileNumber] as? Int
+            guard let disk = attributes?[.systemNumber] as? Int, let file = attributes?[.systemFileNumber] as? Int,
+                let modified = attributes?[.modificationDate] as? Date
             else { return nil }
-            (self.disk, self.file, created) = (disk, file, attributes?[.creationDate] as? Date)
+            (self.disk, self.file, self.modified) = (disk, file, modified)
+            created = attributes?[.creationDate] as? Date
+        }
+
+        /// Whether both are one file, written in between or not.
+        func isSameFile(as other: FileIdentity?) -> Bool {
+            disk == other?.disk && file == other?.file && created == other?.created
         }
     }
 
@@ -487,8 +496,8 @@ public actor NoteStore {
     /// It is the very file Leaf read or wrote last, whatever was written in it since. Another program or a sync may
     /// have put a new file there, known by the note's id. A copy has that id too, and may be older than the note, or
     /// sealed where the note is plain: the file is the one with the bytes Leaf read or wrote last, of the hash `base`,
-    /// or else one that only added to them (`text`, nil when they are sealed or not known), so that a merge takes
-    /// nothing out of the note.
+    /// or else one written later that only added to them (`text`, nil when they are sealed or not known), so that a
+    /// merge takes nothing out of the note, nor brings back what was deleted from it since the copy was made.
     private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
@@ -496,20 +505,26 @@ public actor NoteStore {
             return nil
         }
         let places = [folder] + notebooks() + archives
+        let own = identities[id]
         // Before the copies below, and whichever other note this file was opened as: a file without an id is another
         // one each time.
-        if let own = identities[id], let file = Self.noteFiles(in: places).first(where: { FileIdentity(of: $0) == own })
-        {
+        if let own, let file = Self.noteFiles(in: places).first(where: { own.isSameFile(as: FileIdentity(of: $0)) }) {
             return file
         }
         // A copy open as a note of its own is not this one, though its file holds this id until its next save.
         let taken = identities.filter { $0.key != id }.values
         var grown: URL?
-        for file in files(ofNoteID: id, in: places)
-        where !taken.contains(where: { $0 == FileIdentity(of: file) }) {
-            guard let data = try? Data(contentsOf: file) else { continue }  // gone since it was found: not the one
+        for file in files(ofNoteID: id, in: places) {
+            let found = FileIdentity(of: file)
+            guard !taken.contains(where: { $0.isSameFile(as: found) }),
+                let data = try? Data(contentsOf: file)  // gone since it was found: not the one
+            else { continue }
             if SHA256.hash(data: data).hex == base { return file }
-            if grown == nil, let text, Self.holdsEveryLine(of: text, data) { grown = file }
+            if grown == nil, let text, let own, let found, found.modified > own.modified,
+                Self.holdsEveryLine(of: text, data)
+            {
+                grown = file
+            }
         }
         return grown
     }

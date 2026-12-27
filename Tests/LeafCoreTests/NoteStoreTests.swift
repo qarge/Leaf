@@ -755,7 +755,7 @@ import os
             pastArchives: [folder.notes.appending(path: "Old archive")])
         var note = try await store.savedNote("# Plan\none\n\ntwo")
         let place = try moveOutside(note, to: path)
-        try Data(try readString(place).appending("\nthree").utf8).write(to: place)
+        try Data(try readString(place).appending("\nthree").utf8).write(to: place, options: .atomic)  // a new file
 
         note.body = "# Plan\nONE\n\ntwo"
         note = try await store.save(note)
@@ -824,13 +824,36 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == copied)
     }
 
+    /// A copy from before lines were taken out of the note holds all that is left in it: a save into it would bring
+    /// those lines back. It was written before the note was, whatever date the copying gave it.
+    @Test(arguments: [true, false])
+    func aCopyFromBeforeLinesWereDeletedIsNotTakenForTheNote(keepsTheDate: Bool) async throws {
+        var note = try await store.savedNote("# Plan\none\ntwo\nthree")
+        let copy = folder.notes.appending(path: "Plan copy.md")
+        if keepsTheDate {
+            try FileManager.default.copyItem(at: note.url, to: copy)
+        } else {
+            try Data(contentsOf: note.url).write(to: copy)
+        }
+        note.body = "# Plan\none\nthree"
+        note = try await store.save(note)
+        try FileManager.default.removeItem(at: note.url)
+
+        note.body += "\nfour"
+        let saved = try await store.save(note)
+        #expect(saved.url == note.url)
+        #expect(saved.body == "# Plan\none\nthree\nfour")
+        #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none\ntwo\nthree")
+    }
+
     /// A line of the person's own above the body counts as well.
     @Test func aCopyWithoutTheNotesOwnFrontmatterIsNotTakenForTheNote() async throws {
         var note = try await store.savedNote("one")
         let copy = folder.notes.appending(path: "A copy.md")
-        try Data(try readString(note.url).appending("\ntwo").utf8).write(to: copy)
+        let untagged = try readString(note.url)
         note.text["tags"] = "trip"
         note = try await store.save(note)
+        try Data(untagged.appending("\ntwo").utf8).write(to: copy)
         try FileManager.default.removeItem(at: note.url)
         note.body = "one, more"
         #expect(try await store.save(note).text["tags"] == "trip")
@@ -841,7 +864,8 @@ import os
     @Test func aNoteMovedAndPinnedOutsideIsFollowed() async throws {
         var note = try await store.setColor(.blue, for: try await store.savedNote("one"))
         let place = try moveOutside(note, to: "Work/One.md")
-        try Data(try readString(place).replacing("color: blue", with: "color: red\npinned: true").utf8).write(to: place)
+        try Data(try readString(place).replacing("color: blue", with: "color: red\npinned: true").utf8)
+            .write(to: place, options: .atomic)
         note.body = "one\ntwo"
         note = try await store.save(note)
         #expect(note.url.isSameFile(as: place))

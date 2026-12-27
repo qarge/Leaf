@@ -286,7 +286,8 @@ public final class MarkdownTextView: NSTextView {
                 next.type != .leftMouseUp
             {
                 if next.type == .leftMouseDragged { drag = next }
-                guard let drag, autoscroll(with: drag) || next === drag else { continue }
+                // Once another text is loaded, the drag is over: that text does not scroll under it.
+                guard dragAnchor != nil, let drag, autoscroll(with: drag) || next === drag else { continue }
                 dragSelection(to: convert(drag.locationInWindow, from: nil))
             }
             NSEvent.stopPeriodicEvents()

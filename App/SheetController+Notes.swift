@@ -599,7 +599,13 @@ extension SheetController {
                 preferredName: preferredName, untitledPrefix: untitled, fileExtension: fileExtension, in: store.folder)
             : Attachments.reserveSealed(in: store.folder)
         let link = key.map { SealedPicture.link(to: reserved.relativePath, key: $0) } ?? reserved.relativePath
-        Task { [weak self] in  // the picture is written whatever becomes of the controller: the write is static
+        // Written whatever comes after: macOS does not end Leaf meanwhile, and quitting waits (`flushEverything`).
+        ProcessInfo.processInfo.disableSuddenTermination()
+        pictureWrites[reserved.url] = Task { [weak self] in  // whatever becomes of the controller: the write is static
+            defer {
+                ProcessInfo.processInfo.enableSuddenTermination()
+                self?.pictureWrites[reserved.url] = nil
+            }
             do {
                 try await Self.write(
                     picture, to: reserved.url, sealedWith: key, preferredName: preferredName, untitledPrefix: untitled,
@@ -611,6 +617,11 @@ extension SheetController {
             }
         }
         return link
+    }
+
+    /// Waits until every picture pasted so far is written.
+    func settlePictures() async {
+        for write in Array(pictureWrites.values) { await write.value }
     }
 
     @concurrent nonisolated private static func write(

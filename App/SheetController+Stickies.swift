@@ -125,13 +125,14 @@ extension SheetController {
         rememberStickies()
     }
 
-    /// Saves everything typed, in the sheet and in every window: for quitting and for sleep. Answers false when some of
-    /// it could not be saved.
+    /// Saves everything typed, in the sheet and in every window, and waits for the pictures pasted: for quitting and
+    /// for sleep. Answers false when some of the text could not be saved; a picture that could not says so itself.
     @discardableResult
     func flushEverything(renames: Bool) async -> Bool {
         panel.typeHeldKeys()  // typed for a new note not there yet: saved with the note in view
         var isSaved = await flush(renames: renames)
         for sticky in stickies where await !sticky.flush() { isSaved = false }
+        await settlePictures()
         return isSaved
     }
 

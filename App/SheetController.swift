@@ -183,6 +183,8 @@ final class SheetController: NSObject {
     var switchesAsked = 0
     /// The text a note started with before anyone typed: empty, or its template.
     var pristineText = ""
+    /// The pasted pictures still being written, by the place claimed for each: quitting waits for them.
+    var pictureWrites: [URL: Task<Void, Never>] = [:]
     /// The reading of titles and tags for the editor's suggestions; a later one takes its place.
     var suggestionScan: Task<Void, Never>?
     /// The gallery's notes are being read.

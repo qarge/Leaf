@@ -443,6 +443,7 @@ extension SheetController {
     func backUp(_ reason: Backups.Reason) async throws -> Backups.Backup {
         guard let store else { throw SheetError.noNotesFolder }
         await flush()
+        await settlePictures()  // a picture just pasted is an empty file until it is written
         return try await Backups.make(
             notesFolder: store.folder, archiveFolder: store.archiveFolder, into: backups.folder, reason: reason)
     }
@@ -454,6 +455,7 @@ extension SheetController {
         guard let store else { throw SheetError.noNotesFolder }
         let folder = backups.folder
         await flush(renames: true)
+        await settlePictures()  // as in `backUp`
         guard autosaver.isIdle, self.store === store else { throw BackupError.notSavedFirst }
         try await Backups.make(
             notesFolder: store.folder, archiveFolder: store.archiveFolder, into: folder, reason: .beforeRestore,

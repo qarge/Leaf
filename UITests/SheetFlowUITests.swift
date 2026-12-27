@@ -808,7 +808,9 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(source.waitForExistence(timeout: 10))
         source.click()
         app.buttons.matching(NSPredicate(format: "label == %@", "Archive")).firstMatch.click()
-        app.typeKey(.escape, modifierFlags: [])  // closes the search
+        // Closes the search, whose field the menu took the keyboard from.
+        app.textFields["gallerySearchField"].click()
+        app.typeKey(.escape, modifierFlags: [])
         let tile = app.buttons.matching(identifier: "noteTile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "the archive shows its note")
         tile.click()

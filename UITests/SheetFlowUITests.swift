@@ -139,7 +139,6 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// The sheet slides in against the right edge of the screen with the pointer, and away again.
     /// Keys pressed while the note before is still being saved go into the new note, in their order and with what is
     /// pasted among them: New Note never stops for them, and none lands in the note before.
     @MainActor
@@ -163,6 +162,7 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The sheet slides in against the right edge of the screen with the pointer, and away again.
     @MainActor
     func testTheSheetSlidesInFromTheEdge() throws {
         // Scroll bars that always show, as on GitHub's runners, where they made the note narrower than the sheet.
@@ -251,6 +251,9 @@ final class SheetFlowUITests: XCTestCase {
         )
         field.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "Esc shows every note again")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "the notes have the keyboard again: Return opens one")
         app.terminate()
     }
 
@@ -770,6 +773,63 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
+    /// In the gallery ⌘E archives the note with the outline, and nothing while there is none: it used to archive the
+    /// note left in the editor, out of sight.
+    @MainActor
+    func testCommandEInTheGalleryArchivesTheOutlinedNote() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Alpha")
+        startNewNote(in: app, editor)
+        editor.typeText("Beta")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
+        let archive = notes.appending(path: "Archive")
+
+        app.typeKey("e", modifierFlags: .command)
+        XCTAssertFalse(waitUntil(timeout: 2) { !names(in: archive).isEmpty }, "no note is chosen: none is archived")
+
+        app.typeKey(.rightArrow, modifierFlags: [])  // shows the outline, on the note open last
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey("e", modifierFlags: .command)
+        XCTAssertTrue(waitUntil { noteNames() == ["Beta.md"] }, "notes: \(noteNames())")
+        XCTAssertTrue(names(in: archive).contains { $0.hasPrefix("Alpha ") }, "archive: \(names(in: archive))")
+        app.terminate()
+    }
+
+    /// An archived note opened from the archive offers Unarchive in the More menu, and stays open as it goes back to
+    /// the notes; ⌘E leaves it where it is, with one date in its name.
+    @MainActor
+    func testAnArchivedNoteGoesBackFromTheMoreMenu() throws {
+        let archive = notes.appending(path: "Archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try Data("Groceries\nmilk".utf8).write(to: archive.appending(path: "Groceries 2026-12-01.md"))
+        let app = launchLeaf(arguments: ["-testingLinks", "leaf://search?q=nothing"])
+        let source = app.buttons["sourceButton"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        source.click()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Archive")).firstMatch.click()
+        app.typeKey(.escape, modifierFlags: [])  // closes the search
+        let tile = app.buttons.matching(identifier: "noteTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "the archive shows its note")
+        tile.click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Groceries\nmilk" })
+
+        editor.typeKey("e", modifierFlags: .command)
+        XCTAssertFalse(
+            waitUntil(timeout: 2) { names(in: archive) != ["Groceries 2026-12-01.md"] }, "it is archived already")
+
+        app.buttons["moreButton"].click()
+        XCTAssertTrue(menuItem("Unarchive", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(menuItem("Archive", in: app).exists)
+        menuItem("Unarchive", in: app).click()
+        XCTAssertTrue(waitUntil { noteNames() == ["Groceries.md"] }, "notes: \(noteNames())")
+        XCTAssertEqual(editor.value as? String, "Groceries\nmilk", "it stays open")
+        app.terminate()
+    }
+
     /// What the shortcuts do is also a click away: find, the More menu, a new note and the Format menu.
     @MainActor
     func testTheNotesCommandsNeedNoShortcuts() {
@@ -890,6 +950,10 @@ final class SheetFlowUITests: XCTestCase {
             waitUntil { (editor.value as? String) == "# \(today)\n\nPlans: " },
             "today's note: \(String(describing: editor.value))")
         XCTAssertFalse(noteNames().contains("\(today).md"), "nothing written before anything is typed")
+        chooseFromStatusMenu("newNote", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "Idea: " }, "New Note is never today's note")
+        chooseFromStatusMenu("todaysNote", in: app)
+        XCTAssertTrue(waitUntil { (editor.value as? String) == "# \(today)\n\nPlans: " }, "today's note again")
         editor.typeText("call Anna")
         chooseFromStatusMenu("newNote", in: app)
         XCTAssertTrue(waitUntil { (editor.value as? String) == "Idea: " }, "a new note starts from its template")
@@ -1479,6 +1543,36 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue((app.textViews["stickyEditor"].value as? String)?.hasSuffix("Pinned note") == true)
         app.buttons["closeStickyButton"].click()
         XCTAssertTrue(app.textViews["stickyEditor"].waitForNonExistence(timeout: 5), "the close button closes it")
+        app.terminate()
+    }
+
+    /// Archived from the gallery, a note in its own window goes with its new title: the window closes first and renames
+    /// the file, which the gallery then missed.
+    @MainActor
+    func testANoteInItsOwnWindowIsArchivedFromTheGallery() {
+        let app = launchLeaf()
+        let editor = showSheet(in: app)
+        editor.typeText("Pinned")
+        startNewNote(in: app, editor)
+        editor.typeText("Other")
+        chooseFromStatusMenu("gallery", in: app)
+        let tiles = app.buttons.matching(identifier: "noteTile")
+        XCTAssertTrue(waitUntil { tiles.count == 2 })
+        let pinned = tiles.matching(NSPredicate(format: "label BEGINSWITH %@", "Pinned")).firstMatch
+        pinned.rightClick()
+        menuItem("Sticky Note", in: app).click()
+        let sticky = app.textViews["stickyEditor"]
+        XCTAssertTrue(sticky.waitForExistence(timeout: 5))
+        sticky.typeText(" note")
+
+        chooseFromStatusMenu("gallery", in: app)
+        XCTAssertTrue(pinned.waitForExistence(timeout: 5))
+        pinned.rightClick()
+        menuItem("Archive", in: app).click()
+        XCTAssertTrue(sticky.waitForNonExistence(timeout: 5), "its window closes")
+        XCTAssertTrue(waitUntil { noteNames() == ["Other.md"] }, "notes: \(noteNames())")
+        let archive = notes.appending(path: "Archive")
+        XCTAssertTrue(names(in: archive).contains { $0.hasPrefix("Pinned note ") }, "archive: \(names(in: archive))")
         app.terminate()
     }
 

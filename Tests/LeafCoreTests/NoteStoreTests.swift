@@ -872,6 +872,37 @@ import os
         #expect(note.text["color"] == "red" && note.text["pinned"] == "true")
     }
 
+    /// Leaf pins on another Mac too, and keeps the file's date there; a sync may cut it to whole seconds.
+    @Test(arguments: [true, false]) func aNoteLeafPinnedAndMovedOnAnotherMacIsFollowed(cutsTheDate: Bool) async throws {
+        var note = try await store.savedNote("one")
+        let other = NoteStore(folder: folder.notes, recoveryFolder: folder.url.appending(path: "Other Mac"))
+        let pinned = try await other.setPinned(true, for: try await other.open(note.url))
+        let place = try moveOutside(pinned, to: "Work/One.md")
+        if cutsTheDate {
+            let date = try #require(
+                try FileManager.default.attributesOfItem(atPath: place.path)[.modificationDate] as? Date)
+            let whole = Date(timeIntervalSinceReferenceDate: date.timeIntervalSinceReferenceDate.rounded(.down))
+            try FileManager.default.setAttributes([.modificationDate: whole], ofItemAtPath: place.path)
+        }
+        note.body = "one\ntwo"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.text["pinned"] == "true")
+        #expect(try allMarkdownFiles() == ["Work/One.md"])
+    }
+
+    /// Two hard links to one file are two notes: each is saved where it is itself.
+    @Test func aMovedNoteIsNotSavedIntoItsHardLink() async throws {
+        var note = try await store.savedNote("one")
+        let twin = folder.notes.appending(path: "A twin.md")
+        try FileManager.default.linkItem(at: note.url, to: twin)
+        _ = try await store.open(twin)
+        let place = try moveOutside(note, to: "Work/One.md")
+        note.body = "one\ntwo"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(NoteText(parsing: try readString(twin)).body == "one")
+    }
+
     /// The very file Leaf wrote is the note whatever another program did in it: a line deleted there is merged, not
     /// brought back by a second file under the old name.
     @Test func aNoteMovedAndShortenedOutsideIsFollowed() async throws {

@@ -498,8 +498,9 @@ public actor NoteStore {
     /// It is the very file Leaf read or wrote last, whatever was written in it since. Another program or a sync may
     /// have put a new file there, known by the note's id. A copy has that id too, and may be older than the note, or
     /// sealed where the note is plain: the file is the one with the bytes Leaf read or wrote last, of the hash `base`,
-    /// or else one written later that only added to them (`text`, nil when they are sealed or not known), so that a
-    /// merge takes nothing out of the note, nor brings back what was deleted from it since the copy was made.
+    /// or else one with the same lines but for Leaf's own keys, or written later with lines added (`text`, nil when
+    /// they are sealed or not known), so that a merge takes nothing out of the note. A date tells a copy from before
+    /// lines were deleted, unless the copy was written since: then they come back.
     private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
@@ -509,9 +510,13 @@ public actor NoteStore {
         let places = [folder] + notebooks() + archives
         let own = identities[id]
         // Before the copies below, and whichever other note this file was opened as: a file without an id is another
-        // one each time.
-        if let own, let file = Self.noteFiles(in: places).first(where: { own.isSameFile(as: FileIdentity(of: $0)) }) {
-            return file
+        // one each time. Of two hard links to it, the one that is not where another note is.
+        if let own {
+            let others = urls.filter { $0.key != id }.values
+            let links = Self.noteFiles(in: places).filter { own.isSameFile(as: FileIdentity(of: $0)) }
+            if let file = links.first(where: { file in !others.contains { file.isSameFile(as: $0) } }) ?? links.first {
+                return file
+            }
         }
         // A copy open as a note of its own is not this one, though its file holds this id until its next save.
         let taken = identities.filter { $0.key != id }.values
@@ -522,8 +527,11 @@ public actor NoteStore {
                 let data = try? Data(contentsOf: file)  // gone since it was found: not the one
             else { continue }
             if SHA256.hash(data: data).hex == base { return file }
-            if grown == nil, let text, let own, let found, found.modified > own.modified,
-                Self.holdsEveryLine(of: text, data)
+            guard grown == nil, let text, Self.holdsEveryLine(of: text, data) else { continue }
+            // A pin or a colour set on another Mac keeps the date.
+            if let own, let found,
+                found.modified > own.modified
+                    || Self.holdsEveryLine(of: String(decoding: data, as: UTF8.self), Data(text.utf8))
             {
                 grown = file
             }

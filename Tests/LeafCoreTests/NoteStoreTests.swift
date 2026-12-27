@@ -903,6 +903,55 @@ import os
         #expect(NoteText(parsing: try readString(twin)).body == "one")
     }
 
+    /// Never opened, a second hard link is told from the note by its name: the note kept its own when it was moved.
+    @Test func aMovedNoteIsNotSavedIntoALinkNeverOpened() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let twin = folder.notes.appending(path: "A twin.md")
+        try FileManager.default.linkItem(at: note.url, to: twin)
+        let place = try moveOutside(note, to: "Work/Plan.md")
+        note.body = "# Plan\none\ntwo"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+    }
+
+    /// A copy made in Finder before Delete When Unused was set to Never would bring it back with its keys, and the note
+    /// would go to the trash with what was typed since. One written later is no better.
+    @Test(arguments: [true, false]) func aCopyThatStillDeletesItselfIsNotTakenForTheNote(isLater: Bool) async throws {
+        var note = try await store.savedNote("# Plan\none")
+        note.text = SelfDelete.setting(1, on: note.text, today: Date())
+        note = try await store.save(note)
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        note.text = SelfDelete.setting(nil, on: note.text, today: Date())
+        note = try await store.save(note)
+        if isLater { try Data(try readString(copy).appending("\ntwo").utf8).write(to: copy) }
+        try FileManager.default.removeItem(at: note.url)
+
+        note.body = "# Plan\none, more"
+        note = try await store.save(note)
+
+        #expect(note.url.lastPathComponent == "Plan.md")
+        #expect(SelfDelete.period(of: note.text) == nil)
+        #expect(NoteText(parsing: try readString(copy)).body.hasPrefix("# Plan\none"))
+    }
+
+    /// Moved and added to on another Mac, the note is the file that kept its name, not a copy beside it that is found
+    /// first, whether the copy has the bytes Leaf wrote last or other keys of Leaf's own.
+    @Test(arguments: [true, false]) func aMovedNoteIsNotSavedIntoACopyBesideIt(isPinned: Bool) async throws {
+        var note = try await store.savedNote("# Plan\none\n\ntwo")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        if isPinned { note = try await store.setPinned(true, for: note) }
+        let place = try moveOutside(note, to: "Work/Plan.md")
+        try Data(try readString(place).appending("\nthree").utf8).write(to: place, options: .atomic)
+
+        note.body = "# Plan\nONE\n\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.body == "# Plan\nONE\n\ntwo\nthree")
+        #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none\n\ntwo")
+    }
+
     /// The very file Leaf wrote is the note whatever another program did in it: a line deleted there is merged, not
     /// brought back by a second file under the old name.
     @Test func aNoteMovedAndShortenedOutsideIsFollowed() async throws {

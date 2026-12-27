@@ -496,9 +496,10 @@ public actor NoteStore {
     /// It is the very file Leaf read or wrote last, whatever was written in it since. Another program or a sync may
     /// have put a new file there, known by the note's id. A copy has that id too, and may be older than the note, or
     /// sealed where the note is plain: the file is the one with the bytes Leaf read or wrote last, of the hash `base`,
-    /// or else one with the same lines but for Leaf's own keys, or written later with lines added (`text`, nil when
+    /// or else one written later with lines added, or with the same lines but for Leaf's own keys (`text`, nil when
     /// they are sealed or not known), so that a merge takes nothing out of the note. A date tells a copy from before
-    /// lines were deleted, unless the copy was written since: then they come back.
+    /// lines were deleted, unless the copy was written since: then they come back. Of several, one that kept the note's
+    /// file name comes first: a copy or a second hard link beside it has another one.
     private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
@@ -507,37 +508,49 @@ public actor NoteStore {
         }
         let places = [folder] + notebooks() + archives
         let own = identities[id]
+        let name = url.lastPathComponent
         // Before the copies below, and whichever other note this file was opened as: a file without an id is another
         // one each time. Of two hard links to it, the one that is not where another note is.
         if let own {
             let others = urls.filter { $0.key != id }.values
             let links = Self.noteFiles(in: places).filter { own.isSameFile(as: FileIdentity(of: $0)) }
-            if let file = links.first(where: { file in !others.contains { file.isSameFile(as: $0) } }) ?? links.first {
+            let free = links.filter { file in !others.contains { file.isSameFile(as: $0) } }
+            if let file = free.first(where: { $0.lastPathComponent == name }) ?? free.first ?? links.first {
                 return file
             }
         }
         // A copy open as a note of its own is not this one, though its file holds this id until its next save.
         let taken = identities.filter { $0.key != id }.values
-        var grown: URL?
+        var best: (file: URL, rank: Int)?  // the lowest rank, the first one found of two equal
         for file in files(ofNoteID: id, in: places) {
             let found = FileIdentity(of: file)
             guard !taken.contains(where: { $0.isSameFile(as: found) }),
                 let data = try? Data(contentsOf: file)  // gone since it was found: not the one
             else { continue }
-            if SHA256.hash(data: data).hex == base { return file }
-            guard grown == nil, let text, Self.holdsEveryLine(of: text, data) else { continue }
-            // A pin or a colour set on another Mac keeps the date.
-            if let own, let found,
-                found.modified > own.modified
-                    || Self.holdsEveryLine(of: String(decoding: data, as: UTF8.self), Data(text.utf8))
-            {
-                grown = file
+            let keepsName = file.lastPathComponent == name
+            let rank: Int
+            if SHA256.hash(data: data).hex == base {
+                guard !keepsName else { return file }
+                rank = 2
+            } else if let text, let own, let found, Self.holdsEveryLine(of: text, data) {
+                if found.modified > own.modified {
+                    rank = keepsName ? 1 : 3
+                } else if Self.holdsEveryLine(of: String(decoding: data, as: UTF8.self), Data(text.utf8)) {
+                    rank = keepsName ? 4 : 5  // a pin or a colour set on another Mac keeps the date
+                } else {
+                    continue
+                }
+            } else {
+                continue
             }
+            if rank < best?.rank ?? .max { best = (file, rank) }
         }
-        return grown
+        return best?.file
     }
 
-    /// Whether the note file `data`, not sealed, holds every line a person wrote in `text`, in the same order.
+    /// Whether the note file `data`, not sealed, holds every line a person wrote in `text`, in the same order, and goes
+    /// after as many days without an edit: a copy from before Delete When Unused was changed would bring the old choice
+    /// back, and the note into the trash with it.
     private static func holdsEveryLine(of text: String, _ data: Data) -> Bool {
         guard let string = String(validating: data, as: UTF8.self) else { return false }
         func lines(_ note: NoteText) -> [String] {
@@ -546,9 +559,12 @@ public actor NoteStore {
             return note.text.components(separatedBy: "\n")
         }
         let found = NoteText(parsing: string)
-        guard !NoteCipher.isSealed(found.body) else { return false }
+        let wanted = NoteText(parsing: text)
+        guard !NoteCipher.isSealed(found.body), SelfDelete.period(of: found) == SelfDelete.period(of: wanted) else {
+            return false
+        }
         var rest = lines(found)[...]
-        return lines(NoteText(parsing: text)).allSatisfy { line in
+        return lines(wanted).allSatisfy { line in
             guard let place = rest.firstIndex(of: line) else { return false }
             rest = rest[(place + 1)...]
             return true

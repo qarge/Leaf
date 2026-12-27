@@ -1180,9 +1180,11 @@ public actor NoteStore {
     }
 
     /// Finds the file of a note by its `id`: where the store last put it, else by reading the notes folder and its
-    /// notebooks.
+    /// notebooks. Never one in the trash.
     public func url(forNoteID id: UUID) -> URL? {
-        if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
+        if let url = urls[id], FileManager.default.fileExists(atPath: url.path), !url.isInside(trashFolder) {
+            return url
+        }
         return files(ofNoteID: id, in: [folder] + notebooks()).first { _ in true }
     }
 

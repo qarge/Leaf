@@ -57,6 +57,19 @@ import Testing
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Old plan"])
     }
 
+    /// Back, a reminder's click and a link open what this finds: opened from the trash, a note would be written there and
+    /// go with it.
+    @Test func aNoteInTheTrashIsNotFoundByItsID() async throws {
+        let loose = try await store.savedNote("# One")
+        let stacked = try await store.savedNote("# Two", in: try await store.createNotebook(named: "Work"))
+        for note in [loose, stacked] {
+            let trashed = try await store.moveToTrash(note.url)
+            #expect(await store.url(forNoteID: note.id) == nil)
+            let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+            #expect(await store.url(forNoteID: note.id)?.isSameFile(as: back) == true, "found again once it is back")
+        }
+    }
+
     /// Some volumes (network shares, some external disks) keep no "added to folder" date, and the modification date of
     /// an old note would make it look trashed long ago. The trash date is stamped on the file (audit DS-7).
     @Test func theTrashDateIsStampedWhenANoteIsTrashed() async throws {

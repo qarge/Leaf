@@ -37,6 +37,8 @@ struct WelcomeView: View {
     @State private var step = Step.hello
     /// Counts shortcut changes, so the rules' marks beside every recorder are worked out again.
     @State private var shortcutsChanged = 0
+    /// The notes folder last chosen lies in the archive, and was not taken.
+    @State private var isFolderRefused = false
     /// The font chooser, over the tour while it is open.
     @State private var fontChooser: FontChooserModel?
     @FocusState private var isFocused: Bool
@@ -195,6 +197,7 @@ struct WelcomeView: View {
                     )
                     // A restore started in Settings opens its folder anew as it ends, over one chosen meanwhile.
                     .disabled(backups.isRestoring)
+                    if isFolderRefused { ArchiveHoldsNotesLine() }
                 }
             }
         }
@@ -237,6 +240,8 @@ struct WelcomeView: View {
 
     private func chooseNotesFolder() {
         guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
+        isFolderRefused = !Preferences.canKeepNotes(in: url, besideArchive: Preferences.archiveFolder?.path ?? "")
+        guard !isFolderRefused else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }

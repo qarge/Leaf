@@ -9,6 +9,9 @@ import SwiftUI
 
 /// Settings, shown inside the sheet as cards. A row whose name does not say it all has a line on what it does.
 struct SettingsView: View {
+    /// A folder's row that says why the folder last chosen was not taken.
+    private enum RefusedFolder { case notes, archive }
+
     /// The most the backup folder's path takes beside its buttons, in points: a long one is cut in the middle.
     private static let backupPathMaxWidth: CGFloat = 150
     /// The note's font sizes, in points.
@@ -31,6 +34,8 @@ struct SettingsView: View {
     /// macOS registered the login item but waits for the user's approval in System Settings.
     @State private var loginItemNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var loginItemError: String?
+    /// The folder last chosen could not be used, which its row says until the sheet hides or another is chosen.
+    @State private var refusedFolder: RefusedFolder?
     @State private var shortcutsChanged = 0
     /// The font chooser while it is open; a new one each time, so its lists are fresh.
     @State private var fontChooser: FontChooserModel?
@@ -199,6 +204,7 @@ struct SettingsView: View {
                         // the old one, out of sight: folder choices and Restore wait for the move. They wait for a
                         // restore too, which opens its folder anew as it ends, over the one chosen meanwhile.
                         .disabled(archive.isUnarchiving || backups.isRestoring)
+                        if refusedFolder == .notes { ArchiveHoldsNotesLine() }
                         SettingRow("Archive", detail: "Puts notes you are done with out of the way, out of All Notes.")
                         {
                             SoftToggle(isOn: $archive.isSwitchOn, label: "Archive")
@@ -213,6 +219,7 @@ struct SettingsView: View {
                                 chooseName: "Choose Archive Folder", onChoose: chooseArchiveFolder
                             )
                             .disabled(archive.isUnarchiving || backups.isRestoring)
+                            if refusedFolder == .archive { ArchiveHoldsNotesLine() }
                         }
                         SettingRow("Empty the trash after", detail: "Deleted notes wait in the trash this long.") {
                             SoftSegments(
@@ -281,6 +288,7 @@ struct SettingsView: View {
         // What floats over Settings closes when the sheet hides; the settings themselves stay as they are.
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in
             fontChooser = nil
+            refusedFolder = nil
             backups.isListOpen = false
             backups.confirming = nil
             importer.choice = nil
@@ -534,6 +542,9 @@ struct SettingsView: View {
 
     private func chooseNotesFolder() {
         guard let url = OpenPanel.chooseNotesFolder(from: notesFolderPath) else { return }
+        let isUsable = Preferences.canKeepNotes(in: url, besideArchive: archiveFolderPath)
+        refusedFolder = isUsable ? nil : .notes
+        guard isUsable else { return }
         notesFolderPath = url.path
         onNotesFolderChange(url)
     }
@@ -543,6 +554,9 @@ struct SettingsView: View {
         guard let url = OpenPanel.chooseFolder(String(localized: "Choose a folder for archived notes"), from: current),
             url.path != current
         else { return }
+        let isUsable = Preferences.canKeepNotes(in: URL(filePath: notesFolderPath), besideArchive: url.path)
+        refusedFolder = isUsable ? nil : .archive
+        guard isUsable else { return }
         Preferences.rememberArchiveFolder()  // its notes stay where they are, and may link a picture
         archiveFolderPath = url.path
         onNotesFolderChange(URL(filePath: notesFolderPath))

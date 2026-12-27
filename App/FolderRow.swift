@@ -52,3 +52,12 @@ struct FolderRow: View {
         }
     }
 }
+
+/// Under a folder's row: the folder chosen would put the notes into the archive (`Preferences.canKeepNotes`).
+struct ArchiveHoldsNotesLine: View {
+    var body: some View {
+        MessageLine(
+            kind: .error,
+            text: Text("The archive cannot be the notes folder or a folder around it. Choose another folder."))
+    }
+}

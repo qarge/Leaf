@@ -284,6 +284,12 @@ enum Preferences {
             ? URL(filePath: notes).appending(path: "Archive", directoryHint: .isDirectory) : URL(filePath: chosen)
     }
 
+    /// Whether the notes can be in `notes` while the archive is `archive` (its path, empty for the notes folder's own).
+    /// An archive that is the notes folder, or holds it, would make every note an archived one.
+    static func canKeepNotes(in notes: URL, besideArchive archive: String) -> Bool {
+        archive.isEmpty || !notes.isInside(URL(filePath: archive))
+    }
+
     /// The archive folders chosen before the one in use. The picture check reads them too: a note archived there may
     /// link a picture (`NoteStore.pastArchives`).
     static var pastArchiveFolders: [URL] {

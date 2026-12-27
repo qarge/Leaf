@@ -4978,6 +4978,16 @@
         }
       }
     },
+    "The archive cannot be the notes folder or a folder around it. Choose another folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архив не может быть папкой заметок или папкой, в которой она лежит. Выберите другую папку."
+          }
+        }
+      }
+    },
     "The archive is empty": {
       "localizations": {
         "ru": {

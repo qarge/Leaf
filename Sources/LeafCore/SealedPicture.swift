@@ -75,15 +75,41 @@ public enum SealedPicture {
     }
 
     /// `line` without any sealed picture's key, for a title or a file's name: the key lives in its link alone
-    /// (ADR-0020). A link that holds one, closed or half typed, leaves its words; any other word that holds one goes. A
-    /// space ends what is left, so a list marker before it stays one.
+    /// (ADR-0020). A whole link leaves its words. A line with any other trace of one ends before the first word that may
+    /// hold a part of the key, and one that begins with the rest of a key is dropped, so what a person breaks by hand
+    /// loses its title rather than show the key. A space ends what is left, so a list marker before it stays one.
     static func withoutKeys(_ line: String) -> String {
-        guard line.contains("="), line.contains(/(#|%23)key=/.ignoresCase()) else { return line }
-        let unlinked = line.replacing(/!?\[([^\[\]]*)\]\([^()]*(?:#|%23)key=[^)]*(?:\)|$)/.ignoresCase()) { link in
-            link.output.1.replacing(/\|\d+(x\d+)?$/, with: "")  // a picture's width
-        }
+        guard !beginsWithKeyEnd(line) else { return "" }
+        let trace = /leafpic|(#|%23)key=|^k?e?y?=[A-Za-z0-9_-]{16}/.ignoresCase()
+        guard line.utf8.contains(UInt8(ascii: "=")), line.contains(trace) else { return line }
+        let unlinked = withoutWholeLinks(line)
         let words = unlinked.split(whereSeparator: \.isWhitespace)
-        return words.filter { !$0.contains(/(#|%23)key=/.ignoresCase()) }.joined(separator: " ") + " "
+        let isBroken = unlinked.contains(trace)
+        return words.prefix { !isBroken || !$0.contains(/(#|%23)key=|[A-Za-z0-9_-]{16}/.ignoresCase()) }
+            .joined(separator: " ") + " "
+    }
+
+    /// Whether `line`, which says no title, holds a link to a sealed picture that is not whole: the rest of its key may
+    /// stand on any line after it.
+    static func holdsBrokenLink(_ line: String) -> Bool {
+        withoutWholeLinks(line).filter(\.isLetter).contains(/key|leafpic/.ignoresCase())
+    }
+
+    /// `line` with each whole link to a sealed picture replaced by its words, a picture's without the width.
+    private static func withoutWholeLinks(_ line: String) -> String {
+        line.replacing(/!?\[([^\[\]]*)\]\(<?[^()<>]*#key=[A-Za-z0-9_-]{43}>?\)/) { link in
+            link.output.1.replacing(/\|\d+(x\d+)?$/, with: "")
+        }
+    }
+
+    /// Whether `line` begins with the end of a key and of the link that held it, or is a whole key alone. Fewer than 16
+    /// of its 43 characters leave 168 bits of it unknown, and may be any word before a bracket.
+    private static func beginsWithKeyEnd(_ line: String) -> Bool {
+        let run = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "-" || $0 == "_" }
+        guard run.count >= 16 else { return false }
+        let rest = line[run.endIndex...]
+        return [")", ">)", "]]"].contains { rest.hasPrefix($0) }
+            || run.count == linkKeyLength && rest.allSatisfy(\.isWhitespace)
     }
 
     /// The path and key of a source; the key only from a trailing `#key=` of 43 base64url characters on a path ending

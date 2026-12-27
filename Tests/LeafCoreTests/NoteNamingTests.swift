@@ -34,46 +34,61 @@ import Testing
     }
 
     /// A sealed picture's key, 43 characters of base64url.
-    private static let key = "kQ7-_" + String(repeating: "aZ09", count: 9) + "x_"
+    private static let key = "Q7f-kZ_3mXvB9rTdLw2NcYpHs8uGaJe5oWiKq1CyRtU"
 
     /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays plain.
-    @Test(arguments: [
-        ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
-        ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
-        ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
-        ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
-        ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
-        ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
-        ("![[x.leafpic#key=\(key)]]\nMilk", "Milk"),
-        ("![](attachments/x.leafpic#key=\(key.prefix(20))\nTwo words", "Two words"),
-        ("![](attachments/x.leafpic#key= \(key)\nMilk", "Milk"),
-        ("#key=\(key))\nMilk", "Milk"),
-        ("![](attachments/x.leafpic#**key**=\(key))\nMilk", "Milk"),
-        ("![](attachments/x.leafpic%23key=\(key))\nMilk", "Milk"),
-        (
-            String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
-            String(repeating: "long ", count: 44) + "long"
-        ),
-    ])
-    func aTitleNeverHoldsAPicturesKey(body: String, title: String) {
+    /// A whole link leaves its words. A broken one ends the title, and nothing after it is one: it may be the key's rest.
+    @Test(
+        arguments: [
+            ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
+            ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
+            ("![IMG_20261227_101010](attachments/x.leafpic#key=\(key))", "IMG_20261227_101010"),
+            ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
+            ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
+            ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
+            ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
+            ("![[x.leafpic#key=\(key)]]\nMilk", nil),
+            ("![](attachments/x.leafpic#key=\(key.prefix(20))\nMilk", nil),
+            ("![](attachments/x.leafpic#key= \(key)\nMilk", nil),
+            ("#key=\(key))\nMilk", nil),
+            ("![](attachments/x.leafpic%23key=\(key))\nMilk", nil),
+            ("Look: ![](attachments/x.leafpic#key=\(key.prefix(20)) \(key.suffix(23))) here", "Look:"),
+            ("\(key)\nMilk", "Milk"),
+            (
+                String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
+                String(repeating: "long ", count: 44) + "long"
+            ),
+        ] as [(String, String?)])
+    func aTitleNeverHoldsAPicturesKey(body: String, title: String?) {
         #expect(NoteNaming.title(of: body) == title)
     }
 
-    /// Return in the raw link, which the caret's line shows, breaks it in two lines: neither the start of the key nor
-    /// the rest of it is a title.
-    @Test(arguments: ["", "- ", "> ", "# "])
-    func aKeyBrokenOverTwoLinesIsNoTitle(marker: String) {
-        let link = "![](attachments/x.leafpic#key=\(Self.key))"
-        for cut in link.indices.dropFirst() {
-            let title = NoteNaming.title(of: "\(marker)\(link[..<cut])\n\(marker)\(link[cut...])\nMilk")
-            #expect(title.map { $0.contains("key=k") || $0.contains("aZ09") } != true, "\(title ?? "")")
+    /// A raw link, which the caret's line shows, broken by hand at any place in any way, or with one half deleted: no
+    /// title holds 16 characters of the key in a row. The 28 left unknown are 168 bits.
+    @Test(arguments: [
+        "![](attachments/x.leafpic#key=\(key))", "![](<attachments/x.leafpic#key=\(key)>)",
+        "![Cat](attachments/x.leafpic#key=\(key))", "![[x.leafpic#key=\(key)]]",
+    ])
+    func aBrokenLinkLeavesNoKeyInTheTitle(link: String) {
+        let breaks = ["\n", " \n", "\t\r\n", "\n\n", "\n- \n", "\n**\n", "\n> ", " ", ")", "**", "==", "`"]
+        let parts = (0...Self.key.count - 16).map { Self.key.dropFirst($0).prefix(16) }
+        for cut in link.indices {
+            let halves = ["", "- ", "> ", "# ", "**"].flatMap { [$0 + link[..<cut], $0 + link[cut...]] }
+            let broken = ["", "- ", "> ", "# ", "Look: "].flatMap { marker in
+                breaks.map { marker + link[..<cut] + $0 + link[cut...] }
+            }
+            for body in halves + broken {
+                let title = NoteNaming.title(of: body + "\nMilk") ?? ""
+                #expect(!parts.contains { title.contains($0) }, "\(body) → \(title)")
+            }
         }
     }
 
     /// A line that holds no key keeps the title it had: the files of notes already there are named after it.
     @Test(arguments: [
         "![](attachments/photo.png)", "![Cat|300](attachments/photo.png)", "key = 5  and monkey=3",
-        "[docs](https://example.com/#keys)",
+        "[docs](https://example.com/#keys)", "![](attachments/x.leafpic)", "y = 5 internationalization",
+        "internationalization (the words)", "(the internationalization)",
     ])
     func aTitleWithoutAKeyStaysAsItIs(line: String) {
         #expect(NoteNaming.title(of: line) == line)

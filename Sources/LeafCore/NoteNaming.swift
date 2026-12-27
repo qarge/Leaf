@@ -10,17 +10,13 @@ public enum NoteNaming {
     /// The longest name without its extension, in bytes: room is kept for ".md" and a " 999" collision suffix.
     private static let maxBaseNameBytes = longestName - 3 - 4
 
-    /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing.
+    /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing,
+    /// and a broken link to one leaves the note without a title.
     public static func title(of body: String) -> String? {
-        var isKeyCut = false  // Return in the key of a sealed picture's link: the rest of it begins the next line
         for line in body.split(whereSeparator: \.isNewline) {
             let title = plainTitle(line)
-            if isKeyCut, title.contains(/^[\w-]+(\)|$)/) {
-                isKeyCut = !title.contains(")")
-                continue
-            }
             if !title.isEmpty { return title }
-            isKeyCut = line.contains(/key=[\w-]{0,42}$/)
+            if SealedPicture.holdsBrokenLink(String(line)) { return nil }
         }
         return nil
     }

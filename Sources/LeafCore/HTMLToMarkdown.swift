@@ -55,6 +55,9 @@ public enum HTMLToMarkdown {
         var lists: [(isOrdered: Bool, count: Int)] = []
         /// The addresses of the links that are open; nil for an `<a>` without one.
         var links: [String?] = []
+        /// The marks around text (`**`, `*`, `~~`, `` ` ``) that are open, outermost first. One is written with the first
+        /// text after its tag.
+        var marks: [(mark: String, isWritten: Bool)] = []
         /// Inside a table's cell, whose text stays on one line.
         var isInCell = false
         /// The cells of the current row.
@@ -71,11 +74,51 @@ public enum HTMLToMarkdown {
             return text.hasSuffix("\n") ? String(text.dropLast()) : text
         }
 
-        /// Adds text to the current line; `isMarker` for a list's marker or a heading's hashes.
+        /// Adds text to the current line, after the marks that wait for it; `isMarker` for a list's marker, a heading's
+        /// hashes or a cell's edge.
         mutating func emit(_ text: String, isMarker: Bool = false) {
-            output += text
             hasLineStarted = true
-            if !isMarker { hasLineText = true }
+            guard !isMarker else {
+                output += text
+                return
+            }
+            hasLineText = true
+            let text = isInCell ? text.replacing("|", with: "\\|") : text
+            // Spaces stay before the marks, but inside code, where they indent it.
+            let words = marks.last?.mark == "`" ? text[...] : text.drop(while: \.isWhitespace)
+            output += text[..<words.startIndex]
+            guard !text.allSatisfy(\.isWhitespace) else {
+                output += words
+                return
+            }
+            for index in marks.indices where !marks[index].isWritten {
+                output += marks[index].mark
+                marks[index].isWritten = true
+            }
+            output += words
+        }
+
+        /// Opens or closes a mark around text; one closed before any text leaves nothing.
+        mutating func toggle(_ mark: String, isClosing: Bool) {
+            if !isClosing {
+                marks.append((mark, false))
+            } else if let index = marks.lastIndex(where: { $0.mark == mark }), marks.remove(at: index).isWritten {
+                writeClosing(mark)
+            }
+        }
+
+        /// Closes the marks at the end of a line or a cell; they go on with the next text.
+        private mutating func endMarks() {
+            for index in marks.indices.reversed() where marks[index].isWritten {
+                writeClosing(marks[index].mark)
+                marks[index].isWritten = false
+            }
+        }
+
+        /// Writes a closing mark right after the text, the spaces at its end after the mark (code keeps its own).
+        private mutating func writeClosing(_ mark: String) {
+            let last = mark == "`" ? nil : output.lastIndex { !$0.isWhitespace }
+            output.insert(contentsOf: mark, at: last.map(output.index(after:)) ?? output.endIndex)
         }
 
         /// An opening block tag starts a line, but not right after a list marker.
@@ -87,6 +130,7 @@ public enum HTMLToMarkdown {
         mutating func newline(isForced: Bool = false) {
             guard !isInCell else { return }  // a cell stays on its row
             guard isForced || hasLineStarted else { return }
+            endMarks()
             output += "\n"
             hasLineStarted = false
             hasLineText = false
@@ -133,10 +177,10 @@ public enum HTMLToMarkdown {
                 }
                 emit(String(repeating: "\t", count: depth - 1) + marker, isMarker: true)
             case ("li", true): newline()
-            case ("b", _), ("strong", _): emit("**")
-            case ("i", _), ("em", _): emit("*")
-            case ("strike", _), ("s", _), ("del", _): emit("~~")
-            case ("tt", _), ("code", _): emit("`")
+            case ("b", _), ("strong", _): toggle("**", isClosing: tag.isClosing)
+            case ("i", _), ("em", _): toggle("*", isClosing: tag.isClosing)
+            case ("strike", _), ("s", _), ("del", _): toggle("~~", isClosing: tag.isClosing)
+            case ("tt", _), ("code", _): toggle("`", isClosing: tag.isClosing)
             case ("a", false):
                 let href = tag.attribute("href")
                 links.append(href)
@@ -154,12 +198,13 @@ public enum HTMLToMarkdown {
                 newline()
                 rowCells = 0
             case ("td", false), ("th", false):
-                emit(rowCells == 0 ? "| " : " ")
+                emit(rowCells == 0 ? "| " : " ", isMarker: true)
                 isInCell = true
                 rowCells += 1
             case ("td", true), ("th", true):
+                endMarks()
                 isInCell = false
-                emit(" |")
+                emit(" |", isMarker: true)
             case ("tr", true):
                 newline()
                 rowsInTable += 1

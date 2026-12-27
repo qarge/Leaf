@@ -298,6 +298,7 @@ public final class MarkdownEditor: NSObject {
         hoveredPicture = nil
         resizedPicture = nil
         resizeStart = nil
+        textView.dragAnchor = nil
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         pictures = pictures.filter { text.contains($0.key) }
@@ -415,6 +416,8 @@ public final class MarkdownEditor: NSObject {
     private func isRevealed(_ line: MarkdownDocument.Line) -> Bool {
         // While loading, the selection still points into the previous text; the caret line is revealed afterwards.
         guard !isLoading else { return false }
+        // A row laid out as a drag scrolls to it is drawn like the others.
+        if textView.dragAnchor != nil { return showsSyntax(line) }
         return textView.selectedRanges.contains { value in
             let selection = clamped(value.rangeValue)
             return selection.location <= NSMaxRange(line.range) && NSMaxRange(selection) >= line.range.location

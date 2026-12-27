@@ -24,6 +24,11 @@ public final class MarkdownTextView: NSTextView {
     /// `performReminder(_:)`, tagged with a `ReminderPreset`'s raw value, or -1 to take the reminder away. The app sets
     /// it, in its language.
     public var reminderMenu: NSMenuItem?
+    /// Where a drag that began in a table selects from, while the button is down; nil once another text is loaded.
+    var dragAnchor: Int?
+
+    /// How often such a drag scrolls on while the pointer is held past the edge.
+    private static let autoscrollPeriod: TimeInterval = 0.05
 
     // MARK: Scrolling
 
@@ -272,20 +277,30 @@ public final class MarkdownTextView: NSTextView {
             let caret = editor?.tableCaret(at: point)
         {
             window?.makeFirstResponder(self)
+            dragAnchor = caret
             setSelectedRange(NSRange(location: caret, length: 0), affinity: .downstream, stillSelecting: true)
-            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), next.type != .leftMouseUp {
-                autoscroll(with: next)
-                select(from: caret, to: convert(next.locationInWindow, from: nil))
+            // Held still past the edge, the pointer sends nothing, and the text goes on scrolling under it.
+            NSEvent.startPeriodicEvents(afterDelay: Self.autoscrollPeriod, withPeriod: Self.autoscrollPeriod)
+            var drag: NSEvent?
+            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp, .periodic]),
+                next.type != .leftMouseUp
+            {
+                if next.type == .leftMouseDragged { drag = next }
+                guard let drag, autoscroll(with: drag) || next === drag else { continue }
+                dragSelection(to: convert(drag.locationInWindow, from: nil))
             }
+            NSEvent.stopPeriodicEvents()
+            dragAnchor = nil
             setSelectedRange(selectedRange())  // the button is up
             return
         }
         super.mouseDown(with: event)
     }
 
-    /// Selects from `anchor` to the text drawn at `point` while the button is down. As in AppKit's own drag, the lines
-    /// selected show their Markdown only once it is up, so the text stays put under the pointer.
-    func select(from anchor: Int, to point: NSPoint) {
+    /// Selects from `dragAnchor` to the text drawn at `point` while the button is down. As in AppKit's own drag, the
+    /// lines selected show their Markdown only once it is up, so the text stays put under the pointer.
+    func dragSelection(to point: NSPoint) {
+        guard let anchor = dragAnchor else { return }
         let end = editor?.tableCaret(at: point) ?? characterIndexForInsertion(at: point)
         setSelectedRange(
             NSRange(location: min(anchor, end), length: abs(end - anchor)), affinity: .downstream, stillSelecting: true)

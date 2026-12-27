@@ -454,11 +454,26 @@ import Testing
         let end = try point("si«x»th")
         let steps = [try point("fi«v»e"), end, try point("t«h»ree"), end]
         let anchor = try #require(editor.tableCaret(at: try point("f«o»ur")))
-        for step in steps { editor.textView.select(from: anchor, to: step) }
+        let drawn = try editor.shownLine(3)
+        editor.textView.dragAnchor = anchor
+        for step in steps { editor.textView.dragSelection(to: step) }
         #expect(editor.marked.contains("| three | f«our |\n| five | si»xth |"))
         #expect(editor.tableCaret(at: end) != nil, "drawn in its grid while the button is down")
+        #expect(try editor.shownLine(3) == drawn, "also when it is laid out as the drag scrolls to it")
+        editor.textView.dragAnchor = nil
         editor.textView.setSelectedRange(editor.textView.selectedRange())
         #expect(editor.tableCaret(at: end) == nil, "the row shows its Markdown")
+    }
+
+    /// The note can change outside Leaf while the button is down: the drag began in a text that is gone.
+    @Test func aTextLoadedDuringADragIsNotSelected() {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load("| one | two |\n| --- | --- |\n| three | four |\n")
+        editor.textView.dragAnchor = 30
+        editor.load(marked: "sho‸rt\n")
+        editor.textView.dragSelection(to: .zero)
+        #expect(editor.marked == "sho‸rt\n")
     }
 
     // MARK: Rows and columns

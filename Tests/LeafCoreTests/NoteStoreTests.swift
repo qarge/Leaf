@@ -288,6 +288,19 @@ import os
         #expect(saved.body == "# Plain\nmore\n")
     }
 
+    @Test func aFileKeepsItsBOMAtItsStartAndOutOfItsName() async throws {
+        let url = folder.notes.appending(path: "Windows.md")
+        try Data("\u{FEFF}# Plans\n\nmilk\n".utf8).write(to: url)
+        var note = try await store.open(url)
+        #expect(note.body == "# Plans\n\nmilk\n")
+        #expect(await store.summaries().map(\.title) == ["Plans"])
+        note.body += "bread\n"
+        note = try await store.renameToMatchTitle(try await store.save(note), untitledPrefix: "Untitled")
+        #expect(Array(note.url.lastPathComponent.unicodeScalars) == Array("Plans.md".unicodeScalars))
+        let saved = String(decoding: try Data(contentsOf: note.url), as: UTF8.self)  // `readString` leaves a BOM out
+        #expect(saved.hasPrefix("\u{FEFF}---\nid: ") && saved.hasSuffix("\n---\n# Plans\n\nmilk\nbread\n"))
+    }
+
     @Test func invalidUTF8IsRefused() async throws {
         let url = folder.notes.appending(path: "Legacy.md")
         let bytes = Data([0x23, 0x20, 0xCF, 0xF0, 0xE8])  // "# " + Windows-1251 text

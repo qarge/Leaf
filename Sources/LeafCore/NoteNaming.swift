@@ -27,7 +27,8 @@ public enum NoteNaming {
     /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text. A link to a sealed
     /// picture is its words alone, and a line of an encrypted note ends before anything that may be a key.
     static func plainTitle(_ line: some StringProtocol, isEncrypted: Bool) -> String {
-        var text = SealedPicture.withoutWholeLinks(String(line)).drop(while: \.isWhitespace)
+        // A BOM no one sees: builds before 2026-12-27 left a file's own inside the text.
+        var text = SealedPicture.withoutWholeLinks(String(line)).drop { $0.isWhitespace || $0 == "\u{FEFF}" }
         for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
             while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
         }

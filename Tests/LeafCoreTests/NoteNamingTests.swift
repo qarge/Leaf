@@ -18,6 +18,7 @@ import Testing
         ("snake_case_name", "snake_case_name"),
         ("let a = 5 * 3", "let a = 5 * 3"), ("~/Notes is ~~old~~ ==new==", "~/Notes is old new"),
         ("===\nTitle", "Title"),
+        ("\u{FEFF}# Plans", "Plans"),  // as builds before 2026-12-27 left a file's BOM in the text
     ])
     func titleStripsMarkdown(body: String, title: String) {
         #expect(NoteNaming.title(of: body, isEncrypted: false) == title)

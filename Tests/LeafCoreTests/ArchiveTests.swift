@@ -99,4 +99,30 @@ import Testing
         #expect(try readString(back).hasSuffix("Groceries\nmilk"))
         #expect(await store.summaries(in: store.archiveFolder).isEmpty)
     }
+
+    @Test func anOpenNoteComesBackWithoutLosingAnEditMadeElsewhere() async throws {
+        let archived = try await store.archive(try await store.savedNote("Groceries\n\nmilk\n\neggs"), now: day)
+        var open = try await store.open(archived)
+        // Changed by another program after the editor read it, and not shown yet.
+        try readString(archived).replacing("eggs", with: "six eggs").write(
+            to: archived, atomically: true, encoding: .utf8)
+
+        open = try await store.unarchive(open, untitledPrefix: "Untitled")
+        #expect(open.url.lastPathComponent == "Groceries.md")
+        open.body = "Groceries\n\noat milk\n\neggs"
+        #expect(try await store.save(open).body == "Groceries\n\noat milk\n\nsix eggs")
+    }
+
+    @Test func anOpenNoteWithNoIDIsFollowedOutOfTheArchive() async throws {
+        try FileManager.default.createDirectory(at: store.archiveFolder, withIntermediateDirectories: true)
+        let archived = store.archiveFolder.appending(path: "Groceries 2026-09-21.md")
+        try "Groceries\nmilk".write(to: archived, atomically: true, encoding: .utf8)
+        var open = try await store.open(archived)
+
+        open = try await store.unarchive(open, untitledPrefix: "Untitled")
+        open.body += "\neggs"
+        #expect(try await store.save(open).url.lastPathComponent == "Groceries.md")
+        #expect(await store.summaries(in: store.archiveFolder).isEmpty)
+        #expect(await store.summaries().count == 1)
+    }
 }

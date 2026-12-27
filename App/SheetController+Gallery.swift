@@ -84,13 +84,13 @@ extension SheetController {
     /// its file; a note whose window will not close, or whose text could not be saved, stays where it is.
     @discardableResult
     func move(_ summary: NoteSummary, toNotebook notebook: URL?) async -> Bool {
-        guard let store, await closeSticky(showing: summary.url) else { return false }
-        let isOpen = summary.url.isSameFile(as: note?.url)
+        guard let store, let url = await closeSticky(showing: summary.url) else { return false }
+        let isOpen = url.isSameFile(as: note?.url)
         if isOpen {
             guard await flush(renames: true) else { return false }
         }
         do {
-            let source = isOpen ? note?.url ?? summary.url : summary.url
+            let source = isOpen ? note?.url ?? url : url
             let moved = try await store.move(source, toNotebook: notebook)
             if isOpen, self.store === store, let open = note { await followFile(of: open, in: store) }
             rememberCurrentNote()
@@ -123,11 +123,17 @@ extension SheetController {
         url?.deletingLastPathComponent().isSameFile(as: notebook) ?? false
     }
 
-    /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. False when
-    /// some text could not be saved: then the notebook stays as it is.
+    /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. A note still
+    /// opening is settled where it shows. False when some text could not be saved: then the notebook stays as it is.
     private func settleNotes(in notebook: URL) async -> Bool {
-        for sticky in stickies where isNote(sticky.note.url, in: notebook) {
-            guard await closeSticky(showing: sticky.note.url) else { return false }
+        while true {
+            if let opening = notesOpening.map({ URL(filePath: $0) }).first(where: { isNote($0, in: notebook) }) {
+                await waitWhileOpening(opening)
+            } else if let sticky = stickies.first(where: { isNote($0.note.url, in: notebook) }) {
+                guard await closeSticky(showing: sticky.note.url) != nil else { return false }
+            } else {
+                break
+            }
         }
         if isNote(note?.url, in: notebook) {
             guard await flush(renames: true) else { return false }
@@ -263,16 +269,16 @@ extension SheetController {
 
     /// Archives a note from the gallery; the gallery stays on screen.
     func archive(_ summary: NoteSummary) async {
-        guard let store, await closeSticky(showing: summary.url) else { return }
-        await waitWhileOpening(summary.url)  // it began to open elsewhere as its window closed
-        guard self.store === store, sticky(showing: summary.url) == nil else { return }
-        if summary.url.isSameFile(as: note?.url) {
+        guard let store, let url = await closeSticky(showing: summary.url) else { return }
+        await waitWhileOpening(url)  // it began to open elsewhere as its window closed
+        guard self.store === store, sticky(showing: url) == nil else { return }
+        if url.isSameFile(as: note?.url) {
             return await archiveNote()
         }
-        let release = holdOpening(summary.url)  // read and moved before anyone else reads it
+        let release = holdOpening(url)  // read and moved before anyone else reads it
         defer { release() }
         do {
-            _ = try await store.archive(try await store.open(summary.url))
+            _ = try await store.archive(try await store.open(url))
         } catch {
             reportError(String(localized: "Leaf could not archive the note"), error)
         }
@@ -290,12 +296,28 @@ extension SheetController {
         for summary in await archivedNotes() { await unarchive(summary) }
     }
 
-    /// Moves a note from the archive back into the notes folder.
+    /// Moves a note from the archive back into the notes folder. The open note is saved first and follows its file; one
+    /// whose text could not be saved stays where it is.
     func unarchive(_ summary: NoteSummary) async {
-        guard let store, await closeSticky(showing: summary.url) else { return }
-        if summary.url.isSameFile(as: note?.url) { await flush() }
+        guard let store, let url = await closeSticky(showing: summary.url) else { return }
+        if url.isSameFile(as: note?.url) {
+            guard await flush() else { return }
+        }
         do {
-            _ = try await store.unarchive(summary.url, untitledPrefix: String(localized: "Untitled"))
+            // In turn with the editor's saves: one of them would put the open note back where it was.
+            try await autosaver.inTurn {
+                guard let open = note, url.isSameFile(as: open.url) else {
+                    _ = try await store.unarchive(url, untitledPrefix: String(localized: "Untitled"))
+                    return
+                }
+                let moved = try await store.unarchive(open, untitledPrefix: String(localized: "Untitled"))
+                guard self.store === store, let current = note, current.id == moved.id else { return }
+                guard current == open else { return await followFile(of: current, in: store) }
+                note = moved
+                // Renewing a self-deleting note saves it, and that can merge in an edit made elsewhere.
+                if !moved.isLocked, moved.body != open.body { await showMerged(moved, sent: open) }
+            }
+            rememberCurrentNote()
         } catch {
             reportError(String(localized: "Leaf could not unarchive the note"), error)
         }
@@ -321,16 +343,19 @@ extension SheetController {
         }
     }
 
-    /// Moves a note to the trash, once its window has closed; the one in view as ⌘⌫ does.
+    /// Moves a note to the trash, once its window has closed; the one in view as ⌘⌫ does. One gone meanwhile, as when
+    /// ⌘⌫ is pressed twice, is no failure.
     func trash(_ summary: NoteSummary) async {
-        guard let store, await closeSticky(showing: summary.url) else { return }
-        if summary.url.isSameFile(as: note?.url) {
+        guard let store, let url = await closeSticky(showing: summary.url) else { return }
+        if url.isSameFile(as: note?.url) {
             return await trashNote()
         }
         do {
-            _ = try await store.moveToTrash(summary.url)
+            _ = try await store.moveToTrash(url)
         } catch {
-            reportError(String(localized: "Leaf could not delete the note"), error)
+            if FileManager.default.fileExists(atPath: url.path) {
+                reportError(String(localized: "Leaf could not delete the note"), error)
+            }
         }
         await reloadGallery()
     }

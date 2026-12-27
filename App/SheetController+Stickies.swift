@@ -15,12 +15,13 @@ extension SheetController {
         stickies.first { $0.note.url.isSameFile(as: url) }
     }
 
-    /// Saves and closes the window of a note before the gallery moves it. False when its text could not be saved:
-    /// then the note stays where it is.
-    func closeSticky(showing url: URL) async -> Bool {
+    /// Saves and closes the window of a note before the gallery moves it, and answers where the note is then: as the
+    /// window closes, the file is renamed after a title typed in it. Nil when its text could not be saved: then the
+    /// note stays where it is.
+    func closeSticky(showing url: URL) async -> URL? {
         await waitWhileOpening(url)  // a note still opening is moved from where it shows
-        guard let sticky = sticky(showing: url) else { return true }
-        return await sticky.dismiss().value
+        guard let sticky = sticky(showing: url) else { return url }
+        return await sticky.dismiss().value ? sticky.note.url : nil
     }
 
     /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new

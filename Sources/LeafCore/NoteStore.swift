@@ -454,36 +454,46 @@ public actor NoteStore {
         try moveOut(url, into: folder, untitledPrefix: untitledPrefix)
     }
 
+    /// `unarchive` for the note an editor shows, its text saved first. It is not read again: the base stays the version
+    /// the editor holds, so its next save still merges an edit made elsewhere, and a file with no id stays the same
+    /// note. Answers the note at its new place, with what a save on the way merged in.
+    public func unarchive(_ note: Note, untitledPrefix: String) throws -> Note {
+        let url = urls[note.id] ?? note.url
+        try requireHeld(url)  // before the note is renewed: nothing of another folder is touched
+        var note = try renewed(note)
+        note.url = try moveOut(url, of: note, into: folder, untitledPrefix: untitledPrefix)
+        return note
+    }
+
     /// Moves a note out of the archive or the trash into `place`, named after its title again.
     private func moveOut(_ url: URL, into place: URL, untitledPrefix: String) throws -> URL {
         try requireHeld(url)  // before the note is opened or renewed: nothing of another folder is touched
-        let name: String
-        var opened: Note?
-        do {
-            let note = try open(url)
-            // A locked note's title cannot be read: it keeps its name, like a file that is not text.
-            name =
-                note.isLocked
-                ? url.lastPathComponent
-                : NoteNaming.fileName(
-                    title: NoteNaming.title(of: note.body), created: note.created ?? Date(),
-                    untitledPrefix: untitledPrefix)
-            opened = note
-        } catch {
-            // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
-            name = url.lastPathComponent
-        }
-        // A self-deleting note put back gets its whole period again, or the next check would trash it at once. It is
-        // renewed where it is, before it moves: one that cannot be renewed stays, and the caller hears why.
-        if let note = opened, SelfDelete.period(of: note.text) != nil {
-            _ = try changeOwnKeys(of: note) { SelfDelete.renewed($0, today: Date()) }
+        // Not text Leaf can read, or not readable at all: it keeps its own name, and still moves (audit DS-13).
+        let note = try (try? open(url)).map(renewed)
+        return try moveOut(url, of: note, into: place, untitledPrefix: untitledPrefix)
+    }
+
+    /// Moves the file at `url`, which holds `note` (nil for one that could not be read), into `place`.
+    private func moveOut(_ url: URL, of note: Note?, into place: URL, untitledPrefix: String) throws -> URL {
+        var name = url.lastPathComponent
+        // A locked note's title cannot be read: it keeps its name, like a file that is not text.
+        if let note, !note.isLocked {
+            name = NoteNaming.fileName(
+                title: NoteNaming.title(of: note.body), created: note.created ?? Date(), untitledPrefix: untitledPrefix)
         }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).
         removexattr(target.path, Self.trashStampAttribute, 0)
-        if let opened { urls[opened.id] = target }
+        if let note { urls[note.id] = target }
         return target
+    }
+
+    /// A self-deleting note about to be put back gets its whole period again, or the next check would trash it at once.
+    /// It is renewed where it is, before it moves: one that cannot be renewed stays, and the caller hears why.
+    private func renewed(_ note: Note) throws -> Note {
+        guard SelfDelete.period(of: note.text) != nil else { return note }
+        return try changeOwnKeys(of: note) { SelfDelete.renewed($0, today: Date()) }
     }
 
     // MARK: Trash

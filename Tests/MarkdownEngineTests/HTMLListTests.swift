@@ -46,6 +46,21 @@ import Testing
                 + "<blockquote class=\"quote callout tip\"><p>b</p></blockquote>")
     }
 
+    /// It stands in the quote around it, which goes on after it.
+    @Test func aCalloutInsideAQuoteLeavesTheQuoteAsItIs() {
+        func box(_ type: String, _ content: String) -> String {
+            "<blockquote class=\"quote\(type)\">\(content)</blockquote>"
+        }
+        let todo = box(" callout todo", "<p>b</p>")
+        #expect(html("> [!question] a\n> > [!todo] b") == box(" callout question", "<p>a</p>" + todo))
+        #expect(html("> a\n> > [!todo] b\n> c") == box("", "<p>a</p>" + todo + "<p>c</p>"))
+        #expect(
+            html("> a\n> > [!todo] b\n> [!todo] c")
+                == box("", "<p>a</p>" + todo) + box(" callout todo", "<p>c</p>"))
+        #expect(
+            html("> a\n> > [!todo] b\n> > [!tip] c") == box("", "<p>a</p>" + todo + box(" callout tip", "<p>c</p>")))
+    }
+
     @Test func anItemOfTheOtherKindStartsAListOfItsOwn() {
         #expect(html("- a\n1. b\n- c") == "<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul>")
         #expect(

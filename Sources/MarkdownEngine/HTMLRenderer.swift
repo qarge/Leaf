@@ -77,8 +77,7 @@ enum HTMLRenderer {
     /// The markup of the whole note, without the page around it.
     static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
-        var quotes = 0  // open <blockquote> elements
-        var openCallout: String?  // the callout they are drawn as
+        var quotes: [String?] = []  // the callout each open <blockquote> is drawn as, the outermost first
         var lists: [(indent: Int, isOrdered: Bool)] = []
         var isInParagraph = false
         var isInCode = false
@@ -104,19 +103,22 @@ enum HTMLRenderer {
             }
         }
 
-        func setQuotes(_ depth: Int, callout: String?) {
-            guard depth != quotes || callout != openCallout else { return }
+        /// Closes and opens quotes down to `depth`. A line that `starts` a callout where one of another kind is open
+        /// gets a box of its own, in the quotes around it; any other line stays in the box it returns to.
+        func setQuotes(_ depth: Int, callout: String?, starts: Bool = false) {
+            var kept = min(depth, quotes.count)
+            if starts, kept == depth, quotes[depth - 1] != callout { kept -= 1 }
+            guard kept != depth || depth != quotes.count else { return }
             closeLists()
-            while quotes > (callout == openCallout ? depth : 0) {
+            while quotes.count > kept {
                 out += "</blockquote>\n"
-                quotes -= 1
+                quotes.removeLast()
             }
-            while quotes < depth {
+            while quotes.count < depth {
                 let type = callout.map { " callout \(escape($0))" } ?? ""
                 out += "<blockquote class=\"quote\(type)\">\n"
-                quotes += 1
+                quotes.append(callout)
             }
-            openCallout = callout
         }
 
         func openItem(_ item: ListItem) {
@@ -182,7 +184,8 @@ enum HTMLRenderer {
                 out += "</tr>\n"
             case .blank:
                 closeLists()
-                setQuotes(min(quotes, info.quoteDepth), callout: info.callout)  // ">" alone is a line of its quote
+                // ">" alone is a line of its quote.
+                setQuotes(min(quotes.count, info.quoteDepth), callout: info.callout)
             case .thematicBreak:
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)
@@ -193,7 +196,8 @@ enum HTMLRenderer {
                 out += "<h\(level)>\(inline(spans, of: line, in: text, pictures: pictures))</h\(level)>\n"
             case .paragraph:
                 closeTable()
-                setQuotes(info.quoteDepth, callout: info.callout)
+                let startsCallout = spans.contains(where: \.kind.isCalloutMarker)
+                setQuotes(info.quoteDepth, callout: info.callout, starts: startsCallout)
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
                     openItem(item)

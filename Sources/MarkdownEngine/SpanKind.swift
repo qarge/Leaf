@@ -60,6 +60,8 @@ extension SpanKind {
     public var isTaskMarker: Bool { if case .taskMarker = self { true } else { false } }
     /// The checkbox of a task still to do.
     public var isUntickedTask: Bool { self == .taskMarker(isChecked: false) }
+    /// The `[!type]` a callout starts with.
+    public var isCalloutMarker: Bool { if case .calloutMarker = self { true } else { false } }
     /// A line inside a fenced code block.
     public var isCodeBlock: Bool { if case .codeBlock = self { true } else { false } }
     /// Code of any kind, fences included, where markup means nothing.

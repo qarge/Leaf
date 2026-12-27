@@ -171,12 +171,13 @@ struct WelcomeView: View {
                 }
             }
         case .inside:
-            WelcomePage("Inside the sheet", "A few keys go a long way. ⌘/ shows all of them at any time.") {
+            WelcomePage("Inside the sheet", "A few keys go a long way. The last one shows all of them at any time.") {
                 IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {
                     Grid(alignment: .leading, horizontalSpacing: Look.Space.xl, verticalSpacing: Look.Space.m) {
-                        ForEach(Self.insideKeys, id: \.key) { item in
+                        // By place: two commands without a shortcut have the same dash.
+                        ForEach(Array(Self.insideKeys.enumerated()), id: \.offset) { _, item in
                             GridRow {
                                 KeyCombo(shortcut: item.key)
                                 Text(item.title)

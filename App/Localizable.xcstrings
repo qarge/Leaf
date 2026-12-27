@@ -606,12 +606,12 @@
         }
       }
     },
-    "A few keys go a long way. ⌘/ shows all of them at any time.": {
+    "A few keys go a long way. The last one shows all of them at any time.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Достаточно нескольких клавиш. ⌘/ в любой момент покажет их все."
+            "value": "Достаточно нескольких клавиш. Последнее сочетание в любой момент покажет их все."
           }
         }
       }
@@ -4063,32 +4063,35 @@
         }
       }
     },
-    "Press ⌘E in a note to archive it.": {
+    "Press %@ in a note to archive it.": {
+      "comment": "The empty archive; the argument is a shortcut, such as ⌘E",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите ⌘E в заметке, чтобы отправить её в архив."
+            "value": "Нажмите %@ в заметке, чтобы отправить её в архив."
           }
         }
       }
     },
-    "Press ⌘N to write a note in it.": {
+    "Press %@ to write a note in it.": {
+      "comment": "An empty notebook; the argument is a shortcut, such as ⌘N",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите ⌘N, чтобы написать в нём заметку."
+            "value": "Нажмите %@, чтобы написать в нём заметку."
           }
         }
       }
     },
-    "Press ⌘N to write one.": {
+    "Press %@ to write one.": {
+      "comment": "The gallery with no notes; the argument is a shortcut, such as ⌘N",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите ⌘N, чтобы написать первую."
+            "value": "Нажмите %@, чтобы написать первую."
           }
         }
       }
@@ -5848,12 +5851,12 @@
         }
       }
     },
-    "Where ⌘E puts a note. Notes already archived stay where they are.": {
+    "Where archived notes go. Those already archived stay where they are.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сюда ⌘E отправляет заметку. Уже заархивированные остаются на месте."
+            "value": "Сюда попадают заметки из архива. Уже заархивированные остаются на месте."
           }
         }
       }

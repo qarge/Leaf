@@ -215,7 +215,7 @@ struct SettingsView: View {
                             FolderRow(
                                 title: "Archive folder",
                                 path: archiveFolder.path,
-                                detail: "Where ⌘E puts a note. Notes already archived stay where they are.",
+                                detail: "Where archived notes go. Those already archived stay where they are.",
                                 chooseName: "Choose Archive Folder", onChoose: chooseArchiveFolder
                             )
                             .disabled(archive.isUnarchiving || backups.isRestoring)

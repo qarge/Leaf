@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import KeyboardShortcuts
 import LeafCore
 import SwiftUI
 
@@ -394,13 +395,22 @@ struct GalleryView: View {
     private var emptyState: some View {
         // Notes the search or the filter hides are not missing ones: "The trash is empty" said they were gone.
         let hasNotes = !model.notes.isEmpty || !model.stacks.isEmpty
-        let (systemImage, colors, title, detail): (String, [Color], LocalizedStringKey, LocalizedStringKey) =
+        // The shortcut as set; without one, the line that names it goes.
+        let newNote = KeyboardShortcuts.getShortcut(for: .sheetNewNote)?.description
+        let archive = KeyboardShortcuts.getShortcut(for: .sheetArchive)?.description
+        let (systemImage, colors, title, detail): (String, [Color], LocalizedStringKey, LocalizedStringKey?) =
             switch model.source {
-            case .notes: ("note.text", Look.Tile.notes, "No notes yet", "Press ⌘N to write one.")
+            case .notes: ("note.text", Look.Tile.notes, "No notes yet", newNote.map { "Press \($0) to write one." })
             case .notebook:
-                ("folder.fill", Look.Tile.notebook, "This notebook is empty", "Press ⌘N to write a note in it.")
+                (
+                    "folder.fill", Look.Tile.notebook, "This notebook is empty",
+                    newNote.map { "Press \($0) to write a note in it." }
+                )
             case .archive:
-                ("archivebox.fill", Look.Tile.archive, "The archive is empty", "Press ⌘E in a note to archive it.")
+                (
+                    "archivebox.fill", Look.Tile.archive, "The archive is empty",
+                    archive.map { "Press \($0) in a note to archive it." }
+                )
             case .trash:
                 // Red like the cards that delete, whatever the accent (the owner's request, 2026-10-06).
                 (
@@ -412,7 +422,7 @@ struct GalleryView: View {
             }
         return EmptyState(
             systemImage: systemImage, colors: colors, title: Text(hasNotes ? "No matching notes" : title),
-            detail: hasNotes ? nil : Text(detail))
+            detail: hasNotes ? nil : detail.map { Text($0) })
     }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {

@@ -390,7 +390,8 @@ public actor NoteStore {
         guard !note.isLocked, note.lock != nil || !encrypted.contains(note.id) else { return note }
         let created = note.created ?? Date()
         let name = NoteNaming.fileName(
-            title: NoteNaming.title(of: note.body), created: created, untitledPrefix: untitledPrefix)
+            title: NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted), created: created,
+            untitledPrefix: untitledPrefix)
         guard !NoteNaming.matches(note.url, fileName: name) else { return note }
         let folder = note.url.deletingLastPathComponent()
         let target = NoteNaming.availableURL(for: name, in: folder, current: note.url)
@@ -485,7 +486,7 @@ public actor NoteStore {
     public func archive(_ note: Note, now: Date = Date()) throws -> URL {
         let source = urls[note.id] ?? note.url
         try FileManager.default.createDirectory(at: archiveFolder, withIntermediateDirectories: true)
-        let name = NoteNaming.archivedFileName(for: source, date: now)
+        let name = NoteNaming.archivedFileName(for: source, date: now, isEncrypted: note.isEncrypted)
         let target = NoteNaming.availableURL(for: name, in: archiveFolder)
         try coordinatedMove(source, to: target)
         urls[note.id] = target
@@ -1557,7 +1558,8 @@ public actor NoteStore {
         }
         var text = NoteText(parsing: entry.text)
         text[Self.idKey] = UUID().uuidString
-        let copy = NoteNaming.conflictURL(for: entry.url, date: Date())
+        let copy = NoteNaming.conflictURL(
+            for: entry.url, date: Date(), isEncrypted: NoteCipher.isSealed(text.body))
         try Self.coordinated(writing: copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
         return .savedAsConflictCopy(copy)
     }
@@ -1621,14 +1623,16 @@ public actor NoteStore {
 
     private static func writeConflictCopy(_ data: Data, of url: URL) throws {
         var copy = data
+        var isEncrypted = false
         if let string = String(validating: data, as: UTF8.self) {
             var text = NoteText(parsing: string)
+            isEncrypted = NoteCipher.isSealed(text.body)
             if text[Self.idKey] != nil { text[Self.idKey] = UUID().uuidString }  // the copy is a separate note
             // Kept for good: a copy that trashed itself could go before anyone saw it.
             for key in [SelfDelete.periodKey, SelfDelete.dateKey] where text[key] != nil { text[key] = nil }
             copy = Data(text.text.utf8)
         }
-        try Self.safeWrite(copy, to: NoteNaming.conflictURL(for: url, date: Date()))
+        try Self.safeWrite(copy, to: NoteNaming.conflictURL(for: url, date: Date(), isEncrypted: isEncrypted))
     }
 
     /// Temp file on the same volume → full flush to storage → atomic replace. `replaceItemAt` keeps the

@@ -37,72 +37,88 @@ import Testing
     private static let key = "Q7f-kZ_3mXvB9rTdLw2NcYpHs8uGaJe5oWiKq1CyRtU"
 
     /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays plain.
-    /// A whole link leaves its words. A broken one ends the title, and nothing after it is one: it may be the key's rest.
-    @Test(
-        arguments: [
-            ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
-            ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
-            ("![IMG_20261227_101010](attachments/x.leafpic#key=\(key))", "IMG_20261227_101010"),
-            ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
-            ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
-            ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
-            ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
-            ("![[x.leafpic#key=\(key)]]\nMilk", nil),
-            ("![](attachments/x.leafpic#key=\(key.prefix(20))\nMilk", nil),
-            ("![](attachments/x.leafpic#key= \(key)\nMilk", nil),
-            ("#key=\(key))\nMilk", nil),
-            ("![](attachments/x.leafpic%23key=\(key))\nMilk", nil),
-            ("Look: ![](attachments/x.leafpic#key=\(key.prefix(20)) \(key.suffix(23))) here", "Look:"),
-            ("\(key)\nMilk", "Milk"),
-            (
-                String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
-                String(repeating: "long ", count: 44) + "long"
-            ),
-        ] as [(String, String?)])
-    func aTitleNeverHoldsAPicturesKey(body: String, title: String?) {
-        #expect(NoteNaming.title(of: body) == title)
+    /// A whole link leaves its words. With any other, the title ends before the first word that may hold half a key.
+    @Test(arguments: [
+        ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
+        ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
+        ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
+        ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
+        ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
+        ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
+        ("![[x.leafpic#key=\(key)]]\nMilk", "Milk"),
+        ("![](attachments/x.leafpic#key= \(key))\nMilk", "![](attachments/x.leafpic#key="),
+        ("![](attachments/x.leafpic#key\(key))\nMilk", "Milk"),
+        ("![](attachments/x.leafpic#key%3D\(key))\nMilk", "Milk"),
+        ("![](attachments/x.leafpic%23key=\(key))\nMilk", "Milk"),
+        ("Look: \(key.suffix(22)))", "Look:"),
+        ("1. \(key.suffix(22))", "1."),
+        ("Look: \(key.suffix(21)))", "Look: \(key.suffix(21)))"),
+        (
+            String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
+            String(repeating: "long ", count: 44) + "long"
+        ),
+    ])
+    func aTitleNeverHoldsAPicturesKey(body: String, title: String) {
+        #expect(NoteNaming.title(of: body, isEncrypted: true) == title)
     }
 
-    /// A raw link, which the caret's line shows, broken by hand at any place in any way, or with one half deleted: no
-    /// title holds 16 characters of the key in a row. The 28 left unknown are 168 bits.
+    /// A raw link, which the caret's line shows, broken in two by hand at any place in any way, or with one half
+    /// deleted: no title holds 22 characters of the key in a row. The 22 left unknown are 128 bits and more.
     @Test(arguments: [
         "![](attachments/x.leafpic#key=\(key))", "![](<attachments/x.leafpic#key=\(key)>)",
-        "![Cat](attachments/x.leafpic#key=\(key))", "![[x.leafpic#key=\(key)]]",
+        "![Cat](attachments/x.leafpic#key=\(key))", "![[x.leafpic#key=\(key)]]", "x.leafpic#key=\(key)",
+        "![](attachments/x.leafpic#key\(key))", "![](attachments/x.leafpic#key%3D\(key))",
     ])
     func aBrokenLinkLeavesNoKeyInTheTitle(link: String) {
-        let breaks = ["\n", " \n", "\t\r\n", "\n\n", "\n- \n", "\n**\n", "\n> ", " ", ")", "**", "==", "`"]
-        let parts = (0...Self.key.count - 16).map { Self.key.dropFirst($0).prefix(16) }
+        let breaks = ["", "\n", "\t\r\n", "\n- \n", "\n**\n", "\n> ", " ", ")", "**", "==", "`"]
+        let parts = (0...Self.key.count - 22).map { Self.key.dropFirst($0).prefix(22) }
         for cut in link.indices {
-            let halves = ["", "- ", "> ", "# ", "**"].flatMap { [$0 + link[..<cut], $0 + link[cut...]] }
-            let broken = ["", "- ", "> ", "# ", "Look: "].flatMap { marker in
-                breaks.map { marker + link[..<cut] + $0 + link[cut...] }
-            }
-            for body in halves + broken {
-                let title = NoteNaming.title(of: body + "\nMilk") ?? ""
-                #expect(!parts.contains { title.contains($0) }, "\(body) → \(title)")
+            for marker in ["", "- ", "# ", "**", "1. ", "Look: "] {
+                let (first, second) = (link[..<cut], link[cut...])
+                for body in breaks.map({ first + $0 + second }) + [String(first), String(second)] {
+                    let title = NoteNaming.title(of: "\(marker)\(body)\nMilk", isEncrypted: true) ?? ""
+                    #expect(!parts.contains { title.contains($0) }, "\(marker)\(body) → \(title)")
+                }
             }
         }
     }
 
-    /// A line that holds no key keeps the title it had: the files of notes already there are named after it.
+    /// Only the text of an encrypted note holds a key: every other line keeps the title it had, which its file is named
+    /// after.
     @Test(arguments: [
         "![](attachments/photo.png)", "![Cat|300](attachments/photo.png)", "key = 5  and monkey=3",
-        "[docs](https://example.com/#keys)", "![](attachments/x.leafpic)", "y = 5 internationalization",
-        "internationalization (the words)", "(the internationalization)",
+        "[docs](https://example.com/#keys)", "https://example.com/a-long-slug-of-more-than-22-characters  today",
+        "ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9",
     ])
-    func aTitleWithoutAKeyStaysAsItIs(line: String) {
-        #expect(NoteNaming.title(of: line) == line)
+    func aNoteThatIsNotEncryptedKeepsItsTitle(line: String) {
+        #expect(NoteNaming.title(of: line, isEncrypted: false) == line)
+        #expect(NoteNaming.title(of: line) == line, "a caller that does not know")
+    }
+
+    @Test func aCallerThatDoesNotKnowIsToldByTheText() {
+        #expect(
+            NoteNaming.title(of: "Look: ![](attachments/x.leafpic#key \(Self.key))")
+                == "Look: ![](attachments/x.leafpic#key")
     }
 
     /// Notes an earlier build named after such a line: a name made from theirs leaves the key out.
     @Test func aNameMadeFromAFilesNameLeavesTheKeyOut() {
         let url = URL(filePath: "/tmp/![Cat](attachments-x.leafpic#key=\(Self.key)).md")
-        #expect(NoteNaming.archivedFileName(for: url, date: created).wholeMatch(of: /Cat \d{4}-\d{2}-\d{2}\.md/) != nil)
-        #expect(NoteNaming.conflictURL(for: url, date: created).lastPathComponent.hasPrefix("Cat (conflict "))
+        let archived = NoteNaming.archivedFileName(for: url, date: created, isEncrypted: true)
+        #expect(archived.wholeMatch(of: /Cat \d{4}-\d{2}-\d{2}\.md/) != nil)
+        let copy = NoteNaming.conflictURL(for: url, date: created, isEncrypted: true)
+        #expect(copy.lastPathComponent.hasPrefix("Cat (conflict "))
         let nameless = URL(filePath: "/tmp/![](attachments-x.leafpic#key=\(Self.key.prefix(30)).md")
         #expect(
-            NoteNaming.archivedFileName(for: nameless, date: created).wholeMatch(of: /\d{4}-\d{2}-\d{2}\.md/) != nil)
-        #expect(NoteNaming.conflictURL(for: nameless, date: created).lastPathComponent.hasPrefix("(conflict "))
+            NoteNaming.archivedFileName(for: nameless, date: created, isEncrypted: true)
+                .wholeMatch(of: /\d{4}-\d{2}-\d{2}\.md/) != nil)
+        #expect(
+            NoteNaming.conflictURL(for: nameless, date: created, isEncrypted: true).lastPathComponent
+                .hasPrefix("(conflict "))
+        let slug = URL(filePath: "/tmp/a-long-slug-of-more-than-22-characters.md")
+        #expect(
+            NoteNaming.archivedFileName(for: slug, date: created, isEncrypted: false)
+                .hasPrefix("a-long-slug-of-more-than-22-characters "))
     }
 
     @Test func fileNameIsSanitized() {
@@ -169,13 +185,13 @@ import Testing
     @Test func conflictURLIsFree() throws {
         let folder = try TemporaryFolder()
         let url = folder.notes.appending(path: "Note.md")
-        let copy = NoteNaming.conflictURL(for: url, date: created)
+        let copy = NoteNaming.conflictURL(for: url, date: created, isEncrypted: false)
         #expect(copy.lastPathComponent.hasPrefix("Note (conflict "))
         #expect(copy.pathExtension == "md")
         #expect(!exists(copy))
 
         try Data("an earlier copy".utf8).write(to: copy)
-        let next = NoteNaming.conflictURL(for: url, date: created)
+        let next = NoteNaming.conflictURL(for: url, date: created, isEncrypted: false)
         #expect(next != copy && !exists(next), "the same minute again: \(next.lastPathComponent)")
     }
 }

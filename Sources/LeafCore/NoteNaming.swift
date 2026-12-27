@@ -10,15 +10,13 @@ public enum NoteNaming {
     /// The longest name without its extension, in bytes: room is kept for ".md" and a " 999" collision suffix.
     private static let maxBaseNameBytes = longestName - 3 - 4
 
-    /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing,
-    /// and a broken link to one leaves the note without a title.
-    public static func title(of body: String) -> String? {
-        for line in body.split(whereSeparator: \.isNewline) {
-            let title = plainTitle(line)
-            if !title.isEmpty { return title }
-            if SealedPicture.holdsBrokenLink(String(line)) { return nil }
-        }
-        return nil
+    /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing.
+    /// In an encrypted note no title shows a picture's key (`SealedPicture.beforeAnyKey`); a caller that does not know
+    /// (nil) has it told by the text, which names the picture's file.
+    public static func title(of body: String, isEncrypted: Bool? = nil) -> String? {
+        let mayHoldKeys = isEncrypted ?? (body.range(of: SealedPicture.fileExtension, options: .literal) != nil)
+        return body.split(whereSeparator: \.isNewline).lazy
+            .map { plainTitle($0, isEncrypted: mayHoldKeys) }.first { !$0.isEmpty }
     }
 
     /// The title as builds before 2026-12-26 made it, without any of these characters: links to the note completed then
@@ -28,10 +26,10 @@ public enum NoteNaming {
     }
 
     /// A line of Markdown in plain words: without the markers it begins with (headings, list items, checkboxes, quotes)
-    /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text. The key of a
-    /// sealed picture is left out, with its link.
-    static func plainTitle(_ line: some StringProtocol) -> String {
-        var text = SealedPicture.withoutKeys(String(line)).drop(while: \.isWhitespace)  // before the `#` of a key goes
+    /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text. A link to a sealed
+    /// picture is its words alone, and a line of an encrypted note ends before anything that may be a key.
+    static func plainTitle(_ line: some StringProtocol, isEncrypted: Bool) -> String {
+        var text = SealedPicture.withoutWholeLinks(String(line)).drop(while: \.isWhitespace)
         for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
             while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
         }
@@ -41,15 +39,15 @@ public enum NoteNaming {
             let after = line[marker.range.upperBound...].first
             return before?.isWhitespace == true && after?.isWhitespace == true ? marker.output : ""
         }
-        return SealedPicture.withoutKeys(plain)  // again: a mark inside `#key=` hid it
-            .trimmingCharacters(in: .whitespaces)
+        return (isEncrypted ? SealedPicture.beforeAnyKey(plain) : plain).trimmingCharacters(in: .whitespaces)
     }
 
     /// The name of `url` without its extension, for a person to read or a new name to begin with: without the key of a
-    /// sealed picture, which earlier builds left in the name of a note that begins with one. Empty when nothing else is
-    /// in it.
-    public static func plainName(of url: URL) -> String {
-        SealedPicture.withoutKeys(url.deletingPathExtension().lastPathComponent).trimmingCharacters(in: .whitespaces)
+    /// sealed picture, which earlier builds left in the name of an encrypted note that begins with one. Empty when
+    /// nothing else is in it.
+    public static func plainName(of url: URL, isEncrypted: Bool) -> String {
+        let name = SealedPicture.withoutWholeLinks(url.deletingPathExtension().lastPathComponent)
+        return (isEncrypted ? SealedPicture.beforeAnyKey(name) : name).trimmingCharacters(in: .whitespaces)
     }
 
     /// A safe file name (with the `.md` extension) for a note title. Untitled notes are named
@@ -106,17 +104,21 @@ public enum NoteNaming {
     }
 
     /// A free name for a conflict copy of `url`: `"<name> (conflict YYYY-MM-DD HH.mm).md"`.
-    static func conflictURL(for url: URL, date: Date) -> URL {
+    static func conflictURL(for url: URL, date: Date, isEncrypted: Bool) -> URL {
         let suffix = " (conflict \(DateStamp.minute(date)))"
-        let name = (truncated(plainName(of: url), toBytes: maxBaseNameBytes - suffix.utf8.count) + suffix)
+        let name =
+            (truncated(plainName(of: url, isEncrypted: isEncrypted), toBytes: maxBaseNameBytes - suffix.utf8.count)
+            + suffix)
             .trimmingCharacters(in: .whitespaces)
         return availableURL(for: name + ".md", in: url.deletingLastPathComponent())
     }
 
     /// The name of `url` once archived on `date`: "Groceries 2026-09-18.md".
-    static func archivedFileName(for url: URL, date: Date) -> String {
+    static func archivedFileName(for url: URL, date: Date, isEncrypted: Bool) -> String {
         let suffix = " " + DateStamp.day(date)
-        return (truncated(plainName(of: url), toBytes: maxBaseNameBytes - suffix.utf8.count) + suffix)
+        return
+            (truncated(plainName(of: url, isEncrypted: isEncrypted), toBytes: maxBaseNameBytes - suffix.utf8.count)
+            + suffix)
             .trimmingCharacters(in: .whitespaces) + ".md"
     }
 

@@ -512,6 +512,8 @@ public actor NoteStore {
     /// The file moves as it is, byte for byte.
     public func archive(_ note: Note, now: Date = Date()) throws -> URL {
         let source = urls[note.id] ?? note.url
+        // Archived already, by a press before this one: moved again, its name would end in a second day.
+        guard !source.isInside(archiveFolder) else { return source }
         try FileManager.default.createDirectory(at: archiveFolder, withIntermediateDirectories: true)
         let name = NoteNaming.archivedFileName(for: source, date: now, isEncrypted: note.isEncrypted)
         let target = NoteNaming.availableURL(for: name, in: archiveFolder)

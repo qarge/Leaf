@@ -32,6 +32,14 @@ import Testing
         #expect(await store.summaries(in: store.archiveFolder).map(\.title) == ["Groceries"])
     }
 
+    /// ⌘E pressed twice while the note is still being saved archives it once, with one day in its name.
+    @Test func archivingTwiceKeepsOneDate() async throws {
+        let note = try await store.savedNote("Groceries\nmilk")
+        let archived = try await store.archive(note, now: day)
+        #expect(try await store.archive(note, now: day) == archived)
+        #expect(FileManager.default.fileExists(atPath: archived.path))
+    }
+
     /// A journal entry left behind must follow the file when it moves, not bring a copy of the note back at its old
     /// place (audit DS-8). Its text is still recovered, into the file where it now is.
     @Test(arguments: ["archive", "trash", "rename"])

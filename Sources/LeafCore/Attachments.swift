@@ -112,15 +112,48 @@ extension Attachments {
             })
     }
 
-    /// Whether `text` holds the file name `name`, in any spelling a link may give it, its punctuation escaped too, as
-    /// some editors write it (`my\_cat.png`), or the digest an encrypted note's list has in its place.
-    static func names(_ name: String, in text: String) -> Bool {
+    /// Whether `text` holds the file name `name`, in any spelling a link may give it and in any letter case.
+    static func names(_ name: String, in text: String) -> Bool { names(name, inAnyOf: readings(of: text)) }
+
+    /// `names(_:in:)` for a text whose `readings` are made already, to ask it for many names.
+    private static func names(_ name: String, inAnyOf readings: [String]) -> Bool {
         let spellings = spellings(of: name)
-        func isNamed(in text: String) -> Bool {
+        return readings.contains { text in
             spellings.contains { text.range(of: $0, options: .caseInsensitive) != nil }
         }
-        return isNamed(in: text) || text.contains("\\") && isNamed(in: LinkScheme.unescaped(text))
-            || text.contains(PictureSealing.digestMark) && text.contains(PictureSealing.digest(of: name))
+    }
+
+    /// The ways to read the links in `text`: as it is, its punctuation unescaped, as some editors write it
+    /// (`my\_cat.png`), and what is percent-encoded decoded. A letter other than ASCII has other digits as a capital:
+    /// `снимок.png` written that way names `Снимок.png` only once it is decoded.
+    static func readings(of text: String) -> [String] {
+        let unescaped = text.contains("\\") ? LinkScheme.unescaped(text) : text
+        var readings = [text]
+        if unescaped != text { readings.append(unescaped) }
+        if unescaped.contains("%") { readings.append(percentDecoded(unescaped)) }
+        return readings
+    }
+
+    /// `text` with every `%` and two hexadecimal digits decoded, and any other `%` kept, where
+    /// `removingPercentEncoding` gives up on the whole text.
+    private static func percentDecoded(_ text: String) -> String {
+        func digit(_ byte: UInt8) -> UInt8? { Character(UnicodeScalar(byte)).hexDigitValue.map(UInt8.init) }
+        let bytes = Array(text.utf8)
+        var decoded: [UInt8] = []
+        decoded.reserveCapacity(bytes.count)
+        var index = 0
+        while index < bytes.count {
+            if bytes[index] == UInt8(ascii: "%"), index + 2 < bytes.count,
+                let high = digit(bytes[index + 1]), let low = digit(bytes[index + 2])
+            {
+                decoded.append(high << 4 | low)
+                index += 3
+            } else {
+                decoded.append(bytes[index])
+                index += 1
+            }
+        }
+        return String(decoding: decoded, as: UTF8.self)
     }
 
     /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
@@ -145,8 +178,7 @@ extension Attachments {
         return files.filter { file in
             // One that cannot be looked at is not taken.
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-                && (linked.contains(file.lastPathComponent.lowercased())
-                    || linked.contains(PictureSealing.digest(of: file.lastPathComponent)))
+                && linked.contains(file.lastPathComponent.lowercased())
         }
     }
 
@@ -261,7 +293,8 @@ extension Attachments {
                 guard let data = try? Data(contentsOf: file) else { return nil }  // unknown too
                 let text = String(decoding: data, as: UTF8.self)
                 guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
-                unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
+                let readings = readings(of: text)
+                unnamed = unnamed.filter { !names($0.lastPathComponent, inAnyOf: readings) }
             }
             if isUnreadable { return nil }
         }
@@ -269,7 +302,8 @@ extension Attachments {
             guard let texts = entryTexts(in: journal) else { return nil }
             for text in texts {
                 guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
-                unnamed = unnamed.filter { !names($0.lastPathComponent, in: text) }
+                let readings = readings(of: text)
+                unnamed = unnamed.filter { !names($0.lastPathComponent, inAnyOf: readings) }
             }
         }
         guard
@@ -358,12 +392,12 @@ extension Attachments {
 
     /// Whether a sealed note's plain `plain-links` can be trusted: a version 3 note that carries the key, empty when it
     /// links no plain file. A build before the list wrote none, and an early one wrote `true`: that note may link any
-    /// plain file until an unlock writes it again.
+    /// plain file until an unlock writes it again. So may one whose list is not whole (`PictureSealing.unlistedMark`).
     static func listsItsPlainLinks(_ note: NoteText) -> Bool {
         guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
             return false
         }
-        return list != "true"
+        return list != "true" && !PictureSealing.isPartial(list)
     }
 }
 

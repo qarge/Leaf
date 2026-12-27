@@ -402,7 +402,7 @@ public actor NoteStore {
     /// body and in the whole text, and those `namesPointedAt` finds in the whole text, sorted and separated by spaces.
     /// A list of one file called `true` is written `./true`, which still names it: `true` alone is an early build's
     /// mark for a list not kept. Nil, the list left out, when the folder of pictures cannot be listed: then no one can
-    /// tell what the note names, and the sweep keeps every picture.
+    /// tell what the note names, and the sweep keeps every picture, as it does for `PictureSealing.unlistedMark`.
     static func plainLinks(of text: NoteText, notesFolder: URL) -> String? {
         let pointed = try? PictureSealing.namesPointedAt(in: text.text, notesFolder: notesFolder)  // nil keeps all
         guard let pointed else { return nil }
@@ -894,7 +894,7 @@ public actor NoteStore {
             settle(checked(entries, against: removal))
         } else if remembers {
             removal.unrecorded = removal.shared + removal.heldBack
-            (removal.shared, removal.heldBack, removal.olderNotes) = ([], [], [])
+            (removal.shared, removal.heldBack, removal.olderNotes, removal.partlyListedNotes) = ([], [], [], [])
         }
         return removal
     }
@@ -1061,10 +1061,9 @@ public actor NoteStore {
         // read again; a failed one leaves its entry, unread. A newer store may have moved a note out of this one's
         // places.
         let changes = journalChangeCount
-        let (found, olderNotes) = await lookForLinks(to: unnamed)
-        guard let named = found else {
+        guard let named = await lookForLinks(to: unnamed) else {
             removal.heldBack += unnamed
-            removal.olderNotes = olderNotes
+            (removal.olderNotes, removal.partlyListedNotes) = await notesWithUnknownLinks()
             return removal
         }
         // Read again: a link pasted into an open note during the walk keeps its picture.
@@ -1110,16 +1109,13 @@ public actor NoteStore {
         return removal
     }
 
-    /// `Attachments.stillNamed` over the notes folder, the archives and the recovery journal, and the older encrypted
-    /// notes when it cannot tell: off the store's queue, since it reads every file, so a save never waits for it.
+    /// `Attachments.stillNamed` over the notes folder, the archives and the recovery journal: off the store's queue,
+    /// since it reads every file, so a save never waits for it.
     @concurrent
-    private nonisolated func lookForLinks(to pictures: [URL]) async -> (named: Set<URL>?, olderNotes: [URL]) {
-        guard
-            let named = Attachments.stillNamed(
-                pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
-                trustsVersion3: true, walking: lookingForLinks)
-        else { return (nil, olderEncryptedNotes()) }
-        return (named, [])
+    private nonisolated func lookForLinks(to pictures: [URL]) async -> Set<URL>? {
+        Attachments.stillNamed(
+            pictures, inFilesUnder: linkPlaces, journal: recoveryFolder, skipping: Attachments.folder(in: folder),
+            trustsVersion3: true, walking: lookingForLinks)
     }
 
     /// The folders whose files may link a picture: the notes folder, and each archive that lies elsewhere, the one in
@@ -1178,18 +1174,30 @@ public actor NoteStore {
         Self.storesOpened.withLock { $0[journalKey] == opening }
     }
 
-    /// The sealed notes an older build wrote, in the notes folder, its notebooks, the trash and its stacks, and the
-    /// archives, the one in use and those used before: of version 1 or 2, or of version 3 without a `plain-links` list
-    /// this build trusts. One unlock each lets Leaf finish (one in an archive used before is named all the same).
-    private nonisolated func olderEncryptedNotes() -> [URL] {
+    /// The sealed notes that may link any plain picture, in the notes folder, its notebooks, the trash and its stacks,
+    /// and the archives, the one in use and those used before. Those an older build wrote, of version 1 or 2, or of
+    /// version 3 without a `plain-links` list this build trusts: one unlock each lets Leaf finish (one in an archive
+    /// used before is named all the same). And those whose list a name was left out of (`PictureSealing.unlistedMark`),
+    /// until the picture is there or the link changes. Off the store's queue, as `lookForLinks`.
+    @concurrent
+    private nonisolated func notesWithUnknownLinks() async -> (older: [URL], partlyListed: [URL]) {
         let places = [folder, trashFolder, archiveFolder] + pastArchives + notebooks() + trashStacks().map(\.url)
-        // What cannot be listed is left out: this only names the notes to unlock.
-        return places.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { note in
-            guard let data = try? Data(contentsOf: note) else { return false }  // left out too
+        var older: [URL] = []
+        var partlyListed: [URL] = []
+        // What cannot be listed is left out: this only names the notes to look at.
+        for note in places.flatMap({ (try? Self.noteFiles(in: $0)) ?? [] }) {
+            guard let data = try? Data(contentsOf: note) else { continue }  // left out too
             let text = NoteText(parsing: String(decoding: data, as: UTF8.self))
-            let version = NoteCipher.version(of: text.body)
-            return version == 1 || version == 2 || (version == 3 && !Attachments.listsItsPlainLinks(text))
+            guard let version = NoteCipher.version(of: text.body), (1...3).contains(version),
+                !Attachments.listsItsPlainLinks(text)
+            else { continue }
+            if version == 3, let list = text[PictureSealing.plainLinksKey], PictureSealing.isPartial(list) {
+                partlyListed.append(note)
+            } else {
+                older.append(note)
+            }
         }
+        return (older, partlyListed)
     }
 
     /// The entries on the held-back list, none when there is no list. Throws when it exists and cannot be read: its

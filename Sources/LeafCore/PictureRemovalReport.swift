@@ -14,8 +14,11 @@ public struct PictureRemovalReport: Sendable, Equatable {
     public var shared: [URL] = []
     /// Could not be checked, or could not be deleted: they stay, remembered when asked, for a later try.
     public var heldBack: [URL] = []
-    /// The version 1 and 2 notes that keep them back: their links cannot be read.
+    /// The encrypted notes of older builds that keep them back: their links cannot be read until an unlock.
     public var olderNotes: [URL] = []
+    /// The encrypted notes that keep them back since they link a picture that is not there, whose name may show a key:
+    /// it is not in their plain list.
+    public var partlyListedNotes: [URL] = []
     /// The held-back list could not take them: they stay, and nothing tries them again.
     public var unrecorded: [URL] = []
 }

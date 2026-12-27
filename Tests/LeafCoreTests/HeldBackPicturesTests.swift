@@ -1662,16 +1662,14 @@ import os
         try Data("sealed".utf8).write(to: try Attachments.reserveSealed(in: folder.notes).url)
         let a = try picture("a")
         let note = try await sealedNote("# Photo\n![](attachments/a.png)\n\(link)")
-        let list = try #require(try marks(in: note).first).split(separator: " ")
-        #expect(list.prefix(2) == ["plain-links:", "a.png"])
-        #expect(list.dropFirst(2).allSatisfy { $0.wholeMatch(of: /sha256-[0-9a-f]{64}/) != nil }, "\(list)")
+        #expect(try marks(in: note) == ["plain-links: a.png"])
         #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
         #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).namedElsewhere == [a])
     }
 
     /// A plain picture's own name can look like a key: it is listed while a file has that very name, one iCloud took
-    /// off this Mac included. When none has, no one can tell a picture still to come from a key: the list has
-    /// its digest, which keeps the picture once it comes, in any letter case, and no other one.
+    /// off this Mac included. When none has, no one can tell a picture still to come from a key: the list says
+    /// so and nothing of the name, every original waits, and the report names the note that holds them back.
     @Test(arguments: ["aZ3xK9mQ7vB2nT5wR8yL1cF6", "Screenshot_2026-12-01_at_Home"])
     func aPictureNamedLikeAKeyIsKept(name: String) async throws {
         let a = try picture("a")
@@ -1690,15 +1688,37 @@ import os
         #expect(note.plainLinksAreCurrent(notesFolder: folder.notes) == false)
         note.body += "\nand more"
         note = try await store.save(note)
-        let mark = try #require(try marks(in: note).first)
-        #expect(mark.wholeMatch(of: /plain-links: sha256-[0-9a-f]{64}/) != nil)
-        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
-        let late = try picture(name.uppercased())
+        #expect(try marks(in: note) == ["plain-links: unlisted/"])
+        #expect(
+            note.plainLinksAreCurrent(notesFolder: folder.notes), "nothing to write again until the picture is there")
+        let removal = await store.removeOriginals([a], keepingThoseNamedIn: { [] })
+        #expect(removal.heldBack == [a] && removal.removed.isEmpty && removal.olderNotes.isEmpty)
+        #expect(removal.partlyListedNotes.map(\.lastPathComponent) == [note.url.lastPathComponent])
+
+        let late = try picture(name)
+        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes) == false)
+        note.body += "\nand more again"
+        note = try await store.save(note)
         #expect(
             await store.removeOriginals([a, late], keepingThoseNamedIn: { [] })
                 == PictureRemovalReport(removed: [a], namedElsewhere: [late]))
-        let taken = Attachments.files(linkedFrom: [try readString(note.url)], notesFolder: folder.notes)
-        #expect(taken.map(\.lastPathComponent) == [late.lastPathComponent])
+    }
+
+    /// A file renamed in Finder in its letter case only is the same file on this disk. A letter other than ASCII has
+    /// other digits as a capital, so a link that writes them percent-encoded names it only once they are decoded.
+    @Test(
+        arguments: [
+            "![](attachments/%D1%81%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA.png)",
+            "<img src=\"attachments/%d1%81%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA.png\">",
+            "100% ![](attachments/%D1%81%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA\\.png)",
+        ], [true, false])
+    func aLinkInAnotherLetterCaseKeepsItsPicture(link: String, isEncrypted: Bool) async throws {
+        let other = try picture("other")
+        let capital = try picture("Снимок")
+        if isEncrypted { _ = try await sealedNote("# Photo\n\(link)") } else { try write(link, to: "Photo.md") }
+        #expect(
+            await store.removeOriginals([other, capital], keepingThoseNamedIn: { [] })
+                == PictureRemovalReport(removed: [other], namedElsewhere: [capital]))
     }
 
     /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has

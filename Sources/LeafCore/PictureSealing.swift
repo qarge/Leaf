@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
-import CryptoKit
 import Foundation
 import MarkdownEngine
 
@@ -22,8 +21,8 @@ public enum PictureSealing {
     /// Leaf's own plain frontmatter key on a version 3 note whose text still links files in `attachments` plain: it
     /// lists their names, which the sweep cannot read in the block, so those files stay.
     static let plainLinksKey = "plain-links"
-    /// What a digest in that list begins with.
-    static let digestMark = "sha256-"
+    /// Stands in that list for a name left out of it, since it may show a picture's key; no file's name holds a `/`.
+    static let unlistedMark = "unlisted/"
 
     // MARK: The list of plain links
 
@@ -31,9 +30,10 @@ public enum PictureSealing {
     /// link, as the Markdown engine reads them, the file there or not. Each is percent-encoded as Leaf writes links,
     /// parentheses included (audit ED-14), so it is one word that `Attachments.names` finds; sorted, each once.
     ///
-    /// A name that may show a picture's key is listed as it is only when a file has that very name, and by its digest
-    /// otherwise: the list is plain, and a sealed link damaged by hand is no sealed link any more. The digest still
-    /// keeps a plain file with that name, which may come later from iCloud or another Mac.
+    /// A name that may show a picture's key is listed only when a file has that very name: the list is plain, and a
+    /// sealed link damaged by hand is no sealed link any more. What is left of a sealed link names no plain file. Any
+    /// other such name may be a plain file's still to come, from iCloud or another Mac: `unlistedMark` stands for it,
+    /// and no digest, which would tell a key's characters one by one as they are deleted, a save after each.
     static func plainLinkNames(in text: String, notesFolder: URL) -> [String] {
         let document = MarkdownDocument(text)
         var names: Set<String> = []
@@ -43,21 +43,20 @@ public enum PictureSealing {
                 guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { continue }
                 // The whole path in the folder: a `/` typed into a key leaves only its end in the name.
                 let path = url.path.replacing(Attachments.folder(in: notesFolder).path, with: "")
-                let mayShowKey = SealedPicture.isDamagedLink(path) || SealedPicture.beforeAnyKey(path) != path
-                let name = url.lastPathComponent
-                names.insert(mayShowKey && !isThere(url) ? digest(of: name) : listed(name))
+                let isDamaged = SealedPicture.isDamagedLink(path)
+                if !(isDamaged || SealedPicture.beforeAnyKey(path) != path) || isThere(url) {
+                    names.insert(listed(url.lastPathComponent))
+                } else if !isDamaged {
+                    names.insert(unlistedMark)
+                }
             default: continue
             }
         }
         return names.sorted()
     }
 
-    /// What stands for `name` in the list where the name may show a picture's key: `sha256-` and the digest of the
-    /// name, its letter case and Unicode form left out, as names are compared. It tells nothing of a key: half of one
-    /// has more values than anyone can try, and less of it leaves the rest unknown.
-    static func digest(of name: String) -> String {
-        digestMark + SHA256.hash(data: Data(name.precomposedStringWithCanonicalMapping.lowercased().utf8)).hex
-    }
+    /// Whether a name was left out of `list`, the value of `plainLinksKey`: the note may link any plain file.
+    static func isPartial(_ list: String) -> Bool { list.split(separator: " ").contains(Substring(unlistedMark)) }
 
     /// Whether `url` is there, or iCloud has it to bring down.
     private static func isThere(_ url: URL) -> Bool {
@@ -74,8 +73,7 @@ public enum PictureSealing {
     /// another note's title, which an encrypted note's plain list must not show. Throws when the
     /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
-        // Its punctuation may be escaped, as `Attachments.names` reads it.
-        let lower = (text.contains("\\") ? text + "\n" + LinkScheme.unescaped(text) : text).lowercased()
+        let lower = Attachments.readings(of: text).joined(separator: "\n").lowercased()
         let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
         guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]

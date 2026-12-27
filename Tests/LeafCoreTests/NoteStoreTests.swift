@@ -558,6 +558,31 @@ import os
         #expect(await store.url(forNoteID: note.id) == note.url)
     }
 
+    /// A number at the end of a file's name was the title's own, or Leaf's for a name that was taken.
+    @Test func anEditedTitleThatLosesItsNumberRenamesTheFile() async throws {
+        var note = try await store.savedNote("# Budget 2025\n\nrent")
+        #expect(note.url.lastPathComponent == "Budget 2025.md")
+        note.body = "# Budget\n\nrent"
+        note = try await store.save(note)
+        note.body += "\nfood"  // saved once more before the file is renamed
+        note = try await store.renameToMatchTitle(try await store.save(note), untitledPrefix: "Untitled")
+        #expect(note.url.lastPathComponent == "Budget.md")
+
+        var other = try await store.savedNote("# Budget 2026")
+        other.body = "# Budget"
+        other = try await store.renameToMatchTitle(try await store.save(other), untitledPrefix: "Untitled")
+        #expect(other.url.lastPathComponent == "Budget 2.md", "the plain name is taken")
+
+        // The other one is gone, and nobody edits this one's title: links from elsewhere may name its file.
+        _ = try await store.moveToTrash(note.url)
+        let next = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        other = try await next.open(other.url)
+        #expect(try await next.renameToMatchTitle(other, untitledPrefix: "Untitled").url == other.url)
+        other.body += "\n\ntext"
+        other = try await next.renameToMatchTitle(try await next.save(other), untitledPrefix: "Untitled")
+        #expect(other.url.lastPathComponent == "Budget 2.md")
+    }
+
     /// Another program may write the id in small letters: it is the same id.
     @Test func aNoteIsFoundByAnIDInSmallLetters() async throws {
         let id = UUID()

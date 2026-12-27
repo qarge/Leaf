@@ -99,6 +99,8 @@ public actor NoteStore {
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
+    /// The notes whose title a save changed since their file was last named after it.
+    private var retitled: Set<UUID> = []
     /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
     /// next journal write moves it first.
     private var unparked: Set<UUID> = []
@@ -307,6 +309,10 @@ public actor NoteStore {
             removeSealedCopies(stale.filter { !Attachments.names($0.lastPathComponent, in: note.text.text) })
         }
         if let merged { note.text = NoteText(parsing: merged) }
+        let title = baseTexts[note.id].flatMap {
+            NoteNaming.title(of: NoteText(parsing: $0).body, isEncrypted: note.isEncrypted)
+        }
+        if title != NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted) { retitled.insert(note.id) }
         bases[note.id] = SHA256.hash(data: written)
         baseTexts[note.id] = note.text.text
         sealedTexts[note.id] = note.lock == nil ? nil : String(decoding: written, as: UTF8.self)
@@ -382,7 +388,8 @@ public actor NoteStore {
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
-    /// never while the user is typing. Archived notes keep their dated name.
+    /// never while the user is typing. Archived notes keep their dated name. A number after the title is taken for the
+    /// one a name in use gets, so the file keeps it, until the title is edited: "Budget 2025" made "Budget" is renamed.
     public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
         var note = followed(note)
         guard holdsNotesByTitle(note.url.deletingLastPathComponent()) else { return note }
@@ -392,15 +399,20 @@ public actor NoteStore {
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted), created: created,
             untitledPrefix: untitledPrefix)
-        guard !NoteNaming.matches(note.url, fileName: name) else { return note }
+        guard retitled.contains(note.id) || !NoteNaming.matches(note.url, fileName: name) else { return note }
         let folder = note.url.deletingLastPathComponent()
         let target = NoteNaming.availableURL(for: name, in: folder, current: note.url)
+        guard target.lastPathComponent != note.url.lastPathComponent else {
+            retitled.remove(note.id)
+            return note
+        }
         guard FileManager.default.fileExists(atPath: note.url.path) else {
             note.url = target  // not saved yet: just pick the new name
             urls[note.id] = target
             return note
         }
         try coordinatedMove(note.url, to: target)
+        retitled.remove(note.id)
         note.url = target
         urls[note.id] = target
         return note

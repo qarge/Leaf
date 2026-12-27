@@ -66,6 +66,27 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: archived.path))
     }
 
+    /// An archive chosen once that is the notes folder, or holds it, makes no note in there an archived one.
+    @Test(arguments: ["notes", "."])
+    func anArchiveAroundTheNotesKeepsNoNote(path: String) async throws {
+        let around = folder.url.appending(path: path, directoryHint: .isDirectory)
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: folder.notes.appending(path: "New"),
+            pastArchives: [around, folder.notes.appending(path: "Old archive")])
+        let work = try await store.createNotebook(named: "Work")
+        for notebook in [folder.notes, work, folder.notes.appending(path: "Old archive")] {
+            let note = try await store.setSelfDelete(
+                after: 1, for: try await store.savedNote("# Old\nx", in: notebook), today: longAgo)
+            let isArchived = notebook.lastPathComponent == "Old archive"
+            let trashed = try await store.trashIfDue(note.url)
+            #expect((trashed == nil) == isArchived, "\(notebook.lastPathComponent)")
+        }
+        guard path == "." else { return }
+        let beside = try await store.setSelfDelete(
+            after: 1, for: try await store.savedNote("# Old\nx", in: around), today: longAgo)
+        #expect(try await store.trashIfDue(beside.url) == nil, "archived beside the notes folder")
+    }
+
     @Test func puttingANoteBackGivesItItsFullPeriodAgain() async throws {
         let note = try await store.setSelfDelete(after: 7, for: try await store.savedNote("# Back\nx"), today: longAgo)
         let trashed = try #require(try await store.trashIfDue(note.url))

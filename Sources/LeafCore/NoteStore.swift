@@ -1606,6 +1606,8 @@ public actor NoteStore {
     /// since the caller looked keeps it; a pinned note, or one in an archive, in use or not, or the trash, stays.
     /// - Returns: where it went, or nil when it stays.
     public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
+        // A folder that is or holds the notes folder makes nothing in there archived.
+        let archives = url.isInside(folder) ? archives.filter { !folder.isInside($0) } : archives
         guard !(archives + [trashFolder]).contains(where: { url.isInside($0) }),
             let data = try? coordinatedRead(url),  // cannot be read: it stays
             let string = String(validating: data, as: UTF8.self),

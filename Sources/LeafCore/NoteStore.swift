@@ -291,7 +291,7 @@ public actor NoteStore {
 
     /// `save` without its guard. `key` opens a sealed version found on disk, so it can be merged.
     private func writeNote(_ given: Note, opening key: NoteLock?, holdingBack originals: [URL] = []) throws -> Note {
-        var note = followed(given)
+        var note = current(given)
         let held = entries(of: originals)
         if !held.isEmpty { try requireHeldBackList() }
         let fileText: String
@@ -360,7 +360,7 @@ public actor NoteStore {
         if note.isEncrypted { encrypted.insert(note.id) } else { encrypted.remove(note.id) }
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
         countJournalChange()  // also once it ends: another store's sweep may have begun during it
-        return followed(note)  // a mover that coordinates hands its new place to the write above
+        return current(note)  // a mover that coordinates hands its new place to the write above
     }
 
     /// The note's text as it is written, and the file's text: the note's own, sealed when it carries a key
@@ -430,7 +430,7 @@ public actor NoteStore {
     /// never while the user is typing. Archived notes keep their dated name. A number after the title is taken for the
     /// one a name in use gets, so the file keeps it, until the title is edited: "Budget 2025" made "Budget" is renamed.
     public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
-        var note = followed(note)
+        var note = current(note)
         guard holdsNotesByTitle(note.url.deletingLastPathComponent()) else { return note }
         // Locked, its title cannot be read (and an empty editor's would be none): it keeps its name.
         guard !note.isLocked, note.lock != nil || !encrypted.contains(note.id) else { return note }
@@ -462,17 +462,12 @@ public actor NoteStore {
         return NoteNaming.fileName(title: title, created: note.created ?? Date(), untitledPrefix: untitledPrefix)
     }
 
-    /// `note` at the place the store knows its file to be, after a move made through the store.
+    /// `note` where its file is now, after a move made through the store or outside Leaf: written at its old place
+    /// again, a note renamed or moved in Finder or on another Mac would be there twice. The folders are read only when
+    /// no file is at the place the store knows.
     public func current(_ note: Note) -> Note {
         var note = note
         if let known = urls[note.id] { note.url = known }
-        return note
-    }
-
-    /// `note` where its file is now. A note that was on disk and whose file is gone from its place was renamed or moved
-    /// outside Leaf, in Finder or on another Mac: written at the old place again, it would be there twice.
-    private func followed(_ note: Note) -> Note {
-        var note = current(note)
         let base = bases[note.id].flatMap { $0 }?.hex
         if let place = movedFile(of: note.id, from: note.url, base: base, text: plainBase(of: note.id)) {
             note.url = place
@@ -1242,7 +1237,7 @@ public actor NoteStore {
     /// sealed it); a locked one comes back locked.
     public func reloadIfChanged(_ note: Note) throws -> Note? {
         let place = note.url
-        let note = followed(note)
+        let note = current(note)
         guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
         let data = try coordinatedRead(note.url)
         keepConflictVersions(of: note.url, besides: data)

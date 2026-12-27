@@ -931,6 +931,16 @@ import os
         #expect(try await store.reloadIfChanged(note) == nil, "deleted, it is nowhere")
     }
 
+    /// Asked before anything is saved, the store already says where the file went.
+    @Test func theStoreSaysWhereANoteMovedOutsideIsNow() async throws {
+        let note = try await store.savedNote("# Plan\none")
+        #expect(await store.current(note).url == note.url)
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        #expect(await store.current(note).url.isSameFile(as: place))
+        try FileManager.default.removeItem(at: place)
+        #expect(await store.current(note).url.lastPathComponent == "Renamed.md", "deleted, it is where it was last")
+    }
+
     /// Nothing typed since it moved: the name goes to the file, not to a place where there is none.
     @Test func aNoteMovedOutsideIsRenamedWhereItIsNow() async throws {
         let note = try await store.savedNote("# Plan\none")

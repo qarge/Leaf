@@ -41,6 +41,11 @@ trash. Deleting a notebook also always sends its notes to the trash; there is no
   - `emptyTrash(trashedBefore:)` includes stacks;
   - `deleteNotebook(_:keepsNotes:)`.
 
+  Two names are no notebook's, in any letter case: `attachments` and `Archive`, and the archive in use (2026-12-27).
+  A stack with such a name goes back into the notes folder. A folder of that name that already holds notes shows as a
+  notebook, so they stay in sight; it cannot be renamed, and deleting it leaves the pictures. A deleted notebook's
+  folder is removed only by a call that refuses a folder that is not empty, so a note that arrives meanwhile stays.
+
   Every move goes through `coordinatedMove`, so journal entries follow the note (storage invariant 2).
 
 ## Rejected

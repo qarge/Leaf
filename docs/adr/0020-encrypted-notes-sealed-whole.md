@@ -27,6 +27,11 @@ or program on the Mac. The owner decided (2026-12-06):
   the colour label, the archive and Delete When Unused act through. A line holding one of Leaf's keys goes plain; every
   other line goes inside, byte for byte and in its order. Merges and conflict copies work on the whole document when the
   note key opens the other version; two sealed versions are never merged.
+- **The title holds no key** (2026-12-27). The title is the file name, in plain sight, and a note may begin with a
+  picture. A link to a sealed picture becomes its description there, or the next line with words is the title; an
+  encrypted note's title also ends before any word with 22 or more unbroken characters of `A–Z a–z 0–9 _ -`, the
+  alphabet of a key, invisible characters between them not counted, so a broken link shows no part of one. A very long
+  word in such a title is lost with it. A name that already held a key is corrected at the first rename after an unlock.
 - **Sealed pictures.** Each picture is a file in `attachments` under a random name with the extension `.leafpic`:
   `"LEAFPIC"` and a version byte, then an AES-256-GCM box that authenticates them, holding the original file name and
   the bytes (`SealedPicture`). Each has its own random key, written in its link inside the sealed text, base64url in the

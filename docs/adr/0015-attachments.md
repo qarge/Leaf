@@ -30,6 +30,8 @@ Obsidian's: ordinary files in one clear place, whose link to their notes is trac
   placeholder), keeps every picture. So does an `attachments/` that is itself a link: notes kept elsewhere may use
   that folder too, and nothing here reads them (2026-12-25). The sheet saves what is being typed (and every sticky
   note) before deleting, so a link written a moment ago counts.
+- **Notes among the pictures** (2026-12-27). A `.md` file directly in `attachments/` shows in a notebook of that name
+  (ADR-0014). The check does not read notes there, so while one lies there no picture is removed.
 - **The macOS Trash, not a hard delete.** A picture taken by mistake can be put back from the Finder. Tests replace
   `NoteStore.discardPicture` so they never touch the real Trash.
 

@@ -40,6 +40,11 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
   are read again until nothing in them changed, five times at most, so a note moved while the backup runs is in it,
   at its old place, its new one or both. When another file has a copied one's place by then (a save, another note),
   its copy replaces the earlier one, and a note that left that place is copied where it went; in the fifth reading both copies stay, as none follows. An archive seen once, before the first reading or later, and gone after that (a disk taken out) fails the backup; one that is not there at all is left out. Names that differ only in case, from a disk that tells it apart, are both kept in backups on one that does not, one of them with a number of its own in its name: a restore brings that one back as another note. Finder's Locked, the append-only flag and access lists are taken off the copies, or the backup could not be renamed or deleted; never off a file that has another name too, which may be the note itself. A daily backup that fails says so once a day, in an alert the next time the sheet opens, naming the folder that could not be read (the owner's decision, 2026-10-30).
+- **Links to other places** (2026-12-27; they were left out without a word). An `attachments` that is a link is
+  copied as the folder it leads to, and a linked note or picture as the file it leads to. A link that leads nowhere
+  fails the backup and is named, as does an `attachments` on a disk that is away; one whose name has no extension is
+  passed over. Links to other folders are left out: Leaf shows no notes behind them. A restore never replaces a
+  differing file outside the notes folder: the backed-up one goes beside the link under a free name.
 - **Restore** (the owner's choice: nothing lost). Leaf saves the note being written, then:
   1. backs up the notes as they are now ("before restore");
   2. writes back every note the backup holds that is missing now;

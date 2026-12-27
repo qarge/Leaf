@@ -113,6 +113,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quitting, or a backup, right after a picture was pasted left an empty picture behind.
 - Back and Forward stopped for good at a note open in its own window; they step over it now.
 - An encrypted note: a click in the Touch ID or password dialog no longer hides the sheet and leaves the note locked; a note archived or deleted while unlocked is locked and its pictures sealed first; when the Mac cannot open the kept password, the lock says so and asks for the password; VoiceOver says what went wrong.
+- The key of a sealed picture showed in the title and the file name of an encrypted note that began with that picture, and both stay readable. A title now holds the picture's description or the next line with words, and such a note gets a new name the next time it is unlocked and renamed. A key that was already in a file name may still be in iCloud's history, in backups or in Spotlight.
+- A note renamed or moved in Finder, or on another Mac, while it was open came back at its old place with the next save, so there were two. It is saved where it is now, and the sheet and its own window follow it.
+- When two Macs change a note at once, iCloud keeps one version and used to hide the other from Leaf. The other one is now kept beside it as a conflict copy.
+- Back, a reminder and a link no longer open a note that is in the trash.
+- Delete When Unused left only the archive in use alone; notes in an archive chosen before it are safe from it too.
+- A notebook can no longer be named Attachments or Archive, in any letter case: its notes vanished from the gallery. Notes already in such a folder show again.
+- A note that arrived (from another Mac, say) while its notebook was being deleted was deleted with the folder. It stays now, and so does the folder.
+- Backups left out pictures and notes kept behind a link to another place, without a word. They are in the backup now, a link that leads nowhere fails it by name, and a restore never writes over a file outside the notes folder.
+- Notes from Apple Notes: bold, italic and struck text with a space at its edge showed its asterisks, and a | in a table's cell broke the table.
+- An invisible mark some editors put at the start of a file (a BOM) ended up inside the text, and in the file's name.
+- A title that lost its last number, "Budget 2025" made "Budget", kept the old file name.
+- Keys typed while a new note was being made always reach that note, and quitting saves what was typed last.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.
 - In a low sheet, menus and the list in Move to Notebook scroll instead of running past the sheet's edge.

@@ -17,6 +17,8 @@ Data safety is the top priority. Notes must be ordinary `.md` files in a folder 
 - The title is the first non-empty line without Markdown markers. Renames happen when the sheet hides or the user switches notes, through `NSFileCoordinator`.
 - Names are sanitized (`/`, `:`, a leading `.`), NFC-normalized and limited to 255 UTF-8 bytes. Collisions get ` 2`, ` 3` and so on appended.
 - Links and history refer to `id`, never to the path.
+- A note renamed or moved outside Leaf is followed (2026-12-27): when no file is at a known note's path, the store looks for its `id` in the notes folder, the notebooks and every archive before it writes, and saves, renames and recovers it there. A note in the trash is never followed, and neither is an iCloud placeholder; a note found nowhere is written again at its old place, so no text is lost. Where a sync delivers a rename as a deletion and a later new file, a save in between still writes the old name.
+- A number at the end of a file name counts as Leaf's own (` 2`) until the title is edited: then "Budget 2025" made "Budget" renames the file.
 
 **Save pipeline.** `NoteStore` is an actor running on its own serial queue.
 1. Write a recovery journal entry (JSON with the URL, the text and the base hash) to `~/Library/Application Support/Leaf/Recovery/`. This folder is local and never synced.
@@ -33,6 +35,8 @@ Data safety is the top priority. Notes must be ordinary `.md` files in a folder 
 - otherwise the journaled text becomes a conflict copy.
 
 **Conflict rule.** Changes made on both sides are merged line by line against the last version Leaf read or wrote (Stage 3, 2026-09-18). When both changed the same lines, the version the user is looking at stays in place, and the other one becomes a copy. Nothing is discarded silently.
+
+**iCloud's own conflicts** (2026-12-27). iCloud keeps the losing version of a file two Macs changed at once out of sight (`NSFileVersion`). When a note is opened or read again, each unresolved version is written as a conflict copy first and only then marked resolved; one that cannot be written waits for the next reading. Two Macs may each write a copy. A note nobody opens keeps its conflict, and a picture named only in that version is not seen by the check that removes pictures.
 
 ## Consequences
 - Every save costs two synchronous flushes to disk. The debounce keeps this off the typing path, and the work runs on the store's own queue.

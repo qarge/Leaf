@@ -472,7 +472,8 @@ extension SheetController {
     /// There is a note opened after this one (⌘]).
     var canGoForward: Bool { historyIndex < history.count - 1 }
 
-    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped. Quick
+    /// ⌘[ and ⌘]: the note opened before or after this one. Notes gone since (deleted, never saved) are skipped, and so
+    /// are those in their own windows: brought forward there, one would leave the next press at the same step. Quick
     /// presses go one after another, each from the note the one before it opened (CV-7.7); one whose turn comes after
     /// another note was opened does nothing.
     func goInHistory(by step: Int) {
@@ -494,6 +495,10 @@ extension SheetController {
             guard self.store === store, switches == switchesOutsideHistory, history.indices.contains(index),
                 history[index] == id
             else { return }
+            if let url, sticky(showing: url) != nil {
+                index += step
+                continue
+            }
             if let url {
                 historyTarget = url
                 defer { historyTarget = nil }

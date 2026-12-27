@@ -493,6 +493,7 @@ extension AppDelegate: NSApplicationDelegate {
     /// Quits once everything typed is saved; when something could not be, it asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
+            await sheet.finishTyping()
             guard await !sheet.flushEverything(renames: true) else {
                 sender.reply(toApplicationShouldTerminate: true)
                 return

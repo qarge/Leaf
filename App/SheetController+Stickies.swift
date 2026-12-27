@@ -10,6 +10,10 @@ import os
 
 /// Notes in their own windows beside the sheet.
 extension SheetController {
+    /// How long quitting waits for a new note that keys are kept for, and how often it looks.
+    private static let heldKeysPatience = Duration.seconds(5)
+    private static let heldKeysPause = Duration.milliseconds(50)
+
     /// The window that shows the note at `url`, if one does.
     func sticky(showing url: URL) -> StickyNoteWindow? {
         stickies.first { $0.note.url.isSameFile(as: url) }
@@ -25,7 +29,8 @@ extension SheetController {
     }
 
     /// File → Open as Sticky Note: the note in the sheet moves to a window, and the sheet starts a new
-    /// one. A note with nothing in it stays: a new note would delete its empty file from under the window.
+    /// one. A note with nothing in it stays: a new note would delete its empty file from under the window. So does one
+    /// just started, which has no file yet.
     func openCurrentNoteInWindow() async {
         // An encrypted note stays in the sheet, which locks it as it hides (ADR-0018).
         guard let current = note, !current.isEncrypted, !editor.text.allSatisfy(\.isWhitespace) else {
@@ -38,6 +43,7 @@ extension SheetController {
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
+        guard FileManager.default.fileExists(atPath: url.path) else { return NSSound.beep() }
         guard !isOpening(url) else { return }  // chosen twice: the first one moves it
         let release = holdOpening(url)  // between the sheet and the window, neither names it
         defer { release() }
@@ -128,13 +134,23 @@ extension SheetController {
     }
 
     /// Saves everything typed, in the sheet and in every window, and waits for the pictures pasted: for quitting and
-    /// for sleep. Answers false when some of the text could not be saved; a picture that could not says so itself.
+    /// for sleep. What comes while the others are saved is saved too. Answers false when some of the text could not be
+    /// saved; a picture that could not says so itself.
     @discardableResult
     func flushEverything(renames: Bool) async -> Bool {
-        panel.typeHeldKeys()  // typed for a new note not there yet: saved with the note in view
-        let isSaved = await saveOpenNotes(renames: renames)
-        await settlePictures()
-        return isSaved
+        repeat {
+            await settlePictures()
+            guard await saveOpenNotes(renames: renames) else { return false }
+        } while !(autosaver.isIdle && stickies.allSatisfy(\.isSaved) && pictureWrites.isEmpty)
+        return true
+    }
+
+    /// Before Leaf quits: the keys kept for a new note go into it first (`holdKeys`). A folder that does not open, on
+    /// a disk that does not answer, must not keep Leaf from quitting: then they are given up.
+    func finishTyping() async {
+        let limit = ContinuousClock.now + Self.heldKeysPatience
+        // Cut short, the pause only looks sooner.
+        while panel.isHoldingKeys, .now < limit { try? await Task.sleep(for: Self.heldKeysPause) }
     }
 
     /// Saves the note in the sheet and those in windows. Answers false when some of the text could not be saved.

@@ -26,17 +26,22 @@ class SheetPanel: NSPanel {
     /// typed around it, and Esc hides the sheet after it.
     func holdKeys() { holds += 1 }
 
-    /// Ends one `holdKeys`; after the last one the keys kept go to what has the keyboard then.
+    /// Ends one `holdKeys`; after the last one the keys kept go to what has the keyboard then: today's note may have
+    /// come forward in its own window. A New Note among them holds the ones after it again.
     func releaseKeys() {
         holds -= 1
-        if holds == 0 { typeHeldKeys() }
+        while holds == 0, !heldKeys.isEmpty {
+            (NSApp.keyWindow as? SheetPanel ?? self).type(heldKeys.removeFirst())
+        }
     }
 
-    /// Hands the keys kept so far to what has the keyboard now: before Leaf quits, or they would be lost.
-    func typeHeldKeys() {
-        let keys = heldKeys
-        heldKeys = []
-        for key in keys where !(key.isShortcut && performShortcut(key.event)) { super.sendEvent(key.event) }
+    /// Keys wait for a new note.
+    var isHoldingKeys: Bool { !heldKeys.isEmpty }
+
+    /// A key as if it were pressed now, in this window.
+    private func type(_ key: HeldKey) {
+        if key.isShortcut, performShortcut(key.event) { return }
+        super.sendEvent(key.event)
     }
 
     // MARK: Events

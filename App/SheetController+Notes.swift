@@ -165,12 +165,14 @@ extension SheetController {
     /// Runs `work`, which puts another note in view, and keeps the keys pressed until then for that note. If it could
     /// not come, because the text before it could not be saved, they go into the note still in view.
     private func holdKeys(while work: @escaping (SheetController) async -> Void) {
-        guard isFolderOpen else { return pendingLinks.append { [weak self] in self?.holdKeys(while: work) } }
         panel.holdKeys()  // now, not as the task starts: a key may come first
-        Task {  // holds the controller on purpose: the keys kept back are always handed on
+        // Holds the controller on purpose: the keys kept back are always handed on.
+        let turn: @MainActor () async -> Void = { [self] in
             await work(self)
             panel.releaseKeys()
         }
+        guard isFolderOpen else { return pendingLinks.append(turn) }
+        Task { await turn() }
     }
 
     /// Shows the sheet with a new note, empty but for its template. The note left behind is deleted if it holds nothing

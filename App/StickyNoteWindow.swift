@@ -193,6 +193,9 @@ final class StickyNoteWindow: NSObject {
         return await settle()  // typed while the file was renamed
     }
 
+    /// Everything typed is saved, and no save is running.
+    var isSaved: Bool { autosaver.isIdle }
+
     /// Saves what was typed until nothing is left to save. False when it could not be saved.
     private func settle() async -> Bool {
         do { try await autosaver.flush() } catch { return false }  // reported through onError; the journal keeps it

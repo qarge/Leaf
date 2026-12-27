@@ -135,6 +135,7 @@ public enum Export {
         // does not show, and a search in Preview found them on it.
         let view = NSTextView(usingTextLayoutManager: false)
         view.frame = NSRect(x: 0, y: 0, width: content.width, height: 0)
+        view.appearance = NSAppearance(named: .aqua)  // paper is white in Dark Mode too
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.textStorage?.setAttributedString(text)

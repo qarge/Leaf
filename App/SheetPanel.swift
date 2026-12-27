@@ -17,6 +17,9 @@ class SheetPanel: NSPanel {
     /// How many new notes are on their way (`holdKeys`).
     private var holds = 0
     private var heldKeys: [HeldKey] = []
+    /// What waits until every key kept was handed on. Final: for a subclass's table the compiler spells
+    /// a closure of the main actor another way than here, and Leaf would not link.
+    private final var afterKeys: [@MainActor () -> Void] = []
     /// Esc and ⌘Q act at once although keys are held: while the notes folder opens, which on a disk that does not
     /// answer may never end.
     var leavesAtOnce = false
@@ -32,16 +35,12 @@ class SheetPanel: NSPanel {
 
     /// Ends one `holdKeys`. From the run loop, not the main queue, as an alert (`presentAlert`): at a ⌘Q among the
     /// keys AppKit waits inside the call for the last save, which needs that queue. Keys pressed until then wait too.
-    /// `afterwards` runs once they were handed on. Final: for a subclass's table the compiler spells a closure of the
-    /// main actor another way than here, and Leaf would not link.
-    final func releaseKeys(then afterwards: @escaping @MainActor () -> Void = {}) {
+    /// `afterwards` runs once all of them were handed on, those after another New Note among them too. Final, as
+    /// `afterKeys`.
+    final func releaseKeys(then afterwards: (@MainActor () -> Void)? = nil) {
+        if let afterwards { afterKeys.append(afterwards) }
         // Holds the panel on purpose: the keys kept are always handed on.
-        RunLoop.main.perform(inModes: [.default, .modalPanel]) { [self] in
-            MainActor.assumeIsolated {
-                handKeysOn()
-                afterwards()
-            }
-        }
+        RunLoop.main.perform(inModes: [.default, .modalPanel]) { [self] in MainActor.assumeIsolated { handKeysOn() } }
     }
 
     /// After the last `holdKeys` ended, the keys kept go to what has the keyboard then: today's note may have come
@@ -51,6 +50,10 @@ class SheetPanel: NSPanel {
         while holds == 0, !heldKeys.isEmpty {
             (NSApp.keyWindow as? SheetPanel ?? self).type(heldKeys.removeFirst())
         }
+        guard holds == 0 else { return }
+        let waiting = afterKeys
+        afterKeys = []
+        for afterwards in waiting { afterwards() }
     }
 
     /// Keys wait for a new note. Those pressed after a ⌘Q among them do not count: it is that quit which asks.

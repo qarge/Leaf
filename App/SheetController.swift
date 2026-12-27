@@ -203,6 +203,8 @@ final class SheetController: NSObject {
     private var galleryOpenings = 0
     /// A slide out is under way; showing again turns it round.
     private var isSlidingOut = false
+    /// Counts the times the sheet was hidden, so that what waited can tell whether it was sent away meanwhile.
+    private(set) var hidings = 0
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
     private var slideOuts = 0
     /// The notes are in Spotlight, as `applyAppearanceSettings` last found the setting.
@@ -468,6 +470,7 @@ final class SheetController: NSObject {
     /// to an app the sheet just opened.
     func hide(returnsKeyboard: Bool = true) {
         guard isSheetShown else { return }
+        hidings += 1
         galleryOpenings += 1  // an opening of the gallery still reading does not bring the sheet back
         closeFind(returnsFocus: false)
         closeOutline()

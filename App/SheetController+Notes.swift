@@ -172,12 +172,12 @@ extension SheetController {
         // Both hold the controller on purpose: the keys kept back are always handed on.
         guard isFolderOpen else {
             panel.leavesAtOnce = true
-            let wasShown = isSheetShown
+            let hidings = self.hidings
             return pendingLinks.append { [self] in
                 panel.leavesAtOnce = false
                 // Sent away meanwhile, the sheet does not come back over the app in front for an empty note. What was
                 // typed goes into the note, and the sheet hides again.
-                let hasLeft = wasShown && !isSheetShown
+                let hasLeft = !isSheetShown && self.hidings != hidings
                 if !hasLeft || panel.isHoldingKeys { await work(self) }
                 panel.releaseKeys { [self] in if hasLeft { hide() } }
             }

@@ -627,6 +627,28 @@ enum EditCommands {
         )
     }
 
+    /// `range`, the part of a wiki link or a tag typed so far, up to the end of the name it is in. A link's closing
+    /// brackets count too.
+    static func wholeName(from range: NSRange, text: NSString, document: MarkdownDocument) -> NSRange {
+        let lineEnd = NSMaxRange(document.line(containing: range.location).range)
+        var end = NSMaxRange(range)
+        switch text.character(at: range.location) {
+        case 0x23:  // #
+            while end < lineEnd,
+                TagSyntax.isNameCharacter(at: end, count: text.length, unit: { text.character(at: $0) })
+            { end += 1 }
+        case 0x5B:  // [
+            while end < lineEnd, text.character(at: end) != 0x5B, text.character(at: end) != 0x5D { end += 1 }
+            guard end + 1 < lineEnd, text.character(at: end) == 0x5D, text.character(at: end + 1) == 0x5D else {
+                return range  // not closed: what follows is text
+            }
+            end += 2
+        default:  // a shortcode
+            return range
+        }
+        return NSRange(location: range.location, length: end - range.location)
+    }
+
     /// Whether `offset` inside the line is code, where markup means nothing.
     private static func isInCode(document: MarkdownDocument, line: MarkdownDocument.Line, offset: Int) -> Bool {
         document.spans(inLineAt: line.index).contains { $0.kind.isCode && NSLocationInRange(offset, $0.range) }

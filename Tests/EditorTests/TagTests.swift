@@ -118,6 +118,55 @@ import Testing
         #expect(editor.suggestions.map(\.label) == ["#work", "#workshop"], "an unfinished tag is still completed")
     }
 
+    /// A caret that comes into a name by an arrow, a click or an undo wants nothing: the list would take ↓ and Return.
+    @Test(arguments: ["see [[Kit‸chen plans]]", "todo #kit‸chen"]) func onlyTypingOpensTheList(name: String) throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["kitchen", "kites"]
+        editor.load(marked: name)
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.moveLeft(nil)
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.deleteBackward(nil)
+        #expect(!editor.suggestions.isEmpty)
+        endUndoGroup()
+        editor.textView.moveToEndOfDocument(nil)
+        editor.textView.undoManager?.undo()
+        #expect(editor.suggestions.isEmpty)
+    }
+
+    @Test func theListFollowsAMistypedNameAndClosesInAnother() throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["kitchen"]
+        editor.load(marked: "[[Kitchen plans]] ‸")
+        editor.type("#kix")
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.deleteBackward(nil)
+        #expect(editor.suggestions.map(\.label) == ["#kitchen"], "a letter taken back is typing too")
+        try editor.select(marked: "[[Kit‸chen")
+        #expect(editor.suggestions.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("see [[Kit‸en plans]] now", "c", "see [[Kitchen plans]]‸ now"),
+        ("[[Kit‸ and [[Groceries]]", "c", "[[Kitchen plans]]‸ and [[Groceries]]"),
+        ("todo #p‸ject now", "r", "todo #project‸ now"),
+        ("(#p‸)", "r", "(#project‸)"),
+    ])
+    func aSuggestionReplacesTheWholeName(before: String, typed: String, after: String) {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["project"]
+        editor.load(marked: before)
+        editor.type(typed)
+        editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(editor.marked == after)
+    }
+
     // MARK: ⌘-click
 
     @Test func aCommandClickFindsTheWikiLinkOrTagUnderIt() throws {

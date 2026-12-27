@@ -47,6 +47,12 @@ public final class MarkdownTextView: NSTextView {
         super.insertText(string, replacementRange: replacementRange)
         let typed = (string as? String) ?? (string as? NSAttributedString)?.string
         if typed == ":" { editor?.replaceCompletedShortcode() }
+        editor?.suggestCompletion()
+    }
+
+    public override func deleteBackward(_ sender: Any?) {
+        super.deleteBackward(sender)
+        editor?.suggestCompletion()
     }
 
     public override func insertNewline(_ sender: Any?) {

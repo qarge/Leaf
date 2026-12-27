@@ -1267,11 +1267,19 @@ public final class MarkdownEditor: NSObject {
         completionPanel.hide()
     }
 
+    /// Offers suggestions for what was just typed. Only typing does: a caret that comes into a name by a click, an
+    /// arrow or an undo leaves the arrows and Return to the text.
+    func suggestCompletion() {
+        if completionRange == nil { updateCompletion() }
+    }
+
+    /// Shows the suggestions for what is being typed; those shown already stay for the same name only.
     private func updateCompletion() {
         let selection = textView.selectedRange()
         guard textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(),
             textView.selectedRanges.count == 1, selection.length == 0, let window = textView.window,
             let found = completionQuery(at: clamped(selection).location), !found.suggestions.isEmpty,
+            found.range.location == completionRange?.location ?? found.range.location,
             let anchor = screenRect(of: found.range)
         else { return dismissCompletion() }
         completionRange = found.range
@@ -1348,7 +1356,10 @@ public final class MarkdownEditor: NSObject {
     private func accept(_ suggestion: Suggestion) {
         guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.completing(range, with: suggestion.replacement) }
+        _ = run { text, _ in
+            EditCommands.completing(
+                EditCommands.wholeName(from: range, text: text, document: document), with: suggestion.replacement)
+        }
     }
 
     /// Turns the shortcode a typed colon just closed into its emoji.
@@ -1514,7 +1525,7 @@ extension MarkdownEditor: NSTextViewDelegate {
         removeEmptiedTableRow()
         flushInvalidation()
         onTextChange?()
-        updateCompletion()
+        if completionRange != nil { updateCompletion() }
         placeTableButtonSoon()
     }
 
@@ -1522,7 +1533,7 @@ extension MarkdownEditor: NSTextViewDelegate {
     public func textViewDidChangeSelection(_ notification: Notification) {
         flushInvalidation()
         updateRevealedLines()
-        updateCompletion()
+        if completionRange != nil { updateCompletion() }
         centerCaretLineSoon()
         placeTableButtonSoon()
     }

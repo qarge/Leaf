@@ -126,8 +126,9 @@ public actor NoteStore {
     private var fileNumbers: [UUID: FileNumber] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
-    /// The conflict versions of iCloud's that have their copy: one listed again gets no other.
-    private var keptVersions: Set<SHA256.Digest> = []
+    /// The conflict copies made of iCloud's versions, by the note's place and the version's bytes: one listed again
+    /// gets no other while its copy is there.
+    private var keptVersions: [URL: [SHA256.Digest: URL]] = [:]
     /// The notes whose title a save changed since their file was last named after it.
     private var retitled: Set<UUID> = []
     /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
@@ -1222,9 +1223,10 @@ public actor NoteStore {
         for version in conflictVersions(url) {
             guard let theirs = try? coordinatedRead(version.url) else { continue }  // as said above
             let digest = SHA256.hash(data: theirs)
-            if theirs != data, !keptVersions.contains(digest) {
-                do { try Self.writeConflictCopy(theirs, of: url) } catch { continue }  // as said above
-                keptVersions.insert(digest)
+            let isKept = keptVersions[url]?[digest].map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            if theirs != data, !isKept {
+                guard let copy = try? Self.writeConflictCopy(theirs, of: url) else { continue }  // as said above
+                keptVersions[url, default: [:]][digest] = copy
             }
             version.markResolved()
         }
@@ -1775,7 +1777,10 @@ public actor NoteStore {
         return date
     }
 
-    private static func writeConflictCopy(_ data: Data, of url: URL) throws {
+    /// Keeps `data`, another version of the note at `url`, beside it as a note of its own.
+    /// - Returns: the copy.
+    @discardableResult
+    private static func writeConflictCopy(_ data: Data, of url: URL) throws -> URL {
         var copy = data
         var isEncrypted = false
         if let string = String(validating: data, as: UTF8.self) {
@@ -1786,7 +1791,9 @@ public actor NoteStore {
             for key in [SelfDelete.periodKey, SelfDelete.dateKey] where text[key] != nil { text[key] = nil }
             copy = Data(text.text.utf8)
         }
-        try Self.safeWrite(copy, to: NoteNaming.conflictURL(for: url, date: Date(), isEncrypted: isEncrypted))
+        let target = NoteNaming.conflictURL(for: url, date: Date(), isEncrypted: isEncrypted)
+        try Self.safeWrite(copy, to: target)
+        return target
     }
 
     /// Temp file on the same volume → full flush to storage → atomic replace. `replaceItemAt` keeps the

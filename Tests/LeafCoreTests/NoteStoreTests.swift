@@ -676,6 +676,22 @@ import os
         #expect(conflicts.counts == [1, 1])
     }
 
+    /// Kept once is kept for one note, and only while the copy is there.
+    @Test func aConflictVersionIsCopiedForEachNoteAndAgainWhenItsCopyIsGone() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let store = conflicts.store(forgets: false)
+        let (one, two) = (try await store.savedNote("# One"), try await store.savedNote("# Two"))
+        try conflicts.add("theirs")
+        for note in [one, two] { _ = try await store.reloadIfChanged(note) }
+        var copies = try conflicts.copies()
+        #expect(copies.map { $0.lastPathComponent.prefix(4) } == ["One ", "Two "])
+
+        try FileManager.default.removeItem(at: try #require(copies.first))
+        for note in [one, two] { _ = try await store.reloadIfChanged(note) }
+        copies = try conflicts.copies()
+        #expect(copies.map { $0.lastPathComponent.prefix(4) } == ["One ", "Two "])
+    }
+
     /// A copy written into the trash would go with it: the version waits until the note is read where it goes back to.
     @Test func aConflictVersionOfANoteInTheTrashWaitsUntilItIsBack() async throws {
         let conflicts = Conflicts(folder: folder)

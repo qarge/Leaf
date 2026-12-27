@@ -699,6 +699,16 @@ import os
                 "Real 2.md": "# Old",
             ])
         #expect(try contents(of: folder.notes) == ["One.md": "# One", "Linked 2.md": "# Old"])
+
+        // Restored again, what is there already is enough, also under a number of its own.
+        try write("another", to: "cat 2.png", in: shared)
+        _ = try await Backups.restore(backup, into: store)
+        let restored = try contents(of: shared)
+        #expect(restored["cat 2.png"] == "another" && restored["cat 3.png"] == "old cat")
+        let report = try await Backups.restore(backup, into: store)
+        #expect(try contents(of: shared) == restored)
+        #expect(try contents(of: folder.notes) == ["One.md": "# One", "Linked 2.md": "# Old"])
+        #expect(report.restored == 0 && report.replaced == 0)
     }
 
     @Test func aFileThatCannotBeReadStopsTheRestore() async throws {

@@ -367,8 +367,18 @@ public enum Backups {
                         _ = try await store.moveToTrash(target)
                         report.replaced += 1
                     } else {
-                        target = NoteNaming.availableURL(
-                            for: target.lastPathComponent, in: target.deletingLastPathComponent())
+                        let (name, place) = (target.lastPathComponent, target.deletingLastPathComponent())
+                        var number = 1
+                        var taken: Data? = current
+                        while let there = taken, there != saved {
+                            number += 1
+                            target = place.appending(path: NoteNaming.numbered(name, number))
+                            taken = try existingData(at: target)
+                        }
+                        if taken != nil {  // put there by a restore before this one
+                            report.unchanged += 1
+                            continue
+                        }
                         report.restored += 1
                     }
                 } else {

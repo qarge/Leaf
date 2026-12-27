@@ -214,8 +214,9 @@ public final class MarkdownEditor: NSObject {
     private var sidewaysOffsets: [Int: CGFloat] = [:]
     /// The text's width the tables and pictures on screen were drawn for.
     private var drawnViewport: CGFloat = 0
-    /// The token of the observer that follows the view's size. Only `init` and `deinit` touch it.
-    private nonisolated(unsafe) var frameObserver: (any NSObjectProtocol)?
+    /// The tokens of the observers that follow the view's size, an undo and a redo. Only `init` and `deinit` touch
+    /// them.
+    private nonisolated(unsafe) var observers: [any NSObjectProtocol] = []
 
     public override init() {
         scrollView = MarkdownTextView.scrollableTextView()
@@ -237,9 +238,17 @@ public final class MarkdownEditor: NSObject {
         textView.isAutomaticLinkDetectionEnabled = false
         textView.textContainerInset = Self.textInset
         scrollView.postsFrameChangedNotifications = true
-        frameObserver = NotificationCenter.default.addObserver(
-            forName: NSView.frameDidChangeNotification, object: scrollView, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.viewResized() } }
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSView.frameDidChangeNotification, object: scrollView, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.viewResized() } })
+        // With TextKit 2 an undo and a redo change the text without `textDidChange`.
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            observers.append(
+                NotificationCenter.default.addObserver(forName: name, object: undo, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.followChange() }
+                })
+        }
         textView.typingAttributes = style.baseAttributes
         textView.font = style.baseFont
         textView.delegate = self
@@ -251,7 +260,7 @@ public final class MarkdownEditor: NSObject {
 
     // Not `isolated`: built with Xcode 26, that one stops the program when the last reference goes off the main thread.
     deinit {
-        if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
 
     // MARK: Text
@@ -1491,8 +1500,14 @@ extension MarkdownEditor: NSTextViewDelegate {
         return true
     }
 
-    /// Follows an edit: the styling, the app's callback, the suggestions and the table's button.
+    /// Follows an edit. An undo or a redo is followed once it is over (`observers`), whether AppKit calls this or not.
     public func textDidChange(_ notification: Notification) {
+        guard !undo.isUndoing, !undo.isRedoing else { return }
+        followChange()
+    }
+
+    /// The styling, the app's callback, the suggestions and the table's button follow the text.
+    private func followChange() {
         removeEmptiedTableRow()
         flushInvalidation()
         onTextChange?()

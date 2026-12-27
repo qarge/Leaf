@@ -258,6 +258,26 @@ import Testing
         #expect(editor.text == "- [x] task\nnext")
     }
 
+    /// With TextKit 2 AppKit tells the delegate nothing of an undo, and the app saves only what it is told of.
+    @Test func undoAndRedoAreToldAsOneChangeEach() throws {
+        editor.load("kept\n")
+        let undoManager = try #require(editor.textView.undoManager)
+        editor.type("a")
+        endUndoGroup()
+        var texts: [String] = []
+        editor.onTextChange = { texts.append(editor.text) }
+        undoManager.undo()
+        #expect(texts == ["kept\n"])
+        undoManager.redo()
+        #expect(texts == ["kept\n", "kept\na"])
+        undoManager.undo()
+        undoManager.undo()  // nothing left to take back
+        #expect(texts == ["kept\n", "kept\na", "kept\n"])
+        editor.load("another note")
+        endUndoGroup()
+        #expect(texts.count == 3, "no word of the note before reaches the next one")
+    }
+
     // MARK: Marks behind a paragraph
 
     /// The empty line at the end of a note lies in the last paragraph's fragment, but a quote's bars or a rule never

@@ -60,11 +60,15 @@ or program on the Mac. The owner decided (2026-12-06):
   quit before the note locked. Every write of a version 3 block therefore recomputes Leaf's plain key `plain-links` from
   the sealed text and the whole text: the names in `attachments` its links name other than by a sealed link (Markdown
   links and pictures, HTML `<img>`, reference links), percent-encoded and separated by spaces, whether a file by that
-  name exists or not, and the folder's files that an `attachments/…` path or a `[[…` embed anywhere in the text
+  name exists or not (but see below), and the folder's files that an `attachments/…` path or a `[[…` embed anywhere in the text
   points at (`namesPointedAt`; an iCloud placeholder counts as its file). A list of one file called `true` is written
   `./true`, so it cannot be read as an older build's value. It is empty (`plain-links:`) when there are none, and every
   version 3 write carries it, except when the folder of pictures cannot be listed: the key is then left out, and the
-  note is unknown. A merge leaves the key out and the write rebuilds it. `plain-links` is Leaf's key: a line of that
+  note is unknown.
+  A sealed link damaged by hand is no sealed link any more, and its name holds the picture's key, whole or in part
+  (2026-12-27): a name with `.leafpic` or `#key=` in it is listed only when a file has that very name. One that only
+  looks like a key is listed on the same condition; when no such file is there, it may as well be a plain picture still
+  to come, so the whole `plain-links` key is left out, and every original waits. A merge leaves the key out and the write rebuilds it. `plain-links` is Leaf's key: a line of that
   name the person wrote is rewritten by the next version 3 write, as `id` and `created` are.
   `stillNamed` trusts a version 3 note's links only through that list: it counts the note as naming those files and
   nothing else. A note without the key, or with `true` (both from builds before the empty key), is unknown, and the
@@ -133,7 +137,7 @@ or program on the Mac. The owner decided (2026-12-06):
 ## Consequences
 - A note's title is still readable, and so are Leaf's own keys and the names in `plain-links`: the plain files the note
   links or points at anywhere in its text, frontmatter included, and any name typed into an `attachments` link even
-  when no such file exists.
+  when no such file exists, unless it may show a picture's key.
 - Copies made before a note was encrypted (Time Machine, iCloud's versions, Leaf's older backups, exports) keep
   everything. Pictures outside the notes folder's `attachments` are not Leaf's files and stay readable.
 - The sealed pictures of an encrypted note deleted forever stay in `attachments` as files no one can open: the sweep

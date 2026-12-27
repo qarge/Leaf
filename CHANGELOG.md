@@ -113,8 +113,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quitting, or a backup, right after a picture was pasted left an empty picture behind.
 - Back and Forward stopped for good at a note open in its own window; they step over it now.
 - An encrypted note: a click in the Touch ID or password dialog no longer hides the sheet and leaves the note locked; a note archived or deleted while unlocked is locked and its pictures sealed first; when the Mac cannot open the kept password, the lock says so and asks for the password; VoiceOver says what went wrong.
-- The key of a sealed picture showed in the title and the file name of an encrypted note that began with that picture, and both stay readable. A title now holds the picture's description, or the note keeps the name it has; a name that shows a key is replaced the next time the note is unlocked and renamed. A key that was already in a file name may still be in iCloud's history, in backups or in Spotlight.
-- A note renamed or moved in Finder, or on another Mac, while it was open came back at its old place with the next save, so there were two. It is saved where it is now, and the sheet and its own window follow it. One that was also rewritten there stays as two files, so nothing is lost.
+- The key of a sealed picture showed in the title and the file name of an encrypted note that began with that picture, and both stay readable. A title now holds the picture's description, or the note keeps the name it has; a name that shows a key is replaced the next time the note is unlocked and renamed. A sealed picture's link that was damaged by hand showed its key in the note's plain lines (`plain-links`); the next unlock takes it out. A key that was already in a file name or in those lines may still be in iCloud's history, in backups or in Spotlight.
+- A note renamed or moved in Finder, or on another Mac, while it was open came back at its old place with the next save, so there were two. It is saved where it is now, and the sheet and its own window follow it. One that was also replaced there by a file without all of its lines stays as two files, so nothing is lost.
 - When two Macs change a note at once, iCloud keeps one version and used to hide the other from Leaf. The other one is now kept beside it as a conflict copy.
 - Back, a reminder and a link no longer open a note that is in the trash.
 - Delete When Unused left only the archive in use alone; notes in an archive chosen before it are safe from it too.
@@ -140,7 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code blocks: a line starting with `>` inside one is code, and a block may start in a list item ("1. ```sh"), which turned the rest of the note into code.
 - A web address in a link's text or in a table's cell ran on past the bracket or the cell, and the link or picture was lost; an encrypted note left such a picture readable.
 - The outline shows a heading as the note does: "Learning C#" lost its #, "~/.zshrc" its ~.
-- An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever.
+- An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever or encrypted.
 - Exports: a link keeps its `#section`, text right under a table stays under it, a quote with an empty line in it is one box, and a callout inside a quote stands in that quote.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.

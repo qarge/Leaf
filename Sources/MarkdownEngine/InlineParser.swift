@@ -127,6 +127,11 @@ enum InlineParser {
                 if let close = backtickRuns.close(length: run, from: i + run, in: c, end: end) {
                     spans.append(Span(.syntax, NSRange(location: i, length: run)))
                     spans.append(Span(.code, NSRange(location: i + run, length: close - i - run)))
+                    if isTableRow {  // the backslash that keeps a pipe in its cell is not part of the code
+                        for pipe in (i + run)..<close where c[pipe] == ascii("|") && c[pipe - 1] == ascii("\\") {
+                            spans.append(Span(.syntax, NSRange(location: pipe - 1, length: 1)))
+                        }
+                    }
                     spans.append(Span(.syntax, NSRange(location: close, length: run)))
                     i = close + run
                 } else {

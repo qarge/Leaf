@@ -58,6 +58,14 @@ import Testing
         #expect(rows("| a | b |\n|---|---|\n| only |") == ["header:a|b", "delimiter:", "body:only"])
     }
 
+    /// Code in a table cannot hold a bare pipe either; the backslash before it is markup there, and text elsewhere.
+    @Test func anEscapedPipeInCodeIsAPipe() {
+        let html = MarkdownDocument("| `a \\| b\\n` | c |\n|---|---|\n| `\\|\\|` | \\| |").htmlBody
+        #expect(html.contains("<th><code>a | b\\n</code></th><th>c</th>"), "\(html)")
+        #expect(html.contains("<td><code>||</code></td><td>|</td>"), "\(html)")
+        #expect(MarkdownDocument("`a \\| b`").htmlBody.contains("<code>a \\| b</code>"))
+    }
+
     /// A pipe without spaces around it still ends a cell, and the address in it.
     @Test func anAddressEndsWithItsCell() {
         let document = MarkdownDocument("|https://a.b/c|www.d.e\\|f|\n|---|---|")

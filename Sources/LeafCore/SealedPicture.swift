@@ -88,7 +88,10 @@ public enum SealedPicture {
     /// by hand (ADR-0020). However a key of 43 characters is broken in two, one part has 22 of them or more, and the
     /// other leaves over 128 bits of it unknown.
     static func beforeAnyKey(_ line: String) -> String {
-        guard let run = line.firstRange(of: /[A-Za-z0-9_-]{22}/) else { return line }
+        // Counted past control and invisible characters, which hide a key from the eye, or join it again when a file's
+        // name leaves them out.
+        let half = /(?:[A-Za-z0-9_-][\p{C}\p{Default_Ignorable_Code_Point}]*){22}/
+        guard let run = line.firstRange(of: half.matchingSemantics(.unicodeScalar)) else { return line }
         return String(line[..<(line[..<run.lowerBound].lastIndex(where: \.isWhitespace) ?? line.startIndex)])
     }
 

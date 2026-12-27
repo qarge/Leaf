@@ -11,12 +11,10 @@ public enum NoteNaming {
     private static let maxBaseNameBytes = longestName - 3 - 4
 
     /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing.
-    /// In an encrypted note no title shows a picture's key (`SealedPicture.beforeAnyKey`); a caller that does not know
-    /// (nil) has it told by the text, which names the picture's file.
-    public static func title(of body: String, isEncrypted: Bool? = nil) -> String? {
-        let mayHoldKeys = isEncrypted ?? (body.range(of: SealedPicture.fileExtension, options: .literal) != nil)
-        return body.split(whereSeparator: \.isNewline).lazy
-            .map { plainTitle($0, isEncrypted: mayHoldKeys) }.first { !$0.isEmpty }
+    /// In an encrypted note, locked or not, no title shows a picture's key (`SealedPicture.beforeAnyKey`).
+    public static func title(of body: String, isEncrypted: Bool) -> String? {
+        body.split(whereSeparator: \.isNewline).lazy
+            .map { plainTitle($0, isEncrypted: isEncrypted) }.first { !$0.isEmpty }
     }
 
     /// The title as builds before 2026-12-26 made it, without any of these characters: links to the note completed then

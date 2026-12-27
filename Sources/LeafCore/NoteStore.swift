@@ -510,7 +510,8 @@ public actor NoteStore {
                 note.isLocked
                 ? url.lastPathComponent
                 : NoteNaming.fileName(
-                    title: NoteNaming.title(of: note.body), created: note.created ?? Date(),
+                    title: NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted),
+                    created: note.created ?? Date(),
                     untitledPrefix: untitledPrefix)
             opened = note
         } catch {

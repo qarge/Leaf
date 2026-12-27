@@ -20,7 +20,7 @@ import Testing
         ("===\nTitle", "Title"),
     ])
     func titleStripsMarkdown(body: String, title: String) {
-        #expect(NoteNaming.title(of: body) == title)
+        #expect(NoteNaming.title(of: body, isEncrypted: false) == title)
     }
 
     @Test(arguments: [("a = 5 * 3", "a  5  3"), ("~/Notes", "/Notes"), ("Shopping list", "Shopping list"), ("*", "")])
@@ -29,8 +29,8 @@ import Testing
     }
 
     @Test func emptyBodyHasNoTitle() {
-        #expect(NoteNaming.title(of: "") == nil)
-        #expect(NoteNaming.title(of: "\n  \n# \n- ") == nil)
+        #expect(NoteNaming.title(of: "", isEncrypted: false) == nil)
+        #expect(NoteNaming.title(of: "\n  \n# \n- ", isEncrypted: false) == nil)
     }
 
     /// A sealed picture's key, 43 characters of base64url.
@@ -92,13 +92,14 @@ import Testing
     ])
     func aNoteThatIsNotEncryptedKeepsItsTitle(line: String) {
         #expect(NoteNaming.title(of: line, isEncrypted: false) == line)
-        #expect(NoteNaming.title(of: line) == line, "a caller that does not know")
     }
 
-    @Test func aCallerThatDoesNotKnowIsToldByTheText() {
-        #expect(
-            NoteNaming.title(of: "Look: ![](attachments/x.leafpic#key \(Self.key))")
-                == "Look: ![](attachments/x.leafpic#key")
+    /// Characters nobody sees do not hide a key, and those a file's name leaves out would join it again there.
+    @Test(arguments: ["\u{7}", "\t", "\u{200B}", "\u{200D}", "\u{AD}", "\u{2060}", "\u{FE0F}", "\u{FEFF}"])
+    func invisibleCharactersHideNoKey(character: String) {
+        let hidden = Self.key.map(String.init).joined(separator: character)
+        #expect(NoteNaming.title(of: "Look: x.leafpic# key=\(hidden)", isEncrypted: true) == "Look: x.leafpic#")
+        #expect(NoteNaming.title(of: "👨‍👩‍👧 at home", isEncrypted: true) == "👨‍👩‍👧 at home")
     }
 
     /// Notes an earlier build named after such a line: a name made from theirs leaves the key out.

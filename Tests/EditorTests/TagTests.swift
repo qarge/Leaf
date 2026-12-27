@@ -304,6 +304,8 @@ import Testing
         ("‸", "| ‸ |  |\n| --- | --- |\n|  |  |"),
         ("note‸", "note\n| ‸ |  |\n| --- | --- |\n|  |  |"),
         ("abc‸def", "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef"),
+        ("abc\r\n‸\r\ndef", "abc\r\n| ‸ |  |\n| --- | --- |\n|  |  |\r\ndef"),
+        ("abc\r‸\rdef", "abc\r| ‸ |  |\n| --- | --- |\n|  |  |\rdef"),
     ])
     func aNewTableHasTheCaretInItsFirstCell(before: String, after: String) {
         #expect(EditCommandsTests.run(before, Self.insertTable) == after)
@@ -521,5 +523,20 @@ import Testing
             EditCommandsTests.run("before\n| a‸ |\n| --- |", Self.table(.deleteTable)) == "before‸",
             "at the end of the text, the line break before it goes")
         #expect(EditCommandsTests.run("plain‸", Self.table(.rowBelow)) == nil, "outside a table")
+    }
+
+    /// Every line keeps its own line break, a new row gets the header's, and the caret lands in its cell.
+    @Test(
+        arguments: [
+            (.rowBelow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |"),
+            (.rowAbove, "| a |\r\n| - |\r\n| 1 |\n| 2‸ |\r\n", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |\r\n"),
+            (.deleteRow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |\r\nafter", "| a |\r\n| - |\r\n| ‸2 |\r\nafter"),
+            (.columnAfter, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |  |\r\n| - | --- |\r\n| 1 | ‸ |\n| 2 |  |"),
+            (.align(.left), "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| :--- |\r\n| 1‸ |\n| 2 |"),
+            (.deleteTable, "before\r\n| a‸ |\r\n| - |\r\nafter", "before\r\n‸after"),
+            (.deleteTable, "before\r\n| a‸ |\r\n| - |", "before‸"),
+        ] as [(TableAction, String, String)])
+    func aTableKeepsItsLineBreaks(action: TableAction, before: String, after: String) {
+        #expect(EditCommandsTests.run(before, Self.table(action)) == after)
     }
 }

@@ -71,7 +71,6 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - **Not yet supported:**
   - HTML blocks and inline HTML;
   - reference links and definitions;
-  - GFM tables (Stage 3);
   - `#hashtag`, `[[wiki link]]` and `(@reminder)` are Leaf's own extensions, not CommonMark.
 - **Lazy continuation** of quotes and list items is not modelled: each line is classified from its own prefix.
 - **Link destinations** nest parentheses at most 32 deep, a limit CommonMark allows and cmark also sets.

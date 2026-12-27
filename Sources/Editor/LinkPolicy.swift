@@ -8,8 +8,8 @@ import MarkdownEngine
 /// opened, a `leaf:` link opens a note or a search. Anything else asks first, and so does the `leaf:` command that
 /// writes a note (`new`).
 public enum LinkPolicy {
-    /// The action for a link's destination as written in the note, or `nil` when it is not something to follow
-    /// (no scheme: a relative path, an anchor).
+    /// The action for a link's destination, a Markdown link's without its escapes (`LinkScheme.unescaped`), which could
+    /// hide its scheme; or `nil` when it is not something to follow (no scheme: a relative path, an anchor).
     public static func action(for destination: String) -> LinkAction? {
         let written = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let scheme = LinkScheme.of(written) else { return nil }

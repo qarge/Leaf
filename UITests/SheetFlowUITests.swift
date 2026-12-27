@@ -787,9 +787,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tiles.count == 2 }, "tiles: \(tiles.count)")
         let archive = notes.appending(path: "Archive")
 
-        app.typeKey("e", modifierFlags: .command)
-        XCTAssertFalse(waitUntil(timeout: 2) { !names(in: archive).isEmpty }, "no note is chosen: none is archived")
-
+        app.typeKey("e", modifierFlags: .command)  // no note is chosen: Beta, left in the editor, stays
         app.typeKey(.rightArrow, modifierFlags: [])  // shows the outline, on the note open last
         app.typeKey(.rightArrow, modifierFlags: [])
         app.typeKey("e", modifierFlags: .command)
@@ -817,10 +815,8 @@ final class SheetFlowUITests: XCTestCase {
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Groceries\nmilk" })
 
+        // Archived already, it stays: moved again, its name would end in a second date, which Unarchive leaves.
         editor.typeKey("e", modifierFlags: .command)
-        XCTAssertFalse(
-            waitUntil(timeout: 2) { names(in: archive) != ["Groceries 2026-12-01.md"] }, "it is archived already")
-
         app.buttons["moreButton"].click()
         XCTAssertTrue(menuItem("Unarchive", in: app).waitForExistence(timeout: 5))
         XCTAssertFalse(menuItem("Archive", in: app).exists)

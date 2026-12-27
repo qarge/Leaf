@@ -86,7 +86,7 @@ public final class MarkdownDocument {
         var spans = record.parsed.spans
         if let inline = record.parsed.inlineRange, !inline.isEmpty {
             let characters = characters(of: record)
-            let inlineSpans = InlineParser.parse(characters, range: inline)
+            let inlineSpans = InlineParser.parse(characters, range: inline, isTableRow: record.parsed.info.isTable)
             spans += inlineSpans
             // A reminder counts only in an unticked checklist item (ADR-0017).
             if record.parsed.spans.contains(where: \.kind.isUntickedTask),

@@ -58,6 +58,14 @@ import Testing
         #expect(rows("| a | b |\n|---|---|\n| only |") == ["header:a|b", "delimiter:", "body:only"])
     }
 
+    /// A pipe without spaces around it still ends a cell, and the address in it.
+    @Test func anAddressEndsWithItsCell() {
+        let document = MarkdownDocument("|https://a.b/c|www.d.e\\|f|\n|---|---|")
+        let addresses = document.spans(inLineAt: 0).compactMap { if case .url(let url) = $0.kind { url } else { nil } }
+        #expect(addresses == ["https://a.b/c", "http://www.d.e\\|f"], "an escaped pipe is text")
+        #expect(styled("https://a.b/c|d") == [Pair(.url("https://a.b/c|d"), "https://a.b/c|d")], "outside a table")
+    }
+
     @Test func pipesAreMarkedAsRules() {
         let document = MarkdownDocument("| a | b |\n|---|---|\n| 1 | 2 |")
         let rules = document.spans(inLineAt: 0).filter { $0.kind == .tableRule }

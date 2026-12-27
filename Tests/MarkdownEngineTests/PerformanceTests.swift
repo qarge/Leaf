@@ -58,7 +58,7 @@ import Testing
     /// quadratic one 16 times, whatever the machine; the release times are printed.
     @Test(arguments: [
         "[a](", "![a](", "[a](x[", "[a](x (", "[a](x \"\\\"", "[[a](b)", "*a", "**a", "*a**", "_a ", "==a", "~~a",
-        "[[a", "`a", "<ab:",
+        "[[a", "`a", "<ab:", "[a www.b ", "[a www.b](c)",
     ])
     func aLineOfOneOpeningOverAndOverIsParsedInLinearTime(unit: String) {
         func line(_ length: Int) -> String { String(repeating: unit, count: length / unit.utf16.count) }
@@ -91,6 +91,14 @@ import Testing
 
     @Test func aURLEndingInManyParenthesesIsReadInLinearTime() {
         expectLinear("http://a + ))))") { parsing("http://a" + String(repeating: ")", count: $0)) }
+    }
+
+    /// Each address belongs to the innermost picture around it: the ones outside do not look at it again.
+    @Test func addressesInNestedPicturesAreReadInLinearTime() {
+        expectLinear("![a www.b + ](x)") { length in
+            let depth = length / 14
+            return parsing(String(repeating: "![a www.b ", count: depth) + String(repeating: "](x)", count: depth))
+        }
     }
 
     /// The inline parse of `line`, its characters read beforehand.

@@ -153,6 +153,26 @@ import Testing
             ])
     }
 
+    /// An address in a link's text or a picture's alt text ends with it, and is part of that link, not one of its own.
+    @Test func anAddressInALinksTextIsItsText() {
+        #expect(
+            styled("[Docs at https://example.com/docs](https://example.com/docs)")
+                == [Pair(.link(destination: "https://example.com/docs"), "Docs at https://example.com/docs")])
+        #expect(
+            styled("![Logo www.acme.com](attachments/x.png) www.b.c")
+                == [
+                    Pair(.image(source: "attachments/x.png"), "Logo www.acme.com"),
+                    Pair(.url("http://www.b.c"), "www.b.c"),
+                ])
+        #expect(styled("[a <https://b.c> d](u)") == [Pair(.link(destination: "u"), "a <https://b.c> d")])
+        #expect(
+            styled("[see https://example.com/a[1]]") == [
+                Pair(.url("https://example.com/a[1]"), "https://example.com/a[1]")
+            ], "brackets that are no link: the address ends at the one that closes them")
+        #expect(
+            styled("https://example.com/a]b") == [Pair(.url("https://example.com/a]b"), "https://example.com/a]b")])
+    }
+
     // MARK: Robustness
 
     @Test(arguments: [

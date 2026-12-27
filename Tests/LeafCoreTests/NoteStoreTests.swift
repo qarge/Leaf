@@ -848,6 +848,19 @@ import os
         #expect(note.text["color"] == "red" && note.text["pinned"] == "true")
     }
 
+    /// The very file Leaf wrote is the note whatever another program did in it: a line deleted there is merged, not
+    /// brought back by a second file under the old name.
+    @Test func aNoteMovedAndShortenedOutsideIsFollowed() async throws {
+        var note = try await store.savedNote("# Plan\none\n\ntwo\n\nthree")
+        let place = try moveOutside(note, to: "Work/Plan.md")
+        try Data(try readString(place).replacing("one\n\n", with: "").utf8).write(to: place)
+        note.body += "\nfour"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.body == "# Plan\ntwo\n\nthree\nfour")
+        #expect(try allMarkdownFiles() == ["Work/Plan.md"])
+    }
+
     /// A note opened before, whose file is gone now, does not keep another from being found in the place it had.
     @Test func aNoteMovedToAPlaceAnotherOneHadIsFollowed() async throws {
         var note = try await store.savedNote("# Plan\none")
@@ -893,6 +906,33 @@ import os
         let next = try moveOutside(note, to: "Todo.md")
         note.body = "typed again"
         #expect(try await store.save(note).url.isSameFile(as: next), "it has its id now")
+    }
+
+    /// Opened again, as at a launch or after a look at another note, a file without an id is another note each time:
+    /// whichever of them an editor shows is followed.
+    @Test(arguments: [0, 1])
+    func aFileWithoutAnIDOpenedAgainIsFollowed(shown: Int) async throws {
+        let url = try folder.write("one", to: "Todo.md")
+        var note = try await [store.open(url), store.open(url)][shown]
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        note.body = "two"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Work/Renamed.md"])
+    }
+
+    /// The first note is gone, so its copy, opened again, is the note with that id now.
+    @Test func aCopyOpenedAgainAfterTheFirstNoteIsGoneIsFollowed() async throws {
+        let first = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: first.url, to: copy)
+        #expect(try await store.open(copy).id != first.id)
+        try FileManager.default.removeItem(at: first.url)
+        var note = try await store.open(copy)
+        #expect(note.id == first.id)
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        note.body = "two"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Work/Renamed.md"])
     }
 
     @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {

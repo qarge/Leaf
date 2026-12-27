@@ -33,10 +33,12 @@ public actor NoteStore {
     }
 
     /// Which file one is on this Mac, for as long as no program replaces it: a rename or a move on its disk keeps both
-    /// numbers, and a copy has its own.
-    private struct FileNumber: Equatable {
+    /// numbers, and a copy has its own. The creation date tells it from a later file on a disk that uses numbers
+    /// again.
+    private struct FileIdentity: Equatable {
         private let disk: Int
         private let file: Int
+        private let created: Date?
 
         /// Nil for a file that cannot be looked at: nothing is known by it.
         init?(of url: URL) {
@@ -44,7 +46,7 @@ public actor NoteStore {
                 atPath: url.resolvingSymlinksInPath().path)
             guard let disk = attributes?[.systemNumber] as? Int, let file = attributes?[.systemFileNumber] as? Int
             else { return nil }
-            (self.disk, self.file) = (disk, file)
+            (self.disk, self.file, created) = (disk, file, attributes?[.creationDate] as? Date)
         }
     }
 
@@ -121,9 +123,9 @@ public actor NoteStore {
     /// and `lock` make it the base again, so no line the person wrote stays in the store (ADR-0020).
     private var sealedTexts: [UUID: String] = [:]
     private var urls: [UUID: URL] = [:]
-    /// The files that do not hold the id of the note they were opened as, until its first save: they had none, or that
-    /// of the note they are a copy of.
-    private var fileNumbers: [UUID: FileNumber] = [:]
+    /// Each note's file as last read or written. The id in the file may be missing, or that of the note it is a copy
+    /// of, until the note's first save.
+    private var identities: [UUID: FileIdentity] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
     /// The conflict copies made of iCloud's versions, by the note's place and the version's bytes: one listed again
@@ -268,7 +270,7 @@ public actor NoteStore {
         baseTexts[id] = string
         sealedTexts[id] = nil
         urls[id] = url
-        fileNumbers[id] = ownID == nil ? FileNumber(of: url) : nil
+        identities[id] = FileIdentity(of: url)
         if NoteCipher.isSealed(text.body) { encrypted.insert(id) } else { encrypted.remove(id) }
         return Note(id: id, url: url, text: text)
     }
@@ -356,7 +358,7 @@ public actor NoteStore {
         sealedTexts[note.id] = note.lock == nil ? nil : String(decoding: written, as: UTF8.self)
         pendingDisk[note.id] = nil
         urls[note.id] = note.url
-        fileNumbers[note.id] = nil
+        identities[note.id] = FileIdentity(of: note.url)  // written, it is a new file
         if note.isEncrypted { encrypted.insert(note.id) } else { encrypted.remove(note.id) }
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
         countJournalChange()  // also once it ends: another store's sweep may have begun during it
@@ -479,24 +481,32 @@ public actor NoteStore {
     /// The base of a note that is plain on disk; nil for a sealed one, and one not read yet.
     private func plainBase(of id: UUID) -> String? { encrypted.contains(id) ? nil : baseTexts[id] }
 
-    /// Where the note's file, known by its id or its number, is now that none is at `url`: in the notes folder, a
-    /// notebook or an archive, never the trash. Nil when it is still there, was never written (no `base`), or is found
-    /// nowhere.
+    /// Where the note's file is now that none is at `url`: in the notes folder, a notebook or an archive, never the
+    /// trash. Nil when it is still there, was never written (no `base`), or is found nowhere.
     ///
-    /// A copy has the same id, and may be older than the note, or sealed where the note is plain: the file is the one
-    /// with the bytes Leaf read or wrote last, of the hash `base`, or else one that only added to them (`text`, nil
-    /// when they are sealed or not known), so that a merge takes nothing out of the note.
+    /// It is the very file Leaf read or wrote last, whatever was written in it since. Another program or a sync may
+    /// have put a new file there, known by the note's id. A copy has that id too, and may be older than the note, or
+    /// sealed where the note is plain: the file is the one with the bytes Leaf read or wrote last, of the hash `base`,
+    /// or else one that only added to them (`text`, nil when they are sealed or not known), so that a merge takes
+    /// nothing out of the note.
     private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
         guard let base, !manager.fileExists(atPath: url.path), !manager.fileExists(atPath: evicted.path) else {
             return nil
         }
+        let places = [folder] + notebooks() + archives
+        // Before the copies below, and whichever other note this file was opened as: a file without an id is another
+        // one each time.
+        if let own = identities[id], let file = Self.noteFiles(in: places).first(where: { FileIdentity(of: $0) == own })
+        {
+            return file
+        }
         // A copy open as a note of its own is not this one, though its file holds this id until its next save.
-        let taken = fileNumbers.filter { $0.key != id }.values
+        let taken = identities.filter { $0.key != id }.values
         var grown: URL?
-        for file in files(ofNoteID: id, numbered: fileNumbers[id], in: [folder] + notebooks() + archives)
-        where !taken.contains(where: { $0 == FileNumber(of: file) }) {
+        for file in files(ofNoteID: id, in: places)
+        where !taken.contains(where: { $0 == FileIdentity(of: file) }) {
             guard let data = try? Data(contentsOf: file) else { continue }  // gone since it was found: not the one
             if SHA256.hash(data: data).hex == base { return file }
             if grown == nil, let text, Self.holdsEveryLine(of: text, data) { grown = file }
@@ -1241,7 +1251,7 @@ public actor NoteStore {
         guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
         let data = try coordinatedRead(note.url)
         keepConflictVersions(of: note.url, besides: data)
-        if fileNumbers[note.id] != nil { fileNumbers[note.id] = FileNumber(of: note.url) }  // written again, it is new
+        identities[note.id] = FileIdentity(of: note.url)  // written again by another program, it may be a new one
         let digest = SHA256.hash(data: data)
         guard bases[note.id].flatMap({ $0 }) != digest || note.url != place else { return nil }
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(note.url) }
@@ -1319,20 +1329,21 @@ public actor NoteStore {
         return files(ofNoteID: id, in: [folder] + notebooks()).first { _ in true }
     }
 
-    /// The notes in `folders` whose frontmatter holds `id`, or the one file with `number` when the note's file is known
-    /// by that (`fileNumbers`), read one by one as they are asked for. What cannot be listed or read is passed over:
-    /// the note is not found there.
+    /// The notes in `folders` whose frontmatter holds `id`, read one by one as they are asked for. What cannot be
+    /// listed or read is passed over: the note is not found there.
     // ponytail: reads every note file until it is found; an id → path cache if large folders make it slow.
-    private nonisolated func files(
-        ofNoteID id: UUID, numbered number: FileNumber? = nil, in folders: [URL]
-    ) -> some Sequence<URL> {
-        folders.lazy.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { file in  // as said above
-            if let number { return FileNumber(of: file) == number }
+    private nonisolated func files(ofNoteID id: UUID, in folders: [URL]) -> some Sequence<URL> {
+        Self.noteFiles(in: folders).lazy.filter { file in
             guard let data = try? Data(contentsOf: file),  // as said above
                 let string = String(validating: data, as: UTF8.self)
             else { return false }
             return NoteText(parsing: string)[Self.idKey].flatMap(UUID.init(uuidString:)) == id
         }
+    }
+
+    /// The notes in each of `folders`, listed as they are asked for; one that cannot be listed is passed over.
+    private static func noteFiles(in folders: [URL]) -> some Sequence<URL> {
+        folders.lazy.flatMap { (try? noteFiles(in: $0)) ?? [] }  // as said above
     }
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.

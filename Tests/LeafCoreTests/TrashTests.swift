@@ -57,8 +57,8 @@ import Testing
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Old plan"])
     }
 
-    /// Back, a reminder's click and a link open what this finds: opened from the trash, a note would be written there and
-    /// go with it.
+    /// Back, a reminder's click and a link open what this finds: opened from the trash, a note would be written there
+    /// and go with it.
     @Test func aNoteInTheTrashIsNotFoundByItsID() async throws {
         let loose = try await store.savedNote("# One")
         let stacked = try await store.savedNote("# Two", in: try await store.createNotebook(named: "Work"))

@@ -37,8 +37,9 @@ import Testing
     /// A sealed picture's key, 43 characters of base64url.
     private static let key = "Q7f-kZ_3mXvB9rTdLw2NcYpHs8uGaJe5oWiKq1CyRtU"
 
-    /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays plain.
-    /// A whole link leaves its words. With any other, the title ends before the first word that may hold half a key.
+    /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays
+    /// plain. A whole link leaves its words. With any other, the title ends before the first word that may hold half a
+    /// key.
     @Test(arguments: [
         ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
         ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),

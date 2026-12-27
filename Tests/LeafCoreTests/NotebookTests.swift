@@ -29,8 +29,8 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
-    /// Most disks do not tell letter case apart: a notebook "Attachments" would be the folder of pictures, and one called
-    /// "archive" the archive, gone from the notebooks once Leaf uses it.
+    /// Most disks do not tell letter case apart: a notebook "Attachments" would be the folder of pictures, and one
+    /// called "archive" the archive, gone from the notebooks once Leaf uses it.
     @Test(arguments: ["Attachments", "ATTACHMENTS", "attachments", "archive", "Archive", "ARCHIVE"])
     func leafsOwnFoldersNameNoNotebook(name: String) async throws {
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: name) }
@@ -213,7 +213,7 @@ import Testing
         let work = try await store.createNotebook(named: "Work")
         try Data().write(to: work.appending(path: ".DS_Store"))
         let note = work.appending(path: "From another Mac.md")
-        let sync = Presenter(of: work) { try? Data("new".utf8).write(to: note) }
+        let sync = Presenter(of: work) { try? Data("new".utf8).write(to: note) }  // checked below
         NSFileCoordinator.addFilePresenter(sync)
         defer { NSFileCoordinator.removeFilePresenter(sync) }
 

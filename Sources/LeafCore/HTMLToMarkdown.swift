@@ -55,8 +55,8 @@ public enum HTMLToMarkdown {
         var lists: [(isOrdered: Bool, count: Int)] = []
         /// The addresses of the links that are open; nil for an `<a>` without one.
         var links: [String?] = []
-        /// The marks around text (`**`, `*`, `~~`, `` ` ``) that are open, outermost first. One is written with the first
-        /// text after its tag.
+        /// The marks around text (`**`, `*`, `~~`, `` ` ``) that are open, outermost first. One is written with the
+        /// first text after its tag.
         var marks: [(mark: String, isWritten: Bool)] = []
         /// Inside a table's cell, whose text stays on one line.
         var isInCell = false

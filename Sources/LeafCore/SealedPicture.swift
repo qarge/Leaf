@@ -74,8 +74,8 @@ public enum SealedPicture {
         return relativePath + keyMarker + encoded
     }
 
-    /// `line` with each whole link to a sealed picture replaced by its words, a picture's without the width, for a title
-    /// or a file's name: the key lives in its link alone (ADR-0020).
+    /// `line` with each whole link to a sealed picture replaced by its words, a picture's without the width, for a
+    /// title or a file's name: the key lives in its link alone (ADR-0020).
     static func withoutWholeLinks(_ line: String) -> String {
         guard line.contains("=") else { return line }
         return line.replacing(/!?\[([^\[\]]*)\]\(<?[^()<>]*#key=[A-Za-z0-9_-]{43}>?\)( ?)/) { link in

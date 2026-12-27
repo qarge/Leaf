@@ -137,8 +137,8 @@ public actor NoteStore {
     /// The archive folders used before this one: notes already archived stay where they are (Settings says so), and
     /// may link a picture.
     nonisolated let pastArchives: [URL]
-    /// Every folder archived notes may be in: the one in use, those used before, and `Archive` in the notes folder, where
-    /// they go unless another was chosen.
+    /// Every folder archived notes may be in: the one in use, those used before, and `Archive` in the notes folder,
+    /// where they go unless another was chosen.
     private nonisolated var archives: [URL] {
         [archiveFolder, folder.appending(path: Self.archiveName, directoryHint: .isDirectory)] + pastArchives
     }
@@ -1150,8 +1150,8 @@ public actor NoteStore {
     }
 
     /// Writes every version iCloud holds in conflict with the file at `url`, whose bytes are `data`, as a conflict copy
-    /// beside it, and only then marks it resolved; one with the file's own bytes needs no copy. A version that cannot be
-    /// read or written stays unresolved for the next time the note is read.
+    /// beside it, and only then marks it resolved; one with the file's own bytes needs no copy. A version that cannot
+    /// be read or written stays unresolved for the next time the note is read.
     private func keepConflictVersions(of url: URL, besides data: Data) {
         for version in conflictVersions(url) {
             guard let theirs = try? coordinatedRead(version.url) else { continue }  // as said above
@@ -1166,11 +1166,11 @@ public actor NoteStore {
 
     // MARK: Changes made on disk
 
-    /// The note as it is now on disk, if the file changed since we last read or wrote it, or was renamed or moved outside
-    /// Leaf since `note` was taken: its `url` is then the new place, and its text may be the same.
-    /// Returns `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits, then
-    /// call `acceptDiskVersion`; if the editor could not take it, just save, which merges or keeps a conflict copy.
-    /// An unlocked note comes back unlocked, its new version opened with its key (which throws when another password
+    /// The note as it is now on disk, if the file changed since we last read or wrote it, or was renamed or moved
+    /// outside Leaf since `note` was taken: its `url` is then the new place, and its text may be the same. Returns
+    /// `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits, then call
+    /// `acceptDiskVersion`; if the editor could not take it, just save, which merges or keeps a conflict copy. An
+    /// unlocked note comes back unlocked, its new version opened with its key (which throws when another password
     /// sealed it); a locked one comes back locked.
     public func reloadIfChanged(_ note: Note) throws -> Note? {
         let place = note.url
@@ -1255,14 +1255,14 @@ public actor NoteStore {
         return files(ofNoteID: id, in: [folder] + notebooks()).first { _ in true }
     }
 
-    /// The notes in `folders` whose frontmatter holds `id`, read one by one as they are asked for. What cannot be listed
-    /// or read is passed over: the note is not found there.
+    /// The notes in `folders` whose frontmatter holds `id`, read one by one as they are asked for. What cannot be
+    /// listed or read is passed over: the note is not found there.
     // ponytail: reads every note file until it is found; an id → path cache if large folders make it slow.
     private nonisolated func files(ofNoteID id: UUID, in folders: [URL]) -> some Sequence<URL> {
-        folders.lazy.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { file in
-            guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self) else {
-                return false
-            }
+        folders.lazy.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { file in  // as said above
+            guard let data = try? Data(contentsOf: file),  // as said above
+                let string = String(validating: data, as: UTF8.self)
+            else { return false }
             return NoteText(parsing: string)[Self.idKey].flatMap(UUID.init(uuidString:)) == id
         }
     }
@@ -1383,9 +1383,9 @@ public actor NoteStore {
 
     // MARK: Notebooks
 
-    /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash) and Leaf's own
-    /// (`isOwnFolder`) are not notebooks. One of those that is not the archive in use shows while a note lies in it, put
-    /// there in Finder or by an earlier build, so that no note is out of reach.
+    /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash) and Leaf's
+    /// own (`isOwnFolder`) are not notebooks. One of those that is not the archive in use shows while a note lies in
+    /// it, put there in Finder or by an earlier build, so that no note is out of reach.
     public nonisolated func notebooks() -> [URL] {
         // What cannot be listed or looked at is not shown. A note deleted from it lies loose in the trash, in no stack.
         let items = (try? folder.items(prefetching: [.isDirectoryKey, .isPackageKey])) ?? []
@@ -1412,8 +1412,8 @@ public actor NoteStore {
         [Attachments.folderName, archiveName].contains { name.caseInsensitiveCompare($0) == .orderedSame }
     }
 
-    /// Whether a folder directly inside the notes folder is one of Leaf's own, which no notebook may be: it has the name
-    /// of one, or it is the archive in use.
+    /// Whether a folder directly inside the notes folder is one of Leaf's own, which no notebook may be: it has the
+    /// name of one, or it is the archive in use.
     private nonisolated func isOwnFolder(_ url: URL) -> Bool {
         Self.isOwnFolderName(url.lastPathComponent) || url.isSameFile(as: archiveFolder)
     }

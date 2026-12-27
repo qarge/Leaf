@@ -614,8 +614,9 @@ import os
                     versions.withLock(\.self).map { url in
                         NoteStore.ConflictVersion(url: url) {
                             if forgets { versions.withLock { $0.removeAll { $0 == url } } }
-                            let names = (try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? []
-                            copiesWhenResolved.withLock { $0.append(names.count { $0.contains("(conflict ") }) }
+                            let files = (try? notes.items()) ?? []  // not listed: no copy counts, and the test fails
+                            let count = files.count { $0.lastPathComponent.contains("(conflict ") }
+                            copiesWhenResolved.withLock { $0.append(count) }
                         }
                     }
                 })
@@ -891,8 +892,8 @@ import os
         #expect(try readString(note.url) == "newer")
     }
 
-    /// A notebook deleted outside Leaf while a note in it is open comes back with the note at the next save (the owner's
-    /// choice, 2026-10-01), instead of every save failing (audit DS-15).
+    /// A notebook deleted outside Leaf while a note in it is open comes back with the note at the next save (the
+    /// owner's choice, 2026-10-01), instead of every save failing (audit DS-15).
     @Test func aSaveMakesTheNotesFolderAgainWhenItWasRemoved() async throws {
         let notebook = try await store.createNotebook(named: "Work")
         var note = try await store.savedNote("first", in: notebook)

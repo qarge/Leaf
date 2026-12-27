@@ -46,7 +46,7 @@ import Testing
     /// with spaces stays one word, sorted, each once.
     @Test func thePlainLinksIntoAttachmentsAreListedByName() throws {
         let sealed = SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())
-        let names = { (text: String) in PictureSealing.plainLinkNames(in: text, notesFolder: notes) }
+        let names = { (text: String) in PictureSealing.plainLinkNames(in: text, notesFolder: notes).names }
         #expect(names("![](attachments/a.png)") == ["a.png"], "the file need not exist")
         #expect(
             names("[dl](attachments/doc.pdf) ![](attachments/a.png) ![](attachments/a.png)") == ["a.png", "doc.pdf"])

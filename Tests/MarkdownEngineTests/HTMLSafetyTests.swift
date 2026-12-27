@@ -58,6 +58,20 @@ import Testing
         #expect(html("[[Other note]]").contains("href=\"./Other%20note.md\""), "spaces are still encoded")
     }
 
+    /// The `#` of a fragment stays one; in the name of a note or a picture beside the page it is encoded.
+    @Test(arguments: [
+        ("[a](https://example.com/docs#install)", "href=\"https://example.com/docs#install\""),
+        ("https://example.com/#/a#b", "href=\"https://example.com/#/a#b\""),
+        ("[a](Other.md#install)", "href=\"Other.md#install\""), ("[a](#install)", "href=\"#install\""),
+        ("![a](https://example.com/a.svg#b)", "src=\"https://example.com/a.svg#b\""),
+        ("[a](C#.md)", "href=\"C%23.md\""), ("[a](C%23.md#install)", "href=\"C%23.md#install\""),
+        ("[[C#]]", "href=\"./C%23.md\""), ("[[v1.x#2]]", "href=\"./v1.x%232.md\""),
+        ("![a](attachments/a.b#1.png)", "src=\"attachments/a.b%231.png\""),
+    ])
+    func aFragmentStaysAndANameIsEncoded(markdown: String, address: String) {
+        #expect(html(markdown).contains(address), "\(html(markdown))")
+    }
+
     /// AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures they become links to
     /// them (audit ED-6).
     @Test func webPicturesCanBeLeftOutAsLinks() {

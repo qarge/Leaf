@@ -287,12 +287,12 @@ enum HTMLRenderer {
             let alt = content.replacing(/<[^>]*>/, with: "")
             if !pictures.showsWeb, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
             let size = width.map { " width=\"\($0)\"" } ?? ""
-            let address = pictures.address(source).map(escape) ?? url(source)
+            let address = pictures.address(source).map(escape) ?? url(source, isFile: true)
             return "<img src=\"\(address)\" alt=\"\(alt)\"\(size)>"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name):
             // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).
-            return "<a class=\"wiki\" href=\"\(url("./" + name + ".md"))\">\(content)</a>"
+            return "<a class=\"wiki\" href=\"\(url("./" + name + ".md", isFile: true))\">\(content)</a>"
         case .heading, .codeBlock, .codeToken, .reminder: return content
         }
     }
@@ -330,9 +330,15 @@ enum HTMLRenderer {
         scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 
-    /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.
-    private static func url(_ destination: String) -> String {
+    /// A destination fit for an attribute: percent-encoded where it has to be, then escaped. `isFile` says that a
+    /// relative one names a file and no place in it.
+    private static func url(_ destination: String, isFile: Bool = false) -> String {
         guard isAllowed(destination) else { return "#" }
+        // A `#` begins a fragment, but a relative path may have one in a name ("C#.md"): there it does so only at the
+        // start or after a file's extension.
+        let path = String(destination.unicodeScalars.prefix { $0 != "#" })
+        let hasFragment =
+            isWeb(destination) || !isFile && (path.isEmpty || !(path as NSString).pathExtension.isEmpty)
         // An escape already written (`A%20B.png`) stays as it is; any other `%` is a literal one and is encoded
         // (review RV-7). Everything else outside the allowed set is encoded as usual.
         var text = ""
@@ -343,8 +349,8 @@ enum HTMLRenderer {
                 && scalars[index + 2].properties.isASCIIHexDigit
             if scalar == "%", !isEscape {
                 text += "%25"
-            } else if scalar == "%" {
-                text += "%"
+            } else if scalar == "%" || scalar == "#" && hasFragment {
+                text.unicodeScalars.append(scalar)
             } else {
                 text += String(scalar).addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? ""
             }

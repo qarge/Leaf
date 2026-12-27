@@ -64,11 +64,15 @@ or program on the Mac. The owner decided (2026-12-06):
   points at (`namesPointedAt`; an iCloud placeholder counts as its file). A list of one file called `true` is written
   `./true`, so it cannot be read as an older build's value. It is empty (`plain-links:`) when there are none, and every
   version 3 write carries it, except when the folder of pictures cannot be listed: the key is then left out, and the
-  note is unknown.
+  note is unknown. Links are read in any letter case, percent-encoded letters included (`Attachments.readings`).
   A sealed link damaged by hand is no sealed link any more, and its name holds the picture's key, whole or in part
-  (2026-12-27). A name with `.leafpic` or `#key=` in it, or one that looks like a key, is therefore listed as it is
-  only when a file has that very name. Otherwise the list has its digest, `sha256-` and 64 hexadecimal digits: it shows
-  nothing of a key, and still keeps a plain picture of that name that comes later from iCloud or another Mac. A merge
+  (2026-12-27). A name with `.leafpic` or `#key=` in it, or one that looks like a key, is therefore listed only
+  when a file has that very name. Without one, what is left of a sealed link (the first two) names no plain file and is
+  left out. Any other may name a plain picture still to come from iCloud or another Mac, so `unlisted/` stands for it, a
+  word no file's name can be: such a note is unknown too, and Encrypt's message names it, since only the picture's coming
+  or a change of that link helps. A digest of the name was tried and dropped: a key deleted character by character left
+  one digest a save in the file's history, each guessed from the last. Builds before 2026-12-27 take a list with
+  `unlisted/` for a whole one. A merge
   leaves the key out and the write rebuilds it. `plain-links` is Leaf's key: a line of that name the person wrote is
   rewritten by the next version 3 write, as `id` and `created` are.
   `stillNamed` trusts a version 3 note's links only through that list: it counts the note as naming those files and

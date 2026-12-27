@@ -141,6 +141,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A web address in a link's text or in a table's cell ran on past the bracket or the cell, and the link or picture was lost; an encrypted note left such a picture readable.
 - The outline shows a heading as the note does: "Learning C#" lost its #, "~/.zshrc" its ~.
 - An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever or encrypted.
+- A picture whose name has letters outside English, linked percent-encoded in another letter case (`снимок.png` for `Снимок.png`, as after a rename in Finder), could be deleted for good when another note that showed it was encrypted. The link is read in any letter case now.
 - Exports: a link keeps its `#section`, text right under a table stays under it, a quote with an empty line in it is one box, and a callout inside a quote stands in that quote.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.

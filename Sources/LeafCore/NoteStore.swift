@@ -410,10 +410,7 @@ public actor NoteStore {
         guard holdsNotesByTitle(note.url.deletingLastPathComponent()) else { return note }
         // Locked, its title cannot be read (and an empty editor's would be none): it keeps its name.
         guard !note.isLocked, note.lock != nil || !encrypted.contains(note.id) else { return note }
-        let created = note.created ?? Date()
-        let name = NoteNaming.fileName(
-            title: NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted), created: created,
-            untitledPrefix: untitledPrefix)
+        let name = Self.fileName(of: note, at: note.url, untitledPrefix: untitledPrefix)
         guard retitled.contains(note.id) || !NoteNaming.matches(note.url, fileName: name) else { return note }
         let folder = note.url.deletingLastPathComponent()
         let target = NoteNaming.availableURL(for: name, in: folder, current: note.url)
@@ -431,6 +428,14 @@ public actor NoteStore {
         note.url = target
         urls[note.id] = target
         return note
+    }
+
+    /// The name `note`, whose file is at `url`, gets from its title. An encrypted one with no title to show keeps the
+    /// name it has, unless that holds part of a picture's key.
+    private static func fileName(of note: Note, at url: URL, untitledPrefix: String) -> String {
+        let title = NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted)
+        if title == nil, note.isEncrypted, !NoteNaming.showsKey(url) { return url.lastPathComponent }
+        return NoteNaming.fileName(title: title, created: note.created ?? Date(), untitledPrefix: untitledPrefix)
     }
 
     /// `note` at the place the store knows its file to be, after a move made through the store.
@@ -550,11 +555,7 @@ public actor NoteStore {
     private func moveOut(_ url: URL, of note: Note?, into place: URL, untitledPrefix: String) throws -> URL {
         var name = url.lastPathComponent
         // A locked note's title cannot be read: it keeps its name, like a file that is not text.
-        if let note, !note.isLocked {
-            name = NoteNaming.fileName(
-                title: NoteNaming.title(of: note.body, isEncrypted: note.isEncrypted), created: note.created ?? Date(),
-                untitledPrefix: untitledPrefix)
-        }
+        if let note, !note.isLocked { name = Self.fileName(of: note, at: url, untitledPrefix: untitledPrefix) }
         let target = NoteNaming.availableURL(for: name, in: place)
         try coordinatedMove(url, to: target)
         // Out of the trash, the note forgets when it went in (review RV-6).

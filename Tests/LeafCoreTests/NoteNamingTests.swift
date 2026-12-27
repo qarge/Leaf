@@ -39,19 +39,20 @@ import Testing
 
     /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays
     /// plain. A whole link leaves its words. With any other, the title ends before the first word that may hold half a
-    /// key.
+    /// key. A line left with nothing gives no title: the next one may be what the note was encrypted for.
     @Test(arguments: [
-        ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
+        ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", nil),
         ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
         ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
         ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
-        ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
-        ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
-        ("![[x.leafpic#key=\(key)]]\nMilk", "Milk"),
+        ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", nil),
+        ("**![](attachments/x.leafpic#key=\(key))**\nMilk", nil),
+        ("![[x.leafpic#key=\(key)]]\nMilk", nil),
         ("![](attachments/x.leafpic#key= \(key))\nMilk", "![](attachments/x.leafpic#key="),
-        ("![](attachments/x.leafpic#key\(key))\nMilk", "Milk"),
-        ("![](attachments/x.leafpic#key%3D\(key))\nMilk", "Milk"),
-        ("![](attachments/x.leafpic%23key=\(key))\nMilk", "Milk"),
+        ("![](attachments/x.leafpic#key\(key))\nMilk", nil),
+        ("![](attachments/x.leafpic#key%3D\(key))\nMilk", nil),
+        ("![](attachments/x.leafpic%23key=\(key))\nMilk", nil),
+        ("```\n===\n- [x] \nMilk", "Milk"),
         ("Look: \(key.suffix(22)))", "Look:"),
         ("1. \(key.suffix(22))", "1."),
         ("Look: \(key.suffix(21)))", "Look: \(key.suffix(21)))"),
@@ -64,7 +65,7 @@ import Testing
             String(repeating: "long ", count: 44) + "long"
         ),
     ])
-    func aTitleNeverHoldsAPicturesKey(body: String, title: String) {
+    func aTitleNeverHoldsAPicturesKey(body: String, title: String?) {
         #expect(NoteNaming.title(of: body, isEncrypted: true) == title)
     }
 

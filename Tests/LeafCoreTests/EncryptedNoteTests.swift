@@ -383,6 +383,23 @@ import Testing
         #expect(try folder.markdownFiles().map(\.lastPathComponent) == [note.url.lastPathComponent])
     }
 
+    /// With no title to show, the note is not named after its next line, which may be what it was encrypted for.
+    @Test(arguments: [
+        ("![](KEY)\npassword: hunter2", "Diary"), ("KEY\npassword: hunter2", "Diary"), ("", "Diary"),
+        ("Look\npassword: hunter2", "Look"),
+    ])
+    func anEncryptedNoteWithoutATitleKeepsItsName(body: String, name: String) async throws {
+        let link = SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())
+        var note = try await encryptedNote("# Diary\none")
+        note.body = body.replacing("KEY", with: link)
+        note = try await store.renameToMatchTitle(try await store.save(note), untitledPrefix: "Untitled")
+        #expect(note.url.lastPathComponent == name + ".md")
+
+        _ = try await store.archive(note)
+        note = try await store.unarchive(note, untitledPrefix: "Untitled")
+        #expect(note.url.lastPathComponent.hasPrefix(name))
+    }
+
     @Test func picturesStayWhileAnEncryptedNoteCouldLinkToThem() async throws {
         _ = try await encryptedNote("# Diary\n![](attachments/a.png)")
         let picture = folder.notes.appending(path: "attachments/a.png")

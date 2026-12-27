@@ -583,6 +583,113 @@ import os
         #expect(other.url.lastPathComponent == "Budget 2.md")
     }
 
+    // MARK: Conflict versions iCloud keeps
+
+    /// iCloud's side of a conflict: the versions it lists until each is resolved, and how many conflict copies were on
+    /// disk as each one was.
+    private struct Conflicts {
+        let versions = OSAllocatedUnfairLock<[URL]>(initialState: [])
+        let copiesWhenResolved = OSAllocatedUnfairLock<[Int]>(initialState: [])
+        let folder: TemporaryFolder
+        var listed: [URL] { versions.withLock { $0 } }
+        var counts: [Int] { copiesWhenResolved.withLock { $0 } }
+
+        /// A version with `text`, or one that cannot be read.
+        func add(_ text: String?) throws {
+            let url = folder.url.appending(path: UUID().uuidString)
+            if let text { try Data(text.utf8).write(to: url) }
+            versions.withLock { $0.append(url) }
+        }
+
+        func copies() throws -> [URL] {
+            try folder.markdownFiles().filter { $0.lastPathComponent.contains("(conflict ") }
+        }
+
+        /// A store that asks this one. With `forgets` false, iCloud lists a version again after it was resolved.
+        func store(forgets: Bool = true) -> NoteStore {
+            let (versions, copiesWhenResolved, notes) = (versions, copiesWhenResolved, folder.notes)
+            return NoteStore(
+                folder: folder.notes, recoveryFolder: folder.recovery, readFile: { try Data(contentsOf: $0) },
+                conflictVersions: { _ in
+                    versions.withLock(\.self).map { url in
+                        NoteStore.ConflictVersion(url: url) {
+                            if forgets { versions.withLock { $0.removeAll { $0 == url } } }
+                            let names = (try? FileManager.default.contentsOfDirectory(atPath: notes.path)) ?? []
+                            copiesWhenResolved.withLock { $0.append(names.count { $0.contains("(conflict ") }) }
+                        }
+                    }
+                })
+        }
+    }
+
+    /// Two Macs wrote the note apart: iCloud keeps one text as the file, and the others where nobody sees them.
+    @Test func iCloudsConflictVersionsAreKeptAsCopiesBeforeTheyAreResolved() async throws {
+        let note = try await store.savedNote("# Trip\n\nmine")
+        let file = try readString(note.url)
+        let conflicts = Conflicts(folder: folder)
+        for text in ["theirs", "the iPad's"] { try conflicts.add(file.replacing("mine", with: text)) }
+        try conflicts.add(file)
+
+        let opened = try await conflicts.store().open(note.url)
+        #expect(opened.body == "# Trip\n\nmine")
+        let copies = try conflicts.copies().map { NoteText(parsing: try readString($0)) }
+        #expect(Set(copies.map(\.body)) == ["# Trip\n\ntheirs", "# Trip\n\nthe iPad's"], "none for the same text")
+        #expect(Set(copies.map { $0["id"] } + [note.id.uuidString]).count == 3, "each is a note of its own")
+        #expect(
+            conflicts.counts == [1, 2, 2], "each copy is there before its version goes")
+        #expect(conflicts.listed.isEmpty)
+    }
+
+    @Test func aConflictVersionThatCannotBeKeptWaitsForTheNextReading() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let note = try await store.savedNote("mine")
+        let store = conflicts.store()
+        let opened = try await store.open(note.url)
+
+        try conflicts.add(nil)
+        #expect(try await store.reloadIfChanged(opened) == nil)
+        #expect(conflicts.listed.count == 1, "it cannot be read")
+
+        try Data("theirs".utf8).write(to: try #require(conflicts.listed.first))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.notes.path)
+        #expect(try await store.reloadIfChanged(opened) == nil)
+        restorePermissions(of: folder.notes.path)
+        #expect(conflicts.listed.count == 1, "its copy cannot be written")
+        #expect(try conflicts.copies().isEmpty)
+
+        #expect(try await store.reloadIfChanged(opened) == nil, "the note's own file is as it was")
+        #expect(try conflicts.copies().map(readString) == ["theirs"])
+        #expect(conflicts.listed.isEmpty)
+    }
+
+    /// Should iCloud list a version again after it was resolved, the copy, itself a change in the folder that has the
+    /// note read again, would make another without end.
+    @Test func aConflictVersionListedAgainIsCopiedOnce() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let note = try await store.savedNote("mine")
+        try conflicts.add("theirs")
+        let store = conflicts.store(forgets: false)
+        let opened = try await store.open(note.url)
+        _ = try await store.reloadIfChanged(opened)
+        #expect(try conflicts.copies().count == 1)
+        #expect(conflicts.counts == [1, 1])
+    }
+
+    @Test func anEncryptedConflictVersionStaysSealed() async throws {
+        let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
+        var note = try await store.encrypt(try await store.savedNote("# Diary\nfirst"), with: lock, hint: nil)
+        let conflicts = Conflicts(folder: folder)
+        let theirs = try readString(note.url)
+        try conflicts.add(theirs)
+        note.body = "# Diary\nsecond"
+        note = try await store.save(note)
+
+        _ = try await conflicts.store().open(note.url)
+        let copy = NoteText(parsing: try readString(try #require(try conflicts.copies().first)))
+        #expect(copy.body == NoteText(parsing: theirs).body)
+        #expect(try copy.opened(with: lock).body == "# Diary\nfirst")
+    }
+
     /// Another program may write the id in small letters: it is the same id.
     @Test func aNoteIsFoundByAnIDInSmallLetters() async throws {
         let id = UUID()

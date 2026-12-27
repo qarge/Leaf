@@ -24,6 +24,14 @@ public actor NoteStore {
         let file: String?
     }
 
+    /// A version of a file iCloud keeps beside the one it chose, after two Macs wrote the file apart.
+    struct ConflictVersion {
+        /// Where its contents are.
+        let url: URL
+        /// Tells iCloud it is taken care of: it is not listed again.
+        let markResolved: () -> Void
+    }
+
     /// A save as the recovery journal holds it.
     struct RecoveryEntry: Codable {
         /// The note's own identifier.
@@ -99,6 +107,8 @@ public actor NoteStore {
     private var urls: [UUID: URL] = [:]
     /// The notes sealed on disk, as last read or written: `save` never writes one of them in plain text (ADR-0018).
     private var encrypted: Set<UUID> = []
+    /// The conflict versions of iCloud's that have their copy: one listed again gets no other.
+    private var keptVersions: Set<SHA256.Digest> = []
     /// The notes whose title a save changed since their file was last named after it.
     private var retitled: Set<UUID> = []
     /// Notes whose entry could not be recovered nor moved aside, so it still has the note's own journal name: the
@@ -153,6 +163,8 @@ public actor NoteStore {
     let beforeRemovingOriginal: @Sendable (URL) -> Void
     /// Runs as the sweep starts reading the folder for links. Tests replace it to hold the walk up.
     let lookingForLinks: @Sendable () -> Void
+    /// The versions iCloud holds in conflict with a file. Tests replace it: a real conflict takes two Macs.
+    let conflictVersions: @Sendable (URL) -> [ConflictVersion]
 
     /// A store for one notes folder. The one opened last for a recovery folder is the one that removes the
     /// originals of sealed pictures.
@@ -172,7 +184,8 @@ public actor NoteStore {
         discardPicture: @escaping @Sendable (URL) throws -> Void = NoteStore.moveToSystemTrash,
         entryDate: @escaping @Sendable (URL) throws -> Date = NoteStore.modificationDate,
         beforeRemovingOriginal: @escaping @Sendable (URL) -> Void = { _ in },
-        lookingForLinks: @escaping @Sendable () -> Void = {}
+        lookingForLinks: @escaping @Sendable () -> Void = {},
+        conflictVersions: @escaping @Sendable (URL) -> [ConflictVersion] = NoteStore.unresolvedConflictVersions
     ) {
         self.folder = folder
         self.recoveryFolder = recoveryFolder
@@ -191,6 +204,7 @@ public actor NoteStore {
         self.entryDate = entryDate
         self.beforeRemovingOriginal = beforeRemovingOriginal
         self.lookingForLinks = lookingForLinks
+        self.conflictVersions = conflictVersions
     }
 
     // MARK: Notes
@@ -214,6 +228,7 @@ public actor NoteStore {
     /// duplicate) gets a fresh one in memory; the file itself is not touched until the next save.
     public func open(_ url: URL) throws -> Note {
         let data = try coordinatedRead(url)
+        keepConflictVersions(of: url, besides: data)
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(url) }
         var text = NoteText(parsing: string)
         var ownID = text[Self.idKey].flatMap(UUID.init(uuidString:))
@@ -1125,6 +1140,30 @@ public actor NoteStore {
         }
     }
 
+    // MARK: Conflict versions iCloud keeps
+
+    /// The versions iCloud holds in conflict with the file at `url`; none for a file outside iCloud.
+    private static func unresolvedConflictVersions(of url: URL) -> [ConflictVersion] {
+        (NSFileVersion.unresolvedConflictVersionsOfItem(at: url.resolvingSymlinksInPath()) ?? []).map { version in
+            ConflictVersion(url: version.url) { version.isResolved = true }
+        }
+    }
+
+    /// Writes every version iCloud holds in conflict with the file at `url`, whose bytes are `data`, as a conflict copy
+    /// beside it, and only then marks it resolved; one with the file's own bytes needs no copy. A version that cannot be
+    /// read or written stays unresolved for the next time the note is read.
+    private func keepConflictVersions(of url: URL, besides data: Data) {
+        for version in conflictVersions(url) {
+            guard let theirs = try? coordinatedRead(version.url) else { continue }  // as said above
+            let digest = SHA256.hash(data: theirs)
+            if theirs != data, !keptVersions.contains(digest) {
+                do { try Self.writeConflictCopy(theirs, of: url) } catch { continue }  // as said above
+                keptVersions.insert(digest)
+            }
+            version.markResolved()
+        }
+    }
+
     // MARK: Changes made on disk
 
     /// The note as it is now on disk, if the file changed since we last read or wrote it, or was renamed or moved outside
@@ -1138,6 +1177,7 @@ public actor NoteStore {
         let note = followed(note)
         guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
         let data = try coordinatedRead(note.url)
+        keepConflictVersions(of: note.url, besides: data)
         let digest = SHA256.hash(data: data)
         guard bases[note.id].flatMap({ $0 }) != digest || note.url != place else { return nil }
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(note.url) }

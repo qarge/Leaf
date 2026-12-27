@@ -1865,7 +1865,8 @@ public actor NoteStore {
     }
 
     /// Only a file this store holds moves or is deleted for good: one of another notes folder, shown by a gallery that
-    /// still holds the folder left in Settings, would leave that folder for this one's trash, archive or notebooks.
+    /// still holds the folder left in Settings, would leave that folder for this one's trash, archive or notebooks. Nor
+    /// does one in an archive used before: it may be that folder's.
     private func requireHeld(_ url: URL) throws {
         guard url.isInside(folder) || url.isInside(archiveFolder) else {
             throw NoteStoreError.notInStore(url)

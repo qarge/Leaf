@@ -959,6 +959,25 @@ import os
         #expect(try allMarkdownFiles() == ["Work/Renamed.md"])
     }
 
+    /// An archive used before may be another notes folder's, and a gallery still showing it must not send its notes to
+    /// this one's trash. A note moved into it while open is saved there under the name it has, and stays there.
+    @Test func aNoteInAnEarlierArchiveIsSavedThereAndNotMovedOut() async throws {
+        let archive = folder.url.appending(path: "Old archive")
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery, pastArchives: [archive])
+        var note = try await store.savedNote("# Plan\none")
+        let place = archive.appending(path: "Plan.md")
+        try FileManager.default.moveItem(at: note.url, to: place)
+        note.body = "# Trip\ntwo"
+        let saved = try await store.save(note)
+        #expect(saved.url.isSameFile(as: place))
+        #expect(try await store.renameToMatchTitle(saved, untitledPrefix: "Untitled").url == saved.url)
+        await #expect(throws: NoteStoreError.notInStore(saved.url)) { try await store.moveToTrash(saved.url) }
+        await #expect(throws: NoteStoreError.notInStore(saved.url)) { try await store.archive(saved) }
+        #expect(NoteText(parsing: try readString(place)).body == "# Trip\ntwo")
+        #expect(try allMarkdownFiles().isEmpty)
+    }
+
     @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {
         var note = try await store.savedNote("one")
         let copy = folder.notes.appending(path: "A copy.md")

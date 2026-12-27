@@ -676,6 +676,22 @@ import os
         #expect(conflicts.counts == [1, 1])
     }
 
+    /// A copy written into the trash would go with it: the version waits until the note is read where it goes back to.
+    @Test func aConflictVersionOfANoteInTheTrashWaitsUntilItIsBack() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let store = conflicts.store()
+        let trashed = try await store.moveToTrash(try await store.savedNote("# Trip\nmine").url)
+        try conflicts.add("theirs")
+
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        #expect(conflicts.listed.count == 1)
+        #expect(try await store.trashFolder.items(options: []).isEmpty)
+
+        _ = try await store.open(back)
+        #expect(try conflicts.copies().map(readString) == ["theirs"])
+        #expect(conflicts.listed.isEmpty)
+    }
+
     @Test func anEncryptedConflictVersionStaysSealed() async throws {
         let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
         var note = try await store.encrypt(try await store.savedNote("# Diary\nfirst"), with: lock, hint: nil)

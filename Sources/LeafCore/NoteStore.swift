@@ -1215,8 +1215,10 @@ public actor NoteStore {
 
     /// Writes every version iCloud holds in conflict with the file at `url`, whose bytes are `data`, as a conflict copy
     /// beside it, and only then marks it resolved; one with the file's own bytes needs no copy. A version that cannot
-    /// be read or written stays unresolved for the next time the note is read.
+    /// be read or written stays unresolved for the next time the note is read, and so does one of a note in the trash,
+    /// where the copy would be deleted with it.
     private func keepConflictVersions(of url: URL, besides data: Data) {
+        guard !url.isInside(trashFolder) else { return }
         for version in conflictVersions(url) {
             guard let theirs = try? coordinatedRead(version.url) else { continue }  // as said above
             let digest = SHA256.hash(data: theirs)

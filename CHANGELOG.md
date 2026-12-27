@@ -105,6 +105,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Note from Clipboard, Clipboard to Inbox and the Inbox itself: their shortcuts (⌃⌥V, ⌃⌥I), menu items, the Add to Leaf Inbox service, `leaf://append` and the Add to Inbox Shortcuts action. New Leaf Note from selected text and `leaf://new` stay.
 
 ### Fixed
+- New Note always opens a new note. Text typed while the note before was still being saved kept New Note from opening one; now it goes into the new note. New Note no longer hands out today's note, or a note waiting in another notebook, because nothing was typed in it yet.
+- ⌘E and Delete Note in the gallery or Settings acted on the note left in the editor, out of sight. In the gallery they now take the note chosen with the arrow keys, and File's other note commands wait until a note is in view.
+- A note opened from the archive offers Unarchive in its More menu, and stays open as it goes back. Archive used to give it a second date in its name.
+- Move, Archive, Unarchive and Delete in the gallery failed for a note in its own window whose title had just changed.
+- A note opened and typed in while the notes folder was still opening is no longer replaced by the last note. New Note, Today's Note and the New Leaf Note service wait for the folder instead of doing nothing, and the notes' own windows come back after a restore.
+- Quitting, or a backup, right after a picture was pasted left an empty picture behind.
+- Back and Forward stopped for good at a note open in its own window; they step over it now.
+- An encrypted note: a click in the Touch ID or password dialog no longer hides the sheet and leaves the note locked; a note archived or deleted while unlocked is locked and its pictures sealed first; when the Mac cannot open the kept password, the lock says so and asks for the password; VoiceOver says what went wrong.
+- Old notes leave the trash on their day while Leaf runs, not only when it starts.
+- The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.
+- In a low sheet, menus and the list in Move to Notebook scroll instead of running past the sheet's edge.
+- Closing the gallery's search gives the arrows and Return back to the notes. A search from a note, a tag or a link looks through all the notes, whatever place or filter the gallery was left on. A stack's card and a question about its notes no longer show at once.
+- The empty gallery, Welcome and Settings name the shortcuts as they are set.
 - The import from Apple Notes could, rarely, wait for good for a program that had already ended.
 - Encrypting a note no longer deletes the originals of its pictures when the `attachments` folder is a link to another folder, which notes kept elsewhere may use too, nor later, when that other notes folder is opened, or a note there is encrypted or deleted forever, however the note's link to the picture is written. Encrypt says so, instead of promising to try again.
 - Empty Trash and Delete Forever no longer delete files outside the notes folder when `.trash` there is a link to another folder.

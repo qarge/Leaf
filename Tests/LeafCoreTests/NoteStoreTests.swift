@@ -816,6 +816,53 @@ import os
         #expect(note.text["color"] == "red" && note.text["pinned"] == "true")
     }
 
+    /// A note opened before, whose file is gone now, does not keep another from being found in the place it had.
+    @Test func aNoteMovedToAPlaceAnotherOneHadIsFollowed() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let other = try await store.savedNote("# Other", in: try await store.createNotebook(named: "Work"))
+        try FileManager.default.removeItem(at: other.url)
+        let place = try moveOutside(note, to: "Work/Other.md")
+        note.body = "# Plan\ntwo"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Work/Other.md"])
+    }
+
+    /// A copy made in Finder is open as a note of its own, though its file holds the first one's id until it is saved.
+    @Test func aCopyOpenAsANoteOfItsOwnIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        let opened = try await store.open(copy)
+        #expect(opened.id != note.id)
+        try FileManager.default.removeItem(at: note.url)
+        note.body = "two"
+        #expect(try await store.save(note).url == note.url)
+        #expect(await store.current(opened).url == copy)
+    }
+
+    /// A file from another program has no id until its first save, nor has a copy one of its own: the file is known by
+    /// its number, also after the other program wrote it again.
+    @Test(arguments: [nil, "one\ntwo"])
+    func aFileWithoutAnIDIsFollowed(rewritten: String?) async throws {
+        let url = try folder.write("one", to: "Todo.md")
+        var note = try await store.open(url)
+        if let rewritten {
+            try folder.write(rewritten, to: "Todo.md")
+            note = try #require(try await store.reloadIfChanged(note))
+            await store.acceptDiskVersion(of: note)
+        }
+        try folder.write("one", to: "Another.md")
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        note.body = "typed"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Another.md", "Work/Renamed.md"])
+
+        let next = try moveOutside(note, to: "Todo.md")
+        note.body = "typed again"
+        #expect(try await store.save(note).url.isSameFile(as: next), "it has its id now")
+    }
+
     @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {
         var note = try await store.savedNote("one")
         let copy = folder.notes.appending(path: "A copy.md")

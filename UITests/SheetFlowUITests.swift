@@ -156,6 +156,7 @@ final class SheetFlowUITests: XCTestCase {
         XCTAssertTrue(
             waitUntil(timeout: 20) { (editor.value as? String) == "Second pasted last" },
             "shows: \(editor.value ?? "nothing")")
+        editor.typeKey(.escape, modifierFlags: [])  // the file takes its title's name as the sheet hides
         XCTAssertTrue(
             waitUntil(timeout: 20) { noteNames() == ["First.md", "Second pasted last.md"] }, "notes: \(noteNames())")
         XCTAssertTrue(savedText(of: notes.appending(path: "First.md")).hasSuffix("First"), "and nothing more")

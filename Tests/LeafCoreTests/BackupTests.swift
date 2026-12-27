@@ -81,6 +81,50 @@ import os
         #expect(copied["Notes/Work/Two.md"] == "# Two")
     }
 
+    /// Pictures kept in one place for several folders of notes: the editor shows them through the link.
+    @Test func aLinkedFolderOfPicturesIsInTheBackup() async throws {
+        try write("![](attachments/cat.png)", to: "One.md")
+        let shared = folder.url.appending(path: "Shared pictures")
+        try write("png", to: "cat.png", in: shared)
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: folder.notes), withDestinationURL: shared)
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        #expect(try contents(of: backup.url)["Notes/attachments/cat.png"] == "png")
+
+        await #expect(throws: BackupError.insideNotes(shared)) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: shared, reason: .manual)
+        }
+        try FileManager.default.moveItem(at: shared, to: folder.url.appending(path: "Unmounted"))
+        await #expect(throws: BackupError.self, "a backup without the pictures says so") {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        }
+    }
+
+    @Test func aLinkedNoteIsInTheBackup() async throws {
+        try write("# Elsewhere", to: "Real.md", in: folder.url.appending(path: "Other"))
+        try FileManager.default.createDirectory(
+            at: folder.notes.appending(path: "Work"), withIntermediateDirectories: true)
+        let link = folder.notes.appending(path: "Work/Linked.md")
+        let note = folder.url.appending(path: "Other/Real.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
+
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        #expect(try contents(of: backup.url)["Notes/Work/Linked.md"] == "# Elsewhere")
+        #expect(backup.noteCount == 1)
+
+        try FileManager.default.removeItem(at: note)
+        let error = await #expect(throws: BackupError.self) {
+            try await Backups.make(
+                notesFolder: folder.notes, archiveFolder: outsideArchive, into: backups, reason: .manual)
+        }
+        #expect(error?.errorDescription?.contains("Work/Linked.md") == true, "the words name the link")
+    }
+
     @Test func anArchiveInsideTheNotesFolderIsCopiedWithTheNotes() async throws {
         try write("# Old", to: "Archive/Old 2026-09-01.md")
         let backup = try await Backups.make(
@@ -626,6 +670,35 @@ import os
         #expect(notes["Written since.md"] == "# Written since", "a note written since stays")
         #expect(try contents(of: outsideArchive)["Old 2026-09-01.md"] == "# Old")
         #expect(await store.summaries(in: store.trashFolder).map(\.title) == ["Changed"])
+    }
+
+    /// What lies outside the notes folder, behind a link, may be another folder's too: it stays as it is now.
+    @Test func aRestoreReplacesNothingBehindALink() async throws {
+        let shared = folder.url.appending(path: "Shared")
+        try write("old cat", to: "cat.png", in: shared)
+        try write("dog", to: "dog.png", in: shared)
+        try write("# Old", to: "Real.md", in: shared)
+        try write("# One", to: "One.md")
+        try FileManager.default.createSymbolicLink(
+            at: Attachments.folder(in: folder.notes), withDestinationURL: shared)
+        try FileManager.default.createSymbolicLink(
+            at: folder.notes.appending(path: "Linked.md"), withDestinationURL: shared.appending(path: "Real.md"))
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery)
+        let backup = try await Backups.make(
+            notesFolder: folder.notes, archiveFolder: store.archiveFolder, into: backups, reason: .manual)
+
+        try write("new cat", to: "cat.png", in: shared)
+        try FileManager.default.removeItem(at: shared.appending(path: "dog.png"))
+        try write("# New", to: "Real.md", in: shared)
+        try FileManager.default.removeItem(at: folder.notes.appending(path: "One.md"))
+        _ = try await Backups.restore(backup, into: store)
+
+        #expect(
+            try contents(of: shared) == [
+                "cat.png": "new cat", "cat 2.png": "old cat", "dog.png": "dog", "Real.md": "# New",
+                "Real 2.md": "# Old",
+            ])
+        #expect(try contents(of: folder.notes) == ["One.md": "# One", "Linked 2.md": "# Old"])
     }
 
     @Test func aFileThatCannotBeReadStopsTheRestore() async throws {

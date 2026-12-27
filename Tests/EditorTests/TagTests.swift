@@ -155,6 +155,8 @@ import Testing
         ("[[Kit‸ and [[Groceries]]", "c", "[[Kitchen plans]]‸ and [[Groceries]]"),
         ("todo #p‸ject now", "r", "todo #project‸ now"),
         ("(#p‸)", "r", "(#project‸)"),
+        ("off :rock‸t: now", "e", "off 🚀‸ now"),
+        ("off :rock‸t now", "e", "off 🚀‸t now"),
     ])
     func aSuggestionReplacesTheWholeName(before: String, typed: String, after: String) {
         let (editor, window) = makeEditor()

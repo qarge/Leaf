@@ -326,6 +326,11 @@ enum EditCommands {
             selection: NSRange(location: range.location + (text as NSString).length, length: 0))
     }
 
+    private static func isShortcodeCharacter(_ unit: UInt16) -> Bool {
+        (0x61...0x7A).contains(unit) || (0x41...0x5A).contains(unit) || (0x30...0x39).contains(unit)
+            || unit == 0x5F || unit == 0x2B || unit == 0x2D
+    }
+
     /// The colon starting a shortcode that runs up to `end`, if the characters between are shortcode characters.
     private static func shortcodeStart(text: NSString, document: MarkdownDocument, end: Int) -> Int? {
         let line = document.line(containing: end)
@@ -333,10 +338,7 @@ enum EditCommands {
         while index > line.range.location {
             let unit = text.character(at: index - 1)
             guard unit == 0x3A else {
-                let isNameCharacter =
-                    (0x61...0x7A).contains(unit) || (0x41...0x5A).contains(unit)
-                    || (0x30...0x39).contains(unit) || unit == 0x5F || unit == 0x2B || unit == 0x2D
-                guard isNameCharacter, end - index < longestShortcode else { return nil }
+                guard isShortcodeCharacter(unit), end - index < longestShortcode else { return nil }
                 index -= 1
                 continue
             }
@@ -678,8 +680,8 @@ enum EditCommands {
         )
     }
 
-    /// `range`, the part of a wiki link or a tag typed so far, up to the end of the name it is in. A link's closing
-    /// brackets count too.
+    /// `range`, the part of a wiki link, a tag or a shortcode typed so far, up to the end of the name it is in. A
+    /// link's closing brackets and a shortcode's closing colon count too.
     static func wholeName(from range: NSRange, text: NSString, document: MarkdownDocument) -> NSRange {
         let lineEnd = NSMaxRange(document.line(containing: range.location).range)
         var end = NSMaxRange(range)
@@ -694,8 +696,10 @@ enum EditCommands {
                 return range  // not closed: what follows is text
             }
             end += 2
-        default:  // a shortcode
-            return range
+        default:  // a shortcode's colon
+            while end < lineEnd, isShortcodeCharacter(text.character(at: end)) { end += 1 }
+            guard end < lineEnd, text.character(at: end) == 0x3A else { return range }  // not closed either
+            end += 1
         }
         return NSRange(location: range.location, length: end - range.location)
     }

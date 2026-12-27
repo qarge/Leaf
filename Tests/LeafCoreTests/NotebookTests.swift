@@ -206,4 +206,38 @@ import Testing
         #expect(await store.summaries(in: home).isEmpty)
         await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepsNotes: true) }
     }
+
+    /// A sync puts a note into the notebook after Leaf looked and before the folder goes, while the removal waits for
+    /// the others that use the folder.
+    @Test func aNoteThatArrivesWhileANotebookIsDeletedStays() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        try Data().write(to: work.appending(path: ".DS_Store"))
+        let note = work.appending(path: "From another Mac.md")
+        let sync = Presenter(of: work) { try? Data("new".utf8).write(to: note) }
+        NSFileCoordinator.addFilePresenter(sync)
+        defer { NSFileCoordinator.removeFilePresenter(sync) }
+
+        #expect(try await store.deleteNotebook(work, keepsNotes: false) == false)
+        #expect(try readString(note) == "new")
+        NSFileCoordinator.removeFilePresenter(sync)
+        #expect(try await store.deleteNotebook(work, keepsNotes: true), "with only Finder's own file left it goes")
+        #expect(!FileManager.default.fileExists(atPath: work.path))
+    }
+
+    /// Another program that shows a folder: `onDeletion` runs once someone waits to delete it.
+    private final class Presenter: NSObject, NSFilePresenter, Sendable {
+        let presentedItemURL: URL?
+        let presentedItemOperationQueue = OperationQueue()
+        let onDeletion: @Sendable () -> Void
+
+        init(of folder: URL, onDeletion: @escaping @Sendable () -> Void) {
+            presentedItemURL = folder
+            self.onDeletion = onDeletion
+        }
+
+        func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+            onDeletion()
+            completionHandler(nil)
+        }
+    }
 }

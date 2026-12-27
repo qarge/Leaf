@@ -718,14 +718,21 @@ public actor NoteStore {
         return texts.count
     }
 
-    /// Removes a folder once nothing but Finder's `.DS_Store` is left in it.
+    /// Removes a folder once nothing but Finder's `.DS_Store` is left in it, never with what comes into it meanwhile.
     /// - Returns: false when something else kept it.
     @discardableResult
     private func removeIfEmpty(_ folder: URL) throws -> Bool {
         let left = try folder.items(options: [])
         guard left.allSatisfy({ $0.lastPathComponent == ".DS_Store" }) else { return false }
-        try Self.coordinated(writing: folder, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
-        return true
+        var isRemoved = true
+        try Self.coordinated(writing: folder, options: .forDeleting) { folder in
+            try? FileManager.default.removeItem(at: folder.appending(path: ".DS_Store"))  // left, the folder stays
+            // Refuses a folder that holds anything. Of a link only the link goes, not the folder it leads to.
+            guard Darwin.remove(folder.path) != 0 else { return }
+            guard errno == ENOTEMPTY else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            isRemoved = false
+        }
+        return isRemoved
     }
 
     // MARK: Plain originals of sealed pictures

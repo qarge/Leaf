@@ -243,14 +243,45 @@ extension SheetController {
         gallery.update(summaries, selecting: url)
     }
 
+    // MARK: File's commands
+
+    /// The note is in view, for File's commands to act on: behind the gallery or Settings it is out of sight.
+    var showsNote: Bool { isSheetShown && mode == .editor }
+
+    /// The note the arrows outlined in the gallery, while the gallery is in view.
+    private var outlinedNote: NoteSummary? { isSheetShown && mode == .gallery ? gallery.outlinedNote : nil }
+
+    /// The open note is in the archive already: archived again, it got a second day in its name.
+    var isNoteArchived: Bool { store.map { isNote(note?.url, in: $0.archiveFolder) } ?? false }
+
+    /// Whether File → Move Note to Archive has a note to act on: one not archived yet.
+    var canArchiveInView: Bool {
+        showsNote ? !isNoteArchived : outlinedNote != nil && gallery.source != .archive
+    }
+
+    /// Whether File → Delete Note has a note to act on.
+    var canTrashInView: Bool { showsNote || outlinedNote != nil }
+
+    /// File → Move Note to Archive (⌘E): the note in view, or the one outlined in the gallery.
+    func archiveInView() async {
+        guard canArchiveInView else { return NSSound.beep() }
+        if let outlinedNote { await archive(outlinedNote) } else { await archiveNote() }
+    }
+
+    /// File → Delete Note: the note in view, or the one outlined in the gallery.
+    func trashInView() async {
+        guard canTrashInView else { return NSSound.beep() }
+        if let outlinedNote { await trash(outlinedNote) } else { await trashNote() }
+    }
+
     // MARK: Archive
 
     /// Moves the note in the sheet to the Archive folder and starts a new one (⌘E). A note with nothing saved yet
     /// has nothing to archive.
     func archiveNote() async {
-        guard Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) else {
-            return NSSound.beep()
-        }
+        guard Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault),
+            !isNoteArchived
+        else { return NSSound.beep() }
         guard let store else { return }
         guard await flush(renames: true), let current = note, FileManager.default.fileExists(atPath: current.url.path),
             current.isLocked || !editor.text.allSatisfy(\.isWhitespace)
@@ -293,13 +324,13 @@ extension SheetController {
 
     /// Every archived note back into the notes folder, before the archive is switched off.
     func moveArchivedBack() async {
-        for summary in await archivedNotes() { await unarchive(summary) }
+        for summary in await archivedNotes() { await unarchive(summary.url) }
     }
 
     /// Moves a note from the archive back into the notes folder. The open note is saved first and follows its file; one
     /// whose text could not be saved stays where it is.
-    func unarchive(_ summary: NoteSummary) async {
-        guard let store, let url = await closeSticky(showing: summary.url) else { return }
+    func unarchive(_ archived: URL) async {
+        guard let store, let url = await closeSticky(showing: archived) else { return }
         if url.isSameFile(as: note?.url) {
             guard await flush() else { return }
         }

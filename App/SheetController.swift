@@ -317,7 +317,7 @@ final class SheetController: NSObject {
             return try await self.restoreBackup(backup)
         }
         gallery.onArchive = { [weak self] summary in Task { await self?.archive(summary) } }
-        gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary) } }
+        gallery.onUnarchive = { [weak self] summary in Task { await self?.unarchive(summary.url) } }
         gallery.onTrash = { [weak self] summary in Task { await self?.trash(summary) } }
         gallery.onRestoreNotes = { [weak self] notes, returnsToNotebook in
             Task { await self?.restoreFromTrash(notes, returnsToNotebook: returnsToNotebook) }

@@ -137,7 +137,7 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func trashNote() {
-        Task { await sheet.trashNote() }
+        Task { await sheet.trashInView() }
     }
 
     /// File → Encrypt Note…, or Remove Encryption while an encrypted note is unlocked.
@@ -150,7 +150,7 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func archiveNote() {
-        Task { await sheet.archiveNote() }
+        Task { await sheet.archiveInView() }
     }
 
     @objc private func setSelfDelete(_ sender: NSMenuItem) {
@@ -538,24 +538,26 @@ extension AppDelegate: NSMenuItemValidation {
             return sheet.canGoForward
         case #selector(setSelfDelete(_:)):
             menuItem.state = (sheet.note.flatMap { SelfDelete.period(of: $0.text) } ?? 0) == menuItem.tag ? .on : .off
-            return sheet.note != nil
+            return sheet.showsNote && sheet.note != nil
         case #selector(toggleEncryption):
             let isUnlocked = sheet.note?.lock != nil
             menuItem.title = isUnlocked ? String(localized: "Remove Encryption") : String(localized: "Encrypt Note…")
             menuItem.image = NSImage(systemSymbolName: isUnlocked ? "lock.open" : "lock", accessibilityDescription: nil)
-            return sheet.note.map { !$0.isLocked } ?? false
+            return sheet.showsNote && sheet.note?.isLocked == false
         case #selector(changePassword):
             menuItem.isHidden = sheet.note?.lock?.hasPassword != true  // only an unlocked note with a password
-            return !menuItem.isHidden
+            return sheet.showsNote && !menuItem.isHidden
         case #selector(openInWindow):
-            return sheet.note?.isEncrypted != true  // an encrypted note stays in the sheet (ADR-0018)
+            return sheet.showsNote && sheet.note?.isEncrypted != true  // it stays in the sheet (ADR-0018)
         case #selector(exportNote(_:)), #selector(copyAsRichText):
-            return sheet.note?.isLocked != true
+            return sheet.showsNote && sheet.note?.isLocked != true
+        case #selector(trashNote):
+            return sheet.canTrashInView
         case #selector(archiveNote):
             // Hidden items take no key equivalent either, so ⌘E does nothing while the archive is off.
             menuItem.isHidden = !Preferences.isOn(
                 Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault)
-            return !menuItem.isHidden
+            return !menuItem.isHidden && sheet.canArchiveInView
         default: break
         }
         return true

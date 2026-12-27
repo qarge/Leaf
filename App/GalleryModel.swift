@@ -127,6 +127,9 @@ final class GalleryModel {
     /// Bumped each time the search is asked for, so its field takes the keyboard again.
     var searchFocusRequest = 0
 
+    /// A menu is open over the gallery, which its keys and commands wait for; the view says so.
+    @ObservationIgnored var isMenuOpen = false
+
     /// The note or stack the arrows start from, Return opens and ⌘⌫ deletes: the note opened last, at first.
     var selection: URL?
 
@@ -325,6 +328,12 @@ final class GalleryModel {
     /// The stack at `selection`, if it is a stack and in view.
     var selectedStack: Stack? { shownStacks.first { $0.id == selection } }
 
+    /// The note with the outline, which File's Archive and Delete act on: none under a menu or a card, nor in the
+    /// trash, whose notes are only looked at.
+    var outlinedNote: NoteSummary? {
+        isSelectionShown && !isMenuOpen && !isCardOpen && source != .trash ? selectedNote : nil
+    }
+
     /// Opens the selected note, or the selected stack's card. Notes in the trash are only looked at; Restore makes
     /// them notes again.
     func openSelection() {
@@ -336,6 +345,10 @@ final class GalleryModel {
     }
 
     // MARK: Cards
+
+    /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys
+    /// wait.
+    var isCardOpen: Bool { notebookPicker != nil || confirmation != nil || stackChoice != nil }
 
     /// Whether the open stack's notes go back into their notebook or into All Notes, for the stack card's choice.
     var returnsStackToNotebook: Bool {

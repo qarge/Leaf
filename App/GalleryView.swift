@@ -194,7 +194,7 @@ struct GalleryView: View {
         // takes it, and once the card closes the gallery has it again, on the next pass, once that field is gone
         // (CV-11.6): its arrows and Return did nothing until a click. `isFocused` is not asked first: it still says
         // true as the card closes, until the field lets go.
-        .onChange(of: isCardOpen) { _, isOpen in
+        .onChange(of: model.isCardOpen) { _, isOpen in
             if !isOpen { DispatchQueue.main.async { isFocused = true } }
         }
         // Menus and cards close as the sheet hides, and as another screen takes the gallery's place: the gallery
@@ -202,7 +202,7 @@ struct GalleryView: View {
         .onReceive(NotificationCenter.default.publisher(for: .sheetDidHide)) { _ in closeOverlays() }
         .onKeyPress(keys: [.delete], phases: .down) { press in
             // Only a selection that shows: an unseen one would send the note opened last to the trash.
-            guard !isCardOpen, !isMenuOpen, model.isSelectionShown, press.modifiers.contains(.command) else {
+            guard !model.isCardOpen, !isMenuOpen, model.isSelectionShown, press.modifiers.contains(.command) else {
                 return .ignored
             }
             if let stack = model.selectedStack {
@@ -223,7 +223,7 @@ struct GalleryView: View {
         .onKeyPress(.downArrow) { move(model.columns, inList: 1) }
         .onKeyPress(.return) {
             // Return belongs to the card's or the menu's field and buttons.
-            guard !isCardOpen, !isMenuOpen else { return .ignored }
+            guard !model.isCardOpen, !isMenuOpen else { return .ignored }
             model.openSelection()
             return .handled
         }
@@ -241,10 +241,12 @@ struct GalleryView: View {
             }
         }
         .onChange(of: isMenuOpen) { _, isOpen in
+            model.isMenuOpen = isOpen
             if isOpen { menuEvents.start(decide) } else { menuEvents.stop() }
         }
         .onDisappear {
             closeOverlays()
+            model.isMenuOpen = false  // the change above never comes once the view is gone
             menuEvents.stop()
         }
     }
@@ -408,7 +410,7 @@ struct GalleryView: View {
     }
 
     private func move(_ gridStep: Int, inList listStep: Int) -> KeyPress.Result {
-        guard !isCardOpen, !isMenuOpen else { return .ignored }  // the arrows move the caret in a notebook's name
+        guard !model.isCardOpen, !isMenuOpen else { return .ignored }  // the arrows move the caret in a notebook's name
         let step = model.layout == .grid ? gridStep : listStep
         guard step != 0 else { return .ignored }
         model.moveSelection(by: step)
@@ -712,12 +714,6 @@ struct GalleryView: View {
     }
 
     // MARK: Cards
-
-    /// A card over the gallery (a confirmation, the notebook picker, a stack) has the keyboard: the gallery's own keys
-    /// wait.
-    private var isCardOpen: Bool {
-        model.notebookPicker != nil || model.confirmation != nil || model.stackChoice != nil
-    }
 
     /// Asks before anything is deleted, or everything in the trash put back. A notebook's card also asks what becomes
     /// of its notes.

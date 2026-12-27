@@ -136,15 +136,20 @@ extension SheetController {
         toolbarModel.isMoreOpen = false
     }
 
-    /// What the note's menus hold, in words: the archive (while it is on), its own window, a formatted copy, export,
-    /// encryption and its password, Delete When Unused, the ways of showing it, and the trash.
+    /// What the note's menus hold, in words: into the archive or out of it (while it is on), its own window, a
+    /// formatted copy, export, encryption and its password, Delete When Unused, the ways of showing it, and the trash.
     private func moreMenuItems() -> [ActionMenu.Item] {
         var items: [ActionMenu.Item] = []
         if Preferences.isOn(Preferences.archiveEnabled, byDefault: Preferences.isArchiveEnabledByDefault) {
             items.append(
-                .init(title: "note-menu.archive", systemImage: "archivebox") { [weak self] in
-                    Task { await self?.archiveNote() }
-                })
+                isNoteArchived
+                    ? .init(title: "Unarchive", systemImage: "arrow.uturn.backward") { [weak self] in
+                        guard let url = self?.note?.url else { return }
+                        Task { await self?.unarchive(url) }
+                    }
+                    : .init(title: "note-menu.archive", systemImage: "archivebox") { [weak self] in
+                        Task { await self?.archiveNote() }
+                    })
         }
         let isFocusOn = Preferences.isOn(Preferences.focusMode, byDefault: Preferences.isFocusModeOnByDefault)
         let isTypewriterOn = Preferences.isOn(

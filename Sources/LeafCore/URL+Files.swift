@@ -48,7 +48,12 @@ extension Sequence<URL> {
     /// Whether one of them names `file` (`isSameFile`). Resolves its path once, for a burst of thousands of changes.
     public func containsFile(_ file: URL) -> Bool {
         let path = file.resolvedPath
-        return contains { $0.resolvedPath == path }
+        // The names first: to resolve the path of each of those changes takes too long.
+        let names = [file.lastPathComponent, (path as NSString).lastPathComponent]
+        return contains { change in
+            names.contains { $0.caseInsensitiveCompare(change.lastPathComponent) == .orderedSame }
+                && change.resolvedPath == path
+        }
     }
 
     /// Whether these changes may be about `file`: one names it, or it is gone from its place. A folder renamed around

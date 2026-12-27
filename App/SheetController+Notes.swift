@@ -169,15 +169,22 @@ extension SheetController {
     /// not come, because the text before it could not be saved, they go into the note still in view.
     private func holdKeys(while work: @escaping (SheetController) async -> Void) {
         panel.holdKeys()  // now, not as the task starts: a key may come first
-        // Holds the controller on purpose: the keys kept back are always handed on.
-        let turn: @MainActor () async -> Void = { [self] in
-            panel.leavesAtOnce = false
-            await work(self)
-            panel.releaseKeys()
-        }
+        // Both hold the controller on purpose: the keys kept back are always handed on.
         guard isFolderOpen else {
             panel.leavesAtOnce = true
-            return pendingLinks.append(turn)
+            let wasShown = isSheetShown
+            return pendingLinks.append { [self] in
+                panel.leavesAtOnce = false
+                // Sent away meanwhile, the sheet does not come back over the app in front for an empty note. What was
+                // typed goes into the note, and the sheet hides again.
+                let hasLeft = wasShown && !isSheetShown
+                if !hasLeft || panel.isHoldingKeys { await work(self) }
+                panel.releaseKeys { [self] in if hasLeft { hide() } }
+            }
+        }
+        Task {
+            await work(self)
+            panel.releaseKeys()
         }
         Task { await turn() }
     }

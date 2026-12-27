@@ -32,10 +32,15 @@ class SheetPanel: NSPanel {
 
     /// Ends one `holdKeys`. From the run loop, not the main queue, as an alert (`presentAlert`): at a ⌘Q among the
     /// keys AppKit waits inside the call for the last save, which needs that queue. Keys pressed until then wait too.
-    func releaseKeys() {
+    /// `afterwards` runs once they were handed on. Final: for a subclass's table the compiler spells a closure of the
+    /// main actor another way than here, and Leaf would not link.
+    final func releaseKeys(then afterwards: @escaping @MainActor () -> Void = {}) {
         // Holds the panel on purpose: the keys kept are always handed on.
         RunLoop.main.perform(inModes: [.default, .modalPanel]) { [self] in
-            MainActor.assumeIsolated { handKeysOn() }
+            MainActor.assumeIsolated {
+                handKeysOn()
+                afterwards()
+            }
         }
     }
 

@@ -301,7 +301,10 @@ final class GalleryModel {
         let items = selectable
         let previous = selection
         let wanted = preferred ?? selection
-        selection = items.contains { $0 == wanted } ? wanted : items.first
+        // A note just moved is named through the folder's link, the notes listed by where the link leads.
+        selection =
+            items.first { $0 == wanted }
+            ?? preferred.flatMap { moved in items.first { $0.isSameFile(as: moved) } } ?? items.first
         if selection != previous { isSelectionShown = false }
     }
 

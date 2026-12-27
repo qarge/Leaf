@@ -51,7 +51,8 @@ public enum PictureSealing {
     /// another note's title, which an encrypted note's plain list must not show. Throws when the
     /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
-        let lower = text.lowercased()
+        // Its punctuation may be escaped, as `Attachments.names` reads it.
+        let lower = (text.contains("\\") ? text + "\n" + LinkScheme.unescaped(text) : text).lowercased()
         let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
         guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]

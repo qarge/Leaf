@@ -130,13 +130,14 @@ extension SheetController {
     func lockNoteAfterHiding() async {
         guard let store, note?.lock != nil, !isSheetShown else { return }
         await finishSealing()  // a picture link added since the unlock is sealed before the note locks
-        guard note?.lock != nil, !isSheetShown, await settleEdits(), self.store === store else { return }
+        guard note?.lock != nil, !isSheetShown, await settleToSwitch(), self.store === store else { return }
         do {
             // In turn with the saves and the changes of Leaf's own keys (`change`): the newest version locks, and none
             // of them lands on the lock with the unlocked one.
             let saveWaits = try await autosaver.inTurn {
-                // A save asked for meanwhile reads the editor after this turn: it goes first, or its text would go.
-                if autosaver.hasTextToSave { return true }
+                // A save asked for meanwhile reads the editor after this turn: it goes first, or its text would go. So
+                // do letters an input method began to compose as the sheet slid out.
+                if autosaver.hasTextToSave || editor.textView.hasMarkedText() { return true }
                 guard !isSheetShown, !isChangingPassword, self.store === store, let current = note, current.lock != nil
                 else { return false }
                 // Shown at once, with no await since the checks: the sheet cannot have come back in between.

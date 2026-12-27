@@ -266,16 +266,29 @@ public final class MarkdownTextView: NSTextView {
         }
         if editor?.handleClick(at: point, modifiers: event.modifierFlags) == true { return }
         // A table row drawn in its grid: the caret goes into the cell under the pointer (`tableCaret(at:)`), the
-        // table's sideways offset allowed for. AppKit would pick the nearest character, often across a hidden pipe in
-        // the next cell, and on a moved table select from there towards the pointer.
+        // table's sideways offset allowed for, and a drag selects from there. AppKit would pick the nearest character,
+        // often across a hidden pipe in the next cell, and on a moved table select from there towards the pointer.
         if event.clickCount == 1, event.modifierFlags.intersection([.shift, .command, .option]).isEmpty,
             let caret = editor?.tableCaret(at: point)
         {
             window?.makeFirstResponder(self)
-            setSelectedRange(NSRange(location: caret, length: 0))
+            setSelectedRange(NSRange(location: caret, length: 0), affinity: .downstream, stillSelecting: true)
+            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), next.type != .leftMouseUp {
+                autoscroll(with: next)
+                select(from: caret, to: convert(next.locationInWindow, from: nil))
+            }
+            setSelectedRange(selectedRange())  // the button is up
             return
         }
         super.mouseDown(with: event)
+    }
+
+    /// Selects from `anchor` to the text drawn at `point` while the button is down. As in AppKit's own drag, the lines
+    /// selected show their Markdown only once it is up, so the text stays put under the pointer.
+    func select(from anchor: Int, to point: NSPoint) {
+        let end = editor?.tableCaret(at: point) ?? characterIndexForInsertion(at: point)
+        setSelectedRange(
+            NSRange(location: min(anchor, end), length: abs(end - anchor)), affinity: .downstream, stillSelecting: true)
     }
 
     /// The right-click menu starts with Format, with the table's commands before it inside a table, and Remind Me on a

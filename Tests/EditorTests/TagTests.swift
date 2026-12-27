@@ -416,6 +416,30 @@ import Testing
         #expect(changes == 1, "told once, though AppKit called the delegate too")
     }
 
+    /// A drag from a cell selects as in any text, to a row drawn in its grid too: on a table moved sideways, towards the
+    /// text drawn there. The rows show their Markdown once the button is up, so nothing moves under the pointer.
+    @Test(arguments: [CGFloat(0), 50]) func aDragFromATableRowSelects(movedBy offset: CGFloat) throws {
+        let (editor, window) = makeEditor(size: NSSize(width: 300, height: 400))
+        defer { window.close() }
+        let wide = String(repeating: "wide ", count: 12)
+        editor.load(marked: "| one | \(wide) |\n| --- | --- |\n| three | four |\n| five | sixth |\nafter‸")
+        editor.scrollSideways(block: 0, by: -offset)
+        /// The left edge of the character marked in `piece`, where it is drawn.
+        func point(_ piece: String) throws -> NSPoint {
+            let rect = try #require(editor.containerRect(of: try editor.range(marked: piece)))
+            let origin = editor.textView.textContainerOrigin
+            return NSPoint(x: origin.x + rect.minX + 0.5 - offset, y: origin.y + rect.midY)
+        }
+        let end = try point("si«x»th")
+        let steps = [try point("fi«v»e"), end, try point("t«h»ree"), end]
+        let anchor = try #require(editor.tableCaret(at: try point("f«o»ur")))
+        for step in steps { editor.textView.select(from: anchor, to: step) }
+        #expect(editor.marked.contains("| three | f«our |\n| five | si»xth |"))
+        #expect(editor.tableCaret(at: end) != nil, "drawn in its grid while the button is down")
+        editor.textView.setSelectedRange(editor.textView.selectedRange())
+        #expect(editor.tableCaret(at: end) == nil, "the row shows its Markdown")
+    }
+
     // MARK: Rows and columns
 
     private static func table(_ action: TableAction) -> EditCommandsTests.Command {

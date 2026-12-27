@@ -405,6 +405,12 @@ public final class MarkdownEditor: NSObject {
         }
     }
 
+    /// Whether a line that is not empty is drawn with its syntax now: a drag selects lines that show it only once the
+    /// button is up.
+    private func showsSyntax(_ line: MarkdownDocument.Line) -> Bool {
+        revealed.contains { NSLocationInRange(line.range.location, $0) }
+    }
+
     // MARK: Invalidation
 
     /// Makes TextKit ask for these paragraphs again, without changing the text or its attributes.
@@ -928,7 +934,7 @@ public final class MarkdownEditor: NSObject {
     func tableCaret(at point: NSPoint) -> Int? {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
+        guard case .table(let info) = line.info.block, info.row != .delimiter, !showsSyntax(line) else { return nil }
         let columns = tableColumns(inLineAt: line.index)
         guard !columns.isEmpty else { return nil }
         let shift = sidewaysShift(at: point)
@@ -1088,7 +1094,7 @@ public final class MarkdownEditor: NSObject {
     func sidewaysShift(at point: NSPoint) -> CGFloat {
         guard !showsMarkdownSource, storage.length > 0 else { return 0 }
         let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table = line.info.block, !isRevealed(line), let table = tableRange(inLineAt: line.index)
+        guard case .table = line.info.block, !showsSyntax(line), let table = tableRange(inLineAt: line.index)
         else { return 0 }
         return sideways(
             key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?

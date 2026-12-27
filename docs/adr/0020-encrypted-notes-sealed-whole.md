@@ -66,10 +66,11 @@ or program on the Mac. The owner decided (2026-12-06):
   version 3 write carries it, except when the folder of pictures cannot be listed: the key is then left out, and the
   note is unknown.
   A sealed link damaged by hand is no sealed link any more, and its name holds the picture's key, whole or in part
-  (2026-12-27): a name with `.leafpic` or `#key=` in it is listed only when a file has that very name. One that only
-  looks like a key is listed on the same condition; when no such file is there, it may as well be a plain picture still
-  to come, so the whole `plain-links` key is left out, and every original waits. A merge leaves the key out and the write rebuilds it. `plain-links` is Leaf's key: a line of that
-  name the person wrote is rewritten by the next version 3 write, as `id` and `created` are.
+  (2026-12-27). A name with `.leafpic` or `#key=` in it, or one that looks like a key, is therefore listed as it is
+  only when a file has that very name. Otherwise the list has its digest, `sha256-` and 64 hexadecimal digits: it shows
+  nothing of a key, and still keeps a plain picture of that name that comes later from iCloud or another Mac. A merge
+  leaves the key out and the write rebuilds it. `plain-links` is Leaf's key: a line of that name the person wrote is
+  rewritten by the next version 3 write, as `id` and `created` are.
   `stillNamed` trusts a version 3 note's links only through that list: it counts the note as naming those files and
   nothing else. A note without the key, or with `true` (both from builds before the empty key), is unknown, and the
   first unlock writes it again (`finishSealing`). The key leaks, in plain text, the names of the plain files the note

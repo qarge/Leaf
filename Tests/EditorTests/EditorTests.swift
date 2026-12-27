@@ -278,6 +278,29 @@ import Testing
         #expect(texts.count == 3, "no word of the note before reaches the next one")
     }
 
+    /// Editing is off while a note opens, is locked or is being encrypted: its text must stay as it was read.
+    @Test func undoDoesNothingWhileTheNoteIsNotEditable() {
+        editor.load("kept")
+        editor.type("!")
+        endUndoGroup()
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        window.makeFirstResponder(editor.textView)
+
+        editor.textView.isEditable = false
+        window.tryToPerform(Selector(("undo:")), with: nil)  // what ⌘Z does
+        #expect(editor.text == "kept!")
+        #expect(changes == 0)
+
+        editor.textView.isEditable = true
+        window.tryToPerform(Selector(("undo:")), with: nil)
+        #expect(editor.text == "kept", "the edit can still be taken back")
+        editor.textView.isEditable = false
+        window.tryToPerform(Selector(("redo:")), with: nil)
+        #expect(editor.text == "kept")
+        #expect(changes == 1)
+    }
+
     // MARK: Marks behind a paragraph
 
     /// The empty line at the end of a note lies in the last paragraph's fragment, but a quote's bars or a rule never

@@ -1524,8 +1524,8 @@ extension MarkdownEditor: NSTextViewDelegate {
         placeTableButtonSoon()
     }
 
-    /// The editor's own undo, emptied when a note loads.
-    public func undoManager(for view: NSTextView) -> UndoManager? { undo }
+    /// The editor's own undo, emptied when a note loads. None while the note is not editable: AppKit undoes there too.
+    public func undoManager(for view: NSTextView) -> UndoManager? { view.isEditable ? undo : nil }
 }
 
 // MARK: NSTextStorageDelegate

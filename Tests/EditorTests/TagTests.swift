@@ -157,6 +157,8 @@ import Testing
         ("(#p‸)", "r", "(#project‸)"),
         ("off :rock‸t: now", "e", "off 🚀‸ now"),
         ("off :rock‸t now", "e", "off 🚀‸t now"),
+        ("off :rocke‸TODO: now", "t", "off 🚀‸TODO: now"),
+        ("off :rocke‸:heart: now", "t", "off 🚀‸:heart: now"),
     ])
     func aSuggestionReplacesTheWholeName(before: String, typed: String, after: String) {
         let (editor, window) = makeEditor()

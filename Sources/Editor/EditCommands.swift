@@ -698,7 +698,13 @@ enum EditCommands {
             end += 2
         default:  // a shortcode's colon
             while end < lineEnd, isShortcodeCharacter(text.character(at: end)) { end += 1 }
-            guard end < lineEnd, text.character(at: end) == 0x3A else { return range }  // not closed either
+            // Only a whole one: ":fireTODO:" has a word of its own after what was typed, and in ":smile:heart:" or
+            // ":clock12:30" the colon belongs to what follows.
+            let name = NSRange(location: range.location + 1, length: end - range.location - 1)
+            guard end < lineEnd, text.character(at: end) == 0x3A,
+                EmojiShortcodes.emoji(for: text.substring(with: name)) != nil,
+                end + 1 == lineEnd || !isShortcodeCharacter(text.character(at: end + 1))
+            else { return range }
             end += 1
         }
         return NSRange(location: range.location, length: end - range.location)

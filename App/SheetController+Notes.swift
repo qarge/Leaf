@@ -104,34 +104,52 @@ extension SheetController {
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
     }
 
-    /// Saves pending text and waits for it; optionally renames the file to match the title.
-    func flush(renames: Bool = false) async {
+    /// Saves the text, what is typed while a save runs too, and waits for it; optionally renames the file to match the
+    /// title. Answers false only when text could not be saved: reported (`onError`), and still in the recovery journal.
+    /// A key pressed meanwhile is no failure, and stops nothing that saves the note first.
+    @discardableResult
+    func flush(renames: Bool = false) async -> Bool {
         if renames { rememberCaret() }
-        do {
-            try await autosaver.flush()
-        } catch {
-            return  // reported through onError; the recovery journal still holds the text
-        }
+        guard await settleEdits() else { return false }
         // A locked note's title cannot be read, and the empty editor over it has none.
         guard renames, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
-        else { return }
+        else { return true }
         note.body = editor.text
         do {
             let renamed = try await store.renameToMatchTitle(note, untitledPrefix: String(localized: "Untitled"))
             // Another note may have been opened while the file was renamed; it stays the one in view. Only the place is
             // taken: `renamed` holds the keys from before, and a pin or a colour may have come since.
-            guard let open = self.note, open.id == renamed.id else { return }
-            await followFile(of: open, in: store)
-            rememberCurrentNote()
+            if let open = self.note, open.id == renamed.id {
+                await followFile(of: open, in: store)
+                rememberCurrentNote()
+            }
         } catch {
             Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
         }
+        return await settleEdits()  // typed while the file was renamed
     }
 
-    /// The sheet's note holds text no save has taken yet.
-    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
+    /// New Note as the person asks for it (⌘N, its shortcut, a button): what is typed from now on goes into it.
+    func startNewNote() {
+        holdKeys { await $0.newNote() }
+    }
 
-    /// Shows the sheet with a new, empty note (⌘N, the New Note shortcut). The note left behind is deleted if it
+    /// Today's Note as the person asks for it: what is typed from now on goes into it.
+    func startTodaysNote() {
+        holdKeys { await $0.openTodaysNote() }
+    }
+
+    /// Runs `work`, which puts another note in view, and keeps the keys pressed until then for that note. If it could
+    /// not come, because the text before it could not be saved, they go into the note still in view.
+    private func holdKeys(while work: @escaping (SheetController) async -> Void) {
+        panel.holdKeys()  // now, not as the task starts: a key may come first
+        Task {  // holds the controller on purpose: the keys kept back are always handed on
+            await work(self)
+            panel.releaseKeys()
+        }
+    }
+
+    /// Shows the sheet with a new, empty note. The note left behind is deleted if it
     /// holds nothing anyone wrote; an untouched new note is simply reused. Answers whether an empty note is in view.
     @discardableResult
     func newNote() async -> Bool {
@@ -144,8 +162,7 @@ extension SheetController {
             showMode(.editor)
             return true
         }
-        await flush(renames: true)
-        guard !hasUnsavedChanges, self.store === store else {  // saving failed: keep the text in view
+        guard await flush(renames: true), self.store === store else {  // saving failed: keep the text in view
             show()
             return false
         }
@@ -205,8 +222,7 @@ extension SheetController {
 
     /// Reads a note into the sheet that the caller holds (`holdOpening`) and no editor shows.
     func readIntoSheet(_ url: URL, in store: NoteStore, selecting selection: (String) -> NSRange?) async {
-        await flush(renames: true)
-        guard !hasUnsavedChanges else { return showMode(.editor) }
+        guard await flush(renames: true) else { return showMode(.editor) }
         do {
             let next = try await store.open(url)
             await Preferences.testingPause(.open)
@@ -282,10 +298,7 @@ extension SheetController {
     /// gap went into the text being replaced and was lost with it (audit DS-11). Nothing may be awaited between this
     /// and loading the next note. False when the text could not be saved.
     func settleEdits() async -> Bool {
-        while !autosaver.isIdle {
-            do { try await autosaver.flush() } catch { return false }
-            await Task.yield()  // lets the finished save count itself done before the next look
-        }
+        do { try await autosaver.flush() } catch { return false }  // reported through onError
         return true
     }
 
@@ -344,6 +357,7 @@ extension SheetController {
         let sent = editor.text
         note.body = sent
         note.renewSelfDelete()
+        await Preferences.testingPause(.save)
         let saved = try await store.save(note)
         if self.note?.id == saved.id {
             self.note = saved
@@ -432,8 +446,7 @@ extension SheetController {
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
         if note != nil, NoteNaming.title(of: editor.text) == title { return showMode(.editor) }
-        await flush(renames: true)
-        guard !hasUnsavedChanges, self.store === store else { return show() }
+        guard await flush(renames: true), self.store === store else { return show() }
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             fresh.body = NoteTemplate.dailyNote(template: Preferences.template(Preferences.dailyNoteTemplate), at: now)

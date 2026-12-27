@@ -109,7 +109,7 @@ final class StickyNoteWindow: NSObject {
         // Holds the window until it is done: its text must be saved and its note handed back, whoever let go of it.
         return Task {
             await Preferences.testingPause(.close)
-            guard await settle() else {
+            guard await flush() else {
                 dismissalsUnderway -= 1  // the window stays, with what was typed
                 return false
             }
@@ -168,38 +168,35 @@ final class StickyNoteWindow: NSObject {
 
     // MARK: Saving
 
-    /// The window holds text no save has taken yet.
-    var hasUnsavedChanges: Bool { autosaver.hasUnsavedChanges }
-
-    /// Saves what was typed, and renames the file after the title.
-    func flush() async {
-        do { try await autosaver.flush() } catch { return }  // reported through onError; the journal keeps it
-        guard FileManager.default.fileExists(atPath: note.url.path) else { return }
+    /// Saves what was typed, renames the file after the title, and waits for every write still running, a pin from the
+    /// gallery's turn too. Answers false only when text could not be saved.
+    @discardableResult
+    func flush() async -> Bool {
+        guard await settle() else { return false }
+        guard FileManager.default.fileExists(atPath: note.url.path) else { return true }
         var titled = note
         titled.body = editor.text
         do {
             _ = try await store.renameToMatchTitle(titled, untitledPrefix: String(localized: "Untitled"))
         } catch {
             Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
-            return  // the file keeps its old name; the text is saved
+            return await settle()  // the file keeps its old name; the text is saved
         }
         // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
         // the store answered with since names the new place already.
         let open = note
         let moved = await store.current(open)
-        guard note == open else { return }
-        note = moved
-        onChange()
+        if note == open {
+            note = moved
+            onChange()
+        }
+        return await settle()  // typed while the file was renamed
     }
 
-    /// Saves what was typed and waits for every write still running, a pin from the gallery's turn too. False when
-    /// the text could not be saved.
-    func settle() async -> Bool {
-        repeat {
-            await flush()
-            await Task.yield()  // a save that failed marks its text unsaved again only once the main actor runs it
-        } while !autosaver.isIdle && !autosaver.hasUnsavedChanges
-        return autosaver.isIdle
+    /// Saves what was typed until nothing is left to save. False when it could not be saved.
+    private func settle() async -> Bool {
+        do { try await autosaver.flush() } catch { return false }  // reported through onError; the journal keeps it
+        return true
     }
 
     /// Sets one of Leaf's own frontmatter keys (a pin, a colour) through this window's note, so the window's next save

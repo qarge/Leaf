@@ -115,8 +115,7 @@ extension SheetController {
         let wanted = name.trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return }
         if let existing = await Self.note(titled: wanted, in: store) { return await open(existing.url) }
-        await flush(renames: true)
-        guard !hasUnsavedChanges else { return }  // saving failed: keep the text in view
+        guard await flush(renames: true) else { return }  // saving failed: keep the text in view
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             fresh.body = "# \(wanted)\n\n"

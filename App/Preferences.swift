@@ -12,6 +12,8 @@ enum Preferences {
     /// Where a testing run can be made to wait, by a launch argument in seconds (`-testingOpenDelay 6`), so a UI test
     /// can act meanwhile.
     enum TestingDelay: String {
+        /// The sheet's note is being saved.
+        case save = "testingSaveDelay"
         /// A note is about to be read into the sheet.
         case open = "testingOpenDelay"
         /// A note's window is about to close.

@@ -30,9 +30,9 @@ extension SheetController {
         guard let current = note, !current.isEncrypted, !editor.text.allSatisfy(\.isWhitespace) else {
             return NSSound.beep()
         }
-        await flush(renames: true)
-        // A failed save skipped the rename: a later save would rename the file after its place is taken below.
-        guard !hasUnsavedChanges else { return }  // the failure is reported; the text stays in view
+        // A failed save skipped the rename: a later save would rename the file after its place is taken below. The
+        // failure is reported; the text stays in view.
+        guard await flush(renames: true) else { return }
         await Preferences.testingPause(.settle)
         // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
         guard await settleEdits(), let store, note?.id == current.id else { return }
@@ -124,14 +124,15 @@ extension SheetController {
         rememberStickies()
     }
 
-    /// Everything typed, in the sheet and in every window, saved: for quitting and for sleep.
-    func flushEverything(renames: Bool) async {
-        await flush(renames: renames)
-        for sticky in stickies { await sticky.flush() }
+    /// Saves everything typed, in the sheet and in every window: for quitting and for sleep. Answers false when some of
+    /// it could not be saved.
+    @discardableResult
+    func flushEverything(renames: Bool) async -> Bool {
+        panel.typeHeldKeys()  // typed for a new note not there yet: saved with the note in view
+        var isSaved = await flush(renames: renames)
+        for sticky in stickies where await !sticky.flush() { isSaved = false }
+        return isSaved
     }
-
-    /// The sheet or a note's window holds text no save has taken yet.
-    var hasUnsavedChangesAnywhere: Bool { hasUnsavedChanges || stickies.contains { $0.hasUnsavedChanges } }
 
     /// The window's Open in the Sheet: the window closes, saved, and the sheet shows the note. Only once it closed: a
     /// key typed there meanwhile whose save failed keeps it open, and the note is open in one place only.

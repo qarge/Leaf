@@ -90,7 +90,7 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func newNote() {
-        Task { await sheet.newNote() }
+        sheet.startNewNote()
     }
 
     /// File → Open as Sticky Note.
@@ -122,7 +122,7 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func openTodaysNote() {
-        Task { await sheet.openTodaysNote() }
+        sheet.startTodaysNote()
     }
 
     /// The New Leaf Note service: the text selected in any app becomes a new note.
@@ -493,8 +493,7 @@ extension AppDelegate: NSApplicationDelegate {
     /// Quits once everything typed is saved; when something could not be, it asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await sheet.flushEverything(renames: true)
-            guard sheet.hasUnsavedChangesAnywhere else {
+            guard await !sheet.flushEverything(renames: true) else {
                 sender.reply(toApplicationShouldTerminate: true)
                 return
             }

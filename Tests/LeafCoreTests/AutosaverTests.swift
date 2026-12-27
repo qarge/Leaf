@@ -104,6 +104,24 @@ private enum TestError: Error, Sendable { case saveFailed }
         #expect(counter.saves == 2, "one for each flush, none for a timer")
     }
 
+    /// New Note, ⌘E and the rest save the note first: a key pressed while that save runs is saved too before they go
+    /// on, or they would take it for text that could not be saved.
+    @Test func aFlushAlsoSavesWhatIsTypedWhileItRuns() async throws {
+        let autosaver = makeAutosaver()
+        let counter = counter
+        counter.isHoldingSaves = true
+        autosaver.noteChanged()
+        let flush = Task { try await autosaver.flush() }
+        #expect(await eventually { counter.held != nil })
+        autosaver.noteChanged()
+
+        counter.isHoldingSaves = false
+        counter.held?.resume()
+        try await flush.value
+        #expect(counter.saves == 2)
+        #expect(autosaver.isIdle)
+    }
+
     @Test func failedSaveStaysUnsavedAndIsRetried() async {
         counter.failuresLeft = 1
         let autosaver = makeAutosaver()

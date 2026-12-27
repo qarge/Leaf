@@ -83,7 +83,7 @@ final class SheetController: NSObject {
             rootView: EditorToolbar(
                 model: toolbarModel, info: noteInfo, find: find,
                 onBack: { [weak self] in Task { await self?.toggleGallery() } },
-                onNewNote: { [weak self] in Task { await self?.newNote() } },
+                onNewNote: { [weak self] in self?.startNewNote() },
                 onFind: { [weak self] in self?.toggleFind() },
                 onOutline: { [weak self] in self?.toggleOutline() },
                 onMore: { [weak self] in self?.toggleMoreMenu() })))
@@ -280,7 +280,7 @@ final class SheetController: NSObject {
         gallery.onTogglePin = { [weak self] summary in Task { await self?.togglePin(summary) } }
         gallery.onOpenInWindow = { [weak self] summary in Task { await self?.openInWindow(summary) } }
         gallery.onDismiss = { [weak self] in self?.hide() }
-        gallery.onNewNote = { [weak self] in Task { await self?.newNote() } }
+        gallery.onNewNote = { [weak self] in self?.startNewNote() }
         gallery.onSourceChange = { [weak self] source in Task { await self?.reloadGallery(showing: source) } }
         gallery.onSetColor = { [weak self] summary, color in
             Task {
@@ -439,7 +439,7 @@ final class SheetController: NSObject {
         case .lastPlace: showLastPlace()
         case .lastNote: show()
         case .gallery: Task { [weak self] in await self?.toggleGallery() }
-        case .newNote: Task { [weak self] in await self?.newNote() }
+        case .newNote: startNewNote()
         case .search: Task { [weak self] in await self?.searchGallery() }
         }
     }

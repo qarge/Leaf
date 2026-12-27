@@ -140,6 +140,29 @@ final class SheetFlowUITests: XCTestCase {
     }
 
     /// The sheet slides in against the right edge of the screen with the pointer, and away again.
+    /// Keys pressed while the note before is still being saved go into the new note, in their order and with what is
+    /// pasted among them: New Note never stops for them, and none lands in the note before.
+    @MainActor
+    func testWhatIsTypedRightAfterNewNoteGoesIntoIt() {
+        let app = launchLeaf(arguments: ["-testingSaveDelay", "3"])
+        let editor = showSheet(in: app)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("pasted", forType: .string)
+        editor.typeText("First")
+        editor.typeKey("n", modifierFlags: .command)
+        editor.typeText("Second ")
+        editor.typeKey("v", modifierFlags: .command)
+        editor.typeText(" last")
+
+        XCTAssertTrue(
+            waitUntil(timeout: 20) { (editor.value as? String) == "Second pasted last" },
+            "shows: \(editor.value ?? "nothing")")
+        XCTAssertTrue(
+            waitUntil(timeout: 20) { noteNames() == ["First.md", "Second pasted last.md"] }, "notes: \(noteNames())")
+        XCTAssertTrue(savedText(of: notes.appending(path: "First.md")).hasSuffix("First"), "and nothing more")
+        app.terminate()
+    }
+
     @MainActor
     func testTheSheetSlidesInFromTheEdge() throws {
         // Scroll bars that always show, as on GitHub's runners, where they made the note narrower than the sheet.

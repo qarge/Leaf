@@ -65,13 +65,17 @@ public final class Autosaver<C: Clock> where C.Duration == Duration {
         if maxDelayTask == nil { maxDelayTask = scheduleSave(after: maxDelay) }
     }
 
-    /// Saves pending changes now and waits for every save in progress. Call before hiding the sheet,
-    /// switching notes, sleeping or quitting.
+    /// Saves pending changes now, and those made while a save runs, and waits until nothing is left to save or write.
+    /// Throws when a save fails, and only then leaves text unsaved. Call before hiding the sheet, switching notes,
+    /// sleeping or quitting.
     public func flush() async throws {
-        if hasUnsavedChanges {
-            try await saveNow()
-        } else {
-            try await inFlight?.value
+        while !isIdle {
+            if hasUnsavedChanges {
+                try await saveNow()
+            } else {
+                try await inFlight?.value
+            }
+            await Task.yield()  // lets a write that just ended count itself done before the next look
         }
     }
 

@@ -87,8 +87,7 @@ extension SheetController {
         guard let store, await closeSticky(showing: summary.url) else { return false }
         let isOpen = summary.url.isSameFile(as: note?.url)
         if isOpen {
-            await flush(renames: true)
-            guard !hasUnsavedChanges else { return false }
+            guard await flush(renames: true) else { return false }
         }
         do {
             let source = isOpen ? note?.url ?? summary.url : summary.url
@@ -131,8 +130,7 @@ extension SheetController {
             guard await closeSticky(showing: sticky.note.url) else { return false }
         }
         if isNote(note?.url, in: notebook) {
-            await flush(renames: true)
-            guard !hasUnsavedChanges else { return false }
+            guard await flush(renames: true) else { return false }
         }
         return true
     }
@@ -248,8 +246,7 @@ extension SheetController {
             return NSSound.beep()
         }
         guard let store else { return }
-        await flush(renames: true)
-        guard !hasUnsavedChanges, let current = note, FileManager.default.fileExists(atPath: current.url.path),
+        guard await flush(renames: true), let current = note, FileManager.default.fileExists(atPath: current.url.path),
             current.isLocked || !editor.text.allSatisfy(\.isWhitespace)
         else { return NSSound.beep() }
         do {
@@ -310,8 +307,7 @@ extension SheetController {
     /// Moves the note in the sheet to the trash and starts a new one. An unsaved empty note is simply replaced.
     func trashNote() async {
         guard let store else { return }
-        await flush(renames: true)
-        guard !hasUnsavedChanges, let current = note else { return }
+        guard await flush(renames: true), let current = note else { return }
         do {
             if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
             let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))

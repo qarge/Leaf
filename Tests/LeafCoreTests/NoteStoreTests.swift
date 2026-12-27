@@ -676,6 +676,38 @@ import os
         #expect(conflicts.counts == [1, 1])
     }
 
+    /// Kept once is kept for one note, and only while the copy is there.
+    @Test func aConflictVersionIsCopiedForEachNoteAndAgainWhenItsCopyIsGone() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let store = conflicts.store(forgets: false)
+        let (one, two) = (try await store.savedNote("# One"), try await store.savedNote("# Two"))
+        try conflicts.add("theirs")
+        for note in [one, two] { _ = try await store.reloadIfChanged(note) }
+        var copies = try conflicts.copies()
+        #expect(copies.map { $0.lastPathComponent.prefix(4) } == ["One ", "Two "])
+
+        try FileManager.default.removeItem(at: try #require(copies.first))
+        for note in [one, two] { _ = try await store.reloadIfChanged(note) }
+        copies = try conflicts.copies()
+        #expect(copies.map { $0.lastPathComponent.prefix(4) } == ["One ", "Two "])
+    }
+
+    /// A copy written into the trash would go with it: the version waits until the note is read where it goes back to.
+    @Test func aConflictVersionOfANoteInTheTrashWaitsUntilItIsBack() async throws {
+        let conflicts = Conflicts(folder: folder)
+        let store = conflicts.store()
+        let trashed = try await store.moveToTrash(try await store.savedNote("# Trip\nmine").url)
+        try conflicts.add("theirs")
+
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        #expect(conflicts.listed.count == 1)
+        #expect(try await store.trashFolder.items(options: []).isEmpty)
+
+        _ = try await store.open(back)
+        #expect(try conflicts.copies().map(readString) == ["theirs"])
+        #expect(conflicts.listed.isEmpty)
+    }
+
     @Test func anEncryptedConflictVersionStaysSealed() async throws {
         let lock = NoteCipher.newLock(password: "pw", rounds: 1_000)
         var note = try await store.encrypt(try await store.savedNote("# Diary\nfirst"), with: lock, hint: nil)
@@ -723,13 +755,13 @@ import os
             pastArchives: [folder.notes.appending(path: "Old archive")])
         var note = try await store.savedNote("# Plan\none\n\ntwo")
         let place = try moveOutside(note, to: path)
-        try Data(try readString(place).replacing("two", with: "TWO").utf8).write(to: place)
+        try Data(try readString(place).appending("\nthree").utf8).write(to: place)
 
         note.body = "# Plan\nONE\n\ntwo"
         note = try await store.save(note)
 
         #expect(note.url.isSameFile(as: place))
-        #expect(note.body == "# Plan\nONE\n\nTWO", "merged with what the file says now")
+        #expect(note.body == "# Plan\nONE\n\ntwo\nthree", "merged with what the file says now")
         #expect(try allMarkdownFiles() == [path], "the note is not doubled under its old name")
         #expect(await store.current(note).url == note.url)
         #expect(try folder.journalFiles().isEmpty)
@@ -775,6 +807,94 @@ import os
         #expect(try Data(contentsOf: copy) == copied)
     }
 
+    /// The note's file was deleted, and a copy of it from before its last lines is still there: a save merged with that
+    /// would take them out as if the copy had deleted them.
+    @Test(arguments: ["# Plan\none", "# Plan\ntwo\none\nthree", "# Plan\nONE\ntwo\nthree"])
+    func anOlderCopyIsNotTakenForTheNote(copied: String) async throws {
+        var note = try await store.savedNote("# Plan\none\ntwo")
+        let copy = folder.notes.appending(path: "Plan copy.md")
+        try Data(try readString(note.url).replacing("# Plan\none\ntwo", with: copied).utf8).write(to: copy)
+        try FileManager.default.removeItem(at: note.url)
+        #expect(try await store.reloadIfChanged(note) == nil)
+
+        note.body += "\nthree"
+        let saved = try await store.save(note)
+        #expect(saved.url == note.url)
+        #expect(saved.body == "# Plan\none\ntwo\nthree")
+        #expect(NoteText(parsing: try readString(copy)).body == copied)
+    }
+
+    /// A line of the person's own above the body counts as well.
+    @Test func aCopyWithoutTheNotesOwnFrontmatterIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try Data(try readString(note.url).appending("\ntwo").utf8).write(to: copy)
+        note.text["tags"] = "trip"
+        note = try await store.save(note)
+        try FileManager.default.removeItem(at: note.url)
+        note.body = "one, more"
+        #expect(try await store.save(note).text["tags"] == "trip")
+        #expect(NoteText(parsing: try readString(copy)).body == "one\ntwo")
+    }
+
+    /// A pin or a colour set elsewhere is no line a person wrote: the note is still the same.
+    @Test func aNoteMovedAndPinnedOutsideIsFollowed() async throws {
+        var note = try await store.setColor(.blue, for: try await store.savedNote("one"))
+        let place = try moveOutside(note, to: "Work/One.md")
+        try Data(try readString(place).replacing("color: blue", with: "color: red\npinned: true").utf8).write(to: place)
+        note.body = "one\ntwo"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.text["color"] == "red" && note.text["pinned"] == "true")
+    }
+
+    /// A note opened before, whose file is gone now, does not keep another from being found in the place it had.
+    @Test func aNoteMovedToAPlaceAnotherOneHadIsFollowed() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let other = try await store.savedNote("# Other", in: try await store.createNotebook(named: "Work"))
+        try FileManager.default.removeItem(at: other.url)
+        let place = try moveOutside(note, to: "Work/Other.md")
+        note.body = "# Plan\ntwo"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Work/Other.md"])
+    }
+
+    /// A copy made in Finder is open as a note of its own, though its file holds the first one's id until it is saved.
+    @Test func aCopyOpenAsANoteOfItsOwnIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        let opened = try await store.open(copy)
+        #expect(opened.id != note.id)
+        try FileManager.default.removeItem(at: note.url)
+        note.body = "two"
+        #expect(try await store.save(note).url == note.url)
+        #expect(await store.current(opened).url == copy)
+    }
+
+    /// A file from another program has no id until its first save, nor has a copy one of its own: the file is known by
+    /// its number, also after the other program wrote it again.
+    @Test(arguments: [nil, "one\ntwo"])
+    func aFileWithoutAnIDIsFollowed(rewritten: String?) async throws {
+        let url = try folder.write("one", to: "Todo.md")
+        var note = try await store.open(url)
+        if let rewritten {
+            try folder.write(rewritten, to: "Todo.md")
+            note = try #require(try await store.reloadIfChanged(note))
+            await store.acceptDiskVersion(of: note)
+        }
+        try folder.write("one", to: "Another.md")
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        note.body = "typed"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(try allMarkdownFiles() == ["Another.md", "Work/Renamed.md"])
+
+        let next = try moveOutside(note, to: "Todo.md")
+        note.body = "typed again"
+        #expect(try await store.save(note).url.isSameFile(as: next), "it has its id now")
+    }
+
     @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {
         var note = try await store.savedNote("one")
         let copy = folder.notes.appending(path: "A copy.md")
@@ -804,11 +924,21 @@ import os
         #expect(try await store.reloadIfChanged(moved) == nil)
 
         _ = try moveOutside(moved, to: "Plan.md")
-        try Data(try readString(note.url).replacing("one", with: "two").utf8).write(to: note.url)
-        #expect(try await store.reloadIfChanged(moved)?.body == "# Plan\ntwo")
+        try Data(try readString(note.url).appending("\ntwo").utf8).write(to: note.url)
+        #expect(try await store.reloadIfChanged(moved)?.body == "# Plan\none\ntwo")
 
         try FileManager.default.removeItem(at: note.url)
         #expect(try await store.reloadIfChanged(note) == nil, "deleted, it is nowhere")
+    }
+
+    /// Asked before anything is saved, the store already says where the file went.
+    @Test func theStoreSaysWhereANoteMovedOutsideIsNow() async throws {
+        let note = try await store.savedNote("# Plan\none")
+        #expect(await store.current(note).url == note.url)
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        #expect(await store.current(note).url.isSameFile(as: place))
+        try FileManager.default.removeItem(at: place)
+        #expect(await store.current(note).url.lastPathComponent == "Renamed.md", "deleted, it is where it was last")
     }
 
     /// Nothing typed since it moved: the name goes to the file, not to a place where there is none.

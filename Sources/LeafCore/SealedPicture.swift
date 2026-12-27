@@ -86,12 +86,17 @@ public enum SealedPicture {
 
     /// `line` of an encrypted note up to the first word that may show the key of a sealed picture whose link was broken
     /// by hand (ADR-0020). However a key of 43 characters is broken in two, one part has 22 of them or more, and the
-    /// other leaves over 128 bits of it unknown.
+    /// other leaves over 128 bits of it unknown. A long word, a slug or an account number is no such part: it lacks
+    /// capitals, small letters or digits. So does one random part of 22 characters in 40, and one whole key in 1,500.
     static func beforeAnyKey(_ line: String) -> String {
         // Counted past control and invisible characters, which hide a key from the eye, or join it again when a file's
         // name leaves them out.
-        let half = /(?:[A-Za-z0-9_-][\p{C}\p{Default_Ignorable_Code_Point}]*){22}/
-        guard let run = line.firstRange(of: half.matchingSemantics(.unicodeScalar)) else { return line }
+        let half = /(?:[A-Za-z0-9_-][\p{C}\p{Default_Ignorable_Code_Point}]*){22,}/
+        let run = line.ranges(of: half.matchingSemantics(.unicodeScalar)).first { run in
+            let kinds: [ClosedRange<Unicode.Scalar>] = ["A"..."Z", "a"..."z", "0"..."9"]
+            return kinds.allSatisfy { line[run].unicodeScalars.contains(where: $0.contains) }
+        }
+        guard let run else { return line }
         return String(line[..<(line[..<run.lowerBound].lastIndex(where: \.isWhitespace) ?? line.startIndex)])
     }
 

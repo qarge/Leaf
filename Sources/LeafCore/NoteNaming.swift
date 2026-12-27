@@ -11,10 +11,15 @@ public enum NoteNaming {
     private static let maxBaseNameBytes = longestName - 3 - 4
 
     /// The note title: the body's first line that says something, in plain words. A sealed picture alone says nothing.
-    /// In an encrypted note, locked or not, no title shows a picture's key (`SealedPicture.beforeAnyKey`).
+    /// In an encrypted note, locked or not, no title shows a picture's key (`SealedPicture.beforeAnyKey`), and none is
+    /// taken from below a line that only a picture or its key kept from being it: that may be what was encrypted.
     public static func title(of body: String, isEncrypted: Bool) -> String? {
-        body.split(whereSeparator: \.isNewline).lazy
-            .map { plainTitle($0, isEncrypted: isEncrypted) }.first { !$0.isEmpty }
+        for line in body.split(whereSeparator: \.isNewline) {
+            let title = plainTitle(line, isEncrypted: isEncrypted)
+            if !title.isEmpty { return title }
+            if isEncrypted, !withoutMarkers(String(line)).isEmpty { return nil }
+        }
+        return nil
     }
 
     /// The title as builds before 2026-12-26 made it, without any of these characters: links to the note completed then
@@ -23,22 +28,27 @@ public enum NoteNaming {
         title.filter { !"*`~=".contains($0) }.trimmingCharacters(in: .whitespaces)
     }
 
-    /// A line of Markdown in plain words: without the markers it begins with (headings, list items, checkboxes, quotes)
-    /// and those of inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text. A link to a sealed
-    /// picture is its words alone, and a line of an encrypted note ends before anything that may be a key.
+    /// A line of Markdown in plain words (`withoutMarkers`). A link to a sealed picture is its words alone, and a line
+    /// of an encrypted note ends before anything that may be a key.
     static func plainTitle(_ line: some StringProtocol, isEncrypted: Bool) -> String {
+        let plain = withoutMarkers(SealedPicture.withoutWholeLinks(String(line)))
+        return isEncrypted ? SealedPicture.beforeAnyKey(plain).trimmingCharacters(in: .whitespaces) : plain
+    }
+
+    /// `line` without the Markdown markers it begins with (headings, list items, checkboxes, quotes) and those of
+    /// inline emphasis. A lone `=` or `~`, and what stands between two spaces, is text.
+    private static func withoutMarkers(_ line: String) -> String {
         // A BOM no one sees: builds before 2026-12-27 left a file's own inside the text.
-        var text = SealedPicture.withoutWholeLinks(String(line)).drop { $0.isWhitespace || $0 == "\u{FEFF}" }
+        var text = line.drop { $0.isWhitespace || $0 == "\u{FEFF}" }
         for marker in ["#", ">", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
             while text.hasPrefix(marker) { text = text.dropFirst(marker.count).drop(while: \.isWhitespace) }
         }
         let line = String(text)
-        let plain = line.replacing(/[*`]+|~{2,}|={2,}/) { marker in
+        return line.replacing(/[*`]+|~{2,}|={2,}/) { marker in
             let before = line[..<marker.range.lowerBound].last
             let after = line[marker.range.upperBound...].first
             return before?.isWhitespace == true && after?.isWhitespace == true ? marker.output : ""
-        }
-        return (isEncrypted ? SealedPicture.beforeAnyKey(plain) : plain).trimmingCharacters(in: .whitespaces)
+        }.trimmingCharacters(in: .whitespaces)
     }
 
     /// The name of `url` without its extension, for a person to read or a new name to begin with: without the key of a
@@ -47,6 +57,12 @@ public enum NoteNaming {
     public static func plainName(of url: URL, isEncrypted: Bool) -> String {
         let name = SealedPicture.withoutWholeLinks(url.deletingPathExtension().lastPathComponent)
         return (isEncrypted ? SealedPicture.beforeAnyKey(name) : name).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Whether the name of `url`, an encrypted note's file, holds what may be part of a picture's key.
+    static func showsKey(_ url: URL) -> Bool {
+        let name = url.deletingPathExtension().lastPathComponent
+        return plainName(of: url, isEncrypted: true) != name.trimmingCharacters(in: .whitespaces)
     }
 
     /// A safe file name (with the `.md` extension) for a note title. Untitled notes are named

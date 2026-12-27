@@ -176,12 +176,12 @@ public enum Importer {
         return report
     }
 
-    /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken, so an import never mixes with
-    /// notes already there.
+    /// A new notebook named `name`, or `name 2`, `name 3`… when that one is taken or is one of Leaf's own folders, so an
+    /// import never mixes with notes already there.
     static func newNotebook(named name: String, untitledPrefix: String, in notesFolder: URL) throws -> URL {
         let base = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let stem = (base as NSString).deletingPathExtension
-        var number = 1
+        var number = NoteStore.isOwnFolderName(stem) ? 2 : 1
         while true {
             let candidate = notesFolder.appending(
                 path: NoteNaming.numbered(stem, number, isFolder: true), directoryHint: .isDirectory)

@@ -608,19 +608,26 @@ public actor NoteStore {
         let stack = url.deletingLastPathComponent()
         let isStacked = isStack(stack)
         let place =
-            isStacked && returnsToNotebook
-            ? try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix) : folder
+            isStacked && returnsToNotebook ? try notebook(of: stack, untitledPrefix: untitledPrefix) : folder
         let back = try moveOut(url, into: place, untitledPrefix: untitledPrefix)
         if isStacked { _ = try? removeIfEmpty(stack) }  // left, it is an empty stack
         return back
     }
 
-    /// Puts every note of a stack back into its notebook, made again when it is gone.
+    /// The notebook the notes of `stack` go back into, made again when it is gone; the notes folder when they come from
+    /// one of Leaf's own folders, which is no notebook.
+    private func notebook(of stack: URL, untitledPrefix: String) throws -> URL {
+        let name = stack.lastPathComponent
+        guard !isOwnFolder(folder.appending(path: name)) else { return folder }
+        return try createNotebook(named: name, untitledPrefix: untitledPrefix)
+    }
+
+    /// Puts every note of a stack back into its notebook, made again when it is gone (`notebook(of:untitledPrefix:)`).
     /// - Returns: the notebook.
     public func restoreStack(_ stack: URL, untitledPrefix: String) throws -> URL {
         guard isStack(stack) else { throw NoteStoreError.notInTrash(stack) }
         let notes = try Self.noteFiles(in: stack)  // first: a stack that cannot be listed makes no notebook
-        let notebook = try createNotebook(named: stack.lastPathComponent, untitledPrefix: untitledPrefix)
+        let notebook = try notebook(of: stack, untitledPrefix: untitledPrefix)
         for note in notes {
             _ = try moveOut(note, into: notebook, untitledPrefix: untitledPrefix)
         }
@@ -1317,8 +1324,9 @@ public actor NoteStore {
 
     // MARK: Notebooks
 
-    /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash), the
-    /// pictures' `attachments` folder and the archive are not notebooks.
+    /// The notebooks: folders directly inside the notes folder, sorted by name. Hidden folders (the trash) and Leaf's own
+    /// (`isOwnFolder`) are not notebooks. One of those that is not the archive in use shows while a note lies in it, put
+    /// there in Finder or by an earlier build, so that no note is out of reach.
     public nonisolated func notebooks() -> [URL] {
         // What cannot be listed or looked at is not shown. A note deleted from it lies loose in the trash, in no stack.
         let items = (try? folder.items(prefetching: [.isDirectoryKey, .isPackageKey])) ?? []
@@ -1326,8 +1334,9 @@ public actor NoteStore {
             items
             .filter { url in
                 let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])  // as above
-                return values?.isDirectory == true && values?.isPackage != true
-                    && url.lastPathComponent != Attachments.folderName && !url.isSameFile(as: archiveFolder)
+                guard values?.isDirectory == true, values?.isPackage != true else { return false }
+                guard isOwnFolder(url) else { return true }
+                return !url.isSameFile(as: archiveFolder) && (try? Attachments.holdsNotes(url)) == true  // as above
             }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
@@ -1338,13 +1347,23 @@ public actor NoteStore {
         notebook.deletingLastPathComponent().isSameFile(as: folder)
     }
 
+    /// Whether `name` is that of a folder Leaf keeps in the notes folder, the pictures' or the archive, in any letter
+    /// case: most disks do not tell it apart, and the folder may be synced to one that does not.
+    static func isOwnFolderName(_ name: String) -> Bool {
+        [Attachments.folderName, archiveName].contains { name.caseInsensitiveCompare($0) == .orderedSame }
+    }
+
+    /// Whether a folder directly inside the notes folder is one of Leaf's own, which no notebook may be: it has the name
+    /// of one, or it is the archive in use.
+    private nonisolated func isOwnFolder(_ url: URL) -> Bool {
+        Self.isOwnFolderName(url.lastPathComponent) || url.isSameFile(as: archiveFolder)
+    }
+
     /// Makes a notebook, or answers the one of that name that is already there.
     public func createNotebook(named name: String, untitledPrefix: String) throws -> URL {
         let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let url = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
-        guard url.lastPathComponent != Attachments.folderName, !url.isSameFile(as: archiveFolder) else {
-            throw NoteStoreError.notANotebook(url)
-        }
+        guard !isOwnFolder(url) else { throw NoteStoreError.notANotebook(url) }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -1353,14 +1372,13 @@ public actor NoteStore {
     /// follow them. A name another folder already has is refused; a new spelling of its own name ("Work" to
     /// "work") is a rename, also on a volume that ignores letter case.
     public func renameNotebook(_ notebook: URL, to name: String, untitledPrefix: String) throws -> URL {
-        guard notebooks().contains(where: { $0.isSameFile(as: notebook) }) else {
-            throw NoteStoreError.notANotebook(notebook)
-        }
+        // The folder of pictures, shown for the notes in it, would take away the pictures every note links.
+        guard notebooks().contains(where: { $0.isSameFile(as: notebook) }),
+            !notebook.isSameFile(as: Attachments.folder(in: folder))
+        else { throw NoteStoreError.notANotebook(notebook) }
         let fileName = NoteNaming.fileName(title: name, created: Date(), untitledPrefix: untitledPrefix)
         let target = folder.appending(path: (fileName as NSString).deletingPathExtension, directoryHint: .isDirectory)
-        guard target.lastPathComponent != Attachments.folderName, !target.isSameFile(as: archiveFolder) else {
-            throw NoteStoreError.notANotebook(target)
-        }
+        guard !isOwnFolder(target) else { throw NoteStoreError.notANotebook(target) }
         // Resolving a path spells it as the disk does, so only the name itself tells a new spelling apart.
         if target.isSameFile(as: notebook),
             target.lastPathComponent == notebook.resolvingSymlinksInPath().lastPathComponent

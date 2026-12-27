@@ -80,7 +80,7 @@ extension SheetController {
         pendingLinks = []
         for link in links { await link() }
         guard self.store === store else { return }
-        await emptyOldTrash()
+        _ = await emptyOldTrash()  // the held-back originals are looked at below, last
         await trashSelfDeletedNotes()
         let summaries = await store.allSummaries()
         guard self.store === store else { return }
@@ -94,8 +94,11 @@ extension SheetController {
                 MainActor.assumeIsolated {
                     self?.backups.backUpIfDue()
                     Task {
-                        await self?.emptyOldTrash()
-                        await self?.trashSelfDeletedNotes()
+                        guard let self else { return }
+                        if await self.emptyOldTrash(), let store = self.store {
+                            await store.retryHeldBack(keepingThoseNamedIn: { self.openTexts })
+                        }
+                        await self.trashSelfDeletedNotes()
                     }
                 }
             }
@@ -108,15 +111,19 @@ extension SheetController {
     }
 
     /// Deletes for good what has been in the trash longer than Settings say: as the folder opens, and with the upkeep
-    /// after that, since Leaf can run for months.
-    private func emptyOldTrash() async {
+    /// after that, since Leaf can run for months. The open notes are saved first: a deleted note's picture stays only
+    /// when a file names it.
+    /// - Returns: whether a note was deleted, so a plain original held back for it may go too (ADR-0020).
+    private func emptyOldTrash() async -> Bool {
         let days = Preferences.trashDaysKept
-        guard days > 0, let store else { return }
+        guard days > 0, await saveOpenNotes(renames: false), let store else { return false }
         do {
-            try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day))
+            let limit = Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day)
+            return try await store.emptyTrash(trashedBefore: limit) > 0
         } catch {
             Log.storage.error(
                 "Could not empty old notes from the trash: \(error.localizedDescription, privacy: .private)")
+            return true  // some may have gone before it
         }
     }
 

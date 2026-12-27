@@ -132,9 +132,15 @@ extension SheetController {
     @discardableResult
     func flushEverything(renames: Bool) async -> Bool {
         panel.typeHeldKeys()  // typed for a new note not there yet: saved with the note in view
+        let isSaved = await saveOpenNotes(renames: renames)
+        await settlePictures()
+        return isSaved
+    }
+
+    /// Saves the note in the sheet and those in windows. Answers false when some of the text could not be saved.
+    func saveOpenNotes(renames: Bool) async -> Bool {
         var isSaved = await flush(renames: renames)
         for sticky in stickies where await !sticky.flush() { isSaved = false }
-        await settlePictures()
         return isSaved
     }
 

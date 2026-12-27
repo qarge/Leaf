@@ -149,16 +149,16 @@ extension SheetController {
         }
     }
 
-    /// Shows the sheet with a new, empty note. The note left behind is deleted if it
-    /// holds nothing anyone wrote; an untouched new note is simply reused. Answers whether an empty note is in view.
+    /// Shows the sheet with a new note, empty but for its template. The note left behind is deleted if it holds nothing
+    /// anyone wrote; an untouched new note that would come out the same is simply reused. Answers whether a new note is
+    /// in view.
     @discardableResult
     func newNote() async -> Bool {
-        guard let store, let current = note else { return false }
-        // Nothing typed yet and no file: the note is reused, template and all.
-        let isUntouched =
-            (editor.text.allSatisfy(\.isWhitespace) || editor.text == pristineText)
-            && !FileManager.default.fileExists(atPath: current.url.path)
-        guard !isUntouched else {
+        guard let store else { return false }
+        let body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
+        // From a notebook in the gallery, the new note goes into that notebook.
+        let notebook = mode == .gallery ? gallery.currentNotebook : nil
+        guard !isUntouched(startingWith: body, in: mode == .gallery ? notebook ?? store.folder : nil) else {
             showMode(.editor)
             return true
         }
@@ -167,10 +167,8 @@ extension SheetController {
             return false
         }
         do {
-            // From a notebook in the gallery, the new note goes into that notebook.
-            let notebook = mode == .gallery ? gallery.currentNotebook : nil
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"), in: notebook)
-            fresh.body = NoteTemplate.expand(Preferences.template(Preferences.newNoteTemplate), at: Date())
+            fresh.body = body
             guard await startUntouched(fresh, in: store) else {
                 show()  // what was typed could not be saved, or another folder opened: keep it in view
                 return false
@@ -180,6 +178,15 @@ extension SheetController {
             reportError(String(localized: "Leaf could not create the note"), error)
             return false
         }
+    }
+
+    /// Whether the note in view is a new one, with nothing typed and no file yet, that started with `body` and, when
+    /// `folder` is given, would be written there: today's note, or a new one waiting in another notebook, is not.
+    private func isUntouched(startingWith body: String, in folder: URL?) -> Bool {
+        guard let note, !note.isLocked, editor.text == pristineText, pristineText == body,
+            !FileManager.default.fileExists(atPath: note.url.path)
+        else { return false }
+        return folder.map { isNote(note.url, in: $0) } ?? true
     }
 
     /// Shows a note Leaf has just started, caret at the end. Its starting text is not saved: a file is written only

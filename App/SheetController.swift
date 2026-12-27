@@ -205,7 +205,8 @@ final class SheetController: NSObject {
     private var isSlidingOut = false
     /// Counts the times the sheet was hidden, so that what waited can tell whether it was sent away meanwhile.
     private(set) var hidings = 0
-    /// The sheet is back only for the keys kept for a new note, and hides once they are in it (`holdKeys`).
+    /// The sheet is back only for the keys kept for a new note, and hides once they are in it (`holdKeys`), unless it
+    /// is asked for while it is still hidden.
     var hidesAfterKeys = false
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
     private var slideOuts = 0
@@ -442,6 +443,7 @@ final class SheetController: NSObject {
     /// The main shortcut: hides the sheet, or shows what Settings chose for it (the last note by default).
     func toggle() {
         guard !isSheetShown else { return hide() }
+        hidesAfterKeys = false
         guard Preferences.isWelcomeShown else { return show() }
         switch Preferences.opening {
         case .lastPlace: showLastPlace()
@@ -556,6 +558,7 @@ final class SheetController: NSObject {
             showMode(.editor)
             return
         }
+        if !isSheetShown { hidesAfterKeys = false }
         // With the notes already known, the gallery shows at once and catches up after the save and the folder
         // scan, instead of making the shortcut wait for both (audit CP-4). The first time, it waits, so it never
         // flashes empty or shows the archive's notes under "Notes".

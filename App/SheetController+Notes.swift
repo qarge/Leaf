@@ -185,6 +185,7 @@ extension SheetController {
                 }
             }
         }
+        if !isSheetShown { hidesAfterKeys = false }  // not for a New Note among the keys kept: the sheet is up then
         Task {
             await work(self)
             panel.releaseKeys()

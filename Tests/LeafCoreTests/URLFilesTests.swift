@@ -53,6 +53,15 @@ import Testing
         #expect(try ![folder.notes, file("B.md")].containsFile(note))
     }
 
+    /// A renamed folder is reported by its name alone, not by its files.
+    @Test func aChangeMayConcernAFileThatIsGoneFromItsPlace() throws {
+        let note = try file("Groceries.md")
+        #expect(![folder.notes].mayConcern(note))
+        #expect([note].mayConcern(note))
+        try FileManager.default.moveItem(at: note, to: folder.notes.appending(path: "Shopping.md"))
+        #expect([folder.notes].mayConcern(note))
+    }
+
     @Test func aLinkWithTheWantedNameTakesIt() throws {
         let note = try file("Groceries.md")
         let link = folder.notes.appending(path: "Todo.md")

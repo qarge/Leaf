@@ -50,4 +50,10 @@ extension Sequence<URL> {
         let path = file.resolvedPath
         return contains { $0.resolvedPath == path }
     }
+
+    /// Whether these changes may be about `file`: one names it, or it is gone from its place. A folder renamed around
+    /// it is reported by the folder's name alone, and a path through a link no longer leads to a file that was moved.
+    public func mayConcern(_ file: URL) -> Bool {
+        containsFile(file) || !FileManager.default.fileExists(atPath: file.path)
+    }
 }

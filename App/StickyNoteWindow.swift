@@ -25,10 +25,18 @@ final class StickyNoteWindow: NSObject {
     let editor = MarkdownEditor()
     private var tableControls: TableControls?
     /// The note as last read or saved.
-    private(set) var note: Note
+    private(set) var note: Note {
+        didSet {
+            guard note.url != oldValue.url else { return }
+            if !isClosed { watchFolder() }
+            onChange()
+        }
+    }
     private let store: NoteStore
     private let title = StickyTitleModel()
     private var watcher: FolderWatcher?
+    /// What `watcher` watches.
+    private var watchedFolder: URL?
     /// Closing or closed, its note handed back: an outside edit is the sheet's to read then, or it would become the
     /// base the sheet's next save goes over without a merge.
     var isClosed: Bool { dismissalsUnderway > 0 }
@@ -184,13 +192,15 @@ final class StickyNoteWindow: NSObject {
         }
         // Only the place is taken: a pin or a colour may have come while the file was renamed (`change`), and a note
         // the store answered with since names the new place already.
+        await followFile()
+        return await settle()  // typed while the file was renamed
+    }
+
+    /// Takes the place the store knows the note's file to be at, also after a move outside Leaf.
+    func followFile() async {
         let open = note
         let moved = await store.current(open)
-        if note == open {
-            note = moved
-            onChange()
-        }
-        return await settle()  // typed while the file was renamed
+        if note == open { note = moved }
     }
 
     /// Everything typed is saved, and no save is running.
@@ -234,15 +244,20 @@ final class StickyNoteWindow: NSObject {
 
     // MARK: Changes made elsewhere
 
+    /// Watches the notes folder when the note is in it, so that a notebook renamed around the note is seen, too; else
+    /// (in an archive elsewhere) the note's own folder.
     private func watchFolder() {
-        watcher = FolderWatcher(folder: note.url.deletingLastPathComponent()) { [weak self] urls in
+        let folder = note.url.isInside(store.folder) ? store.folder : note.url.deletingLastPathComponent()
+        guard folder != watchedFolder else { return }
+        watchedFolder = folder
+        watcher = FolderWatcher(folder: folder) { [weak self] urls in
             Task { await self?.reloadIfChanged(urls) }
         }
     }
 
     /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
     private func reloadIfChanged(_ urls: [URL]) async {
-        guard !isClosed, urls.containsFile(note.url) else { return }
+        guard !isClosed, urls.mayConcern(note.url) else { return }
         if !autosaver.isIdle {
             await flush()
             guard autosaver.isIdle, !isClosed else { return }
@@ -262,15 +277,12 @@ final class StickyNoteWindow: NSObject {
             return
         }
         note = reloaded
-        if reloaded.body != editor.text {  // else only the file's place or Leaf's keys changed
+        // Else only the file's place or Leaf's keys changed. Not `==`, which takes é in either Unicode form for one.
+        if !(reloaded.body as NSString).isEqual(to: editor.text) {
             let caret = TextMerge.position(
                 editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
             editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
         }
-        if !current.url.deletingLastPathComponent().isSameFile(as: reloaded.url.deletingLastPathComponent()) {
-            watchFolder()  // moved in Finder, into a notebook for example
-        }
-        onChange()
         await store.acceptDiskVersion(of: reloaded)
     }
 }

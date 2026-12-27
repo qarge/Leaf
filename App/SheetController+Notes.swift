@@ -292,9 +292,19 @@ extension SheetController {
     /// Whether `url` is held (`holdOpening`).
     func isOpening(_ url: URL) -> Bool { notesOpening.contains(url.resolvingSymlinksInPath().path) }
 
-    /// Returns once `url` is no longer held (`holdOpening`). Never call it while holding
-    /// `url` yourself: it would wait for itself.
+    /// The open notes at their files' places now. One renamed or moved outside Leaf a moment ago would not be found by
+    /// its place, and would open in a second editor.
+    func followOpenNotes() async {
+        let manager = FileManager.default
+        for sticky in stickies where !manager.fileExists(atPath: sticky.note.url.path) { await sticky.followFile() }
+        guard let store, let open = note, !manager.fileExists(atPath: open.url.path) else { return }
+        await followFile(of: open, in: store)
+    }
+
+    /// Returns once `url` is no longer held (`holdOpening`), the open notes at their places (`followOpenNotes`). Never
+    /// call it while holding `url` yourself: it would wait for itself.
     func waitWhileOpening(_ url: URL) async {
+        await followOpenNotes()
         while isOpening(url) {
             await withCheckedContinuation { openingWaiters.append($0) }
         }
@@ -422,7 +432,7 @@ extension SheetController {
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        guard urls.containsFile(note.url) else { return }
+        guard urls.mayConcern(note.url) else { return }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and
@@ -448,13 +458,15 @@ extension SheetController {
             await flush()
             return
         }
-        if reloaded.isLocked {  // sealed, here or on another Mac: its lock shows, never the block
+        // Sealed, here or on another Mac: its lock shows, never the block. No longer sealed: the lock goes.
+        if reloaded.isLocked || current.isLocked {
             display(reloaded)
             await store.acceptDiskVersion(of: reloaded)
             return
         }
         self.note = reloaded
-        if reloaded.body != editor.text {  // else only the file's place or Leaf's keys changed
+        // Else only the file's place or Leaf's keys changed. Not `==`, which takes é in either Unicode form for one.
+        if !(reloaded.body as NSString).isEqual(to: editor.text) {
             let caret = TextMerge.position(
                 editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
             editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))

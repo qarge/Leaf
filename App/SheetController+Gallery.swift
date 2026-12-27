@@ -128,6 +128,7 @@ extension SheetController {
     /// Saves and closes the windows of the notebook's notes, and saves the open note if it is one of them. A note still
     /// opening is settled where it shows. False when some text could not be saved: then the notebook stays as it is.
     private func settleNotes(in notebook: URL) async -> Bool {
+        await followOpenNotes()
         while true {
             if let opening = notesOpening.map({ URL(filePath: $0) }).first(where: { isNote($0, in: notebook) }) {
                 await waitWhileOpening(opening)

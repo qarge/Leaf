@@ -92,8 +92,8 @@ enum InlineParser {
     // MARK: Parsing
 
     /// The inline spans of one line, in the order they are found. `c` is the line's UTF-16 units, here and in the
-    /// helpers; only `range` of it is read as inline syntax.
-    static func parse(_ c: [UInt16], range: Range<Int>) -> [Span] {
+    /// helpers; only `range` of it is read as inline syntax. In a table row, an address ends at a pipe between cells.
+    static func parse(_ c: [UInt16], range: Range<Int>, isTableRow: Bool = false) -> [Span] {
         var spans: [Span] = []
         var delimiters: [Delimiter] = []
         var brackets: [Bracket] = []
@@ -103,6 +103,9 @@ enum InlineParser {
             inactiveBelow = min(inactiveBelow, brackets.count)
             brackets.append(bracket)
         }
+        // Addresses, as indices in `spans`: those no link holds yet, and those that are part of a link's text.
+        var addresses: [Int] = []
+        var linked: Set<Int> = []
         var titles = TitleSearches()
         var backtickRuns = BacktickRuns()
         let end = range.upperBound
@@ -124,6 +127,11 @@ enum InlineParser {
                 if let close = backtickRuns.close(length: run, from: i + run, in: c, end: end) {
                     spans.append(Span(.syntax, NSRange(location: i, length: run)))
                     spans.append(Span(.code, NSRange(location: i + run, length: close - i - run)))
+                    if isTableRow {  // the backslash that keeps a pipe in its cell is not part of the code
+                        for pipe in (i + run)..<close where c[pipe] == ascii("|") && c[pipe - 1] == ascii("\\") {
+                            spans.append(Span(.syntax, NSRange(location: pipe - 1, length: 1)))
+                        }
+                    }
                     spans.append(Span(.syntax, NSRange(location: close, length: run)))
                     i = close + run
                 } else {
@@ -134,6 +142,7 @@ enum InlineParser {
                 if let close = autolinkEnd(c, from: i, end: end) {
                     let url = String(decoding: c[(i + 1)..<close], as: UTF16.self)
                     spans.append(Span(.syntax, NSRange(location: i, length: 1)))
+                    addresses.append(spans.count)
                     spans.append(Span(.url(url), NSRange(location: i + 1, length: close - i - 1)))
                     spans.append(Span(.syntax, NSRange(location: close, length: 1)))
                     i = close + 1
@@ -206,12 +215,19 @@ enum InlineParser {
                 spans.append(Span(.syntax, NSRange(location: i, length: destination.end - i)))
                 processEmphasis(&delimiters, bottom: opener.delimiterBottom, into: &spans)
                 if !opener.isPicture { inactiveBelow = brackets.count }
+                while let address = addresses.last, spans[address].range.location > opener.start {
+                    linked.insert(address)
+                    addresses.removeLast()
+                }
                 i = destination.end
 
             case ascii("h"), ascii("w"):
-                if let urlEnd = bareURLEnd(c, from: i, range: range) {
+                if let urlEnd = bareURLEnd(
+                    c, from: i, range: range, isInBrackets: !brackets.isEmpty, isTableRow: isTableRow)
+                {
                     var url = String(decoding: c[i..<urlEnd], as: UTF16.self)
                     if unit == ascii("w") { url = "http://" + url }
+                    addresses.append(spans.count)
                     spans.append(Span(.url(url), NSRange(location: i, length: urlEnd - i)))
                     i = urlEnd
                 } else {
@@ -223,7 +239,7 @@ enum InlineParser {
             }
         }
         processEmphasis(&delimiters, bottom: 0, into: &spans)
-        return spans
+        return linked.isEmpty ? spans : spans.indices.filter { !linked.contains($0) }.map { spans[$0] }
     }
 
     // MARK: Emphasis (CommonMark "process emphasis")
@@ -439,20 +455,37 @@ enum InlineParser {
         return i < end ? i : nil
     }
 
-    /// A GFM-style bare URL starting with `http://`, `https://` or `www.` at a word boundary.
-    private static func bareURLEnd(_ c: [UInt16], from start: Int, range: Range<Int>) -> Int? {
+    /// A GFM-style bare URL starting with `http://`, `https://` or `www.` at a word boundary. It ends before the `]` of
+    /// a bracket open around it, and before the pipe that ends its cell.
+    private static func bareURLEnd(
+        _ c: [UInt16], from start: Int, range: Range<Int>, isInBrackets: Bool, isTableRow: Bool
+    ) -> Int? {
         if start > range.lowerBound {
             let previous = c[start - 1]
-            guard isSpaceOrTab(previous) || [ascii("("), ascii("*"), ascii("_"), ascii("~")].contains(previous) else {
-                return nil
-            }
+            guard
+                isSpaceOrTab(previous) || [ascii("("), ascii("*"), ascii("_"), ascii("~")].contains(previous)
+                    || isTableRow && previous == ascii("|")
+            else { return nil }
         }
         let prefixes = ["https://", "http://", "www."].map { Array($0.utf16) }
         guard let prefix = prefixes.first(where: { hasPrefix(c, $0, at: start, end: range.upperBound) }) else {
             return nil
         }
         var end = start + prefix.count
-        while end < range.upperBound, c[end] > ascii(" "), c[end] != ascii("<") { end += 1 }
+        var openBrackets = 0  // of its own
+        var isEscaped = false
+        while end < range.upperBound, c[end] > ascii(" "), c[end] != ascii("<") {
+            if !isEscaped {
+                if isTableRow, c[end] == ascii("|") { break }
+                if c[end] == ascii("[") { openBrackets += 1 }
+                if c[end] == ascii("]") {
+                    if isInBrackets, openBrackets == 0 { break }
+                    openBrackets -= 1
+                }
+            }
+            isEscaped = !isEscaped && c[end] == ascii("\\")
+            end += 1
+        }
         // Trailing punctuation and unbalanced closing parentheses are not part of the URL. The parentheses are counted
         // once: counted again for each one trimmed, a URL ending in many took quadratic time (audit PERF-1).
         var unbalanced = c[start..<end].reduce(0) { $0 + ($1 == ascii(")") ? 1 : $1 == ascii("(") ? -1 : 0) }

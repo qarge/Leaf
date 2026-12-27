@@ -258,11 +258,54 @@ import Testing
         #expect(editor.text == "- [x] task\nnext")
     }
 
+    /// With TextKit 2 AppKit tells the delegate nothing of an undo, and the app saves only what it is told of.
+    @Test func undoAndRedoAreToldAsOneChangeEach() throws {
+        editor.load("kept\n")
+        let undoManager = try #require(editor.textView.undoManager)
+        editor.type("a")
+        endUndoGroup()
+        var texts: [String] = []
+        editor.onTextChange = { texts.append(editor.text) }
+        undoManager.undo()
+        #expect(texts == ["kept\n"])
+        undoManager.redo()
+        #expect(texts == ["kept\n", "kept\na"])
+        undoManager.undo()
+        undoManager.undo()  // nothing left to take back
+        #expect(texts == ["kept\n", "kept\na", "kept\n"])
+        editor.load("another note")
+        endUndoGroup()
+        #expect(texts.count == 3, "no word of the note before reaches the next one")
+    }
+
+    /// Editing is off while a note opens, is locked or is being encrypted: its text must stay as it was read.
+    @Test func undoDoesNothingWhileTheNoteIsNotEditable() {
+        editor.load("kept")
+        editor.type("!")
+        endUndoGroup()
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        window.makeFirstResponder(editor.textView)
+
+        editor.textView.isEditable = false
+        window.tryToPerform(Selector(("undo:")), with: nil)  // what ⌘Z does
+        #expect(editor.text == "kept!")
+        #expect(changes == 0)
+
+        editor.textView.isEditable = true
+        window.tryToPerform(Selector(("undo:")), with: nil)
+        #expect(editor.text == "kept", "the edit can still be taken back")
+        editor.textView.isEditable = false
+        window.tryToPerform(Selector(("redo:")), with: nil)
+        #expect(editor.text == "kept")
+        #expect(changes == 1)
+    }
+
     // MARK: Marks behind a paragraph
 
     /// The empty line at the end of a note lies in the last paragraph's fragment, but a quote's bars or a rule never
     /// reaches over it, also in code that is open.
-    @Test(arguments: ["> quote", "---", "```\n> x", "> ```\n> x"])
+    @Test(arguments: ["> quote", "---", "> ```\n> x"])
     func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
         let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
         #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").markedHeight == alone)
@@ -461,6 +504,26 @@ import Testing
         #expect(editor.marked == "th‸ird")
     }
 
+    /// What an input method was composing belongs to the note before, and its end is no edit of the one that comes.
+    @Test func loadEndsAComposition() {
+        editor.load("first")
+        editor.textView.setMarkedText(
+            "ni", selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        editor.load(marked: "sec‸ond")
+        #expect(editor.marked == "sec‸ond")
+        #expect(!editor.textView.hasMarkedText())
+        #expect(changes == 0)
+        #expect(editor.textView.undoManager?.canUndo == false)
+
+        editor.textView.insertText("你", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(editor.marked == "sec你‸ond")
+        #expect(editor.document.string == editor.text)
+        #expect(changes == 1)
+    }
+
     @Test func aClickFindsTheLinkUnderIt() throws {
         editor.load("see [site](https://example.com) or www.example.org or [rel](notes.md)")
         func link(at piece: String) throws -> LinkAction? {
@@ -473,6 +536,12 @@ import Testing
         #expect(try link(at: "www.e‸xample") == .open(try #require(URL(string: "http://www.example.org"))))
         #expect(try link(at: "](‸notes.md)") == nil, "no scheme: not followed")
         #expect(try link(at: "se‸e") == nil)
+
+        editor.load("[wiki](https://example.com/Foo_\\(bar\\)) or [web](https\\://example.com)")
+        #expect(
+            try link(at: "w‸iki") == .open(try #require(URL(string: "https://example.com/Foo_(bar)"))),
+            "the backslashes that escape its parentheses are not part of the address")
+        #expect(try link(at: "w‸eb") == site)
     }
 }
 

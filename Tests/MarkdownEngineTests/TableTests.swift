@@ -58,11 +58,33 @@ import Testing
         #expect(rows("| a | b |\n|---|---|\n| only |") == ["header:a|b", "delimiter:", "body:only"])
     }
 
+    /// Code in a table cannot hold a bare pipe either; the backslash before it is markup there, and text elsewhere.
+    @Test func anEscapedPipeInCodeIsAPipe() {
+        let html = MarkdownDocument("| `a \\| b\\n` | c |\n|---|---|\n| `\\|\\|` | \\| |").htmlBody
+        #expect(html.contains("<th><code>a | b\\n</code></th><th>c</th>"), "\(html)")
+        #expect(html.contains("<td><code>||</code></td><td>|</td>"), "\(html)")
+        #expect(MarkdownDocument("`a \\| b`").htmlBody.contains("<code>a \\| b</code>"))
+    }
+
+    /// A pipe without spaces around it still ends a cell, and the address in it.
+    @Test func anAddressEndsWithItsCell() {
+        let document = MarkdownDocument("|https://a.b/c|www.d.e\\|f|\n|---|---|")
+        let addresses = document.spans(inLineAt: 0).compactMap { if case .url(let url) = $0.kind { url } else { nil } }
+        #expect(addresses == ["https://a.b/c", "http://www.d.e\\|f"], "an escaped pipe is text")
+        #expect(styled("https://a.b/c|d") == [Pair(.url("https://a.b/c|d"), "https://a.b/c|d")], "outside a table")
+    }
+
     @Test func pipesAreMarkedAsRules() {
         let document = MarkdownDocument("| a | b |\n|---|---|\n| 1 | 2 |")
         let rules = document.spans(inLineAt: 0).filter { $0.kind == .tableRule }
         #expect(rules.count == 3, "one span per pipe")
         #expect(document.spans(inLineAt: 1).filter { $0.kind == .tableRule }.count == 1, "the whole delimiter row")
+    }
+
+    /// Browsers move text inside a table that is in no cell above it.
+    @Test func textRightUnderATableComesAfterItInHTML() {
+        let html = MarkdownDocument("| a |\n| - |\n| 1 |\ntext\nmore").htmlBody.replacing("\n", with: "")
+        #expect(html.hasSuffix("<td>1</td></tr></table><p>text<br>more</p>"), "\(html)")
     }
 
     @Test func tablesBecomeHTML() {

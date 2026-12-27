@@ -10,6 +10,8 @@ struct BlockState: Hashable, Sendable {
         var character: UInt16
         /// How many of them opened it: at least as many close it.
         var length: Int
+        /// How many quotes it opened in: a line inside gives up no more `>` than that.
+        var quoteDepth: Int
         /// The first word after the fence.
         var language: String?
         /// Whether the code is inside a block comment or a multi-line string.

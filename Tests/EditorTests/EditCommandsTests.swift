@@ -63,6 +63,8 @@ import Testing
         ("> quote‸", "> quote\n> ‸"),
         (">> nested‸", ">> nested\n>> ‸"),
         ("> [!note] Title‸", "> [!note] Title\n> ‸"),
+        ("```\n> code‸", "```\n> code\n‸"),
+        ("> - ```sh‸", "> - ```sh\n> ‸"),
     ])
     func returnContinuesBlocks(before: String, after: String) {
         #expect(Self.run(before, Self.newline) == after)
@@ -122,7 +124,7 @@ import Testing
     // MARK: Inline formatting
 
     private static func wrap(_ marker: String) -> Command {
-        { text, _, selection in EditCommands.toggleWrap(marker, text: text, selection: selection) }
+        { EditCommands.toggleWrap(marker, text: $0, document: $1, selection: $2) }
     }
 
     @Test func boldWrapsAndUnwraps() {
@@ -144,6 +146,49 @@ import Testing
         #expect(Self.run("«gone»", Self.wrap("~~")) == "~~«gone»~~")
         #expect(Self.run("~~«gone»~~", Self.wrap("~~")) == "«gone»")
         #expect(Self.run("«Слово 👍»", Self.wrap("==")) == "==«Слово 👍»==")
+    }
+
+    /// Marks of another style, or of two different spans, are not the selection's own: it gets marks around them.
+    @Test(arguments: [
+        ("«**Title**»", "*", "*«**Title**»*"),
+        ("«***Title***»", "*", "«**Title**»"),
+        ("«***Title***»", "**", "«*Title*»"),
+        ("«**Name** and **Value**»", "**", "**«**Name** and **Value**»**"),
+        ("**«Name** and **Value»**", "**", "****«Name** and **Value»****"),
+        ("«*a* b *c*»", "*", "*«*a* b *c*»*"),
+        ("«*a* b»", "**", "**«*a* b»**"),
+        ("«**`code`**»", "**", "«`code`»"),
+        ("«`code`»", "*", "*«`code`»*"),
+        ("~~«==both==»~~", "==", "~~«both»~~"),
+        ("«~~==both==~~»", "==", "==«~~==both==~~»=="),
+        ("**«word**»", "**", "«word»"),
+        ("**« spaced »**", "**", "« spaced »"),
+        ("**«one\ntwo»**", "**", "«one\ntwo»"),
+        ("«**one\ntwo**»", "**", "«one\ntwo»"),
+        ("«**one**\n**two**»", "**", "**«**one**\n**two**»**"),
+    ])
+    func onlyMarksAroundTheWholeSelectionAreTakenAway(before: String, marker: String, after: String) {
+        #expect(Self.run(before, Self.wrap(marker)) == after)
+    }
+
+    @Test(
+        arguments: ["*", "**", "~~", "=="],
+        [
+            "«word»", "a ‸ b", "«**Title**»", "«*Title*»", "«***Title***»", "«**Name** and **Value**»",
+            "**«Name** and **Value»**", "«*a* b *c*»", "«*a* b»", "«`code`»", "«[a](b.md) c»", "« spaced »",
+            "«one\ntwo»",
+            "«**one**\n**two**»", "- «item»",
+        ])
+    func wrappingTwiceGivesTheTextBack(marker: String, text: String) throws {
+        let once = try #require(Self.run(text, Self.wrap(marker)))
+        guard once.count > text.count else { return }  // the first press took marks away
+        #expect(Self.run(once, Self.wrap(marker)) == text, "\(once)")
+    }
+
+    /// Only two tildes or equals signs are a mark: next to more of them the highlight would be lost, not made.
+    @Test(arguments: [("«==a== b»", "=="), ("«~~a~~ b ~~c~~»", "~~"), ("a =«b»", "==")])
+    func aMarkThatWouldRunIntoAnotherIsNotWritten(text: String, marker: String) {
+        #expect(Self.run(text, Self.wrap(marker)) == nil)
     }
 
     @Test func aLinkIsWrittenAroundTheSelection() {

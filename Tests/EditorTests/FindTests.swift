@@ -93,6 +93,23 @@ import Testing
         #expect(!pattern.isBroken)
     }
 
+    /// `^` and `$` stand for the start and the end of every line, whatever breaks the lines.
+    @Test(arguments: ["\n", "\r\n"]) func anchorsMatchAtEveryLine(lineBreak: String) throws {
+        let text = ["- milk", "", "- eggs"].joined(separator: lineBreak)
+        let starts = FindMatches.Pattern("^- ", isRegularExpression: true)
+        let last = (text as NSString).length - 6
+        #expect(starts.ranges(in: text) == [NSRange(location: 0, length: 2), NSRange(location: last, length: 2)])
+        #expect(starts.replacement("* ", for: NSRange(location: last, length: 2), in: text) == "* ")
+        #expect(
+            starts.replacingAll("* ", in: text) == ["* milk", "", "* eggs"].joined(separator: lineBreak))
+        #expect(
+            FindMatches.Pattern("(\\w)$", isRegularExpression: true).replacingAll("$1.", in: text)
+                == ["- milk.", "", "- eggs."].joined(separator: lineBreak))
+        #expect(
+            FindMatches.Pattern("^.+$", isRegularExpression: true).replacingAll("x", in: text)
+                == ["x", "", "x"].joined(separator: lineBreak), "the line break stays")
+    }
+
     /// What an expression looks at around its match counts when one match is replaced too, not only in Replace All.
     @Test(arguments: ["(foo)(?=bar)", "(?<=x)(foo)", "\\B(foo)\\B"])
     func oneMatchIsReplacedAsInReplaceAll(query: String) {

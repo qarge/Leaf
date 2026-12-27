@@ -17,9 +17,10 @@ enum BlockParser {
         var spans: [Span] = []
         var i = 0
 
-        // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting.
+        // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting. In a fence, a ">" past
+        // the quotes it opened in is code.
         var quoteDepth = 0
-        while true {
+        while quoteDepth < state.fence?.quoteDepth ?? .max {
             let j = skip(c, from: i, max: 3, where: { $0 == ascii(" ") })
             guard j < c.count, c[j] == ascii(">") else { break }
             var end = j + 1
@@ -94,19 +95,10 @@ enum BlockParser {
         let next = BlockState(callout: callout)
         let indent = indentEnd - i
 
-        // Fence opening: ``` or ~~~ (3 or more). Backtick fences cannot have a backtick in the info string.
-        let fenceCharacter = indentEnd < c.count ? c[indentEnd] : 0
-        if fenceCharacter == ascii("`") || fenceCharacter == ascii("~") {
-            let run = count(c, from: indentEnd, of: fenceCharacter)
-            let info = Array(c[(indentEnd + run)...])
-            if run >= 3, fenceCharacter == ascii("~") || !info.contains(ascii("`")) {
-                let words = String(decoding: info, as: UTF16.self).split(whereSeparator: \.isWhitespace)
-                let language = words.first.map(String.init)
-                spans.append(Span(.fence(language: language), NSRange(location: i, length: c.count - i)))
-                let fence = BlockState.Fence(character: fenceCharacter, length: run, language: language)
-                return line(
-                    .fence(language: language, isOpening: true), next: BlockState(fence: fence, callout: callout))
-            }
+        if let fence = openingFence(c, at: indentEnd, quoteDepth: quoteDepth) {
+            spans.append(Span(.fence(language: fence.language), NSRange(location: i, length: c.count - i)))
+            return line(
+                .fence(language: fence.language, isOpening: true), next: BlockState(fence: fence, callout: callout))
         }
 
         // Thematic break: 3+ of the same "-", "*" or "_", spaces allowed between. Checked before list items.
@@ -141,10 +133,34 @@ enum BlockParser {
                 spans.append(
                     Span(.taskMarker(isChecked: isChecked), NSRange(location: indentEnd + markerLength + 1, length: 3)))
             }
+            let contentStart = skip(c, from: item.contentStart, where: isSpaceOrTab)
+            if let fence = openingFence(c, at: contentStart, quoteDepth: quoteDepth) {
+                spans.append(
+                    Span(
+                        .fence(language: fence.language),
+                        NSRange(location: contentStart, length: c.count - contentStart)))
+                return line(
+                    .fence(language: fence.language, isOpening: true), list: item,
+                    next: BlockState(fence: fence, callout: callout))
+            }
             return line(.paragraph, list: item, inline: item.contentStart..<c.count, next: next)
         }
 
         return line(.paragraph, inline: indentEnd..<c.count, next: next)
+    }
+
+    // MARK: Fences
+
+    /// The fence that opens at `start`: ``` or ~~~ (3 or more). Backtick fences cannot have a backtick in the info
+    /// string.
+    private static func openingFence(_ c: [UInt16], at start: Int, quoteDepth: Int) -> BlockState.Fence? {
+        guard start < c.count, c[start] == ascii("`") || c[start] == ascii("~") else { return nil }
+        let run = count(c, from: start, of: c[start])
+        let info = c[(start + run)...]
+        guard run >= 3, c[start] == ascii("~") || !info.contains(ascii("`")) else { return nil }
+        let words = String(decoding: info, as: UTF16.self).split(whereSeparator: \.isWhitespace)
+        return BlockState.Fence(
+            character: c[start], length: run, quoteDepth: quoteDepth, language: words.first.map(String.init))
     }
 
     // MARK: Tables

@@ -214,8 +214,9 @@ public final class MarkdownEditor: NSObject {
     private var sidewaysOffsets: [Int: CGFloat] = [:]
     /// The text's width the tables and pictures on screen were drawn for.
     private var drawnViewport: CGFloat = 0
-    /// The token of the observer that follows the view's size. Only `init` and `deinit` touch it.
-    private nonisolated(unsafe) var frameObserver: (any NSObjectProtocol)?
+    /// The tokens of the observers that follow the view's size, an undo and a redo. Only `init` and `deinit` touch
+    /// them.
+    private nonisolated(unsafe) var observers: [any NSObjectProtocol] = []
 
     public override init() {
         scrollView = MarkdownTextView.scrollableTextView()
@@ -237,9 +238,17 @@ public final class MarkdownEditor: NSObject {
         textView.isAutomaticLinkDetectionEnabled = false
         textView.textContainerInset = Self.textInset
         scrollView.postsFrameChangedNotifications = true
-        frameObserver = NotificationCenter.default.addObserver(
-            forName: NSView.frameDidChangeNotification, object: scrollView, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.viewResized() } }
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSView.frameDidChangeNotification, object: scrollView, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.viewResized() } })
+        // With TextKit 2 an undo and a redo change the text without `textDidChange`.
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            observers.append(
+                NotificationCenter.default.addObserver(
+                    forName: name, object: undo, queue: .main
+                ) { [weak self] _ in MainActor.assumeIsolated { self?.followChange() } })
+        }
         textView.typingAttributes = style.baseAttributes
         textView.font = style.baseFont
         textView.delegate = self
@@ -251,7 +260,7 @@ public final class MarkdownEditor: NSObject {
 
     // Not `isolated`: built with Xcode 26, that one stops the program when the last reference goes off the main thread.
     deinit {
-        if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
 
     // MARK: Text
@@ -270,12 +279,17 @@ public final class MarkdownEditor: NSObject {
         sidewaysOffsets.removeAll()
         hoveredPicture = nil
         resizedPicture = nil
+        resizeStart = nil
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         pictures = pictures.filter { text.contains($0.key) }
         picturesBeingLoaded.removeAll()
         failedPictures.removeAll()
         isLoading = true
+        if textView.hasMarkedText() {  // or the input method goes on in the new text with the letters of the old
+            textView.inputContext?.discardMarkedText()
+            textView.unmarkText()
+        }
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))
         isLoading = false
@@ -390,6 +404,12 @@ public final class MarkdownEditor: NSObject {
             let selection = clamped(value.rangeValue)
             return selection.location <= NSMaxRange(line.range) && NSMaxRange(selection) >= line.range.location
         }
+    }
+
+    /// Whether a line that is not empty is drawn with its syntax now: a drag selects lines that show it only once the
+    /// button is up.
+    private func showsSyntax(_ line: MarkdownDocument.Line) -> Bool {
+        revealed.contains { NSLocationInRange(line.range.location, $0) }
     }
 
     // MARK: Invalidation
@@ -915,7 +935,7 @@ public final class MarkdownEditor: NSObject {
     func tableCaret(at point: NSPoint) -> Int? {
         guard !showsMarkdownSource, storage.length > 0 else { return nil }
         let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table(let info) = line.info.block, info.row != .delimiter, !isRevealed(line) else { return nil }
+        guard case .table(let info) = line.info.block, info.row != .delimiter, !showsSyntax(line) else { return nil }
         let columns = tableColumns(inLineAt: line.index)
         guard !columns.isEmpty else { return nil }
         let shift = sidewaysShift(at: point)
@@ -1075,7 +1095,7 @@ public final class MarkdownEditor: NSObject {
     func sidewaysShift(at point: NSPoint) -> CGFloat {
         guard !showsMarkdownSource, storage.length > 0 else { return 0 }
         let line = document.line(containing: clamped(textView.characterIndexForInsertion(at: point)))
-        guard case .table = line.info.block, !isRevealed(line), let table = tableRange(inLineAt: line.index)
+        guard case .table = line.info.block, !showsSyntax(line), let table = tableRange(inLineAt: line.index)
         else { return 0 }
         return sideways(
             key: table.location, contentWidth: tableColumns(inLineAt: line.index).reduce(0, +), showsBar: false)?
@@ -1138,7 +1158,7 @@ public final class MarkdownEditor: NSObject {
 
     /// Puts `marker` around the selection, or takes it away.
     func toggleWrap(_ marker: String) {
-        _ = run { EditCommands.toggleWrap(marker, text: $0, selection: $1) }
+        _ = run { EditCommands.toggleWrap(marker, text: $0, document: document, selection: $1) }
     }
 
     /// Makes the selection a Markdown link.
@@ -1237,7 +1257,9 @@ public final class MarkdownEditor: NSObject {
                 continue
             }
             switch span.kind {
-            case .link(let destination), .url(let destination):
+            case .link(let destination):
+                if let action = LinkPolicy.action(for: LinkScheme.unescaped(destination)) { return action }
+            case .url(let destination):
                 if let action = LinkPolicy.action(for: destination) { return action }
             default:
                 continue
@@ -1258,11 +1280,19 @@ public final class MarkdownEditor: NSObject {
         completionPanel.hide()
     }
 
+    /// Offers suggestions for what was just typed. Only typing does: a caret that comes into a name by a click, an
+    /// arrow or an undo leaves the arrows and Return to the text.
+    func suggestCompletion() {
+        if completionRange == nil { updateCompletion() }
+    }
+
+    /// Shows the suggestions for what is being typed; those shown already stay for the same name only.
     private func updateCompletion() {
         let selection = textView.selectedRange()
         guard textView.isEditable, !showsMarkdownSource, !textView.hasMarkedText(),
             textView.selectedRanges.count == 1, selection.length == 0, let window = textView.window,
             let found = completionQuery(at: clamped(selection).location), !found.suggestions.isEmpty,
+            found.range.location == completionRange?.location ?? found.range.location,
             let anchor = screenRect(of: found.range)
         else { return dismissCompletion() }
         completionRange = found.range
@@ -1339,7 +1369,10 @@ public final class MarkdownEditor: NSObject {
     private func accept(_ suggestion: Suggestion) {
         guard let range = completionRange else { return }
         dismissCompletion()
-        _ = run { _, _ in EditCommands.completing(range, with: suggestion.replacement) }
+        _ = run { text, _ in
+            EditCommands.completing(
+                EditCommands.wholeName(from: range, text: text, document: document), with: suggestion.replacement)
+        }
     }
 
     /// Turns the shortcode a typed colon just closed into its emoji.
@@ -1480,23 +1513,33 @@ public final class MarkdownEditor: NSObject {
 // MARK: NSTextViewDelegate
 
 extension MarkdownEditor: NSTextViewDelegate {
-    /// Notes a table row the change is about to empty, which goes once the text has changed.
+    /// Notes a table row the change is about to empty, which goes once the text has changed. An undo or a redo gives
+    /// back the text as it was, blank rows too.
     public func textView(
         _ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?
     ) -> Bool {
         emptiedTableRow = nil
-        guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
+        guard let text, !isLoading, !undo.isUndoing, !undo.isRedoing, !textView.hasMarkedText(),
+            NSMaxRange(range) <= storage.length
+        else { return true }
         emptiedTableRow = EditCommands.emptiedTableRowQuery(
             byReplacing: range, with: text, text: storage.mutableString, document: document)
         return true
     }
 
-    /// Follows an edit: the styling, the app's callback, the suggestions and the table's button.
+    /// Follows an edit. An undo or a redo is followed once it is over (`observers`), whether AppKit calls this or not;
+    /// the end of a composition as a note loads is no edit.
     public func textDidChange(_ notification: Notification) {
+        guard !isLoading, !undo.isUndoing, !undo.isRedoing else { return }
+        followChange()
+    }
+
+    /// The styling, the app's callback, the suggestions and the table's button follow the text.
+    private func followChange() {
         removeEmptiedTableRow()
         flushInvalidation()
         onTextChange?()
-        updateCompletion()
+        if completionRange != nil { updateCompletion() }
         placeTableButtonSoon()
     }
 
@@ -1504,13 +1547,13 @@ extension MarkdownEditor: NSTextViewDelegate {
     public func textViewDidChangeSelection(_ notification: Notification) {
         flushInvalidation()
         updateRevealedLines()
-        updateCompletion()
+        if completionRange != nil { updateCompletion() }
         centerCaretLineSoon()
         placeTableButtonSoon()
     }
 
-    /// The editor's own undo, emptied when a note loads.
-    public func undoManager(for view: NSTextView) -> UndoManager? { undo }
+    /// The editor's own undo, emptied when a note loads. None while the note is not editable: AppKit undoes there too.
+    public func undoManager(for view: NSTextView) -> UndoManager? { view.isEditable ? undo : nil }
 }
 
 // MARK: NSTextStorageDelegate

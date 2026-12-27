@@ -118,6 +118,55 @@ import Testing
         #expect(editor.suggestions.map(\.label) == ["#work", "#workshop"], "an unfinished tag is still completed")
     }
 
+    /// A caret that comes into a name by an arrow, a click or an undo wants nothing: the list would take ↓ and Return.
+    @Test(arguments: ["see [[Kit‸chen plans]]", "todo #kit‸chen"]) func onlyTypingOpensTheList(name: String) throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["kitchen", "kites"]
+        editor.load(marked: name)
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.moveLeft(nil)
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.deleteBackward(nil)
+        #expect(!editor.suggestions.isEmpty)
+        endUndoGroup()
+        editor.textView.moveToEndOfDocument(nil)
+        editor.textView.undoManager?.undo()
+        #expect(editor.suggestions.isEmpty)
+    }
+
+    @Test func theListFollowsAMistypedNameAndClosesInAnother() throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["kitchen"]
+        editor.load(marked: "[[Kitchen plans]] ‸")
+        editor.type("#kix")
+        #expect(editor.suggestions.isEmpty)
+        editor.textView.deleteBackward(nil)
+        #expect(editor.suggestions.map(\.label) == ["#kitchen"], "a letter taken back is typing too")
+        try editor.select(marked: "[[Kit‸chen")
+        #expect(editor.suggestions.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("see [[Kit‸en plans]] now", "c", "see [[Kitchen plans]]‸ now"),
+        ("[[Kit‸ and [[Groceries]]", "c", "[[Kitchen plans]]‸ and [[Groceries]]"),
+        ("todo #p‸ject now", "r", "todo #project‸ now"),
+        ("(#p‸)", "r", "(#project‸)"),
+    ])
+    func aSuggestionReplacesTheWholeName(before: String, typed: String, after: String) {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.noteTitles = ["Kitchen plans"]
+        editor.knownTags = ["project"]
+        editor.load(marked: before)
+        editor.type(typed)
+        editor.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(editor.marked == after)
+    }
+
     // MARK: ⌘-click
 
     @Test func aCommandClickFindsTheWikiLinkOrTagUnderIt() throws {
@@ -191,6 +240,21 @@ import Testing
                 == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")
     }
 
+    /// Return and Tab replace a selection that ends past the table, as in any text; one inside it, its last line break
+    /// included, still goes from cell to cell.
+    @Test func aSelectionThatEndsPastTheTableIsPlainText() {
+        let past = "| a | b |\n| --- | --- |\n| 1 | «2 |\ntext» after"
+        for command in [Self.newline, Self.tab, Self.backtab] {
+            #expect(EditCommandsTests.run(past, command) == nil)
+            #expect(EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | «2 |\n»text", command) != nil)
+        }
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(marked: past)
+        editor.textView.insertNewline(nil)
+        #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | \n‸ after")
+    }
+
     /// ⇧Return splits the table with an empty line under the caret's row; the rows under it are plain text then.
     /// At the start of a row the line goes above it, and in the header or the delimiter row above the whole table.
     @Test func shiftReturnSplitsTheTableWithAnEmptyLine() {
@@ -240,6 +304,8 @@ import Testing
         ("‸", "| ‸ |  |\n| --- | --- |\n|  |  |"),
         ("note‸", "note\n| ‸ |  |\n| --- | --- |\n|  |  |"),
         ("abc‸def", "abc\n| ‸ |  |\n| --- | --- |\n|  |  |\ndef"),
+        ("abc\r\n‸\r\ndef", "abc\r\n| ‸ |  |\n| --- | --- |\n|  |  |\r\ndef"),
+        ("abc\r‸\rdef", "abc\r| ‸ |  |\n| --- | --- |\n|  |  |\rdef"),
     ])
     func aNewTableHasTheCaretInItsFirstCell(before: String, after: String) {
         #expect(EditCommandsTests.run(before, Self.insertTable) == after)
@@ -335,6 +401,8 @@ import Testing
         if case .table = editor.document.line(at: 3).info.block {} else { Issue.record("the last row is still a row") }
         editor.textView.undoManager?.undo()
         #expect(editor.text == text, "one Undo")
+        editor.textView.undoManager?.redo()
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |", "one Redo")
 
         // Backspace by Backspace from the end of the row: the last one takes the row.
         editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |‸\n| 5 | 6 |")
@@ -345,6 +413,48 @@ import Testing
         editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 3 | 4 |»")
         editor.textView.delete(nil)
         #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸")
+    }
+
+    /// Undo gives back the text as it was, a blank line between rows too. TextKit 1 tells the delegate of its edits as
+    /// if they were typed; an undo that types stands in for it.
+    @Test func aRowUndoLeavesBlankStays() {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 9 | 8 |»\n| 5 | 6 |")
+        let row = editor.textView.selectedRange()
+        editor.textView.undoManager?.registerUndo(withTarget: editor.textView) {
+            $0.insertText("", replacementRange: row)
+        }
+        endUndoGroup()
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n| 5 | 6 |")
+        #expect(changes == 1, "told once, though AppKit called the delegate too")
+    }
+
+    /// A drag from a cell selects as in any text, to a row drawn in its grid too: on a table moved sideways, towards
+    /// the text drawn there. The rows show their Markdown once the button is up, so nothing moves under the pointer.
+    @Test(arguments: [CGFloat(0), 50]) func aDragFromATableRowSelects(movedBy offset: CGFloat) throws {
+        let (editor, window) = makeEditor(size: NSSize(width: 300, height: 400))
+        defer { window.close() }
+        let wide = String(repeating: "wide ", count: 12)
+        editor.load(marked: "| one | \(wide) |\n| --- | --- |\n| three | four |\n| five | sixth |\nafter‸")
+        editor.scrollSideways(block: 0, by: -offset)
+        /// The left edge of the character marked in `piece`, where it is drawn.
+        func point(_ piece: String) throws -> NSPoint {
+            let rect = try #require(editor.containerRect(of: try editor.range(marked: piece)))
+            let origin = editor.textView.textContainerOrigin
+            return NSPoint(x: origin.x + rect.minX + 0.5 - offset, y: origin.y + rect.midY)
+        }
+        let end = try point("si«x»th")
+        let steps = [try point("fi«v»e"), end, try point("t«h»ree"), end]
+        let anchor = try #require(editor.tableCaret(at: try point("f«o»ur")))
+        for step in steps { editor.textView.select(from: anchor, to: step) }
+        #expect(editor.marked.contains("| three | f«our |\n| five | si»xth |"))
+        #expect(editor.tableCaret(at: end) != nil, "drawn in its grid while the button is down")
+        editor.textView.setSelectedRange(editor.textView.selectedRange())
+        #expect(editor.tableCaret(at: end) == nil, "the row shows its Markdown")
     }
 
     // MARK: Rows and columns
@@ -413,5 +523,19 @@ import Testing
             EditCommandsTests.run("before\n| a‸ |\n| --- |", Self.table(.deleteTable)) == "before‸",
             "at the end of the text, the line break before it goes")
         #expect(EditCommandsTests.run("plain‸", Self.table(.rowBelow)) == nil, "outside a table")
+    }
+
+    /// Every line keeps its own line break, a new row gets the header's, and the caret lands in its cell.
+    @Test(arguments: [
+        (TableAction.rowBelow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |"),
+        (TableAction.rowAbove, "| a |\r\n| - |\r\n| 1 |\n| 2‸ |\r\n", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |\r\n"),
+        (TableAction.deleteRow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |\r\nafter", "| a |\r\n| - |\r\n| ‸2 |\r\nafter"),
+        (TableAction.columnAfter, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |  |\r\n| - | --- |\r\n| 1 | ‸ |\n| 2 |  |"),
+        (TableAction.align(.left), "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| :--- |\r\n| 1‸ |\n| 2 |"),
+        (TableAction.deleteTable, "before\r\n| a‸ |\r\n| - |\r\nafter", "before\r\n‸after"),
+        (TableAction.deleteTable, "before\r\n| a‸ |\r\n| - |", "before‸"),
+    ])
+    func aTableKeepsItsLineBreaks(action: TableAction, before: String, after: String) {
+        #expect(EditCommandsTests.run(before, Self.table(action)) == after)
     }
 }

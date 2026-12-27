@@ -21,8 +21,8 @@ public enum FindMatches {
         init(_ query: String, isRegularExpression: Bool) {
             self.query = query
             let isExpression = isRegularExpression && !query.isEmpty
-            // One that does not compile is shown as such (`isBroken`).
-            let compiled = try? NSRegularExpression(pattern: query, options: .caseInsensitive)
+            // One that does not compile is shown as such (`isBroken`). `^` and `$` match at every line.
+            let compiled = try? NSRegularExpression(pattern: query, options: [.caseInsensitive, .anchorsMatchLines])
             regularExpression = isExpression ? compiled : nil
             isBroken = isExpression && regularExpression == nil
         }

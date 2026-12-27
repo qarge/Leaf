@@ -78,10 +78,12 @@ enum HTMLRenderer {
     static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
         var quotes = 0  // open <blockquote> elements
+        var openCallout: String?  // the callout they are drawn as
         var lists: [(indent: Int, isOrdered: Bool)] = []
         var isInParagraph = false
         var isInCode = false
         var isInTable = false
+        let text = document.string as NSString
 
         func closeTable() {
             if isInTable { out += "</table>\n" }
@@ -103,9 +105,9 @@ enum HTMLRenderer {
         }
 
         func setQuotes(_ depth: Int, callout: String?) {
-            guard depth != quotes else { return }
+            guard depth != quotes || callout != openCallout else { return }
             closeLists()
-            while quotes > depth {
+            while quotes > (callout == openCallout ? depth : 0) {
                 out += "</blockquote>\n"
                 quotes -= 1
             }
@@ -114,13 +116,32 @@ enum HTMLRenderer {
                 out += "<blockquote class=\"quote\(type)\">\n"
                 quotes += 1
             }
+            openCallout = callout
+        }
+
+        func openItem(_ item: ListItem) {
+            closeLists(downTo: item.indent)
+            if let last = lists.last, last == (item.indent, !item.isOrdered) {
+                closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
+            }
+            if lists.last?.indent != item.indent {
+                // Counted from the first item's number, as a blank line in a list ends it here.
+                let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
+                out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
+                lists.append((item.indent, item.isOrdered))
+            } else {
+                out += "</li>\n"
+            }
+            let box = item.isChecked.map {
+                "<input type=\"checkbox\" disabled\($0 ? " checked" : "")> "
+            }
+            out += "<li\(box == nil ? "" : " class=\"task\"")>\(box ?? "")"
         }
 
         for index in 0..<document.lineCount {
             let line = document.line(at: index)
             let info = line.info
             let spans = document.spans(inLineAt: index)
-            let text = document.string as NSString
 
             if isInCode, case .code = info.block {
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"
@@ -129,8 +150,9 @@ enum HTMLRenderer {
             switch info.block {
             case .fence(let language, let isOpening):
                 if isOpening {
-                    closeLists()
+                    if info.listItem == nil { closeLists() }
                     setQuotes(info.quoteDepth, callout: info.callout)
+                    if let item = info.listItem { openItem(item) }
                     let attribute = language.map { " class=\"language-\(escape($0))\"" } ?? ""
                     out += "<pre><code\(attribute)>"
                     isInCode = true
@@ -160,7 +182,7 @@ enum HTMLRenderer {
                 out += "</tr>\n"
             case .blank:
                 closeLists()
-                setQuotes(0, callout: nil)
+                setQuotes(min(quotes, info.quoteDepth), callout: info.callout)  // ">" alone is a line of its quote
             case .thematicBreak:
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)
@@ -170,25 +192,12 @@ enum HTMLRenderer {
                 setQuotes(info.quoteDepth, callout: info.callout)
                 out += "<h\(level)>\(inline(spans, of: line, in: text, pictures: pictures))</h\(level)>\n"
             case .paragraph:
+                closeTable()
                 setQuotes(info.quoteDepth, callout: info.callout)
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
-                    closeLists(downTo: item.indent)
-                    if let last = lists.last, last == (item.indent, !item.isOrdered) {
-                        closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
-                    }
-                    if lists.last?.indent != item.indent {
-                        // Counted from the first item's number, as a blank line in a list ends it here.
-                        let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
-                        out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
-                        lists.append((item.indent, item.isOrdered))
-                    } else {
-                        out += "</li>\n"
-                    }
-                    let box = item.isChecked.map {
-                        "<input type=\"checkbox\" disabled\($0 ? " checked" : "")> "
-                    }
-                    out += "<li\(box == nil ? "" : " class=\"task\"")>\(box ?? "")\(content)"
+                    openItem(item)
+                    out += content
                 } else if !lists.isEmpty {
                     out += "<br>\n" + content  // a wrapped line of the item above
                 } else if isInParagraph {
@@ -273,19 +282,20 @@ enum HTMLRenderer {
         case .strikethrough: return "<del>\(content)</del>"
         case .highlight: return "<mark>\(content)</mark>"
         case .code: return "<code>\(content)</code>"
-        case .link(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
+        case .link(let destination):
+            return "<a href=\"\(url(LinkScheme.unescaped(destination)))\">\(content)</a>"
         case .url(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
         case .image(let source, let width):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).
             let alt = content.replacing(/<[^>]*>/, with: "")
             if !pictures.showsWeb, isWeb(source) { return "<a href=\"\(url(source))\">\(alt)</a>" }
             let size = width.map { " width=\"\($0)\"" } ?? ""
-            let address = pictures.address(source).map(escape) ?? url(source)
+            let address = pictures.address(source).map(escape) ?? url(source, isFile: true)
             return "<img src=\"\(address)\" alt=\"\(alt)\"\(size)>"
         case .tag: return "<span class=\"tag\">\(content)</span>"
         case .wikiLink(let name):
             // Always a note beside this one: `./` keeps a colon in its name from reading as a scheme (review RV-8).
-            return "<a class=\"wiki\" href=\"\(url("./" + name + ".md"))\">\(content)</a>"
+            return "<a class=\"wiki\" href=\"\(url("./" + name + ".md", isFile: true))\">\(content)</a>"
         case .heading, .codeBlock, .codeToken, .reminder: return content
         }
     }
@@ -323,9 +333,15 @@ enum HTMLRenderer {
         scheme(of: destination).map(allowedSchemes.contains) ?? true
     }
 
-    /// A destination fit for an attribute: percent-encoded where it has to be, then escaped.
-    private static func url(_ destination: String) -> String {
+    /// A destination fit for an attribute: percent-encoded where it has to be, then escaped. `isFile` says that a
+    /// relative one names a file and no place in it.
+    private static func url(_ destination: String, isFile: Bool = false) -> String {
         guard isAllowed(destination) else { return "#" }
+        // A `#` begins a fragment, but a relative path may have one in a name ("C#.md"): there it does so only at the
+        // start or after a file's extension.
+        let path = String(destination.unicodeScalars.prefix { $0 != "#" })
+        let hasFragment =
+            isWeb(destination) || !isFile && (path.isEmpty || !(path as NSString).pathExtension.isEmpty)
         // An escape already written (`A%20B.png`) stays as it is; any other `%` is a literal one and is encoded
         // (review RV-7). Everything else outside the allowed set is encoded as usual.
         var text = ""
@@ -336,8 +352,8 @@ enum HTMLRenderer {
                 && scalars[index + 2].properties.isASCIIHexDigit
             if scalar == "%", !isEscape {
                 text += "%25"
-            } else if scalar == "%" {
-                text += "%"
+            } else if scalar == "%" || scalar == "#" && hasFragment {
+                text.unicodeScalars.append(scalar)
             } else {
                 text += String(scalar).addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? ""
             }

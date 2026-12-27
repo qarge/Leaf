@@ -237,6 +237,24 @@ import Testing
         #expect(cut.isEmpty, "lines cut at the edge of pages \(cut)")
     }
 
+    /// Paper is white whatever the app looks like: Dark Mode drew the dark text on a dark page.
+    @Test func darkModeChangesNeitherPaperNorCopiedText() throws {
+        _ = NSApplication.shared
+        let appearance = NSApp.appearance
+        defer { NSApp.appearance = appearance }
+        func export(in name: NSAppearance.Name) throws -> (page: Data?, rich: Data) {
+            NSApp.appearance = NSAppearance(named: name)
+            let document = PDFDocument(data: try Export.data(.pdf, body: Self.note, title: "t"))
+            let page = document?.page(at: 0)?.thumbnail(of: CGSize(width: 600, height: 800), for: .mediaBox)
+            return (page?.tiffRepresentation, try Export.data(.richText, body: Self.note, title: "t"))
+        }
+        let light = try export(in: .aqua)
+        let dark = try export(in: .darkAqua)
+        #expect(light.page != nil)
+        #expect(dark.page == light.page)
+        #expect(dark.rich == light.rich)
+    }
+
     // MARK: Copying
 
     @Test func copyingPutsBothRichAndPlainTextOnThePasteboard() throws {

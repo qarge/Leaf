@@ -177,7 +177,7 @@ import Testing
             "«word»", "a ‸ b", "«**Title**»", "«*Title*»", "«***Title***»", "«**Name** and **Value**»",
             "**«Name** and **Value»**", "«*a* b *c*»", "«*a* b»", "«`code`»", "«[a](b.md) c»", "« spaced »",
             "«one\ntwo»",
-            "«**one**\n**two**»", "- «item»",
+            "«**one**\n**two**»", "- «item»", "[link](«address»)",
         ])
     func wrappingTwiceGivesTheTextBack(marker: String, text: String) throws {
         let once = try #require(Self.run(text, Self.wrap(marker)))

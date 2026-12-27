@@ -262,8 +262,11 @@ enum EditCommands {
             guard marks >= length, length > 1 || marks % 2 == 1 else { return false }
             let line = document.line(containing: location)
             let range = NSRange(location: location - line.range.location, length: length)
+            // A mark's span holds its characters alone; in a link's address they are part of a longer one.
             return !document.spans(inLineAt: line.index).contains {
                 $0.kind == .syntax && NSIntersectionRange($0.range, range).length > 0
+                    && run(of: character, in: text, startingAt: line.range.location + $0.range.location)
+                        >= $0.range.length
             }
         }
         if arePlain(before, at: start - length), arePlain(after, at: end) {

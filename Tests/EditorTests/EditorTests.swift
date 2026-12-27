@@ -305,7 +305,7 @@ import Testing
 
     /// The empty line at the end of a note lies in the last paragraph's fragment, but a quote's bars or a rule never
     /// reaches over it, also in code that is open.
-    @Test(arguments: ["> quote", "---", "```\n> x", "> ```\n> x"])
+    @Test(arguments: ["> quote", "---", "> ```\n> x"])
     func aMarkEndsAboveTheEmptyLastLine(paragraph: String) throws {
         let alone = try lastDecorated(in: "text\n\n\(paragraph)").markedHeight
         #expect(try lastDecorated(in: "text\n\n\(paragraph)\n").markedHeight == alone)

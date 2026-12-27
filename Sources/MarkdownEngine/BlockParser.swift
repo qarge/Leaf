@@ -17,9 +17,10 @@ enum BlockParser {
         var spans: [Span] = []
         var i = 0
 
-        // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting.
+        // Block quote markers: up to 3 spaces, ">", one optional space; repeated for nesting. In a fence, a ">" past
+        // the quotes it opened in is code.
         var quoteDepth = 0
-        while true {
+        while quoteDepth < state.fence?.quoteDepth ?? .max {
             let j = skip(c, from: i, max: 3, where: { $0 == ascii(" ") })
             guard j < c.count, c[j] == ascii(">") else { break }
             var end = j + 1
@@ -103,7 +104,8 @@ enum BlockParser {
                 let words = String(decoding: info, as: UTF16.self).split(whereSeparator: \.isWhitespace)
                 let language = words.first.map(String.init)
                 spans.append(Span(.fence(language: language), NSRange(location: i, length: c.count - i)))
-                let fence = BlockState.Fence(character: fenceCharacter, length: run, language: language)
+                let fence = BlockState.Fence(
+                    character: fenceCharacter, length: run, quoteDepth: quoteDepth, language: language)
                 return line(
                     .fence(language: language, isOpening: true), next: BlockState(fence: fence, callout: callout))
             }

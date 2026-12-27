@@ -17,6 +17,12 @@ import os
         #expect(NoteSummary.preview(of: String(repeating: "word ", count: 100), skipsTitle: false).count == 200)
     }
 
+    /// The first line, a sealed picture alone, says no title (ADR-0020), so the second one is it.
+    @Test func thePreviewStartsAfterTheLineOfTheTitle() {
+        let body = "![](attachments/x.leafpic#key=\(String(repeating: "a", count: 43)))\nTrip\nto the sea"
+        #expect(NoteSummary.preview(of: body, skipsTitle: true) == "to the sea")
+    }
+
     @Test func aSearchHitIsShownAroundTheMatch() throws {
         let body = String(repeating: "filler words here. ", count: 30) + "the ferry leaves at six"
         let summary = NoteSummary(

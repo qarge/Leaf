@@ -354,6 +354,23 @@ import Testing
         #expect(summary.matches("diary"))
     }
 
+    /// The key of a sealed picture lives in its link alone (ADR-0020). An earlier build named the file after the line
+    /// that holds it: the note shows no such title, and the next rename takes the key out of the name.
+    @Test func aPicturesKeyNeverNamesTheFile() async throws {
+        let link = SealedPicture.link(to: "attachments/x.leafpic", key: SealedPicture.newKey())
+        var note = try await encryptedNote("![](\(link))")
+        #expect(note.url.lastPathComponent.hasPrefix("Untitled "))
+
+        let old = folder.notes.appending(path: "![](\(link.replacing("/", with: "-"))).md")
+        try FileManager.default.moveItem(at: note.url, to: old)
+        #expect(try #require(await store.summaries().first).title.contains("key=") == false)
+
+        note = try await store.unlock(try await store.open(old), with: lock)
+        note = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        #expect(note.url.lastPathComponent.hasPrefix("Untitled "))
+        #expect(try folder.markdownFiles().map(\.lastPathComponent) == [note.url.lastPathComponent])
+    }
+
     @Test func picturesStayWhileAnEncryptedNoteCouldLinkToThem() async throws {
         _ = try await encryptedNote("# Diary\n![](attachments/a.png)")
         let picture = folder.notes.appending(path: "attachments/a.png")

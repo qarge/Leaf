@@ -74,6 +74,18 @@ public enum SealedPicture {
         return relativePath + keyMarker + encoded
     }
 
+    /// `line` without any sealed picture's key, for a title or a file's name: the key lives in its link alone
+    /// (ADR-0020). A link that holds one, closed or half typed, leaves its words; any other word that holds one goes. A
+    /// space ends what is left, so a list marker before it stays one.
+    static func withoutKeys(_ line: String) -> String {
+        guard line.contains("="), line.contains(/(#|%23)key=/.ignoresCase()) else { return line }
+        let unlinked = line.replacing(/!?\[([^\[\]]*)\]\([^()]*(?:#|%23)key=[^)]*(?:\)|$)/.ignoresCase()) { link in
+            link.output.1.replacing(/\|\d+(x\d+)?$/, with: "")  // a picture's width
+        }
+        let words = unlinked.split(whereSeparator: \.isWhitespace)
+        return words.filter { !$0.contains(/(#|%23)key=/.ignoresCase()) }.joined(separator: " ") + " "
+    }
+
     /// The path and key of a source; the key only from a trailing `#key=` of 43 base64url characters on a path ending
     /// in `.leafpic`. Any other source comes back whole, key nil.
     public static func parts(of source: String) -> (path: String, key: SymmetricKey?) {

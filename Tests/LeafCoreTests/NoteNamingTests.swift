@@ -33,6 +33,63 @@ import Testing
         #expect(NoteNaming.title(of: "\n  \n# \n- ") == nil)
     }
 
+    /// A sealed picture's key, 43 characters of base64url.
+    private static let key = "kQ7-_" + String(repeating: "aZ09", count: 9) + "x_"
+
+    /// The key of a sealed picture lives in its link alone (ADR-0020): a title becomes a file's name, which stays plain.
+    @Test(arguments: [
+        ("![](attachments/x.leafpic#key=\(key))\n\nShopping list", "Shopping list"),
+        ("![Our cat|300](attachments/x.leafpic#key=\(key))\nShopping", "Our cat"),
+        ("[the **scan**](attachments/x.leafpic#key=\(key))", "the scan"),
+        ("Look: ![](attachments/x.leafpic#key=\(key)) here", "Look: here"),
+        ("- [ ] ![](<attachments/x.leafpic#key=\(key)>)\nMilk", "Milk"),
+        ("**![](attachments/x.leafpic#key=\(key))**\nMilk", "Milk"),
+        ("![[x.leafpic#key=\(key)]]\nMilk", "Milk"),
+        ("![](attachments/x.leafpic#key=\(key.prefix(20))\nTwo words", "Two words"),
+        ("![](attachments/x.leafpic#key= \(key)\nMilk", "Milk"),
+        ("#key=\(key))\nMilk", "Milk"),
+        ("![](attachments/x.leafpic#**key**=\(key))\nMilk", "Milk"),
+        ("![](attachments/x.leafpic%23key=\(key))\nMilk", "Milk"),
+        (
+            String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
+            String(repeating: "long ", count: 44) + "long"
+        ),
+    ])
+    func aTitleNeverHoldsAPicturesKey(body: String, title: String) {
+        #expect(NoteNaming.title(of: body) == title)
+    }
+
+    /// Return in the raw link, which the caret's line shows, breaks it in two lines: neither the start of the key nor
+    /// the rest of it is a title.
+    @Test(arguments: ["", "- ", "> ", "# "])
+    func aKeyBrokenOverTwoLinesIsNoTitle(marker: String) {
+        let link = "![](attachments/x.leafpic#key=\(Self.key))"
+        for cut in link.indices.dropFirst() {
+            let title = NoteNaming.title(of: "\(marker)\(link[..<cut])\n\(marker)\(link[cut...])\nMilk")
+            #expect(title.map { $0.contains("key=k") || $0.contains("aZ09") } != true, "\(title ?? "")")
+        }
+    }
+
+    /// A line that holds no key keeps the title it had: the files of notes already there are named after it.
+    @Test(arguments: [
+        "![](attachments/photo.png)", "![Cat|300](attachments/photo.png)", "key = 5  and monkey=3",
+        "[docs](https://example.com/#keys)",
+    ])
+    func aTitleWithoutAKeyStaysAsItIs(line: String) {
+        #expect(NoteNaming.title(of: line) == line)
+    }
+
+    /// Notes an earlier build named after such a line: a name made from theirs leaves the key out.
+    @Test func aNameMadeFromAFilesNameLeavesTheKeyOut() {
+        let url = URL(filePath: "/tmp/![Cat](attachments-x.leafpic#key=\(Self.key)).md")
+        #expect(NoteNaming.archivedFileName(for: url, date: created).wholeMatch(of: /Cat \d{4}-\d{2}-\d{2}\.md/) != nil)
+        #expect(NoteNaming.conflictURL(for: url, date: created).lastPathComponent.hasPrefix("Cat (conflict "))
+        let nameless = URL(filePath: "/tmp/![](attachments-x.leafpic#key=\(Self.key.prefix(30)).md")
+        #expect(
+            NoteNaming.archivedFileName(for: nameless, date: created).wholeMatch(of: /\d{4}-\d{2}-\d{2}\.md/) != nil)
+        #expect(NoteNaming.conflictURL(for: nameless, date: created).lastPathComponent.hasPrefix("(conflict "))
+    }
+
     @Test func fileNameIsSanitized() {
         let name = NoteNaming.fileName(title: "..a/b:c\u{7}  ", created: created, untitledPrefix: "Untitled")
         #expect(name == "a-b-c.md")

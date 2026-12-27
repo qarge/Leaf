@@ -40,6 +40,16 @@ extension SheetController {
         return name.isEmpty ? String(localized: "Untitled") : name
     }
 
+    /// The titles of the first of these encrypted notes, and how many more there are.
+    private static func titles(ofEncrypted notes: [URL]) -> String {
+        let named = notes.prefix(namedNotes).map(name(ofEncrypted:))
+        let names = named.formatted(.list(type: .and, width: .narrow))
+        guard notes.count > named.count else { return names }
+        return String(
+            localized: "\(names) and \(notes.count - named.count) more",
+            comment: "Three note titles, then how many encrypted notes are not named; it ends “…to be unlocked: %@”")
+    }
+
     /// The lock for the note now in view: only the ways it opens, read from its block without a touch.
     func prepareLock(for note: Note) {
         let body = note.body
@@ -499,26 +509,28 @@ extension SheetController {
             )
         }
         if !removal.heldBack.isEmpty {
-            if removal.olderNotes.isEmpty {  // too large, not brought down by iCloud, unread or changed meanwhile
-                lines.append(
-                    String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
-            } else {
-                let named = removal.olderNotes.prefix(Self.namedNotes).map(Self.name(ofEncrypted:))
-                let more = removal.olderNotes.count - named.count
-                let names = named.formatted(.list(type: .and, width: .narrow))
-                let titles =
-                    more > 0
-                    ? String(
-                        localized: "\(names) and \(more) more",
-                        comment:
-                            "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”"
-                    ) : names
+            if !removal.olderNotes.isEmpty {
                 lines.append(
                     String(
                         localized: """
-                            \(removal.heldBack.count) wait for older encrypted notes to be unlocked: \(titles). \
-                            Leaf removes them afterwards by itself.
+                            \(removal.heldBack.count) wait for older encrypted notes to be unlocked: \
+                            \(Self.titles(ofEncrypted: removal.olderNotes)). Leaf removes them afterwards by itself.
                             """))
+            } else if !removal.partlyListedNotes.isEmpty {
+                lines.append(
+                    String(
+                        localized: """
+                            \(removal.heldBack.count) wait until the link to a missing picture is fixed or removed in: \
+                            \(Self.titles(ofEncrypted: removal.partlyListedNotes)). Leaf removes them afterwards by \
+                            itself.
+                            """,
+                        comment: """
+                            Pictures of a note just encrypted that stay plain, since the named encrypted notes link a \
+                            picture that is not there and may be one of them
+                            """))
+            } else {  // too large, not brought down by iCloud, unread or changed meanwhile
+                lines.append(
+                    String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             }
         }
         if links.otherFiles > 0 {

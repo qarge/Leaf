@@ -470,6 +470,59 @@
         }
       }
     },
+    "%lld wait until the link to a missing picture is fixed or removed in: %@. Leaf removes them afterwards by itself.": {
+      "comment": "Pictures of a note just encrypted that stay plain, since the named encrypted notes link a picture that is not there and may be one of them",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld waits until the link to a missing picture is fixed or removed in: %2$@. Leaf removes it afterwards by itself."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld wait until the link to a missing picture is fixed or removed in: %2$@. Leaf removes them afterwards by itself."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы исправите или удалите ссылку на отсутствующую картинку в заметке: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинок ждут, пока вы исправите или удалите ссылку на отсутствующую картинку в заметке: %2$@. Потом Leaf удалит их сам."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинка ждёт, пока вы исправите или удалите ссылку на отсутствующую картинку в заметке: %2$@. Потом Leaf удалит её сам."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld картинки ждут, пока вы исправите или удалите ссылку на отсутствующую картинку в заметке: %2$@. Потом Leaf удалит их сам."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld words · %lld characters · %lld min read": {
       "comment": "The outline's statistics line: words, characters and minutes of reading, each counted as a number",
       "localizations": {
@@ -6531,7 +6584,7 @@
       }
     },
     "%@ and %lld more": {
-      "comment": "Three note titles, then how many older encrypted notes are not named; it ends “…to be unlocked: %@”",
+      "comment": "Three note titles, then how many encrypted notes are not named; it ends “…to be unlocked: %@”",
       "localizations": {
         "en": {
           "variations": {

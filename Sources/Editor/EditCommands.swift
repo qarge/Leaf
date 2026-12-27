@@ -112,7 +112,7 @@ enum EditCommands {
             return insert("\n" + indentation)
         }
 
-        if let item = line.info.listItem,
+        if let item = line.info.listItem, case .paragraph = line.info.block,  // not one whose code begins here
             let marker = spans.first(where: \.kind.isListMarker)
         {
             guard caret >= item.contentStart else { return nil }

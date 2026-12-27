@@ -116,6 +116,25 @@ enum HTMLRenderer {
             }
         }
 
+        func openItem(_ item: ListItem) {
+            closeLists(downTo: item.indent)
+            if let last = lists.last, last == (item.indent, !item.isOrdered) {
+                closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
+            }
+            if lists.last?.indent != item.indent {
+                // Counted from the first item's number, as a blank line in a list ends it here.
+                let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
+                out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
+                lists.append((item.indent, item.isOrdered))
+            } else {
+                out += "</li>\n"
+            }
+            let box = item.isChecked.map {
+                "<input type=\"checkbox\" disabled\($0 ? " checked" : "")> "
+            }
+            out += "<li\(box == nil ? "" : " class=\"task\"")>\(box ?? "")"
+        }
+
         for index in 0..<document.lineCount {
             let line = document.line(at: index)
             let info = line.info
@@ -129,8 +148,9 @@ enum HTMLRenderer {
             switch info.block {
             case .fence(let language, let isOpening):
                 if isOpening {
-                    closeLists()
+                    if info.listItem == nil { closeLists() }
                     setQuotes(info.quoteDepth, callout: info.callout)
+                    if let item = info.listItem { openItem(item) }
                     let attribute = language.map { " class=\"language-\(escape($0))\"" } ?? ""
                     out += "<pre><code\(attribute)>"
                     isInCode = true
@@ -173,22 +193,8 @@ enum HTMLRenderer {
                 setQuotes(info.quoteDepth, callout: info.callout)
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {
-                    closeLists(downTo: item.indent)
-                    if let last = lists.last, last == (item.indent, !item.isOrdered) {
-                        closeLists(downTo: item.indent - 1)  // an item of the other kind starts its own list
-                    }
-                    if lists.last?.indent != item.indent {
-                        // Counted from the first item's number, as a blank line in a list ends it here.
-                        let start = item.number.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? ""
-                        out += item.isOrdered ? "<ol\(start)>\n" : "<ul>\n"
-                        lists.append((item.indent, item.isOrdered))
-                    } else {
-                        out += "</li>\n"
-                    }
-                    let box = item.isChecked.map {
-                        "<input type=\"checkbox\" disabled\($0 ? " checked" : "")> "
-                    }
-                    out += "<li\(box == nil ? "" : " class=\"task\"")>\(box ?? "")\(content)"
+                    openItem(item)
+                    out += content
                 } else if !lists.isEmpty {
                     out += "<br>\n" + content  // a wrapped line of the item above
                 } else if isInParagraph {

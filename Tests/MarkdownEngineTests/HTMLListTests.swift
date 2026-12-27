@@ -18,6 +18,17 @@ import Testing
         #expect(html("0. zero") == "<ol start=\"0\"><li>zero</li></ol>")
     }
 
+    /// Code that starts an item is part of it, and the numbers go on.
+    @Test func codeThatStartsAnItemStaysInTheItem() {
+        #expect(
+            html("1. a\n2. ```sh\n   ls\n   ```\n3. b")
+                == "<ol><li>a</li><li><pre><code class=\"language-sh\">   ls</code></pre></li><li>b</li></ol>")
+        #expect(
+            html("- [x] ```\nls\n```")
+                == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked> <pre><code>ls</code></pre></li></ul>"
+        )
+    }
+
     @Test func anItemOfTheOtherKindStartsAListOfItsOwn() {
         #expect(html("- a\n1. b\n- c") == "<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul>")
         #expect(

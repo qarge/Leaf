@@ -108,6 +108,20 @@ import Testing
         #expect(document.line(at: 3).info.block == .fence(language: "sh", isOpening: false))
     }
 
+    /// A fence right after an item's marker opens as one on its own line does, so the closing one closes it instead of
+    /// making code of all the rest.
+    @Test(arguments: ["1. ", "- ", "- [ ] ", "> - "]) func aFenceMayStartAListItem(marker: String) {
+        let document = MarkdownDocument("\(marker)```sh\n   ls\n   ```\nafter")
+        let opening = document.line(at: 0).info
+        #expect(opening.block == .fence(language: "sh", isOpening: true))
+        #expect(opening.listItem == info(marker + "x").listItem)
+        #expect(
+            document.spans(inLineAt: 0).last
+                == Span(.fence(language: "sh"), NSRange(location: marker.utf16.count, length: 5)))
+        #expect(document.line(at: 1).info.block == .code(language: "sh"))
+        #expect(document.line(at: 3).info.block == .paragraph)
+    }
+
     // MARK: Lists
 
     @Test func bulletAndOrderedItemsHaveTheirMarkers() throws {

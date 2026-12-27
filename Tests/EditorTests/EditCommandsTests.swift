@@ -64,6 +64,7 @@ import Testing
         (">> nested‸", ">> nested\n>> ‸"),
         ("> [!note] Title‸", "> [!note] Title\n> ‸"),
         ("```\n> code‸", "```\n> code\n‸"),
+        ("> - ```sh‸", "> - ```sh\n> ‸"),
     ])
     func returnContinuesBlocks(before: String, after: String) {
         #expect(Self.run(before, Self.newline) == after)

@@ -354,6 +354,18 @@ import Testing
         #expect(summary.matches("diary"))
     }
 
+    @Test func anEncryptedNoteMovedOutsideIsSavedWhereItIsNow() async throws {
+        var note = try await encryptedNote("# Diary\none")
+        let place = folder.notes.appending(path: "Moved.md")
+        try FileManager.default.moveItem(at: note.url, to: place)
+        note.body = "# Diary\ntwo"
+        note = try await store.save(note)
+        #expect(try folder.markdownFiles().map(\.lastPathComponent) == ["Moved.md"])
+        let file = NoteText(parsing: try readString(place))
+        #expect(NoteCipher.isSealed(file.body))
+        #expect(try file.opened(with: lock).body == "# Diary\ntwo")
+    }
+
     /// The key of a sealed picture lives in its link alone (ADR-0020). An earlier build named the file after the line
     /// that holds it: the note shows no such title, and the next rename takes the key out of the name.
     @Test func aPicturesKeyNeverNamesTheFile() async throws {

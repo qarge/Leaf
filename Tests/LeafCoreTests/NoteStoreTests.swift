@@ -554,6 +554,150 @@ import os
         #expect(await store.url(forNoteID: id)?.lastPathComponent == "Plans.md")
     }
 
+    // MARK: Notes moved outside Leaf
+
+    /// The file of `note` renamed or moved by Finder, or by a sync that brings what another Mac did.
+    private func moveOutside(_ note: Note, to path: String) throws -> URL {
+        let target = folder.notes.appending(path: path)
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: note.url, to: target)
+        return target
+    }
+
+    /// Every Markdown file under the notes folder, by its path there.
+    private func allMarkdownFiles() throws -> Set<String> {
+        Set(try FileManager.default.subpathsOfDirectory(atPath: folder.notes.path).filter { $0.hasSuffix(".md") })
+    }
+
+    @Test(arguments: ["Renamed.md", "Work/Plan.md", "Archive/Plan 2026-12-27.md", "Old archive/Plan.md"])
+    func aNoteMovedOutsideIsSavedWhereItIsNow(path: String) async throws {
+        let store = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery,
+            pastArchives: [folder.notes.appending(path: "Old archive")])
+        var note = try await store.savedNote("# Plan\none\n\ntwo")
+        let place = try moveOutside(note, to: path)
+        try Data(try readString(place).replacing("two", with: "TWO").utf8).write(to: place)
+
+        note.body = "# Plan\nONE\n\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.body == "# Plan\nONE\n\nTWO", "merged with what the file says now")
+        #expect(try allMarkdownFiles() == [path], "the note is not doubled under its old name")
+        #expect(await store.current(note).url == note.url)
+        #expect(try folder.journalFiles().isEmpty)
+    }
+
+    @Test func aNoteMovedWhileItsSaveWaitsIsSavedWhereItIsNow() async throws {
+        let target = folder.notes.appending(path: "Renamed.md")
+        let isMoving = OSAllocatedUnfairLock(initialState: false)
+        let store = NoteStore(folder: folder.notes, recoveryFolder: folder.recovery) { url in
+            if isMoving.withLock({
+                let was = $0
+                $0 = false
+                return was
+            }) {
+                try FileManager.default.moveItem(at: url, to: target)
+            }
+            return try Data(contentsOf: url)
+        }
+        var note = try await store.savedNote("one")
+        isMoving.withLock { $0 = true }
+        note.body = "two"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: target))
+        #expect(try allMarkdownFiles() == ["Renamed.md"])
+        #expect(NoteText(parsing: try readString(target)).body == "two")
+        #expect(try folder.journalFiles().isEmpty)
+    }
+
+    /// A copy made in Finder holds the same id: it is not the note while the note's file is in its place, and the file
+    /// Leaf wrote last is the note when it is not.
+    @Test func aCopyWithTheSameIDIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try Data(try readString(note.url).replacing("one", with: "another").utf8).write(to: copy)
+        let copied = try Data(contentsOf: copy)
+        note.body = "two"
+        #expect(try await store.save(note).url == note.url)
+        #expect(try Data(contentsOf: copy) == copied)
+
+        let place = try moveOutside(note, to: "Work/Two.md")
+        note.body = "three"
+        #expect(try await store.save(note).url.isSameFile(as: place))
+        #expect(try Data(contentsOf: copy) == copied)
+    }
+
+    @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.moveItem(at: note.url, to: copy)
+        try Data().write(to: folder.notes.appending(path: ".\(note.url.lastPathComponent).icloud"))
+        note.body = "two"
+        #expect(try await store.save(note).url == note.url)
+        #expect(NoteText(parsing: try readString(copy)).body == "one")
+    }
+
+    @Test func aNoteInTheTrashIsNotFollowed() async throws {
+        var note = try await store.savedNote("one")
+        let trashed = try moveOutside(note, to: ".trash/One.md")  // another Mac deleted it
+        note.body = "two"
+        let saved = try await store.save(note)
+        #expect(saved.url == note.url, "what is typed comes back where it was")
+        #expect(NoteText(parsing: try readString(trashed)).body == "one")
+    }
+
+    @Test func aReloadFindsANoteMovedOutside() async throws {
+        let note = try await store.savedNote("# Plan\none")
+        let place = try moveOutside(note, to: "Work/Renamed.md")
+        let moved = try #require(try await store.reloadIfChanged(note), "only its place changed")
+        #expect(moved.url.isSameFile(as: place))
+        #expect(moved.text == note.text)
+        await store.acceptDiskVersion(of: moved)
+        #expect(try await store.reloadIfChanged(moved) == nil)
+
+        _ = try moveOutside(moved, to: "Plan.md")
+        try Data(try readString(note.url).replacing("one", with: "two").utf8).write(to: note.url)
+        #expect(try await store.reloadIfChanged(moved)?.body == "# Plan\ntwo")
+
+        try FileManager.default.removeItem(at: note.url)
+        #expect(try await store.reloadIfChanged(note) == nil, "deleted, it is nowhere")
+    }
+
+    /// Nothing typed since it moved: the name goes to the file, not to a place where there is none.
+    @Test func aNoteMovedOutsideIsRenamedWhereItIsNow() async throws {
+        let note = try await store.savedNote("# Plan\none")
+        _ = try moveOutside(note, to: "Work/Renamed.md")
+        let renamed = try await store.renameToMatchTitle(note, untitledPrefix: "Untitled")
+        #expect(try allMarkdownFiles() == ["Work/Plan.md"])
+        #expect(try readString(renamed.url) == note.text.text)
+    }
+
+    /// The journal names the file where it is now, and an entry written before the file moved finds it there.
+    @Test(arguments: [true, false])
+    func recoveryFollowsANoteMovedOutside(movesBeforeTheSave: Bool) async throws {
+        let (store, failing) = storeWithFlakyReads()
+        var note = try await store.savedNote("one")
+        note.body = "two"
+        var place = note.url
+        if movesBeforeTheSave { place = try moveOutside(note, to: "Work/Renamed.md") }
+        failing.withLock { $0 = true }
+        await #expect(throws: CocoaError(.fileReadUnknown)) { try await store.save(note) }
+        if movesBeforeTheSave {
+            let entry = try JSONDecoder().decode(
+                NoteStore.RecoveryEntry.self, from: Data(contentsOf: await store.journalURL(for: note.id)))
+            #expect(entry.url.isSameFile(as: place))
+        } else {
+            place = try moveOutside(note, to: "Work/Renamed.md")
+        }
+
+        let outcomes = try await NoteStore(folder: folder.notes, recoveryFolder: folder.recovery).recoverPendingSaves()
+        #expect(outcomes.count == 1)
+        #expect(try allMarkdownFiles() == ["Work/Renamed.md"], "\(outcomes)")
+        #expect(NoteText(parsing: try readString(place)).body == "two")
+    }
+
     // MARK: Failures and recovery
 
     @Test func failedWriteKeepsJournalAndRecoveryRestoresText() async throws {
@@ -602,8 +746,8 @@ import os
         #expect(try readString(note.url) == "newer")
     }
 
-    /// A notebook deleted or renamed outside Leaf while a note in it is open comes back with the note at the next save
-    /// (the owner's choice, 2026-10-01), instead of every save failing (audit DS-15).
+    /// A notebook deleted outside Leaf while a note in it is open comes back with the note at the next save (the owner's
+    /// choice, 2026-10-01), instead of every save failing (audit DS-15).
     @Test func aSaveMakesTheNotesFolderAgainWhenItWasRemoved() async throws {
         let notebook = try await store.createNotebook(named: "Work")
         var note = try await store.savedNote("first", in: notebook)

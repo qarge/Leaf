@@ -125,6 +125,13 @@ public actor NoteStore {
     /// The archive folders used before this one: notes already archived stay where they are (Settings says so), and
     /// may link a picture.
     nonisolated let pastArchives: [URL]
+    /// Every folder archived notes may be in: the one in use, those used before, and `Archive` in the notes folder, where
+    /// they go unless another was chosen.
+    private nonisolated var archives: [URL] {
+        [archiveFolder, folder.appending(path: Self.archiveName, directoryHint: .isDirectory)] + pastArchives
+    }
+    /// The archive's own name in the notes folder.
+    private static let archiveName = "Archive"
     /// Deleted notes wait here, hidden inside the notes folder so they sync with it, until the trash is emptied.
     public nonisolated var trashFolder: URL { folder.appending(path: ".trash", directoryHint: .isDirectory) }
     /// The plain originals of sealed pictures held back until no note may name them: a JSON array of `HeldBackEntry`,
@@ -173,7 +180,7 @@ public actor NoteStore {
             stores[journalKey, default: 0] += 1
             return stores[journalKey, default: 0]
         }
-        self.archiveFolder = archiveFolder ?? folder.appending(path: "Archive", directoryHint: .isDirectory)
+        self.archiveFolder = archiveFolder ?? folder.appending(path: Self.archiveName, directoryHint: .isDirectory)
         self.pastArchives = pastArchives
         self.heldBackList =
             heldBackList ?? recoveryFolder.deletingLastPathComponent().appending(path: "Held-back pictures.json")
@@ -245,9 +252,8 @@ public actor NoteStore {
     }
 
     /// `save` without its guard. `key` opens a sealed version found on disk, so it can be merged.
-    private func writeNote(_ note: Note, opening key: NoteLock?, holdingBack originals: [URL] = []) throws -> Note {
-        var note = note
-        if let known = urls[note.id] { note.url = known }  // the store's URL wins over a copy taken before a rename
+    private func writeNote(_ given: Note, opening key: NoteLock?, holdingBack originals: [URL] = []) throws -> Note {
+        var note = followed(given)
         let held = entries(of: originals)
         if !held.isEmpty { try requireHeldBackList() }
         let fileText: String
@@ -268,11 +274,17 @@ public actor NoteStore {
         let ancestor = baseTexts[note.id]
         var written = data
         var merged: String?
+        var hasMoved = false
         // A folder removed outside Leaf comes back with the note, so nothing typed is left out of reach (audit DS-15).
         try FileManager.default.createDirectory(
             at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.coordinated(writing: note.url) { url in
-            if let disk = try existingData(at: url), disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
+            let disk = try existingData(at: url)
+            if disk == nil, movedFile(of: note.id, from: url, base: base.flatMap({ $0 })?.hex) != nil {
+                hasMoved = true  // while the save waited: nothing is written under the old name
+                return
+            }
+            if let disk, disk != data, base.flatMap({ $0 }) != SHA256.hash(data: disk) {
                 // Sealed meanwhile, on another Mac: plain text never goes over it, and stays in the journal instead.
                 if key == nil, !NoteCipher.isSealed(note.body),
                     let raw = String(validating: disk, as: UTF8.self), NoteCipher.isSealed(NoteText(parsing: raw).body)
@@ -289,6 +301,7 @@ public actor NoteStore {
             }
             try Self.safeWrite(written, to: url)
         }
+        if hasMoved { return try writeNote(given, opening: key, holdingBack: originals) }
         try? list(held)  // checked a moment ago; not written now, `removeOriginals` tries again and says so
         if let stale = failedSaveCopies.removeValue(forKey: note.id) {  // their text can no longer come back
             removeSealedCopies(stale.filter { !Attachments.names($0.lastPathComponent, in: note.text.text) })
@@ -302,7 +315,7 @@ public actor NoteStore {
         if note.isEncrypted { encrypted.insert(note.id) } else { encrypted.remove(note.id) }
         try? FileManager.default.removeItem(at: journalURL(for: note.id))
         countJournalChange()  // also once it ends: another store's sweep may have begun during it
-        return note
+        return followed(note)  // a mover that coordinates hands its new place to the write above
     }
 
     /// The note's text as it is written, and the file's text: the note's own, sealed when it carries a key
@@ -371,6 +384,7 @@ public actor NoteStore {
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,
     /// never while the user is typing. Archived notes keep their dated name.
     public func renameToMatchTitle(_ note: Note, untitledPrefix: String) throws -> Note {
+        var note = followed(note)
         guard holdsNotesByTitle(note.url.deletingLastPathComponent()) else { return note }
         // Locked, its title cannot be read (and an empty editor's would be none): it keeps its name.
         guard !note.isLocked, note.lock != nil || !encrypted.contains(note.id) else { return note }
@@ -378,7 +392,6 @@ public actor NoteStore {
         let name = NoteNaming.fileName(
             title: NoteNaming.title(of: note.body), created: created, untitledPrefix: untitledPrefix)
         guard !NoteNaming.matches(note.url, fileName: name) else { return note }
-        var note = note
         let folder = note.url.deletingLastPathComponent()
         let target = NoteNaming.availableURL(for: name, in: folder, current: note.url)
         guard FileManager.default.fileExists(atPath: note.url.path) else {
@@ -397,6 +410,36 @@ public actor NoteStore {
         var note = note
         if let known = urls[note.id] { note.url = known }
         return note
+    }
+
+    /// `note` where its file is now. A note that was on disk and whose file is gone from its place was renamed or moved
+    /// outside Leaf, in Finder or on another Mac: written at the old place again, it would be there twice.
+    private func followed(_ note: Note) -> Note {
+        var note = current(note)
+        let base = bases[note.id].flatMap { $0 }?.hex
+        if let place = movedFile(of: note.id, from: note.url, base: base) {
+            note.url = place
+            urls[note.id] = place
+        }
+        return note
+    }
+
+    /// Where the file with the note's id is now that none is at `url`: in the notes folder, a notebook or an archive,
+    /// never the trash. Nil when it is still there, was never written (no `base`), or is found nowhere. Of several (a
+    /// copy made in Finder has the same id) the one with the bytes Leaf read or wrote last, of the hash `base`, is it.
+    private func movedFile(of id: UUID, from url: URL, base: String?) -> URL? {
+        let manager = FileManager.default
+        let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
+        guard let base, !manager.fileExists(atPath: url.path), !manager.fileExists(atPath: evicted.path) else {
+            return nil
+        }
+        // A copy open as a note of its own is not this one, though its file holds this id until its next save.
+        let taken = urls.filter { $0.key != id }.values
+        let found = files(ofNoteID: id, in: [folder] + notebooks() + archives).filter { file in
+            !taken.contains { $0.isSameFile(as: file) }
+        }
+        // One gone since it was found is not the one.
+        return found.first { (try? Data(contentsOf: $0)).map { SHA256.hash(data: $0).hex } == base } ?? found.first
     }
 
     /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides
@@ -1056,16 +1099,19 @@ public actor NoteStore {
 
     // MARK: Changes made on disk
 
-    /// The note as it is now on disk, if the file changed since we last read or wrote it.
+    /// The note as it is now on disk, if the file changed since we last read or wrote it, or was renamed or moved outside
+    /// Leaf since `note` was taken: its `url` is then the new place, and its text may be the same.
     /// Returns `nil` when unchanged or deleted. Only reload into the editor when there are no unsaved edits, then
     /// call `acceptDiskVersion`; if the editor could not take it, just save, which merges or keeps a conflict copy.
     /// An unlocked note comes back unlocked, its new version opened with its key (which throws when another password
     /// sealed it); a locked one comes back locked.
     public func reloadIfChanged(_ note: Note) throws -> Note? {
+        let place = note.url
+        let note = followed(note)
         guard FileManager.default.fileExists(atPath: note.url.path) else { return nil }
         let data = try coordinatedRead(note.url)
         let digest = SHA256.hash(data: data)
-        guard bases[note.id].flatMap({ $0 }) != digest else { return nil }
+        guard bases[note.id].flatMap({ $0 }) != digest || note.url != place else { return nil }
         guard let string = String(validating: data, as: UTF8.self) else { throw NoteStoreError.notUTF8(note.url) }
         var disk = NoteText(parsing: string)
         let isSealed = NoteCipher.isSealed(disk.body)
@@ -1135,19 +1181,20 @@ public actor NoteStore {
     /// Finds the file of a note by its `id`: where the store last put it, else by reading the notes folder and its
     /// notebooks.
     public func url(forNoteID id: UUID) -> URL? {
-        // ponytail: reads every note file when the id is not known yet; an id → path cache if large folders make it
-        // slow.
         if let url = urls[id], FileManager.default.fileExists(atPath: url.path) { return url }
-        // What cannot be listed or read is passed over: the note is not found, and nothing opens.
-        let files = ([folder] + notebooks()).flatMap { (try? Self.noteFiles(in: $0)) ?? [] }
-        for file in files {
-            // Passed over, as above.
-            guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self),
-                NoteText(parsing: string)[Self.idKey].flatMap(UUID.init(uuidString:)) == id
-            else { continue }
-            return file
+        return files(ofNoteID: id, in: [folder] + notebooks()).first { _ in true }
+    }
+
+    /// The notes in `folders` whose frontmatter holds `id`, read one by one as they are asked for. What cannot be listed
+    /// or read is passed over: the note is not found there.
+    // ponytail: reads every note file until it is found; an id → path cache if large folders make it slow.
+    private nonisolated func files(ofNoteID id: UUID, in folders: [URL]) -> some Sequence<URL> {
+        folders.lazy.flatMap { (try? Self.noteFiles(in: $0)) ?? [] }.filter { file in
+            guard let data = try? Data(contentsOf: file), let string = String(validating: data, as: UTF8.self) else {
+                return false
+            }
+            return NoteText(parsing: string)[Self.idKey].flatMap(UUID.init(uuidString:)) == id
         }
-        return nil
     }
 
     /// The notes in a folder: regular `.md` files at the top level, hidden files skipped.
@@ -1496,6 +1543,8 @@ public actor NoteStore {
     }
 
     private func recover(_ entry: RecoveryEntry) throws -> RecoveryOutcome {
+        var entry = entry
+        if let place = movedFile(of: entry.id, from: entry.url, base: entry.base) { entry.url = place }
         let data = Data(entry.text.utf8)
         let disk = try existingData(at: entry.url)
         if disk == data { return .alreadySaved(entry.url) }

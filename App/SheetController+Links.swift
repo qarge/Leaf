@@ -64,7 +64,7 @@ extension SheetController {
     /// Carries out a `leaf:` link or a Shortcuts action, after the ones before it. Text goes in through the editor,
     /// like pasting, so it is journaled and saved like typing.
     func perform(_ link: LeafLink) async {
-        guard store != nil, note != nil else { return pendingLinks.append { [weak self] in await self?.perform(link) } }
+        guard isFolderOpen else { return pendingLinks.append { [weak self] in await self?.perform(link) } }
         let previous = linkInProgress
         let current = Task { [weak self] in
             await previous?.value
@@ -77,7 +77,7 @@ extension SheetController {
     /// A click on a reminder's notification: the sheet shows its note with the item's line chosen. The note is found
     /// by its id, else where it was. A click that starts Leaf waits for the notes folder, as links do.
     func openReminder(noteID: UUID?, path: String?, line: String?) async {
-        guard let store, note != nil else {
+        guard isFolderOpen, let store else {
             return pendingLinks.append { [weak self] in
                 await self?.openReminder(noteID: noteID, path: path, line: line)
             }
@@ -98,7 +98,7 @@ extension SheetController {
 
     /// A note chosen in Spotlight: its file, if it is still one of this folder's notes.
     func openFromSpotlight(_ path: String) async {
-        guard let store, note != nil else {
+        guard isFolderOpen, let store else {
             return pendingLinks.append { [weak self] in await self?.openFromSpotlight(path) }
         }
         let url = URL(filePath: path)

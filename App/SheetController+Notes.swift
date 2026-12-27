@@ -22,14 +22,18 @@ extension SheetController {
 
     /// Switches to a notes folder: finishes saving the current note, replays interrupted saves, opens the last note.
     func start(store: NoteStore) async {
-        // Before the first await: a key typed while the windows save would go into the note being left, and
+        isFolderOpen = false
+        if note?.lock != nil { await finishSealing() }  // the note left is written whole, as at every switch
+        // Before the first await that leaves the note: a key typed while the windows save would go into it, and
         // showing the folder's last note would drop it (audit DS-11).
         editor.textView.isEditable = false
         await flush()
-        for sticky in stickies {  // windows belong to the folder they came from
-            await sticky.flush()
-            sticky.dismiss()
-        }
+        // Read before the windows close, which takes them off the list: after a restore they come back.
+        let windows = Preferences.store.array(forKey: Preferences.stickyNotes) as? [[String: String]] ?? []
+        for sticky in stickies { _ = await sticky.dismiss().value }  // windows belong to the folder they came from
+        // The note left belongs to the old store, which saved it: nothing of it is written through the new one.
+        note = nil
+        editor.load("")
         self.store = store
         // The gallery's place, notes, notebooks and cards belong to the folder left: it opens on All Notes of this one,
         // and no notebook of the old folder is offered to go back to.
@@ -60,18 +64,22 @@ extension SheetController {
         do {
             let last = try await lastNote(in: store)
             guard self.store === store else { return }
-            display(last)
-            await restoreStickies()
-            guard self.store === store else { return }  // another folder chosen meanwhile: Spotlight holds its notes
-            spotlight.reload(from: store)
-            // A gallery in view, emptied above, shows this folder's notes.
-            if mode == .gallery { await reloadGallery() }
-            let links = pendingLinks
-            pendingLinks = []
-            for link in links { await link() }
+            // A note opened from the gallery meanwhile stays, with what was typed into it.
+            if let last, note == nil { display(last) }
+            await restoreStickies(windows)
         } catch {
             reportError(String(localized: "Leaf could not open the note"), error)
         }
+        guard self.store === store else { return }  // another folder chosen meanwhile: Spotlight holds its notes
+        spotlight.reload(from: store)
+        // A gallery in view, emptied above, shows this folder's notes.
+        if mode == .gallery { await reloadGallery() }
+        guard self.store === store else { return }
+        isFolderOpen = true
+        let links = pendingLinks
+        pendingLinks = []
+        for link in links { await link() }
+        guard self.store === store else { return }
         do {
             let days = Preferences.trashDaysKept
             if days > 0 {
@@ -142,6 +150,7 @@ extension SheetController {
     /// Runs `work`, which puts another note in view, and keeps the keys pressed until then for that note. If it could
     /// not come, because the text before it could not be saved, they go into the note still in view.
     private func holdKeys(while work: @escaping (SheetController) async -> Void) {
+        guard isFolderOpen else { return pendingLinks.append { [weak self] in self?.holdKeys(while: work) } }
         panel.holdKeys()  // now, not as the task starts: a key may come first
         Task {  // holds the controller on purpose: the keys kept back are always handed on
             await work(self)
@@ -309,19 +318,20 @@ extension SheetController {
         return true
     }
 
-    private func lastNote(in store: NoteStore) async throws -> Note {
+    /// The note shown last, or a new one; nil when another note came into view meanwhile.
+    private func lastNote(in store: NoteStore) async throws -> Note? {
         let defaults = Preferences.store
         if let id = defaults.string(forKey: Preferences.lastNoteID).flatMap(UUID.init(uuidString:)) {
             // Standardize first so a stored path with ".." cannot point outside the notes folder.
             let lastURL = defaults.string(forKey: Preferences.lastNotePath).map {
                 URL(filePath: $0).standardizedFileURL
             }
-            if let url = lastURL, url.isInside(store.folder),
+            if let url = lastURL, url.isInside(store.folder), !url.isInside(store.trashFolder),
                 let note = try? await openHeld(url, in: store), note.id == id  // moved since: found by its id next
             {
                 return note
             }
-            if let url = await store.url(forNoteID: id) {
+            if let url = await Self.place(ofNoteID: id, lastAt: lastURL, in: store) {
                 do {
                     return try await openHeld(url, in: store)
                 } catch {  // a new note starts instead; the one that would not open stays as it is
@@ -332,9 +342,20 @@ extension SheetController {
         return try await store.createNote(untitledPrefix: String(localized: "Untitled"))
     }
 
+    /// Where a note remembered from an earlier run is now: found by its id, never in the trash. A file that holds no id
+    /// gets another one at every read, so it is looked for where it was.
+    static func place(ofNoteID id: UUID, lastAt url: URL?, in store: NoteStore) async -> URL? {
+        if let found = await store.url(forNoteID: id) { return found }
+        guard let url else { return nil }
+        return await store.allSummaries().first { $0.noteID == nil && $0.url.isSameFile(as: url) }?.url
+    }
+
     /// Opens a note kept from the self-delete check while it opens (`holdOpening`). `start` shows it with no await
-    /// after this returns, so the sheet names it before the check can run again.
-    private func openHeld(_ url: URL, in store: NoteStore) async throws -> Note {
+    /// after this returns, so the sheet names it before the check can run again. Nil, and nothing is read, once
+    /// another note is in view: it may be this very one.
+    private func openHeld(_ url: URL, in store: NoteStore) async throws -> Note? {
+        await waitWhileOpening(url)
+        guard note == nil else { return nil }
         let release = holdOpening(url)
         defer { release() }
         return try await store.open(url)
@@ -434,8 +455,11 @@ extension SheetController {
         Task { [weak self] in await self?.captureNewNote(copy: Self.pasteboard(holding: text)) }
     }
 
-    /// Takes `copy` over and releases it.
+    /// Takes `copy` over and releases it. Before the notes folder is open it waits, as links do.
     func captureNewNote(copy: NSPasteboard) async {
+        guard isFolderOpen else {
+            return pendingLinks.append { [weak self] in await self?.captureNewNote(copy: copy) }
+        }
         defer { copy.releaseGlobally() }
         guard await newNote(), editor.text == pristineText else { return }
         editor.select(NSRange(location: (editor.text as NSString).length, length: 0))  // after the template

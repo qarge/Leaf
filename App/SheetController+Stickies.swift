@@ -47,7 +47,9 @@ extension SheetController {
 
     /// The gallery's Open as Sticky Note. The note in the sheet leaves it first, as with the menu command.
     func openInWindow(_ summary: NoteSummary) async {
+        let store = store
         await waitWhileOpening(summary.url)  // one reader at a time (`holdOpening`): then it is found where it shows
+        guard self.store === store else { return }  // another notes folder opened meanwhile
         if let sticky = sticky(showing: summary.url) { return sticky.show() }
         if summary.url.isSameFile(as: note?.url) {
             let isFromGallery = mode == .gallery
@@ -105,13 +107,13 @@ extension SheetController {
                 Preferences.emojiShortcodes, byDefault: Preferences.completesEmojiShortcodesByDefault))
     }
 
-    /// The windows open at the last quit, each on its note, where it was; a note gone since is skipped.
-    func restoreStickies() async {
-        guard let store, stickies.isEmpty else { return }
-        let entries = Preferences.store.array(forKey: Preferences.stickyNotes) as? [[String: String]] ?? []
+    /// The windows open at the last quit, or as the notes folder opened anew (`rememberStickies`), each on its note,
+    /// where it was; a note gone since is skipped.
+    func restoreStickies(_ entries: [[String: String]]) async {
+        guard let store else { return }
         for entry in entries {
             guard let id = entry["id"].flatMap(UUID.init(uuidString:)), note?.id != id,
-                let url = await store.url(forNoteID: id)
+                let url = await Self.place(ofNoteID: id, lastAt: entry["path"].map { URL(filePath: $0) }, in: store)
             else { continue }
             await waitWhileOpening(url)
             guard self.store === store, sticky(showing: url) == nil,
@@ -156,7 +158,9 @@ extension SheetController {
 
     /// Which notes are in windows, and where, so they come back at the next launch.
     private func rememberStickies() {
-        let entries = stickies.map { ["id": $0.note.id.uuidString, "frame": NSStringFromRect($0.panel.frame)] }
+        let entries = stickies.map {
+            ["id": $0.note.id.uuidString, "path": $0.note.url.path, "frame": NSStringFromRect($0.panel.frame)]
+        }
         Preferences.store.set(entries, forKey: Preferences.stickyNotes)
     }
 }

@@ -157,8 +157,10 @@ final class SheetController: NSObject {
 
     // The state of the parts in SheetController+….swift: extensions cannot keep stored properties.
 
-    /// Links, Shortcuts actions and Spotlight choices that arrived before the notes folder was open (Leaf launched
-    /// to run them).
+    /// The notes folder is open: its interrupted saves are replayed, and the last note and the windows are back.
+    var isFolderOpen = false
+    /// Links, Shortcuts actions, Spotlight choices and new notes that arrived before the notes folder was open (Leaf
+    /// launched to run them, or another folder chosen a moment ago).
     var pendingLinks: [@MainActor () async -> Void] = []
     /// The link being carried out: the next waits for it, so two links in a row never interleave their notes.
     var linkInProgress: Task<Void, Never>?

@@ -553,6 +553,9 @@ struct GalleryView: View {
     /// The gallery's width, as AppKit last laid it out.
     private var galleryWidth: CGFloat { anchor.view?.bounds.width ?? .infinity }
 
+    /// The gallery's height, likewise.
+    private var galleryHeight: CGFloat { anchor.view?.bounds.height ?? .infinity }
+
     private func closeOverlays() {
         closeMenu()
         model.closeCards()
@@ -571,15 +574,16 @@ struct GalleryView: View {
         if let kind = openMenu {
             let anchor = menuAnchors[kind] ?? .zero
             let room = galleryWidth
+            let height = galleryHeight - anchor.maxY - Look.Space.s - Look.Space.m
             ZStack(alignment: .topLeading) {
                 Group {
                     switch kind {
                     case .sort:
-                        MenuPanel(title: Text("Sort notes by")) {
+                        MenuPanel(title: Text("Sort notes by"), maxHeight: height) {
                             ChoiceMenu(choices: Self.sortChoices, selection: $model.sortOrder) { openMenu = nil }
                         }
                     case .source:
-                        PlacesMenu(model: model, minWidth: anchor.width) {
+                        PlacesMenu(model: model, minWidth: anchor.width, maxHeight: height) {
                             openMenu = nil
                         } onDone: {
                             isFocused = true
@@ -589,7 +593,7 @@ struct GalleryView: View {
                             model.confirmation = .deleteNotebook(notebook)
                         }
                     case .filter:
-                        MenuPanel(title: Text("Show only")) {
+                        MenuPanel(title: Text("Show only"), maxHeight: height) {
                             ChoiceMenu(choices: Self.filterChoices, selection: $model.filter) { openMenu = nil }
                         }
                     }
@@ -618,19 +622,21 @@ struct GalleryView: View {
     private var rightClickMenu: some View {
         if let menu = itemMenu {
             let (point, room) = (menu.point, menu.room)
-            MenuPanel { ActionMenu(items: menu.items, colorLabel: menu.colorLabel, onDismiss: closeMenu) }
-                .onGeometryChange(for: CGSize.self) {
-                    $0.size
-                } action: {
-                    menuEvents.menuSize = $0
-                }
-                .alignmentGuide(.leading) { point.x + $0.width + Look.Space.m > room.width ? $0.width : 0 }
-                .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
-                .offset(x: point.x, y: point.y)
-                // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id(menu.opening)
-                .transition(Look.Motion.menu)
+            MenuPanel(maxHeight: room.height - 2 * Look.Space.m) {
+                ActionMenu(items: menu.items, colorLabel: menu.colorLabel, onDismiss: closeMenu)
+            }
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                menuEvents.menuSize = $0
+            }
+            .alignmentGuide(.leading) { point.x + $0.width + Look.Space.m > room.width ? $0.width : 0 }
+            .alignmentGuide(.top) { Self.lift(at: point.y, height: $0.height, room: room.height) }
+            .offset(x: point.x, y: point.y)
+            // A frame the gallery's size places the menu by the guides above: left of the pointer, or moved up.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .id(menu.opening)
+            .transition(Look.Motion.menu)
         }
     }
 
@@ -985,6 +991,9 @@ private struct NotebookPickerView: View {
         }
     }
 
+    /// The places' list at its tallest, in points: a longer one scrolls.
+    private static let listHeight: CGFloat = 240
+
     let model: GalleryModel
     let note: NoteSummary
     @State private var name = ""
@@ -994,19 +1003,24 @@ private struct NotebookPickerView: View {
         OverlayCard(
             panel: Text("Move to Notebook"), systemImage: "folder.fill", colors: Look.Tile.notebook, onCancel: dismiss
         ) {
-            VStack(alignment: .leading, spacing: Look.Space.xxs) {
-                Destination(
-                    title: Text("No Notebook"), systemImage: "tray.full",
-                    isSelected: !model.notebooks.contains { $0.isSameFile(as: here) }
-                ) { move(into: nil) }
-                ForEach(model.notebooks, id: \.self) { notebook in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Look.Space.xxs) {
                     Destination(
-                        title: Text(verbatim: notebook.lastPathComponent),
-                        systemImage: model.systemImage(for: .notebook(notebook)),
-                        isSelected: notebook.isSameFile(as: here)
-                    ) { move(into: notebook) }
+                        title: Text("No Notebook"), systemImage: "tray.full",
+                        isSelected: !model.notebooks.contains { $0.isSameFile(as: here) }
+                    ) { move(into: nil) }
+                    ForEach(model.notebooks, id: \.self) { notebook in
+                        Destination(
+                            title: Text(verbatim: notebook.lastPathComponent),
+                            systemImage: model.systemImage(for: .notebook(notebook)),
+                            isSelected: notebook.isSameFile(as: here)
+                        ) { move(into: notebook) }
+                    }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: Self.listHeight)
+            .fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack(spacing: Look.Space.m) {
                 SoftField(title: "New notebook") {
@@ -1064,6 +1078,9 @@ private struct PlacesMenu: View {
     /// At least as wide as the button it drops from.
     let minWidth: CGFloat
 
+    /// The room under the button.
+    let maxHeight: CGFloat
+
     let onDismiss: () -> Void
 
     /// A rename ended: the keyboard goes back to the gallery.
@@ -1108,7 +1125,7 @@ private struct PlacesMenu: View {
     private var isArchiveEnabled = Preferences.isArchiveEnabledByDefault
 
     var body: some View {
-        MenuPanel(minWidth: isEditing ? max(minWidth, width) : minWidth) {
+        MenuPanel(minWidth: isEditing ? max(minWidth, width) : minWidth, maxHeight: maxHeight) {
             placeRow(.notes)
             ForEach(model.notebooks.filter { listedBefore?.contains($0) ?? true }, id: \.self) { notebook in
                 // A notebook's row, or while it is renamed a field in its place: Return renames, Esc leaves the name

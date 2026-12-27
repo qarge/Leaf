@@ -42,12 +42,15 @@ struct ChoiceMenu<Value: Hashable>: View {
 }
 
 /// A menu's glass panel (DS-3.4): its rows `xxs` apart under an optional header, inset by `Inset.menu`, at least
-/// `menuMinWidth` wide.
+/// `menuMinWidth` wide and no taller than the room it has (DS-3.5).
 struct MenuPanel<Content: View>: View {
     /// A small header; none for a menu that drops from a button already naming it.
     var title: Text?
     /// At least as wide as the button it drops from.
     var minWidth = Look.menuMinWidth
+    /// The room it has, in points: a menu taller than that scrolls its rows. Nil for one that lies in a screen which
+    /// scrolls itself, or whose rows do.
+    var maxHeight: CGFloat?
     /// The rows.
     @ViewBuilder let content: Content
 
@@ -61,10 +64,18 @@ struct MenuPanel<Content: View>: View {
                     .padding(.top, Look.Space.s)
                     .padding(.bottom, Look.Space.xs)
             }
-            content
+            if maxHeight == nil {
+                content
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Look.Space.xxs) { content }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
         }
         .padding(Look.Inset.menu)
         .frame(minWidth: minWidth)
+        .frame(maxHeight: maxHeight)
         .fixedSize()
         .pointerStyle(.default)
         .glassSurface(in: RoundedRectangle(cornerRadius: Look.Radius.medium))

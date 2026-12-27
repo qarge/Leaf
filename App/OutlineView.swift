@@ -11,6 +11,8 @@ struct OutlineView: View {
     private static let width: CGFloat = 260
     /// The headings' list at its tallest, in points: a longer one scrolls.
     private static let listHeight: CGFloat = 300
+    /// What stands around the list, in points: the header, the line and the length under it.
+    private static let aroundList: CGFloat = 100
     /// How much farther in each heading level starts, in points.
     private static let levelIndent: CGFloat = 14
 
@@ -44,7 +46,7 @@ struct OutlineView: View {
                             }
                         }
                     }
-                    .frame(maxHeight: Self.listHeight)
+                    .frame(maxHeight: min(Self.listHeight, max(0, model.outlineRoom - Self.aroundList)))
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 MenuSeparator()

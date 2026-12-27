@@ -392,7 +392,9 @@ in, never closer than 8 points (`Look.Space.m`) to the edge of the screen it is 
 (`DropdownMenus.x`). A menu that would
 not fit under its button goes above it, or beside it when neither fits (the table's menu); More and the outline hang 4
 points under the toolbar at the right **(C)**. A note's
-right-click menu opens at the pointer and moves up to fit instead of flipping above it (`GalleryView.lift`).
+right-click menu opens at the pointer and moves up to fit instead of flipping above it (`GalleryView.lift`). A menu
+taller than the room it has (the sheet can be 200 points high) scrolls its rows under its header
+(`MenuPanel.maxHeight`) **(C)**; a list on a card scrolls past 240 points.
 
 **DS-3.6 How menus are drawn and closed.**
 

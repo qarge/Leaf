@@ -89,7 +89,7 @@ final class TableControls {
     private func open() {
         guard let container, let table = editor.tableAtCaret, button.superview != nil else { return }
         let menu = HostedMenu(
-            TableMenu(table: table) { [weak self] action in
+            TableMenu(table: table, maxHeight: container.bounds.height - 2 * Look.Space.m) { [weak self] action in
                 // After the click is over: the menu's own view goes with it.
                 DispatchQueue.main.async {
                     self?.dismiss()
@@ -153,13 +153,16 @@ private struct TableButton: View {
 /// Commands that cannot apply where the caret is are dimmed.
 private struct TableMenu: View {
     let table: MarkdownEditor.TableAtCaret
+    /// The most the menu can take in the sheet, in points.
+    let maxHeight: CGFloat
     let onChoose: (TableAction) -> Void
     /// The caret's column's alignment; a choice lines the column up. Left is the delimiter row's plain `---`: lined up
     /// left, as a column with no colon already is.
     @State private var alignment: TableAlignment
 
-    init(table: MarkdownEditor.TableAtCaret, onChoose: @escaping (TableAction) -> Void) {
+    init(table: MarkdownEditor.TableAtCaret, maxHeight: CGFloat, onChoose: @escaping (TableAction) -> Void) {
         self.table = table
+        self.maxHeight = maxHeight
         self.onChoose = onChoose
         _alignment = State(initialValue: table.alignment == .left ? .none : table.alignment)
     }
@@ -169,7 +172,8 @@ private struct TableMenu: View {
         MenuPanel(
             title: Text(
                 table.row == 0
-                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)")
+                    ? "Header · Column \(table.column + 1)" : "Row \(table.row) · Column \(table.column + 1)"),
+            maxHeight: maxHeight
         ) {
             HStack(spacing: Look.Space.m) {
                 Text("Align").font(.leafBody).foregroundStyle(Look.muted)

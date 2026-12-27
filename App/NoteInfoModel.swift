@@ -13,6 +13,8 @@ final class NoteInfoModel {
     var headings: [Heading] = []
     /// The outline shows.
     var isOutlineOpen = false
+    /// The room the outline has under the strip, in points.
+    var outlineRoom = CGFloat.infinity
     /// Counts jumps to a heading, so the outline button can bounce.
     var jumps = 0
 

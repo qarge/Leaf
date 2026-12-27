@@ -23,6 +23,7 @@ extension SheetController {
         noteInfo.isOutlineOpen = true
         // It hangs under the strip at the right (DS-3.5).
         let view = outline.view
+        noteInfo.outlineRoom = roomUnderStrip
         let size = view.fittingSize
         view.frame = NSRect(
             x: container.bounds.width - size.width - Look.Space.m,
@@ -77,6 +78,11 @@ extension SheetController {
     /// A note's words, characters and reading time, counted off the main thread (CV-7.2).
     @concurrent nonisolated private static func stats(of text: String) async -> TextStats { TextStats(text) }
 
+    /// The most a menu hanging under the strip can take, in points (DS-3.5).
+    private var roomUnderStrip: CGFloat {
+        container.bounds.height - Look.toolbarHeight - Look.Space.xs - Look.Space.m
+    }
+
     // MARK: The More menu
 
     /// The More button: the note's commands, each with its name, for whoever does not know their shortcuts.
@@ -89,7 +95,7 @@ extension SheetController {
         closeOutline()
         let room = HostedMenu.shadowRoom
         let menu = HostedMenu(
-            MenuPanel {
+            MenuPanel(maxHeight: roomUnderStrip) {
                 ActionMenu(items: moreMenuItems()) { [weak self] in
                     // After the click is over: the menu's own view goes with it.
                     DispatchQueue.main.async { self?.closeMoreMenu() }

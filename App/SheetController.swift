@@ -509,7 +509,8 @@ final class SheetController: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks. The
-                // system's Touch ID and password dialogs are not Leaf's: hidden by a click there, the note stayed locked.
+                // system's Touch ID and password dialogs are not Leaf's: a click there hid the sheet, and the note
+                // stayed locked.
                 guard let self, self.isSheetShown, !NSApp.isActive, !self.lockModel.isWorking,
                     Preferences.isOn(
                         Preferences.hideOnOutsideClick, byDefault: Preferences.hidesOnOutsideClickByDefault)
@@ -637,15 +638,21 @@ final class SheetController: NSObject {
 
     /// ⌘P and the main shortcut's "Search": the gallery with its search field on.
     func searchGallery() async {
-        if mode != .gallery || !isSheetShown { await toggleGallery(keepsPlace: false) }  // a search looks everywhere
+        if mode != .gallery || !isSheetShown {  // from outside, a search looks everywhere
+            await toggleGallery(keepsPlace: false)
+            gallery.filter = .all
+        }
         guard !gallery.isSearching else { return focusGallerySearch() }
         gallery.toggleSearch()
         focusGallerySearch()
     }
 
-    /// A ⌘-clicked `#tag`: the gallery searching for it.
+    /// A ⌘-clicked `#tag`, or a search a link asks for: the gallery searching for it in every note, whatever place and
+    /// filter it was left on.
     func searchGallery(for query: String) async {
+        if isSheetShown, mode == .gallery, gallery.source != .notes { await reloadGallery(showing: .notes) }
         await searchGallery()
+        gallery.filter = .all
         gallery.query = query
     }
 

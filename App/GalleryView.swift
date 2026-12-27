@@ -161,7 +161,8 @@ struct GalleryView: View {
                 }
             }
             .animation(.snappy(duration: Look.Motion.standard), value: model.source)
-            if let choice = model.stackChoice {
+            // One card at a time: over the stack's own, Esc closed the stack and left the question about its notes.
+            if let choice = model.stackChoice, model.confirmation == nil {
                 StackCardView(model: model, choice: choice).zIndex(3)
             }
             confirmationCard.zIndex(4)
@@ -240,6 +241,11 @@ struct GalleryView: View {
                 model.onDismiss()
             }
         }
+        // The search field goes, and the keyboard with it, which its Esc, its × and ⌘F give back to the notes.
+        .onChange(of: model.isSearching) { _, isSearching in
+            if !isSearching, !model.isCardOpen { DispatchQueue.main.async { isFocused = true } }
+        }
+        .onChange(of: model.filter) { model.update(model.notes) }  // keeps the selection on a note still shown
         .onChange(of: isMenuOpen) { _, isOpen in
             model.isMenuOpen = isOpen
             if isOpen { menuEvents.start(decide) } else { menuEvents.stop() }

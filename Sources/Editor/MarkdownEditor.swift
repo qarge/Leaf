@@ -1257,7 +1257,9 @@ public final class MarkdownEditor: NSObject {
                 continue
             }
             switch span.kind {
-            case .link(let destination), .url(let destination):
+            case .link(let destination):
+                if let action = LinkPolicy.action(for: LinkScheme.unescaped(destination)) { return action }
+            case .url(let destination):
                 if let action = LinkPolicy.action(for: destination) { return action }
             default:
                 continue

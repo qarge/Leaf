@@ -19,4 +19,10 @@ public enum LinkScheme {
         else { return nil }
         return candidate.lowercased()
     }
+
+    /// A link's destination without the backslashes that escape the punctuation after them: `Foo_\(bar\)` leads to
+    /// `Foo_(bar)`. The parser gives a destination as written; read its scheme only after this.
+    public static func unescaped(_ destination: String) -> String {
+        destination.replacing(/\\([!-\/:-@\[-`{-~])/) { $0.1 }
+    }
 }

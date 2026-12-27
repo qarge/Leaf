@@ -536,6 +536,12 @@ import Testing
         #expect(try link(at: "www.e‸xample") == .open(try #require(URL(string: "http://www.example.org"))))
         #expect(try link(at: "](‸notes.md)") == nil, "no scheme: not followed")
         #expect(try link(at: "se‸e") == nil)
+
+        editor.load("[wiki](https://example.com/Foo_\\(bar\\)) or [web](https\\://example.com)")
+        #expect(
+            try link(at: "w‸iki") == .open(try #require(URL(string: "https://example.com/Foo_(bar)"))),
+            "the backslashes that escape its parentheses are not part of the address")
+        #expect(try link(at: "w‸eb") == site)
     }
 }
 

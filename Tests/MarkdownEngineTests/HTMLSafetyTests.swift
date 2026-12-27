@@ -72,6 +72,15 @@ import Testing
         #expect(html(markdown).contains(address), "\(html(markdown))")
     }
 
+    /// A backslash in a link's address escapes the punctuation after it and is not part of the address; an escape cannot
+    /// hide a scheme either. An address by itself has no escapes.
+    @Test func anEscapeInALinksAddressIsLeftOut() {
+        #expect(
+            html("[a](https://example.com/Foo_\\(bar\\))").contains("href=\"https://example.com/Foo_(bar)\""))
+        #expect(html("[a](javascript\\:alert(1))").contains("href=\"#\""))
+        #expect(html("https://example.com/a\\_b").contains("href=\"https://example.com/a%5C_b\""))
+    }
+
     /// AppKit's HTML import downloads pictures, blocking for up to a minute; without web pictures they become links to
     /// them (audit ED-6).
     @Test func webPicturesCanBeLeftOutAsLinks() {

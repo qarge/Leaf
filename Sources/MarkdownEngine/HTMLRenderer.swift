@@ -282,7 +282,8 @@ enum HTMLRenderer {
         case .strikethrough: return "<del>\(content)</del>"
         case .highlight: return "<mark>\(content)</mark>"
         case .code: return "<code>\(content)</code>"
-        case .link(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
+        case .link(let destination):
+            return "<a href=\"\(url(LinkScheme.unescaped(destination)))\">\(content)</a>"
         case .url(let destination): return "<a href=\"\(url(destination))\">\(content)</a>"
         case .image(let source, let width):
             // Alt text is plain text: our own tags are dropped (every `<` from the note is already escaped).

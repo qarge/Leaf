@@ -133,7 +133,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The list of suggestions opens only while typing, not when the caret passes a tag or a link, and a suggestion replaces the whole name, not only the part before the caret.
 - What an input method (Chinese, Japanese) is composing is saved when the sheet hides or another note opens, and never goes on in the next note.
 - A PDF exported in Dark Mode was near-black text on near-black paper; it is dark text on white.
-- Dragging from a table's row selects text; it only moved the caret. Return and Tab replace a selection that runs out of a table.
+- Dragging from a table's row selects text, and scrolls on past the edge; it only moved the caret. Return and Tab replace a selection that runs out of a table.
 - The table commands keep the line breaks of a note from Windows.
 - `^` and `$` in a search with regular expressions match at every line, not only at the note's start and end.
 - A note that changed on another Mac while a picture in it was being resized could give the width to another picture, or crash Leaf.
@@ -141,7 +141,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A web address in a link's text or in a table's cell ran on past the bracket or the cell, and the link or picture was lost; an encrypted note left such a picture readable.
 - The outline shows a heading as the note does: "Learning C#" lost its #, "~/.zshrc" its ~.
 - An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever.
-- Exports: a link keeps its `#section`, text right under a table stays under it, and a quote with an empty line in it is one box.
+- Exports: a link keeps its `#section`, text right under a table stays under it, a quote with an empty line in it is one box, and a callout inside a quote stands in that quote.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.
 - In a low sheet, menus and the list in Move to Notebook scroll instead of running past the sheet's edge.

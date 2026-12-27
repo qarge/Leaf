@@ -55,6 +55,10 @@ import Testing
         ("Look: \(key.suffix(22)))", "Look:"),
         ("1. \(key.suffix(22))", "1."),
         ("Look: \(key.suffix(21)))", "Look: \(key.suffix(21)))"),
+        ("credentials-for-production-db\npassword: hunter2", "credentials-for-production-db"),
+        ("Donaudampfschifffahrtsgesellschaft", "Donaudampfschifffahrtsgesellschaft"),
+        ("IBAN DE89370400440532013000", "IBAN DE89370400440532013000"),
+        ("credentials-for-production-db \(key)", "credentials-for-production-db"),
         (
             String(repeating: "long ", count: 45) + "x.leafpic#key=\(key)",
             String(repeating: "long ", count: 44) + "long"
@@ -119,9 +123,11 @@ import Testing
             NoteNaming.conflictURL(for: nameless, date: created, isEncrypted: true).lastPathComponent
                 .hasPrefix("(conflict "))
         let slug = URL(filePath: "/tmp/a-long-slug-of-more-than-22-characters.md")
-        #expect(
-            NoteNaming.archivedFileName(for: slug, date: created, isEncrypted: false)
-                .hasPrefix("a-long-slug-of-more-than-22-characters "))
+        for isEncrypted in [true, false] {
+            #expect(
+                NoteNaming.archivedFileName(for: slug, date: created, isEncrypted: isEncrypted)
+                    .hasPrefix("a-long-slug-of-more-than-22-characters "))
+        }
     }
 
     @Test func fileNameIsSanitized() {

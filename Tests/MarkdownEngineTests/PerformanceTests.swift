@@ -101,6 +101,14 @@ import Testing
         }
     }
 
+    /// The text is read once for an export, not once for each line: a debug build took 43 s for 10,000 lines.
+    @Test func anExportTakesTimeLinearInItsLines() {
+        expectLinear("lines exported", from: 500, to: 2_000) { lines in
+            let document = MarkdownDocument(Self.note(lines: lines))
+            return { _ = document.htmlBody }
+        }
+    }
+
     /// The inline parse of `line`, its characters read beforehand.
     private func parsing(_ line: String) -> () -> Void {
         let units = Array(line.utf16)

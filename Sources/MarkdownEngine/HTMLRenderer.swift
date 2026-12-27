@@ -82,6 +82,7 @@ enum HTMLRenderer {
         var isInParagraph = false
         var isInCode = false
         var isInTable = false
+        let text = document.string as NSString
 
         func closeTable() {
             if isInTable { out += "</table>\n" }
@@ -139,7 +140,6 @@ enum HTMLRenderer {
             let line = document.line(at: index)
             let info = line.info
             let spans = document.spans(inLineAt: index)
-            let text = document.string as NSString
 
             if isInCode, case .code = info.block {
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"

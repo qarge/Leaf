@@ -240,6 +240,21 @@ import Testing
                 == "| a | b |\n| --- | --- |\n‸", "an empty row ends the table")
     }
 
+    /// Return and Tab replace a selection that ends past the table, as in any text; one inside it, its last line break
+    /// included, still goes from cell to cell.
+    @Test func aSelectionThatEndsPastTheTableIsPlainText() {
+        let past = "| a | b |\n| --- | --- |\n| 1 | «2 |\ntext» after"
+        for command in [Self.newline, Self.tab, Self.backtab] {
+            #expect(EditCommandsTests.run(past, command) == nil)
+            #expect(EditCommandsTests.run("| a | b |\n| --- | --- |\n| 1 | «2 |\n»text", command) != nil)
+        }
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(marked: past)
+        editor.textView.insertNewline(nil)
+        #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | \n‸ after")
+    }
+
     /// ⇧Return splits the table with an empty line under the caret's row; the rows under it are plain text then.
     /// At the start of a row the line goes above it, and in the header or the delimiter row above the whole table.
     @Test func shiftReturnSplitsTheTableWithAnEmptyLine() {

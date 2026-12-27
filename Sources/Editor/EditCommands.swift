@@ -367,13 +367,14 @@ enum EditCommands {
     }
 
     /// Tab and ⇧Tab inside a table: to the next or the previous cell, and past the last one a new row.
-    /// The delimiter row is markup, not a row to type in, so it is stepped over.
+    /// The delimiter row is markup, not a row to type in, so it is stepped over. Nil for a selection that ends past the
+    /// table: the key replaces it.
     static func tableTab(text: NSString, document: MarkdownDocument, selection: NSRange, outdents: Bool) -> TextEdit? {
         let line = document.line(containing: selection.location)
         let index = line.index
-        guard case .table(let info) = line.info.block, let table = document.tableLines(around: index) else {
-            return nil
-        }
+        guard case .table(let info) = line.info.block, let table = document.tableLines(around: index),
+            NSMaxRange(selection) <= NSMaxRange(document.rangeWithBreaks(of: table))
+        else { return nil }
         let cell = cellIndex(at: selection, in: line, of: text)
         if outdents {
             if info.row != .delimiter, cell > 0 { return selecting(cell - 1, inLineAt: index, of: document, text) }
@@ -391,12 +392,13 @@ enum EditCommands {
 
     /// Return inside a table, as in a spreadsheet: down to the same column of the next row, its text selected; from
     /// the last row, into a new row, same column (the owner's request, 2026-10-06: it went to a new row at the end).
-    /// From the header, the first row. On a last row that holds nothing, the row goes and the table ends.
+    /// From the header, the first row. On a last row that holds nothing, the row goes and the table ends. Nil for a
+    /// selection that ends past the table, as for Tab.
     static func tableRow(text: NSString, document: MarkdownDocument, selection: NSRange) -> TextEdit? {
         let line = document.line(containing: selection.location)
-        guard case .table(let info) = line.info.block, let table = document.tableLines(around: line.index) else {
-            return nil
-        }
+        guard case .table(let info) = line.info.block, let table = document.tableLines(around: line.index),
+            NSMaxRange(selection) <= NSMaxRange(document.rangeWithBreaks(of: table))
+        else { return nil }
         if info.row == .body, line.index == table.upperBound, info.cells.allSatisfy({ $0.length == 0 }) {
             return TextEdit(
                 range: NSRange(location: line.range.location, length: line.range.length),

@@ -46,11 +46,12 @@ import Testing
                 + "<blockquote class=\"quote callout tip\"><p>b</p></blockquote>")
     }
 
+    private func box(_ type: String, _ content: String) -> String {
+        "<blockquote class=\"quote\(type)\">\(content)</blockquote>"
+    }
+
     /// It stands in the quote around it, which goes on after it.
     @Test func aCalloutInsideAQuoteLeavesTheQuoteAsItIs() {
-        func box(_ type: String, _ content: String) -> String {
-            "<blockquote class=\"quote\(type)\">\(content)</blockquote>"
-        }
         let todo = box(" callout todo", "<p>b</p>")
         #expect(html("> [!question] a\n> > [!todo] b") == box(" callout question", "<p>a</p>" + todo))
         #expect(html("> a\n> > [!todo] b\n> c") == box("", "<p>a</p>" + todo + "<p>c</p>"))
@@ -59,6 +60,24 @@ import Testing
                 == box("", "<p>a</p>" + todo) + box(" callout todo", "<p>c</p>"))
         #expect(
             html("> a\n> > [!todo] b\n> > [!tip] c") == box("", "<p>a</p>" + todo + box(" callout tip", "<p>c</p>")))
+    }
+
+    /// Only the innermost of the quotes its first line opens is the callout, and a quote opened later in it is plain.
+    @Test func onlyACalloutsOwnQuoteIsDrawnAsOne() {
+        let todo = box(" callout todo", "<p>b</p>")
+        #expect(html("> > [!todo] b\n> c") == box("", todo + "<p>c</p>"))
+        #expect(html("> [!todo] a\n> > b") == box(" callout todo", "<p>a</p>" + box("", "<p>b</p>")))
+        #expect(
+            html("> a\n> > [!todo] b\n> c\n> > d")
+                == box("", "<p>a</p>" + todo + "<p>c</p>" + box("", "<p>d</p>")))
+    }
+
+    /// The parser ends it there, in a block of code too, and the editor draws what follows as a plain quote.
+    @Test(arguments: ["~~~", "> ~~~"]) func aLineOutsideTheQuotesEndsTheCallout(closing: String) {
+        let code = "<pre><code>code</code></pre>"
+        #expect(
+            html("> [!note] a\n> ~~~\ncode\n\(closing)\n> b")
+                == box(" callout note", "<p>a</p>" + code) + box("", "<p>b</p>"))
     }
 
     @Test func anItemOfTheOtherKindStartsAListOfItsOwn() {

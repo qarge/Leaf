@@ -701,7 +701,7 @@ import os
 
         let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
         #expect(conflicts.listed.count == 1)
-        #expect(try await store.trashFolder.items(options: []).isEmpty)
+        #expect(try store.trashFolder.items(options: []).isEmpty)
 
         _ = try await store.open(back)
         #expect(try conflicts.copies().map(readString) == ["theirs"])

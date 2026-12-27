@@ -366,6 +366,28 @@ import Testing
         #expect(try file.opened(with: lock).body == "# Diary\ntwo")
     }
 
+    /// A plain note's file is gone and an encrypted copy of it is there, or the other way round: neither is the note.
+    @Test(arguments: [true, false])
+    func aNoteIsNeverFollowedBetweenPlainAndSealed(isCopySealed: Bool) async throws {
+        var note = try await store.savedNote("# Diary\none")
+        let plain = try Data(contentsOf: note.url)
+        let sealed = try await storeOnAnotherMac().encrypt(
+            try await storeOnAnotherMac().open(note.url), with: lock, hint: nil)
+        let copy = folder.notes.appending(path: "Copy.md")
+        try FileManager.default.moveItem(at: sealed.url, to: copy)
+        try plain.write(to: note.url)
+        if !isCopySealed {
+            note = try await store.encrypt(note, with: lock, hint: nil)
+            try plain.write(to: copy)
+        }
+        let copied = try Data(contentsOf: copy)
+        try FileManager.default.removeItem(at: note.url)
+
+        note.body = "# Diary\none\ntwo"
+        #expect(try await store.save(note).url == note.url)
+        #expect(try Data(contentsOf: copy) == copied)
+    }
+
     /// The key of a sealed picture lives in its link alone (ADR-0020). An earlier build named the file after the line
     /// that holds it: the note shows no such title, and the next rename takes the key out of the name.
     @Test func aPicturesKeyNeverNamesTheFile() async throws {

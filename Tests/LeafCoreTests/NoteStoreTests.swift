@@ -723,13 +723,13 @@ import os
             pastArchives: [folder.notes.appending(path: "Old archive")])
         var note = try await store.savedNote("# Plan\none\n\ntwo")
         let place = try moveOutside(note, to: path)
-        try Data(try readString(place).replacing("two", with: "TWO").utf8).write(to: place)
+        try Data(try readString(place).appending("\nthree").utf8).write(to: place)
 
         note.body = "# Plan\nONE\n\ntwo"
         note = try await store.save(note)
 
         #expect(note.url.isSameFile(as: place))
-        #expect(note.body == "# Plan\nONE\n\nTWO", "merged with what the file says now")
+        #expect(note.body == "# Plan\nONE\n\ntwo\nthree", "merged with what the file says now")
         #expect(try allMarkdownFiles() == [path], "the note is not doubled under its old name")
         #expect(await store.current(note).url == note.url)
         #expect(try folder.journalFiles().isEmpty)
@@ -775,6 +775,47 @@ import os
         #expect(try Data(contentsOf: copy) == copied)
     }
 
+    /// The note's file was deleted, and a copy of it from before its last lines is still there: a save merged with that
+    /// would take them out as if the copy had deleted them.
+    @Test(arguments: ["# Plan\none", "# Plan\ntwo\none\nthree", "# Plan\nONE\ntwo\nthree"])
+    func anOlderCopyIsNotTakenForTheNote(copied: String) async throws {
+        var note = try await store.savedNote("# Plan\none\ntwo")
+        let copy = folder.notes.appending(path: "Plan copy.md")
+        try Data(try readString(note.url).replacing("# Plan\none\ntwo", with: copied).utf8).write(to: copy)
+        try FileManager.default.removeItem(at: note.url)
+        #expect(try await store.reloadIfChanged(note) == nil)
+
+        note.body += "\nthree"
+        let saved = try await store.save(note)
+        #expect(saved.url == note.url)
+        #expect(saved.body == "# Plan\none\ntwo\nthree")
+        #expect(NoteText(parsing: try readString(copy)).body == copied)
+    }
+
+    /// A line of the person's own above the body counts as well.
+    @Test func aCopyWithoutTheNotesOwnFrontmatterIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("one")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try Data(try readString(note.url).appending("\ntwo").utf8).write(to: copy)
+        note.text["tags"] = "trip"
+        note = try await store.save(note)
+        try FileManager.default.removeItem(at: note.url)
+        note.body = "one, more"
+        #expect(try await store.save(note).text["tags"] == "trip")
+        #expect(NoteText(parsing: try readString(copy)).body == "one\ntwo")
+    }
+
+    /// A pin or a colour set elsewhere is no line a person wrote: the note is still the same.
+    @Test func aNoteMovedAndPinnedOutsideIsFollowed() async throws {
+        var note = try await store.setColor(.blue, for: try await store.savedNote("one"))
+        let place = try moveOutside(note, to: "Work/One.md")
+        try Data(try readString(place).replacing("color: blue", with: "color: red\npinned: true").utf8).write(to: place)
+        note.body = "one\ntwo"
+        note = try await store.save(note)
+        #expect(note.url.isSameFile(as: place))
+        #expect(note.text["color"] == "red" && note.text["pinned"] == "true")
+    }
+
     @Test func aNoteICloudTookOffThisMacHasNotMoved() async throws {
         var note = try await store.savedNote("one")
         let copy = folder.notes.appending(path: "A copy.md")
@@ -804,8 +845,8 @@ import os
         #expect(try await store.reloadIfChanged(moved) == nil)
 
         _ = try moveOutside(moved, to: "Plan.md")
-        try Data(try readString(note.url).replacing("one", with: "two").utf8).write(to: note.url)
-        #expect(try await store.reloadIfChanged(moved)?.body == "# Plan\ntwo")
+        try Data(try readString(note.url).appending("\ntwo").utf8).write(to: note.url)
+        #expect(try await store.reloadIfChanged(moved)?.body == "# Plan\none\ntwo")
 
         try FileManager.default.removeItem(at: note.url)
         #expect(try await store.reloadIfChanged(note) == nil, "deleted, it is nowhere")

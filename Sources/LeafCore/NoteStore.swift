@@ -297,7 +297,9 @@ public actor NoteStore {
             at: note.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.coordinated(writing: note.url) { url in
             let disk = try existingData(at: url)
-            if disk == nil, movedFile(of: note.id, from: url, base: base.flatMap({ $0 })?.hex) != nil {
+            if disk == nil,
+                movedFile(of: note.id, from: url, base: base.flatMap({ $0 })?.hex, text: plainBase(of: note.id)) != nil
+            {
                 hasMoved = true  // while the save waited: nothing is written under the old name
                 return
             }
@@ -450,17 +452,23 @@ public actor NoteStore {
     private func followed(_ note: Note) -> Note {
         var note = current(note)
         let base = bases[note.id].flatMap { $0 }?.hex
-        if let place = movedFile(of: note.id, from: note.url, base: base) {
+        if let place = movedFile(of: note.id, from: note.url, base: base, text: plainBase(of: note.id)) {
             note.url = place
             urls[note.id] = place
         }
         return note
     }
 
+    /// The base of a note that is plain on disk; nil for a sealed one, and one not read yet.
+    private func plainBase(of id: UUID) -> String? { encrypted.contains(id) ? nil : baseTexts[id] }
+
     /// Where the file with the note's id is now that none is at `url`: in the notes folder, a notebook or an archive,
-    /// never the trash. Nil when it is still there, was never written (no `base`), or is found nowhere. Of several (a
-    /// copy made in Finder has the same id) the one with the bytes Leaf read or wrote last, of the hash `base`, is it.
-    private func movedFile(of id: UUID, from url: URL, base: String?) -> URL? {
+    /// never the trash. Nil when it is still there, was never written (no `base`), or is found nowhere.
+    ///
+    /// A copy has the same id, and may be older than the note, or sealed where the note is plain: the file is the one
+    /// with the bytes Leaf read or wrote last, of the hash `base`, or else one that only added to them (`text`, nil
+    /// when they are sealed or not known), so that a merge takes nothing out of the note.
+    private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
         guard let base, !manager.fileExists(atPath: url.path), !manager.fileExists(atPath: evicted.path) else {
@@ -468,11 +476,32 @@ public actor NoteStore {
         }
         // A copy open as a note of its own is not this one, though its file holds this id until its next save.
         let taken = urls.filter { $0.key != id }.values
-        let found = files(ofNoteID: id, in: [folder] + notebooks() + archives).filter { file in
-            !taken.contains { $0.isSameFile(as: file) }
+        var grown: URL?
+        for file in files(ofNoteID: id, in: [folder] + notebooks() + archives)
+        where !taken.contains(where: { $0.isSameFile(as: file) }) {
+            guard let data = try? Data(contentsOf: file) else { continue }  // gone since it was found: not the one
+            if SHA256.hash(data: data).hex == base { return file }
+            if grown == nil, let text, Self.holdsEveryLine(of: text, data) { grown = file }
         }
-        // One gone since it was found is not the one.
-        return found.first { (try? Data(contentsOf: $0)).map { SHA256.hash(data: $0).hex } == base } ?? found.first
+        return grown
+    }
+
+    /// Whether the note file `data`, not sealed, holds every line a person wrote in `text`, in the same order.
+    private static func holdsEveryLine(of text: String, _ data: Data) -> Bool {
+        guard let string = String(validating: data, as: UTF8.self) else { return false }
+        func lines(_ note: NoteText) -> [String] {
+            var note = note
+            for key in ownKeys { note[key] = nil }  // a pin or a colour set elsewhere takes nothing from the note
+            return note.text.components(separatedBy: "\n")
+        }
+        let found = NoteText(parsing: string)
+        guard !NoteCipher.isSealed(found.body) else { return false }
+        var rest = lines(found)[...]
+        return lines(NoteText(parsing: text)).allSatisfy { line in
+            guard let place = rest.firstIndex(of: line) else { return false }
+            rest = rest[(place + 1)...]
+            return true
+        }
     }
 
     /// Deletes the file of a note that holds nothing a person wrote: whitespace only, and no frontmatter besides
@@ -1638,7 +1667,8 @@ public actor NoteStore {
 
     private func recover(_ entry: RecoveryEntry) throws -> RecoveryOutcome {
         var entry = entry
-        if let place = movedFile(of: entry.id, from: entry.url, base: entry.base) { entry.url = place }
+        // Only the hash is known of what the save began with: a file changed since is not taken for the note.
+        if let place = movedFile(of: entry.id, from: entry.url, base: entry.base, text: nil) { entry.url = place }
         let data = Data(entry.text.utf8)
         let disk = try existingData(at: entry.url)
         if disk == data { return .alreadySaved(entry.url) }

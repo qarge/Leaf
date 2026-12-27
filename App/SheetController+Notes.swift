@@ -80,15 +80,7 @@ extension SheetController {
         pendingLinks = []
         for link in links { await link() }
         guard self.store === store else { return }
-        do {
-            let days = Preferences.trashDaysKept
-            if days > 0 {
-                try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day))
-            }
-        } catch {
-            Log.storage.error(
-                "Could not empty old notes from the trash: \(error.localizedDescription, privacy: .private)")
-        }
+        await emptyOldTrash()
         await trashSelfDeletedNotes()
         let summaries = await store.allSummaries()
         guard self.store === store else { return }
@@ -101,7 +93,10 @@ extension SheetController {
             let timer = Timer(timeInterval: Self.upkeepInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.backups.backUpIfDue()
-                    Task { await self?.trashSelfDeletedNotes() }
+                    Task {
+                        await self?.emptyOldTrash()
+                        await self?.trashSelfDeletedNotes()
+                    }
                 }
             }
             RunLoop.main.add(timer, forMode: .common)  // also while a menu is open or an alert waits
@@ -110,6 +105,19 @@ extension SheetController {
         // Last, as it may read every note: plain originals held back for older encrypted notes, some of them upgraded
         // or deleted since (ADR-0020).
         await store.retryHeldBack(keepingThoseNamedIn: { openTexts })
+    }
+
+    /// Deletes for good what has been in the trash longer than Settings say: as the folder opens, and with the upkeep
+    /// after that, since Leaf can run for months.
+    private func emptyOldTrash() async {
+        let days = Preferences.trashDaysKept
+        guard days > 0, let store else { return }
+        do {
+            try await store.emptyTrash(trashedBefore: Date(timeIntervalSinceNow: -Double(days) * TimeInterval.day))
+        } catch {
+            Log.storage.error(
+                "Could not empty old notes from the trash: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     /// Saves the text, what is typed while a save runs too, and waits for it; optionally renames the file to match the

@@ -41,12 +41,12 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 
 ## Markdown dialect (MarkdownEngine)
 
-`MarkdownDocument` mirrors the editor's text. Every edit goes through `replaceCharacters(in:with:)`, which re-parses the edited lines, one line on each side, and following lines only while the block state carried between lines differs. That state is "inside a fenced block" and "inside a callout". The call returns the line indices to restyle. Spans have UTF-16 ranges relative to their line and are computed lazily per line.
+`MarkdownDocument` mirrors the editor's text. Every edit goes through `replaceCharacters(in:with:)`, which re-parses the edited lines, one line on each side, and following lines only while the block state carried between lines differs. That state is "inside a fenced block" (with the quote depth it opened in), "inside a callout" and "inside a table". The call returns the line indices to restyle. Spans have UTF-16 ranges relative to their line and are computed lazily per line.
 
 **Supported:**
 - ATX headings `#`–`######`, with an optional closing `#` sequence;
 - thematic breaks `---`, `***`, `___`;
-- fenced code with ```` ``` ```` or `~~~` and a language;
+- fenced code with ```` ``` ```` or `~~~` and a language, also as the start of a list item; in a quote only the markers of the quotes it opened in are taken off its lines;
 - block quotes, nested;
 - callouts `> [!type]`, with an optional `+`/`-` fold marker and title;
 - bullet, ordered (`1.`, `1)`) and task (`[ ]`, `[x]`) list items;
@@ -54,7 +54,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
 - `~~strikethrough~~` and `==highlight==`, exactly two characters each;
 - code spans and backslash escapes;
 - inline links and images `[text](url "title")`; an image's alt text may end with its width in points, `![alt|300](file)` or `![alt|300x200](file)` as Obsidian writes it (only the width is kept: the height follows the picture's proportions). The `|300` is a syntax span, out of the alt text, and the HTML export gives the `<img>` that `width`;
-- autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs;
+- autolinks `<scheme:…>` and bare `http(s)://` / `www.` URLs; a bare one ends at the `]` of a bracket open around it and at its table cell's pipe, and inside a link's text it belongs to that link;
 - GFM tables: a header row, a delimiter row (`|---|:--:|`, which sets the alignments) and rows below it, until a blank line or a line without a pipe. A line is a header only when a delimiter row with the same number of columns follows it, which is the one place the parser looks at the next line (`BlockParser.parse(_:state:nextLine:)`, read lazily);
 - `#tags`: after a boundary, never starting with a digit, made of anything but whitespace, punctuation and symbols plus `_`, `-` and `/`, so `#дом/кухня` works; the `#` belongs to the tag span, so it stays visible;
 - `[[wiki links]]`: a name with no line break and no other bracket inside; `MarkdownDocument.tags` lists a note's tags in order, without repeats;
@@ -106,13 +106,13 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
   - the copy button of a code block: a label at the right of the opening fence. `copyLabelFrame` is shared by drawing and click hit-testing. A click copies the block without quote markers and shows "Copied" for 1.5 s. The labels are localized by the app.
 
   Colors are resolved on the main thread for the view's appearance. An appearance change refreshes everything.
-- **Find and replace (⌘F).** `FindMatches.Pattern` holds the query, as plain text (case, accents and width ignored) or as a regular expression (`NSRegularExpression`, case ignored; a broken pattern matches nothing and says so). `MarkdownEditor.find(_:isRegularExpression:)` keeps the matches, selects the current one and paints them in `textParagraphWith:` (yellow, orange for the current one). `replaceCurrentMatch` and `replaceAllMatches` write through `shouldChangeText`, each as its own undo step (`breakUndoCoalescing`); `$1` in a replacement fills in a captured group. The app draws the bar; the editor knows nothing about it.
+- **Find and replace (⌘F).** `FindMatches.Pattern` holds the query, as plain text (case, accents and width ignored) or as a regular expression (`NSRegularExpression`, case ignored, `^` and `$` match at every line; a broken pattern matches nothing and says so). `MarkdownEditor.find(_:isRegularExpression:)` keeps the matches, selects the current one and paints them in `textParagraphWith:` (yellow, orange for the current one). `replaceCurrentMatch` and `replaceAllMatches` write through `shouldChangeText`, each as its own undo step (`breakUndoCoalescing`); `$1` in a replacement fills in a captured group. The app draws the bar; the editor knows nothing about it.
 - **Deleting.** ⌘⌫ clears the line; on an already empty line it removes the line break, so holding it keeps deleting upwards.
 - **Interaction:**
   - clicking a drawn checkbox toggles it as an undoable edit;
   - ⌘-click follows links through `LinkPolicy` (the owner's rules, audit SEC-1): `http`, `https` and `mailto` open at once (any case); `file:` links are only shown in Finder, never opened or run, and a missing file is reported; `leaf://Note%20name` (or `leaf:Note name`) and `[[wiki links]]` open a note in the sheet; every other scheme asks first, showing the full address, with Cancel as the default; links without a scheme are not followed. The scheme is read by `LinkScheme` (MarkdownEngine), which the HTML export shares: an exported page keeps `LinkScheme.safe`, `file` and `ftp` links and makes every other scheme a dead link;
   - Esc is forwarded to the sheet.
-- **Undo.** Each editor has its own undo manager, cleared on `load`.
+- **Undo.** Each editor has its own undo manager, cleared on `load`. AppKit tells no delegate of an undo in TextKit 2, so the editor follows the manager's own notifications: an undo or a redo is an edit like any other, drawn and autosaved. There is none while the note is not editable.
 - **Input commands.** `EditCommands` are pure functions of the text, its parse and the selection, and return one `TextEdit`. The editor applies it as a single undoable change through `shouldChangeText`/`didChangeText`. A command returns `nil` when it does not apply, and the text view then does its default thing. Commands are skipped while an input method is composing.
   - **Return:**
     - continues bullet, ordered (number + 1) and task items (a new task starts unchecked) and quotes, keeping quote and indentation prefixes;
@@ -120,7 +120,7 @@ The dependency graph flows one way: `App → Editor, LeafCore`, `Editor → Mark
     - inside fenced code, keeps the line's indentation.
   - **Tab / Shift-Tab** indent or outdent every list item touched by the selection by one tab (a tab counts as 4 columns). Outside lists they behave normally.
   - **Formatting:** ⌘B `**`, ⌘I `*`, ⌘⇧X `~~`, ⌘⇧H `==` wrap or unwrap the selection. An empty selection inserts a pair with the caret inside, and `*` respects `**` and `***` runs. ⌘K inserts `[text]()` or `[](url)`.
-  - **Suggestions** (`CompletionPanel`, a non-activating child panel under the text) offer up to 8 rows for the three things typing can complete: `:shortcode`, `[[note name` and `#tag`. Arrows move the selection, Return or Tab insert, Esc closes the suggestions (not the sheet), and a click picks one. Each row carries the text it types, so accepting one is a single replacement.
+  - **Suggestions** (`CompletionPanel`, a non-activating child panel under the text) offer up to 8 rows for the three things typing can complete: `:shortcode`, `[[note name` and `#tag`. Arrows move the selection, Return or Tab insert, Esc closes the suggestions (not the sheet), and a click picks one. Each row carries the text it types, so accepting one is a single replacement, of the whole name the caret is in. Only typing and deleting open them, never a click or an arrow.
   - **Emoji shortcodes.**
     - Typing `:` plus two or more letters outside code shows suggestions (shortcode prefix matches first, then substrings and tags).
     - A complete `:shortcode:` is replaced by its emoji as soon as the closing colon is typed; undo brings the shortcode back.

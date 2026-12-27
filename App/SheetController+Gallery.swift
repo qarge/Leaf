@@ -283,6 +283,7 @@ extension SheetController {
             !isNoteArchived
         else { return NSSound.beep() }
         guard let store else { return }
+        if note?.lock != nil { await finishSealing() }  // written whole before it goes, as at every switch
         guard await flush(renames: true), let current = note, FileManager.default.fileExists(atPath: current.url.path),
             current.isLocked || !editor.text.allSatisfy(\.isWhitespace)
         else { return NSSound.beep() }
@@ -292,6 +293,7 @@ extension SheetController {
             // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
+            await lockLeftNote(current, in: store)
             if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not archive the note"), error)
@@ -360,6 +362,7 @@ extension SheetController {
     /// Moves the note in the sheet to the trash and starts a new one. An unsaved empty note is simply replaced.
     func trashNote() async {
         guard let store else { return }
+        if note?.lock != nil { await finishSealing() }  // written whole before it goes, as at every switch
         guard await flush(renames: true), let current = note else { return }
         do {
             if FileManager.default.fileExists(atPath: current.url.path) { _ = try await store.moveToTrash(current.url) }
@@ -368,6 +371,7 @@ extension SheetController {
             // Another note or folder in view by now stays.
             guard await settleEdits(), self.store === store, note?.id == current.id else { return }
             display(fresh)
+            await lockLeftNote(current, in: store)
             if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
         } catch {
             reportError(String(localized: "Leaf could not delete the note"), error)

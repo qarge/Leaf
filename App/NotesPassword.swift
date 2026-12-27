@@ -34,8 +34,8 @@ enum NotesPassword {
 
     /// The kept password, once Touch ID or the Mac's password allows it; nil when none is kept or the person
     /// cancelled. `reason` ends the system's sentence "Leaf is trying to …". Kept data this Mac's enclave cannot open
-    /// (restored from another Mac) is forgotten: it can never open anything here.
-    static func password(reason: String) async -> String? {
+    /// (restored from another Mac) is forgotten, as it can never open anything here, and the error goes on.
+    static func password(reason: String) async throws -> String? {
         guard let kept else { return nil }
         do {
             return try await open(kept, reason: reason)
@@ -46,7 +46,7 @@ enum NotesPassword {
         } catch {
             Log.encryption.error("Could not open the kept password: \(error.localizedDescription, privacy: .private)")
             forget()
-            return nil
+            throw error
         }
     }
 

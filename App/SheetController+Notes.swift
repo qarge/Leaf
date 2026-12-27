@@ -295,13 +295,7 @@ extension SheetController {
         display(next, selection: selection)
         showMode(.editor)
         guard let previous, previous.id != next.id else { return true }
-        if previous.lock != nil {  // its plain text leaves the store too
-            do {
-                _ = try await store.lock(previous)
-            } catch {
-                Log.encryption.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
-            }
-        }
+        await lockLeftNote(previous, in: store)
         do {
             try await store.deleteIfBlank(previous)
         } catch {

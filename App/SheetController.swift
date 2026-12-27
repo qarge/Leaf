@@ -508,8 +508,9 @@ final class SheetController: NSObject {
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks.
-                guard let self, self.isSheetShown, !NSApp.isActive,
+                // While Leaf is active (Emoji & Symbols viewer, open panel, alerts) those windows get the clicks. The
+                // system's Touch ID and password dialogs are not Leaf's: hidden by a click there, the note stayed locked.
+                guard let self, self.isSheetShown, !NSApp.isActive, !self.lockModel.isWorking,
                     Preferences.isOn(
                         Preferences.hideOnOutsideClick, byDefault: Preferences.hidesOnOutsideClickByDefault)
                 else { return }

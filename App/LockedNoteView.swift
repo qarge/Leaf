@@ -77,18 +77,7 @@ struct LockedNoteView: View {
             }
             .accessibilityIdentifier("usePasswordButton")
         }
-        switch model.problem {
-        case .wrongPassword?: MessageLine(kind: .error, text: Text("Wrong password."))
-        case .keptDoesNotOpen?:
-            MessageLine(kind: .error, text: Text("The password kept for Touch ID does not open this note."))
-        case .touchIDCannotOpen?:
-            MessageLine(
-                kind: .error,
-                text: model.usesTouchID
-                    ? Text("Touch ID cannot open this note on this Mac.")
-                    : Text("Your Mac’s password cannot open this note on this Mac."))
-        case .damaged?, .mismatch?, nil: EmptyView()
-        }
+        if let problem = model.problemText { MessageLine(kind: .error, text: Text(verbatim: problem)) }
         if model.showsHint, let hint = model.hint {
             Text("Hint: \(hint)").font(.leafCallout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
         }

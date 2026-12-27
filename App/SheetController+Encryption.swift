@@ -70,7 +70,10 @@ extension SheetController {
             opened = try await key(opening: locked, typed: typed)
         } catch {
             // "Damaged" is said of the version tried: a newer one that came meanwhile keeps its own lock.
-            if isLockInView(), error != .damaged || note?.body == locked.body { lockModel.showProblem(error) }
+            if isLockInView(), error != .damaged || note?.body == locked.body {
+                if error == .keptDoesNotOpen, !NotesPassword.isKept { lockModel.askForPassword() }
+                lockModel.showProblem(error)
+            }
             return
         }
         guard let key = opened else { return }  // Touch ID cancelled
@@ -104,6 +107,16 @@ extension SheetController {
         // Another note may have come while the key was made: the new key is this note's alone.
         guard note?.id == current.id else { return }
         await finishSealing(upgradingTo: upgrade)
+    }
+
+    /// An unlocked note another one took the place of: its plain text and its key leave the store too.
+    func lockLeftNote(_ note: Note, in store: NoteStore) async {
+        guard note.lock != nil else { return }
+        do {
+            _ = try await store.lock(note)
+        } catch {
+            Log.encryption.error("Could not lock the note: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     /// The note in the sheet locks again once the sheet has hidden and what was typed is saved. Shown again or typed
@@ -262,12 +275,13 @@ extension SheetController {
         }
         let reason = String(localized: "unlock “\(lockModel.title)”")
         guard NoteCipher.version(of: locked.body) != 1 else {
-            guard let kept = await NotesPassword.password(reason: reason) else { return nil }
-            // Whatever the reason, nothing changes: the lock says that this password does not open the note.
-            guard let key = try? await Self.key(opening: locked.body, password: kept) else {
+            do {
+                guard let kept = try await NotesPassword.password(reason: reason) else { return nil }
+                return try await Self.key(opening: locked.body, password: kept)
+            } catch {
+                // Whatever the reason, nothing changes: the lock says that this password does not open the note.
                 throw .keptDoesNotOpen
             }
-            return key
         }
         do {
             return try await NoteEnclave.lock(opening: locked.body, reason: reason)

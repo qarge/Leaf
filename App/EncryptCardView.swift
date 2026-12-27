@@ -28,9 +28,7 @@ struct EncryptCardView: View {
                 Text("The title stays unencrypted.")
                     .font(.leafCaption).foregroundStyle(Look.muted).multilineTextAlignment(.center)
             }
-            if model.problem == .mismatch {
-                MessageLine(kind: .error, text: Text("The passwords do not match."))
-            }
+            if let problem = model.problemText { MessageLine(kind: .error, text: Text(verbatim: problem)) }
         } actions: {
             SoftTextButton(title: isChanging ? "Change Password" : "Encrypt", isProminent: true, action: encrypt)
                 .disabled(model.isWorking)

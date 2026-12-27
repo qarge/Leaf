@@ -55,6 +55,33 @@ final class LockModel {
         if problem == .damaged { isDamaged = true }  // nothing else opens it: the lock says why and asks no more
         self.problem = problem
         if problem == .wrongPassword { showsHint = true }
+        guard let problemText else { return }
+        // VoiceOver stays on the field, which moves nowhere: it said nothing, and the note just did not open.
+        var announcement = AttributedString(problemText)
+        announcement.accessibilitySpeechAnnouncementPriority = .high  // over the field's own name
+        AccessibilityNotification.Announcement(announcement).post()
+    }
+
+    /// What the lock or the card says of the problem; nil without one.
+    var problemText: String? {
+        switch problem {
+        case .wrongPassword?: String(localized: "Wrong password.")
+        case .keptDoesNotOpen?: String(localized: "The password kept for Touch ID does not open this note.")
+        case .touchIDCannotOpen?:
+            usesTouchID
+                ? String(localized: "Touch ID cannot open this note on this Mac.")
+                : String(localized: "Your Mac’s password cannot open this note on this Mac.")
+        case .damaged?: String(localized: "This note’s encrypted text is damaged, so Leaf cannot open it.")
+        case .mismatch?: String(localized: "The passwords do not match.")
+        case nil: nil
+        }
+    }
+
+    /// Touch ID cannot open the note here after all: the lock asks for its password instead.
+    func askForPassword() {
+        canUseTouchID = false
+        showsPasswordField = true
+        focusRequest += 1
     }
 
     /// The lock for another note: no problem and no hint shown.

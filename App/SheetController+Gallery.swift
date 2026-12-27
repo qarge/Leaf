@@ -113,6 +113,8 @@ extension SheetController {
             // A move reads the list again once the note is in; one that stops leaves that to this.
             if let summary, await move(summary, toNotebook: notebook) { return }
             await reloadGallery()
+        } catch NoteStoreError.notANotebook {
+            reportError(String(localized: "Leaf could not create the notebook"), SheetError.notebookNameReserved)
         } catch {
             reportError(String(localized: "Leaf could not create the notebook"), error)
         }
@@ -156,6 +158,8 @@ extension SheetController {
             await reloadGallery(showing: gallery.source == .notebook(notebook) ? .notebook(renamed) : nil)
         } catch CocoaError.fileWriteFileExists {
             reportError(String(localized: "Leaf could not rename the notebook"), SheetError.notebookNameTaken)
+        } catch NoteStoreError.notANotebook(let refused) where !refused.isSameFile(as: notebook) {
+            reportError(String(localized: "Leaf could not rename the notebook"), SheetError.notebookNameReserved)
         } catch {
             reportError(String(localized: "Leaf could not rename the notebook"), error)
         }

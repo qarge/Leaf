@@ -15,7 +15,7 @@ extension SheetController {
     func exportNote(as format: ExportFormat?) {
         guard note?.isLocked != true else { return NSSound.beep() }  // the empty editor over its lock
         let body = editor.text
-        let title = NoteNaming.title(of: body) ?? String(localized: "Untitled")
+        let title = title(of: body)
         let save = NSSavePanel()
         // The note's own naming rules give a file name safe on every disk; only the extension differs.
         let name = NoteNaming.fileName(
@@ -43,11 +43,16 @@ extension SheetController {
         let body = editor.text
         do {
             try Export.copyAsRichText(
-                body: body, title: NoteNaming.title(of: body) ?? String(localized: "Untitled"),
+                body: body, title: title(of: body),
                 baseURL: store?.folder, isConcealed: note?.isEncrypted == true)
         } catch {
             reportExportError(error)
         }
+    }
+
+    /// The title of the note in view, which begins with `body`.
+    private func title(of body: String) -> String {
+        NoteNaming.title(of: body, isEncrypted: note?.isEncrypted == true) ?? String(localized: "Untitled")
     }
 
     private func reportExportError(_ error: any Error) {

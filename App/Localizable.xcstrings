@@ -817,6 +817,16 @@
         }
       }
     },
+    "Leaf uses a folder with that name itself. Choose another name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка с таким именем нужна самому Leaf. Выберите другое имя."
+          }
+        }
+      }
+    },
     "Leaf’s own folder, on this Mac. Choose another, such as an external disk, to keep backups apart.": {
       "localizations": {
         "ru": {

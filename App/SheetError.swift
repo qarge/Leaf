@@ -7,6 +7,8 @@ import Foundation
 enum SheetError: LocalizedError, Sendable {
     /// Another notebook or folder in the notes folder already has the name chosen.
     case notebookNameTaken
+    /// The name chosen for a notebook is that of a folder Leaf keeps in the notes folder: the pictures', the archive.
+    case notebookNameReserved
     /// The note a link, a reminder or a Spotlight result names is not among the notes folder's notes: an archived
     /// one is not looked for.
     case noteNotFound
@@ -18,6 +20,7 @@ enum SheetError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .notebookNameTaken: String(localized: "A notebook or folder with that name already exists.")
+        case .notebookNameReserved: String(localized: "Leaf uses a folder with that name itself. Choose another name.")
         case .noNotesFolder: String(localized: "The notes folder is not open yet.")
         case .enclaveUnavailable:
             String(localized: "Touch ID needs this Mac’s Secure Enclave, which Leaf cannot use here.")

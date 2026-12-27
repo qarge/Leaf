@@ -32,6 +32,29 @@ import Testing
                 == "- One\n- Two\n\t- Inner\n1. First\n2. Second\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nAfter")
     }
 
+    /// Markdown reads no mark with a space on its inner side, and four of them in a row as a rule across the note.
+    @Test(arguments: [
+        ("<b>Name: </b>Anna", "**Name:** Anna"),
+        ("Hello<b> world</b>", "Hello **world**"),
+        ("x<b> <i>both </i> </b>end", "x ***both***  end"),
+        ("<div><b><br></b></div><div>x</div>", "\nx"),
+        ("a<b></b><i> </i><strike></strike>b", "a b"),
+        ("<div><b>One<br></b></div><div>x</div>", "**One**\nx"),
+        ("<b><div>One</div><div>Two</div></b>", "**One**\n**Two**"),
+        ("<b><h1>Trip</h1></b><ul><li><b>Item </b></li></ul>", "# **Trip**\n- **Item** "),
+        ("<b><a href=\"https://x.org\">site</a> </b>now", "**[site](https://x.org)** now"),
+        ("<tt>    return x</tt>", "`    return x`"),
+        ("a</b>b", "ab"),
+    ])
+    func marksStandCloseAroundTheirText(html: String, markdown: String) {
+        #expect(HTMLToMarkdown.convert(html) == markdown)
+    }
+
+    @Test func aPipeInACellIsText() {
+        let row = "<table><tr><td>a|b</td><td><b>c </b></td></tr></table>a|b"
+        #expect(HTMLToMarkdown.convert(row) == "| a\\|b | **c**  |\n| --- | --- |\n\na|b")
+    }
+
     @Test func picturesInDataAddressesAreHandedOver() {
         let bytes = Data([1, 2, 3])
         let html = "<div><img src=\"data:image/jpeg;base64,\(bytes.base64EncodedString())\"><br></div><div>x</div>"

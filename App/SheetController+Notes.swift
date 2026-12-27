@@ -449,9 +449,13 @@ extension SheetController {
             await store.acceptDiskVersion(of: reloaded)
             return
         }
-        let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         self.note = reloaded
-        editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        if reloaded.body != editor.text {  // else only the file's place or Leaf's keys changed
+            let caret = TextMerge.position(
+                editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
+            editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        }
+        rememberCurrentNote()  // renamed or moved in Finder, it is found there at the next launch
         await store.acceptDiskVersion(of: reloaded)
     }
 
@@ -487,7 +491,9 @@ extension SheetController {
             return await open(today.url)
         }
         // Started a moment ago and not typed in yet, so not in the folder: it is the one in view.
-        if note != nil, NoteNaming.title(of: editor.text) == title { return showMode(.editor) }
+        if note != nil, NoteNaming.title(of: editor.text, isEncrypted: note?.isEncrypted == true) == title {
+            return showMode(.editor)
+        }
         guard await flush(renames: true), self.store === store else { return show() }
         do {
             var fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))

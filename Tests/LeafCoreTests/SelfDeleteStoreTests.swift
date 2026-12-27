@@ -50,6 +50,22 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: archived.path))
     }
 
+    /// Another archive was chosen since: the notes stay where they were archived, inside the notes folder a notebook as
+    /// any other in the gallery.
+    @Test(arguments: ["Archive", "Old archive"])
+    func anArchiveUsedBeforeIsNeverTouched(name: String) async throws {
+        let before = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: folder.notes.appending(path: name))
+        let note = try await before.setSelfDelete(after: 1, for: try await before.savedNote("# Old\nx"), today: longAgo)
+        let archived = try await before.archive(note)
+        let now = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: folder.url.appending(path: "New"),
+            pastArchives: name == "Archive" ? [] : [before.archiveFolder])
+        #expect(await now.allSummaries().map(\.title) == ["Old"], "it shows, so the check comes to it")
+        #expect(try await now.trashIfDue(archived) == nil)
+        #expect(FileManager.default.fileExists(atPath: archived.path))
+    }
+
     @Test func puttingANoteBackGivesItItsFullPeriodAgain() async throws {
         let note = try await store.setSelfDelete(after: 7, for: try await store.savedNote("# Back\nx"), today: longAgo)
         let trashed = try #require(try await store.trashIfDue(note.url))

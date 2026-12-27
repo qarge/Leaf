@@ -196,6 +196,11 @@ extension Attachments {
         return !isUnreadable
     }
 
+    /// Whether a note lies directly in `folder`. Throws when it cannot be listed.
+    static func holdsNotes(_ folder: URL) throws -> Bool {
+        try folder.items().contains { $0.pathExtension.lowercased() == "md" }
+    }
+
     /// Which of `pictures` a file in `places` still names: every file there is read (subfolders and the trash too,
     /// not other hidden folders or `skipping`, the attachments folder), so a link in any note, or in any other file,
     /// keeps a picture. So does every entry of the recovery `journal`, whose text the next launch writes back. `nil`
@@ -207,6 +212,8 @@ extension Attachments {
         _ pictures: [URL], inFilesUnder places: [URL], journal: URL? = nil, skipping: URL,
         trustsVersion3: Bool = false, walking: () -> Void = {}
     ) -> Set<URL>? {
+        // A note in the folder of pictures (`NoteStore.notebooks()`) is not read, and may name any of them.
+        guard (try? holdsNotes(skipping)) == false else { return nil }
         // A place that is a link is walked where it leads, as the store lists notes: walked as the link, it is no
         // folder, and every picture would stay for good. One pointed
         // elsewhere during the walk leads to a folder it did not read (round 3).

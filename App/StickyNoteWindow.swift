@@ -135,7 +135,7 @@ final class StickyNoteWindow: NSObject {
 
     /// In the strip, and as the window's title, which is not shown: VoiceOver names the window by it.
     private func showTitle(of text: String) {
-        title.text = NoteNaming.title(of: text) ?? ""
+        title.text = NoteNaming.title(of: text, isEncrypted: false) ?? ""  // an encrypted note has no window
         panel.title = title.text.isEmpty ? String(localized: "Untitled") : title.text
     }
 
@@ -261,9 +261,16 @@ final class StickyNoteWindow: NSObject {
             dismiss()
             return
         }
-        let caret = TextMerge.position(editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
         note = reloaded
-        editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        if reloaded.body != editor.text {  // else only the file's place or Leaf's keys changed
+            let caret = TextMerge.position(
+                editor.textView.selectedRange().location, from: editor.text, to: reloaded.body)
+            editor.load(reloaded.body, selection: NSRange(location: caret, length: 0))
+        }
+        if !current.url.deletingLastPathComponent().isSameFile(as: reloaded.url.deletingLastPathComponent()) {
+            watchFolder()  // moved in Finder, into a notebook for example
+        }
+        onChange()
         await store.acceptDiskVersion(of: reloaded)
     }
 }

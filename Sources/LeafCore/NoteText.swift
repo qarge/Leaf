@@ -8,8 +8,8 @@ import Foundation
 /// The frontmatter is kept verbatim. Only flat `key: value` lines are read or changed, so every
 /// other byte of the file — nested YAML, comments, CRLF line endings, a BOM — survives a round trip.
 public struct NoteText: Sendable, Equatable {
-    /// The frontmatter block including both `---` fences and the line break after the closing one,
-    /// or an empty string when the file has none.
+    /// The frontmatter block including both `---` fences and the line break after the closing one, or an empty string
+    /// when the file has none. The BOM a file begins with is part of it, also alone: the body never holds it.
     public private(set) var frontmatter: String
     /// The Markdown after the frontmatter.
     public var body: String
@@ -28,8 +28,8 @@ public struct NoteText: Sendable, Equatable {
             let closingIndex = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0], allowsBOM: false) }),
             Self.holdsKeyValuePairs(lines[1..<closingIndex])
         else {
-            frontmatter = ""
-            body = text
+            frontmatter = scalars.first == Self.byteOrderMark ? String(Self.byteOrderMark) : ""
+            body = String(scalars.dropFirst(frontmatter.unicodeScalars.count))
             return
         }
         var split = lines[closingIndex].endIndex
@@ -40,10 +40,16 @@ public struct NoteText: Sendable, Equatable {
 
     // MARK: The text and its keys
 
+    /// The mark some programs begin a UTF-8 file with.
+    private static let byteOrderMark: Unicode.Scalar = "\u{FEFF}"
+
+    /// Whether there are fences, not nothing or a BOM alone.
+    private var hasBlock: Bool { frontmatter.unicodeScalars.contains { $0 != Self.byteOrderMark } }
+
     /// The full file contents.
     public var text: String {
         // Compare scalars: "\r\n" is a single Character, so `hasSuffix("\n")` would miss it.
-        if !frontmatter.isEmpty, !body.isEmpty, frontmatter.unicodeScalars.last != "\n" {
+        if hasBlock, !body.isEmpty, frontmatter.unicodeScalars.last != "\n" {
             return frontmatter + "\n" + body
         }
         return frontmatter + body
@@ -63,9 +69,9 @@ public struct NoteText: Sendable, Equatable {
                 newValue.map { !$0.contains(where: \.isNewline) } ?? true, "frontmatter values are single-line")
             // An empty value is written `key:`, with no space left at the line's end.
             func line(_ value: String) -> String { value.isEmpty ? "\(key):" : "\(key): \(value)" }
-            if frontmatter.isEmpty {
+            guard hasBlock else {
                 guard let newValue else { return }
-                frontmatter = "---\n\(line(newValue))\n---\n"
+                frontmatter += "---\n\(line(newValue))\n---\n"
                 return
             }
             var lines = frontmatter.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(
@@ -167,7 +173,7 @@ public struct NoteText: Sendable, Equatable {
 
     private static func isFence(_ line: Substring.UnicodeScalarView, allowsBOM: Bool = false) -> Bool {
         var line = line
-        if allowsBOM, line.first == "\u{FEFF}" { line.removeFirst() }
+        if allowsBOM, line.first == byteOrderMark { line.removeFirst() }
         if line.last == "\r" { line.removeLast() }
         return String(line) == "---"
     }

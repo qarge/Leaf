@@ -74,6 +74,27 @@ public enum SealedPicture {
         return relativePath + keyMarker + encoded
     }
 
+    /// `line` with each whole link to a sealed picture replaced by its words, a picture's without the width, for a
+    /// title or a file's name: the key lives in its link alone (ADR-0020).
+    static func withoutWholeLinks(_ line: String) -> String {
+        guard line.contains("=") else { return line }
+        return line.replacing(/!?\[([^\[\]]*)\]\(<?[^()<>]*#key=[A-Za-z0-9_-]{43}>?\)( ?)/) { link in
+            let words = link.output.1.replacing(/\|\d+(x\d+)?$/, with: "")
+            return words.isEmpty ? "" : words + link.output.2
+        }
+    }
+
+    /// `line` of an encrypted note up to the first word that may show the key of a sealed picture whose link was broken
+    /// by hand (ADR-0020). However a key of 43 characters is broken in two, one part has 22 of them or more, and the
+    /// other leaves over 128 bits of it unknown.
+    static func beforeAnyKey(_ line: String) -> String {
+        // Counted past control and invisible characters, which hide a key from the eye, or join it again when a file's
+        // name leaves them out.
+        let half = /(?:[A-Za-z0-9_-][\p{C}\p{Default_Ignorable_Code_Point}]*){22}/
+        guard let run = line.firstRange(of: half.matchingSemantics(.unicodeScalar)) else { return line }
+        return String(line[..<(line[..<run.lowerBound].lastIndex(where: \.isWhitespace) ?? line.startIndex)])
+    }
+
     /// The path and key of a source; the key only from a trailing `#key=` of 43 base64url characters on a path ending
     /// in `.leafpic`. Any other source comes back whole, key nil.
     public static func parts(of source: String) -> (path: String, key: SymmetricKey?) {

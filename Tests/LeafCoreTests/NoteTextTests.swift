@@ -20,6 +20,9 @@ import Testing
         "---\n---\nempty frontmatter",
         "---\nid: 1\n---\n👨‍👩‍👧 Семья 🇺🇦 é\u{301}\n",
         "no trailing newline 🍃",
+        "\u{FEFF}",
+        "\u{FEFF}No frontmatter\nbody\n",
+        "\u{FEFF}---\nnot closed",
     ])
     func parsingRoundTripsExactly(text: String) {
         #expect(NoteText(parsing: text).text == text)
@@ -138,6 +141,18 @@ import Testing
         text["id"] = "x"
         #expect(text.text == "---\nid: x\n---\n# Plain\n")
         #expect(text.body == "# Plain\n")
+    }
+
+    /// The BOM is the file's, not the text's: Leaf's block goes after it, and the body never holds it.
+    @Test func aBOMStaysAtTheStartOfAPlainText() {
+        var text = NoteText(parsing: "\u{FEFF}# Plain\r\n")
+        #expect(text.body == "# Plain\r\n")
+        #expect(text["id"] == nil)
+        text["id"] = "x"
+        #expect(text.text == "\u{FEFF}---\nid: x\n---\n# Plain\r\n")
+        #expect(NoteText(parsing: text.text) == text)
+        text.body = "# Other"
+        #expect(text.text == "\u{FEFF}---\nid: x\n---\n# Other")
     }
 
     @Test func bodyAfterFenceWithoutNewlineStartsOnNewLine() {

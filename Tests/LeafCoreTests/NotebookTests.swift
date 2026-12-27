@@ -29,6 +29,59 @@ import Testing
         await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: "attachments") }
     }
 
+    /// Most disks do not tell letter case apart: a notebook "Attachments" would be the folder of pictures, and one
+    /// called "archive" the archive, gone from the notebooks once Leaf uses it.
+    @Test(arguments: ["Attachments", "ATTACHMENTS", "attachments", "archive", "Archive", "ARCHIVE"])
+    func leafsOwnFoldersNameNoNotebook(name: String) async throws {
+        await #expect(throws: NoteStoreError.self) { try await store.createNotebook(named: name) }
+        let work = try await store.createNotebook(named: "Work")
+        await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(work, to: name) }
+        #expect(store.notebooks().map(self.name) == ["Work"])
+
+        let imported = try Importer.newNotebook(named: name, untitledPrefix: "Untitled", in: folder.notes)
+        #expect(imported.lastPathComponent == "\(name) 2", "an import into a folder of that name takes the next one")
+    }
+
+    /// An earlier build made such a notebook, or a note was put there in Finder: it shows while a note is in it, so no
+    /// note is out of reach. Renamed or removed, the folder would take the pictures along.
+    @Test(arguments: ["Attachments", "attachments"])
+    func notesInTheFolderOfPicturesStayInSight(name: String) async throws {
+        let attachments = folder.notes.appending(path: name)
+        let picture = attachments.appending(path: "photo.png")
+        try FileManager.default.createDirectory(at: attachments, withIntermediateDirectories: true)
+        try Data([1]).write(to: picture)
+        #expect(store.notebooks().isEmpty)
+
+        let note = attachments.appending(path: "Plans.md")
+        try Data("# Plans\n![](attachments/photo.png)".utf8).write(to: note)
+        #expect(store.notebooks().map(self.name) == [name])
+        #expect(await store.allSummaries().map(\.title) == ["Plans"])
+        let named = Attachments.stillNamed(
+            [picture], inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes))
+        #expect(named == nil, "the search for links passes the folder by: every picture stays")
+        await #expect(throws: NoteStoreError.self) { try await store.renameNotebook(attachments, to: "Pictures") }
+
+        let trashed = try await store.moveToTrash(note)
+        #expect(store.notebooks().isEmpty)
+        let back = try await store.restoreFromTrash(trashed, untitledPrefix: "Untitled")
+        #expect(back.deletingLastPathComponent().isSameFile(as: folder.notes), "put back, it is in the notes folder")
+        let again = try await store.move(try await store.moveToTrash(back), toNotebook: nil)
+        #expect(
+            FileManager.default.fileExists(atPath: again.path) && FileManager.default.fileExists(atPath: picture.path))
+    }
+
+    /// Another archive is in use: `Archive` in the notes folder, where notes may still be, is a notebook as any other.
+    @Test func anArchiveNoLongerInUseShowsAsANotebook() async throws {
+        let archived = try await store.archive(try await store.savedNote("# Old"))
+        let now = NoteStore(
+            folder: folder.notes, recoveryFolder: folder.recovery, archiveFolder: folder.url.appending(path: "New"))
+        #expect(now.notebooks().map(name) == ["Archive"])
+        let trashed = try await now.moveToTrash(archived)
+        let stack = try await now.restoreStack(trashed.deletingLastPathComponent(), untitledPrefix: "Untitled")
+        #expect(stack.isSameFile(as: folder.notes))
+        #expect(await now.summaries().map(\.title) == ["Old"])
+    }
+
     /// A notes folder chosen through a link (a symlink to the real folder) lists its notes and notebooks: listed by the
     /// link's own path, a folder shows nothing.
     @Test func aNotesFolderThatIsALinkListsItsNotes() async throws {
@@ -152,5 +205,39 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: home.appending(path: "photo.jpg").path))
         #expect(await store.summaries(in: home).isEmpty)
         await #expect(throws: NoteStoreError.self) { try await store.deleteNotebook(folder.notes, keepsNotes: true) }
+    }
+
+    /// A sync puts a note into the notebook after Leaf looked and before the folder goes, while the removal waits for
+    /// the others that use the folder.
+    @Test func aNoteThatArrivesWhileANotebookIsDeletedStays() async throws {
+        let work = try await store.createNotebook(named: "Work")
+        try Data().write(to: work.appending(path: ".DS_Store"))
+        let note = work.appending(path: "From another Mac.md")
+        let sync = Presenter(of: work) { try? Data("new".utf8).write(to: note) }  // checked below
+        NSFileCoordinator.addFilePresenter(sync)
+        defer { NSFileCoordinator.removeFilePresenter(sync) }
+
+        #expect(try await store.deleteNotebook(work, keepsNotes: false) == false)
+        #expect(try readString(note) == "new")
+        NSFileCoordinator.removeFilePresenter(sync)
+        #expect(try await store.deleteNotebook(work, keepsNotes: true), "with only Finder's own file left it goes")
+        #expect(!FileManager.default.fileExists(atPath: work.path))
+    }
+
+    /// Another program that shows a folder: `onDeletion` runs once someone waits to delete it.
+    private final class Presenter: NSObject, NSFilePresenter, Sendable {
+        let presentedItemURL: URL?
+        let presentedItemOperationQueue = OperationQueue()
+        let onDeletion: @Sendable () -> Void
+
+        init(of folder: URL, onDeletion: @escaping @Sendable () -> Void) {
+            presentedItemURL = folder
+            self.onDeletion = onDeletion
+        }
+
+        func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+            onDeletion()
+            completionHandler(nil)
+        }
     }
 }

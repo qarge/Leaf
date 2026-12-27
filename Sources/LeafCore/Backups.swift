@@ -85,7 +85,8 @@ public enum Backups {
         notesFolder: URL, archiveFolder: URL, into backups: URL, reason: Reason, now: Date = Date(),
         sparing restored: Backup? = nil
     ) async throws -> Backup {
-        for folder in [notesFolder, archiveFolder] where backups.isInside(folder) {
+        let attachments = Attachments.folder(in: notesFolder)  // may be a link out of the notes folder
+        for folder in [notesFolder, archiveFolder, attachments] where backups.isInside(folder) {
             throw BackupError.insideNotes(backups)
         }
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))  // as Backup.json keeps it
@@ -108,7 +109,12 @@ public enum Backups {
             for pass in 1...mostReadings {
                 copies.hasChanged = false
                 copies.allowsMoves = pass < mostReadings
-                try copyTree(notesFolder, to: partial.appending(path: notesName), into: &copies)
+                let notes = partial.appending(path: notesName)
+                try copyTree(notesFolder, to: notes, into: &copies)
+                // The walk of the notes folder follows no link to a folder. One that cannot be looked at failed it.
+                if (try? attachments.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+                    try copyTree(attachments, to: Attachments.folder(in: notes), into: &copies)
+                }
                 hasArchive = hasArchive || fileManager.fileExists(atPath: archiveFolder.path)
                 isArchiveApart = isArchiveApart || !archiveFolder.isInside(notesFolder)
                 if hasArchive, isArchiveApart {
@@ -124,7 +130,8 @@ public enum Backups {
             try encoder.encode(manifest).write(to: partial.appending(path: manifestName))
             let final = try moveToFreeName(partial, named: name, in: backups)
             prune(
-                in: backups, keeping: kept, sparing: [notesFolder, archiveFolder] + (restored.map { [$0.url] } ?? []))
+                in: backups, keeping: kept,
+                sparing: [notesFolder, archiveFolder, attachments] + (restored.map { [$0.url] } ?? []))
             return Backup(url: final, created: now, reason: reason, noteCount: notes)
         } catch {
             remove(partial)
@@ -181,7 +188,7 @@ public enum Backups {
             let copy = fileManager.fileExists(atPath: target.path) ? spareURL(for: target) : target
             try fileManager.moveItem(at: fresh, to: copy)
             copies.files[place] = (copy, number)
-            if earlier == nil || !copies.allowsMoves, file.pathExtension.lowercased() == "md" { copies.notes += 1 }
+            if earlier == nil || !copies.allowsMoves, target.pathExtension.lowercased() == "md" { copies.notes += 1 }
         }
     }
 
@@ -337,8 +344,9 @@ public enum Backups {
     // MARK: Restoring
 
     /// Brings the notes back from `backup` without losing anything: a note that is missing is written back; one that
-    /// differs goes to Leaf's trash first; identical files and notes written since are left alone. Make a backup of
-    /// the current state first, and open the notes folder again afterwards.
+    /// differs goes to Leaf's trash first; identical files and notes written since are left alone. A file behind a link
+    /// out of the folder may be another folder's too: one that differs stays, and the backed-up one goes beside it.
+    /// Make a backup of the current state first, and open the notes folder again afterwards.
     @concurrent public nonisolated static func restore(_ backup: Backup, into store: NoteStore) async throws
         -> RestoreReport
     {
@@ -349,14 +357,20 @@ public enum Backups {
         for (source, targetFolder) in sources {
             for (file, relative) in try files(in: source) {
                 let saved = try Data(contentsOf: file)
-                let target = targetFolder.appending(path: relative)
+                var target = targetFolder.appending(path: relative)
                 if let current = try existingData(at: target) {
                     if current == saved {
                         report.unchanged += 1
                         continue
                     }
-                    _ = try await store.moveToTrash(target)
-                    report.replaced += 1
+                    if target.isInside(targetFolder) {
+                        _ = try await store.moveToTrash(target)
+                        report.replaced += 1
+                    } else {
+                        target = NoteNaming.availableURL(
+                            for: target.lastPathComponent, in: target.deletingLastPathComponent())
+                        report.restored += 1
+                    }
                 } else {
                     report.restored += 1
                 }
@@ -379,15 +393,17 @@ public enum Backups {
 
     // MARK: Reading the folders
 
-    /// Regular files under `folder`, hidden ones skipped, with their paths relative to it. Throws when a file or a
-    /// folder under it cannot be read (`BackupError.unreadable` for a folder): a backup or a restore never leaves one
-    /// out without a word.
+    /// Regular files under `folder`, hidden ones skipped, with their paths relative to it; for a link to a file, the
+    /// file it leads to, at the link's place. Throws when a file or a folder under it cannot be read
+    /// (`BackupError.unreadable` for a folder, and for a link that leads nowhere): a backup or a restore never leaves
+    /// one out without a word. A link to a folder is not followed: Leaf shows no notes behind one.
     private static func files(in folder: URL) throws -> [(URL, String)] {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
         var walkError: (any Error)?  // the walk stops at an error and its loop simply ends, so it is kept here
         guard
             let enumerator = FileManager.default.enumerator(
-                at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isRegularFileKey],
+                at: folder.resolvingSymlinksInPath(),
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
                 options: [.skipsHiddenFiles],  // through a link at `folder` itself, which the walk does not follow
                 errorHandler: { url, _ in
                     walkError = BackupError.unreadable(url)
@@ -396,9 +412,17 @@ public enum Backups {
         else { throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: folder]) }
         var files: [(URL, String)] = []
         for case let file as URL in enumerator {
-            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
-            let components = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-            files.append((file, components.dropFirst(root.count).joined(separator: "/")))
+            let isLink = try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true
+            let source = isLink ? file.resolvingSymlinksInPath() : file
+            if isLink, !FileManager.default.fileExists(atPath: source.path) {
+                // Without an extension it was a folder's, such as an archive on a disk that is away.
+                guard file.pathExtension.isEmpty else { throw BackupError.unreadable(file) }
+                continue
+            }
+            guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            // Resolved up to the file's folder: the last component is the link's own name.
+            let parent = file.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            files.append((source, (parent.dropFirst(root.count) + [file.lastPathComponent]).joined(separator: "/")))
         }
         if let walkError { throw walkError }
         return files

@@ -67,13 +67,15 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
         var text = text
         let isEncrypted = NoteCipher.isSealed(text.body)
         if isEncrypted { text.body = "" }  // so search, Spotlight, tags and reminders never read the block
-        let title = NoteNaming.title(of: text.body)
+        let title = NoteNaming.title(of: text.body, isEncrypted: isEncrypted)
+        let name = NoteNaming.plainName(of: url, isEncrypted: isEncrypted)
+        let created = text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated
         self.init(
             url: url,
             noteID: text[NoteStore.idKey].flatMap(UUID.init(uuidString:)),
-            title: title ?? url.deletingPathExtension().lastPathComponent,
+            title: title ?? (name.isEmpty ? DateStamp.minute(created) : name),
             preview: Self.preview(of: text.body, skipsTitle: title != nil),
-            created: text[NoteStore.createdKey].flatMap(DateStamp.date(ofMoment:)) ?? fileCreated,
+            created: created,
             modified: fileModified,
             isPinned: text[NoteStore.pinnedKey] == "true",
             color: text[NoteStore.colorKey].flatMap(NoteColor.init(rawValue:)),
@@ -123,11 +125,13 @@ public struct NoteSummary: Sendable, Equatable, Identifiable {
     /// `previewLength`.
     static func preview(of body: String, skipsTitle: Bool) -> String {
         var lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        if skipsTitle, let first = lines.firstIndex(where: { !$0.isEmpty }) { lines.removeSubrange(...first) }
+        if skipsTitle, let first = lines.firstIndex(where: { !NoteNaming.plainTitle($0, isEncrypted: false).isEmpty }) {
+            lines.removeSubrange(...first)
+        }
         var words: [String] = []
         var length = 0
         for line in lines where !line.isEmpty && !line.hasPrefix("```") && !line.hasPrefix("---") {
-            let plain = NoteNaming.plainTitle(line)
+            let plain = NoteNaming.plainTitle(line, isEncrypted: false)
             guard !plain.isEmpty else { continue }
             words.append(plain)
             length += plain.count + 1

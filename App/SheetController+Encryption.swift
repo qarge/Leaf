@@ -34,12 +34,18 @@ extension SheetController {
         }
     }
 
+    /// The name of an encrypted note's file, without the key of a picture an earlier build may have left in it.
+    private static func name(ofEncrypted url: URL) -> String {
+        let name = NoteNaming.plainName(of: url, isEncrypted: true)
+        return name.isEmpty ? String(localized: "Untitled") : name
+    }
+
     /// The lock for the note now in view: only the ways it opens, read from its block without a touch.
     func prepareLock(for note: Note) {
         let body = note.body
         let version = NoteCipher.version(of: body)
         let enclaves = NoteCipher.enclaveOpenings(of: body)
-        lockModel.title = note.url.deletingPathExtension().lastPathComponent
+        lockModel.title = Self.name(ofEncrypted: note.url)
         lockModel.hint = note.text[NoteCipher.hintKey]
         lockModel.reset()
         lockModel.isFromNewerLeaf = version.map { !NoteCipher.knownVersions.contains($0) } ?? false
@@ -496,9 +502,7 @@ extension SheetController {
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             } else {
-                let named = removal.olderNotes.prefix(Self.namedNotes).map {
-                    $0.deletingPathExtension().lastPathComponent
-                }
+                let named = removal.olderNotes.prefix(Self.namedNotes).map(Self.name(ofEncrypted:))
                 let more = removal.olderNotes.count - named.count
                 let names = named.formatted(.list(type: .and, width: .narrow))
                 let titles =

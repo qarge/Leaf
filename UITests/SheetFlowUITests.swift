@@ -817,10 +817,11 @@ final class SheetFlowUITests: XCTestCase {
         let editor = app.textViews["noteEditor"]
         XCTAssertTrue(waitUntil { editor.exists && (editor.value as? String) == "Groceries\nmilk" })
 
-        // Archived already, it stays: moved again, its name would end in a second date, which Unarchive leaves.
+        // Archived already, it stays: moved again, its name would end in a second date.
         editor.typeKey("e", modifierFlags: .command)
         app.buttons["moreButton"].click()
         XCTAssertTrue(menuItem("Unarchive", in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(names(in: archive), ["Groceries 2026-12-01.md"])
         XCTAssertFalse(menuItem("Archive", in: app).exists)
         menuItem("Unarchive", in: app).click()
         XCTAssertTrue(waitUntil { noteNames() == ["Groceries.md"] }, "notes: \(noteNames())")

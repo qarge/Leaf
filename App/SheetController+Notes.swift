@@ -152,7 +152,7 @@ extension SheetController {
         } catch {
             Log.storage.error("Could not rename the note: \(error.localizedDescription, privacy: .private)")
         }
-        return await settleEdits()  // typed while the file was renamed
+        return await settleToSwitch()  // typed while the file was renamed
     }
 
     /// New Note as the person asks for it (⌘N, its shortcut, a button): what is typed from now on goes into it.
@@ -186,7 +186,6 @@ extension SheetController {
             await work(self)
             panel.releaseKeys()
         }
-        Task { await turn() }
     }
 
     /// Shows the sheet with a new note, empty but for its template. The note left behind is deleted if it holds nothing
@@ -303,12 +302,19 @@ extension SheetController {
     func isOpening(_ url: URL) -> Bool { notesOpening.contains(url.resolvingSymlinksInPath().path) }
 
     /// The open notes at their files' places now. One renamed or moved outside Leaf a moment ago would not be found by
-    /// its place, and would open in a second editor.
+    /// its place, and would open in a second editor. What changed in it meanwhile shows too: the changes yet to be
+    /// reported name the old place.
     func followOpenNotes() async {
         let manager = FileManager.default
-        for sticky in stickies where !manager.fileExists(atPath: sticky.note.url.path) { await sticky.followFile() }
+        for sticky in stickies where !manager.fileExists(atPath: sticky.note.url.path) {
+            let place = sticky.note.url
+            await sticky.followFile()
+            if sticky.note.url != place { Task { await sticky.reloadIfChanged([sticky.note.url]) } }
+        }
         guard let store, let open = note, !manager.fileExists(atPath: open.url.path) else { return }
         await followFile(of: open, in: store)
+        guard let place = note?.url, note?.id == open.id, place != open.url else { return }
+        Task { [weak self] in await self?.reloadForOutsideChanges([place]) }
     }
 
     /// Returns once `url` is no longer held (`holdOpening`), the open notes at their places (`followOpenNotes`). Never
@@ -331,7 +337,7 @@ extension SheetController {
         if !next.url.isSameFile(as: historyTarget) { switchesOutsideHistory += 1 }
         let asked = switchesAsked
         if note?.lock != nil { await finishSealing() }  // the note left is written whole before it locks
-        guard await settleEdits(), self.store === store, asked == switchesAsked else { return false }
+        guard await settleToSwitch(), self.store === store, asked == switchesAsked else { return false }
         let previous = note
         display(next, selection: selection)
         showMode(.editor)
@@ -346,8 +352,18 @@ extension SheetController {
     }
 
     /// Saves what was typed while an await ran, right before another note takes the editor: a key pressed in that
-    /// gap went into the text being replaced and was lost with it (audit DS-11). Nothing may be awaited between this
-    /// and loading the next note. False when the text could not be saved.
+    /// gap went into the text being replaced and was lost with it (audit DS-11). So were the letters an input method
+    /// was composing, which are no edit until it ends. Nothing may be awaited between this and loading the next note.
+    /// False when the text could not be saved.
+    func settleToSwitch() async -> Bool {
+        repeat {
+            editor.endComposition()
+            guard await settleEdits() else { return false }
+        } while editor.textView.hasMarkedText()  // begun while it was saved
+        return true
+    }
+
+    /// Saves what was typed. False when it could not be saved.
     func settleEdits() async -> Bool {
         do { try await autosaver.flush() } catch { return false }  // reported through onError
         return true
@@ -442,8 +458,11 @@ extension SheetController {
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        // Loading the file would end what an input method is composing: the next save merges the change instead.
-        guard urls.mayConcern(note.url), !editor.textView.hasMarkedText() else { return }
+        guard urls.mayConcern(note.url) else { return }
+        guard !editor.textView.hasMarkedText() else {  // loading the file would end what is being composed
+            await editor.compositionEnds()
+            return await reloadForOutsideChanges(urls)
+        }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and
@@ -465,7 +484,7 @@ extension SheetController {
         guard let reloaded else { return }
         // A pin, the lock or a save came while the file was read: what is in view is newer, so the file is read again.
         guard self.note == current else { return await reloadForOutsideChanges(urls) }
-        guard !editor.textView.hasMarkedText() else { return }
+        guard !editor.textView.hasMarkedText() else { return await reloadForOutsideChanges(urls) }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return

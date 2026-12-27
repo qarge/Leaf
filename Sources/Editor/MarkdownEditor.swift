@@ -42,6 +42,8 @@ public final class MarkdownEditor: NSObject {
     private static let copyLabelReach = CGSize(width: 6, height: 4)
     /// How long a code block's button says "Copied".
     private static let copiedLabelDuration = Duration.seconds(1.5)
+    /// How long to wait before looking again whether an input method is done (`compositionEnds`).
+    private static let compositionPause = Duration.milliseconds(200)
     /// The width a table or a picture is given while the text view has no container, in points.
     private static let widthWithoutContainer: CGFloat = 400
     /// The narrowest a picture can be dragged to, in points. A picture that asks for no width is fitted to no less
@@ -277,6 +279,15 @@ public final class MarkdownEditor: NSObject {
         guard textView.hasMarkedText() else { return }
         textView.inputContext?.discardMarkedText()
         textView.unmarkText()
+    }
+
+    /// Returns once no input method is composing anything. One that gives its letters up tells nobody, so this looks
+    /// again and again.
+    public func compositionEnds() async {
+        while textView.hasMarkedText() {
+            // Cut short, the pause only looks sooner.
+            try? await Task.sleep(for: Self.compositionPause)
+        }
     }
 
     /// Replaces the whole text, clears undo and puts the caret at `selection` (default: the end).

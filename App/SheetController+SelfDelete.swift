@@ -20,7 +20,9 @@ extension SheetController {
         guard let store else { return }
         let today = Date()
         var hasMoved = false
-        for summary in await store.allSummaries()
+        let summaries = await store.allSummaries()
+        await followOpenNotes()  // a notebook renamed as the Mac slept: the open note is where its summary says
+        for summary in summaries
         where !summary.isPinned && (summary.deletes.map { $0 <= today } ?? false) {
             guard self.store === store, sticky(showing: summary.url) == nil, !isOpening(summary.url),
                 !summary.url.isSameFile(as: note?.url)

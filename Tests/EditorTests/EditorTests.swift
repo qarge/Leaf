@@ -541,6 +541,23 @@ import Testing
         #expect(changes == 1)
     }
 
+    /// An input method whose letters are given up reports no edit.
+    @Test func aCompositionGivenUpEndsTheWaitForIt() async {
+        editor.load("first ")
+        let nowhere = NSRange(location: NSNotFound, length: 0)
+        editor.textView.setMarkedText(
+            "ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: nowhere)
+        let wait = Task {
+            await editor.compositionEnds()
+            return editor.text
+        }
+        await Task.yield()
+        editor.textView.setMarkedText(
+            "", selectedRange: NSRange(location: 0, length: 0), replacementRange: nowhere)
+        let text = await wait.value
+        #expect(text == "first ")
+    }
+
     @Test func aClickFindsTheLinkUnderIt() throws {
         editor.load("see [site](https://example.com) or www.example.org or [rel](notes.md)")
         func link(at piece: String) throws -> LinkAction? {

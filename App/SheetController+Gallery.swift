@@ -296,7 +296,7 @@ extension SheetController {
             _ = try await store.archive(current)
             let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             // Typed meanwhile: saved into the archived note first. Another note or folder in view by now stays.
-            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
+            guard await settleToSwitch(), self.store === store, note?.id == current.id else { return }
             display(fresh)
             await lockLeftNote(current, in: store)
             if mode == .gallery { await reloadGallery() } else { showMode(.editor) }
@@ -379,7 +379,7 @@ extension SheetController {
             let fresh = try await store.createNote(untitledPrefix: String(localized: "Untitled"))
             // Typed meanwhile: saved first, into the trashed note (or a new file, when the note had none yet).
             // Another note or folder in view by now stays.
-            guard await settleEdits(), self.store === store, note?.id == current.id else { return }
+            guard await settleToSwitch(), self.store === store, note?.id == current.id else { return }
             display(fresh)
             await lockLeftNote(current, in: store)
             if mode == .gallery { await reloadGallery() } else { showMode(.editor) }

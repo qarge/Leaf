@@ -124,7 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notes from Apple Notes: bold, italic and struck text with a space at its edge showed its asterisks, and a | in a table's cell broke the table.
 - An invisible mark some editors put at the start of a file (a BOM) ended up inside the text, and in the file's name.
 - A title that lost its last number, "Budget 2025" made "Budget", kept the old file name.
-- Keys typed while a new note was being made always reach that note, and quitting saves what was typed last.
+- Keys typed while a new note was being made always reach that note, and quitting saves what was typed last. So are the letters an input method (Chinese, Japanese) is still composing when another note opens.
 - A notebook renamed in Finder while a note of it was open could leave the note open twice, in its own window and in the sheet, and one saved over the other. The note follows its folder now. When its encryption is removed on another Mac, the lock goes.
 - ⌘Q right after New Note could hang Leaf while the note before was still being saved. When a slow notes folder has not made the new note yet, quitting asks before it gives up what was typed.
 - What Undo and Redo bring back is saved like anything typed. It was saved only with the next key.

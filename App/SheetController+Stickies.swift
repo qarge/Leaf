@@ -40,8 +40,8 @@ extension SheetController {
         // failure is reported; the text stays in view.
         guard await flush(renames: true) else { return }
         await Preferences.testingPause(.settle)
-        // `settleEdits` waits for a pin from the gallery that started while the file was renamed.
-        guard await settleEdits(), let store, note?.id == current.id else { return }
+        // It waits for a pin from the gallery, too, that started while the file was renamed.
+        guard await settleToSwitch(), let store, note?.id == current.id else { return }
         let url = await store.current(note ?? current).url
         guard FileManager.default.fileExists(atPath: url.path) else { return NSSound.beep() }
         guard !isOpening(url) else { return }  // chosen twice: the first one moves it
@@ -146,8 +146,8 @@ extension SheetController {
     }
 
     /// Before Leaf quits: the keys kept for a new note go into it (`holdKeys`), then everything is saved. Answers false
-    /// when some text could not be saved, or is still kept: a folder on a disk that does not answer must not keep Leaf
-    /// from quitting, so the person is asked.
+    /// when some text could not be saved, or is still kept: a notes folder that never opens, on a disk that does not
+    /// answer, must not keep Leaf from quitting, so the person is asked.
     func saveBeforeQuitting() async -> Bool {
         // Twice: when the first save had to wait for a slow disk, the new note comes only after it.
         for _ in 1...2 {

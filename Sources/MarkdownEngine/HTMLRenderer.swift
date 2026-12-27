@@ -78,6 +78,7 @@ enum HTMLRenderer {
     static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
         var quotes: [String?] = []  // the callout each open <blockquote> is drawn as, the outermost first
+        var hasLeftQuotes = false  // a line of code outside them came, which the block of code goes on past
         var lists: [(indent: Int, isOrdered: Bool)] = []
         var isInParagraph = false
         var isInCode = false
@@ -105,9 +106,10 @@ enum HTMLRenderer {
 
         /// Closes and opens quotes down to `depth`. A line that `starts` a callout where one of another kind is open
         /// gets a box of its own, in the quotes around it; any other line stays in the box it returns to, or in a plain
-        /// quote. With no `callout`, a line outside the quotes ended the ones open, a line of code in them too.
+        /// quote.
         func setQuotes(_ depth: Int, callout: String?, starts: Bool = false) {
-            var kept = callout == nil && quotes.contains { $0 != nil } ? 0 : min(depth, quotes.count)
+            var kept = hasLeftQuotes ? 0 : min(depth, quotes.count)
+            hasLeftQuotes = false
             if starts, kept == depth, quotes[depth - 1] != callout { kept -= 1 }
             guard kept != depth || depth != quotes.count else { return }
             closeLists()
@@ -146,6 +148,7 @@ enum HTMLRenderer {
             let info = line.info
             let spans = document.spans(inLineAt: index)
 
+            if isInCode, info.quoteDepth == 0 { hasLeftQuotes = true }
             if isInCode, case .code = info.block {
                 out += escape(codeText(of: line, spans: spans, in: text)) + "\n"
                 continue
@@ -186,7 +189,7 @@ enum HTMLRenderer {
             case .blank:
                 closeLists()
                 // ">" alone is a line of its quote.
-                setQuotes(min(quotes.count, info.quoteDepth), callout: info.callout)
+                setQuotes(hasLeftQuotes ? 0 : min(quotes.count, info.quoteDepth), callout: info.callout)
             case .thematicBreak:
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)

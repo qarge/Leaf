@@ -72,12 +72,15 @@ import Testing
                 == box("", "<p>a</p>" + todo + "<p>c</p>" + box("", "<p>d</p>")))
     }
 
-    /// The parser ends it there, in a block of code too, and the editor draws what follows as a plain quote.
+    /// The parser ends it there, in a block of code too, and the editor draws what follows as a quote of its own.
     @Test(arguments: ["~~~", "> ~~~"]) func aLineOutsideTheQuotesEndsTheCallout(closing: String) {
         let code = "<pre><code>code</code></pre>"
         #expect(
             html("> [!note] a\n> ~~~\ncode\n\(closing)\n> b")
                 == box(" callout note", "<p>a</p>" + code) + box("", "<p>b</p>"))
+        #expect(
+            html("> [!note] a\n> ~~~\ncode\n\(closing)\n>\n> [!note] b")
+                == box(" callout note", "<p>a</p>" + code) + box(" callout note", "<p>b</p>"))
     }
 
     @Test func anItemOfTheOtherKindStartsAListOfItsOwn() {

@@ -1606,7 +1606,7 @@ import os
     /// Another app's way to link a picture keeps it as a plain note's mention would: an Obsidian embed, HTML, a
     /// reference link, a person's own frontmatter. A word that only starts like a name lists nothing.
     @Test func everyWayToLinkAPictureIsListed() async throws {
-        let pictures = try ["a", "b", "c", "d", "e", "f"].map { try picture($0) }
+        let pictures = try ["a", "b", "c", "d", "e", "f", "my_cat"].map { try picture($0) }
         let note = try await sealedNote(
             """
             ---
@@ -1619,8 +1619,9 @@ import os
 
             [ref]: ./attachments/c.png
             [[e.p]]
+            [escaped]: attachments/my\\_cat.png
             """)
-        #expect(try marks(in: note) == ["plain-links: a.png b.png c.png d.png"])
+        #expect(try marks(in: note) == ["plain-links: a.png b.png c.png d.png my_cat.png"])
 
         let removal = await store.removeOriginals(pictures, keepingThoseNamedIn: { [] })
 
@@ -1642,6 +1643,54 @@ import os
 
         #expect(removal.heldBack == [a])
         #expect(exists(a))
+    }
+
+    /// The key of a sealed picture, as its link writes it.
+    private static let linkKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+
+    /// One character typed into a sealed link, or deleted from it, leaves a link to no sealed picture: its key, or a
+    /// part of it, must not come out in the plain list. The next unlock has nothing to write again.
+    @Test(arguments: [
+        "![](attachments/x.leafpic#key=\(linkKey)x)", "![](attachments/x.leafpic#key=\(linkKey.dropLast()))",
+        "![](attachments/x.leafpic\\#key=\(linkKey))", "![](attachments/x.leafpic#key=\\_\(linkKey.dropFirst()))",
+        "![](attachments/x.leafpi#key=\(linkKey))", "![](attachments/x.leafpic#ke=\(linkKey))",
+        "![](attachments/x.leafpic%23key=\(linkKey)x)", "![](attachments/x.leafpic#key=\(linkKey.dropLast(9))/Gxw1Hh8)",
+        "![](attachments/x.leafpi#key=\(linkKey.dropLast(9))/Gxw1Hh8)", "[x](<attachments/x.leafpic#key=\(linkKey) >)",
+        "![x][x]\n\n[x]: attachments/x.leafpic#key=\(linkKey)x", "![[attachments/x.leafpic#key=\(linkKey)x]]",
+    ])
+    func aDamagedSealedLinkKeepsItsKeyOutOfTheList(link: String) async throws {
+        try Data("sealed".utf8).write(to: try Attachments.reserveSealed(in: folder.notes).url)
+        let a = try picture("a")
+        let note = try await sealedNote("# Photo\n![](attachments/a.png)\n\(link)")
+        #expect(try marks(in: note) == ["plain-links: a.png"])
+        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).namedElsewhere == [a])
+    }
+
+    /// A plain picture's own name can look like a key: it is listed while a file has that very name, one iCloud took
+    /// off this Mac included. When none has, no one can tell a picture still to come from a key: the list is left out,
+    /// which keeps every picture, and is not written again at every unlock.
+    @Test(arguments: ["aZ3xK9mQ7vB2nT5wR8yL1cF6", "Screenshot_2026-12-01_at_Home"])
+    func aPictureNamedLikeAKeyIsKept(name: String) async throws {
+        let a = try picture("a")
+        let random = try picture(name)
+        var note = try await sealedNote("# Photo\n![](attachments/\(name).png)")
+        #expect(try marks(in: note) == ["plain-links: \(name).png"])
+        #expect(await store.removeOriginals([random], keepingThoseNamedIn: { [] }).namedElsewhere == [random])
+
+        let evicted = random.deletingLastPathComponent().appending(path: ".\(name).png.icloud")
+        try FileManager.default.moveItem(at: random, to: evicted)
+        note.body += "\nmore"
+        note = try await store.save(note)
+        #expect(try marks(in: note) == ["plain-links: \(name).png"])
+
+        try FileManager.default.removeItem(at: evicted)
+        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes) == false)
+        note.body += "\nand more"
+        note = try await store.save(note)
+        #expect(try marks(in: note).isEmpty)
+        #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
+        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).heldBack == [a])
     }
 
     /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has

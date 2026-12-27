@@ -133,7 +133,7 @@ extension Attachments {
         let names =
             (pointed ?? [])
             + texts.flatMap { text in
-                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder)
+                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder).names
                     + (NoteText(parsing: text)[PictureSealing.plainLinksKey]?.split(separator: " ").map(String.init)
                         ?? [])
             }

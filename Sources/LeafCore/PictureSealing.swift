@@ -27,19 +27,36 @@ public enum PictureSealing {
     /// The names of the files in `attachments` that `text` links by anything but a sealed link: a picture or any other
     /// link, as the Markdown engine reads them, the file there or not. Each is percent-encoded as Leaf writes links,
     /// parentheses included (audit ED-14), so it is one word that `Attachments.names` finds; sorted, each once.
-    static func plainLinkNames(in text: String, notesFolder: URL) -> [String] {
+    ///
+    /// A name that may show a picture's key is listed only when a file has that very name: the list is plain, and a
+    /// sealed link damaged by hand is no sealed link any more. `isComplete` is false when one left out may as well name
+    /// a plain file still to come, from iCloud or another Mac.
+    static func plainLinkNames(in text: String, notesFolder: URL) -> (names: [String], isComplete: Bool) {
         let document = MarkdownDocument(text)
-        let names = (0..<document.lineCount).flatMap { index in
-            document.spans(inLineAt: index).compactMap { span -> String? in
-                switch span.kind {
-                case .image(let source, _), .link(let source):
-                    guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { return nil }
-                    return listed(url.lastPathComponent)
-                default: return nil
+        var names: Set<String> = []
+        var isComplete = true
+        for span in (0..<document.lineCount).flatMap({ document.spans(inLineAt: $0) }) {
+            switch span.kind {
+            case .image(let source, _), .link(let source):
+                guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { continue }
+                // The whole path in the folder: a `/` typed into a key leaves only its end in the name.
+                let path = url.path.replacing(Attachments.folder(in: notesFolder).path, with: "")
+                let isDamaged = SealedPicture.isDamagedLink(path)
+                if isDamaged || SealedPicture.beforeAnyKey(path) != path, !isThere(url) {
+                    isComplete = isComplete && isDamaged
+                } else {
+                    names.insert(listed(url.lastPathComponent))
                 }
+            default: continue
             }
         }
-        return Set(names).sorted()
+        return (names.sorted(), isComplete)
+    }
+
+    /// Whether `url` is there, or iCloud has it to bring down.
+    private static func isThere(_ url: URL) -> Bool {
+        let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
+        return [url, evicted].contains { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// The plain files in `attachments` that `text` names where it points into the folder, `attachments/…`, or embeds
@@ -51,7 +68,8 @@ public enum PictureSealing {
     /// another note's title, which an encrypted note's plain list must not show. Throws when the
     /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
-        let lower = text.lowercased()
+        // Its punctuation may be escaped, as `Attachments.names` reads it.
+        let lower = (text.contains("\\") ? text + "\n" + LinkScheme.unescaped(text) : text).lowercased()
         let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
         guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]

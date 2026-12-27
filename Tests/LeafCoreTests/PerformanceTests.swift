@@ -17,7 +17,8 @@ import Testing
         let attachments = Attachments.folder(in: folder.notes)
         try FileManager.default.createDirectory(at: attachments, withIntermediateDirectories: true)
         for index in 0..<1_000 { try Data([1]).write(to: attachments.appending(path: "Pasted \(index).png")) }
-        let line = "Text with **bold**, `code`, [a link](https://example.com), ![[Pasted 7.png]] и кириллица."
+        let line =
+            "Text with **bold**, `code`, [a link](https://example.com), ![[Pasted 7.png]], an \\_escape\\_ и кириллица."
         let text = NoteText(parsing: (0..<2_000).map { "\($0) \(line)" }.joined(separator: "\n"))
         var list: String?
         let took = ContinuousClock().measure { list = NoteStore.plainLinks(of: text, notesFolder: folder.notes) }

@@ -100,6 +100,12 @@ public enum SealedPicture {
         return String(line[..<(line[..<run.lowerBound].lastIndex(where: \.isWhitespace) ?? line.startIndex)])
     }
 
+    /// Whether `path`, which a link that is not sealed leads to, is what is left of a sealed one changed by hand: a
+    /// character typed into it or deleted leaves the extension or the key's mark.
+    static func isDamagedLink(_ path: String) -> Bool {
+        path.contains("." + fileExtension) || path.contains(keyMarker)
+    }
+
     /// The path and key of a source; the key only from a trailing `#key=` of 43 base64url characters on a path ending
     /// in `.leafpic`. Any other source comes back whole, key nil.
     public static func parts(of source: String) -> (path: String, key: SymmetricKey?) {

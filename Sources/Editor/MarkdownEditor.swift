@@ -272,6 +272,13 @@ public final class MarkdownEditor: NSObject {
     /// The headings of the text, for the outline.
     public var headings: [Heading] { document.headings }
 
+    /// Ends what an input method is composing, its letters kept as an edit; it is told, so it does not go on with them.
+    public func endComposition() {
+        guard textView.hasMarkedText() else { return }
+        textView.inputContext?.discardMarkedText()
+        textView.unmarkText()
+    }
+
     /// Replaces the whole text, clears undo and puts the caret at `selection` (default: the end).
     public func load(_ text: String, selection: NSRange? = nil) {
         // What was measured or clicked in the previous text means nothing in this one.
@@ -286,10 +293,7 @@ public final class MarkdownEditor: NSObject {
         picturesBeingLoaded.removeAll()
         failedPictures.removeAll()
         isLoading = true
-        if textView.hasMarkedText() {  // or the input method goes on in the new text with the letters of the old
-            textView.inputContext?.discardMarkedText()
-            textView.unmarkText()
-        }
+        endComposition()  // or the input method goes on in the new text with the letters of the old
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))
         isLoading = false

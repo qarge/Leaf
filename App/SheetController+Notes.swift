@@ -132,7 +132,10 @@ extension SheetController {
     /// A key pressed meanwhile is no failure, and stops nothing that saves the note first.
     @discardableResult
     func flush(renames: Bool = false) async -> Bool {
-        if renames { rememberCaret() }
+        if renames {
+            editor.endComposition()  // the note goes out of view: what was being composed is saved with it
+            rememberCaret()
+        }
         guard await settleEdits() else { return false }
         // A locked note's title cannot be read, and the empty editor over it has none.
         guard renames, let store, var note, !note.isLocked, FileManager.default.fileExists(atPath: note.url.path)
@@ -432,7 +435,8 @@ extension SheetController {
         }
         if mode == .gallery, isSheetShown { await reloadGalleryForOutsideChanges() }
         guard let store, let note else { return }
-        guard urls.mayConcern(note.url) else { return }
+        // Loading the file would end what an input method is composing: the next save merges the change instead.
+        guard urls.mayConcern(note.url), !editor.textView.hasMarkedText() else { return }
         // A save that is pending or still running merges the outside change itself, or keeps it as a conflict
         // copy. Loading the file into the editor meanwhile would lose what that save has not written yet, so wait
         // for it first. If nothing was typed since, the change may have landed after that save wrote: go on and
@@ -454,6 +458,7 @@ extension SheetController {
         guard let reloaded else { return }
         // A pin, the lock or a save came while the file was read: what is in view is newer, so the file is read again.
         guard self.note == current else { return await reloadForOutsideChanges(urls) }
+        guard !editor.textView.hasMarkedText() else { return }
         if !autosaver.isIdle {  // the user typed while we were reading: merge on save instead
             await flush()
             return

@@ -168,7 +168,10 @@ extension SheetController {
     /// Saves the note in the sheet and those in windows. Answers false when some of the text could not be saved.
     func saveOpenNotes(renames: Bool) async -> Bool {
         var isSaved = await flush(renames: renames)
-        for sticky in stickies where await !sticky.flush() { isSaved = false }
+        for sticky in stickies {
+            if renames { sticky.editor.endComposition() }  // before Leaf quits
+            if await !sticky.flush() { isSaved = false }
+        }
         return isSaved
     }
 

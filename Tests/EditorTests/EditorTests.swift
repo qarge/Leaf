@@ -524,6 +524,23 @@ import Testing
         #expect(changes == 1)
     }
 
+    /// Before the note is saved to go out of view: the letters composed are in it, and saved.
+    @Test func aCompositionEndedKeepsItsLetters() {
+        editor.load("first ")
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        editor.endComposition()
+        #expect(changes == 0, "nothing was being composed")
+        editor.textView.setMarkedText(
+            "ni", selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        editor.endComposition()
+        #expect(editor.marked == "first ni‸")
+        #expect(!editor.textView.hasMarkedText())
+        #expect(editor.document.string == editor.text)
+        #expect(changes == 1)
+    }
+
     @Test func aClickFindsTheLinkUnderIt() throws {
         editor.load("see [site](https://example.com) or www.example.org or [rel](notes.md)")
         func link(at piece: String) throws -> LinkAction? {

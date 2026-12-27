@@ -117,6 +117,7 @@ final class StickyNoteWindow: NSObject {
         // Holds the window until it is done: its text must be saved and its note handed back, whoever let go of it.
         return Task {
             await Preferences.testingPause(.close)
+            editor.endComposition()  // what an input method was composing is saved, too
             guard await flush() else {
                 dismissalsUnderway -= 1  // the window stays, with what was typed
                 return false
@@ -257,7 +258,7 @@ final class StickyNoteWindow: NSObject {
 
     /// The same rules as the sheet: never load over text not yet saved; a save in flight merges instead.
     private func reloadIfChanged(_ urls: [URL]) async {
-        guard !isClosed, urls.mayConcern(note.url) else { return }
+        guard !isClosed, urls.mayConcern(note.url), !editor.textView.hasMarkedText() else { return }
         if !autosaver.isIdle {
             await flush()
             guard autosaver.isIdle, !isClosed else { return }
@@ -268,6 +269,7 @@ final class StickyNoteWindow: NSObject {
         guard let reloaded = try? await store.reloadIfChanged(current), !isClosed else { return }
         // A pin or a save came while the file was read: the note is newer than `reloaded`, so the file is read again.
         guard note == current else { return await reloadIfChanged(urls) }
+        guard !editor.textView.hasMarkedText() else { return }
         if !autosaver.isIdle {  // typed while the file was read: the next save merges
             await flush()
             return

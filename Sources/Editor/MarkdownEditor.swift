@@ -285,6 +285,10 @@ public final class MarkdownEditor: NSObject {
         picturesBeingLoaded.removeAll()
         failedPictures.removeAll()
         isLoading = true
+        if textView.hasMarkedText() {  // or the input method goes on in the new text with the letters of the old
+            textView.inputContext?.discardMarkedText()
+            textView.unmarkText()
+        }
         document = MarkdownDocument(text)
         storage.setAttributedString(NSAttributedString(string: text, attributes: style.baseAttributes))
         isLoading = false
@@ -1514,9 +1518,10 @@ extension MarkdownEditor: NSTextViewDelegate {
         return true
     }
 
-    /// Follows an edit. An undo or a redo is followed once it is over (`observers`), whether AppKit calls this or not.
+    /// Follows an edit. An undo or a redo is followed once it is over (`observers`), whether AppKit calls this or not;
+    /// the end of a composition as a note loads is no edit.
     public func textDidChange(_ notification: Notification) {
-        guard !undo.isUndoing, !undo.isRedoing else { return }
+        guard !isLoading, !undo.isUndoing, !undo.isRedoing else { return }
         followChange()
     }
 

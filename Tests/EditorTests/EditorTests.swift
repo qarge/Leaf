@@ -504,6 +504,26 @@ import Testing
         #expect(editor.marked == "th‸ird")
     }
 
+    /// What an input method was composing belongs to the note before, and its end is no edit of the one that comes.
+    @Test func loadEndsAComposition() {
+        editor.load("first")
+        editor.textView.setMarkedText(
+            "ni", selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        editor.load(marked: "sec‸ond")
+        #expect(editor.marked == "sec‸ond")
+        #expect(!editor.textView.hasMarkedText())
+        #expect(changes == 0)
+        #expect(editor.textView.undoManager?.canUndo == false)
+
+        editor.textView.insertText("你", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(editor.marked == "sec你‸ond")
+        #expect(editor.document.string == editor.text)
+        #expect(changes == 1)
+    }
+
     @Test func aClickFindsTheLinkUnderIt() throws {
         editor.load("see [site](https://example.com) or www.example.org or [rel](notes.md)")
         func link(at piece: String) throws -> LinkAction? {

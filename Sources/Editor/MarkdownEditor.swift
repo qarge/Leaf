@@ -1147,7 +1147,7 @@ public final class MarkdownEditor: NSObject {
 
     /// Puts `marker` around the selection, or takes it away.
     func toggleWrap(_ marker: String) {
-        _ = run { EditCommands.toggleWrap(marker, text: $0, selection: $1) }
+        _ = run { EditCommands.toggleWrap(marker, text: $0, document: document, selection: $1) }
     }
 
     /// Makes the selection a Markdown link.

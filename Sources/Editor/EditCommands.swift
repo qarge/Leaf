@@ -212,33 +212,71 @@ enum EditCommands {
 
     // MARK: Inline formatting
 
-    /// Wraps the selection in `marker` (`**`, `*`, `~~`, `==`), or removes the marker if the selection is already
-    /// wrapped in it. With an empty selection, inserts a pair and puts the caret between them.
-    static func toggleWrap(_ marker: String, text: NSString, selection: NSRange) -> TextEdit {
+    /// Wraps the selection in `marker` (`**`, `*`, `~~`, `==`), or takes the marks away when they are the selection's
+    /// own: one span of that style covers all of it, or they are plain text to the parser (around several lines).
+    /// With an empty selection, inserts a pair and puts the caret between them. Nil where the marks would run into
+    /// others: only two tildes or equals signs are a mark, three or more are text.
+    static func toggleWrap(
+        _ marker: String, text: NSString, document: MarkdownDocument, selection: NSRange
+    ) -> TextEdit? {
         let length = (marker as NSString).length
         let character = (marker as NSString).character(at: 0)
-        let before = run(of: character, in: text, endingAt: selection.location)
-        let after = run(of: character, in: text, startingAt: NSMaxRange(selection))
-        // A single "*" is italic only when the surrounding runs are odd: "**x**" is bold, "***x***" is both.
-        let isWrapped = length == 1 ? before % 2 == 1 && after % 2 == 1 : before >= length && after >= length
-        let selected = text.substring(with: selection)
+        let start = selection.location
+        let end = NSMaxRange(selection)
+        // The marks around the selection, and those it starts and ends with.
+        let before = run(of: character, in: text, endingAt: start)
+        let after = run(of: character, in: text, startingAt: end)
+        let first = min(run(of: character, in: text, startingAt: start), selection.length)
+        let last = min(run(of: character, in: text, endingAt: end), selection.length)
 
-        if isWrapped {
+        /// The edit that takes away the marks, those around the selection first.
+        func unwrapped(around: (before: Int, after: Int)) -> TextEdit {
+            let left = NSRange(
+                location: start + length - around.before,
+                length: selection.length - 2 * length + around.before + around.after)
             return TextEdit(
-                range: NSRange(location: selection.location - length, length: selection.length + 2 * length),
-                replacement: selected,
-                selection: NSRange(location: selection.location - length, length: selection.length))
+                range: NSRange(
+                    location: start - around.before, length: selection.length + around.before + around.after),
+                replacement: text.substring(with: left),
+                selection: NSRange(location: start - around.before, length: left.length))
         }
-        if selection.length > 2 * length, selected.hasPrefix(marker), selected.hasSuffix(marker) {
-            let inner = (selected as NSString).substring(
-                with: NSRange(location: length, length: selection.length - 2 * length))
-            return TextEdit(
-                range: selection, replacement: inner,
-                selection: NSRange(location: selection.location, length: selection.length - 2 * length))
+        let kind: SpanKind =
+            switch marker {
+            case "**": .strong
+            case "*": .emphasis
+            case "~~": .strikethrough
+            default: .highlight
+            }
+        let line = document.line(containing: start)
+        let isOneSpan = document.spans(inLineAt: line.index).contains { span in
+            let content = line.range.location + span.range.location
+            let contentEnd = content + span.range.length
+            return span.kind == kind && content >= start - before + length && content <= start + first
+                && contentEnd >= end - last && contentEnd <= end + after - length
         }
+        if isOneSpan { return unwrapped(around: (min(before, length), min(after, length))) }
+
+        // Marks that style nothing: around several lines, or next to a space.
+        func arePlain(_ marks: Int, at location: Int) -> Bool {
+            // A single "*" is a mark of its own only in an odd run: "**x**" is bold, "***x***" is both.
+            guard marks >= length, length > 1 || marks % 2 == 1 else { return false }
+            let line = document.line(containing: location)
+            let range = NSRange(location: location - line.range.location, length: length)
+            return !document.spans(inLineAt: line.index).contains {
+                $0.kind == .syntax && NSIntersectionRange($0.range, range).length > 0
+            }
+        }
+        if arePlain(before, at: start - length), arePlain(after, at: end) {
+            return unwrapped(around: (length, length))
+        }
+        if selection.length > 2 * length, arePlain(first, at: start), arePlain(last, at: end - length) {
+            return unwrapped(around: (0, 0))
+        }
+
+        guard length == 1 || character == 0x2A || before + first + last + after == 0 else { return nil }
         return TextEdit(
-            range: selection, replacement: marker + selected + marker,
-            selection: NSRange(location: selection.location + length, length: selection.length))
+            range: selection, replacement: marker + text.substring(with: selection) + marker,
+            selection: NSRange(location: start + length, length: selection.length))
     }
 
     /// `[selection]()` with the caret in the parentheses, or `[](url)` with the caret in the brackets when the

@@ -493,17 +493,22 @@ extension AppDelegate: NSApplicationDelegate {
     /// Quits once everything typed is saved; when something could not be, it asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await sheet.finishTyping()
-            guard await !sheet.flushEverything(renames: true) else {
+            guard await !sheet.saveBeforeQuitting() else {
                 sender.reply(toApplicationShouldTerminate: true)
                 return
             }
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Leaf could not save the note")
-            alert.informativeText = String(
-                localized:
-                    "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")
+            alert.informativeText =
+                sheet.panel.isHoldingKeys
+                ? String(
+                    localized:
+                        "What you typed last waits for a new note, which the notes folder has not made yet. If Leaf quits now, it is lost."
+                )
+                : String(
+                    localized:
+                        "The unsaved text stays in the recovery journal and will be restored the next time Leaf opens.")
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             alert.addButton(withTitle: String(localized: "Cancel"))
             // Not run here: a modal alert inside a task holds the main queue, and every save with it, until answered.

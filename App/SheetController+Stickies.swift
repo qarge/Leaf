@@ -145,9 +145,21 @@ extension SheetController {
         return true
     }
 
-    /// Before Leaf quits: the keys kept for a new note go into it first (`holdKeys`). A folder that does not open, on
-    /// a disk that does not answer, must not keep Leaf from quitting: then they are given up.
-    func finishTyping() async {
+    /// Before Leaf quits: the keys kept for a new note go into it (`holdKeys`), then everything is saved. Answers false
+    /// when some text could not be saved, or is still kept: a folder on a disk that does not answer must not keep Leaf
+    /// from quitting, so the person is asked.
+    func saveBeforeQuitting() async -> Bool {
+        // Twice: when the first save had to wait for a slow disk, the new note comes only after it.
+        for _ in 1...2 {
+            await finishTyping()
+            guard await flushEverything(renames: true) else { return false }
+            if !panel.isHoldingKeys { return true }
+        }
+        return false
+    }
+
+    /// Waits until the keys kept for a new note went into it, for so long.
+    private func finishTyping() async {
         let limit = ContinuousClock.now + Self.heldKeysPatience
         // Cut short, the pause only looks sooner.
         while panel.isHoldingKeys, .now < limit { try? await Task.sleep(for: Self.heldKeysPause) }

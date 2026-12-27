@@ -366,7 +366,7 @@ continuation over `DispatchQueue.global()`, with a comment that says why.
 | async work | `Task { … }` |
 | on the next pass (a focus request, a layout pass), with a comment | `DispatchQueue.main.async` |
 | after a delay | `Task { try await Task.sleep(for: …) … }`, never `asyncAfter` |
-| a modal alert | `RunLoop.main.perform` (in `presentAlert` only) |
+| what may wait inside the call for main-actor work: a modal alert, quitting | `RunLoop.main.perform` (in `presentAlert` and `SheetPanel.releaseKeys` only) |
 | back on the main actor in a system callback that arrives on the main thread (observers on `.main`, timers, event monitors, animation completions) | `MainActor.assumeIsolated` |
 | a repeating timer **(C)** | a `Timer` added to `RunLoop.main` in `.common` mode, so it also fires while a menu tracks |
 

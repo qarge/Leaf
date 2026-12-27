@@ -5811,6 +5811,16 @@
         }
       }
     },
+    "What you typed last waits for a new note, which the notes folder has not made yet. If Leaf quits now, it is lost.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введённое последним ждёт новую заметку, которую папка заметок ещё не создала. Если завершить Leaf сейчас, этот текст пропадёт."
+          }
+        }
+      }
+    },
     "Where it appears": {
       "localizations": {
         "ru": {

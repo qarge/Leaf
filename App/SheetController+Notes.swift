@@ -168,10 +168,14 @@ extension SheetController {
         panel.holdKeys()  // now, not as the task starts: a key may come first
         // Holds the controller on purpose: the keys kept back are always handed on.
         let turn: @MainActor () async -> Void = { [self] in
+            panel.leavesAtOnce = false
             await work(self)
             panel.releaseKeys()
         }
-        guard isFolderOpen else { return pendingLinks.append(turn) }
+        guard isFolderOpen else {
+            panel.leavesAtOnce = true
+            return pendingLinks.append(turn)
+        }
         Task { await turn() }
     }
 

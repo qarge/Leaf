@@ -50,9 +50,12 @@ extension SheetController {
         }
     }
 
-    /// The title of the note in view, which begins with `body`.
+    /// The title of the note in view, which begins with `body`. An encrypted one that begins with a picture has none,
+    /// and goes by its file's name.
     private func title(of body: String) -> String {
-        NoteNaming.title(of: body, isEncrypted: note?.isEncrypted == true) ?? String(localized: "Untitled")
+        let encrypted = note.flatMap { $0.isEncrypted ? $0.url : nil }
+        return NoteNaming.title(of: body, isEncrypted: encrypted != nil)
+            ?? encrypted.map(Self.name(ofEncrypted:)) ?? String(localized: "Untitled")
     }
 
     private func reportExportError(_ error: any Error) {

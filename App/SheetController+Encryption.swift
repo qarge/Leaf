@@ -35,7 +35,7 @@ extension SheetController {
     }
 
     /// The name of an encrypted note's file, without the key of a picture an earlier build may have left in it.
-    private static func name(ofEncrypted url: URL) -> String {
+    static func name(ofEncrypted url: URL) -> String {
         let name = NoteNaming.plainName(of: url, isEncrypted: true)
         return name.isEmpty ? String(localized: "Untitled") : name
     }

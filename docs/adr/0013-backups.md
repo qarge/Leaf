@@ -44,7 +44,8 @@ trash only keeps what was deleted in Leaf, for 30 days. The roadmap asks for bac
   copied as the folder it leads to, and a linked note or picture as the file it leads to. A link that leads nowhere
   fails the backup and is named, as does an `attachments` on a disk that is away; one whose name has no extension is
   passed over. Links to other folders are left out: Leaf shows no notes behind them. A restore never replaces a
-  differing file outside the notes folder: the backed-up one goes beside the link under a free name.
+  differing file outside the notes folder: the backed-up one goes beside the link under a free name, once, however
+  often the backup is restored.
 - **Restore** (the owner's choice: nothing lost). Leaf saves the note being written, then:
   1. backs up the notes as they are now ("before restore");
   2. writes back every note the backup holds that is missing now;

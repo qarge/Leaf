@@ -279,6 +279,7 @@ public final class MarkdownEditor: NSObject {
         sidewaysOffsets.removeAll()
         hoveredPicture = nil
         resizedPicture = nil
+        resizeStart = nil
         copiedFence = nil
         // Decoded pictures are large: keep only those this text still shows (audit CP-6).
         pictures = pictures.filter { text.contains($0.key) }

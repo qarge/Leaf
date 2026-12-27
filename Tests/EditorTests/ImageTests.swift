@@ -282,6 +282,19 @@ import Testing
         #expect(editor.text == "![](pic.png)")
     }
 
+    /// A note that loads while a picture is being resized (another Mac saved it) ends the drag: the line it was on
+    /// belongs to the old text.
+    @Test(arguments: ["new\n![](pic.png)", "short"]) func loadEndsAResize(text: String) async throws {
+        editor.load(marked: "‸text\n![](pic.png)")
+        let picture = try await pictureFrame(inLineAt: 1)
+        let corner = NSPoint(x: picture.maxX - 2, y: picture.maxY - 2)
+        #expect(editor.beginPictureResize(at: corner))
+        editor.load(text)
+        editor.resizePicture(to: NSPoint(x: corner.x + 50, y: corner.y + 50))
+        editor.endPictureResize()
+        #expect(editor.text == text)
+    }
+
     /// A click reads where things are now: lines typed above a picture move it before the view draws again, and the
     /// corner where it was no longer starts a resize. TextKit reports the old place until the viewport is laid out;
     /// the hit tests rely on `characterIndexForInsertion(at:)`, which they call first, to lay it out.

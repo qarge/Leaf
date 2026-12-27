@@ -1456,10 +1456,10 @@ public actor NoteStore {
     }
 
     /// Moves a self-deleting note whose day has come into the trash. The file is read again here, so an edit saved
-    /// since the caller looked keeps it; a pinned note, or one in the archive or the trash, stays.
+    /// since the caller looked keeps it; a pinned note, or one in an archive, in use or not, or the trash, stays.
     /// - Returns: where it went, or nil when it stays.
     public func trashIfDue(_ url: URL, today: Date = Date(), calendar: Calendar = .current) throws -> URL? {
-        guard !url.isInside(archiveFolder), !url.isInside(trashFolder),
+        guard !(archives + [trashFolder]).contains(where: { url.isInside($0) }),
             let data = try? coordinatedRead(url),  // cannot be read: it stays
             let string = String(validating: data, as: UTF8.self),
             SelfDelete.isDue(NoteText(parsing: string), today: today, calendar: calendar)

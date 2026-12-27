@@ -5,7 +5,7 @@ import Testing
 
 @testable import MarkdownEngine
 
-/// Lists in the HTML export, which PDF and rich text are made from.
+/// Lists and quotes in the HTML export, which PDF and rich text are made from.
 @Suite struct HTMLListTests {
     private func html(_ markdown: String) -> String {
         MarkdownDocument(markdown).htmlBody.replacing("\n", with: "")
@@ -27,6 +27,23 @@ import Testing
             html("- [x] ```\nls\n```")
                 == "<ul><li class=\"task\"><input type=\"checkbox\" disabled checked> <pre><code>ls</code></pre></li></ul>"
         )
+    }
+
+    /// An empty line of a quote is part of it, as in the editor; a line without its marker ends it.
+    @Test func anEmptyLineOfAQuoteKeepsTheQuoteOpen() {
+        let quote = "<blockquote class=\"quote\">"
+        #expect(html("> a\n>\n> b") == quote + "<p>a</p><p>b</p></blockquote>")
+        #expect(html("> a\n\n> b") == quote + "<p>a</p></blockquote>" + quote + "<p>b</p></blockquote>")
+        #expect(html("> > a\n>\n> b") == quote + quote + "<p>a</p></blockquote><p>b</p></blockquote>")
+        #expect(html(">\n> [!tip] a") == "<blockquote class=\"quote callout tip\"><p>a</p></blockquote>")
+    }
+
+    /// A callout has its own colour, so it is a box of its own.
+    @Test(arguments: ["\n", "\n>\n"]) func aCalloutInAQuoteStartsItsOwnBox(between: String) {
+        #expect(
+            html("> [!note] a" + between + "> [!tip] b")
+                == "<blockquote class=\"quote callout note\"><p>a</p></blockquote>"
+                + "<blockquote class=\"quote callout tip\"><p>b</p></blockquote>")
     }
 
     @Test func anItemOfTheOtherKindStartsAListOfItsOwn() {

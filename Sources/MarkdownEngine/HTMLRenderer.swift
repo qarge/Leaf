@@ -78,6 +78,7 @@ enum HTMLRenderer {
     static func body(of document: MarkdownDocument, pictures: Pictures = Pictures()) -> String {
         var out = ""
         var quotes = 0  // open <blockquote> elements
+        var openCallout: String?  // the callout they are drawn as
         var lists: [(indent: Int, isOrdered: Bool)] = []
         var isInParagraph = false
         var isInCode = false
@@ -104,9 +105,9 @@ enum HTMLRenderer {
         }
 
         func setQuotes(_ depth: Int, callout: String?) {
-            guard depth != quotes else { return }
+            guard depth != quotes || callout != openCallout else { return }
             closeLists()
-            while quotes > depth {
+            while quotes > (callout == openCallout ? depth : 0) {
                 out += "</blockquote>\n"
                 quotes -= 1
             }
@@ -115,6 +116,7 @@ enum HTMLRenderer {
                 out += "<blockquote class=\"quote\(type)\">\n"
                 quotes += 1
             }
+            openCallout = callout
         }
 
         func openItem(_ item: ListItem) {
@@ -180,7 +182,7 @@ enum HTMLRenderer {
                 out += "</tr>\n"
             case .blank:
                 closeLists()
-                setQuotes(0, callout: nil)
+                setQuotes(min(quotes, info.quoteDepth), callout: info.callout)  // ">" alone is a line of its quote
             case .thematicBreak:
                 closeLists()
                 setQuotes(info.quoteDepth, callout: info.callout)

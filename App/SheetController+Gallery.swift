@@ -300,7 +300,8 @@ extension SheetController {
         }
     }
 
-    /// Archives a note from the gallery; the gallery stays on screen.
+    /// Archives a note from the gallery; the gallery stays on screen. One gone meanwhile, as when ⌘E is pressed twice,
+    /// is no failure.
     func archive(_ summary: NoteSummary) async {
         guard let store, let url = await closeSticky(showing: summary.url) else { return }
         await waitWhileOpening(url)  // it began to open elsewhere as its window closed
@@ -313,7 +314,9 @@ extension SheetController {
         do {
             _ = try await store.archive(try await store.open(url))
         } catch {
-            reportError(String(localized: "Leaf could not archive the note"), error)
+            if FileManager.default.fileExists(atPath: url.path) {
+                reportError(String(localized: "Leaf could not archive the note"), error)
+            }
         }
         await reloadGallery()
     }
@@ -330,7 +333,7 @@ extension SheetController {
     }
 
     /// Moves a note from the archive back into the notes folder. The open note is saved first and follows its file; one
-    /// whose text could not be saved stays where it is.
+    /// whose text could not be saved stays where it is, and one gone meanwhile, chosen twice, is no failure.
     func unarchive(_ archived: URL) async {
         guard let store, let url = await closeSticky(showing: archived) else { return }
         if url.isSameFile(as: note?.url) {
@@ -352,7 +355,9 @@ extension SheetController {
             }
             rememberCurrentNote()
         } catch {
-            reportError(String(localized: "Leaf could not unarchive the note"), error)
+            if FileManager.default.fileExists(atPath: url.path) {
+                reportError(String(localized: "Leaf could not unarchive the note"), error)
+            }
         }
         await reloadGallery()
     }

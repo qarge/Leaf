@@ -433,8 +433,8 @@ import Testing
         #expect(changes == 1, "told once, though AppKit called the delegate too")
     }
 
-    /// A drag from a cell selects as in any text, to a row drawn in its grid too: on a table moved sideways, towards the
-    /// text drawn there. The rows show their Markdown once the button is up, so nothing moves under the pointer.
+    /// A drag from a cell selects as in any text, to a row drawn in its grid too: on a table moved sideways, towards
+    /// the text drawn there. The rows show their Markdown once the button is up, so nothing moves under the pointer.
     @Test(arguments: [CGFloat(0), 50]) func aDragFromATableRowSelects(movedBy offset: CGFloat) throws {
         let (editor, window) = makeEditor(size: NSSize(width: 300, height: 400))
         defer { window.close() }
@@ -526,16 +526,15 @@ import Testing
     }
 
     /// Every line keeps its own line break, a new row gets the header's, and the caret lands in its cell.
-    @Test(
-        arguments: [
-            (.rowBelow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |"),
-            (.rowAbove, "| a |\r\n| - |\r\n| 1 |\n| 2‸ |\r\n", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |\r\n"),
-            (.deleteRow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |\r\nafter", "| a |\r\n| - |\r\n| ‸2 |\r\nafter"),
-            (.columnAfter, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |  |\r\n| - | --- |\r\n| 1 | ‸ |\n| 2 |  |"),
-            (.align(.left), "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| :--- |\r\n| 1‸ |\n| 2 |"),
-            (.deleteTable, "before\r\n| a‸ |\r\n| - |\r\nafter", "before\r\n‸after"),
-            (.deleteTable, "before\r\n| a‸ |\r\n| - |", "before‸"),
-        ] as [(TableAction, String, String)])
+    @Test(arguments: [
+        (TableAction.rowBelow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |"),
+        (TableAction.rowAbove, "| a |\r\n| - |\r\n| 1 |\n| 2‸ |\r\n", "| a |\r\n| - |\r\n| 1 |\n| ‸ |\r\n| 2 |\r\n"),
+        (TableAction.deleteRow, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |\r\nafter", "| a |\r\n| - |\r\n| ‸2 |\r\nafter"),
+        (TableAction.columnAfter, "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |  |\r\n| - | --- |\r\n| 1 | ‸ |\n| 2 |  |"),
+        (TableAction.align(.left), "| a |\r\n| - |\r\n| 1‸ |\n| 2 |", "| a |\r\n| :--- |\r\n| 1‸ |\n| 2 |"),
+        (TableAction.deleteTable, "before\r\n| a‸ |\r\n| - |\r\nafter", "before\r\n‸after"),
+        (TableAction.deleteTable, "before\r\n| a‸ |\r\n| - |", "before‸"),
+    ])
     func aTableKeepsItsLineBreaks(action: TableAction, before: String, after: String) {
         #expect(EditCommandsTests.run(before, Self.table(action)) == after)
     }

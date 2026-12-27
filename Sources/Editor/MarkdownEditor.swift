@@ -245,9 +245,9 @@ public final class MarkdownEditor: NSObject {
         // With TextKit 2 an undo and a redo change the text without `textDidChange`.
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             observers.append(
-                NotificationCenter.default.addObserver(forName: name, object: undo, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.followChange() }
-                })
+                NotificationCenter.default.addObserver(
+                    forName: name, object: undo, queue: .main
+                ) { [weak self] _ in MainActor.assumeIsolated { self?.followChange() } })
         }
         textView.typingAttributes = style.baseAttributes
         textView.font = style.baseFont

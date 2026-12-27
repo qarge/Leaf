@@ -72,8 +72,8 @@ import Testing
         #expect(html(markdown).contains(address), "\(html(markdown))")
     }
 
-    /// A backslash in a link's address escapes the punctuation after it and is not part of the address; an escape cannot
-    /// hide a scheme either. An address by itself has no escapes.
+    /// A backslash in a link's address escapes the punctuation after it and is not part of the address; an escape
+    /// cannot hide a scheme either. An address by itself has no escapes.
     @Test func anEscapeInALinksAddressIsLeftOut() {
         #expect(
             html("[a](https://example.com/Foo_\\(bar\\))").contains("href=\"https://example.com/Foo_(bar)\""))

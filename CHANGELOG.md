@@ -140,7 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code blocks: a line starting with `>` inside one is code, and a block may start in a list item ("1. ```sh"), which turned the rest of the note into code.
 - A web address in a link's text or in a table's cell ran on past the bracket or the cell, and the link or picture was lost; an encrypted note left such a picture readable.
 - The outline shows a heading as the note does: "Learning C#" lost its #, "~/.zshrc" its ~.
-- An escaped pipe in a table's code shows as a pipe, and an escaped character in a link's address no longer breaks the link.
+- An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever.
 - Exports: a link keeps its `#section`, text right under a table stays under it, and a quote with an empty line in it is one box.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.

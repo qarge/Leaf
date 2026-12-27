@@ -170,9 +170,9 @@ import Testing
         _ = try put(first, "a (1).png", in: notes)
         let body = "![](<attachments/a (1).png>) ![](attachments/a%20\\(1\\).png) ![]()"
         let sealed = try PictureSealing.sealLinks(in: body, notesFolder: notes)
-        #expect(sources(sealed.body).filter { $0.contains(".leafpic#key=") }.count == 1)
+        #expect(sources(sealed.body).filter { $0.contains(".leafpic#key=") }.count == 2, "the escaped one too")
         #expect(sealed.body.hasSuffix("![]()"))
-        #expect(sealed.leftPlain == 1, "the escaped one is no file Leaf finds; the empty one names none")
+        #expect(sealed.leftPlain == 0, "the empty one names no file")
     }
 
     @Test func aFileAPlainLinkStillNamesIsNotAnOriginal() throws {

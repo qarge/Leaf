@@ -48,6 +48,15 @@ import Testing
         #expect(exists(unrelated), "a picture the deleted note never named stays")
     }
 
+    /// Some editors escape the punctuation in a link: it names the picture all the same.
+    @Test func aPictureNamedWithEscapesStays() async throws {
+        let cat = try picture("my_cat (1)")
+        let gone = try write("# Gone\n![](attachments/my_cat%20%281%29.png)", to: ".trash/Gone.md")
+        _ = try write(#"![](<attachments/my\_cat \(1\).png>)"#, to: "Kept.md")
+        try await store.deleteForever(gone)
+        #expect(exists(cat))
+    }
+
     /// Only what the note links goes with it: a name inside another (`data.png` holds `a.png`) is no link, and a
     /// picture no note links stays, as editing leaves it.
     @Test func aNameInsideAnotherIsNoLink() async throws {

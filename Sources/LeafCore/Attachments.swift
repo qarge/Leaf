@@ -45,9 +45,10 @@ public enum Attachments {
 
     /// The file a picture's source names: a `file:` URL with a full path, an absolute path or a path in `folder`. The
     /// editor, the exports and the sealing of a note's pictures find pictures by this one rule, and read the scheme as
-    /// every link (`LinkScheme.of`). A sealed picture's `#key=` fragment is not part of the file's name (ADR-0020).
+    /// every link (`LinkScheme.of`), its escapes (`cat\(1\).png`) taken off first. A sealed picture's `#key=`
+    /// fragment is not part of the file's name (ADR-0020).
     public static func pictureURL(for source: String, in folder: URL?) -> URL? {
-        let source = SealedPicture.parts(of: source).path
+        let source = LinkScheme.unescaped(SealedPicture.parts(of: source).path)
         switch LinkScheme.of(source) {
         case "file":
             guard let path = URL(string: source)?.path(percentEncoded: false), path.hasPrefix("/") else { return nil }
@@ -111,9 +112,14 @@ extension Attachments {
             })
     }
 
-    /// Whether `text` holds the file name `name`, in any spelling a link may give it.
+    /// Whether `text` holds the file name `name`, in any spelling a link may give it, its punctuation escaped too, as
+    /// some editors write it (`my\_cat.png`).
     static func names(_ name: String, in text: String) -> Bool {
-        spellings(of: name).contains { text.range(of: $0, options: .caseInsensitive) != nil }
+        let spellings = spellings(of: name)
+        func isNamed(in text: String) -> Bool {
+            spellings.contains { text.range(of: $0, options: .caseInsensitive) != nil }
+        }
+        return isNamed(in: text) || text.contains("\\") && isNamed(in: LinkScheme.unescaped(text))
     }
 
     /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the

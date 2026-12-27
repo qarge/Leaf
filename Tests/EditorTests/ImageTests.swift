@@ -49,6 +49,8 @@ import Testing
         #expect(MarkdownEditor.pictureURL(for: "https:example.com/x.png", in: folder) == nil)
         #expect(MarkdownEditor.pictureURL(for: "pictures/x.png", in: folder)?.path == "/tmp/notes/pictures/x.png")
         #expect(MarkdownEditor.pictureURL(for: "/tmp/x.png", in: folder)?.path == "/tmp/x.png")
+        #expect(MarkdownEditor.pictureURL(for: #"my\_cat\(1\).png"#, in: folder)?.path == "/tmp/notes/my_cat(1).png")
+        #expect(MarkdownEditor.pictureURL(for: #"https\://example.com/x.png"#, in: folder) == nil, "no scheme hides")
     }
 
     /// An emoji beside it is text too (audit ED-12).

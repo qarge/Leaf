@@ -1489,12 +1489,15 @@ public final class MarkdownEditor: NSObject {
 // MARK: NSTextViewDelegate
 
 extension MarkdownEditor: NSTextViewDelegate {
-    /// Notes a table row the change is about to empty, which goes once the text has changed.
+    /// Notes a table row the change is about to empty, which goes once the text has changed. An undo or a redo gives
+    /// back the text as it was, blank rows too.
     public func textView(
         _ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?
     ) -> Bool {
         emptiedTableRow = nil
-        guard let text, !isLoading, !textView.hasMarkedText(), NSMaxRange(range) <= storage.length else { return true }
+        guard let text, !isLoading, !undo.isUndoing, !undo.isRedoing, !textView.hasMarkedText(),
+            NSMaxRange(range) <= storage.length
+        else { return true }
         emptiedTableRow = EditCommands.emptiedTableRowQuery(
             byReplacing: range, with: text, text: storage.mutableString, document: document)
         return true

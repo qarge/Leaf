@@ -335,6 +335,8 @@ import Testing
         if case .table = editor.document.line(at: 3).info.block {} else { Issue.record("the last row is still a row") }
         editor.textView.undoManager?.undo()
         #expect(editor.text == text, "one Undo")
+        editor.textView.undoManager?.redo()
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 5 | 6 |", "one Redo")
 
         // Backspace by Backspace from the end of the row: the last one takes the row.
         editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |‸\n| 5 | 6 |")
@@ -345,6 +347,24 @@ import Testing
         editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 3 | 4 |»")
         editor.textView.delete(nil)
         #expect(editor.marked == "| a | b |\n| --- | --- |\n| 1 | 2 |\n‸")
+    }
+
+    /// Undo gives back the text as it was, a blank line between rows too. TextKit 1 tells the delegate of its edits as
+    /// if they were typed; an undo that types stands in for it.
+    @Test func aRowUndoLeavesBlankStays() {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(marked: "| a | b |\n| --- | --- |\n| 1 | 2 |\n«| 9 | 8 |»\n| 5 | 6 |")
+        let row = editor.textView.selectedRange()
+        editor.textView.undoManager?.registerUndo(withTarget: editor.textView) {
+            $0.insertText("", replacementRange: row)
+        }
+        endUndoGroup()
+        var changes = 0
+        editor.onTextChange = { changes += 1 }
+        editor.textView.undoManager?.undo()
+        #expect(editor.text == "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n| 5 | 6 |")
+        #expect(changes == 1, "told once, though AppKit called the delegate too")
     }
 
     // MARK: Rows and columns

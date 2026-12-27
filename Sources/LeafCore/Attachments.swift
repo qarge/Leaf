@@ -113,13 +113,14 @@ extension Attachments {
     }
 
     /// Whether `text` holds the file name `name`, in any spelling a link may give it, its punctuation escaped too, as
-    /// some editors write it (`my\_cat.png`).
+    /// some editors write it (`my\_cat.png`), or the digest an encrypted note's list has in its place.
     static func names(_ name: String, in text: String) -> Bool {
         let spellings = spellings(of: name)
         func isNamed(in text: String) -> Bool {
             spellings.contains { text.range(of: $0, options: .caseInsensitive) != nil }
         }
         return isNamed(in: text) || text.contains("\\") && isNamed(in: LinkScheme.unescaped(text))
+            || text.contains(PictureSealing.digestMark) && text.contains(PictureSealing.digest(of: name))
     }
 
     /// The files of the attachments folder that any of `texts` links: by a Markdown link or picture, a path into the
@@ -133,7 +134,7 @@ extension Attachments {
         let names =
             (pointed ?? [])
             + texts.flatMap { text in
-                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder).names
+                PictureSealing.plainLinkNames(in: text, notesFolder: notesFolder)
                     + (NoteText(parsing: text)[PictureSealing.plainLinksKey]?.split(separator: " ").map(String.init)
                         ?? [])
             }
@@ -144,7 +145,8 @@ extension Attachments {
         return files.filter { file in
             // One that cannot be looked at is not taken.
             (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-                && linked.contains(file.lastPathComponent.lowercased())
+                && (linked.contains(file.lastPathComponent.lowercased())
+                    || linked.contains(PictureSealing.digest(of: file.lastPathComponent)))
         }
     }
 

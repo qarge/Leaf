@@ -1662,14 +1662,16 @@ import os
         try Data("sealed".utf8).write(to: try Attachments.reserveSealed(in: folder.notes).url)
         let a = try picture("a")
         let note = try await sealedNote("# Photo\n![](attachments/a.png)\n\(link)")
-        #expect(try marks(in: note) == ["plain-links: a.png"])
+        let list = try #require(try marks(in: note).first).split(separator: " ")
+        #expect(list.prefix(2) == ["plain-links:", "a.png"])
+        #expect(list.dropFirst(2).allSatisfy { $0.wholeMatch(of: /sha256-[0-9a-f]{64}/) != nil }, "\(list)")
         #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
         #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).namedElsewhere == [a])
     }
 
     /// A plain picture's own name can look like a key: it is listed while a file has that very name, one iCloud took
-    /// off this Mac included. When none has, no one can tell a picture still to come from a key: the list is left out,
-    /// which keeps every picture, and is not written again at every unlock.
+    /// off this Mac included. When none has, no one can tell a picture still to come from a key: the list has
+    /// its digest, which keeps the picture once it comes, in any letter case, and no other one.
     @Test(arguments: ["aZ3xK9mQ7vB2nT5wR8yL1cF6", "Screenshot_2026-12-01_at_Home"])
     func aPictureNamedLikeAKeyIsKept(name: String) async throws {
         let a = try picture("a")
@@ -1688,9 +1690,15 @@ import os
         #expect(note.plainLinksAreCurrent(notesFolder: folder.notes) == false)
         note.body += "\nand more"
         note = try await store.save(note)
-        #expect(try marks(in: note).isEmpty)
+        let mark = try #require(try marks(in: note).first)
+        #expect(mark.wholeMatch(of: /plain-links: sha256-[0-9a-f]{64}/) != nil)
         #expect(note.plainLinksAreCurrent(notesFolder: folder.notes))
-        #expect(await store.removeOriginals([a], keepingThoseNamedIn: { [] }).heldBack == [a])
+        let late = try picture(name.uppercased())
+        #expect(
+            await store.removeOriginals([a, late], keepingThoseNamedIn: { [] })
+                == PictureRemovalReport(removed: [a], namedElsewhere: [late]))
+        let taken = Attachments.files(linkedFrom: [try readString(note.url)], notesFolder: folder.notes)
+        #expect(taken.map(\.lastPathComponent) == [late.lastPathComponent])
     }
 
     /// A list naming only a file called `true` is not an early build's `true`: the sweep trusts it, and an unlock has

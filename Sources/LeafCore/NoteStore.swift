@@ -401,15 +401,13 @@ public actor NoteStore {
     /// The `plain-links` value a version 3 write gives `text`: the names `PictureSealing.plainLinkNames` finds in the
     /// body and in the whole text, and those `namesPointedAt` finds in the whole text, sorted and separated by spaces.
     /// A list of one file called `true` is written `./true`, which still names it: `true` alone is an early build's
-    /// mark for a list not kept. Nil, the list left out, when the folder of pictures cannot be listed, or a name that
-    /// may show a picture's key cannot be told from a file's: then no one can tell what the note names, and the sweep
-    /// keeps every picture.
+    /// mark for a list not kept. Nil, the list left out, when the folder of pictures cannot be listed: then no one can
+    /// tell what the note names, and the sweep keeps every picture.
     static func plainLinks(of text: NoteText, notesFolder: URL) -> String? {
         let pointed = try? PictureSealing.namesPointedAt(in: text.text, notesFolder: notesFolder)  // nil keeps all
         guard let pointed else { return nil }
-        let linked = [text.body, text.text].map { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
-        guard linked.allSatisfy(\.isComplete) else { return nil }
-        let list = Set(linked.flatMap(\.names) + pointed).sorted().joined(separator: " ")
+        let spans = [text.body, text.text].flatMap { PictureSealing.plainLinkNames(in: $0, notesFolder: notesFolder) }
+        let list = Set(spans + pointed).sorted().joined(separator: " ")
         return list == "true" ? "./true" : list
     }
 

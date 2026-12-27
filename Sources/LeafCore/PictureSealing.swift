@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 qarge
 
+import CryptoKit
 import Foundation
 import MarkdownEngine
 
@@ -21,6 +22,8 @@ public enum PictureSealing {
     /// Leaf's own plain frontmatter key on a version 3 note whose text still links files in `attachments` plain: it
     /// lists their names, which the sweep cannot read in the block, so those files stay.
     static let plainLinksKey = "plain-links"
+    /// What a digest in that list begins with.
+    static let digestMark = "sha256-"
 
     // MARK: The list of plain links
 
@@ -28,29 +31,32 @@ public enum PictureSealing {
     /// link, as the Markdown engine reads them, the file there or not. Each is percent-encoded as Leaf writes links,
     /// parentheses included (audit ED-14), so it is one word that `Attachments.names` finds; sorted, each once.
     ///
-    /// A name that may show a picture's key is listed only when a file has that very name: the list is plain, and a
-    /// sealed link damaged by hand is no sealed link any more. `isComplete` is false when one left out may as well name
-    /// a plain file still to come, from iCloud or another Mac.
-    static func plainLinkNames(in text: String, notesFolder: URL) -> (names: [String], isComplete: Bool) {
+    /// A name that may show a picture's key is listed as it is only when a file has that very name, and by its digest
+    /// otherwise: the list is plain, and a sealed link damaged by hand is no sealed link any more. The digest still
+    /// keeps a plain file with that name, which may come later from iCloud or another Mac.
+    static func plainLinkNames(in text: String, notesFolder: URL) -> [String] {
         let document = MarkdownDocument(text)
         var names: Set<String> = []
-        var isComplete = true
         for span in (0..<document.lineCount).flatMap({ document.spans(inLineAt: $0) }) {
             switch span.kind {
             case .image(let source, _), .link(let source):
                 guard !isSealedSource(source), let url = namedInAttachments(source, notesFolder) else { continue }
                 // The whole path in the folder: a `/` typed into a key leaves only its end in the name.
                 let path = url.path.replacing(Attachments.folder(in: notesFolder).path, with: "")
-                let isDamaged = SealedPicture.isDamagedLink(path)
-                if isDamaged || SealedPicture.beforeAnyKey(path) != path, !isThere(url) {
-                    isComplete = isComplete && isDamaged
-                } else {
-                    names.insert(listed(url.lastPathComponent))
-                }
+                let mayShowKey = SealedPicture.isDamagedLink(path) || SealedPicture.beforeAnyKey(path) != path
+                let name = url.lastPathComponent
+                names.insert(mayShowKey && !isThere(url) ? digest(of: name) : listed(name))
             default: continue
             }
         }
-        return (names.sorted(), isComplete)
+        return names.sorted()
+    }
+
+    /// What stands for `name` in the list where the name may show a picture's key: `sha256-` and the digest of the
+    /// name, its letter case and Unicode form left out, as names are compared. It tells nothing of a key: half of one
+    /// has more values than anyone can try, and less of it leaves the rest unknown.
+    static func digest(of name: String) -> String {
+        digestMark + SHA256.hash(data: Data(name.precomposedStringWithCanonicalMapping.lowercased().utf8)).hex
     }
 
     /// Whether `url` is there, or iCloud has it to bring down.

@@ -19,7 +19,7 @@ class SheetPanel: NSPanel {
     private var heldKeys: [HeldKey] = []
     /// What waits until every key kept was handed on. Final: for a subclass's table the compiler spells
     /// a closure of the main actor another way than here, and Leaf would not link.
-    private final var afterKeys: [@MainActor () -> Void] = []
+    private final var afterKeys: (@MainActor () -> Void)?
     /// Esc and ⌘Q act at once although keys are held: while the notes folder opens, which on a disk that does not
     /// answer may never end.
     var leavesAtOnce = false
@@ -38,7 +38,7 @@ class SheetPanel: NSPanel {
     /// `afterwards` runs once all of them were handed on, those after another New Note among them too. Final, as
     /// `afterKeys`.
     final func releaseKeys(then afterwards: (@MainActor () -> Void)? = nil) {
-        if let afterwards { afterKeys.append(afterwards) }
+        if let afterwards { afterKeys = afterwards }
         // Holds the panel on purpose: the keys kept are always handed on.
         RunLoop.main.perform(inModes: [.default, .modalPanel]) { [self] in MainActor.assumeIsolated { handKeysOn() } }
     }
@@ -50,10 +50,9 @@ class SheetPanel: NSPanel {
         while holds == 0, !heldKeys.isEmpty {
             (NSApp.keyWindow as? SheetPanel ?? self).type(heldKeys.removeFirst())
         }
-        guard holds == 0 else { return }
-        let waiting = afterKeys
-        afterKeys = []
-        for afterwards in waiting { afterwards() }
+        guard holds == 0, let afterwards = afterKeys else { return }
+        afterKeys = nil
+        afterwards()
     }
 
     /// Keys wait for a new note. Those pressed after a ⌘Q among them do not count: it is that quit which asks.

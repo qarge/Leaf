@@ -176,10 +176,13 @@ extension SheetController {
             return pendingLinks.append { [self] in
                 panel.leavesAtOnce = false
                 // Sent away meanwhile, the sheet does not come back over the app in front for an empty note. What was
-                // typed goes into the note, and the sheet hides again.
-                let hasLeft = !isSheetShown && self.hidings != hidings
-                if !hasLeft || panel.isHoldingKeys { await work(self) }
-                panel.releaseKeys { [self] in if hasLeft { hide() } }
+                // typed goes into the note, and the sheet hides again. The last request decides.
+                hidesAfterKeys = self.hidings != hidings && (!isSheetShown || hidesAfterKeys)
+                if !hidesAfterKeys || panel.isHoldingKeys { await work(self) }
+                panel.releaseKeys { [self] in
+                    if hidesAfterKeys { hide() }
+                    hidesAfterKeys = false
+                }
             }
         }
         Task {

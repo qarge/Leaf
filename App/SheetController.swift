@@ -205,6 +205,8 @@ final class SheetController: NSObject {
     private var isSlidingOut = false
     /// Counts the times the sheet was hidden, so that what waited can tell whether it was sent away meanwhile.
     private(set) var hidings = 0
+    /// The sheet is back only for the keys kept for a new note, and hides once they are in it (`holdKeys`).
+    var hidesAfterKeys = false
     /// Counts the slides out: the end of one turned round never takes off the sheet while a later one slides.
     private var slideOuts = 0
     /// The notes are in Spotlight, as `applyAppearanceSettings` last found the setting.

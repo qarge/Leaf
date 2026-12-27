@@ -190,6 +190,7 @@ enum HTMLRenderer {
                 setQuotes(info.quoteDepth, callout: info.callout)
                 out += "<h\(level)>\(inline(spans, of: line, in: text, pictures: pictures))</h\(level)>\n"
             case .paragraph:
+                closeTable()
                 setQuotes(info.quoteDepth, callout: info.callout)
                 let content = inline(spans, of: line, in: text, pictures: pictures)
                 if let item = info.listItem {

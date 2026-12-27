@@ -65,6 +65,12 @@ import Testing
         #expect(document.spans(inLineAt: 1).filter { $0.kind == .tableRule }.count == 1, "the whole delimiter row")
     }
 
+    /// Browsers move text inside a table that is in no cell above it.
+    @Test func textRightUnderATableComesAfterItInHTML() {
+        let html = MarkdownDocument("| a |\n| - |\n| 1 |\ntext\nmore").htmlBody.replacing("\n", with: "")
+        #expect(html.hasSuffix("<td>1</td></tr></table><p>text<br>more</p>"), "\(html)")
+    }
+
     @Test func tablesBecomeHTML() {
         let html = MarkdownDocument("| Name | Size |\n|:--|--:|\n| **Leaf** | 2 MB |\n\nafter").htmlBody
         #expect(html.contains("<table>"))

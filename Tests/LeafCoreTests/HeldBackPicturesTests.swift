@@ -1704,6 +1704,17 @@ import os
                 == PictureRemovalReport(removed: [a], namedElsewhere: [late]))
     }
 
+    /// A name is found in every letter case and Unicode form, and only where the disk would find it: `ı` and `i` are
+    /// two letters to it.
+    @Test func aNameIsFoundInEveryForm() {
+        let same = [
+            ("Straße", "STRASSE"), ("a\u{301}\u{323}", "A\u{323}\u{301}"), ("\u{1EA1}\u{301}", "\u{E1}\u{323}"),
+            ("Й", "и\u{306}"),
+        ]
+        for (name, written) in same { #expect(Attachments.names(name, in: "](attachments/\(written).png)")) }
+        #expect(!Attachments.names("sınır", in: "](attachments/sinir.png)"))
+    }
+
     /// HTML writes some characters of an address as entities, and so may any program that writes HTML into a note.
     @Test(arguments: [
         ("Q&A", "<img src=\"attachments/Q&amp;A.png\">"), ("a b", "<img src=\"attachments/a&#32;b.png\">"),

@@ -130,28 +130,49 @@ extension Attachments {
     /// `readings(of:)`, each `folded`.
     static func foldedReadings(of text: String) -> [[UInt8]] { readings(of: text).map(folded) }
 
-    /// `text` without its letter case (`ẞ`, `ß` and `SS` are `ss`) and with its accents apart from their letters: a
-    /// file's name and the text naming it may differ in both. Letter by letter: Foundation moves the rest of a text for
-    /// every `ß` or `é` it takes apart, and a file of 8 MB took 26 seconds.
+    /// `text` without its letter case (`ẞ`, `ß` and `SS` are `ss`), with its accents apart from their letters and
+    /// several on one letter in one order: a file's name and the text naming it may differ in all of these. Letter by
+    /// letter: Foundation moves the rest of a text for every `ß` or `é` it takes apart, and a file of 8 MB took 26
+    /// seconds.
     static func folded(_ text: String) -> [UInt8] {
-        var known: [Unicode.Scalar: [UInt8]] = [:]
+        var known: [Unicode.Scalar: [(bytes: [UInt8], order: UInt8)]] = [:]  // an accent's order, 0 for a letter
         var folded: [UInt8] = []
         folded.reserveCapacity(text.utf8.count)
+        var accents: [(bytes: [UInt8], order: UInt8)] = []  // of the last letter
+        func endLetter() {
+            guard !accents.isEmpty else { return }
+            for accent in accents.sorted(by: { $0.order < $1.order }) { folded += accent.bytes }
+            accents.removeAll()
+        }
         for scalar in text.unicodeScalars {
             if scalar.isASCII {
+                endLetter()
                 let byte = UInt8(scalar.value)
                 folded.append((UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte) ? byte + 32 : byte)
-            } else if let letters = known[scalar] {
-                folded += letters
-            } else {
-                let lower = String(scalar).lowercased().uppercased().lowercased()
-                let letters = Array(lower.decomposedStringWithCanonicalMapping.utf8)
-                known[scalar] = letters
-                folded += letters
+                continue
+            }
+            let parts = known[scalar] ?? foldedParts(of: scalar)
+            known[scalar] = parts
+            for part in parts {
+                if part.order == 0 {
+                    endLetter()
+                    folded += part.bytes
+                } else {
+                    accents.append(part)
+                }
             }
         }
-        // Nothing is left to take apart: this puts several accents on one letter in one order.
-        return Array(String(decoding: folded, as: UTF8.self).decomposedStringWithCanonicalMapping.utf8)
+        endLetter()
+        return folded
+    }
+
+    /// The letters and accents of one character without its letter case. `ı` stays apart from `i`, as on the disk.
+    private static func foldedParts(of scalar: Unicode.Scalar) -> [(bytes: [UInt8], order: UInt8)] {
+        let letter = String(scalar)
+        let folded = letter == "ı" ? letter : letter.lowercased().uppercased().lowercased()
+        return folded.decomposedStringWithCanonicalMapping.unicodeScalars.map {
+            (Array(String($0).utf8), $0.properties.canonicalCombiningClass.rawValue)
+        }
     }
 
     /// The ways to read the links in `text`: as it is; its punctuation unescaped, as some editors write it
@@ -162,9 +183,10 @@ extension Attachments {
         let unescaped = LinkScheme.unescaped(text)
         let html = HTMLToMarkdown.decodeEntities(unescaped)
         var readings = [text]
-        if unescaped != text { readings.append(unescaped) }
-        if unescaped.contains("%") { readings.append(percentDecoded(unescaped)) }
-        if html != unescaped { readings.append(percentDecoded(html)) }
+        // Bytes: comparing letters takes quadratic time on one with thousands of accents.
+        if !unescaped.utf8.elementsEqual(text.utf8) { readings.append(unescaped) }
+        if unescaped.utf8.contains(UInt8(ascii: "%")) { readings.append(percentDecoded(unescaped)) }
+        if !html.utf8.elementsEqual(unescaped.utf8) { readings.append(percentDecoded(html)) }
         return readings
     }
 

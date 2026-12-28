@@ -57,6 +57,19 @@ import Testing
         #expect(took < .seconds(5))
     }
 
+    /// Thousands of accents on one letter are one `Character`, and putting them in order took a text of 256 kB 18
+    /// seconds.
+    @Test func lookingForAPictureUnderManyAccentsStaysQuick() {
+        let accents = String(repeating: "\u{301}\u{327}", count: 64_000)
+        var isNamed = false
+        let took = ContinuousClock().measure {
+            isNamed = Attachments.names("b.png", in: "a\(accents)&amp;%20a\(accents) b.png")
+        }
+        print("a picture looked for under 256,000 accents: \(took)")
+        #expect(isNamed)
+        #expect(took < .seconds(5))
+    }
+
     /// Every save of an unlocked encrypted note seals it again and writes its `plain-links` list: the text is parsed
     /// twice, its links into the folder resolved and the folder listed. Measured for a long note with a
     /// picture every hundred lines in a folder of a thousand pictures: in a release build about 50 ms, against 18 ms

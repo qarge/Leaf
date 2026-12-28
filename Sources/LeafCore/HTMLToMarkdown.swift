@@ -255,20 +255,20 @@ public enum HTMLToMarkdown {
 
     /// `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numeric references.
     static func decodeEntities(_ text: String) -> String {
-        guard text.contains("&") else { return text }
+        guard text.utf8.contains(UInt8(ascii: "&")) else { return text }
         var result = ""
-        var rest = Substring(text)
+        var rest = text.unicodeScalars[...]
         while let ampersand = rest.firstIndex(of: "&") {
-            result += rest[..<ampersand]
+            result += String(rest[..<ampersand])
             let tail = rest[ampersand...]
             guard let semicolon = tail.prefix(longestEntity).firstIndex(of: ";") else {
                 result += "&"
                 rest = rest[rest.index(after: ampersand)...]
                 continue
             }
-            let name = tail[tail.index(after: tail.startIndex)..<semicolon]
+            let name = String(tail[..<semicolon].dropFirst())
             let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
-            var decoded: String? = named[String(name)]
+            var decoded = named[name]
             if decoded == nil, name.hasPrefix("#") {
                 let digits = name.dropFirst()
                 let value =
@@ -283,7 +283,7 @@ public enum HTMLToMarkdown {
                 rest = rest[rest.index(after: ampersand)...]
             }
         }
-        return result + rest
+        return result + String(rest)
     }
 
     // MARK: Pictures

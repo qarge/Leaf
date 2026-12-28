@@ -659,12 +659,12 @@
         }
       }
     },
-    "A few keys go a long way. The last one shows all of them at any time.": {
+    "A few keys go a long way. The last one shows them all.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Достаточно нескольких клавиш. Последнее сочетание в любой момент покажет их все."
+            "value": "Начните с этих сочетаний. Последнее покажет остальные."
           }
         }
       }

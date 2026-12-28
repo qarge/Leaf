@@ -171,7 +171,7 @@ struct WelcomeView: View {
                 }
             }
         case .inside:
-            WelcomePage("Inside the sheet", "A few keys go a long way. The last one shows all of them at any time.") {
+            WelcomePage("Inside the sheet", "A few keys go a long way. The last one shows them all.") {
                 IconTile(systemImage: "keyboard.fill", colors: Look.Tile.keys, size: Look.TileSize.hero)
             } content: {
                 ScreenCard {

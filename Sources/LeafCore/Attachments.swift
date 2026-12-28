@@ -103,20 +103,55 @@ extension Attachments {
     /// `String`'s own search without letter case took seconds for ten pictures and a thousand notes.
     private static func names(_ name: String, inAnyOf readings: [[UInt8]]) -> Bool {
         let name = folded(name)
-        return readings.contains { text in
-            text.withUnsafeBytes { text in
-                name.withUnsafeBytes { memmem(text.baseAddress, text.count, $0.baseAddress, $0.count) != nil }
+        return readings.contains { offset(of: name, in: $0[...]) != nil }
+    }
+
+    /// What follows each `part` in `text`.
+    static func tails(after part: [UInt8], in text: [UInt8]) -> [ArraySlice<UInt8>] {
+        var tails: [ArraySlice<UInt8>] = []
+        var rest = text[...]
+        while let next = offset(of: part, in: rest) {
+            rest = rest.dropFirst(next + part.count)
+            tails.append(rest)
+        }
+        return tails
+    }
+
+    /// Where `part` first stands in `text`, counted from its start.
+    private static func offset(of part: [UInt8], in text: ArraySlice<UInt8>) -> Int? {
+        text.withUnsafeBytes { text in
+            guard let start = text.baseAddress, let found = memmem(start, text.count, part, part.count) else {
+                return nil
             }
+            return UnsafeRawPointer(found) - start
         }
     }
 
     /// `readings(of:)`, each `folded`.
-    private static func foldedReadings(of text: String) -> [[UInt8]] { readings(of: text).map(folded) }
+    static func foldedReadings(of text: String) -> [[UInt8]] { readings(of: text).map(folded) }
 
-    /// `text` without its letter case and with its accents apart from their letters: a file's name and the text naming
-    /// it may differ in both.
-    private static func folded(_ text: String) -> [UInt8] {
-        Array(text.folding(options: .caseInsensitive, locale: nil).decomposedStringWithCanonicalMapping.utf8)
+    /// `text` without its letter case (`ẞ`, `ß` and `SS` are `ss`) and with its accents apart from their letters: a
+    /// file's name and the text naming it may differ in both. Letter by letter: Foundation moves the rest of a text for
+    /// every `ß` or `é` it takes apart, and a file of 8 MB took 26 seconds.
+    static func folded(_ text: String) -> [UInt8] {
+        var known: [Unicode.Scalar: [UInt8]] = [:]
+        var folded: [UInt8] = []
+        folded.reserveCapacity(text.utf8.count)
+        for scalar in text.unicodeScalars {
+            if scalar.isASCII {
+                let byte = UInt8(scalar.value)
+                folded.append((UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte) ? byte + 32 : byte)
+            } else if let letters = known[scalar] {
+                folded += letters
+            } else {
+                let lower = String(scalar).lowercased().uppercased().lowercased()
+                let letters = Array(lower.decomposedStringWithCanonicalMapping.utf8)
+                known[scalar] = letters
+                folded += letters
+            }
+        }
+        // Nothing is left to take apart: this puts several accents on one letter in one order.
+        return Array(String(decoding: folded, as: UTF8.self).decomposedStringWithCanonicalMapping.utf8)
     }
 
     /// The ways to read the links in `text`: as it is; its punctuation unescaped, as some editors write it

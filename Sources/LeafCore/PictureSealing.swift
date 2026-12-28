@@ -73,8 +73,9 @@ public enum PictureSealing {
     /// another note's title, which an encrypted note's plain list must not show. Throws when the
     /// folder is there, the text points into it, and it cannot be listed.
     static func namesPointedAt(in text: String, notesFolder: URL) throws -> [String] {
-        let lower = Attachments.readings(of: text).joined(separator: "\n").lowercased()
-        let places = [Attachments.folderName + "/", "[["].flatMap { lower.ranges(of: $0).map(\.upperBound) }
+        let places = Attachments.foldedReadings(of: text).flatMap { text in
+            [Attachments.folderName + "/", "[["].flatMap { Attachments.tails(after: Array($0.utf8), in: text) }
+        }
         guard !places.isEmpty else { return [] }  // the folder is not listed on every save for nothing
         var names: [String]
         do {
@@ -89,19 +90,10 @@ public enum PictureSealing {
         }
         names.removeAll { $0.hasPrefix(".") || $0.hasSuffix("." + SealedPicture.fileExtension) }
         guard !names.isEmpty else { return [] }
-        let files = Dictionary(names.map { ($0.lowercased(), $0) }) { $1 }
-        let lengths = Set(files.keys.map(\.count)).sorted()
-        var found: Set<String> = []
-        for place in places {
-            var end = place
-            var walked = 0
-            for length in lengths {
-                guard let next = lower.index(end, offsetBy: length - walked, limitedBy: lower.endIndex) else { break }
-                (end, walked) = (next, length)
-                if let file = files[String(lower[place..<end])] { found.insert(listed(file)) }
-            }
-        }
-        return found.sorted()
+        let files = Dictionary(grouping: names) { Attachments.folded($0)[...] }  // two, where a disk tells case apart
+        let lengths = Set(files.keys.map(\.count))
+        let found = places.flatMap { place in lengths.flatMap { files[place.prefix($0)] ?? [] } }
+        return Set(found.map(listed)).sorted()
     }
 
     /// A file's name as the list writes it: percent-encoded as Leaf writes links, parentheses included, so it is one

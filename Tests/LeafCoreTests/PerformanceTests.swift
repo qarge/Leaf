@@ -46,6 +46,17 @@ import Testing
         #expect(took < .seconds(5))
     }
 
+    /// One long file among the notes is read as fast as many short ones: a letter that is two without its case, as `ß`
+    /// is, moved the rest of the text, and 2 MB of German took 7 seconds. About 0.3 s in a release build.
+    @Test func lookingForAPictureInALongFileStaysQuick() {
+        let text = String(repeating: "Größe & Maß der Straße\n", count: 80_000)
+        var isNamed = true
+        let took = ContinuousClock().measure { isNamed = Attachments.names("Fuß.png", in: text) }
+        print("a picture looked for in 2 MB of German: \(took)")
+        #expect(!isNamed)
+        #expect(took < .seconds(5))
+    }
+
     /// Every save of an unlocked encrypted note seals it again and writes its `plain-links` list: the text is parsed
     /// twice, its links into the folder resolved and the folder listed. Measured for a long note with a
     /// picture every hundred lines in a folder of a thousand pictures: in a release build about 50 ms, against 18 ms

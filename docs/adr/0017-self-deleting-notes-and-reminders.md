@@ -18,6 +18,10 @@ notifications scheduled with the system.
   those chosen before it, are left (a folder that is or holds the notes folder archives nothing in there). Putting a
   note back from the trash renews its day; a conflict copy loses both keys, so it is kept for good. The check runs
   when the notes folder opens, every 30 minutes and when the Mac wakes.
+- Two Macs that edit such a note on different days both write its day, which is no conflict (2026-12-28): a merge
+  settles the two keys first (`SelfDelete.settled`). A period changed on one side only stands, Never included, and of
+  two new days the later one. Two different new periods, or a day Leaf cannot read, are left to the merge by lines,
+  which keeps both versions.
 - A reminder is `(@YYYY-MM-DD HH:mm)` in an unticked task item (Obsidian Reminder's form). Leaf reads the reminders
   from the notes and shows each as a notification when its time comes, from a `Timer`; the time up to which reminders
   were shown is remembered (`Reminder.isDue`), so those that came due while Leaf was not running show when it starts.

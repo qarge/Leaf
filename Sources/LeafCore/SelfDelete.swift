@@ -53,6 +53,40 @@ public enum SelfDelete {
         return text
     }
 
+    /// The three texts of a merge with one choice and one day in all of them, so that these lines are no conflict: two
+    /// Macs that edit a note on different days both write its day. A choice changed on one side stands, Never included,
+    /// and of two new days the later one. Unchanged, so that a conflict keeps both, when each side chose something else
+    /// or wrote a day Leaf cannot read.
+    static func settled(base: NoteText, ours: NoteText, theirs: NoteText) -> (
+        base: NoteText, ours: NoteText, theirs: NoteText
+    ) {
+        /// The side whose value of `key` stands, nil when each changed it to another.
+        func side(changing key: String) -> NoteText? {
+            if ours[key] == base[key] || ours[key] == theirs[key] { return theirs }
+            return theirs[key] == base[key] ? ours : nil
+        }
+        guard [base, ours, theirs].contains(where: { $0[periodKey] != nil }),  // a day alone is not Leaf's
+            let period = side(changing: periodKey).map({ $0[periodKey] })
+        else { return (base, ours, theirs) }
+        var day: String?
+        if period != nil {
+            if let side = side(changing: dateKey) {
+                day = side[dateKey]
+            } else if let ourDay = date(of: ours), let theirDay = date(of: theirs) {
+                day = (ourDay > theirDay ? ours : theirs)[dateKey]
+            } else {
+                return (base, ours, theirs)
+            }
+        }
+        func settled(_ text: NoteText) -> NoteText {
+            var text = text
+            text[periodKey] = period
+            text[dateKey] = day
+            return text
+        }
+        return (settled(base), settled(ours), settled(theirs))
+    }
+
     /// Whether the note's day has come. A pinned note is never due.
     public static func isDue(_ text: NoteText, today: Date, calendar: Calendar = .current) -> Bool {
         guard text[NoteStore.pinnedKey] != "true", let date = date(of: text, calendar: calendar) else { return false }

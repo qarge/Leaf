@@ -433,8 +433,9 @@ public actor NoteStore {
             text[PictureSealing.plainLinksKey] = nil
             return text.text
         }
+        let sides = SelfDelete.settled(base: NoteText(parsing: ancestor), ours: ours, theirs: theirs)
         return TextMerge.merge(
-            base: unlisted(NoteText(parsing: ancestor)), ours: unlisted(ours), theirs: unlisted(theirs))
+            base: unlisted(sides.base), ours: unlisted(sides.ours), theirs: unlisted(sides.theirs))
     }
 
     /// Renames the file to match the note title. Call when the sheet hides or the note is switched,

@@ -974,6 +974,54 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
     }
 
+    /// Two Macs that edit a self-deleting note on different days both write the day it goes: that is no conflict. A new
+    /// choice made on one of them stands, and of two days the later one.
+    @Test(
+        arguments: [
+            ("delete-after: 7\ndeletes: 2030-10-25\n", "delete-after: 7\ndeletes: 2030-10-25\n"),
+            ("delete-after: 7\ndeletes: 2030-10-23\n", "delete-after: 7\ndeletes: 2030-10-24\n"),
+            ("delete-after: 1\ndeletes: 2030-10-20\n", "delete-after: 1\ndeletes: 2030-10-24\n"),
+            ("", ""),
+        ], [true, false])
+    func theDayANoteGoesIsNoConflict(keys: (theirs: String, merged: String), isTheChoiceMadeHere: Bool) async throws {
+        func text(_ keys: String, _ body: String) -> String {
+            "---\nid: 0A0A0A0A-0000-4000-8000-000000000001\n\(keys)---\n\(body)"
+        }
+        let url = try folder.write(text("delete-after: 7\ndeletes: 2030-10-22\n", "one\n\ntwo"), to: "Plan.md")
+        var note = try await store.open(url)
+        var sides = [
+            text("delete-after: 7\ndeletes: 2030-10-24\n", "ONE\n\ntwo"), text(keys.theirs, "one\n\nTWO"),
+        ]
+        if isTheChoiceMadeHere { sides.reverse() }
+        try folder.write(sides[1], to: "Plan.md")
+
+        note.text = NoteText(parsing: sides[0])
+        note = try await store.save(note)
+
+        #expect(try folder.markdownFiles().count == 1, "no conflict copy")
+        #expect(try readString(note.url) == text(keys.merged, "ONE\n\nTWO"))
+    }
+
+    /// Lines like Leaf's own that Leaf did not write are merged as any other: a day without a period stays, and two
+    /// that Leaf cannot read are a conflict, which keeps both.
+    @Test(arguments: [
+        ("deletes: old mail", "deletes: old mail", 1),
+        ("delete-after: 7\ndeletes: ", "delete-after: 7\ndeletes: soon", 2),
+    ])
+    func linesLikeTheDayANoteGoesAreNotLost(base: String, ours: String, files: Int) async throws {
+        func text(_ keys: String, _ body: String) -> String { "---\nid: \(UUID().uuidString)\n\(keys)\n---\n\(body)" }
+        let original = text(base, "one\n\ntwo")
+        var note = try await store.open(try folder.write(original, to: "Plan.md"))
+        let theirs = original.replacing("two", with: "TWO")
+        try folder.write(files == 1 ? theirs : theirs.replacing("deletes: ", with: "deletes: later"), to: "Plan.md")
+
+        note.text = NoteText(parsing: original.replacing(base, with: ours).replacing("one", with: "ONE"))
+        note = try await store.save(note)
+
+        #expect(try readString(note.url).contains(ours + "\n---"))
+        #expect(try folder.markdownFiles().count == files)
+    }
+
     /// Set to Never and moved on another Mac, the note is followed: left at its old place with its old day, it would go
     /// to the trash with what was typed since.
     @Test func aNoteThatStoppedDeletingItselfAndMovedIsFollowed() async throws {

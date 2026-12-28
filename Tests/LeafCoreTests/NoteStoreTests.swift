@@ -974,6 +974,23 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
     }
 
+    /// Renamed outside and brought here as a new file, the note is not an older copy that kept its name, though a pin
+    /// is all that tells their lines apart.
+    @Test func aRenamedNoteIsNotSavedIntoAnOldCopyWithItsName() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let text = try readString(note.url)
+        let copy = try folder.write(text.replacing("id: ", with: "pinned: true\nid: "), to: "Old/Plan.md")
+        try FileManager.default.setAttributes([.modificationDate: Date() - 60], ofItemAtPath: copy.path)
+        try FileManager.default.removeItem(at: note.url)
+        let place = try folder.write(text, to: "Plan for May.md")
+
+        note.body = "# Plan\none\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
+    }
+
     /// Two Macs that edit a self-deleting note on different days both write the day it goes: that is no conflict. A new
     /// choice made on one of them stands, and of two days the later one.
     @Test(

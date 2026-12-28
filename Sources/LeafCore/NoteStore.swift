@@ -538,9 +538,9 @@ public actor NoteStore {
                 else { continue }
                 rank += 1
                 if found.modified <= own.modified {
-                    // A pin or a colour set on another Mac keeps the date.
                     guard Self.holdsEveryLine(of: string, Data(text.utf8)) else { continue }
-                    rank += 1
+                    // A pin or a colour set on another Mac keeps the date; an older file is rather a copy.
+                    rank += own.modified.timeIntervalSince(found.modified) < 1 ? 1 : 5
                 }
             }
             if rank == 0 { return file }

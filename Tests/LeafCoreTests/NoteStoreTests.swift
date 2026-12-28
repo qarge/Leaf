@@ -952,6 +952,61 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none\n\ntwo")
     }
 
+    /// Moved and pinned on another Mac, whose file keeps its date, the note is not the copy beside it either, though
+    /// that has the very bytes Leaf wrote last.
+    @Test func aNotePinnedAndMovedIsNotSavedIntoACopyBesideIt() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        let date = try #require(FileManager.default.attributesOfItem(atPath: note.url.path)[.modificationDate] as? Date)
+        let place = try moveOutside(note, to: "Work/Plan.md")
+        var pinned = NoteText(parsing: try readString(place))
+        pinned["pinned"] = "true"
+        try Data(pinned.text.utf8).write(to: place, options: .atomic)  // a new file, as iCloud brings it
+        // Setting a date rounds it, now and then to a later one: a millisecond keeps it clear of that.
+        try FileManager.default.setAttributes([.modificationDate: date - 0.001], ofItemAtPath: place.path)
+
+        note.body = "# Plan\none\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(NoteText(parsing: try readString(place))["pinned"] == "true")
+        #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
+    }
+
+    /// Set to Never and moved on another Mac, the note is followed: left at its old place with its old day, it would go
+    /// to the trash with what was typed since.
+    @Test func aNoteThatStoppedDeletingItselfAndMovedIsFollowed() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        note.text = SelfDelete.setting(1, on: note.text, today: Date())
+        note = try await store.save(note)
+        let place = try moveOutside(note, to: "Work/Plan.md")
+        let never = SelfDelete.setting(nil, on: NoteText(parsing: try readString(place)), today: Date())
+        try Data(never.text.utf8).write(to: place, options: .atomic)
+
+        note.body = "# Plan\none\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(SelfDelete.period(of: note.text) == nil)
+        #expect(try allMarkdownFiles() == ["Work/Plan.md"])
+    }
+
+    /// A copy whose day comes sooner is from before the note was edited: what is typed now would go with it.
+    @Test func aCopyThatDeletesItselfSoonerIsNotTakenForTheNote() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        note.text = SelfDelete.setting(1, on: note.text, today: Date(timeIntervalSinceNow: -5 * 86_400))
+        note = try await store.save(note)
+        let copy = folder.notes.appending(path: "A copy.md")
+        try FileManager.default.copyItem(at: note.url, to: copy)
+        note.text = SelfDelete.renewed(note.text, today: Date())
+        note = try await store.save(note)
+        try FileManager.default.removeItem(at: note.url)
+        note.body = "# Plan\none, more"
+        #expect(try await store.save(note).url.lastPathComponent == "Plan.md")
+        #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
+    }
+
     /// The very file Leaf wrote is the note whatever another program did in it: a line deleted there is merged, not
     /// brought back by a second file under the old name.
     @Test func aNoteMovedAndShortenedOutsideIsFollowed() async throws {

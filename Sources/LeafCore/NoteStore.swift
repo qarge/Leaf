@@ -498,8 +498,10 @@ public actor NoteStore {
     /// sealed where the note is plain: the file is the one with the bytes Leaf read or wrote last, of the hash `base`,
     /// or else one written later with lines added, or with the same lines but for Leaf's own keys (`text`, nil when
     /// they are sealed or not known), so that a merge takes nothing out of the note. A date tells a copy from before
-    /// lines were deleted, unless the copy was written since: then they come back. Of several, one that kept the note's
-    /// file name comes first: a copy or a second hard link beside it has another one.
+    /// lines were deleted, unless the copy was written since: then they come back. A file that deletes itself
+    /// sooner than the note is a copy from before Delete When Unused was changed or the note was edited: it would take
+    /// the note into the trash. Of several files, one that kept the note's name comes first: a copy or a second hard
+    /// link beside it has another one.
     private func movedFile(of id: UUID, from url: URL, base: String?, text: String?) -> URL? {
         let manager = FileManager.default
         let evicted = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
@@ -527,30 +529,31 @@ public actor NoteStore {
             guard !taken.contains(where: { $0.isSameFile(as: found) }),
                 let data = try? Data(contentsOf: file)  // gone since it was found: not the one
             else { continue }
-            let keepsName = file.lastPathComponent == name
-            let rank: Int
-            if SHA256.hash(data: data).hex == base {
-                guard !keepsName else { return file }
-                rank = 2
-            } else if let text, let own, let found, Self.holdsEveryLine(of: text, data) {
-                if found.modified > own.modified {
-                    rank = keepsName ? 1 : 3
-                } else if Self.holdsEveryLine(of: String(decoding: data, as: UTF8.self), Data(text.utf8)) {
-                    rank = keepsName ? 4 : 5  // a pin or a colour set on another Mac keeps the date
-                } else {
-                    continue
+            let string = String(decoding: data, as: UTF8.self)
+            var rank = file.lastPathComponent == name ? 0 : 3
+            if SHA256.hash(data: data).hex != base {
+                guard let text, let own, let found, Self.holdsEveryLine(of: text, data),
+                    Self.selfDeleteDay(of: string) >= Self.selfDeleteDay(of: text)
+                else { continue }
+                rank += 1
+                if found.modified <= own.modified {
+                    // A pin or a colour set on another Mac keeps the date.
+                    guard Self.holdsEveryLine(of: string, Data(text.utf8)) else { continue }
+                    rank += 1
                 }
-            } else {
-                continue
             }
+            if rank == 0 { return file }
             if rank < best?.rank ?? .max { best = (file, rank) }
         }
         return best?.file
     }
 
-    /// Whether the note file `data`, not sealed, holds every line a person wrote in `text`, in the same order, and goes
-    /// after as many days without an edit: a copy from before Delete When Unused was changed would bring the old choice
-    /// back, and the note into the trash with it.
+    /// The day a note that says `text` deletes itself, the distant future for one that never does.
+    private static func selfDeleteDay(of text: String) -> Date {
+        SelfDelete.date(of: NoteText(parsing: text)) ?? .distantFuture
+    }
+
+    /// Whether the note file `data`, not sealed, holds every line a person wrote in `text`, in the same order.
     private static func holdsEveryLine(of text: String, _ data: Data) -> Bool {
         guard let string = String(validating: data, as: UTF8.self) else { return false }
         func lines(_ note: NoteText) -> [String] {
@@ -559,12 +562,9 @@ public actor NoteStore {
             return note.text.components(separatedBy: "\n")
         }
         let found = NoteText(parsing: string)
-        let wanted = NoteText(parsing: text)
-        guard !NoteCipher.isSealed(found.body), SelfDelete.period(of: found) == SelfDelete.period(of: wanted) else {
-            return false
-        }
+        guard !NoteCipher.isSealed(found.body) else { return false }
         var rest = lines(found)[...]
-        return lines(wanted).allSatisfy { line in
+        return lines(NoteText(parsing: text)).allSatisfy { line in
             guard let place = rest.firstIndex(of: line) else { return false }
             rest = rest[(place + 1)...]
             return true

@@ -1704,6 +1704,17 @@ import os
                 == PictureRemovalReport(removed: [a], namedElsewhere: [late]))
     }
 
+    /// HTML writes some characters of an address as entities, and so may any program that writes HTML into a note.
+    @Test(arguments: [
+        ("Q&A", "<img src=\"attachments/Q&amp;A.png\">"), ("a b", "<img src=\"attachments/a&#32;b.png\">"),
+        ("a &lt; b", "![](attachments/a%20&lt;%20b.png)"),
+    ])
+    func aLinkWithHTMLEntitiesKeepsItsPicture(name: String, link: String) async throws {
+        let linked = try picture(name)
+        try write(link, to: "Photo.md")
+        #expect(await store.removeOriginals([linked], keepingThoseNamedIn: { [] }).namedElsewhere == [linked])
+    }
+
     /// A file renamed in Finder in its letter case only is the same file on this disk. A letter other than ASCII has
     /// other digits as a capital, so a link that writes them percent-encoded names it only once they are decoded.
     @Test(

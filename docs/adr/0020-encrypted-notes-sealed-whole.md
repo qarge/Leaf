@@ -64,7 +64,8 @@ or program on the Mac. The owner decided (2026-12-06):
   points at (`namesPointedAt`; an iCloud placeholder counts as its file). A list of one file called `true` is written
   `./true`, so it cannot be read as an older build's value. It is empty (`plain-links:`) when there are none, and every
   version 3 write carries it, except when the folder of pictures cannot be listed: the key is then left out, and the
-  note is unknown. Links are read in any letter case, percent-encoded letters included (`Attachments.readings`).
+  note is unknown. Links are read in any letter case, percent-encoded letters and HTML's entities included
+  (`Attachments.readings`).
   A sealed link damaged by hand is no sealed link any more, and its name holds the picture's key, whole or in part
   (2026-12-27). A name with `.leafpic` or `#key=` in it, or one that looks like a key, is therefore listed only
   when a file has that very name. Without one, what is left of a sealed link (the first two) names no plain file and is

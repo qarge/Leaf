@@ -233,6 +233,15 @@ import Testing
         #expect(exists(photo))
     }
 
+    /// A link is decoded once: `a%2520b.png` leads to `a%20b.png`, and `a b.png` is another picture.
+    @Test func aPictureWithAnotherOnesEncodedNameStays() async throws {
+        let linked = try picture("a%20b")
+        let other = try picture("a b")
+        try await store.deleteForever(try write("![](attachments/a%2520b.png)", to: ".trash/Gone.md"))
+        #expect(!exists(linked))
+        #expect(exists(other))
+    }
+
     /// A place that is a link, pointed elsewhere while the walk reads, leads to a folder the walk did not read: every
     /// picture stays.
     @Test func aLinkPointedElsewhereDuringTheWalkKeepsEveryPicture() throws {

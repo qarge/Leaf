@@ -96,41 +96,40 @@ extension Attachments {
     /// A larger file is not read when looking for links: a note that large keeps every picture, any other is no note.
     static let largestLinkingFile = 16 * 1024 * 1024
 
-    /// Every way a note can write `name`, from both of its Unicode forms (a file name and the text naming it may differ
-    /// there; a form is chosen before encoding, which leaves no letter to change): as it is, percent-encoded as Leaf
-    /// writes paths now (parentheses too, audit ED-14), and as Leaf wrote them before 2026-09-23 and Obsidian and
-    /// Typora still do (parentheses kept).
-    static func spellings(of name: String) -> Set<String> {
-        let keepingParentheses = CharacterSet.urlPathAllowed
-        let encodingParentheses = linkCharacters
-        return Set(
-            [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping].flatMap { form in
-                [
-                    form, form.addingPercentEncoding(withAllowedCharacters: keepingParentheses),
-                    form.addingPercentEncoding(withAllowedCharacters: encodingParentheses),
-                ].compactMap(\.self)
-            })
-    }
+    /// Whether `text` holds the file name `name`, however a link writes it (`readings`), in any letter case.
+    static func names(_ name: String, in text: String) -> Bool { names(name, inAnyOf: foldedReadings(of: text)) }
 
-    /// Whether `text` holds the file name `name`, in any spelling a link may give it and in any letter case.
-    static func names(_ name: String, in text: String) -> Bool { names(name, inAnyOf: readings(of: text)) }
-
-    /// `names(_:in:)` for a text whose `readings` are made already, to ask it for many names.
-    private static func names(_ name: String, inAnyOf readings: [String]) -> Bool {
-        let spellings = spellings(of: name)
+    /// `names(_:in:)` for a text whose readings are folded already, to ask it for many names. Bytes are searched:
+    /// `String`'s own search without letter case took seconds for ten pictures and a thousand notes.
+    private static func names(_ name: String, inAnyOf readings: [[UInt8]]) -> Bool {
+        let name = folded(name)
         return readings.contains { text in
-            spellings.contains { text.range(of: $0, options: .caseInsensitive) != nil }
+            text.withUnsafeBytes { text in
+                name.withUnsafeBytes { memmem(text.baseAddress, text.count, $0.baseAddress, $0.count) != nil }
+            }
         }
     }
 
-    /// The ways to read the links in `text`: as it is, its punctuation unescaped, as some editors write it
-    /// (`my\_cat.png`), and what is percent-encoded decoded. A letter other than ASCII has other digits as a capital:
-    /// `снимок.png` written that way names `Снимок.png` only once it is decoded.
+    /// `readings(of:)`, each `folded`.
+    private static func foldedReadings(of text: String) -> [[UInt8]] { readings(of: text).map(folded) }
+
+    /// `text` without its letter case and with its accents apart from their letters: a file's name and the text naming
+    /// it may differ in both.
+    private static func folded(_ text: String) -> [UInt8] {
+        Array(text.folding(options: .caseInsensitive, locale: nil).decomposedStringWithCanonicalMapping.utf8)
+    }
+
+    /// The ways to read the links in `text`: as it is; its punctuation unescaped, as some editors write it
+    /// (`my\_cat.png`); what is percent-encoded decoded, as Leaf and other programs write a link's path, whichever
+    /// characters they keep; and as HTML writes it (`Q&amp;A.png`). Each is decoded once: `a%2520b.png` leads to
+    /// `a%20b.png`, never to `a b.png`.
     static func readings(of text: String) -> [String] {
-        let unescaped = text.contains("\\") ? LinkScheme.unescaped(text) : text
+        let unescaped = LinkScheme.unescaped(text)
+        let html = HTMLToMarkdown.decodeEntities(unescaped)
         var readings = [text]
         if unescaped != text { readings.append(unescaped) }
         if unescaped.contains("%") { readings.append(percentDecoded(unescaped)) }
+        if html != unescaped { readings.append(percentDecoded(html)) }
         return readings
     }
 
@@ -293,7 +292,7 @@ extension Attachments {
                 guard let data = try? Data(contentsOf: file) else { return nil }  // unknown too
                 let text = String(decoding: data, as: UTF8.self)
                 guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
-                let readings = readings(of: text)
+                let readings = foldedReadings(of: text)
                 unnamed = unnamed.filter { !names($0.lastPathComponent, inAnyOf: readings) }
             }
             if isUnreadable { return nil }
@@ -302,7 +301,7 @@ extension Attachments {
             guard let texts = entryTexts(in: journal) else { return nil }
             for text in texts {
                 guard canRead(text, asking: pictures, trustsVersion3: trustsVersion3) else { return nil }
-                let readings = readings(of: text)
+                let readings = foldedReadings(of: text)
                 unnamed = unnamed.filter { !names($0.lastPathComponent, inAnyOf: readings) }
             }
         }

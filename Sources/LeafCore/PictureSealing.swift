@@ -89,8 +89,7 @@ public enum PictureSealing {
         }
         names.removeAll { $0.hasPrefix(".") || $0.hasSuffix("." + SealedPicture.fileExtension) }
         guard !names.isEmpty else { return [] }
-        var files: [String: String] = [:]  // by each spelling, lowercased
-        for file in names { for spelling in Attachments.spellings(of: file) { files[spelling.lowercased()] = file } }
+        let files = Dictionary(names.map { ($0.lowercased(), $0) }) { $1 }
         let lengths = Set(files.keys.map(\.count)).sorted()
         var found: Set<String> = []
         for place in places {

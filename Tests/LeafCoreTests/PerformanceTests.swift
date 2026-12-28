@@ -27,6 +27,25 @@ import Testing
         #expect(took < .seconds(2))
     }
 
+    /// Deleting a note forever looks for its pictures in every note on the store's own queue, where a save waits for
+    /// it: `String`'s search without letter case took 12 seconds for these. About 0.4 s in a release build.
+    @Test func lookingForTenPicturesInAThousandNotesStaysQuick() throws {
+        let folder = try TemporaryFolder()
+        let line = "Text with **bold**, [a link](https://example.com/a%20b), an \\_escape\\_ и кириллица.\n"
+        for index in 0..<1_000 {
+            try folder.write(String(repeating: line, count: 35), to: "Note \(index).md")
+        }
+        let pictures = try (0..<10).map { try folder.picture("Pasted \($0)") }
+        var named: Set<URL>?
+        let took = ContinuousClock().measure {
+            named = Attachments.stillNamed(
+                pictures, inFilesUnder: [folder.notes], skipping: Attachments.folder(in: folder.notes))
+        }
+        print("ten pictures looked for in 1,000 notes of 3 KB: \(took)")
+        #expect(named == [])
+        #expect(took < .seconds(5))
+    }
+
     /// Every save of an unlocked encrypted note seals it again and writes its `plain-links` list: the text is parsed
     /// twice, its links into the folder resolved and the folder listed. Measured for a long note with a
     /// picture every hundred lines in a folder of a thousand pictures: in a release build about 50 ms, against 18 ms

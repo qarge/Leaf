@@ -22,10 +22,10 @@ Obsidian's: ordinary files in one clear place, whose link to their notes is trac
 - **What counts as naming it.** Every file under the notes folder (notebooks, the archive and Leaf's trash included;
   other hidden folders and `attachments/` itself left out) and in an archive kept elsewhere (the one in use and those
   chosen before it, whose notes stay where they are; 2026-12-09), up to 16 MB, is read. A file names a picture when its
-  text holds the picture's file name as it is or percent-encoded as Leaf writes paths, in either Unicode form, ignoring
-  case. That is deliberately loose: `![[Name.png]]`, HTML, reference links and other apps' files all keep a picture. A
-  wrong guess only ever keeps a file. An archive another Mac sharing the notes folder keeps outside it is not known on
-  this one (review of the past-archives fix).
+  text holds the picture's file name as it is, percent-encoded, with its punctuation escaped or with HTML's entities
+  (`Attachments.readings`), in either Unicode form, ignoring case. That is deliberately loose: `![[Name.png]]`, HTML,
+  reference links and other apps' files all keep a picture. A wrong guess only ever keeps a file. An archive another Mac
+  sharing the notes folder keeps outside it is not known on this one (review of the past-archives fix).
 - **When unsure, nothing goes.** A file that cannot be read, or a note iCloud has not downloaded yet (`.icloud`
   placeholder), keeps every picture. So does an `attachments/` that is itself a link: notes kept elsewhere may use
   that folder too, and nothing here reads them (2026-12-25). The sheet saves what is being typed (and every sticky

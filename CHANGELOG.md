@@ -118,7 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When two Macs change a note at once, iCloud keeps one version and used to hide the other from Leaf. The other one is now kept beside it as a conflict copy.
 - Back, a reminder and a link no longer open a note that is in the trash.
 - Deleting notes forever held up saving for seconds in a folder with many notes, while Leaf looked for their pictures in the others. It takes a fraction of a second now.
-- A self-deleting note edited on two Macs on different days got a conflict copy each time, and Never chosen on one of them could be lost. The two merge now: the new choice stands, and its days count from the later edit.
+- A self-deleting note edited on two Macs on different days got a conflict copy each time, and Never chosen on one of them could be lost. The two merge now: the new choice stands, and its days count from the later edit. A copy made after a crash no longer deletes itself either.
 - Delete When Unused left only the archive in use alone; notes in an archive chosen before it are safe from it too.
 - A notebook can no longer be named Attachments or Archive, in any letter case: its notes vanished from the gallery. Notes already in such a folder show again.
 - A note that arrived (from another Mac, say) while its notebook was being deleted was deleted with the folder. It stays now, and so does the folder.

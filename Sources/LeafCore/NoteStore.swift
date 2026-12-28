@@ -1769,11 +1769,8 @@ public actor NoteStore {
             try Self.coordinated(writing: entry.url) { try Self.safeWrite(data, to: $0) }
             return .restored(entry.url)
         }
-        var text = NoteText(parsing: entry.text)
-        text[Self.idKey] = UUID().uuidString
-        let copy = NoteNaming.conflictURL(
-            for: entry.url, date: Date(), isEncrypted: NoteCipher.isSealed(text.body))
-        try Self.coordinated(writing: copy) { try Self.safeWrite(Data(text.text.utf8), to: $0) }
+        var copy = entry.url
+        try Self.coordinated(writing: entry.url) { copy = try Self.writeConflictCopy(data, of: $0) }
         return .savedAsConflictCopy(copy)
     }
 

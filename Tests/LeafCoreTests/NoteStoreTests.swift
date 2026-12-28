@@ -1402,4 +1402,23 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == "journaled")
         #expect(try folder.journalFiles().isEmpty)
     }
+
+    /// The copy recovery makes is kept for good, as any conflict copy is: its day may have passed since the crash, and
+    /// the text typed before it would go to the trash unseen.
+    @Test func aCopyMadeByRecoveryDoesNotDeleteItself() async throws {
+        let note = try await store.savedNote("base")
+        let text = "---\nid: \(note.id)\ndelete-after: 1\ndeletes: 2026-10-01\n---\njournaled"
+        try await store.writeJournal(.init(id: note.id, url: note.url, text: text, base: "0000"))
+        try Data("changed elsewhere".utf8).write(to: note.url)
+
+        guard case .savedAsConflictCopy(let copy) = try #require(try await store.recoverPendingSaves().first) else {
+            Issue.record("expected a conflict copy")
+            return
+        }
+        let kept = NoteText(parsing: try readString(copy))
+        #expect(kept.body == "journaled")
+        #expect(kept["delete-after"] == nil)
+        #expect(kept["deletes"] == nil)
+        #expect(kept["id"] != note.id.uuidString)
+    }
 }

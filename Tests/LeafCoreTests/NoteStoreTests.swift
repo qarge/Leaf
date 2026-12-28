@@ -991,6 +991,26 @@ import os
         #expect(NoteText(parsing: try readString(copy)).body == "# Plan\none")
     }
 
+    /// A pin set here keeps the file's date too: the note, moved and coloured on another Mac, is still told from the
+    /// copy beside it, which has the very bytes Leaf wrote last.
+    @Test func aNotePinnedHereAndMovedIsNotSavedIntoACopyBesideIt() async throws {
+        var note = try await store.savedNote("# Plan\none")
+        let date = Date(timeIntervalSinceNow: -600)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: note.url.path)
+        note = try await store.setPinned(true, for: note)
+        try FileManager.default.copyItem(at: note.url, to: folder.notes.appending(path: "Plan copy.md"))
+        let text = try readString(note.url)
+        try FileManager.default.removeItem(at: note.url)
+        let place = try folder.write(text.replacing("id: ", with: "color: red\nid: "), to: "Work/Plan.md")
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: place.path)
+
+        note.body = "# Plan\none\ntwo"
+        note = try await store.save(note)
+
+        #expect(note.url.isSameFile(as: place))
+        #expect(NoteText(parsing: try readString(place))["color"] == "red")
+    }
+
     /// Two Macs that edit a self-deleting note on different days both write the day it goes: that is no conflict. A new
     /// choice made on one of them stands, and its days count from the later edit.
     @Test(

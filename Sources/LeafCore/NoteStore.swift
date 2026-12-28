@@ -1650,6 +1650,7 @@ public actor NoteStore {
         if let modified {
             try? FileManager.default.setAttributes(  // as above
                 [.modificationDate: modified], ofItemAtPath: saved.url.path)
+            identities[saved.id] = FileIdentity(of: saved.url)  // with the date it keeps
         }
         return saved
     }

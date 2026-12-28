@@ -508,7 +508,7 @@ enum InlineParser {
 
     // MARK: Reading characters
 
-    private static func isASCIIPunctuation(_ unit: UInt16) -> Bool {
+    static func isASCIIPunctuation(_ unit: UInt16) -> Bool {
         (0x21...0x2F).contains(unit) || (0x3A...0x40).contains(unit) || (0x5B...0x60).contains(unit)
             || (0x7B...0x7E).contains(unit)
     }

@@ -23,6 +23,16 @@ public enum LinkScheme {
     /// A link's destination without the backslashes that escape the punctuation after them: `Foo_\(bar\)` leads to
     /// `Foo_(bar)`. The parser gives a destination as written; read its scheme only after this.
     public static func unescaped(_ destination: String) -> String {
-        destination.replacing(/\\([!-\/:-@\[-`{-~])/) { $0.1 }
+        guard destination.utf8.contains(UInt8(ascii: "\\")) else { return destination }
+        let c = Array(destination.utf16)
+        var units: [UInt16] = []
+        units.reserveCapacity(c.count)
+        var i = 0
+        while i < c.count {
+            if c[i] == ascii("\\"), i + 1 < c.count, InlineParser.isASCIIPunctuation(c[i + 1]) { i += 1 }
+            units.append(c[i])
+            i += 1
+        }
+        return String(decoding: units, as: UTF16.self)
     }
 }

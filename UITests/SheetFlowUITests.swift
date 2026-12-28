@@ -1084,12 +1084,13 @@ final class SheetFlowUITests: XCTestCase {
         // Settings are a lazy stack: the cards exist once they are scrolled into view.
         let settings = app.scrollViews.firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        for _ in 0..<10 where !(archiveSwitch.isHittable && template.isHittable) {
-            settings.scroll(byDeltaX: 0, deltaY: -200)
-        }
-        XCTAssertTrue(archiveSwitch.isHittable && template.isHittable, "the Storage and Templates cards show")
+        for _ in 0..<10 where !archiveSwitch.isHittable { settings.scroll(byDeltaX: 0, deltaY: -200) }
+        XCTAssertTrue(archiveSwitch.isHittable, "the Storage card shows")
 
         archiveSwitch.click()  // off: the archived note is counted first
+        // One after the other: a scroll can pass the place where both are in view.
+        for _ in 0..<10 where !template.isHittable { settings.scroll(byDeltaX: 0, deltaY: -100) }
+        XCTAssertTrue(template.isHittable, "the Templates card shows")
         template.click()
         template.typeText("Idea")
         let leave = app.buttons["leaveArchivedButton"]
@@ -1102,6 +1103,7 @@ final class SheetFlowUITests: XCTestCase {
 
         // A size half typed as the question comes is put back, not settled at 8.
         let size = app.textFields["fontSizeField"]
+        for _ in 0..<10 where !archiveSwitch.isHittable { settings.scroll(byDeltaX: 0, deltaY: 100) }
         archiveSwitch.click()  // counted again, while the Writing card scrolls into view
         settings.scroll(byDeltaX: 0, deltaY: 5000)  // to the top at once: each scroll takes a second of the count
         for _ in 0..<10 where !size.isHittable { settings.scroll(byDeltaX: 0, deltaY: -150) }

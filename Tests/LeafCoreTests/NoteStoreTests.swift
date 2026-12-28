@@ -992,13 +992,16 @@ import os
     }
 
     /// Two Macs that edit a self-deleting note on different days both write the day it goes: that is no conflict. A new
-    /// choice made on one of them stands, and of two days the later one.
+    /// choice made on one of them stands, and its days count from the later edit.
     @Test(
         arguments: [
             ("delete-after: 7\ndeletes: 2030-10-25\n", "delete-after: 7\ndeletes: 2030-10-25\n"),
             ("delete-after: 7\ndeletes: 2030-10-23\n", "delete-after: 7\ndeletes: 2030-10-24\n"),
-            ("delete-after: 1\ndeletes: 2030-10-20\n", "delete-after: 1\ndeletes: 2030-10-24\n"),
-            ("", ""),
+            ("delete-after: 1\ndeletes: 2030-10-20\n", "delete-after: 1\ndeletes: 2030-10-20\n"),
+            (
+                "delete-after: 7\ndeletes: 2030-10-24\npinned: true\n",
+                "delete-after: 7\ndeletes: 2030-10-24\npinned: true\n"
+            ), ("", ""),
         ], [true, false])
     func theDayANoteGoesIsNoConflict(keys: (theirs: String, merged: String), isTheChoiceMadeHere: Bool) async throws {
         func text(_ keys: String, _ body: String) -> String {

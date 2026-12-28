@@ -29,6 +29,38 @@ import Testing
         #expect(try SelfDelete.renewed(note, today: day(2026, 12, 28), calendar: calendar)["deletes"] == "2027-01-04")
     }
 
+    /// What a merge makes of the two keys, each side written "period/day"; "unsettled" ones are left to the merge by
+    /// lines.
+    @Test(arguments: [
+        ("7/2026-10-20", "7/2026-10-22", "7/2026-10-22", "7/2026-10-22"),
+        ("7/2026-10-20", "7/2026-10-22", "/", "/"),
+        // An older day from the other side, or a shorter period chosen days ago, takes nothing typed today.
+        ("1/2026-10-16", "1/2026-10-16", "1/2026-10-15", "1/2026-10-16"),
+        ("30/2026-11-14", "30/2026-11-14", "1/2026-10-08", "1/2026-10-16"),
+        ("/", "/", "7/2026-10-10", "7/2026-10-22"),
+        ("7/2026-10-20", "1/2026-10-16", "30/2026-11-14", "unsettled"),
+        // Lines a person wrote.
+        ("7/2026-10-20", "7/2026-10-22", "/old mail", "/old mail"),
+        ("7/2026-10-20", "/old mail", "/", "unsettled"),
+        ("7/2026-10-20", "7/soon", "7/2026-10-22", "unsettled"),
+        ("7/soon", "7/soon", "7/soon", "7/soon"),
+        ("/old mail", "/older mail", "/new mail", "unsettled"),
+    ])
+    func aMergeSettlesTheTwoKeys(base: String, ours: String, theirs: String, merged: String) throws {
+        func note(_ keys: String) -> NoteText {
+            var note = NoteText(parsing: "---\nid: 1\n---\nbody")
+            let parts = keys.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            if !parts[0].isEmpty { note["delete-after"] = parts[0] }
+            if !parts[1].isEmpty { note["deletes"] = parts[1] }
+            return note
+        }
+        let sides = try SelfDelete.settled(
+            base: note(base), ours: note(ours), theirs: note(theirs), today: day(2026, 10, 15), calendar: calendar)
+        for (side, given) in [(sides.base, base), (sides.ours, ours), (sides.theirs, theirs)] {
+            #expect(side == note(merged == "unsettled" ? given : merged))
+        }
+    }
+
     @Test func anEditLeavesANoteThatDoesNotDeleteItselfAlone() throws {
         let note = NoteText(parsing: "---\nid: 1\n---\nbody")
         #expect(try SelfDelete.renewed(note, today: day(2026, 10, 15), calendar: calendar) == note)

@@ -55,33 +55,39 @@ public enum SelfDelete {
 
     /// The three texts of a merge with one choice and one day in all of them, so that these lines are no conflict: two
     /// Macs that edit a note on different days both write its day. A choice changed on one side stands, Never included,
-    /// and of two new days the later one. Unchanged, so that a conflict keeps both, when each side chose something else
-    /// or wrote a day Leaf cannot read.
-    static func settled(base: NoteText, ours: NoteText, theirs: NoteText) -> (
-        base: NoteText, ours: NoteText, theirs: NoteText
-    ) {
-        /// The side whose value of `key` stands, nil when each changed it to another.
-        func side(changing key: String) -> NoteText? {
-            if ours[key] == base[key] || ours[key] == theirs[key] { return theirs }
-            return theirs[key] == base[key] ? ours : nil
+    /// and its days count from the later of the two last edits, so nothing just typed goes to the trash. Unchanged, and
+    /// left to the merge by lines, when each side chose something else, or when a line a person wrote themselves would
+    /// be lost.
+    static func settled(
+        base: NoteText, ours: NoteText, theirs: NoteText, today: Date = Date(), calendar: Calendar = .current
+    ) -> (base: NoteText, ours: NoteText, theirs: NoteText) {
+        let unsettled = (base, ours, theirs)
+        guard [base, ours, theirs].contains(where: { $0[periodKey] != nil }) else { return unsettled }  // not Leaf's
+        let choice: NoteText
+        if ours[periodKey] == base[periodKey] || ours[periodKey] == theirs[periodKey] {
+            choice = theirs
+        } else if theirs[periodKey] == base[periodKey] {
+            choice = ours
+        } else {
+            return unsettled
         }
-        guard ours[periodKey] != theirs[periodKey] || ours[dateKey] != theirs[dateKey],
-            [base, ours, theirs].contains(where: { $0[periodKey] != nil }),  // a day alone is not Leaf's
-            let choice = side(changing: periodKey)
-        else { return (base, ours, theirs) }
-        var (period, day): (String?, String?)
-        if choice[periodKey] != nil {
-            let days = side(changing: dateKey).map { [$0] } ?? [ours, theirs]
-            let dates = days.compactMap { $0[dateKey].flatMap { Self.day(from: $0, calendar: .current) } }
-            guard let length = self.period(of: choice), dates.count == days.count, let last = dates.max() else {
-                return (base, ours, theirs)
+        var day = choice[dateKey]
+        if let length = period(of: choice), date(of: choice, calendar: calendar) != nil {  // any other keeps the note
+            // When each side was last edited, by its own day and period; one without them may have been just now.
+            let edits = [ours, theirs].map { side in
+                guard let day = date(of: side, calendar: calendar), let own = period(of: side) else { return today }
+                return calendar.date(byAdding: .day, value: -own, to: day) ?? today
             }
-            period = String(length)
-            day = DateStamp.day(last, in: Calendar.current.timeZone)
+            day = edits.max().flatMap { string(of: $0, plus: length, calendar: calendar) }
         }
+        let losesALine = [ours, theirs].contains { side in
+            guard let line = side[dateKey], line != base[dateKey], line != day else { return false }
+            return date(of: side, calendar: calendar) == nil
+        }
+        guard !losesALine else { return unsettled }
         func settled(_ text: NoteText) -> NoteText {
             var text = text
-            text[periodKey] = period
+            text[periodKey] = choice[periodKey]
             text[dateKey] = day
             return text
         }

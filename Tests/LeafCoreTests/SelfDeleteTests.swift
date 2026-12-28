@@ -30,7 +30,7 @@ import Testing
     }
 
     /// What a merge makes of the two keys, each side written "period/day"; "unsettled" ones are left to the merge by
-    /// lines.
+    /// lines, and of a "conflict" both versions are kept.
     @Test(arguments: [
         ("7/2026-10-20", "7/2026-10-22", "7/2026-10-22", "7/2026-10-22"),
         ("7/2026-10-20", "7/2026-10-22", "/", "/"),
@@ -38,7 +38,8 @@ import Testing
         ("1/2026-10-16", "1/2026-10-16", "1/2026-10-15", "1/2026-10-16"),
         ("30/2026-11-14", "30/2026-11-14", "1/2026-10-08", "1/2026-10-16"),
         ("/", "/", "7/2026-10-10", "7/2026-10-22"),
-        ("7/2026-10-20", "1/2026-10-16", "30/2026-11-14", "unsettled"),
+        ("7/2026-10-20", "1/2026-10-16", "30/2026-11-14", "conflict"),
+        ("7/2026-10-20", "/", "1/2026-10-08", "conflict"),
         // Lines a person wrote.
         ("7/2026-10-20", "7/2026-10-22", "/old mail", "/old mail"),
         ("7/2026-10-20", "/old mail", "/", "unsettled"),
@@ -56,8 +57,8 @@ import Testing
         }
         let sides = try SelfDelete.settled(
             base: note(base), ours: note(ours), theirs: note(theirs), today: day(2026, 10, 15), calendar: calendar)
-        for (side, given) in [(sides.base, base), (sides.ours, ours), (sides.theirs, theirs)] {
-            #expect(side == note(merged == "unsettled" ? given : merged))
+        for (side, given) in [(sides?.base, base), (sides?.ours, ours), (sides?.theirs, theirs)] {
+            #expect(side == (merged == "conflict" ? nil : note(merged == "unsettled" ? given : merged)))
         }
     }
 

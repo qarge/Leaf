@@ -433,7 +433,9 @@ public actor NoteStore {
             text[PictureSealing.plainLinksKey] = nil
             return text.text
         }
-        let sides = SelfDelete.settled(base: NoteText(parsing: ancestor), ours: ours, theirs: theirs)
+        guard let sides = SelfDelete.settled(base: NoteText(parsing: ancestor), ours: ours, theirs: theirs) else {
+            return nil
+        }
         return TextMerge.merge(
             base: unlisted(sides.base), ours: unlisted(sides.ours), theirs: unlisted(sides.theirs))
     }

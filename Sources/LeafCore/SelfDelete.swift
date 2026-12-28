@@ -56,11 +56,11 @@ public enum SelfDelete {
     /// The three texts of a merge with one choice and one day in all of them, so that these lines are no conflict: two
     /// Macs that edit a note on different days both write its day. A choice changed on one side stands, Never included,
     /// and its days count from the later of the two last edits, so nothing just typed goes to the trash. Unchanged, and
-    /// left to the merge by lines, when each side chose something else, or when a line a person wrote themselves would
-    /// be lost.
+    /// left to the merge by lines, when a line a person wrote themselves would be lost. Nil, a conflict, when each side
+    /// chose something else: by lines, two choices that moved the keys could merge into the one chosen first.
     static func settled(
         base: NoteText, ours: NoteText, theirs: NoteText, today: Date = Date(), calendar: Calendar = .current
-    ) -> (base: NoteText, ours: NoteText, theirs: NoteText) {
+    ) -> (base: NoteText, ours: NoteText, theirs: NoteText)? {
         let unsettled = (base, ours, theirs)
         guard [base, ours, theirs].contains(where: { $0[periodKey] != nil }) else { return unsettled }  // not Leaf's
         let choice: NoteText
@@ -69,7 +69,7 @@ public enum SelfDelete {
         } else if theirs[periodKey] == base[periodKey] {
             choice = ours
         } else {
-            return unsettled
+            return nil
         }
         var day = choice[dateKey]
         if let length = period(of: choice), date(of: choice, calendar: calendar) != nil {  // any other keeps the note

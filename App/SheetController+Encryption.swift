@@ -516,7 +516,8 @@ extension SheetController {
                             \(removal.heldBack.count) wait for older encrypted notes to be unlocked: \
                             \(Self.titles(ofEncrypted: removal.olderNotes)). Leaf removes them afterwards by itself.
                             """))
-            } else if !removal.partlyListedNotes.isEmpty {
+            }
+            if !removal.partlyListedNotes.isEmpty {
                 lines.append(
                     String(
                         localized: """
@@ -528,7 +529,9 @@ extension SheetController {
                             Pictures of a note just encrypted that stay plain, since the named encrypted notes link a \
                             picture that is not there and may be one of them
                             """))
-            } else {  // too large, not brought down by iCloud, unread or changed meanwhile
+            }
+            // Too large, not brought down by iCloud, unread or changed meanwhile.
+            if removal.olderNotes.isEmpty, removal.partlyListedNotes.isEmpty {
                 lines.append(
                     String(localized: "\(removal.heldBack.count) could not be checked now. Leaf tries again later."))
             }

@@ -208,11 +208,15 @@ public enum NoteCipher {
 
     /// The block's bytes, when `body` is one block: version 1 with a sane round count, or any other version.
     static func blob(of body: String) -> Data? {
-        // Most bodies are plain: the first characters tell, before any line is split.
-        guard body.drop(while: \.isWhitespace).hasPrefix(begin) else { return nil }
+        // Most bodies are plain: the first characters tell, before any line is split. Bytes, not letters: Swift puts a
+        // letter's accents in order before it compares it, which takes seconds for thousands of them.
+        guard body.unicodeScalars.drop(while: \.properties.isWhitespace).starts(with: begin.unicodeScalars) else {
+            return nil
+        }
         let lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        guard lines.count >= 3, lines.first == begin, lines.last == end,
+        guard lines.count >= 3, lines[0].utf8.elementsEqual(begin.utf8),
+            lines[lines.count - 1].utf8.elementsEqual(end.utf8),
             let blob = Data(base64Encoded: lines.dropFirst().dropLast().joined()), let version = blob.first
         else { return nil }
         guard version == 1 else { return blob }

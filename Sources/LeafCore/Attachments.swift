@@ -453,7 +453,7 @@ extension Attachments {
         guard NoteCipher.version(of: note.body) == 3, let list = note[PictureSealing.plainLinksKey] else {
             return false
         }
-        return list != "true" && !PictureSealing.isPartial(list)
+        return !list.utf8.elementsEqual("true".utf8) && !PictureSealing.isPartial(list)
     }
 }
 

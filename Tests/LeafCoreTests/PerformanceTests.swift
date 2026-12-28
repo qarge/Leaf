@@ -70,6 +70,17 @@ import Testing
         #expect(took < .seconds(5))
     }
 
+    /// The same on a line of the frontmatter or at the body's start, which every reader of a note looks at.
+    @Test(arguments: ["A", "---\nA\n---\n", "---\nA: 1\n---\n", "---\nid: A\n---\n", "---\nid: 1\n-A\n---\n"])
+    func aNoteWithManyAccentsIsReadQuickly(layout: String) {
+        let text = layout.replacing("A", with: "a" + String(repeating: "\u{301}\u{327}", count: 32_000))
+        let took = ContinuousClock().measure {
+            let note = NoteText(parsing: text)
+            _ = (note["id"], NoteCipher.isSealed(note.body))
+        }
+        #expect(took < .seconds(2))
+    }
+
     /// Every save of an unlocked encrypted note seals it again and writes its `plain-links` list: the text is parsed
     /// twice, its links into the folder resolved and the folder listed. Measured for a long note with a
     /// picture every hundred lines in a folder of a thousand pictures: in a release build about 50 ms, against 18 ms

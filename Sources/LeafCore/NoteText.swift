@@ -61,7 +61,7 @@ public struct NoteText: Sendable, Equatable {
     public subscript(key: String) -> String? {
         get {
             for line in innerLines {
-                if let pair = Self.keyValue(line), pair.key == key { return pair.value }
+                if let pair = Self.keyValue(line), pair.key.utf8.elementsEqual(key.utf8) { return pair.value }
             }
             return nil
         }
@@ -78,8 +78,8 @@ public struct NoteText: Sendable, Equatable {
                 String.init)
             guard let closing = lines.indices.dropFirst().first(where: { Self.isFence(lines[$0].unicodeScalars[...]) })
             else { return }
-            let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key == key }
-            let lineEnding = lines[0].hasSuffix("\r") ? "\r" : ""
+            let existing = (1..<closing).first { Self.keyValue(lines[$0])?.key.utf8.elementsEqual(key.utf8) == true }
+            let lineEnding = lines[0].unicodeScalars.last == "\r" ? "\r" : ""
             switch (existing, newValue) {
             case (let index?, let value?): lines[index] = line(value) + lineEnding
             case (let index?, nil): lines.remove(at: index)
@@ -102,11 +102,14 @@ public struct NoteText: Sendable, Equatable {
     // MARK: Lines
 
     /// A blank line or a `#` comment: it belongs to no key.
-    static func isSkippable(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) || line.hasPrefix("#") }
+    static func isSkippable(_ line: String) -> Bool {
+        line.allSatisfy(\.isWhitespace) || line.first?.isJust("#") == true
+    }
 
     /// An indented or `- ` line, which belongs to the key line above it.
     static func isContinuation(_ line: String) -> Bool {
-        line.first?.isWhitespace == true || line == "-" || line.hasPrefix("- ")
+        guard let first = line.first else { return false }
+        return first.isWhitespace || first.isJust("-") && line.dropFirst().first?.isJust(" ") != false
     }
 
     /// The key of a `key: value`, `key:` or `"quoted key": value` line (a line without its line break), else nil:
@@ -140,7 +143,7 @@ public struct NoteText: Sendable, Equatable {
         var isUnderKey = false
         for scalars in lines {
             var line = String(scalars)
-            if line.hasSuffix("\r") { line.removeLast() }
+            if scalars.last == "\r" { line.removeLast() }
             if isSkippable(line) { continue }
             if keyName(of: line) != nil {
                 isUnderKey = true
@@ -155,14 +158,16 @@ public struct NoteText: Sendable, Equatable {
     private static func keyAndValue(of line: String) -> (key: String, value: Substring)? {
         var rest = Substring(line)
         let name: Substring
-        if let quote = rest.first, quote == "\"" || quote == "'" {
-            guard let close = rest.dropFirst().firstIndex(of: quote) else { return nil }
+        if let quote = rest.first, quote.isJust("\"") || quote.isJust("'") {
+            guard let close = rest.dropFirst().firstIndex(where: { $0.utf8.elementsEqual(quote.utf8) }) else {
+                return nil
+            }
             name = rest[rest.index(after: rest.startIndex)..<close]
             rest = rest[rest.index(after: close)...]
-            guard rest.first == ":" else { return nil }
+            guard rest.first?.isJust(":") == true else { return nil }
         } else {
-            guard let first = rest.first, !first.isWhitespace, first != "-", first != "#",
-                let colon = rest.firstIndex(of: ":"), !rest[..<colon].contains(where: \.isWhitespace)
+            guard let first = rest.first, !first.isWhitespace, !first.isJust("-"), !first.isJust("#"),
+                let colon = rest.firstIndex(where: { $0.isJust(":") }), !rest[..<colon].contains(where: \.isWhitespace)
             else { return nil }
             name = rest[..<colon]
             rest = rest[colon...]
@@ -175,18 +180,25 @@ public struct NoteText: Sendable, Equatable {
         var line = line
         if allowsBOM, line.first == byteOrderMark { line.removeFirst() }
         if line.last == "\r" { line.removeLast() }
-        return String(line) == "---"
+        return line.elementsEqual("---".unicodeScalars)
     }
 
     /// A key line (`keyName`) of the frontmatter, its line break kept, with its value trimmed and unquoted.
     private static func keyValue(_ line: String) -> (key: String, value: String)? {
-        guard let (key, rest) = keyAndValue(of: line.hasSuffix("\r") ? String(line.dropLast()) : line) else {
+        guard let (key, rest) = keyAndValue(of: line.unicodeScalars.last == "\r" ? String(line.dropLast()) : line)
+        else {
             return nil
         }
-        var value = rest.trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote {
-            value = String(value.dropFirst().dropLast())
-        }
-        return (key, value)
+        let value = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.count >= 2, let quote = value.first, quote.isJust("\"") || quote.isJust("'"),
+            value.last?.utf8.elementsEqual(quote.utf8) == true
+        else { return (key, value) }
+        return (key, String(value.dropFirst().dropLast()))
     }
+}
+
+extension Character {
+    /// Whether this is `ascii` and nothing more, as `#` is and `#️⃣` is not. By bytes: `==` puts a letter's accents in
+    /// order first, and a line with 64 kB of them held up a save for seconds.
+    fileprivate func isJust(_ ascii: Unicode.Scalar) -> Bool { unicodeScalars.elementsEqual([ascii]) }
 }

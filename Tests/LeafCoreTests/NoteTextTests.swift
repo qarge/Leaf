@@ -38,6 +38,7 @@ import Testing
         "---\nhttps://example.com\n---\n",
         "---\n\nJust text\n\n---\nmore",
         "---\r\nIntro para\r\n---\r\nRest\r\n",
+        "---\n#️⃣ Channels\n---\n",  // an emoji, not a comment
     ])
     func textBetweenRulesIsBody(file: String) {
         let text = NoteText(parsing: file)

@@ -56,7 +56,9 @@ public enum PictureSealing {
     }
 
     /// Whether a name was left out of `list`, the value of `plainLinksKey`: the note may link any plain file.
-    static func isPartial(_ list: String) -> Bool { list.split(separator: " ").contains(Substring(unlistedMark)) }
+    static func isPartial(_ list: String) -> Bool {
+        list.utf8.split(separator: UInt8(ascii: " ")).contains { $0.elementsEqual(unlistedMark.utf8) }
+    }
 
     /// Whether `url` is there, or iCloud has it to bring down.
     private static func isThere(_ url: URL) -> Bool {

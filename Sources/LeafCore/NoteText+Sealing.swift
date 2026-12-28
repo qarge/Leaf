@@ -74,6 +74,6 @@ extension NoteText {
     }
 
     private static func withoutReturn(_ line: String) -> String {
-        line.hasSuffix("\r") ? String(line.dropLast()) : line
+        line.unicodeScalars.last == "\r" ? String(line.dropLast()) : line
     }
 }

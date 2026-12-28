@@ -118,7 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When two Macs change a note at once, iCloud keeps one version and used to hide the other from Leaf. The other one is now kept beside it as a conflict copy.
 - Back, a reminder and a link no longer open a note that is in the trash.
 - Deleting notes forever held up saving for seconds in a folder with many notes, while Leaf looked for their pictures in the others. It takes a fraction of a second now.
-- A self-deleting note edited on two Macs on different days got a conflict copy each time, and Never chosen on one of them could be lost. The two merge now: the new choice stands, and the later day.
+- A self-deleting note edited on two Macs on different days got a conflict copy each time, and Never chosen on one of them could be lost. The two merge now: the new choice stands, and its days count from the later edit.
 - Delete When Unused left only the archive in use alone; notes in an archive chosen before it are safe from it too.
 - A notebook can no longer be named Attachments or Archive, in any letter case: its notes vanished from the gallery. Notes already in such a folder show again.
 - A note that arrived (from another Mac, say) while its notebook was being deleted was deleted with the folder. It stays now, and so does the folder.
@@ -144,6 +144,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The outline shows a heading as the note does: "Learning C#" lost its #, "~/.zshrc" its ~.
 - An escaped pipe in a table's code shows as a pipe, and escaped punctuation in the address of a link or a picture (`my\_cat.png`, as some editors write it) no longer breaks it, nor lets the picture go with another note deleted forever or encrypted.
 - A picture whose name has letters outside English, linked percent-encoded in another letter case (`снимок.png` for `Снимок.png`, as after a rename in Finder), could be deleted for good when another note that showed it was encrypted. The link is read in any letter case now, and so is one written with HTML's entities (`Q&amp;A.png`).
+- A script link (`javascript:`) with an unusual character right after its colon stayed a link in an exported page. It is taken out like any other.
 - Exports: a link keeps its `#section`, text right under a table stays under it, a quote with an empty line in it is one box, and a callout inside a quote stands in that quote.
 - Old notes leave the trash on their day while Leaf runs, not only when it starts.
 - The archive folder can no longer be the notes folder or a folder around it, which showed every note as archived; Settings and Welcome say why.

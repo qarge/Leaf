@@ -1007,6 +1007,10 @@ import os
     @Test(arguments: [
         ("deletes: old mail", "deletes: old mail", 1),
         ("delete-after: 7\ndeletes: ", "delete-after: 7\ndeletes: soon", 2),
+        // A character that ends a line elsewhere, but not in a note.
+        ("delete-after: 7\u{2028}\ndeletes: ", "delete-after: 7\u{2028}\ndeletes: 1\u{2028}2", 2),
+        ("delete-after: 7\ndeletes: 1\r2", "delete-after: 7\ndeletes: 1\r2", 1),
+        ("delete-after: 7\u{2028}8\ndeletes: 1", "delete-after: 7\u{2028}8\ndeletes: 1", 1),
     ])
     func linesLikeTheDayANoteGoesAreNotLost(base: String, ours: String, files: Int) async throws {
         func text(_ keys: String, _ body: String) -> String { "---\nid: \(UUID().uuidString)\n\(keys)\n---\n\(body)" }
@@ -1020,6 +1024,19 @@ import os
 
         #expect(try readString(note.url).contains(ours + "\n---"))
         #expect(try folder.markdownFiles().count == files)
+    }
+
+    /// Another program may write any character into a key's value but a line's end: Leaf writes it again as it read it.
+    @Test(arguments: ["2026\u{2028}12", "2026\r12", "2026\u{85}12"])
+    func aKeyThatHoldsAnOddCharacterStays(created: String) async throws {
+        let text = "---\nid: \(UUID().uuidString)\ncreated: \(created)\n---\none"
+        let note = try await store.open(try folder.write(text, to: "Plan.md"))
+        try folder.write(text.replacing("created: \(created)\n", with: "").replacing("one", with: "two"), to: "Plan.md")
+
+        let changed = try #require(try await store.reloadIfChanged(note))
+
+        #expect(changed.text["created"] == created)
+        #expect(changed.body == "two")
     }
 
     /// Set to Never and moved on another Mac, the note is followed: left at its old place with its old day, it would go

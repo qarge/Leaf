@@ -65,18 +65,19 @@ public enum SelfDelete {
             if ours[key] == base[key] || ours[key] == theirs[key] { return theirs }
             return theirs[key] == base[key] ? ours : nil
         }
-        guard [base, ours, theirs].contains(where: { $0[periodKey] != nil }),  // a day alone is not Leaf's
-            let period = side(changing: periodKey).map({ $0[periodKey] })
+        guard ours[periodKey] != theirs[periodKey] || ours[dateKey] != theirs[dateKey],
+            [base, ours, theirs].contains(where: { $0[periodKey] != nil }),  // a day alone is not Leaf's
+            let choice = side(changing: periodKey)
         else { return (base, ours, theirs) }
-        var day: String?
-        if period != nil {
-            if let side = side(changing: dateKey) {
-                day = side[dateKey]
-            } else if let ourDay = date(of: ours), let theirDay = date(of: theirs) {
-                day = (ourDay > theirDay ? ours : theirs)[dateKey]
-            } else {
+        var (period, day): (String?, String?)
+        if choice[periodKey] != nil {
+            let days = side(changing: dateKey).map { [$0] } ?? [ours, theirs]
+            let dates = days.compactMap { $0[dateKey].flatMap { Self.day(from: $0, calendar: .current) } }
+            guard let length = self.period(of: choice), dates.count == days.count, let last = dates.max() else {
                 return (base, ours, theirs)
             }
+            period = String(length)
+            day = DateStamp.day(last, in: Calendar.current.timeZone)
         }
         func settled(_ text: NoteText) -> NoteText {
             var text = text

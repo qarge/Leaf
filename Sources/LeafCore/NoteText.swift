@@ -56,7 +56,8 @@ public struct NoteText: Sendable, Equatable {
     }
 
     /// Reads or writes a flat `key: value` frontmatter line. Setting `nil` removes the line.
-    /// Values must be single-line plain scalars (identifiers, dates, words).
+    /// Values must be single-line plain scalars (identifiers, dates, words). Any value read from a note can be written:
+    /// only `\n` ends a line here, and a file may hold any other character that ends one elsewhere.
     public subscript(key: String) -> String? {
         get {
             for line in innerLines {
@@ -65,8 +66,7 @@ public struct NoteText: Sendable, Equatable {
             return nil
         }
         set {
-            precondition(
-                newValue.map { !$0.contains(where: \.isNewline) } ?? true, "frontmatter values are single-line")
+            precondition(newValue?.unicodeScalars.contains("\n") != true, "frontmatter values are single-line")
             // An empty value is written `key:`, with no space left at the line's end.
             func line(_ value: String) -> String { value.isEmpty ? "\(key):" : "\(key): \(value)" }
             guard hasBlock else {

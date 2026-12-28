@@ -10,10 +10,11 @@ public enum LinkScheme {
     public static let safe: Set<String> = ["http", "https", "mailto"]
 
     /// The scheme as written, lowercased: a letter, then letters, digits, `+`, `-` or `.`, up to the first colon.
-    /// `nil` when there is none: a relative path, an anchor, `a/b:c`.
+    /// `nil` when there is none: a relative path, an anchor, `a/b:c`. A colon counts whatever follows it: with a
+    /// combining mark it is one `Character` to Swift, and still ends the scheme in a browser.
     public static func of(_ text: String) -> String? {
-        guard let colon = text.firstIndex(of: ":") else { return nil }
-        let candidate = text[..<colon]
+        guard let colon = text.unicodeScalars.firstIndex(of: ":") else { return nil }
+        let candidate = String(text.unicodeScalars[..<colon])
         guard let first = candidate.first, first.isASCII, first.isLetter,
             candidate.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) })
         else { return nil }

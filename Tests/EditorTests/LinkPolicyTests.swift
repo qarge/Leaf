@@ -88,6 +88,14 @@ import Testing
         #expect(url.absoluteString == destination, "the dialog shows the full address as written")
     }
 
+    /// The colon and the mark after it are one `Character`, and still end the scheme.
+    @Test func aSchemeWithAMarkAfterItsColonAsksFirst() {
+        guard case .confirm = action("javascript:\u{FF9E}=alert(1)") else {
+            Issue.record("read as a link without a scheme")
+            return
+        }
+    }
+
     @Test(arguments: ["notes.md", "../Other.md", "", "   ", "#heading"])
     func linksWithoutASchemeAreNotFollowed(destination: String) {
         #expect(action(destination) == nil)

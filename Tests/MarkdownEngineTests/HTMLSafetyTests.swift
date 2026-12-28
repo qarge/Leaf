@@ -34,6 +34,8 @@ import Testing
     }
 
     @Test(arguments: [
+        // One `Character` with the colon before it.
+        "[x](javascript:\u{FF9E}=alert\\(1\\))", "[x](javascript:\u{0E33}=alert\\(1\\))",
         "[x](javascript:alert(document.domain))", "<javascript:alert(1)>", "[x](JavaScript:alert(1))",
         "[x](vbscript:msgbox)", "[x](data:text/html,<script>alert(1)</script>)", "![x](javascript:alert(1))",
     ])

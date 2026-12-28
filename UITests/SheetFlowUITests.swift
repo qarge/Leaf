@@ -2245,17 +2245,16 @@ final class SheetFlowUITests: XCTestCase {
         app.terminate()
     }
 
-    /// A new note seals the encrypted note it leaves in a turn with editing off: keys pressed meanwhile go into neither
-    /// note.
+    /// A new note seals the encrypted note it leaves in a turn with editing off: keys pressed meanwhile stay out of
+    /// that note and wait for the new one.
     @MainActor
-    func testTypingWhileAnEncryptedNoteIsLeftChangesNothing() throws {
+    func testWhatIsTypedWhileAnEncryptedNoteIsLeftGoesIntoTheNewNote() throws {
         _ = try writePhotoNote()
         let app = launchLeaf(arguments: ["-testingTurnDelay", "6"])
         let editor = encryptPhoto(in: app)
         app.typeKey("n", modifierFlags: .command)
         assertTypingIsRefused(in: editor)
-        XCTAssertTrue(waitUntil { (editor.value as? String)?.isEmpty == true }, "the new note opens")
-        XCTAssertFalse(notesText().contains("zzz"))
+        XCTAssertTrue(waitUntil { editor.value as? String == "zzz" }, "the new note opens and holds what was typed")
         app.terminate()
     }
 
